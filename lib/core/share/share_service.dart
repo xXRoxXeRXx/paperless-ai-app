@@ -1,0 +1,83 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:open_filex/open_filex.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../cache/app_cache.dart';
+
+/// A file the app hands to the system: to share it or open it elsewhere.
+class SharedFile {
+  const SharedFile({
+    required this.bytes,
+    required this.name,
+    required this.mimeType,
+  });
+
+  final Uint8List bytes;
+
+  /// File name with extension, for example `Invoice.pdf`.
+  final String name;
+  final String mimeType;
+}
+
+/// Hands files to other apps (device seam): the system share sheet and
+/// "open in another app".
+abstract interface class ShareService {
+  /// Opens the share sheet for [file].
+  Future<void> share(SharedFile file);
+
+  /// Opens [file] in another app. False when no installed app can open
+  /// it; throws when handing it over failed otherwise.
+  Future<bool> openInOtherApp(SharedFile file);
+}
+
+/// [ShareService] with the platform share sheet and file opener. The file
+/// is written to a sub-folder of the Instance cache first, so a disconnect
+/// deletes it with the cache; each hand-over replaces the previous file.
+class DeviceShareService implements ShareService {
+  DeviceShareService({required this._directory});
+
+  final Future<Directory> Function() _directory;
+
+  Future<File> _write(SharedFile file) async {
+    final directory = await _directory();
+    if (await directory.exists()) await directory.delete(recursive: true);
+    await directory.create(recursive: true);
+    final out = File('${directory.path}${Platform.pathSeparator}${file.name}');
+    await out.writeAsBytes(file.bytes, flush: true);
+    return out;
+  }
+
+  @override
+  Future<void> share(SharedFile file) async {
+    final written = await _write(file);
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile(written.path, mimeType: file.mimeType, name: file.name)],
+      ),
+    );
+  }
+
+  @override
+  Future<bool> openInOtherApp(SharedFile file) async {
+    final written = await _write(file);
+    final result = await OpenFilex.open(written.path, type: file.mimeType);
+    return switch (result.type) {
+      ResultType.done => true,
+      ResultType.noAppToOpen => false,
+      _ => throw FileSystemException(result.message, written.path),
+    };
+  }
+}
+
+/// The app's [ShareService]. Override in tests with a fake.
+final shareServiceProvider = Provider<ShareService>(
+  (ref) => DeviceShareService(
+    directory: () async {
+      final cache = await instanceCacheDirectory();
+      return Directory('${cache.path}${Platform.pathSeparator}shared');
+    },
+  ),
+);
