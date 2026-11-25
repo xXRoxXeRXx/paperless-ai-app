@@ -41,7 +41,7 @@ class ActiveFilterChips extends ConsumerWidget {
         ref.read(documentQueryProvider.notifier).update(change);
 
     return SizedBox(
-      height: 48,
+      height: AppSpacingTokens.xxl,
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: AppSpacingTokens.md),

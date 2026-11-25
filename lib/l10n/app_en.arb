@@ -511,6 +511,15 @@
   "@documentsTryAgain": {
     "description": "Document list: retry button."
   },
+  "detailFallbackFileName": "Document-{id}",
+  "@detailFallbackFileName": {
+    "description": "Document detail: file name (without extension) for sharing or opening a Document whose own name is unusable. {id} is the Document id, unformatted.",
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
   "detailViewFile": "File",
   "@detailViewFile": {
     "description": "Document detail: switch to the file viewer."

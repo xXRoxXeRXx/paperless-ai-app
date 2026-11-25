@@ -115,6 +115,7 @@
   "documentsLoadMoreFailed": "Weitere Dokumente konnten nicht geladen werden.",
   "documentsRefreshFailed": "Dokumente konnten nicht aktualisiert werden. {reason}",
   "documentsTryAgain": "Erneut versuchen",
+  "detailFallbackFileName": "Dokument-{id}",
   "detailViewFile": "Datei",
   "detailViewDetails": "Details",
   "detailCreated": "Erstellt",

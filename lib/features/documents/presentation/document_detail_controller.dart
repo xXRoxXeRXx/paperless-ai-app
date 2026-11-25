@@ -23,10 +23,11 @@ final documentFileProvider = FutureProvider.autoDispose
 
 /// [file] ready to hand to another app, named after the uploaded file
 /// (or the title) with the extension of what the Instance served: the
-/// archived PDF of a scanned image is shared as `.pdf`.
+/// archived PDF of a scanned image is shared as `.pdf`. Without a usable
+/// name it gets [fallbackName], a translated name such as `Document-42`.
 SharedFile sharedDocumentFile({
-  required int id,
   required DocumentFile file,
+  required String fallbackName,
   DocumentDetail? detail,
 }) {
   final original = detail?.originalFileName;
@@ -38,7 +39,7 @@ SharedFile sharedDocumentFile({
     base = base.substring(0, dot);
   }
   base = base.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1F]'), '_').trim();
-  if (base.isEmpty) base = 'document-$id';
+  if (base.isEmpty) base = fallbackName;
   final extension = file.extension ?? originalExtension;
   return SharedFile(
     bytes: file.bytes,

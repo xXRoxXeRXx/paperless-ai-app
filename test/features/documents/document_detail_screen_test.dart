@@ -24,16 +24,19 @@ Future<void> _openDocument(
   required String title,
   FakeAppCache? cache,
   FakeShareService? share,
+  Locale locale = const Locale('en'),
 }) async {
   await pumpTestApp(
     tester,
-    locale: const Locale('en'),
+    locale: locale,
     instance: instance,
     cache: cache,
     share: share,
     store: FakeCredentialStore(_credentials),
   );
-  await tester.tap(find.text('Documents'));
+  await tester.tap(
+    find.text(locale.languageCode == 'de' ? 'Dokumente' : 'Documents'),
+  );
   await tester.pumpAndSettle();
   await tester.tap(find.text(title));
   await tester.pumpAndSettle();
@@ -137,6 +140,27 @@ void main() {
     );
     expect(request.headers['x-api-key'], FakeInstance.validKey);
     expect(request.uri.toString(), isNot(contains(FakeInstance.validKey)));
+  });
+
+  testWidgets('a file without a usable name is shared under a translated '
+      'fallback name', (tester) async {
+    final share = FakeShareService();
+    final instance = FakeInstance()
+      ..documents = const [
+        FakeDocument(42, title: 'Vertrag', originalFileName: ' .pdf'),
+      ];
+
+    await _openDocument(
+      tester,
+      instance,
+      title: 'Vertrag',
+      share: share,
+      locale: const Locale('de'),
+    );
+    await tester.tap(find.byTooltip('Teilen'));
+    await tester.pumpAndSettle();
+
+    expect(share.shared.single.name, 'Dokument-42.pdf');
   });
 
   testWidgets('share hands the file to the share sheet, named after the '

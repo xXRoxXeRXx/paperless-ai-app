@@ -5,6 +5,7 @@ import 'package:pdfrx/pdfrx.dart';
 
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_icon_button.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
 /// A PDF in memory: pinch or double-tap to zoom, scroll through the pages,
@@ -65,15 +66,15 @@ class _DocumentPdfViewState extends State<DocumentPdfView> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    IconButton(
+                    AppIconButton(
                       tooltip: l10n.detailPreviousPage,
-                      icon: const Icon(Icons.chevron_left),
+                      icon: Icons.chevron_left,
                       onPressed: _page > 1 ? () => _goTo(_page - 1) : null,
                     ),
                     Text(l10n.detailPageOf(_page, count)),
-                    IconButton(
+                    AppIconButton(
                       tooltip: l10n.detailNextPage,
-                      icon: const Icon(Icons.chevron_right),
+                      icon: Icons.chevron_right,
                       onPressed: _page < count ? () => _goTo(_page + 1) : null,
                     ),
                   ],

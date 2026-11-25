@@ -3,8 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_error_text.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_list_footer.dart';
 import '../../../core/widgets/app_refresh.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -83,7 +82,11 @@ class DocumentListView extends ConsumerWidget {
             return DocumentRowTile(row: loaded.items[index]);
           }
           if (loaded.loadMoreError != null) {
-            return _LoadMoreFailed(onRetry: list.loadMore);
+            return AppListFooter.error(
+              message: l10n.documentsLoadMoreFailed,
+              actionLabel: l10n.documentsTryAgain,
+              onAction: list.loadMore,
+            );
           }
           // The end of the list came into view: load the next page.
           if (!loaded.isLoadingMore) {
@@ -91,10 +94,7 @@ class DocumentListView extends ConsumerWidget {
               if (context.mounted) list.loadMore();
             });
           }
-          return const Padding(
-            padding: EdgeInsets.all(AppSpacingTokens.lg),
-            child: Center(child: CircularProgressIndicator()),
-          );
+          return const AppListFooter.loading();
         },
       ),
     );
@@ -119,30 +119,4 @@ class DocumentListView extends ConsumerWidget {
       error is InstanceError
       ? instanceErrorText(l10n, error)
       : l10n.errorUnexpected;
-}
-
-class _LoadMoreFailed extends StatelessWidget {
-  const _LoadMoreFailed({required this.onRetry});
-
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return Padding(
-      padding: const EdgeInsets.all(AppSpacingTokens.lg),
-      child: Column(
-        children: [
-          Text(l10n.documentsLoadMoreFailed, textAlign: TextAlign.center),
-          const SizedBox(height: AppSpacingTokens.sm),
-          AppButton(
-            label: l10n.documentsTryAgain,
-            icon: Icons.refresh,
-            style: AppButtonStyle.text,
-            onPressed: onRetry,
-          ),
-        ],
-      ),
-    );
-  }
 }

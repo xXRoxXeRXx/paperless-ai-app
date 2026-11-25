@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/share/share_service.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_segmented_choice.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'document_detail_controller.dart';
@@ -35,8 +36,8 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
     final file = ref.read(documentFileProvider(_id)).value;
     if (file == null) return;
     final shared = sharedDocumentFile(
-      id: _id,
       file: file,
+      fallbackName: l10n.detailFallbackFileName('$_id'),
       detail: ref.read(documentDetailProvider(_id)).value,
     );
     final service = ref.read(shareServiceProvider);
@@ -73,14 +74,14 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
-          IconButton(
+          AppIconButton(
             tooltip: l10n.detailShare,
-            icon: const Icon(Icons.share_outlined),
+            icon: Icons.share_outlined,
             onPressed: canHandOver ? () => _handOver(share: true) : null,
           ),
-          IconButton(
+          AppIconButton(
             tooltip: l10n.detailOpenInOtherApp,
-            icon: const Icon(Icons.open_in_new),
+            icon: Icons.open_in_new,
             onPressed: canHandOver ? () => _handOver(share: false) : null,
           ),
         ],
