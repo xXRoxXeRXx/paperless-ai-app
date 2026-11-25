@@ -105,10 +105,13 @@ class DiskAppCache implements AppCache {
 /// The app's cache, in the platform cache directory. Override in tests
 /// with an in-memory fake.
 final appCacheProvider = Provider<AppCache>(
-  (ref) => DiskAppCache(
-    directory: () async {
-      final base = await getApplicationCacheDirectory();
-      return Directory('${base.path}${Platform.pathSeparator}instance_cache');
-    },
-  ),
+  (ref) => DiskAppCache(directory: instanceCacheDirectory),
 );
+
+/// Where [DiskAppCache] keeps its files. Other device code may keep files
+/// about the Instance in sub-folders here; [AppCache.clear] deletes them
+/// too, and eviction leaves sub-folders alone.
+Future<Directory> instanceCacheDirectory() async {
+  final base = await getApplicationCacheDirectory();
+  return Directory('${base.path}${Platform.pathSeparator}instance_cache');
+}

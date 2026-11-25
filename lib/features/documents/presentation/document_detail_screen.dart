@@ -1,27 +1,134 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/share/share_service.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_segmented_choice.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import 'document_detail_controller.dart';
+import 'document_details_view.dart';
+import 'document_file_view.dart';
 
-/// One Document: metadata and file viewer. A placeholder until the
-/// detail view arrives; the route and navigation are already in place.
-class DocumentDetailScreen extends StatelessWidget {
+enum _DetailView { file, details }
+
+/// One Document, read-only: the file in an in-app viewer and its
+/// metadata, with share and "open in another app".
+class DocumentDetailScreen extends ConsumerStatefulWidget {
   const DocumentDetailScreen({super.key, required this.documentId});
 
   final int documentId;
 
   @override
+  ConsumerState<DocumentDetailScreen> createState() =>
+      _DocumentDetailScreenState();
+}
+
+class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
+  _DetailView _view = _DetailView.file;
+  bool _handingOver = false;
+
+  int get _id => widget.documentId;
+
+  Future<void> _handOver({required bool share}) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final file = ref.read(documentFileProvider(_id)).value;
+    if (file == null) return;
+    final shared = sharedDocumentFile(
+      id: _id,
+      file: file,
+      detail: ref.read(documentDetailProvider(_id)).value,
+    );
+    final service = ref.read(shareServiceProvider);
+    setState(() => _handingOver = true);
+    String? message;
+    try {
+      if (share) {
+        await service.share(shared);
+      } else if (!await service.openInOtherApp(shared)) {
+        message = l10n.detailNoAppToOpen;
+      }
+    } catch (_) {
+      message = l10n.detailHandOverFailed;
+    } finally {
+      if (mounted) setState(() => _handingOver = false);
+    }
+    if (message != null) {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final detail = ref.watch(documentDetailProvider(_id));
+    // Watched here so the file loads while the details are shown.
+    final file = ref.watch(documentFileProvider(_id));
+    final canHandOver = file.hasValue && !_handingOver;
+
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.documentsTitle)),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacingTokens.lg),
-          child: Text(
-            l10n.documentsDetailComingLater,
-            textAlign: TextAlign.center,
+      appBar: AppBar(
+        title: Text(
+          detail.value?.title ?? l10n.documentsTitle,
+          overflow: TextOverflow.ellipsis,
+        ),
+        actions: [
+          IconButton(
+            tooltip: l10n.detailShare,
+            icon: const Icon(Icons.share_outlined),
+            onPressed: canHandOver ? () => _handOver(share: true) : null,
           ),
+          IconButton(
+            tooltip: l10n.detailOpenInOtherApp,
+            icon: const Icon(Icons.open_in_new),
+            onPressed: canHandOver ? () => _handOver(share: false) : null,
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacingTokens.md,
+                AppSpacingTokens.sm,
+                AppSpacingTokens.md,
+                AppSpacingTokens.sm,
+              ),
+              child: AppSegmentedChoice<_DetailView>(
+                options: [
+                  AppChoiceOption(
+                    value: _DetailView.file,
+                    label: l10n.detailViewFile,
+                    icon: Icons.description_outlined,
+                  ),
+                  AppChoiceOption(
+                    value: _DetailView.details,
+                    label: l10n.detailViewDetails,
+                    icon: Icons.info_outline,
+                  ),
+                ],
+                selected: _view,
+                onChanged: (view) => setState(() => _view = view),
+              ),
+            ),
+            Expanded(
+              child: switch (_view) {
+                _DetailView.file => DocumentFileView(
+                  documentId: _id,
+                  file: file,
+                  onOpenInOtherApp: canHandOver
+                      ? () => _handOver(share: false)
+                      : null,
+                ),
+                _DetailView.details => DocumentDetailsView(
+                  documentId: _id,
+                  detail: detail,
+                ),
+              },
+            ),
+          ],
         ),
       ),
     );

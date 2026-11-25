@@ -502,9 +502,109 @@
   "@documentsTryAgain": {
     "description": "Document list: retry button."
   },
-  "documentsDetailComingLater": "The document view arrives in a later version of the app.",
-  "@documentsDetailComingLater": {
-    "description": "Placeholder on the Document detail screen."
+  "detailViewFile": "File",
+  "@detailViewFile": {
+    "description": "Document detail: switch to the file viewer."
+  },
+  "detailViewDetails": "Details",
+  "@detailViewDetails": {
+    "description": "Document detail: switch to the metadata."
+  },
+  "detailCreated": "Created",
+  "@detailCreated": {
+    "description": "Document detail: label of the Document's own date."
+  },
+  "detailAdded": "Added",
+  "@detailAdded": {
+    "description": "Document detail: label of the date it was added to the archive."
+  },
+  "detailCorrespondent": "Correspondent",
+  "@detailCorrespondent": {
+    "description": "Document detail: label of the correspondent."
+  },
+  "detailDocumentType": "Document type",
+  "@detailDocumentType": {
+    "description": "Document detail: label of the document type."
+  },
+  "detailTags": "Tags",
+  "@detailTags": {
+    "description": "Document detail: label of the tags."
+  },
+  "detailPages": "Pages",
+  "@detailPages": {
+    "description": "Document detail: label of the page count."
+  },
+  "detailProcessingStatus": "Processing Status",
+  "@detailProcessingStatus": {
+    "description": "Document detail: label of the Processing Status."
+  },
+  "detailStatusProcessed": "Processed",
+  "@detailStatusProcessed": {
+    "description": "Processing Status: the Instance processed the Document."
+  },
+  "detailStatusFailed": "Processing failed",
+  "@detailStatusFailed": {
+    "description": "Processing Status: processing failed."
+  },
+  "detailStatusSkipped": "Skipped",
+  "@detailStatusSkipped": {
+    "description": "Processing Status: the Instance skipped the Document."
+  },
+  "detailStatusPending": "Not processed yet",
+  "@detailStatusPending": {
+    "description": "Processing Status: not processed yet (pending)."
+  },
+  "detailLoadFailed": "Could not load the document",
+  "@detailLoadFailed": {
+    "description": "Document detail: error title when the metadata failed to load."
+  },
+  "detailFileLoadFailed": "Could not load the file",
+  "@detailFileLoadFailed": {
+    "description": "Document detail: error title when the file failed to load."
+  },
+  "detailCannotShowTitle": "No preview for this file",
+  "@detailCannotShowTitle": {
+    "description": "Document detail: the file is neither a PDF nor a readable image."
+  },
+  "detailCannotShowBody": "Open it in another app to read it.",
+  "@detailCannotShowBody": {
+    "description": "Document detail: hint below detailCannotShowTitle."
+  },
+  "detailShare": "Share",
+  "@detailShare": {
+    "description": "Document detail: share the file."
+  },
+  "detailOpenInOtherApp": "Open in another app",
+  "@detailOpenInOtherApp": {
+    "description": "Document detail: open the file in another app."
+  },
+  "detailNoAppToOpen": "No app on this device can open this file.",
+  "@detailNoAppToOpen": {
+    "description": "Document detail: no installed app can open the file."
+  },
+  "detailHandOverFailed": "Could not hand the file to another app.",
+  "@detailHandOverFailed": {
+    "description": "Document detail: sharing or opening elsewhere failed."
+  },
+  "detailPageOf": "Page {page} of {count}",
+  "@detailPageOf": {
+    "description": "PDF viewer: the current page and the page count.",
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "detailPreviousPage": "Previous page",
+  "@detailPreviousPage": {
+    "description": "PDF viewer: go to the previous page."
+  },
+  "detailNextPage": "Next page",
+  "@detailNextPage": {
+    "description": "PDF viewer: go to the next page."
   },
   "libraryFilterAll": "All libraries",
   "@libraryFilterAll": {
