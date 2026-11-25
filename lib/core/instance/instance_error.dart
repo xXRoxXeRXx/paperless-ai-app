@@ -41,15 +41,37 @@ final class UnauthorizedError extends InstanceError {
   const UnauthorizedError();
 }
 
+/// A permission an API Key can be given on the Instance.
+enum ApiKeyScope {
+  read,
+  write,
+  delete,
+  metadata,
+  upload,
+  chat,
+  mcp,
+  webhook,
+  admin;
+
+  /// The scope named [value], or null for a name the app does not know.
+  static ApiKeyScope? tryParse(String? value) {
+    for (final scope in values) {
+      if (scope.name == value) return scope;
+    }
+    return null;
+  }
+}
+
 /// HTTP 403 `scope_missing`: the API Key lacks a scope (permission).
 final class MissingScopeError extends InstanceError {
   const MissingScopeError({this.scope});
 
-  /// The missing scope (`read`, `chat`, `upload`, ...), when known.
-  final String? scope;
+  /// The missing scope, or null when the Instance did not name one the app
+  /// knows.
+  final ApiKeyScope? scope;
 
   @override
-  String toString() => 'MissingScopeError(${scope ?? 'unknown'})';
+  String toString() => 'MissingScopeError(${scope?.name ?? 'unknown'})';
 }
 
 /// Any other HTTP 403 (for example `admin_required`).
@@ -101,17 +123,17 @@ final class BadRequestError extends InstanceError {
   String toString() => 'BadRequestError($statusCode)';
 }
 
-/// HTTP 5xx.
-final class ServerError extends InstanceError {
-  const ServerError({required this.statusCode});
+/// HTTP 5xx: the Instance (or the reverse proxy in front of it) failed.
+final class InternalError extends InstanceError {
+  const InternalError({required this.statusCode});
 
   final int statusCode;
 
   @override
-  String toString() => 'ServerError($statusCode)';
+  String toString() => 'InternalError($statusCode)';
 }
 
-/// The server answered, but not like a Paperless-AI 4.5+ Instance (HTML,
+/// Something answered, but not like a Paperless-AI 4.5+ Instance (HTML,
 /// a redirect to a login page, missing version, ...).
 final class NotPaperlessAiError extends InstanceError {
   const NotPaperlessAiError();

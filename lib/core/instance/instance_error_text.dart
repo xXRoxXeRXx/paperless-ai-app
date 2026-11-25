@@ -10,15 +10,16 @@ String instanceErrorText(AppLocalizations l10n, InstanceError error) =>
       CertificateError() => l10n.errorCertificate,
       TimeoutError() => l10n.errorTimeout,
       UnauthorizedError() => l10n.errorUnauthorized,
-      MissingScopeError(scope: 'read' || null) =>
+      MissingScopeError(scope: ApiKeyScope.read) =>
         l10n.errorMissingReadPermission,
-      MissingScopeError(:final scope?) => l10n.errorMissingScope(scope),
+      MissingScopeError(:final scope?) => l10n.errorMissingScope(scope.name),
+      MissingScopeError(scope: null) => l10n.errorMissingUnknownScope,
       ForbiddenError() => l10n.errorForbidden,
       RateLimitedError(:final retryAfter?) => l10n.errorRateLimited(
         retryAfter.inSeconds,
       ),
       RateLimitedError() => l10n.errorRateLimitedNoDelay,
-      ServerError(:final statusCode) => l10n.errorServer(statusCode),
+      InternalError(:final statusCode) => l10n.errorInternal(statusCode),
       NotPaperlessAiError() => l10n.errorNotPaperlessAi,
       UnsupportedVersionError(:final found, :final minimum) =>
         l10n.errorUnsupportedVersion(found, minimum),

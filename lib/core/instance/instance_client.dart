@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'cursor_page.dart';
 import 'instance_error.dart';
 import 'instance_url.dart';
 import 'session_info.dart';
@@ -121,6 +122,38 @@ class InstanceClient {
     bool quiet = false,
   }) => _send('GET', path, query: query, quiet: quiet);
 
+  /// `GET` one page of a cursor-paged list such as `/api/documents`.
+  ///
+  /// Always sends [limit] (without it the Instance falls back to its legacy
+  /// page mode) and, after the first page, the [cursor] from the previous
+  /// page's [CursorPage.nextCursor]. Keep [query] (filters, sort) the same
+  /// for every page: the Instance rejects a cursor from another sort with
+  /// [BadRequestError] `invalid_cursor`.
+  ///
+  /// [parseItem] turns one entry of `results` into a [T]; entries it
+  /// returns null for are left out. Throws [NotPaperlessAiError] when the
+  /// answer is not a list page.
+  Future<CursorPage<T>> getPage<T>(
+    String path, {
+    required T? Function(Object? json) parseItem,
+    String? cursor,
+    int limit = 25,
+    Map<String, String> query = const {},
+  }) async {
+    final json = await getJson(
+      path,
+      query: {...query, 'limit': '$limit', 'cursor': ?cursor},
+    );
+    if (json is! Map || json['results'] is! List) {
+      throw const NotPaperlessAiError();
+    }
+    final next = json['nextCursor'];
+    return CursorPage(
+      items: [for (final item in json['results'] as List) ?parseItem(item)],
+      nextCursor: next is String && next.isNotEmpty ? next : null,
+    );
+  }
+
   /// `POST` a JSON body. Returns the decoded body. See [getJson] for
   /// [quiet].
   Future<Object?> postJson(String path, Object? body, {bool quiet = false}) =>
@@ -206,7 +239,7 @@ class InstanceClient {
 
     final code = json is Map ? json['code'] as String? : null;
     if (status >= 300 && status < 400) throw const NotPaperlessAiError();
-    if (status >= 500) throw ServerError(statusCode: status);
+    if (status >= 500) throw InternalError(statusCode: status);
     throw switch (status) {
       401 => const UnauthorizedError(),
       403 when code == 'scope_missing' => MissingScopeError(
@@ -223,10 +256,12 @@ class InstanceClient {
   }
 
   /// The scope only appears in the message: `... the "read" scope`.
-  static String? _scopeFrom(Object? json) {
+  static ApiKeyScope? _scopeFrom(Object? json) {
     final message = json is Map ? json['error'] : null;
     if (message is! String) return null;
-    return RegExp(r'"([a-z]+)" scope').firstMatch(message)?.group(1);
+    return ApiKeyScope.tryParse(
+      RegExp(r'"([a-z]+)" scope').firstMatch(message)?.group(1),
+    );
   }
 
   static Duration? _retryAfter(String? header) {

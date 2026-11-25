@@ -7,6 +7,7 @@ import '../features/connect/presentation/connect_screen.dart';
 import '../features/connection/presentation/connection_summary_screen.dart';
 import '../features/home/presentation/home_screen.dart';
 import '../features/start/presentation/start_screen.dart';
+import '../features/theme_sample/presentation/theme_sample_screen.dart';
 
 /// Route paths, kept in one place so features never hard-code locations.
 abstract final class AppRoutes {
@@ -18,6 +19,10 @@ abstract final class AppRoutes {
 
   /// Connection summary: archive mode and Capabilities.
   static const connection = '/home/connection';
+
+  /// Theme preview: the shared widgets in light and dark mode. Reachable
+  /// with and without a connection.
+  static const themeSample = '/theme-sample';
 
   /// Routes reachable without a connection.
   static const disconnected = {start, connect};
@@ -40,6 +45,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (!connection.hasValue && !connection.hasError) {
         return location == AppRoutes.loading ? null : AppRoutes.loading;
       }
+      if (location == AppRoutes.themeSample) return null;
       final connected = connection.value is Connected;
       if (connected) {
         final onPublicRoute =
@@ -62,6 +68,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.connect,
         builder: (context, state) => const ConnectScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.themeSample,
+        builder: (context, state) => const ThemeSampleScreen(),
       ),
       GoRoute(
         path: AppRoutes.home,

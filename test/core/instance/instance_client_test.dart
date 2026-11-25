@@ -96,7 +96,11 @@ void main() {
       expect(
         clientFor().checkReadAccess(),
         throwsA(
-          isA<MissingScopeError>().having((e) => e.scope, 'scope', 'read'),
+          isA<MissingScopeError>().having(
+            (e) => e.scope,
+            'scope',
+            ApiKeyScope.read,
+          ),
         ),
       );
     });
@@ -119,13 +123,13 @@ void main() {
       );
     });
 
-    test('5xx is a server error', () async {
+    test('5xx is an internal error', () async {
       instance.serverErrorStatus = 502;
 
       expect(
         clientFor().fetchSession(),
         throwsA(
-          isA<ServerError>().having((e) => e.statusCode, 'statusCode', 502),
+          isA<InternalError>().having((e) => e.statusCode, 'statusCode', 502),
         ),
       );
     });
@@ -172,6 +176,91 @@ void main() {
       instance.networkFailure = FakeNetworkFailure.timeout;
 
       expect(clientFor().fetchSession(), throwsA(isA<TimeoutError>()));
+    });
+  });
+
+  group('cursor pagination', () {
+    int? idOf(Object? json) => json is Map ? json['id'] as int? : null;
+
+    test('reads every Document page by page, following nextCursor', () async {
+      instance.documents = [for (var id = 1; id <= 5; id++) FakeDocument(id)];
+      final client = clientFor();
+
+      final first = await client.getPage(
+        '/api/documents',
+        limit: 2,
+        parseItem: idOf,
+      );
+      final second = await client.getPage(
+        '/api/documents',
+        limit: 2,
+        cursor: first.nextCursor,
+        parseItem: idOf,
+      );
+      final last = await client.getPage(
+        '/api/documents',
+        limit: 2,
+        cursor: second.nextCursor,
+        parseItem: idOf,
+      );
+
+      expect(first.items, [1, 2]);
+      expect(second.items, [3, 4]);
+      expect(last.items, [5]);
+      expect(first.isLast, isFalse);
+      expect(last.isLast, isTrue);
+      expect(last.nextCursor, isNull);
+    });
+
+    test('always sends limit so the Instance uses cursor mode', () async {
+      await clientFor().getPage('/api/documents', parseItem: idOf);
+
+      expect(instance.requests.single.uri.queryParameters['limit'], '25');
+      expect(
+        instance.requests.single.uri.queryParameters.containsKey('cursor'),
+        isFalse,
+      );
+    });
+
+    test('keeps filters next to the cursor', () async {
+      instance.documents = [for (var id = 1; id <= 3; id++) FakeDocument(id)];
+      final first = await clientFor().getPage(
+        '/api/documents',
+        limit: 1,
+        query: {'sort': '-created'},
+        parseItem: idOf,
+      );
+      await clientFor().getPage(
+        '/api/documents',
+        limit: 1,
+        cursor: first.nextCursor,
+        query: {'sort': '-created'},
+        parseItem: idOf,
+      );
+
+      final sent = instance.requests.last.uri.queryParameters;
+      expect(sent['sort'], '-created');
+      expect(sent['cursor'], first.nextCursor);
+    });
+
+    test('a cursor the Instance rejects is a bad request with its code', () {
+      expect(
+        clientFor().getPage('/api/documents', cursor: 'stale', parseItem: idOf),
+        throwsA(
+          isA<BadRequestError>().having(
+            (e) => e.code,
+            'code',
+            'invalid_cursor',
+          ),
+        ),
+      );
+    });
+
+    test('an answer without results is not a Paperless-AI list', () {
+      expect(
+        clientFor().getPage('/api/session', parseItem: idOf),
+        throwsA(isA<NotPaperlessAiError>()),
+      );
     });
   });
 

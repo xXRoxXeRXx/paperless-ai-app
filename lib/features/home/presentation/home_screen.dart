@@ -7,6 +7,7 @@ import '../../../core/capabilities/capabilities.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_mode_selector.dart';
+import '../../../core/widgets/app_button.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../connection/presentation/capabilities_state_view.dart';
 
@@ -107,6 +108,16 @@ class HomeScreen extends ConsumerWidget {
             Text(l10n.themeSectionTitle, style: theme.textTheme.titleLarge),
             const SizedBox(height: AppSpacingTokens.sm),
             const ThemeModeSelector(),
+            const SizedBox(height: AppSpacingTokens.sm),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AppButton(
+                label: l10n.themeSampleOpen,
+                icon: Icons.palette_outlined,
+                style: AppButtonStyle.text,
+                onPressed: () => context.push(AppRoutes.themeSample),
+              ),
+            ),
           ],
         ),
       ),

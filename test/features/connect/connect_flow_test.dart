@@ -87,6 +87,12 @@ void main() {
       (f) => f.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'chat'}),
       'not allowed to read documents',
     ),
+    'missing scope the Instance does not name': (
+      (f) => f
+        ..keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'chat'})
+        ..namesMissingScope = false,
+      'This API Key lacks a permission the app needs.',
+    ),
     'rate limited': (
       (f) => f.keys[FakeInstance.validKey] = const FakeApiKey(
         rateLimited: true,
@@ -94,7 +100,10 @@ void main() {
       ),
       'Try again in 42 seconds.',
     ),
-    'server error': ((f) => f.serverErrorStatus = 500, 'server error'),
+    'internal error': (
+      (f) => f.serverErrorStatus = 500,
+      'The Instance reported an internal error (500).',
+    ),
     'Instance too old': ((f) => f.version = '4.4.0', 'Paperless-AI 4.4.0'),
     'not Paperless-AI': (
       (f) => f.notPaperlessAi = true,

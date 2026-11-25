@@ -69,7 +69,7 @@ void main() {
     );
   });
 
-  testWidgets('connection details show mode and permissions', (tester) async {
+  testWidgets('connection details show mode and Capabilities', (tester) async {
     final instance = FakeInstance();
     instance.keys[FakeInstance.validKey] = const FakeApiKey(
       scopes: {'read', 'chat'},
@@ -80,6 +80,8 @@ void main() {
 
     expect(find.text('Built-in Archive'), findsOneWidget);
     expect(find.text('4.5.2'), findsOneWidget);
+    expect(find.text('What this Instance allows'), findsOneWidget);
+    expect(find.textContaining('Permission'), findsNothing);
     expect(find.text('Read documents'), findsOneWidget);
     expect(find.text('Not allowed by the API Key'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Family'), 100);
@@ -98,6 +100,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Companion-Modus'), findsOneWidget);
+    expect(find.text('Was diese Instanz erlaubt'), findsOneWidget);
+    expect(find.textContaining('Berechtigungen'), findsNothing);
     await tester.scrollUntilVisible(
       find.text('Im Companion-Modus gibt es keine Bibliotheken.'),
       100,
@@ -117,5 +121,33 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Not allowed by the API Key'), findsNothing);
+  });
+
+  testWidgets('a rate limit during the check shows the retry delay', (
+    tester,
+  ) async {
+    final instance = FakeInstance();
+    instance.keys[FakeInstance.validKey] = const FakeApiKey(
+      rateLimited: true,
+      retryAfterSeconds: 12,
+    );
+    await _startConnected(tester, instance);
+
+    expect(
+      find.text('Could not check what this Instance allows'),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'Too many requests with this API Key. Try again in 12 seconds.',
+      ),
+      findsOneWidget,
+    );
+
+    instance.keys[FakeInstance.validKey] = const FakeApiKey();
+    await tester.tap(find.text('Check again').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Archive Chat'), findsOneWidget);
   });
 }

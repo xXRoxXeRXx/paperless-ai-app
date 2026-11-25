@@ -65,6 +65,15 @@ class FakeLibrary {
   final String? role;
 }
 
+/// One Document of a [FakeInstance], listed by `GET /api/documents`.
+class FakeDocument {
+  const FakeDocument(this.id, {String? title})
+    : title = title ?? 'Document $id';
+
+  final int id;
+  final String title;
+}
+
 /// An in-memory Paperless-AI Instance behind dio's [HttpClientAdapter]
 /// seam. It reproduces the v4.5 HTTP contract documented for spec #1
 /// (auth order, error bodies, `/api/session`, scope checks, rate limit).
@@ -90,6 +99,11 @@ class FakeInstance implements HttpClientAdapter {
   /// default with all scopes.
   static const validKey = 'pai_abcd1234_S3cretS3cretS3cretS3cret';
 
+  /// The Documents `GET /api/documents` lists, in this order, cursor-paged.
+  List<FakeDocument> documents = const [
+    FakeDocument(42, title: 'Invoice ACME 2026-10'),
+  ];
+
   /// The Libraries `GET /api/libraries` lists (Built-in Archive only).
   List<FakeLibrary> libraries = const [
     FakeLibrary(id: 1, name: 'Household', role: 'editor'),
@@ -114,6 +128,10 @@ class FakeInstance implements HttpClientAdapter {
 
   /// When true unauthenticated requests are redirected to `/login` (v3).
   bool redirectsToLogin = false;
+
+  /// When false, `scope_missing` answers leave the scope out of the
+  /// message (the scope is only ever named there).
+  bool namesMissingScope = true;
 
   /// Every request the app sent, in order.
   final List<RequestOptions> requests = [];
@@ -208,7 +226,9 @@ class FakeInstance implements HttpClientAdapter {
     }
     if (!account.scopes.contains(route.scope)) {
       return _json(403, {
-        'error': 'The API key does not have the "${route.scope}" scope',
+        'error': namesMissingScope
+            ? 'The API key does not have the "${route.scope}" scope'
+            : 'The API key lacks a required scope',
         'code': 'scope_missing',
       });
     }
@@ -297,30 +317,45 @@ class FakeInstance implements HttpClientAdapter {
   static final Map<String, _Route> _routes = {
     'GET /api/documents': _Route('read', (fake, options) {
       final library = fake.archiveMode == FakeArchiveMode.builtin ? 1 : null;
+      final query = options.uri.queryParameters;
+      final limit = (int.tryParse(query['limit'] ?? '') ?? 25).clamp(1, 250);
+      // Opaque to the app; the real cursors are base64 JSON or `p<page>`.
+      final cursor = query['cursor'];
+      final start = cursor == null
+          ? 0
+          : int.tryParse(cursor.startsWith('fc') ? cursor.substring(2) : '');
+      if (start == null || start > fake.documents.length) {
+        return _json(400, {
+          'error': 'Invalid cursor',
+          'code': 'invalid_cursor',
+        });
+      }
+      final end = (start + limit).clamp(0, fake.documents.length);
       return _json(200, {
-        'count': options.uri.queryParameters['count'] == 'false' ? null : 1,
+        'count': query['count'] == 'false' ? null : fake.documents.length,
         'results': [
-          {
-            'id': 42,
-            'title': 'Invoice ACME 2026-10',
-            'created': '2026-10-03',
-            'correspondent': 3,
-            'document_type': 1,
-            'tags': [5, 7],
-            'added': '2026-10-04T08:12:00.000Z',
-            'modified': '2026-10-04T08:15:21.000Z',
-            'original_file_name': 'scan_0042.pdf',
-            'mime_type': 'application/pdf',
-            'page_count': 2,
-            'archive_serial_number': null,
-            'storage_path': null,
-            'owner': null,
-            'library_id': library,
-            'custom_fields': [],
-            'status': 'processed',
-          },
+          for (final document in fake.documents.sublist(start, end))
+            {
+              'id': document.id,
+              'title': document.title,
+              'created': '2026-10-03',
+              'correspondent': 3,
+              'document_type': 1,
+              'tags': [5, 7],
+              'added': '2026-10-04T08:12:00.000Z',
+              'modified': '2026-10-04T08:15:21.000Z',
+              'original_file_name': 'scan_0042.pdf',
+              'mime_type': 'application/pdf',
+              'page_count': 2,
+              'archive_serial_number': null,
+              'storage_path': null,
+              'owner': null,
+              'library_id': library,
+              'custom_fields': [],
+              'status': 'processed',
+            },
         ],
-        'nextCursor': null,
+        'nextCursor': end < fake.documents.length ? 'fc$end' : null,
       });
     }),
     'GET /api/libraries': _Route('read', (fake, options) {

@@ -149,6 +149,10 @@
       }
     }
   },
+  "errorMissingUnknownScope": "This API Key lacks a permission the app needs.",
+  "@errorMissingUnknownScope": {
+    "description": "Error: key lacks a scope the Instance did not name."
+  },
   "errorForbidden": "This API Key is not allowed to do this.",
   "@errorForbidden": {
     "description": "Error: other HTTP 403."
@@ -166,8 +170,8 @@
   "@errorRateLimitedNoDelay": {
     "description": "Error: HTTP 429 without a retry delay."
   },
-  "errorServer": "The Instance reported a server error ({status}). Try again later.",
-  "@errorServer": {
+  "errorInternal": "The Instance reported an internal error ({status}). Try again later.",
+  "@errorInternal": {
     "description": "Error: HTTP 5xx.",
     "placeholders": {
       "status": {
@@ -325,33 +329,33 @@
   "@connectionUser": {
     "description": "Label of the user row."
   },
-  "connectionPermissions": "Permissions of the API Key",
-  "@connectionPermissions": {
-    "description": "Heading of the permissions section."
+  "connectionCapabilities": "What this Instance allows",
+  "@connectionCapabilities": {
+    "description": "Heading of the Capabilities section: what the Instance and the API Key allow the app to do."
   },
-  "permissionRead": "Read documents",
-  "@permissionRead": {
-    "description": "Permission row: reading documents."
+  "capabilityRead": "Read documents",
+  "@capabilityRead": {
+    "description": "Capability row: reading documents."
   },
-  "permissionDocumentChat": "Document Chat",
-  "@permissionDocumentChat": {
-    "description": "Permission row: chatting about one document."
+  "capabilityDocumentChat": "Document Chat",
+  "@capabilityDocumentChat": {
+    "description": "Capability row: chatting about one document."
   },
   "accessAllowed": "Allowed",
   "@accessAllowed": {
-    "description": "Permission status: allowed."
+    "description": "Capability status: available."
   },
   "accessNotAllowed": "Not allowed by the API Key",
   "@accessNotAllowed": {
-    "description": "Permission status: the key lacks the scope."
+    "description": "Capability status: the key lacks the scope."
   },
   "accessDisabledOnInstance": "Switched off on the Instance",
   "@accessDisabledOnInstance": {
-    "description": "Permission status: disabled on the Instance."
+    "description": "Capability status: disabled on the Instance."
   },
   "accessNoWritableLibrary": "No Library you may add to",
   "@accessNoWritableLibrary": {
-    "description": "Permission status: no writable Library."
+    "description": "Capability status: no writable Library."
   },
   "connectionNoLibraries": "Companion Mode has no Libraries.",
   "@connectionNoLibraries": {
@@ -372,5 +376,74 @@
   "libraryRoleAdmin": "Administrator",
   "@libraryRoleAdmin": {
     "description": "Library role: administrator who is not a member."
+  },
+  "themeSampleOpen": "Preview theme",
+  "@themeSampleOpen": {
+    "description": "Link from the theme section to the theme preview."
+  },
+  "themeSampleTitle": "Theme preview",
+  "@themeSampleTitle": {
+    "description": "App bar title of the theme preview."
+  },
+  "themeSampleButtons": "Buttons",
+  "@themeSampleButtons": {
+    "description": "Theme preview heading: buttons."
+  },
+  "themeSampleFilled": "Filled",
+  "@themeSampleFilled": {
+    "description": "Theme preview: filled button."
+  },
+  "themeSampleTonal": "Tonal",
+  "@themeSampleTonal": {
+    "description": "Theme preview: tonal button."
+  },
+  "themeSampleOutlined": "Outlined",
+  "@themeSampleOutlined": {
+    "description": "Theme preview: outlined button."
+  },
+  "themeSampleText": "Text",
+  "@themeSampleText": {
+    "description": "Theme preview: text button."
+  },
+  "themeSampleCards": "Cards",
+  "@themeSampleCards": {
+    "description": "Theme preview heading: cards."
+  },
+  "themeSampleCardTitle": "Sample card",
+  "@themeSampleCardTitle": {
+    "description": "Theme preview: card title."
+  },
+  "themeSampleCardBody": "Cards group related content.",
+  "@themeSampleCardBody": {
+    "description": "Theme preview: card body."
+  },
+  "themeSampleListItems": "List items",
+  "@themeSampleListItems": {
+    "description": "Theme preview heading: list items."
+  },
+  "themeSampleListItemSubtitle": "Supporting text",
+  "@themeSampleListItemSubtitle": {
+    "description": "Theme preview: list item subtitle."
+  },
+  "themeSampleNavHome": "Home",
+  "@themeSampleNavHome": {
+    "description": "Theme preview: navigation destination."
+  },
+  "themeSampleNavSearch": "Search",
+  "@themeSampleNavSearch": {
+    "description": "Theme preview: navigation destination."
+  },
+  "themeSampleNavSettings": "Settings",
+  "@themeSampleNavSettings": {
+    "description": "Theme preview: navigation destination."
+  },
+  "themeSampleListItem": "List item {number}",
+  "@themeSampleListItem": {
+    "description": "Theme preview: list item title.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
   }
 }

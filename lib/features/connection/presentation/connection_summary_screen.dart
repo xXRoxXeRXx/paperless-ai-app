@@ -75,14 +75,14 @@ class _Details extends StatelessWidget {
         _Row(label: l10n.connectionVersion, value: caps.instanceVersion),
         if (caps.username case final username?)
           _Row(label: l10n.connectionUser, value: username),
-        heading(l10n.connectionPermissions),
+        heading(l10n.connectionCapabilities),
         _AccessRow(
-          label: l10n.permissionRead,
+          label: l10n.capabilityRead,
           access: caps.canRead ? Access.available : Access.missingPermission,
         ),
         _AccessRow(label: l10n.homeArchiveChat, access: caps.archiveChat),
         _AccessRow(
-          label: l10n.permissionDocumentChat,
+          label: l10n.capabilityDocumentChat,
           access: caps.documentChat,
         ),
         _AccessRow(label: l10n.homeUpload, access: caps.upload),

@@ -6,12 +6,12 @@ An **unofficial community client** for Paperless-AI on iOS and Android. It lets 
 
 ## Status
 
-Early development. The app currently starts, shows a themed start screen in German or English and supports light, dark and system theme. Connecting to an Instance is the next step.
+Early development. The app connects to an Instance with an API Key (the key is kept in the Keychain or Keystore), detects what the Instance and the key allow (the Capabilities) and shows only the entry points those cover. The app is available in German and English, with light, dark and system theme; a theme preview shows the shared widgets in both modes. Browsing, search, upload and chat follow in later phases.
 
 ## Requirements
 
 - iOS 15 or later, Android 8.0 (API 26) or later
-- A Paperless-AI Instance (v4 or later) reachable over HTTPS and an API Key issued by it
+- A Paperless-AI Instance running version 4.5.0 or later, reachable over HTTPS, and an API Key issued by it
 
 ## Development
 
@@ -27,6 +27,8 @@ flutter run
 Project layout:
 
 - `lib/app/` - root widget and router
+- `lib/core/instance/` - the only code that talks to an Instance (HTTPS, API Key header, errors, cursor paging)
+- `lib/core/connection/`, `lib/core/capabilities/` - connection state and Capability detection
 - `lib/core/theme/` - the single theme layer (design tokens, light/dark themes, theme mode)
 - `lib/core/widgets/` - our own wrappers around UI components; features use these
 - `lib/features/<feature>/` - one folder per feature

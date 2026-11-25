@@ -99,7 +99,11 @@ void main() {
       (f) => f.keys[FakeInstance.validKey] = const FakeApiKey(
         scopes: {'chat', 'upload'},
       ),
-      isA<MissingScopeError>().having((e) => e.scope, 'scope', 'read'),
+      isA<MissingScopeError>().having(
+        (e) => e.scope,
+        'scope',
+        ApiKeyScope.read,
+      ),
     ),
     'rate limited': (
       (f) => f.keys[FakeInstance.validKey] = const FakeApiKey(
@@ -126,7 +130,7 @@ void main() {
       (f) => f.notPaperlessAi = true,
       isA<NotPaperlessAiError>(),
     ),
-    'server error': ((f) => f.serverErrorStatus = 503, isA<ServerError>()),
+    'internal error': ((f) => f.serverErrorStatus = 503, isA<InternalError>()),
     'timeout': (
       (f) => f.networkFailure = FakeNetworkFailure.timeout,
       isA<TimeoutError>(),
