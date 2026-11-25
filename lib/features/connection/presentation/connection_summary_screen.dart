@@ -16,8 +16,7 @@ class ConnectionSummaryScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final status = ref.watch(connectionControllerProvider).value;
-    final url = status is Connected ? status.credentials.url.toString() : '';
+    final url = ref.watch(connectedInstanceUrlProvider) ?? '';
     final checking = ref.watch(capabilitiesProvider).isLoading;
 
     return Scaffold(

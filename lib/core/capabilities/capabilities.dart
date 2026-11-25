@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../connection/connection_controller.dart';
 import '../instance/instance_client.dart';
-import '../instance/instance_error.dart';
 import '../instance/session_info.dart';
 
 /// Whether a function of the app can be used, and if not, why.
@@ -67,24 +66,23 @@ class Capabilities {
 
   /// Derives the Capabilities from what the Instance reported.
   ///
-  /// [hasChatScope] and [hasUploadScope] come from scope probes;
-  /// [libraries] from `GET /api/libraries` (empty without Libraries).
+  /// [scopes] come from scope probes; [libraries] from `GET /api/libraries`
+  /// (empty without Libraries).
   factory Capabilities.derive({
     required SessionInfo session,
-    required bool canRead,
-    required bool hasChatScope,
-    required bool hasUploadScope,
+    required KeyScopes scopes,
     required List<Library> libraries,
   }) {
     final archive = session.archive!;
-    final isAdmin = session.user == null || session.user!.role == 'admin';
+    final isAdmin =
+        session.user == null || session.user!.role == UserRole.admin;
     bool writable(Library l) =>
         l.role == LibraryRole.editor ||
         l.role == LibraryRole.owner ||
         (l.role == null && isAdmin);
 
     final Access upload;
-    if (!hasUploadScope) {
+    if (!scopes.upload) {
       upload = Access.missingPermission;
     } else if (archive.hasLibraries && !libraries.any(writable)) {
       upload = Access.noWritableLibrary;
@@ -92,14 +90,14 @@ class Capabilities {
       upload = Access.available;
     }
 
-    final documentChat = hasChatScope
+    final documentChat = scopes.chat
         ? Access.available
         : Access.missingPermission;
     return Capabilities(
       archiveMode: archive.mode,
       instanceVersion: session.version,
       username: session.user?.username,
-      canRead: canRead,
+      canRead: scopes.read,
       archiveChat: session.ragEnabled
           ? documentChat
           : Access.disabledOnInstance,
@@ -167,26 +165,16 @@ class CapabilitiesController extends AsyncNotifier<Capabilities?> {
   }
 
   static Future<Capabilities> _detect(InstanceClient client) async {
-    final session = await client.fetchSession();
-    if (!session.authenticated) throw const UnauthorizedError();
-    if (session.setupRequired || session.archive == null) {
-      throw const InstanceNotSetUpError();
-    }
+    final session = await client.fetchUsableSession();
+    final scopes = await client.probeScopes();
 
-    // One after the other, so a failure keeps its InstanceError type.
-    final canRead = await client.probeRead();
-    final hasChatScope = await client.probeChat();
-    final hasUploadScope = await client.probeUpload();
-
-    final libraries = session.archive!.hasLibraries && canRead
+    final libraries = session.archive!.hasLibraries && scopes.read
         ? _parseLibraries(await client.getJson('/api/libraries', quiet: true))
         : const <Library>[];
 
     return Capabilities.derive(
       session: session,
-      canRead: canRead,
-      hasChatScope: hasChatScope,
-      hasUploadScope: hasUploadScope,
+      scopes: scopes,
       libraries: libraries,
     );
   }

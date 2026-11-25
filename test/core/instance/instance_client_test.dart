@@ -29,7 +29,7 @@ void main() {
         expect(session.archive?.mode, ArchiveMode.builtIn);
         expect(session.archive?.hasLibraries, isTrue);
         expect(session.ragEnabled, isTrue);
-        expect(session.user?.role, 'member');
+        expect(session.user?.role, UserRole.member);
       },
     );
 
@@ -54,7 +54,7 @@ void main() {
 
     test('sends the key only in the x-api-key header over HTTPS', () async {
       await clientFor().fetchSession();
-      await clientFor().checkReadAccess();
+      await clientFor().getJson('/api/documents');
 
       for (final request in instance.requests) {
         expect(request.uri.scheme, 'https');
@@ -85,7 +85,8 @@ void main() {
   group('error mapping', () {
     test('unknown key on a protected route is unauthorized', () async {
       expect(
-        clientFor(key: 'pai_zzzz9999_wrongwrongwrongwrong').checkReadAccess(),
+        clientFor(key: 'pai_zzzz9999_wrongwrongwrongwrong')
+            .getJson('/api/documents'),
         throwsA(isA<UnauthorizedError>()),
       );
     });
@@ -94,7 +95,7 @@ void main() {
       instance.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'chat'});
 
       expect(
-        clientFor().checkReadAccess(),
+        clientFor().getJson('/api/documents'),
         throwsA(
           isA<MissingScopeError>().having(
             (e) => e.scope,
@@ -112,7 +113,7 @@ void main() {
       );
 
       expect(
-        clientFor().checkReadAccess(),
+        clientFor().getJson('/api/documents'),
         throwsA(
           isA<RateLimitedError>().having(
             (e) => e.retryAfter,
@@ -278,7 +279,7 @@ void main() {
       instance = FakeInstance();
       setup();
       try {
-        await clientFor().checkReadAccess();
+        await clientFor().getJson('/api/documents');
       } catch (e) {
         errors.add(e);
       }

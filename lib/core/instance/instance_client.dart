@@ -5,10 +5,30 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../credentials/credentials.dart';
 import 'cursor_page.dart';
 import 'instance_error.dart';
 import 'instance_url.dart';
+import 'instance_version.dart';
 import 'session_info.dart';
+
+/// What an API Key may do, found by side-effect-free scope probes.
+class KeyScopes {
+  const KeyScopes({
+    required this.read,
+    required this.chat,
+    required this.upload,
+  });
+
+  /// May read Documents (`read` scope).
+  final bool read;
+
+  /// May use the AI chat (`chat` scope).
+  final bool chat;
+
+  /// May add Documents (`upload` scope).
+  final bool upload;
+}
 
 /// The HTTP seam under every [InstanceClient]. Null means dio's real
 /// network adapter; tests override it with a fake Instance.
@@ -45,6 +65,16 @@ class InstanceClient {
     if (httpAdapter != null) _dio.httpClientAdapter = httpAdapter;
   }
 
+  /// A client for the Instance and API Key in [credentials].
+  InstanceClient.forCredentials(
+    Credentials credentials, {
+    HttpClientAdapter? httpAdapter,
+  }) : this(
+         url: credentials.url,
+         apiKey: credentials.apiKey,
+         httpAdapter: httpAdapter,
+       );
+
   final InstanceUrl url;
   final Dio _dio;
   final _permissionErrors = StreamController<InstanceError>.broadcast();
@@ -73,29 +103,54 @@ class InstanceClient {
     return session;
   }
 
-  /// Checks the key may read Documents (`read` scope), without changing
-  /// anything. Throws [MissingScopeError] when it may not.
-  Future<void> checkReadAccess() async {
-    await getJson('/api/documents', query: {'limit': '1', 'count': 'false'});
+  /// [fetchSession], then checks the app can work with this Instance and
+  /// key: Paperless-AI [minimumInstanceVersion] or newer
+  /// ([UnsupportedVersionError]), set up ([InstanceNotSetUpError]), and the
+  /// key accepted ([UnauthorizedError]).
+  Future<SessionInfo> fetchUsableSession() async {
+    final session = await fetchSession();
+    if (!isSupportedVersion(session.version)) {
+      throw UnsupportedVersionError(
+        found: session.version,
+        minimum: minimumInstanceVersion,
+      );
+    }
+    if (session.setupRequired || session.archive == null) {
+      throw const InstanceNotSetUpError();
+    }
+    if (!session.authenticated) throw const UnauthorizedError();
+    return session;
   }
 
+  /// Probes the `read`, `chat` and `upload` scopes, one after the other so
+  /// a failure (429, network) keeps its [InstanceError] type.
+  Future<KeyScopes> probeScopes() async => KeyScopes(
+    read: await probeRead(),
+    chat: await _probeChat(),
+    upload: await _probeUpload(),
+  );
+
+  /// Checks the key may read Documents (`read` scope), without changing
+  /// anything. Throws the Instance's [MissingScopeError] when it may not.
+  Future<void> checkReadAccess() => _readOneDocument();
+
   /// Whether the key may read Documents (`read` scope).
-  Future<bool> probeRead() => _probe(
-    () => getJson(
-      '/api/documents',
-      query: {'limit': '1', 'count': 'false'},
-      quiet: true,
-    ),
+  Future<bool> probeRead() => _probe(() => _readOneDocument(quiet: true));
+
+  Future<Object?> _readOneDocument({bool quiet = false}) => getJson(
+    '/api/documents',
+    query: {'limit': '1', 'count': 'false'},
+    quiet: quiet,
   );
 
   /// Whether the key may use the AI chat (`chat` scope). Sends an empty
   /// search that the Instance rejects before running it.
-  Future<bool> probeChat() =>
+  Future<bool> _probeChat() =>
       _probe(() => postJson('/api/rag/search', const {}, quiet: true));
 
   /// Whether the key may add Documents (`upload` scope). Sends an empty
   /// JSON body that the Instance rejects before storing anything.
-  Future<bool> probeUpload() =>
+  Future<bool> _probeUpload() =>
       _probe(() => postJson('/api/documents/upload', const {}, quiet: true));
 
   /// Runs a side-effect-free scope probe: the Instance checks the scope

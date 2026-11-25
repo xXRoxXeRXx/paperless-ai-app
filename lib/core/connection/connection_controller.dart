@@ -5,7 +5,6 @@ import '../credentials/credential_store.dart';
 import '../credentials/credentials.dart';
 import '../instance/instance_client.dart';
 import '../instance/instance_error.dart';
-import '../instance/instance_version.dart';
 import '../instance/session_info.dart';
 
 /// Whether the app is connected to an Instance.
@@ -41,28 +40,16 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   /// Runs the connection check against the Instance and, when it passes,
   /// stores [credentials] and switches to [Connected].
   ///
-  /// The check: the Instance answers `/api/session` like Paperless-AI
-  /// [minimumInstanceVersion] or newer, is set up, accepts the key, and the
-  /// key may read Documents. Throws an [InstanceError] otherwise; nothing is
+  /// The check: [InstanceClient.fetchUsableSession] passes and the key may
+  /// read Documents. Throws an [InstanceError] otherwise; nothing is
   /// stored then.
   Future<void> connect(Credentials credentials) async {
-    final client = InstanceClient(
-      url: credentials.url,
-      apiKey: credentials.apiKey,
+    final client = InstanceClient.forCredentials(
+      credentials,
       httpAdapter: ref.read(instanceHttpAdapterProvider),
     );
     try {
-      final session = await client.fetchSession();
-      if (!isSupportedVersion(session.version)) {
-        throw UnsupportedVersionError(
-          found: session.version,
-          minimum: minimumInstanceVersion,
-        );
-      }
-      if (session.setupRequired || session.archive == null) {
-        throw const InstanceNotSetUpError();
-      }
-      if (!session.authenticated) throw const UnauthorizedError();
+      final session = await client.fetchUsableSession();
       await client.checkReadAccess();
 
       await ref.read(credentialStoreProvider).write(credentials);
@@ -85,15 +72,21 @@ final connectionControllerProvider =
       ConnectionController.new,
     );
 
+/// The URL of the connected Instance, for display. Null while
+/// disconnected.
+final connectedInstanceUrlProvider = Provider<String?>((ref) {
+  final status = ref.watch(connectionControllerProvider).value;
+  return status is Connected ? status.credentials.url.toString() : null;
+});
+
 /// The Instance client for the current connection, or null when
 /// disconnected. Rebuilt (and the old one closed) when the connection
 /// changes. Feature code talks to the Instance only through this.
 final instanceClientProvider = Provider<InstanceClient?>((ref) {
   final status = ref.watch(connectionControllerProvider).value;
   if (status is! Connected) return null;
-  final client = InstanceClient(
-    url: status.credentials.url,
-    apiKey: status.credentials.apiKey,
+  final client = InstanceClient.forCredentials(
+    status.credentials,
     httpAdapter: ref.watch(instanceHttpAdapterProvider),
   );
   ref.onDispose(client.close);

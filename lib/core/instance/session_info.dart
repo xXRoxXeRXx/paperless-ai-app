@@ -17,14 +17,26 @@ class ArchiveInfo {
   final bool hasLibraries;
 }
 
+/// A user's role on the Instance.
+enum UserRole {
+  admin,
+  member;
+
+  static UserRole? tryParse(Object? value) => switch (value) {
+    'admin' => admin,
+    'member' => member,
+    _ => null,
+  };
+}
+
 /// The user behind the API Key. Absent for the pre-4.5 global key.
 class SessionUser {
   const SessionUser({required this.username, this.role});
 
   final String username;
 
-  /// `admin` or `member`.
-  final String? role;
+  /// Null when the Instance did not report a known role.
+  final UserRole? role;
 }
 
 /// Parsed answer of `GET /api/session`, the Instance's discovery endpoint.
@@ -73,7 +85,7 @@ class SessionInfo {
       user: userJson is Map && userJson['username'] is String
           ? SessionUser(
               username: userJson['username'] as String,
-              role: userJson['role'] as String?,
+              role: UserRole.tryParse(userJson['role']),
             )
           : null,
     );

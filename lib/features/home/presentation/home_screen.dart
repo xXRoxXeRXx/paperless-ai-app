@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
+import '../../../core/capabilities/capabilities_text.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_mode_selector.dart';
@@ -45,8 +46,7 @@ class HomeScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final status = ref.watch(connectionControllerProvider).value;
-    final url = status is Connected ? status.credentials.url.toString() : '';
+    final url = ref.watch(connectedInstanceUrlProvider) ?? '';
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.appTitle)),
@@ -142,30 +142,28 @@ class _EntryPoints extends StatelessWidget {
         _EntryTile(
           icon: Icons.forum_outlined,
           title: l10n.homeArchiveChat,
-          access: caps.archiveChat,
-          availableText: l10n.homeArchiveChatAvailable,
-          unavailableText: switch (caps.archiveChat) {
-            Access.disabledOnInstance => l10n.accessChatDisabled,
-            _ => l10n.accessChatMissingPermission,
-          },
+          subtitle: l10n.homeArchiveChatAvailable,
+          unavailableReason: unavailableReasonText(
+            l10n,
+            caps.archiveChat,
+            missingPermission: l10n.accessChatMissingPermission,
+          ),
         ),
         _EntryTile(
           icon: Icons.upload_file_outlined,
           title: l10n.homeUpload,
-          access: caps.upload,
-          availableText: l10n.homeUploadAvailable,
-          unavailableText: switch (caps.upload) {
-            Access.noWritableLibrary => l10n.accessUploadNoLibrary,
-            _ => l10n.accessUploadMissingPermission,
-          },
+          subtitle: l10n.homeUploadAvailable,
+          unavailableReason: unavailableReasonText(
+            l10n,
+            caps.upload,
+            missingPermission: l10n.accessUploadMissingPermission,
+          ),
         ),
         if (caps.hasLibraries)
           _EntryTile(
             icon: Icons.folder_copy_outlined,
             title: l10n.homeLibraries,
-            access: Access.available,
-            availableText: l10n.homeLibrariesCount(caps.libraries.length),
-            unavailableText: '',
+            subtitle: l10n.homeLibrariesCount(caps.libraries.length),
           ),
       ],
     );
@@ -176,26 +174,28 @@ class _EntryTile extends StatelessWidget {
   const _EntryTile({
     required this.icon,
     required this.title,
-    required this.access,
-    required this.availableText,
-    required this.unavailableText,
+    required this.subtitle,
+    this.unavailableReason,
   });
 
   final IconData icon;
   final String title;
-  final Access access;
-  final String availableText;
-  final String unavailableText;
+
+  /// Shown while the function is available.
+  final String subtitle;
+
+  /// Why the function cannot be used; null when it can.
+  final String? unavailableReason;
 
   @override
   Widget build(BuildContext context) {
-    final available = access.isAvailable;
+    final available = unavailableReason == null;
     return Card(
       child: ListTile(
         enabled: available,
         leading: Icon(available ? icon : Icons.block),
         title: Text(title),
-        subtitle: Text(available ? availableText : unavailableText),
+        subtitle: Text(unavailableReason ?? subtitle),
         trailing: available ? const Icon(Icons.chevron_right) : null,
         onTap: () => ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(AppLocalizations.of(context).homeComingLater)),
