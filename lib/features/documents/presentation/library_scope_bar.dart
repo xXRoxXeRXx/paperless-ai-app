@@ -1,12 +1,50 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Slot above the Document list for choosing one Library or all readable
-/// ones. Empty until Library browsing arrives; it must stay empty when
-/// the Capabilities say the Instance has no Libraries, and changes the
-/// list only through `documentQueryProvider` (`libraryId`).
-class LibraryScopeBar extends StatelessWidget {
+import '../../../core/capabilities/capabilities.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_menu_button.dart';
+import '../../../core/widgets/app_menu_chip.dart';
+import '../../../l10n/generated/app_localizations.dart';
+import 'document_list_controller.dart';
+
+/// Picks one Library or all readable ones above the Document list.
+///
+/// Shown only when the Capabilities say the Instance has Libraries, so
+/// Companion Mode gets no Library controls. It offers only the Libraries
+/// the key may read and changes the list (and the keyword search, which
+/// shares the query) through `documentQueryProvider` (`libraryId`).
+class LibraryScopeBar extends ConsumerWidget {
   const LibraryScopeBar({super.key});
 
   @override
-  Widget build(BuildContext context) => const SizedBox.shrink();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final caps = ref.watch(capabilitiesProvider).value;
+    if (caps == null || !caps.hasLibraries || caps.libraries.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final l10n = AppLocalizations.of(context);
+    final selected = ref.watch(
+      documentQueryProvider.select((q) => q.libraryId),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacingTokens.md),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: AppMenuChip<int?>(
+          icon: Icons.folder_copy_outlined,
+          tooltip: l10n.libraryFilterTooltip,
+          selected: selected,
+          onSelected: (id) => ref
+              .read(documentQueryProvider.notifier)
+              .update((q) => q.copyWith(libraryId: id)),
+          options: [
+            AppMenuOption(value: null, label: l10n.libraryFilterAll),
+            for (final library in caps.libraries)
+              AppMenuOption(value: library.id, label: library.name),
+          ],
+        ),
+      ),
+    );
+  }
 }

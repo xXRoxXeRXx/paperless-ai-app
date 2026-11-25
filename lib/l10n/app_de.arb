@@ -115,6 +115,8 @@
   "documentsLoadMoreFailed": "Weitere Dokumente konnten nicht geladen werden.",
   "documentsTryAgain": "Erneut versuchen",
   "documentsDetailComingLater": "Die Dokumentansicht kommt in einer späteren Version der App.",
+  "libraryFilterAll": "Alle Bibliotheken",
+  "libraryFilterTooltip": "Bibliothek",
   "searchHint": "Suche in Dokumenten",
   "searchClear": "Suche löschen",
   "searchNoResultsTitle": "Keine passenden Dokumente",

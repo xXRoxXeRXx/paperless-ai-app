@@ -506,6 +506,14 @@
   "@documentsDetailComingLater": {
     "description": "Placeholder on the Document detail screen."
   },
+  "libraryFilterAll": "All libraries",
+  "@libraryFilterAll": {
+    "description": "Library filter above the Document list: browse every readable Library."
+  },
+  "libraryFilterTooltip": "Library",
+  "@libraryFilterTooltip": {
+    "description": "Tooltip of the Library filter above the Document list."
+  },
   "searchHint": "Search documents",
   "@searchHint": {
     "description": "Document list: hint in the keyword search field."
