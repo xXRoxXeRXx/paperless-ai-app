@@ -1,4 +1,6 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../data/document_facets.dart';
 import '../data/document_query.dart';
@@ -55,3 +57,13 @@ final documentFacetsProvider = FutureProvider.autoDispose<DocumentFacets>((
   if (repository == null) return const DocumentFacets();
   return repository.fetchFacets(query);
 }, retry: (_, _) => null);
+
+/// A range of days such as `May 1, 2026 – Sep 30, 2026`, in the app's
+/// language; an open end shows as `…`.
+String formatDayRange(BuildContext context, DateTime? from, DateTime? to) {
+  final format = DateFormat.yMMMd(
+    Localizations.localeOf(context).toLanguageTag(),
+  );
+  String day(DateTime? d) => d == null ? '…' : format.format(d);
+  return '${day(from)} – ${day(to)}';
+}

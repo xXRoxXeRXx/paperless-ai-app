@@ -133,5 +133,11 @@
   "filterCorrespondent": "Korrespondent",
   "filterDocumentType": "Dokumenttyp",
   "filterChipCorrespondent": "Von: {name}",
-  "filterChipDocumentType": "Typ: {name}"
+  "filterChipDocumentType": "Typ: {name}",
+  "filterDates": "Zeitraum",
+  "filterCreated": "Erstellt",
+  "filterAdded": "Hinzugefügt",
+  "filterAnyTime": "Beliebig",
+  "filterChipCreated": "Erstellt: {range}",
+  "filterChipAdded": "Hinzugefügt: {range}"
 }

@@ -196,4 +196,42 @@ void main() {
     expect(find.text('From: City Council'), findsOneWidget);
     expect(find.text('Type: Bill'), findsOneWidget);
   });
+
+  testWidgets('created and added date ranges narrow the list', (tester) async {
+    final instance = _instance();
+    await _openDocuments(tester, instance);
+    await _openFilters(tester);
+
+    await _pickRange(tester, 'Created', '05/01/2026', '09/30/2026');
+    await _pickRange(tester, 'Added', '01/01/2026', '07/31/2026');
+    await _closeFilters(tester);
+
+    final query = _lastPageQuery(instance);
+    expect(query['createdFrom'], '2026-05-01');
+    expect(query['createdTo'], '2026-09-30');
+    expect(query['addedFrom'], '2026-01-01');
+    expect(query['addedTo'], '2026-07-31');
+    expect(find.text('Tax bill'), findsOneWidget);
+    expect(find.text('ACME bill'), findsNothing);
+    expect(find.text('Council letter'), findsNothing);
+    expect(find.text('Created: May 1, 2026 – Sep 30, 2026'), findsOneWidget);
+    expect(find.text('Added: Jan 1, 2026 – Jul 31, 2026'), findsOneWidget);
+  });
+}
+
+/// Opens the date range of filter [label] and types [start] and [end] in
+/// the picker's input mode.
+Future<void> _pickRange(
+  WidgetTester tester,
+  String label,
+  String start,
+  String end,
+) async {
+  await _pick(tester, label);
+  await tester.tap(find.byTooltip('Switch to input'));
+  await tester.pumpAndSettle();
+  await tester.enterText(find.widgetWithText(TextField, 'Start Date'), start);
+  await tester.enterText(find.widgetWithText(TextField, 'End Date'), end);
+  await tester.tap(find.text('OK'));
+  await tester.pumpAndSettle();
 }

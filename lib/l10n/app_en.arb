@@ -606,5 +606,39 @@
         "type": "String"
       }
     }
+  },
+  "filterDates": "Dates",
+  "@filterDates": {
+    "description": "Filter sheet: date ranges section heading."
+  },
+  "filterCreated": "Created",
+  "@filterCreated": {
+    "description": "Filter sheet: created date range option."
+  },
+  "filterAdded": "Added",
+  "@filterAdded": {
+    "description": "Filter sheet: added date range option."
+  },
+  "filterAnyTime": "Any time",
+  "@filterAnyTime": {
+    "description": "Filter sheet: no date range picked."
+  },
+  "filterChipCreated": "Created: {range}",
+  "@filterChipCreated": {
+    "description": "Active filter chip: created date range.",
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "filterChipAdded": "Added: {range}",
+  "@filterChipAdded": {
+    "description": "Active filter chip: added date range.",
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
   }
 }

@@ -5,6 +5,8 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_check_list_item.dart';
+import '../../../core/widgets/app_date_range_picker.dart';
+import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_section_heading.dart';
 import '../../../core/widgets/app_segmented_choice.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -39,6 +41,26 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
 
   void _update(DocumentQuery Function(DocumentQuery q) change) =>
       ref.read(documentQueryProvider.notifier).update(change);
+
+  Future<void> _pickRange(
+    DateTime? from,
+    DateTime? to,
+    DocumentQuery Function(DocumentQuery q, DateTimeRange range) apply,
+  ) async {
+    final range = await showAppDateRangePicker(
+      context,
+      initial: from == null || to == null
+          ? null
+          : DateTimeRange(start: from, end: to),
+    );
+    if (range == null || !mounted) return;
+    _update((q) => apply(q, range));
+  }
+
+  String _rangeText(AppLocalizations l10n, DateTime? from, DateTime? to) =>
+      from == null && to == null
+      ? l10n.filterAnyTime
+      : formatDayRange(context, from, to);
 
   /// [ids] with [id] added or removed.
   static List<int> _toggle(List<int> ids, int id, bool add) => [
@@ -140,6 +162,33 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
                     ),
                   ),
                 ),
+              AppSectionHeading(l10n.filterDates),
+              AppListItem(
+                title: l10n.filterCreated,
+                subtitle: _rangeText(l10n, query.createdFrom, query.createdTo),
+                leadingIcon: Icons.event,
+                inset: false,
+                onTap: () => _pickRange(
+                  query.createdFrom,
+                  query.createdTo,
+                  (q, range) => q.copyWith(
+                    createdFrom: range.start,
+                    createdTo: range.end,
+                  ),
+                ),
+              ),
+              AppListItem(
+                title: l10n.filterAdded,
+                subtitle: _rangeText(l10n, query.addedFrom, query.addedTo),
+                leadingIcon: Icons.add_circle_outline,
+                inset: false,
+                onTap: () => _pickRange(
+                  query.addedFrom,
+                  query.addedTo,
+                  (q, range) =>
+                      q.copyWith(addedFrom: range.start, addedTo: range.end),
+                ),
+              ),
             ],
           ),
         ),

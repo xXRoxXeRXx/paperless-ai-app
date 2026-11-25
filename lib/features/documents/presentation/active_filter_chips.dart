@@ -19,7 +19,7 @@ class ActiveFilterChips extends ConsumerWidget {
     final query = ref.watch(documentQueryProvider);
     final metadata =
         ref.watch(documentMetadataProvider).value ?? DocumentMetadata.empty;
-    final chips = _chips(l10n, query, metadata);
+    final chips = _chips(context, l10n, query, metadata);
     if (chips.isEmpty) return const SizedBox.shrink();
 
     void update(DocumentQuery Function(DocumentQuery q) change) =>
@@ -46,6 +46,7 @@ class ActiveFilterChips extends ConsumerWidget {
   }
 
   static List<_Chip> _chips(
+    BuildContext context,
     AppLocalizations l10n,
     DocumentQuery query,
     DocumentMetadata metadata,
@@ -76,6 +77,20 @@ class ActiveFilterChips extends ConsumerWidget {
         _Chip(
           l10n.filterChipDocumentType(metadata.documentTypeName(id) ?? '#$id'),
           (q) => q.copyWith(documentTypeIds: _without(q.documentTypeIds, id)),
+        ),
+      if (query.createdFrom != null || query.createdTo != null)
+        _Chip(
+          l10n.filterChipCreated(
+            formatDayRange(context, query.createdFrom, query.createdTo),
+          ),
+          (q) => q.copyWith(createdFrom: null, createdTo: null),
+        ),
+      if (query.addedFrom != null || query.addedTo != null)
+        _Chip(
+          l10n.filterChipAdded(
+            formatDayRange(context, query.addedFrom, query.addedTo),
+          ),
+          (q) => q.copyWith(addedFrom: null, addedTo: null),
         ),
     ];
   }
