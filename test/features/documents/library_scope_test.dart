@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/features/documents/presentation/document_list_controller.dart';
@@ -134,6 +135,19 @@ void main() {
     expect(find.text('Office'), findsNothing);
   });
 
+  testWidgets('disconnecting forgets the chosen Library', (tester) async {
+    final instance = _withTwoLibraries();
+    await _openDocuments(tester, instance);
+    await _chooseLibrary(tester, from: 'All libraries', to: 'Family');
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(DocumentsScreen)),
+    );
+
+    await container.read(connectionControllerProvider.notifier).disconnect();
+    await tester.pumpAndSettle();
+
+    expect(container.read(documentQueryProvider).libraryId, isNull);
+  });
 }
 
 Future<void> _chooseLibrary(
