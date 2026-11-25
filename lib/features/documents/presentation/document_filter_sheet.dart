@@ -1,0 +1,120 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_bottom_sheet.dart';
+import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_check_list_item.dart';
+import '../../../core/widgets/app_section_heading.dart';
+import '../../../core/widgets/app_segmented_choice.dart';
+import '../../../l10n/generated/app_localizations.dart';
+import '../data/document_metadata.dart';
+import '../data/document_query.dart';
+import 'document_filters.dart';
+import 'document_list_controller.dart';
+
+/// Opens the filter sheet. Every change applies to the list at once.
+Future<void> showDocumentFilterSheet(BuildContext context) =>
+    showAppBottomSheet(
+      context,
+      builder: (context, scroll) => DocumentFilterSheet(scroll: scroll),
+    );
+
+/// Filters for the Document list: tags (any, all, none), correspondent,
+/// document type and date ranges. Options come from the metadata, their
+/// counts from the facets of the current query.
+class DocumentFilterSheet extends ConsumerStatefulWidget {
+  const DocumentFilterSheet({super.key, this.scroll});
+
+  final ScrollController? scroll;
+
+  @override
+  ConsumerState<DocumentFilterSheet> createState() =>
+      _DocumentFilterSheetState();
+}
+
+class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
+  /// The tag match while no tag is picked yet.
+  TagMatch _tagMatch = TagMatch.any;
+
+  void _update(DocumentQuery Function(DocumentQuery q) change) =>
+      ref.read(documentQueryProvider.notifier).update(change);
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final query = ref.watch(documentQueryProvider);
+    final metadata =
+        ref.watch(documentMetadataProvider).value ?? DocumentMetadata.empty;
+    final facets = ref.watch(documentFacetsProvider).value;
+    final tagMatch = query.tagMatch ?? _tagMatch;
+    final pickedTags = query.pickedTags;
+
+    String? count(int? value) => value?.toString();
+
+    return Column(
+      children: [
+        Expanded(
+          child: ListView(
+            controller: widget.scroll,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacingTokens.md,
+            ),
+            children: [
+              Text(
+                l10n.filterTitle,
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              AppSectionHeading(l10n.filterTags),
+              AppSegmentedChoice<TagMatch>(
+                options: [
+                  AppChoiceOption(
+                    value: TagMatch.any,
+                    label: l10n.filterTagMatchAny,
+                  ),
+                  AppChoiceOption(
+                    value: TagMatch.all,
+                    label: l10n.filterTagMatchAll,
+                  ),
+                  AppChoiceOption(
+                    value: TagMatch.none,
+                    label: l10n.filterTagMatchNone,
+                  ),
+                ],
+                selected: tagMatch,
+                onChanged: (match) {
+                  setState(() => _tagMatch = match);
+                  _update((q) => q.withTags(q.pickedTags, match));
+                },
+              ),
+              const SizedBox(height: AppSpacingTokens.sm),
+              for (final tag in metadata.tags)
+                AppCheckListItem(
+                  title: tag.name,
+                  trailingText: count(facets?.tagCount(tag.id)),
+                  checked: pickedTags.contains(tag.id),
+                  onChanged: (checked) => _update(
+                    (q) => q.withTags([
+                      for (final id in q.pickedTags)
+                        if (id != tag.id) id,
+                      if (checked) tag.id,
+                    ], tagMatch),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(AppSpacingTokens.md),
+          child: SizedBox(
+            width: double.infinity,
+            child: AppButton(
+              label: l10n.filterDone,
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

@@ -1,0 +1,57 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../data/document_facets.dart';
+import '../data/document_query.dart';
+import '../data/documents_repository.dart';
+import 'document_list_controller.dart';
+
+/// How the picked tags narrow the list.
+enum TagMatch {
+  /// Documents with at least one of them.
+  any,
+
+  /// Documents with every one of them.
+  all,
+
+  /// Documents with none of them.
+  none,
+}
+
+/// Reading and changing the tag filter as one set of tags with a
+/// [TagMatch], which is how the filter sheet shows it.
+extension DocumentQueryTags on DocumentQuery {
+  /// How the picked tags match; null when no tag is picked.
+  TagMatch? get tagMatch => tagsAll.isNotEmpty
+      ? TagMatch.all
+      : tagsNone.isNotEmpty
+      ? TagMatch.none
+      : tagsAny.isNotEmpty
+      ? TagMatch.any
+      : null;
+
+  /// The picked tags, whatever their [TagMatch].
+  List<int> get pickedTags => [...tagsAny, ...tagsAll, ...tagsNone];
+
+  /// The query with [tags] picked and matched by [match].
+  DocumentQuery withTags(List<int> tags, TagMatch match) => copyWith(
+    tagsAny: match == TagMatch.any ? tags : const [],
+    tagsAll: match == TagMatch.all ? tags : const [],
+    tagsNone: match == TagMatch.none ? tags : const [],
+  );
+}
+
+/// The counts behind the filter options for the current query. Empty
+/// while disconnected; an error just leaves the counts out.
+final documentFacetsProvider = FutureProvider.autoDispose<DocumentFacets>((
+  ref,
+) async {
+  final repository = ref.watch(documentsRepositoryProvider);
+  // Sort does not change the counts.
+  final query = ref.watch(
+    documentQueryProvider.select(
+      (q) => q.copyWith(sort: DocumentSort.newestCreated),
+    ),
+  );
+  if (repository == null) return const DocumentFacets();
+  return repository.fetchFacets(query);
+}, retry: (_, _) => null);

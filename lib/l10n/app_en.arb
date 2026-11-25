@@ -521,5 +521,64 @@
   "searchNoResultsBody": "Try other words or remove a filter.",
   "@searchNoResultsBody": {
     "description": "Document list: empty state text when search or filters match nothing."
+  },
+  "filterOpen": "Filters",
+  "@filterOpen": {
+    "description": "Document list: tooltip of the button that opens the filters."
+  },
+  "filterTitle": "Filters",
+  "@filterTitle": {
+    "description": "Filter sheet: title."
+  },
+  "filterTags": "Tags",
+  "@filterTags": {
+    "description": "Filter sheet: tags section heading."
+  },
+  "filterTagMatchAny": "Any",
+  "@filterTagMatchAny": {
+    "description": "Filter sheet: tag match option, Documents with any of the picked tags."
+  },
+  "filterTagMatchAll": "All",
+  "@filterTagMatchAll": {
+    "description": "Filter sheet: tag match option, Documents with all picked tags."
+  },
+  "filterTagMatchNone": "None",
+  "@filterTagMatchNone": {
+    "description": "Filter sheet: tag match option, Documents with none of the picked tags."
+  },
+  "filterDone": "Done",
+  "@filterDone": {
+    "description": "Filter sheet: button that closes the sheet."
+  },
+  "filterRemove": "Remove filter",
+  "@filterRemove": {
+    "description": "Active filter chip: tooltip of the remove button."
+  },
+  "filterChipTagAny": "Any tag: {name}",
+  "@filterChipTagAny": {
+    "description": "Active filter chip: tag matched with any.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "filterChipTagAll": "All tags: {name}",
+  "@filterChipTagAll": {
+    "description": "Active filter chip: tag matched with all.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "filterChipTagNone": "Without: {name}",
+  "@filterChipTagNone": {
+    "description": "Active filter chip: tag excluded.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

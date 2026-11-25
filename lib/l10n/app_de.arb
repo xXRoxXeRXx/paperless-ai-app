@@ -118,5 +118,16 @@
   "searchHint": "Suche in Dokumenten",
   "searchClear": "Suche löschen",
   "searchNoResultsTitle": "Keine passenden Dokumente",
-  "searchNoResultsBody": "Versuche andere Wörter oder entferne einen Filter."
+  "searchNoResultsBody": "Versuche andere Wörter oder entferne einen Filter.",
+  "filterOpen": "Filter",
+  "filterTitle": "Filter",
+  "filterTags": "Tags",
+  "filterTagMatchAny": "Eins davon",
+  "filterTagMatchAll": "Alle",
+  "filterTagMatchNone": "Keins",
+  "filterDone": "Fertig",
+  "filterRemove": "Filter entfernen",
+  "filterChipTagAny": "Ein Tag: {name}",
+  "filterChipTagAll": "Alle Tags: {name}",
+  "filterChipTagNone": "Ohne: {name}"
 }
