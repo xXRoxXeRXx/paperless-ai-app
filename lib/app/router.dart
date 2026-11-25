@@ -95,9 +95,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: ':id',
-                builder: (context, state) => DocumentDetailScreen(
-                  documentId: int.tryParse(state.pathParameters['id']!) ?? 0,
-                ),
+                // A malformed id is no Document: back to the list.
+                redirect: (context, state) =>
+                    _documentId(state) == null ? AppRoutes.documents : null,
+                builder: (context, state) =>
+                    DocumentDetailScreen(documentId: _documentId(state)!),
               ),
             ],
           ),
@@ -111,3 +113,9 @@ final routerProvider = Provider<GoRouter>((ref) {
   });
   return router;
 });
+
+/// The Document id in the path of [state]; null when it is not one.
+int? _documentId(GoRouterState state) {
+  final id = int.tryParse(state.pathParameters['id'] ?? '');
+  return id == null || id < 0 ? null : id;
+}

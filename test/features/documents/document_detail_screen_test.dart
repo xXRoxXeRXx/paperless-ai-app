@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/app/router.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:pdfrx/pdfrx.dart';
@@ -38,6 +40,36 @@ Future<void> _openDocument(
 }
 
 void main() {
+  testWidgets('a malformed Document id opens the list, not a Document', (
+    tester,
+  ) async {
+    final instance = FakeInstance()
+      ..documents = const [FakeDocument(0, title: 'Zero')];
+    await pumpTestApp(
+      tester,
+      locale: const Locale('en'),
+      instance: instance,
+      store: FakeCredentialStore(_credentials),
+    );
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(Scaffold).first),
+    );
+
+    container.read(routerProvider).go('${AppRoutes.documents}/not-a-number');
+    await tester.pumpAndSettle();
+
+    expect(
+      instance.requests.where(
+        (r) =>
+            r.uri.path == '/api/documents/0' ||
+            r.uri.path == '/api/documents/0/file',
+      ),
+      isEmpty,
+    );
+    expect(find.text('Zero'), findsOneWidget);
+    expect(find.text('Details'), findsNothing);
+  });
+
   testWidgets('shows title, dates, correspondent, type, tags, pages and '
       'Processing Status', (tester) async {
     final instance = FakeInstance()
