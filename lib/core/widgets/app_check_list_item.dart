@@ -8,10 +8,14 @@ class AppCheckListItem extends StatelessWidget {
     required this.title,
     required this.checked,
     required this.onChanged,
+    this.subtitle,
     this.trailingText,
   });
 
   final String title;
+
+  /// A second line, such as where the option comes from.
+  final String? subtitle;
   final bool checked;
   final ValueChanged<bool> onChanged;
 
@@ -27,6 +31,7 @@ class AppCheckListItem extends StatelessWidget {
         onChanged: (value) => onChanged(value ?? false),
       ),
       title: Text(title),
+      subtitle: subtitle == null ? null : Text(subtitle!),
       trailing: trailingText == null
           ? null
           : Text(

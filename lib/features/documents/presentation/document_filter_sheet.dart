@@ -23,8 +23,9 @@ Future<void> showDocumentFilterSheet(BuildContext context) =>
     );
 
 /// Filters for the Document list: tags (any, all, none), correspondent,
-/// document type and date ranges. Options come from the metadata, their
-/// counts from the facets of the current query.
+/// document type and date ranges. Options come from the metadata of the
+/// chosen Library (with every Library, each names its own), their counts
+/// from the facets of the current query.
 class DocumentFilterSheet extends ConsumerStatefulWidget {
   const DocumentFilterSheet({super.key, this.scroll});
 
@@ -74,7 +75,18 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
     final l10n = AppLocalizations.of(context);
     final query = ref.watch(documentQueryProvider);
     final metadata =
-        ref.watch(documentMetadataProvider).value ?? DocumentMetadata.empty;
+        (ref.watch(documentMetadataProvider).value ?? DocumentMetadata.empty)
+            .inLibrary(query.libraryId);
+    final libraryNames = ref.watch(libraryNamesProvider);
+    final tags = FilterOptions(metadata.tags, libraryNames: libraryNames);
+    final correspondents = FilterOptions(
+      metadata.correspondents,
+      libraryNames: libraryNames,
+    );
+    final documentTypes = FilterOptions(
+      metadata.documentTypes,
+      libraryNames: libraryNames,
+    );
     final facets = ref.watch(documentFacetsProvider).value;
     final tagMatch = query.tagMatch ?? _tagMatch;
     final pickedTags = query.pickedTags;
@@ -117,10 +129,13 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
                 },
               ),
               const SizedBox(height: AppSpacingTokens.sm),
-              for (final tag in metadata.tags)
+              for (final tag in tags.items)
                 AppCheckListItem(
                   title: tag.name,
-                  trailingText: count(facets?.tagCount(tag.id)),
+                  subtitle: tags.libraryOf(tag),
+                  trailingText: count(
+                    tags.countFor(tag, facets?.tagCount(tag.id)),
+                  ),
                   checked: pickedTags.contains(tag.id),
                   onChanged: (checked) => _update(
                     (q) => q.withTags([
@@ -131,10 +146,16 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
                   ),
                 ),
               AppSectionHeading(l10n.filterCorrespondent),
-              for (final item in metadata.correspondents)
+              for (final item in correspondents.items)
                 AppCheckListItem(
                   title: item.name,
-                  trailingText: count(facets?.correspondentCount(item.id)),
+                  subtitle: correspondents.libraryOf(item),
+                  trailingText: count(
+                    correspondents.countFor(
+                      item,
+                      facets?.correspondentCount(item.id),
+                    ),
+                  ),
                   checked: query.correspondentIds.contains(item.id),
                   onChanged: (checked) => _update(
                     (q) => q.copyWith(
@@ -147,10 +168,16 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
                   ),
                 ),
               AppSectionHeading(l10n.filterDocumentType),
-              for (final item in metadata.documentTypes)
+              for (final item in documentTypes.items)
                 AppCheckListItem(
                   title: item.name,
-                  trailingText: count(facets?.documentTypeCount(item.id)),
+                  subtitle: documentTypes.libraryOf(item),
+                  trailingText: count(
+                    documentTypes.countFor(
+                      item,
+                      facets?.documentTypeCount(item.id),
+                    ),
+                  ),
                   checked: query.documentTypeIds.contains(item.id),
                   onChanged: (checked) => _update(
                     (q) => q.copyWith(

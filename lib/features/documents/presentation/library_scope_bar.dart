@@ -13,7 +13,9 @@ import 'document_list_controller.dart';
 /// Shown only when the Capabilities say the Instance has Libraries, so
 /// Companion Mode gets no Library controls. It offers only the Libraries
 /// the key may read and changes the list (and the keyword search, which
-/// shares the query) through `documentQueryProvider` (`libraryId`).
+/// shares the query) through `documentQueryProvider` (`libraryId`). A
+/// change of Library drops the tag, correspondent and type filters, whose
+/// ids are only unique within one Library.
 class LibraryScopeBar extends ConsumerWidget {
   const LibraryScopeBar({super.key});
 
@@ -37,7 +39,7 @@ class LibraryScopeBar extends ConsumerWidget {
           selected: selected,
           onSelected: (id) => ref
               .read(documentQueryProvider.notifier)
-              .update((q) => q.copyWith(libraryId: id)),
+              .update((q) => q.inLibrary(id)),
           options: [
             AppMenuOption(value: null, label: l10n.libraryFilterAll),
             for (final library in caps.libraries)

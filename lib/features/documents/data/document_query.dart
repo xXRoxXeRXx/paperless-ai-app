@@ -130,6 +130,21 @@ class DocumentQuery {
         : libraryId as int?,
   );
 
+  /// The query limited to Library [id] (null: every readable Library).
+  /// Tag, correspondent and document type ids are namespaced per Library,
+  /// so a change of Library drops those filters: the same id would mean
+  /// another item there.
+  DocumentQuery inLibrary(int? id) => id == libraryId
+      ? this
+      : copyWith(
+          libraryId: id,
+          tagsAny: const [],
+          tagsAll: const [],
+          tagsNone: const [],
+          correspondentIds: const [],
+          documentTypeIds: const [],
+        );
+
   /// The parameters for `GET /api/documents` (and its facets), leaving out
   /// empty ones. Paging parameters are added by the caller.
   Map<String, String> toQueryParameters() {

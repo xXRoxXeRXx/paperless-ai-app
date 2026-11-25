@@ -68,6 +68,22 @@ class DocumentMetadata {
     );
   }
 
+  /// The options for filtering within [libraryId]: that Library's items
+  /// and those of no Library. Null (every Library) keeps them all, so the
+  /// same id can then stand for items of several Libraries.
+  DocumentMetadata inLibrary(int? libraryId) {
+    if (libraryId == null) return this;
+    List<MetadataItem> own(List<MetadataItem> items) => [
+      for (final item in items)
+        if (item.libraryId == null || item.libraryId == libraryId) item,
+    ];
+    return DocumentMetadata(
+      tags: own(tags),
+      correspondents: own(correspondents),
+      documentTypes: own(documentTypes),
+    );
+  }
+
   /// The tag with [id]. Pass the Document's [libraryId] so equal ids from
   /// other Libraries do not match.
   MetadataItem? tag(int id, {int? libraryId}) => _find(tags, id, libraryId);

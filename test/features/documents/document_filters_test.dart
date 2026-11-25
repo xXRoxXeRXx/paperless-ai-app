@@ -270,6 +270,134 @@ void main() {
 
     expect(_lastPageQuery(instance)['tags'], '5');
   });
+
+  group('Libraries namespace the filter ids', () {
+    /// Household (1) and Family (3) both have a tag 5, with other names.
+    FakeInstance twoLibraries() => FakeInstance()
+      ..tags = const [
+        FakeMetadataItem(5, 'Invoice', libraryId: 1),
+        FakeMetadataItem(6, 'Utilities', libraryId: 1),
+        FakeMetadataItem(5, 'Grades', libraryId: 3),
+      ]
+      ..correspondents = const [
+        FakeMetadataItem(3, 'ACME Corp', libraryId: 1),
+        FakeMetadataItem(4, 'School', libraryId: 3),
+      ]
+      ..documentTypes = const [
+        FakeMetadataItem(1, 'Bill', libraryId: 1),
+        FakeMetadataItem(2, 'Report', libraryId: 3),
+      ]
+      ..documents = const [
+        FakeDocument(1, title: 'Power bill', tags: [5], libraryId: 1),
+        FakeDocument(2, title: 'School report', tags: [5], libraryId: 3),
+      ];
+
+    testWidgets('a chosen Library offers only its own filter options', (
+      tester,
+    ) async {
+      await _openDocuments(tester, twoLibraries());
+      await _chooseLibrary(tester, from: 'All libraries', to: 'Family');
+
+      await _openFilters(tester);
+
+      Finder anywhere(String label) => find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text(label, skipOffstage: false),
+      );
+      // The sheet builds lazily: check each section once it is in view.
+      await _reveal(tester, 'Grades');
+      expect(anywhere('Invoice'), findsNothing);
+      expect(anywhere('Utilities'), findsNothing);
+      await _reveal(tester, 'School');
+      expect(anywhere('ACME Corp'), findsNothing);
+      await _reveal(tester, 'Report');
+      expect(anywhere('Bill'), findsNothing);
+    });
+
+    testWidgets('all Libraries name the Library of each option and leave out '
+        'counts that cannot be told apart', (tester) async {
+      await _openDocuments(tester, twoLibraries());
+
+      await _openFilters(tester);
+
+      Future<ListTile> tileOf(String label) async {
+        await _reveal(tester, label);
+        return tester.widget<ListTile>(
+          find.ancestor(of: _option(label), matching: find.byType(ListTile)),
+        );
+      }
+
+      final invoice = await tileOf('Invoice');
+      expect((invoice.subtitle as Text?)?.data, 'Household');
+      expect(invoice.trailing, isNull);
+      final grades = await tileOf('Grades');
+      expect((grades.subtitle as Text?)?.data, 'Family');
+      expect(grades.trailing, isNull);
+    });
+
+    testWidgets('a chip names the tag of the chosen Library', (tester) async {
+      await _openDocuments(tester, twoLibraries());
+      await _chooseLibrary(tester, from: 'All libraries', to: 'Family');
+      await _openFilters(tester);
+
+      await _pick(tester, 'Grades');
+      await _closeFilters(tester);
+
+      expect(find.text('Any tag: Grades'), findsOneWidget);
+    });
+
+    testWidgets('with all Libraries a chip names every tag its id stands for', (
+      tester,
+    ) async {
+      await _openDocuments(tester, twoLibraries());
+      await _openFilters(tester);
+
+      await _pick(tester, 'Invoice');
+      await _closeFilters(tester);
+
+      expect(
+        find.text('Any tag: Invoice (Household) / Grades (Family)'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('changing the Library drops the tag, correspondent and type '
+        'filters, whose ids mean other items there', (tester) async {
+      final instance = twoLibraries();
+      await _openDocuments(tester, instance);
+      await _chooseLibrary(tester, from: 'All libraries', to: 'Household');
+      await _openFilters(tester);
+      await _pick(tester, 'Invoice');
+      await _pick(tester, 'ACME Corp');
+      await _pick(tester, 'Bill');
+      await _closeFilters(tester);
+
+      await _chooseLibrary(tester, from: 'Household', to: 'Family');
+
+      final query = _lastPageQuery(instance);
+      expect(query['library'], '3');
+      expect(query.containsKey('tags'), isFalse);
+      expect(query.containsKey('correspondent'), isFalse);
+      expect(query.containsKey('documentType'), isFalse);
+      expect(find.text('Any tag: Grades'), findsNothing);
+    });
+  });
+}
+
+Future<void> _chooseLibrary(
+  WidgetTester tester, {
+  required String from,
+  required String to,
+}) async {
+  await tester.tap(find.text(from));
+  await tester.pumpAndSettle();
+  await tester.tap(
+    find.ancestor(
+      of: find.text(to),
+      matching: find.byWidgetPredicate((w) => w is CheckedPopupMenuItem),
+    ),
+  );
+  await tester.pumpAndSettle();
 }
 
 /// Opens the date range of filter [label] and types [start] and [end] in

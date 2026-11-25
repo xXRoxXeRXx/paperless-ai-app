@@ -18,8 +18,23 @@ class ActiveFilterChips extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final query = ref.watch(documentQueryProvider);
     final metadata =
-        ref.watch(documentMetadataProvider).value ?? DocumentMetadata.empty;
-    final chips = _chips(context, l10n, query, metadata);
+        (ref.watch(documentMetadataProvider).value ?? DocumentMetadata.empty)
+            .inLibrary(query.libraryId);
+    final libraryNames = ref.watch(libraryNamesProvider);
+    final chips = _chips(
+      context,
+      l10n,
+      query,
+      tags: FilterOptions(metadata.tags, libraryNames: libraryNames),
+      correspondents: FilterOptions(
+        metadata.correspondents,
+        libraryNames: libraryNames,
+      ),
+      documentTypes: FilterOptions(
+        metadata.documentTypes,
+        libraryNames: libraryNames,
+      ),
+    );
     if (chips.isEmpty) return const SizedBox.shrink();
 
     void update(DocumentQuery Function(DocumentQuery q) change) =>
@@ -48,18 +63,20 @@ class ActiveFilterChips extends ConsumerWidget {
   static List<_Chip> _chips(
     BuildContext context,
     AppLocalizations l10n,
-    DocumentQuery query,
-    DocumentMetadata metadata,
-  ) {
+    DocumentQuery query, {
+    required FilterOptions tags,
+    required FilterOptions correspondents,
+    required FilterOptions documentTypes,
+  }) {
     final match = query.tagMatch;
     return [
       if (match != null)
         for (final id in query.pickedTags)
           _Chip(
             switch (match) {
-              TagMatch.any => l10n.filterChipTagAny(_tag(metadata, id)),
-              TagMatch.all => l10n.filterChipTagAll(_tag(metadata, id)),
-              TagMatch.none => l10n.filterChipTagNone(_tag(metadata, id)),
+              TagMatch.any => l10n.filterChipTagAny(tags.label(id)),
+              TagMatch.all => l10n.filterChipTagAll(tags.label(id)),
+              TagMatch.none => l10n.filterChipTagNone(tags.label(id)),
             },
             (q) => q.withTags([
               for (final t in q.pickedTags)
@@ -68,14 +85,12 @@ class ActiveFilterChips extends ConsumerWidget {
           ),
       for (final id in query.correspondentIds)
         _Chip(
-          l10n.filterChipCorrespondent(
-            metadata.correspondentName(id) ?? '#$id',
-          ),
+          l10n.filterChipCorrespondent(correspondents.label(id)),
           (q) => q.copyWith(correspondentIds: _without(q.correspondentIds, id)),
         ),
       for (final id in query.documentTypeIds)
         _Chip(
-          l10n.filterChipDocumentType(metadata.documentTypeName(id) ?? '#$id'),
+          l10n.filterChipDocumentType(documentTypes.label(id)),
           (q) => q.copyWith(documentTypeIds: _without(q.documentTypeIds, id)),
         ),
       if (query.createdFrom != null || query.createdTo != null)
@@ -99,9 +114,6 @@ class ActiveFilterChips extends ConsumerWidget {
     for (final other in ids)
       if (other != id) other,
   ];
-
-  static String _tag(DocumentMetadata metadata, int id) =>
-      metadata.tagName(id) ?? '#$id';
 }
 
 class _Chip {
