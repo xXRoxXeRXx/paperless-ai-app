@@ -1,0 +1,11 @@
+{
+  "@@locale": "de",
+  "appTitle": "Paperless-AI",
+  "startWelcome": "Willkommen bei Paperless-AI",
+  "startUnofficialBadge": "Inoffizieller Community-Client",
+  "themeSectionTitle": "Darstellung",
+  "themeModeSystem": "System",
+  "themeModeLight": "Hell",
+  "themeModeDark": "Dunkel",
+  "startIntro": "Verbinde deine eigene Paperless-AI-Instanz, um deine Dokumente zu durchsuchen und mit ihnen zu chatten."
+}

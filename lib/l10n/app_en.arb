@@ -1,0 +1,35 @@
+{
+  "@@locale": "en",
+  "appTitle": "Paperless-AI",
+  "@appTitle": {
+    "description": "Application name shown in the app bar and task switcher."
+  },
+  "startWelcome": "Welcome to Paperless-AI",
+  "@startWelcome": {
+    "description": "Headline on the start screen."
+  },
+  "startUnofficialBadge": "Unofficial community client",
+  "@startUnofficialBadge": {
+    "description": "Badge clarifying the app is not made by the Paperless-AI project."
+  },
+  "themeSectionTitle": "Appearance",
+  "@themeSectionTitle": {
+    "description": "Heading above the theme mode choice."
+  },
+  "themeModeSystem": "System",
+  "@themeModeSystem": {
+    "description": "Theme option that follows the device setting."
+  },
+  "themeModeLight": "Light",
+  "@themeModeLight": {
+    "description": "Theme option for the light theme."
+  },
+  "themeModeDark": "Dark",
+  "@themeModeDark": {
+    "description": "Theme option for the dark theme."
+  },
+  "startIntro": "Connect your own Paperless-AI Instance to browse, search and chat with your documents.",
+  "@startIntro": {
+    "description": "Short explanation on the start screen."
+  }
+}

@@ -1,0 +1,43 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/theme/app_theme.dart';
+import '../core/theme/theme_mode_controller.dart';
+import '../l10n/generated/app_localizations.dart';
+import 'router.dart';
+
+/// Root widget. Wires theme, localisation and routing together.
+///
+/// [locale] forces a language (used by tests). When null the device
+/// language is used, falling back to English.
+class PaperlessAiApp extends ConsumerWidget {
+  const PaperlessAiApp({super.key, this.locale});
+
+  final Locale? locale;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return MaterialApp.router(
+      onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      themeMode: ref.watch(themeModeControllerProvider),
+      locale: locale,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localeListResolutionCallback: resolveLocale,
+      routerConfig: ref.watch(routerProvider),
+    );
+  }
+}
+
+/// Picks the first device language the app supports; English otherwise.
+Locale resolveLocale(List<Locale>? preferred, Iterable<Locale> supported) {
+  for (final locale in preferred ?? const <Locale>[]) {
+    for (final candidate in supported) {
+      if (candidate.languageCode == locale.languageCode) return candidate;
+    }
+  }
+  return const Locale('en');
+}
