@@ -84,7 +84,9 @@ class FakeDocument {
     this.libraryId,
     this.snippet,
     this.hasThumbnail = true,
-  }) : title = title ?? 'Document $id';
+    String? originalFileName,
+  }) : title = title ?? 'Document $id',
+       originalFileName = originalFileName ?? 'scan_$id.pdf';
 
   final int id;
   final String title;
@@ -112,6 +114,9 @@ class FakeDocument {
 
   /// False answers `/thumb` with 404.
   final bool hasThumbnail;
+
+  /// The name of the uploaded file.
+  final String originalFileName;
 }
 
 /// A tag, correspondent or document type of a [FakeInstance], listed by
@@ -220,6 +225,15 @@ class FakeInstance implements HttpClientAdapter {
     ...base64Decode(_onePixelPng),
     ...utf8.encode('$id'),
   ]);
+
+  /// The file `GET /api/documents/<id>/file` answers: a tiny PDF for PDFs,
+  /// otherwise the thumbnail PNG.
+  static Uint8List fileBytes(FakeDocument document) =>
+      document.mimeType == 'application/pdf'
+      ? Uint8List.fromList(
+          utf8.encode('%PDF-1.4\n% Document ${document.id}\n%%EOF\n'),
+        )
+      : thumbnailBytes(document.id);
 
   static const _onePixelPng =
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYA'
@@ -425,6 +439,18 @@ class FakeInstance implements HttpClientAdapter {
     _Route('GET', r'/api/documents', 'read', (fake, options, _) {
       return fake._listDocuments(options.uri.queryParameters);
     }),
+    _Route('GET', r'/api/documents/(\d+)', 'read', (fake, options, m) {
+      final document = fake._document(int.parse(m.group(1)!));
+      if (document == null) {
+        return _json(404, {'error': 'Document not found'});
+      }
+      return _json(200, {
+        ...fake._row(document),
+        'content': 'Text of ${document.title}',
+        'url': '/documents/${document.id}',
+        'role': null,
+      });
+    }),
     _Route('GET', r'/api/documents/(\d+)/thumb', 'read', (fake, options, m) {
       final id = int.parse(m.group(1)!);
       final document = fake._document(id);
@@ -437,6 +463,23 @@ class FakeInstance implements HttpClientAdapter {
         headers: {
           Headers.contentTypeHeader: ['image/png'],
           'cache-control': ['private, max-age=3600'],
+        },
+      );
+    }),
+    _Route('GET', r'/api/documents/(\d+)/file', 'read', (fake, options, m) {
+      final document = fake._document(int.parse(m.group(1)!));
+      if (document == null) {
+        return _json(404, {'error': 'Document not found'});
+      }
+      return ResponseBody.fromBytes(
+        fileBytes(document),
+        200,
+        headers: {
+          Headers.contentTypeHeader: [document.mimeType],
+          'content-disposition': [
+            'inline; filename="${document.originalFileName}"',
+          ],
+          'cache-control': ['private, max-age=300'],
         },
       );
     }),
@@ -639,7 +682,7 @@ class FakeInstance implements HttpClientAdapter {
     'tags': d.tags,
     'added': d.added,
     'modified': d.added,
-    'original_file_name': 'scan_${d.id}.pdf',
+    'original_file_name': d.originalFileName,
     'mime_type': d.mimeType,
     'page_count': d.pageCount,
     'archive_serial_number': null,
