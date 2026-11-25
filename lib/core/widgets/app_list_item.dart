@@ -8,22 +8,34 @@ class AppListItem extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.leadingIcon,
+    this.leadingIconColor,
     this.trailingIcon,
     this.onTap,
     this.enabled = true,
+    this.inset = true,
   });
 
   final String title;
   final String? subtitle;
   final IconData? leadingIcon;
+
+  /// Null uses the theme's icon color.
+  final Color? leadingIconColor;
   final IconData? trailingIcon;
   final VoidCallback? onTap;
   final bool enabled;
 
+  /// False removes the horizontal padding, so the item lines up with other
+  /// content of the screen instead of the edges of a card.
+  final bool inset;
+
   @override
   Widget build(BuildContext context) => ListTile(
     enabled: enabled,
-    leading: leadingIcon == null ? null : Icon(leadingIcon),
+    contentPadding: inset ? null : EdgeInsets.zero,
+    leading: leadingIcon == null
+        ? null
+        : Icon(leadingIcon, color: leadingIconColor),
     title: Text(title),
     subtitle: subtitle == null ? null : Text(subtitle!),
     trailing: trailingIcon == null ? null : Icon(trailingIcon),

@@ -7,6 +7,8 @@ import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/instance/instance_url.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_card.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
 enum _Step { url, apiKey, check }
@@ -144,7 +146,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
       ),
     ),
     const SizedBox(height: AppSpacingTokens.lg),
-    FilledButton(onPressed: _submitUrl, child: Text(l10n.connectNext)),
+    AppButton(label: l10n.connectNext, onPressed: _submitUrl),
   ];
 
   List<Widget> _keyStep(AppLocalizations l10n, ThemeData theme) => [
@@ -171,11 +173,12 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
       ),
     ),
     const SizedBox(height: AppSpacingTokens.lg),
-    FilledButton(onPressed: _submitKey, child: Text(l10n.connectCheckButton)),
+    AppButton(label: l10n.connectCheckButton, onPressed: _submitKey),
     const SizedBox(height: AppSpacingTokens.sm),
-    TextButton(
+    AppButton(
+      label: l10n.connectBack,
+      style: AppButtonStyle.text,
       onPressed: () => _goTo(_Step.url),
-      child: Text(l10n.connectBack),
     ),
   ];
 
@@ -189,45 +192,42 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
         Center(child: Text(l10n.connectChecking)),
       ];
     }
-    final colors = theme.colorScheme;
     return [
-      Card(
-        color: colors.errorContainer,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacingTokens.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.error_outline, color: colors.onErrorContainer),
-              const SizedBox(height: AppSpacingTokens.sm),
-              Text(
-                l10n.connectFailedTitle,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  color: colors.onErrorContainer,
+      AppCard(
+        tone: AppCardTone.error,
+        // Builder: the text styles come from the card's recolored theme.
+        child: Builder(
+          builder: (context) {
+            final textTheme = Theme.of(context).textTheme;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.error_outline),
+                const SizedBox(height: AppSpacingTokens.sm),
+                Text(l10n.connectFailedTitle, style: textTheme.titleLarge),
+                const SizedBox(height: AppSpacingTokens.sm),
+                Text(
+                  instanceErrorText(l10n, error),
+                  style: textTheme.bodyLarge,
                 ),
-              ),
-              const SizedBox(height: AppSpacingTokens.sm),
-              Text(
-                instanceErrorText(l10n, error),
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  color: colors.onErrorContainer,
-                ),
-              ),
-            ],
-          ),
+              ],
+            );
+          },
         ),
       ),
       const SizedBox(height: AppSpacingTokens.lg),
-      FilledButton(onPressed: _check, child: Text(l10n.connectTryAgain)),
+      AppButton(label: l10n.connectTryAgain, onPressed: _check),
       const SizedBox(height: AppSpacingTokens.sm),
-      OutlinedButton(
+      AppButton(
+        label: l10n.connectEditKey,
+        style: AppButtonStyle.outlined,
         onPressed: () => _goTo(_Step.apiKey),
-        child: Text(l10n.connectEditKey),
       ),
       const SizedBox(height: AppSpacingTokens.sm),
-      TextButton(
+      AppButton(
+        label: l10n.connectEditUrl,
+        style: AppButtonStyle.text,
         onPressed: () => _goTo(_Step.url),
-        child: Text(l10n.connectEditUrl),
       ),
     ];
   }

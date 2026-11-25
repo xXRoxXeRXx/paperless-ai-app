@@ -5,6 +5,8 @@ import '../../../core/capabilities/capabilities.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_card.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
 /// Shows [builder] with the current [Capabilities], a progress note while
@@ -58,36 +60,28 @@ class _Failure extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Card(
-      color: colors.errorContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacingTokens.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l10n.capabilitiesCheckFailed,
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: colors.onErrorContainer,
+    return AppCard(
+      tone: AppCardTone.error,
+      // Builder: the text styles come from the card's recolored theme.
+      child: Builder(
+        builder: (context) {
+          final textTheme = Theme.of(context).textTheme;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l10n.capabilitiesCheckFailed, style: textTheme.titleMedium),
+              const SizedBox(height: AppSpacingTokens.sm),
+              Text(message, style: textTheme.bodyMedium),
+              const SizedBox(height: AppSpacingTokens.md),
+              AppButton(
+                label: l10n.capabilitiesCheckAgain,
+                icon: Icons.refresh,
+                style: AppButtonStyle.tonal,
+                onPressed: onRetry,
               ),
-            ),
-            const SizedBox(height: AppSpacingTokens.sm),
-            Text(
-              message,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: colors.onErrorContainer,
-              ),
-            ),
-            const SizedBox(height: AppSpacingTokens.md),
-            FilledButton.tonalIcon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh),
-              label: Text(l10n.capabilitiesCheckAgain),
-            ),
-          ],
-        ),
+            ],
+          );
+        },
       ),
     );
   }

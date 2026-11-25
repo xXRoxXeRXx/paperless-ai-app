@@ -10,6 +10,7 @@ import 'cursor_page.dart';
 import 'instance_error.dart';
 import 'instance_url.dart';
 import 'instance_version.dart';
+import 'library.dart';
 import 'session_info.dart';
 
 /// What an API Key may do, found by side-effect-free scope probes.
@@ -120,6 +121,18 @@ class InstanceClient {
     }
     if (!session.authenticated) throw const UnauthorizedError();
     return session;
+  }
+
+  /// `GET /api/libraries`: the Libraries the key may read (Built-in
+  /// Archive only; Companion Mode answers [ConflictError]). Part of
+  /// Capability detection, so permission errors are not announced on
+  /// [permissionErrors].
+  Future<List<Library>> fetchLibraries() async {
+    final json = await getJson('/api/libraries', quiet: true);
+    return [
+      if (json is List)
+        for (final item in json) ?Library.tryParse(item),
+    ];
   }
 
   /// Probes the `read`, `chat` and `upload` scopes, one after the other so

@@ -6,6 +6,7 @@ import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_navigation_bar.dart';
+import '../../../core/widgets/app_section_heading.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
 /// Shows the shared widgets (buttons, cards, list items, navigation bar)
@@ -26,14 +27,6 @@ class _ThemeSampleScreenState extends State<ThemeSampleScreen> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
 
-    Widget heading(String text) => Padding(
-      padding: const EdgeInsets.only(
-        top: AppSpacingTokens.lg,
-        bottom: AppSpacingTokens.sm,
-      ),
-      child: Text(text, style: theme.textTheme.titleLarge),
-    );
-
     return Scaffold(
       appBar: AppBar(title: Text(l10n.themeSampleTitle)),
       body: SafeArea(
@@ -41,7 +34,7 @@ class _ThemeSampleScreenState extends State<ThemeSampleScreen> {
           padding: const EdgeInsets.all(AppSpacingTokens.lg),
           children: [
             const ThemeModeSelector(),
-            heading(l10n.themeSampleButtons),
+            AppSectionHeading(l10n.themeSampleButtons),
             Wrap(
               spacing: AppSpacingTokens.sm,
               runSpacing: AppSpacingTokens.sm,
@@ -64,7 +57,7 @@ class _ThemeSampleScreenState extends State<ThemeSampleScreen> {
                 ),
               ],
             ),
-            heading(l10n.themeSampleCards),
+            AppSectionHeading(l10n.themeSampleCards),
             AppCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -78,7 +71,7 @@ class _ThemeSampleScreenState extends State<ThemeSampleScreen> {
                 ],
               ),
             ),
-            heading(l10n.themeSampleListItems),
+            AppSectionHeading(l10n.themeSampleListItems),
             AppCard(
               padded: false,
               child: Column(

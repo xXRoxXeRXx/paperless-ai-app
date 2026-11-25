@@ -7,10 +7,12 @@ import '../../../core/capabilities/capabilities.dart';
 import '../../../core/capabilities/capabilities_text.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_mode_selector.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_list_item.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../connection/presentation/capabilities_state_view.dart';
+import '../../theme_sample/presentation/appearance_section.dart';
 
 /// Home screen while connected. Offers the entry points the [Capabilities]
 /// allow; the features behind them arrive in later phases.
@@ -25,13 +27,14 @@ class HomeScreen extends ConsumerWidget {
         title: Text(l10n.disconnectConfirmTitle),
         content: Text(l10n.disconnectConfirmBody),
         actions: [
-          TextButton(
+          AppButton(
+            label: l10n.cancel,
+            style: AppButtonStyle.text,
             onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.cancel),
           ),
-          FilledButton(
+          AppButton(
+            label: l10n.disconnectButton,
             onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l10n.disconnectButton),
           ),
         ],
       ),
@@ -44,9 +47,6 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final url = ref.watch(connectedInstanceUrlProvider) ?? '';
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.appTitle)),
@@ -54,73 +54,56 @@ class HomeScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.all(AppSpacingTokens.lg),
           children: [
-            Card(
-              color: colors.primaryContainer,
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacingTokens.lg),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      Icons.cloud_done_outlined,
-                      size: AppSpacingTokens.xxl,
-                      color: colors.onPrimaryContainer,
-                    ),
-                    const SizedBox(height: AppSpacingTokens.md),
-                    Text(
-                      l10n.homeConnectedTitle,
-                      style: theme.textTheme.headlineMedium?.copyWith(
-                        color: colors.onPrimaryContainer,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacingTokens.sm),
-                    Text(
-                      l10n.homeConnectedTo(url),
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        color: colors.onPrimaryContainer,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            const AppCard(tone: AppCardTone.primary, child: _Connected()),
             const SizedBox(height: AppSpacingTokens.lg),
             CapabilitiesStateView(
               builder: (context, capabilities) =>
                   _EntryPoints(capabilities: capabilities),
             ),
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.info_outline),
-                title: Text(l10n.homeConnectionDetails),
-                subtitle: Text(l10n.homeConnectionDetailsSubtitle),
-                trailing: const Icon(Icons.chevron_right),
+            AppCard(
+              padded: false,
+              child: AppListItem(
+                leadingIcon: Icons.info_outline,
+                title: l10n.homeConnectionDetails,
+                subtitle: l10n.homeConnectionDetailsSubtitle,
+                trailingIcon: Icons.chevron_right,
                 onTap: () => context.push(AppRoutes.connection),
               ),
             ),
             const SizedBox(height: AppSpacingTokens.lg),
-            OutlinedButton.icon(
+            AppButton(
+              label: l10n.disconnectButton,
+              icon: Icons.link_off,
+              style: AppButtonStyle.outlined,
               onPressed: () => _confirmDisconnect(context, ref),
-              icon: const Icon(Icons.link_off),
-              label: Text(l10n.disconnectButton),
             ),
             const SizedBox(height: AppSpacingTokens.xl),
-            Text(l10n.themeSectionTitle, style: theme.textTheme.titleLarge),
-            const SizedBox(height: AppSpacingTokens.sm),
-            const ThemeModeSelector(),
-            const SizedBox(height: AppSpacingTokens.sm),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: AppButton(
-                label: l10n.themeSampleOpen,
-                icon: Icons.palette_outlined,
-                style: AppButtonStyle.text,
-                onPressed: () => context.push(AppRoutes.themeSample),
-              ),
-            ),
+            const AppearanceSection(),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// What the hero card says while connected.
+class _Connected extends ConsumerWidget {
+  const _Connected();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final url = ref.watch(connectedInstanceUrlProvider) ?? '';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Icon(Icons.cloud_done_outlined, size: AppSpacingTokens.xxl),
+        const SizedBox(height: AppSpacingTokens.md),
+        Text(l10n.homeConnectedTitle, style: textTheme.headlineMedium),
+        const SizedBox(height: AppSpacingTokens.sm),
+        Text(l10n.homeConnectedTo(url), style: textTheme.bodyLarge),
+      ],
     );
   }
 }
@@ -190,13 +173,14 @@ class _EntryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final available = unavailableReason == null;
-    return Card(
-      child: ListTile(
+    return AppCard(
+      padded: false,
+      child: AppListItem(
         enabled: available,
-        leading: Icon(available ? icon : Icons.block),
-        title: Text(title),
-        subtitle: Text(unavailableReason ?? subtitle),
-        trailing: available ? const Icon(Icons.chevron_right) : null,
+        leadingIcon: available ? icon : Icons.block,
+        title: title,
+        subtitle: unavailableReason ?? subtitle,
+        trailingIcon: available ? Icons.chevron_right : null,
         onTap: () => ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(AppLocalizations.of(context).homeComingLater)),
         ),

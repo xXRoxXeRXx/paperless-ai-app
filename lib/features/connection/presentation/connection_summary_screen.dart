@@ -5,6 +5,9 @@ import '../../../core/capabilities/capabilities.dart';
 import '../../../core/capabilities/capabilities_text.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_list_item.dart';
+import '../../../core/widgets/app_section_heading.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'capabilities_state_view.dart';
 
@@ -31,12 +34,13 @@ class ConnectionSummaryScreen extends ConsumerWidget {
                   _Details(capabilities: capabilities),
             ),
             const SizedBox(height: AppSpacingTokens.lg),
-            OutlinedButton.icon(
+            AppButton(
+              label: l10n.capabilitiesCheckAgain,
+              icon: Icons.refresh,
+              style: AppButtonStyle.outlined,
               onPressed: checking
                   ? null
                   : () => ref.read(capabilitiesProvider.notifier).recheck(),
-              icon: const Icon(Icons.refresh),
-              label: Text(l10n.capabilitiesCheckAgain),
             ),
           ],
         ),
@@ -53,16 +57,7 @@ class _Details extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     final caps = capabilities;
-
-    Widget heading(String text) => Padding(
-      padding: const EdgeInsets.only(
-        top: AppSpacingTokens.lg,
-        bottom: AppSpacingTokens.sm,
-      ),
-      child: Text(text, style: theme.textTheme.titleLarge),
-    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -74,7 +69,7 @@ class _Details extends StatelessWidget {
         _Row(label: l10n.connectionVersion, value: caps.instanceVersion),
         if (caps.username case final username?)
           _Row(label: l10n.connectionUser, value: username),
-        heading(l10n.connectionCapabilities),
+        AppSectionHeading(l10n.connectionCapabilities),
         _AccessRow(
           label: l10n.capabilityRead,
           access: caps.canRead ? Access.available : Access.missingPermission,
@@ -85,7 +80,7 @@ class _Details extends StatelessWidget {
           access: caps.documentChat,
         ),
         _AccessRow(label: l10n.homeUpload, access: caps.upload),
-        heading(l10n.homeLibraries),
+        AppSectionHeading(l10n.homeLibraries),
         if (!caps.hasLibraries)
           Text(l10n.connectionNoLibraries)
         else if (caps.libraries.isEmpty)
@@ -110,11 +105,11 @@ class _Row extends StatelessWidget {
   final IconData? icon;
 
   @override
-  Widget build(BuildContext context) => ListTile(
-    contentPadding: EdgeInsets.zero,
-    leading: icon == null ? null : Icon(icon),
-    title: Text(label),
-    subtitle: Text(value),
+  Widget build(BuildContext context) => AppListItem(
+    inset: false,
+    leadingIcon: icon,
+    title: label,
+    subtitle: value,
   );
 }
 
@@ -129,14 +124,12 @@ class _AccessRow extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
     final allowed = access.isAvailable;
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(
-        allowed ? Icons.check_circle_outline : Icons.block,
-        color: allowed ? colors.primary : colors.error,
-      ),
-      title: Text(label),
-      subtitle: Text(accessStatusText(l10n, access)),
+    return AppListItem(
+      inset: false,
+      leadingIcon: allowed ? Icons.check_circle_outline : Icons.block,
+      leadingIconColor: allowed ? colors.primary : colors.error,
+      title: label,
+      subtitle: accessStatusText(l10n, access),
     );
   }
 }

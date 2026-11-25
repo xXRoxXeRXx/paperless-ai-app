@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/instance/library.dart';
 import 'package:paperless_ai/core/instance/session_info.dart';
 
 import '../../support/fake_instance.dart';
@@ -17,6 +18,41 @@ void main() {
       );
 
   setUp(() => instance = FakeInstance());
+
+  group('libraries', () {
+    test("lists the Libraries with the caller's role", () async {
+      instance.libraries = const [
+        FakeLibrary(id: 1, name: 'Household', role: 'editor'),
+        FakeLibrary(id: 4, name: 'Archive'),
+      ];
+
+      final libraries = await clientFor().fetchLibraries();
+
+      expect(libraries.map((l) => (l.id, l.name, l.role)), [
+        (1, 'Household', LibraryRole.editor),
+        (4, 'Archive', null),
+      ]);
+    });
+
+    test(
+      'a missing permission is not announced as a permission error',
+      () async {
+        instance.keys[FakeInstance.validKey] = instance
+            .keys[FakeInstance.validKey]!
+            .copyWith(scopes: {'chat'});
+        final client = clientFor();
+        final announced = <InstanceError>[];
+        client.permissionErrors.listen(announced.add);
+
+        await expectLater(
+          client.fetchLibraries(),
+          throwsA(isA<MissingScopeError>()),
+        );
+        await pumpEventQueue();
+        expect(announced, isEmpty);
+      },
+    );
+  });
 
   group('session', () {
     test(

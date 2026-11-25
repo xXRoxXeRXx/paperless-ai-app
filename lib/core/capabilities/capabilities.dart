@@ -2,7 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../connection/connection_controller.dart';
 import '../instance/instance_client.dart';
+import '../instance/library.dart';
 import '../instance/session_info.dart';
+
+export '../instance/library.dart' show Library, LibraryRole;
 
 /// Whether a function of the app can be used, and if not, why.
 enum Access {
@@ -19,31 +22,6 @@ enum Access {
   noWritableLibrary;
 
   bool get isAvailable => this == Access.available;
-}
-
-/// The caller's role in a Library.
-enum LibraryRole {
-  viewer,
-  editor,
-  owner;
-
-  static LibraryRole? tryParse(Object? value) => switch (value) {
-    'viewer' => viewer,
-    'editor' => editor,
-    'owner' => owner,
-    _ => null,
-  };
-}
-
-/// A Library the API Key may read.
-class Library {
-  const Library({required this.id, required this.name, this.role});
-
-  final int id;
-  final String name;
-
-  /// Null for an administrator who is not a member.
-  final LibraryRole? role;
 }
 
 /// What the connected Instance allows the app to do: derived from its
@@ -169,7 +147,7 @@ class CapabilitiesController extends AsyncNotifier<Capabilities?> {
     final scopes = await client.probeScopes();
 
     final libraries = session.archive!.hasLibraries && scopes.read
-        ? _parseLibraries(await client.getJson('/api/libraries', quiet: true))
+        ? await client.fetchLibraries()
         : const <Library>[];
 
     return Capabilities.derive(
@@ -178,17 +156,6 @@ class CapabilitiesController extends AsyncNotifier<Capabilities?> {
       libraries: libraries,
     );
   }
-
-  static List<Library> _parseLibraries(Object? json) => [
-    if (json is List)
-      for (final item in json)
-        if (item is Map && item['id'] is int && item['name'] is String)
-          Library(
-            id: item['id'] as int,
-            name: item['name'] as String,
-            role: LibraryRole.tryParse(item['role']),
-          ),
-  ];
 }
 
 /// The [Capabilities] of the current connection, app-wide.
