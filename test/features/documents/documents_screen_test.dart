@@ -205,9 +205,7 @@ void main() {
     await tester.tap(find.text('Document 42'));
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('The document view arrives in a later version of the app.'),
-      findsOneWidget,
-    );
+    expect(find.widgetWithText(AppBar, 'Document 42'), findsOneWidget);
+    expect(find.byTooltip('Share'), findsOneWidget);
   });
 }
