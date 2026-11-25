@@ -7,6 +7,7 @@ import '../../../core/connection/connection_controller.dart';
 import '../../../core/instance/cursor_page.dart';
 import '../../../core/instance/instance_client.dart';
 import 'document.dart';
+import 'document_facets.dart';
 import 'document_metadata.dart';
 import 'document_query.dart';
 
@@ -37,6 +38,15 @@ class DocumentsRepository {
   /// types.
   Future<DocumentMetadata> fetchMetadata() async =>
       DocumentMetadata.parse(await _client.getJson('/api/metadata'));
+
+  /// `GET /api/documents/facets`: the counts behind the filter options for
+  /// the Documents [query] matches. Sort does not matter there.
+  Future<DocumentFacets> fetchFacets(DocumentQuery query) async {
+    final parameters = query.toQueryParameters()..remove('sort');
+    return DocumentFacets.parse(
+      await _client.getJson('/api/documents/facets', query: parameters),
+    );
+  }
 
   /// The thumbnail of Document [id], from the [AppCache] when it holds it,
   /// otherwise from the Instance (and then cached).

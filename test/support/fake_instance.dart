@@ -425,6 +425,9 @@ class FakeInstance implements HttpClientAdapter {
     _Route('GET', r'/api/documents', 'read', (fake, options, _) {
       return fake._listDocuments(options.uri.queryParameters);
     }),
+    _Route('GET', r'/api/documents/facets', 'read', (fake, options, _) {
+      return fake._facets(options.uri.queryParameters);
+    }),
     _Route('GET', r'/api/documents/(\d+)/thumb', 'read', (fake, options, m) {
       final id = int.parse(m.group(1)!);
       final document = fake._document(id);
@@ -552,6 +555,28 @@ class FakeInstance implements HttpClientAdapter {
       'count': query['count'] == 'false' ? null : matching.length,
       'results': [for (final document in page) _row(document)],
       'nextCursor': next,
+    });
+  }
+
+  /// `GET /api/documents/facets`: per-id counts over the Documents the
+  /// filters match. Ids without Documents are left out, like the server.
+  ResponseBody _facets(Map<String, String> query) {
+    final matching = _filtered(query);
+    List<Map<String, int>> counts(Iterable<int?> ids) {
+      final byId = <int, int>{};
+      for (final id in ids) {
+        if (id != null) byId[id] = (byId[id] ?? 0) + 1;
+      }
+      return [
+        for (final e in byId.entries) {'id': e.key, 'count': e.value},
+      ];
+    }
+
+    return _json(200, {
+      'tags': counts(matching.expand((d) => d.tags)),
+      'correspondents': counts(matching.map((d) => d.correspondent)),
+      'documentTypes': counts(matching.map((d) => d.documentType)),
+      'total': matching.length,
     });
   }
 
