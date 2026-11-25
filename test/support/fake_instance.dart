@@ -121,6 +121,32 @@ class FakeDocument {
   final bool hasThumbnail;
 }
 
+/// One hit of the semantic search `POST /api/rag/search` of a
+/// [FakeInstance] (a `RagSource`). Names, not ids, like the real server.
+class FakeSemanticSource {
+  const FakeSemanticSource(
+    this.documentId, {
+    required this.title,
+    required this.score,
+    this.snippet = '',
+    this.correspondent,
+    this.documentType,
+    this.created = '2026-10-03',
+    this.tags = const [],
+  });
+
+  final int documentId;
+  final String title;
+
+  /// Relevance; higher is more relevant.
+  final double score;
+  final String snippet;
+  final String? correspondent;
+  final String? documentType;
+  final String? created;
+  final List<String> tags;
+}
+
 /// A tag, correspondent or document type of a [FakeInstance], listed by
 /// `GET /api/metadata`.
 class FakeMetadataItem {
@@ -186,6 +212,11 @@ class FakeInstance implements HttpClientAdapter {
 
   /// Document types `GET /api/metadata` lists.
   List<FakeMetadataItem> documentTypes = const [FakeMetadataItem(1, 'Bill')];
+
+  /// The passages `POST /api/rag/search` finds for any query. Answered
+  /// most relevant (highest [FakeSemanticSource.score]) first, like the
+  /// real Instance, whatever order they have here.
+  List<FakeSemanticSource> semanticSources = const [];
 
   /// The Libraries `GET /api/libraries` lists (Built-in Archive only).
   List<FakeLibrary> libraries = const [
@@ -499,7 +530,31 @@ class FakeInstance implements HttpClientAdapter {
           'error': 'The document chat (RAG) is disabled in the settings',
         });
       }
-      return _json(200, {'results': []});
+      final limit = switch (body['limit']) {
+        final int n => n.clamp(1, 50),
+        _ => 20,
+      };
+      final ranked = [...fake.semanticSources]
+        ..sort((a, b) => b.score.compareTo(a.score));
+      return _json(200, {
+        'sources': [
+          for (final (i, s) in ranked.take(limit).indexed)
+            {
+              'n': i + 1,
+              'documentId': s.documentId,
+              'title': s.title,
+              'correspondent': s.correspondent,
+              'documentType': s.documentType,
+              'created': s.created,
+              'tags': s.tags,
+              'snippet': s.snippet,
+              'score': s.score,
+              'url': '${FakeInstance.baseUrl}/documents/${s.documentId}',
+            },
+        ],
+        'mode': 'search',
+        'tookMs': 7,
+      });
     }),
     _Route('GET', r'/api/api-keys', 'admin', adminOnly: true, (f, o, _) {
       return _json(200, <Object?>[]);
