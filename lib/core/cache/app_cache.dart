@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'cache_limit.dart';
+
 /// Data the app keeps on the device about the connected Instance:
 /// thumbnails and recently opened Document files (device seam).
 ///
@@ -20,20 +22,23 @@ abstract interface class AppCache {
   Future<void> clear();
 }
 
-/// [AppCache] in files on disk, limited to [limitBytes] in total. Above
-/// the limit the least recently used entries are deleted first.
+/// [AppCache] in files on disk, limited to what [limitBytes] answers in
+/// total. Above the limit the least recently used entries are deleted
+/// first. The limit is read on every write, so a changed setting applies
+/// on the next one.
 class DiskAppCache implements AppCache {
   DiskAppCache({
     required this._directory,
-    this.limitBytes = defaultLimitBytes,
+    Future<int> Function()? limitBytes,
     DateTime Function()? now,
-  }) : _now = now ?? DateTime.now;
+  }) : _limitBytes = limitBytes ?? (() async => defaultLimitBytes),
+       _now = now ?? DateTime.now;
 
   /// 500 MB.
   static const defaultLimitBytes = 500 * 1024 * 1024;
 
   /// The most the cache keeps on disk, in bytes.
-  final int limitBytes;
+  final Future<int> Function() _limitBytes;
 
   final Future<Directory> Function() _directory;
   final DateTime Function() _now;
@@ -70,6 +75,7 @@ class DiskAppCache implements AppCache {
   @override
   Future<void> write(String key, Uint8List bytes) => _serial(() async {
     final file = await _fileFor(key);
+    final limitBytes = await _limitBytes();
     if (bytes.length > limitBytes) {
       if (await file.exists()) await file.delete();
       return;
@@ -77,13 +83,15 @@ class DiskAppCache implements AppCache {
     await file.parent.create(recursive: true);
     await file.writeAsBytes(bytes, flush: true);
     await file.setLastModified(_now());
-    await _evict();
+    await _evict(limitBytes);
   });
 
-  Future<void> _evict() async {
+  Future<void> _evict(int limitBytes) async {
     final directory = await _directory();
     final entries = <(File, FileStat)>[];
-    await for (final entity in directory.list()) {
+    // Files other device code keeps in sub-folders (such as handed-over
+    // files) count too, and go by the same least-recently-used order.
+    await for (final entity in directory.list(recursive: true)) {
       if (entity is File) entries.add((entity, await entity.stat()));
     }
     entries.sort((a, b) => a.$2.modified.compareTo(b.$2.modified));
@@ -102,15 +110,22 @@ class DiskAppCache implements AppCache {
   });
 }
 
-/// The app's cache, in the platform cache directory. Override in tests
+/// The app's cache, in the platform cache directory, limited to the
+/// user's [cacheLimitProvider] setting. Override in tests
 /// with an in-memory fake.
 final appCacheProvider = Provider<AppCache>(
-  (ref) => DiskAppCache(directory: instanceCacheDirectory),
+  (ref) => DiskAppCache(
+    directory: instanceCacheDirectory,
+    // An unreadable setting must not stop caching: fall back to 500 MB.
+    limitBytes: () => ref
+        .read(cacheLimitProvider.future)
+        .catchError((Object _) => DiskAppCache.defaultLimitBytes),
+  ),
 );
 
 /// Where [DiskAppCache] keeps its files. Other device code may keep files
-/// about the Instance in sub-folders here; [AppCache.clear] deletes them
-/// too, and eviction leaves sub-folders alone.
+/// about the Instance in sub-folders here; they count toward the limit
+/// and [AppCache.clear] deletes them too.
 Future<Directory> instanceCacheDirectory() async {
   final base = await getApplicationCacheDirectory();
   return Directory('${base.path}${Platform.pathSeparator}instance_cache');

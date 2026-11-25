@@ -11,7 +11,7 @@ void main() {
   DiskAppCache cacheWith({int limitBytes = DiskAppCache.defaultLimitBytes}) =>
       DiskAppCache(
         directory: () async => root,
-        limitBytes: limitBytes,
+        limitBytes: () async => limitBytes,
         now: () => clock = clock.add(const Duration(seconds: 1)),
       );
 
@@ -65,6 +65,39 @@ void main() {
     await cache.write('file/1', bytes(11));
 
     expect(await cache.read('file/1'), isNull);
+  });
+
+  test(
+    'files other code keeps in sub-folders count toward the limit',
+    () async {
+      final shared = File('${root.path}/shared/Invoice.pdf')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(bytes(8))
+        ..setLastModifiedSync(clock.subtract(const Duration(days: 1)));
+      final cache = cacheWith(limitBytes: 10);
+
+      await cache.write('thumb/1', bytes(4));
+
+      expect(shared.existsSync(), isFalse);
+      expect(await cache.read('thumb/1'), isNotNull);
+    },
+  );
+
+  test('reads the limit afresh, so a lowered limit applies on the next '
+      'write', () async {
+    var limit = 100;
+    final cache = DiskAppCache(
+      directory: () async => root,
+      limitBytes: () async => limit,
+      now: () => clock = clock.add(const Duration(seconds: 1)),
+    );
+    await cache.write('thumb/1', bytes(8));
+    limit = 10;
+
+    await cache.write('thumb/2', bytes(4));
+
+    expect(await cache.read('thumb/1'), isNull);
+    expect(await cache.read('thumb/2'), isNotNull);
   });
 
   test('clear removes every entry', () async {
