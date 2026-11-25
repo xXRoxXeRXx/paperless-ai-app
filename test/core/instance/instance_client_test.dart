@@ -327,4 +327,49 @@ void main() {
       expect(error.toString(), isNot(contains(FakeInstance.validKey)));
     }
   });
+
+  group('binary files', () {
+    test('fetches thumbnail bytes with the key only in the header', () async {
+      instance.documents = const [FakeDocument(42)];
+
+      final file = await clientFor().getBinary('/api/documents/42/thumb');
+
+      expect(file.bytes, FakeInstance.thumbnailBytes(42));
+      expect(file.contentType, 'image/png');
+      final request = instance.requests.single;
+      expect(request.uri.path, '/api/documents/42/thumb');
+      expect(request.headers['x-api-key'], FakeInstance.validKey);
+      expect(request.uri.toString(), isNot(contains(FakeInstance.validKey)));
+      expect(request.uri.queryParameters, isEmpty);
+    });
+
+    test('an unknown Document is not found', () async {
+      instance.documents = const [FakeDocument(42)];
+
+      await expectLater(
+        clientFor().getBinary('/api/documents/7/thumb'),
+        throwsA(isA<NotFoundError>()),
+      );
+    });
+
+    test('a key without the read scope gets the scope error', () async {
+      instance.keys[FakeInstance.validKey] = const FakeApiKey(
+        scopes: {'chat'},
+      );
+
+      await expectLater(
+        clientFor().getBinary('/api/documents/42/thumb'),
+        throwsA(isA<MissingScopeError>()),
+      );
+    });
+
+    test('a server error is reported with its status', () async {
+      instance.serverErrorStatus = 502;
+
+      await expectLater(
+        clientFor().getBinary('/api/documents/42/thumb'),
+        throwsA(isA<InternalError>()),
+      );
+    });
+  });
 }
