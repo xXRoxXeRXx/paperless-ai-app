@@ -353,9 +353,7 @@ void main() {
     });
 
     test('a key without the read scope gets the scope error', () async {
-      instance.keys[FakeInstance.validKey] = const FakeApiKey(
-        scopes: {'chat'},
-      );
+      instance.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'chat'});
 
       await expectLater(
         clientFor().getBinary('/api/documents/42/thumb'),

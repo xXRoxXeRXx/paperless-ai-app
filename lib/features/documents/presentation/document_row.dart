@@ -1,0 +1,53 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+
+import '../../../app/router.dart';
+import '../../../core/widgets/app_list_item.dart';
+import '../../../core/widgets/app_thumbnail.dart';
+import '../data/document.dart';
+import 'document_list_controller.dart';
+
+/// One Document in the list: thumbnail, title, date, correspondent and
+/// tags. Opens the Document on tap.
+class DocumentRowTile extends ConsumerWidget {
+  const DocumentRowTile({super.key, required this.row});
+
+  final DocumentRow row;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final metadata = ref.watch(documentMetadataProvider).value;
+    final thumbnail = ref.watch(documentThumbnailProvider(row.id)).value;
+    final locale = Localizations.localeOf(context).toLanguageTag();
+
+    final created = row.created;
+    final correspondent = row.correspondentId == null
+        ? null
+        : metadata?.correspondentName(
+            row.correspondentId!,
+            libraryId: row.libraryId,
+          );
+    final tags = [
+      for (final id in row.tagIds)
+        ?metadata?.tagName(id, libraryId: row.libraryId),
+    ];
+    final firstLine = [
+      if (created != null) DateFormat.yMMMd(locale).format(created),
+      ?correspondent,
+    ].join(' · ');
+    final lines = [
+      if (firstLine.isNotEmpty) firstLine,
+      if (tags.isNotEmpty) tags.join(', '),
+    ];
+
+    return AppListItem(
+      leading: AppThumbnail(bytes: thumbnail),
+      title: row.title,
+      subtitle: lines.isEmpty ? null : lines.join('\n'),
+      isThreeLine: lines.length > 1,
+      onTap: () => context.push(AppRoutes.documentDetail(row.id)),
+    );
+  }
+}

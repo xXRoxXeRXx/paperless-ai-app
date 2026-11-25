@@ -1,0 +1,44 @@
+import 'package:flutter/material.dart';
+
+/// One choice of an [AppMenuButton].
+class AppMenuOption<T> {
+  const AppMenuOption({required this.value, required this.label});
+
+  final T value;
+  final String label;
+}
+
+/// An icon button that opens a menu of [options] with the [selected] one
+/// checked, for example the sort order of a list.
+class AppMenuButton<T> extends StatelessWidget {
+  const AppMenuButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.options,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final List<AppMenuOption<T>> options;
+  final T selected;
+  final ValueChanged<T> onSelected;
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<T>(
+    icon: Icon(icon),
+    tooltip: tooltip,
+    initialValue: selected,
+    onSelected: onSelected,
+    itemBuilder: (context) => [
+      for (final option in options)
+        CheckedPopupMenuItem<T>(
+          value: option.value,
+          checked: option.value == selected,
+          child: Text(option.label),
+        ),
+    ],
+  );
+}

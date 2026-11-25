@@ -445,5 +445,65 @@
         "type": "int"
       }
     }
+  },
+  "documentsTitle": "Documents",
+  "@documentsTitle": {
+    "description": "Document list: screen title and home entry."
+  },
+  "documentsEntrySubtitle": "Browse everything in your archive.",
+  "@documentsEntrySubtitle": {
+    "description": "Home entry to the Document list: subtitle."
+  },
+  "documentsSort": "Sort",
+  "@documentsSort": {
+    "description": "Document list: tooltip of the sort menu."
+  },
+  "documentsSortCreatedNewest": "Newest first",
+  "@documentsSortCreatedNewest": {
+    "description": "Sort option: created date, newest first."
+  },
+  "documentsSortCreatedOldest": "Oldest first",
+  "@documentsSortCreatedOldest": {
+    "description": "Sort option: created date, oldest first."
+  },
+  "documentsSortAddedNewest": "Recently added",
+  "@documentsSortAddedNewest": {
+    "description": "Sort option: added date, newest first."
+  },
+  "documentsSortAddedOldest": "First added",
+  "@documentsSortAddedOldest": {
+    "description": "Sort option: added date, oldest first."
+  },
+  "documentsSortTitleAscending": "Title A–Z",
+  "@documentsSortTitleAscending": {
+    "description": "Sort option: title ascending."
+  },
+  "documentsSortTitleDescending": "Title Z–A",
+  "@documentsSortTitleDescending": {
+    "description": "Sort option: title descending."
+  },
+  "documentsEmptyTitle": "No documents yet",
+  "@documentsEmptyTitle": {
+    "description": "Document list: empty state title."
+  },
+  "documentsEmptyBody": "Documents added to your Instance appear here.",
+  "@documentsEmptyBody": {
+    "description": "Document list: empty state text."
+  },
+  "documentsLoadFailed": "Could not load documents",
+  "@documentsLoadFailed": {
+    "description": "Document list: error state title."
+  },
+  "documentsLoadMoreFailed": "Could not load more documents.",
+  "@documentsLoadMoreFailed": {
+    "description": "Document list: error below the list when the next page failed."
+  },
+  "documentsTryAgain": "Try again",
+  "@documentsTryAgain": {
+    "description": "Document list: retry button."
+  },
+  "documentsDetailComingLater": "The document view arrives in a later version of the app.",
+  "@documentsDetailComingLater": {
+    "description": "Placeholder on the Document detail screen."
   }
 }

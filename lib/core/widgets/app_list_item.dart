@@ -9,6 +9,8 @@ class AppListItem extends StatelessWidget {
     this.subtitle,
     this.leadingIcon,
     this.leadingIconColor,
+    this.leading,
+    this.isThreeLine = false,
     this.trailingIcon,
     this.onTap,
     this.enabled = true,
@@ -21,6 +23,12 @@ class AppListItem extends StatelessWidget {
 
   /// Null uses the theme's icon color.
   final Color? leadingIconColor;
+
+  /// A leading widget such as a thumbnail; replaces [leadingIcon].
+  final Widget? leading;
+
+  /// Gives a two-line [subtitle] room.
+  final bool isThreeLine;
   final IconData? trailingIcon;
   final VoidCallback? onTap;
   final bool enabled;
@@ -33,9 +41,12 @@ class AppListItem extends StatelessWidget {
   Widget build(BuildContext context) => ListTile(
     enabled: enabled,
     contentPadding: inset ? null : EdgeInsets.zero,
-    leading: leadingIcon == null
-        ? null
-        : Icon(leadingIcon, color: leadingIconColor),
+    isThreeLine: isThreeLine,
+    leading:
+        leading ??
+        (leadingIcon == null
+            ? null
+            : Icon(leadingIcon, color: leadingIconColor)),
     title: Text(title),
     subtitle: subtitle == null ? null : Text(subtitle!),
     trailing: trailingIcon == null ? null : Icon(trailingIcon),

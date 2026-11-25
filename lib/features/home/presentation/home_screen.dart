@@ -56,6 +56,16 @@ class HomeScreen extends ConsumerWidget {
           children: [
             const AppCard(tone: AppCardTone.primary, child: _Connected()),
             const SizedBox(height: AppSpacingTokens.lg),
+            AppCard(
+              padded: false,
+              child: AppListItem(
+                leadingIcon: Icons.description_outlined,
+                title: l10n.documentsTitle,
+                subtitle: l10n.documentsEntrySubtitle,
+                trailingIcon: Icons.chevron_right,
+                onTap: () => context.push(AppRoutes.documents),
+              ),
+            ),
             CapabilitiesStateView(
               builder: (context, capabilities) =>
                   _EntryPoints(capabilities: capabilities),

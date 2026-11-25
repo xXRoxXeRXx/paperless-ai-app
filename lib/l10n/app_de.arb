@@ -99,5 +99,20 @@
   "themeSampleNavHome": "Start",
   "themeSampleNavSearch": "Suche",
   "themeSampleNavSettings": "Einstellungen",
-  "themeSampleListItem": "Listeneintrag {number}"
+  "themeSampleListItem": "Listeneintrag {number}",
+  "documentsTitle": "Dokumente",
+  "documentsEntrySubtitle": "Alles in deinem Archiv durchsehen.",
+  "documentsSort": "Sortieren",
+  "documentsSortCreatedNewest": "Neueste zuerst",
+  "documentsSortCreatedOldest": "Älteste zuerst",
+  "documentsSortAddedNewest": "Zuletzt hinzugefügt",
+  "documentsSortAddedOldest": "Zuerst hinzugefügt",
+  "documentsSortTitleAscending": "Titel A–Z",
+  "documentsSortTitleDescending": "Titel Z–A",
+  "documentsEmptyTitle": "Noch keine Dokumente",
+  "documentsEmptyBody": "Dokumente, die du deiner Instanz hinzufügst, erscheinen hier.",
+  "documentsLoadFailed": "Dokumente konnten nicht geladen werden",
+  "documentsLoadMoreFailed": "Weitere Dokumente konnten nicht geladen werden.",
+  "documentsTryAgain": "Erneut versuchen",
+  "documentsDetailComingLater": "Die Dokumentansicht kommt in einer späteren Version der App."
 }
