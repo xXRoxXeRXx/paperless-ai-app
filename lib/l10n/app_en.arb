@@ -605,5 +605,13 @@
   "detailNextPage": "Next page",
   "@detailNextPage": {
     "description": "PDF viewer: go to the next page."
+  },
+  "libraryFilterAll": "All libraries",
+  "@libraryFilterAll": {
+    "description": "Library filter above the Document list: browse every readable Library."
+  },
+  "libraryFilterTooltip": "Library",
+  "@libraryFilterTooltip": {
+    "description": "Tooltip of the Library filter above the Document list."
   }
 }

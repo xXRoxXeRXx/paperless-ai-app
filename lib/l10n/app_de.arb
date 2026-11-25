@@ -137,5 +137,7 @@
   "detailHandOverFailed": "Die Datei konnte nicht an eine andere App übergeben werden.",
   "detailPageOf": "Seite {page} von {count}",
   "detailPreviousPage": "Vorherige Seite",
-  "detailNextPage": "Nächste Seite"
+  "detailNextPage": "Nächste Seite",
+  "libraryFilterAll": "Alle Bibliotheken",
+  "libraryFilterTooltip": "Bibliothek"
 }

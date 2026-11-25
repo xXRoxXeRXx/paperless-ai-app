@@ -20,6 +20,7 @@ class FakeApiKey {
     this.role = 'member',
     this.rateLimited = false,
     this.retryAfterSeconds = 12,
+    this.libraryIds,
   }) : legacy = false;
 
   /// The pre-4.5 global key: admin with every scope, no `user` in session.
@@ -29,6 +30,7 @@ class FakeApiKey {
       role = 'admin',
       rateLimited = false,
       retryAfterSeconds = 12,
+      libraryIds = null,
       legacy = true;
 
   static const allScopes = {
@@ -45,12 +47,17 @@ class FakeApiKey {
   final bool rateLimited;
   final int retryAfterSeconds;
 
+  /// Built-in Archive: the Libraries the key is limited to; null means
+  /// every Library of the user.
+  final Set<int>? libraryIds;
+
   FakeApiKey copyWith({Set<String>? scopes, bool? rateLimited}) => FakeApiKey(
     scopes: scopes ?? this.scopes,
     username: username,
     role: role,
     rateLimited: rateLimited ?? this.rateLimited,
     retryAfterSeconds: retryAfterSeconds,
+    libraryIds: libraryIds,
   );
 }
 
@@ -506,17 +513,19 @@ class FakeInstance implements HttpClientAdapter {
           'code': 'not_supported_by_backend',
         });
       }
+      final allowed = fake.keys[_presentedKey(options)]?.libraryIds;
       return _json(200, [
         for (final library in fake.libraries)
-          {
-            'id': library.id,
-            'name': library.name,
-            'description': '',
-            'role': library.role,
-            'documents': 0,
-            'settings': <String, Object?>{},
-            'createdAt': 1767225600000,
-          },
+          if (allowed == null || allowed.contains(library.id))
+            {
+              'id': library.id,
+              'name': library.name,
+              'description': '',
+              'role': library.role,
+              'documents': 0,
+              'settings': <String, Object?>{},
+              'createdAt': 1767225600000,
+            },
       ]);
     }),
     _Route('POST', r'/api/rag/search', 'chat', (fake, options, _) {

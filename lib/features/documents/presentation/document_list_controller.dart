@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/connection/connection_controller.dart';
 import '../data/document.dart';
 import '../data/document_metadata.dart';
 import '../data/document_query.dart';
@@ -11,7 +12,12 @@ import '../data/documents_repository.dart';
 /// Library selection change it here; the list reloads on every change.
 class DocumentQueryController extends Notifier<DocumentQuery> {
   @override
-  DocumentQuery build() => const DocumentQuery();
+  DocumentQuery build() {
+    // A new connection starts afresh: a Library or filter of the previous
+    // Instance may not exist on the next one.
+    ref.watch(instanceClientProvider);
+    return const DocumentQuery();
+  }
 
   /// Replaces the query with what [change] makes of it.
   void update(DocumentQuery Function(DocumentQuery query) change) =>
