@@ -114,5 +114,9 @@
   "documentsLoadFailed": "Dokumente konnten nicht geladen werden",
   "documentsLoadMoreFailed": "Weitere Dokumente konnten nicht geladen werden.",
   "documentsTryAgain": "Erneut versuchen",
-  "documentsDetailComingLater": "Die Dokumentansicht kommt in einer späteren Version der App."
+  "documentsDetailComingLater": "Die Dokumentansicht kommt in einer späteren Version der App.",
+  "searchHint": "Suche in Dokumenten",
+  "searchClear": "Suche löschen",
+  "searchNoResultsTitle": "Keine passenden Dokumente",
+  "searchNoResultsBody": "Versuche andere Wörter oder entferne einen Filter."
 }

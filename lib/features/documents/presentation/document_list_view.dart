@@ -8,6 +8,7 @@ import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_refresh.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../data/document_query.dart';
 import 'document_list_controller.dart';
 import 'document_row.dart';
 
@@ -38,13 +39,24 @@ class DocumentListView extends ConsumerWidget {
       return const AppStateView.loading();
     }
     if (loaded.items.isEmpty) {
+      final narrowed = ref.watch(
+        documentQueryProvider.select(
+          (q) => q.copyWith(sort: DocumentSort.newestCreated) != _unnarrowed,
+        ),
+      );
       return _scrollableState(
         list.refresh,
-        AppStateView(
-          icon: Icons.inbox_outlined,
-          title: l10n.documentsEmptyTitle,
-          message: l10n.documentsEmptyBody,
-        ),
+        narrowed
+            ? AppStateView(
+                icon: Icons.search_off,
+                title: l10n.searchNoResultsTitle,
+                message: l10n.searchNoResultsBody,
+              )
+            : AppStateView(
+                icon: Icons.inbox_outlined,
+                title: l10n.documentsEmptyTitle,
+                message: l10n.documentsEmptyBody,
+              ),
       );
     }
 
@@ -74,6 +86,9 @@ class DocumentListView extends ConsumerWidget {
       ),
     );
   }
+
+  /// The query without search or filters; anything else narrows the list.
+  static const _unnarrowed = DocumentQuery();
 
   /// A state that can still be pulled to refresh.
   static Widget _scrollableState(

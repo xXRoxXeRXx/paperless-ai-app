@@ -505,5 +505,21 @@
   "documentsDetailComingLater": "The document view arrives in a later version of the app.",
   "@documentsDetailComingLater": {
     "description": "Placeholder on the Document detail screen."
+  },
+  "searchHint": "Search documents",
+  "@searchHint": {
+    "description": "Document list: hint in the keyword search field."
+  },
+  "searchClear": "Clear search",
+  "@searchClear": {
+    "description": "Document list: tooltip of the button that clears the search field."
+  },
+  "searchNoResultsTitle": "No matching documents",
+  "@searchNoResultsTitle": {
+    "description": "Document list: empty state when search or filters match nothing."
+  },
+  "searchNoResultsBody": "Try other words or remove a filter.",
+  "@searchNoResultsBody": {
+    "description": "Document list: empty state text when search or filters match nothing."
   }
 }

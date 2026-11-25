@@ -8,6 +8,7 @@ import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_thumbnail.dart';
 import '../data/document.dart';
 import 'document_list_controller.dart';
+import 'snippet_text.dart';
 
 /// One Document in the list: thumbnail, title, date, correspondent and
 /// tags. Opens the Document on tap.
@@ -47,6 +48,7 @@ class DocumentRowTile extends ConsumerWidget {
       title: row.title,
       subtitle: lines.isEmpty ? null : lines.join('\n'),
       isThreeLine: lines.length > 1,
+      below: row.snippet == null ? null : SnippetText(row.snippet!),
       onTap: () => context.push(AppRoutes.documentDetail(row.id)),
     );
   }

@@ -553,7 +553,10 @@ class FakeInstance implements HttpClientAdapter {
     }
     return _json(200, {
       'count': query['count'] == 'false' ? null : matching.length,
-      'results': [for (final document in page) _row(document)],
+      'results': [
+        for (final document in page)
+          _row(document, searched: (query['q'] ?? query['query'] ?? '') != ''),
+      ],
       'nextCursor': next,
     });
   }
@@ -655,7 +658,8 @@ class FakeInstance implements HttpClientAdapter {
   int? _libraryOf(FakeDocument d) =>
       archiveMode == FakeArchiveMode.builtin ? (d.libraryId ?? 1) : null;
 
-  Map<String, Object?> _row(FakeDocument d) => {
+  /// A list row; the snippet comes only with a keyword search.
+  Map<String, Object?> _row(FakeDocument d, {required bool searched}) => {
     'id': d.id,
     'title': d.title,
     'created': d.created,
@@ -673,7 +677,7 @@ class FakeInstance implements HttpClientAdapter {
     'library_id': _libraryOf(d),
     'custom_fields': <Object?>[],
     'status': d.status,
-    'snippet': ?d.snippet,
+    if (searched) 'snippet': ?d.snippet,
   };
 
   static ResponseBody _json(
