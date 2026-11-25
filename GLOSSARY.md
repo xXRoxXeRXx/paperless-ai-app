@@ -1,0 +1,49 @@
+# Paperless-AI Mobile App
+
+A community mobile client (iOS and Android) for Paperless-AI. It lets people browse, search, upload and chat with the documents held in their own Paperless-AI archive.
+
+## Language
+
+**Instance**:
+One self-hosted Paperless-AI server that the app connects to, identified by its URL.
+_Avoid_: Server, backend, host
+
+**Built-in Archive**:
+The Paperless-AI operating mode in which the Instance stores the documents itself.
+_Avoid_: Native mode, standalone mode
+
+**Companion Mode**:
+The Paperless-AI operating mode in which the documents live in a separate Paperless-ngx system and the Instance acts on top of it.
+_Avoid_: ngx mode, sidecar mode
+
+**Document**:
+A single archived file together with its extracted text and metadata, held by the Instance.
+_Avoid_: File, scan, item
+
+**Library**:
+A named collection of Documents inside the Built-in Archive. Access to Documents is granted per Library. Companion Mode has no Libraries.
+_Avoid_: Folder, collection, workspace
+
+**Archive Chat**:
+A conversation in which the user asks questions across all Documents they may read and receives an answer grounded in cited Sources.
+_Avoid_: Global chat, search chat
+
+**Document Chat**:
+A conversation about one single Document.
+_Avoid_: Single chat, file chat
+
+**Source**:
+A Document cited in a chat answer as evidence, shown with the passage it was drawn from.
+_Avoid_: Reference, citation, hit
+
+**Capabilities**:
+What a given Instance allows the app to do, derived from its archive mode and the permissions of the API Key in use. The app hides functions the Capabilities do not cover.
+_Avoid_: Features, permissions, feature flags
+
+**Processing Status**:
+Whether an uploaded Document is still pending, processed, failed or skipped on the Instance.
+_Avoid_: Upload state, OCR state
+
+**API Key**:
+A personal, revocable credential issued by an Instance that authorises the app to act with a limited set of permissions.
+_Avoid_: Token, password
