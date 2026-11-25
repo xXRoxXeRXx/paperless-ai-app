@@ -5,8 +5,10 @@ import 'package:paperless_ai/app/app.dart';
 import 'package:paperless_ai/core/cache/app_cache.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
+import 'package:paperless_ai/core/install/install_marker.dart';
 
 import 'fake_credential_store.dart';
+import 'fake_install_marker.dart';
 import 'fake_instance.dart';
 
 /// Pumps the whole app with fakes at both seams (Instance HTTP and device).
@@ -16,6 +18,7 @@ Future<void> pumpTestApp(
   FakeInstance? instance,
   FakeCredentialStore? store,
   FakeAppCache? cache,
+  FakeInstallMarker? marker,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -27,6 +30,7 @@ Future<void> pumpTestApp(
           store ?? FakeCredentialStore(),
         ),
         appCacheProvider.overrideWithValue(cache ?? FakeAppCache()),
+        installMarkerProvider.overrideWithValue(marker ?? FakeInstallMarker()),
       ],
       child: PaperlessAiApp(locale: locale),
     ),

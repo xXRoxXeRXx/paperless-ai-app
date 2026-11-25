@@ -9,8 +9,10 @@ import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/instance/session_info.dart';
+import 'package:paperless_ai/core/install/install_marker.dart';
 
 import '../../support/fake_credential_store.dart';
+import '../../support/fake_install_marker.dart';
 import '../../support/fake_instance.dart';
 
 void main() {
@@ -28,6 +30,7 @@ void main() {
         instanceHttpAdapterProvider.overrideWithValue(instance),
         credentialStoreProvider.overrideWithValue(store),
         appCacheProvider.overrideWithValue(FakeAppCache()),
+        installMarkerProvider.overrideWithValue(FakeInstallMarker()),
       ],
     );
     addTearDown(container.dispose);

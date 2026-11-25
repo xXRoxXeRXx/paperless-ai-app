@@ -11,14 +11,17 @@ import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/instance/session_info.dart';
+import 'package:paperless_ai/core/install/install_marker.dart';
 
 import '../../support/fake_credential_store.dart';
+import '../../support/fake_install_marker.dart';
 import '../../support/fake_instance.dart';
 
 void main() {
   late FakeInstance instance;
   late FakeCredentialStore store;
   late FakeAppCache cache;
+  late FakeInstallMarker marker;
 
   final credentials = Credentials(
     url: InstanceUrl.parse(FakeInstance.baseUrl),
@@ -31,6 +34,7 @@ void main() {
         instanceHttpAdapterProvider.overrideWithValue(instance),
         credentialStoreProvider.overrideWithValue(store),
         appCacheProvider.overrideWithValue(cache),
+        installMarkerProvider.overrideWithValue(marker),
       ],
     );
     addTearDown(container.dispose);
@@ -41,6 +45,7 @@ void main() {
     instance = FakeInstance();
     store = FakeCredentialStore();
     cache = FakeAppCache();
+    marker = FakeInstallMarker();
   });
 
   test('starts disconnected when nothing is stored', () async {
@@ -65,6 +70,36 @@ void main() {
       expect(container.read(instanceClientProvider), isNotNull);
     },
   );
+
+  test(
+    'first launch after an install wipes leftover credentials and cache',
+    () async {
+      store.stored = credentials;
+      marker = FakeInstallMarker.freshInstall();
+      final container = makeContainer();
+
+      final status = await container.read(connectionControllerProvider.future);
+
+      expect(status, isA<Disconnected>());
+      expect(store.stored, isNull);
+      expect(cache.clears, 1);
+      expect(marker.launched, isTrue);
+    },
+  );
+
+  test('later launches keep the stored credentials', () async {
+    store.stored = credentials;
+    marker = FakeInstallMarker.freshInstall();
+    await makeContainer().read(connectionControllerProvider.future);
+    store.stored = credentials;
+
+    final status = await makeContainer().read(
+      connectionControllerProvider.future,
+    );
+
+    expect(status, isA<Connected>());
+    expect(cache.clears, 1);
+  });
 
   test('connecting with a valid key stores the credentials', () async {
     final container = makeContainer();

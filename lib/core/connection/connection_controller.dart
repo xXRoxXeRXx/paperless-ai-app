@@ -6,6 +6,7 @@ import '../credentials/credentials.dart';
 import '../instance/instance_client.dart';
 import '../instance/instance_error.dart';
 import '../instance/session_info.dart';
+import '../install/install_marker.dart';
 
 /// Whether the app is connected to an Instance.
 sealed class ConnectionStatus {
@@ -31,10 +32,22 @@ final class Connected extends ConnectionStatus {
 class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   @override
   Future<ConnectionStatus> build() async {
+    await _wipeLeftoversFromEarlierInstall();
     final stored = await ref.read(credentialStoreProvider).read();
     return stored == null
         ? const Disconnected()
         : Connected(credentials: stored);
+  }
+
+  /// On the first launch after an install, deletes credentials and cache
+  /// that an earlier install left behind (the iOS Keychain survives an
+  /// uninstall), so a reinstall never reconnects silently.
+  Future<void> _wipeLeftoversFromEarlierInstall() async {
+    final marker = ref.read(installMarkerProvider);
+    if (await marker.hasLaunched()) return;
+    await ref.read(credentialStoreProvider).clear();
+    await ref.read(appCacheProvider).clear();
+    await marker.markLaunched();
   }
 
   /// Runs the connection check against the Instance and, when it passes,
