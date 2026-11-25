@@ -24,11 +24,10 @@ abstract interface class AppCache {
 /// the limit the least recently used entries are deleted first.
 class DiskAppCache implements AppCache {
   DiskAppCache({
-    required Future<Directory> Function() directory,
+    required this._directory,
     this.limitBytes = defaultLimitBytes,
     DateTime Function()? now,
-  }) : _directory = directory,
-       _now = now ?? DateTime.now;
+  }) : _now = now ?? DateTime.now;
 
   /// 500 MB.
   static const defaultLimitBytes = 500 * 1024 * 1024;

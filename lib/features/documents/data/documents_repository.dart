@@ -14,9 +14,7 @@ import 'document_query.dart';
 /// thumbnails. Everything goes through [InstanceClient]; thumbnails are
 /// kept in the [AppCache].
 class DocumentsRepository {
-  DocumentsRepository({required InstanceClient client, required AppCache cache})
-    : _client = client,
-      _cache = cache;
+  DocumentsRepository({required this._client, required this._cache});
 
   final InstanceClient _client;
   final AppCache _cache;

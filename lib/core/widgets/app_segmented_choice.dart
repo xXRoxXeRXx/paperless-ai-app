@@ -2,11 +2,7 @@ import 'package:flutter/material.dart';
 
 /// One option in an [AppSegmentedChoice].
 class AppChoiceOption<T> {
-  const AppChoiceOption({
-    required this.value,
-    required this.label,
-    this.icon,
-  });
+  const AppChoiceOption({required this.value, required this.label, this.icon});
 
   final T value;
   final String label;
