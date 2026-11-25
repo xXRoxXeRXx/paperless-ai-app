@@ -31,5 +31,201 @@
   "startIntro": "Connect your own Paperless-AI Instance to browse, search and chat with your documents.",
   "@startIntro": {
     "description": "Short explanation on the start screen."
+  },
+  "startConnectButton": "Connect to an Instance",
+  "@startConnectButton": {
+    "description": "Button on the start screen that opens the connect flow."
+  },
+  "connectTitle": "Connect",
+  "@connectTitle": {
+    "description": "App bar title of the connect flow."
+  },
+  "connectStep": "Step {step} of {total}",
+  "@connectStep": {
+    "description": "Progress label in the connect flow.",
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "connectUrlTitle": "Where is your Instance?",
+  "@connectUrlTitle": {
+    "description": "Headline of step 1 (URL)."
+  },
+  "connectUrlLabel": "Instance URL",
+  "@connectUrlLabel": {
+    "description": "Label of the URL field."
+  },
+  "connectUrlHelp": "The address you open Paperless-AI at in your browser. Only HTTPS is supported.",
+  "@connectUrlHelp": {
+    "description": "Help text under the URL field."
+  },
+  "connectNext": "Next",
+  "@connectNext": {
+    "description": "Button that goes to the next step."
+  },
+  "connectBack": "Back",
+  "@connectBack": {
+    "description": "Button that goes to the previous step."
+  },
+  "connectKeyTitle": "Paste your API Key",
+  "@connectKeyTitle": {
+    "description": "Headline of step 2 (API Key)."
+  },
+  "connectKeyLabel": "API Key",
+  "@connectKeyLabel": {
+    "description": "Label of the API Key field."
+  },
+  "connectKeyHelp": "Create a personal API Key in Paperless-AI under your account and paste it here. It is stored only in this device's secure storage.",
+  "@connectKeyHelp": {
+    "description": "Help text under the API Key field."
+  },
+  "connectKeyEmpty": "Paste your API Key first.",
+  "@connectKeyEmpty": {
+    "description": "Validation message when the key field is empty."
+  },
+  "connectCheckButton": "Check connection",
+  "@connectCheckButton": {
+    "description": "Button that starts the connection check."
+  },
+  "connectChecking": "Checking the connection…",
+  "@connectChecking": {
+    "description": "Shown while the connection check runs."
+  },
+  "connectFailedTitle": "Could not connect",
+  "@connectFailedTitle": {
+    "description": "Headline when the connection check failed."
+  },
+  "connectTryAgain": "Try again",
+  "@connectTryAgain": {
+    "description": "Button that repeats the connection check."
+  },
+  "connectEditUrl": "Change URL",
+  "@connectEditUrl": {
+    "description": "Button that returns to the URL step."
+  },
+  "connectEditKey": "Change API Key",
+  "@connectEditKey": {
+    "description": "Button that returns to the API Key step."
+  },
+  "errorInvalidUrl": "This is not a valid address.",
+  "@errorInvalidUrl": {
+    "description": "Error: the URL cannot be parsed."
+  },
+  "errorInsecureUrl": "The address must start with https://. Plain http is not supported because it would expose your API Key.",
+  "@errorInsecureUrl": {
+    "description": "Error: the URL uses plain http."
+  },
+  "errorUnreachable": "The Instance cannot be reached. Check the address and your network connection.",
+  "@errorUnreachable": {
+    "description": "Error: DNS or connection failure."
+  },
+  "errorCertificate": "The Instance's certificate is not trusted. Check that it is valid and issued for this address.",
+  "@errorCertificate": {
+    "description": "Error: TLS certificate problem."
+  },
+  "errorTimeout": "The Instance did not answer in time. Try again later.",
+  "@errorTimeout": {
+    "description": "Error: request timed out."
+  },
+  "errorUnauthorized": "The API Key is invalid or has expired.",
+  "@errorUnauthorized": {
+    "description": "Error: HTTP 401."
+  },
+  "errorMissingReadPermission": "This API Key is not allowed to read documents. Give it the \"read\" permission in Paperless-AI.",
+  "@errorMissingReadPermission": {
+    "description": "Error: key lacks the read scope."
+  },
+  "errorMissingScope": "This API Key lacks the \"{scope}\" permission.",
+  "@errorMissingScope": {
+    "description": "Error: key lacks some other scope.",
+    "placeholders": {
+      "scope": {
+        "type": "String"
+      }
+    }
+  },
+  "errorForbidden": "This API Key is not allowed to do this.",
+  "@errorForbidden": {
+    "description": "Error: other HTTP 403."
+  },
+  "errorRateLimited": "Too many requests with this API Key. Try again in {seconds} seconds.",
+  "@errorRateLimited": {
+    "description": "Error: HTTP 429 with a retry delay.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "errorRateLimitedNoDelay": "Too many requests with this API Key. Try again shortly.",
+  "@errorRateLimitedNoDelay": {
+    "description": "Error: HTTP 429 without a retry delay."
+  },
+  "errorServer": "The Instance reported a server error ({status}). Try again later.",
+  "@errorServer": {
+    "description": "Error: HTTP 5xx.",
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
+  "errorNotPaperlessAi": "This address does not look like Paperless-AI. Check the URL, and that no login page sits in front of it.",
+  "@errorNotPaperlessAi": {
+    "description": "Error: response is not a Paperless-AI API."
+  },
+  "errorUnsupportedVersion": "This Instance runs Paperless-AI {found}. The app needs Paperless-AI {minimum} or newer.",
+  "@errorUnsupportedVersion": {
+    "description": "Error: Instance is older than the minimum version.",
+    "placeholders": {
+      "found": {
+        "type": "String"
+      },
+      "minimum": {
+        "type": "String"
+      }
+    }
+  },
+  "errorNotSetUp": "This Instance has not finished its setup. Complete it in the browser first.",
+  "@errorNotSetUp": {
+    "description": "Error: Instance setup incomplete."
+  },
+  "errorUnexpected": "The Instance gave an unexpected answer.",
+  "@errorUnexpected": {
+    "description": "Error: any other failure."
+  },
+  "homeConnectedTitle": "You are connected",
+  "@homeConnectedTitle": {
+    "description": "Headline on the connected home screen."
+  },
+  "homeConnectedTo": "Instance: {url}",
+  "@homeConnectedTo": {
+    "description": "Shows which Instance the app is connected to.",
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "disconnectButton": "Disconnect",
+  "@disconnectButton": {
+    "description": "Button that disconnects from the Instance."
+  },
+  "disconnectConfirmTitle": "Disconnect from this Instance?",
+  "@disconnectConfirmTitle": {
+    "description": "Title of the disconnect confirmation dialog."
+  },
+  "disconnectConfirmBody": "The URL, the API Key and all cached data are removed from this device.",
+  "@disconnectConfirmBody": {
+    "description": "Body of the disconnect confirmation dialog."
+  },
+  "cancel": "Cancel",
+  "@cancel": {
+    "description": "Generic cancel button."
   }
 }

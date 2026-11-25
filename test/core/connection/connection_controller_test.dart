@@ -1,0 +1,219 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/cache/app_cache.dart';
+import 'package:paperless_ai/core/connection/connection_controller.dart';
+import 'package:paperless_ai/core/credentials/credential_store.dart';
+import 'package:paperless_ai/core/credentials/credentials.dart';
+import 'package:paperless_ai/core/instance/instance_client.dart';
+import 'package:paperless_ai/core/instance/instance_error.dart';
+import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/instance/session_info.dart';
+
+import '../../support/fake_credential_store.dart';
+import '../../support/fake_instance.dart';
+
+void main() {
+  late FakeInstance instance;
+  late FakeCredentialStore store;
+  late FakeAppCache cache;
+
+  final credentials = Credentials(
+    url: InstanceUrl.parse(FakeInstance.baseUrl),
+    apiKey: FakeInstance.validKey,
+  );
+
+  ProviderContainer makeContainer() {
+    final container = ProviderContainer(
+      overrides: [
+        instanceHttpAdapterProvider.overrideWithValue(instance),
+        credentialStoreProvider.overrideWithValue(store),
+        appCacheProvider.overrideWithValue(cache),
+      ],
+    );
+    addTearDown(container.dispose);
+    return container;
+  }
+
+  setUp(() {
+    instance = FakeInstance();
+    store = FakeCredentialStore();
+    cache = FakeAppCache();
+  });
+
+  test('starts disconnected when nothing is stored', () async {
+    final container = makeContainer();
+
+    final status = await container.read(connectionControllerProvider.future);
+
+    expect(status, isA<Disconnected>());
+  });
+
+  test(
+    'starts connected from stored credentials without a network call',
+    () async {
+      store.stored = credentials;
+      final container = makeContainer();
+
+      final status = await container.read(connectionControllerProvider.future);
+
+      expect(status, isA<Connected>());
+      expect((status as Connected).credentials.url, credentials.url);
+      expect(instance.requests, isEmpty);
+      expect(container.read(instanceClientProvider), isNotNull);
+    },
+  );
+
+  test('connecting with a valid key stores the credentials', () async {
+    final container = makeContainer();
+    await container.read(connectionControllerProvider.future);
+
+    await container
+        .read(connectionControllerProvider.notifier)
+        .connect(credentials);
+
+    final status = container.read(connectionControllerProvider).value;
+    expect(status, isA<Connected>());
+    expect((status as Connected).session?.archive?.mode, ArchiveMode.builtIn);
+    expect(store.stored?.apiKey, FakeInstance.validKey);
+    expect(store.stored?.url, credentials.url);
+  });
+
+  test('the legacy global key of 4.5 is accepted', () async {
+    instance.keys[FakeInstance.validKey] = const FakeApiKey.legacy();
+    final container = makeContainer();
+    await container.read(connectionControllerProvider.future);
+
+    await container
+        .read(connectionControllerProvider.notifier)
+        .connect(credentials);
+
+    expect(store.stored, isNotNull);
+  });
+
+  final failures = <String, (void Function(FakeInstance), Matcher)>{
+    'invalid or expired key': ((f) => f.keys.clear(), isA<UnauthorizedError>()),
+    'missing read permission': (
+      (f) => f.keys[FakeInstance.validKey] = const FakeApiKey(
+        scopes: {'chat', 'upload'},
+      ),
+      isA<MissingScopeError>().having((e) => e.scope, 'scope', 'read'),
+    ),
+    'rate limited': (
+      (f) => f.keys[FakeInstance.validKey] = const FakeApiKey(
+        rateLimited: true,
+        retryAfterSeconds: 30,
+      ),
+      isA<RateLimitedError>().having(
+        (e) => e.retryAfter,
+        'retryAfter',
+        const Duration(seconds: 30),
+      ),
+    ),
+    'Instance older than 4.5.0': (
+      (f) => f.version = '4.4.0',
+      isA<UnsupportedVersionError>()
+          .having((e) => e.found, 'found', '4.4.0')
+          .having((e) => e.minimum, 'minimum', '4.5.0'),
+    ),
+    'Instance not set up': (
+      (f) => f.setupRequired = true,
+      isA<InstanceNotSetUpError>(),
+    ),
+    'not a Paperless-AI Instance': (
+      (f) => f.notPaperlessAi = true,
+      isA<NotPaperlessAiError>(),
+    ),
+    'server error': ((f) => f.serverErrorStatus = 503, isA<ServerError>()),
+    'timeout': (
+      (f) => f.networkFailure = FakeNetworkFailure.timeout,
+      isA<TimeoutError>(),
+    ),
+  };
+
+  failures.forEach((name, spec) {
+    final (configure, matcher) = spec;
+    test('connect fails with $name and stores nothing', () async {
+      configure(instance);
+      final container = makeContainer();
+      await container.read(connectionControllerProvider.future);
+
+      await expectLater(
+        container
+            .read(connectionControllerProvider.notifier)
+            .connect(credentials),
+        throwsA(matcher),
+      );
+
+      expect(store.stored, isNull);
+      expect(
+        container.read(connectionControllerProvider).value,
+        isA<Disconnected>(),
+      );
+    });
+  });
+
+  test('disconnect deletes credentials and cached data', () async {
+    store.stored = credentials;
+    final container = makeContainer();
+    await container.read(connectionControllerProvider.future);
+
+    await container.read(connectionControllerProvider.notifier).disconnect();
+
+    expect(store.stored, isNull);
+    expect(cache.clears, 1);
+    expect(
+      container.read(connectionControllerProvider).value,
+      isA<Disconnected>(),
+    );
+    expect(container.read(instanceClientProvider), isNull);
+  });
+
+  test('credentials never print the API Key', () {
+    expect(credentials.toString(), isNot(contains(FakeInstance.validKey)));
+  });
+
+  test('connecting and failing never logs the API Key', () async {
+    final logs = <String>[];
+    final originalDebugPrint = debugPrint;
+    debugPrint = (message, {wrapWidth}) => logs.add('$message');
+    addTearDown(() => debugPrint = originalDebugPrint);
+
+    await runZoned(
+      () async {
+        for (final configure in <void Function()>[
+          () {},
+          () => instance.keys[FakeInstance.validKey] = const FakeApiKey(
+            scopes: {'chat'},
+          ),
+          () => instance.networkFailure = FakeNetworkFailure.certificate,
+          () => instance.keys[FakeInstance.validKey] = const FakeApiKey(
+            rateLimited: true,
+          ),
+        ]) {
+          instance = FakeInstance();
+          store = FakeCredentialStore();
+          configure();
+          final container = makeContainer();
+          await container.read(connectionControllerProvider.future);
+          try {
+            await container
+                .read(connectionControllerProvider.notifier)
+                .connect(credentials);
+          } on InstanceError catch (e) {
+            logs.add('$e');
+          }
+          logs.add('${container.read(connectionControllerProvider)}');
+        }
+      },
+      zoneSpecification: ZoneSpecification(
+        print: (self, parent, zone, line) => logs.add(line),
+      ),
+    );
+
+    expect(logs, isNotEmpty);
+    expect(logs.join('\n'), isNot(contains(FakeInstance.validKey)));
+  });
+}

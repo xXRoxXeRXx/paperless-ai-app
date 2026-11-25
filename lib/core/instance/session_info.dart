@@ -1,0 +1,97 @@
+/// Archive mode of an Instance.
+enum ArchiveMode {
+  /// The Instance stores the Documents itself (`builtin`).
+  builtIn,
+
+  /// The Documents live in Paperless-ngx (`paperless`).
+  companion,
+}
+
+/// What `GET /api/session` says about the archive.
+class ArchiveInfo {
+  const ArchiveInfo({required this.mode, required this.hasLibraries});
+
+  final ArchiveMode mode;
+
+  /// `archive.capabilities.libraries`: true only for the Built-in Archive.
+  final bool hasLibraries;
+}
+
+/// The user behind the API Key. Absent for the pre-4.5 global key.
+class SessionUser {
+  const SessionUser({required this.username, this.role});
+
+  final String username;
+
+  /// `admin` or `member`.
+  final String? role;
+}
+
+/// Parsed answer of `GET /api/session`, the Instance's discovery endpoint.
+class SessionInfo {
+  const SessionInfo({
+    required this.version,
+    required this.authenticated,
+    required this.setupRequired,
+    required this.ragEnabled,
+    this.archive,
+    this.user,
+  });
+
+  /// Returns null when [json] does not look like a Paperless-AI 4.x session.
+  static SessionInfo? tryParse(Object? json) {
+    if (json is! Map) return null;
+    final version = json['version'];
+    if (version is! String) return null;
+
+    final archiveJson = json['archive'];
+    ArchiveInfo? archive;
+    if (archiveJson is Map) {
+      final mode = switch (archiveJson['mode']) {
+        'builtin' => ArchiveMode.builtIn,
+        'paperless' => ArchiveMode.companion,
+        _ => null,
+      };
+      final capabilities = archiveJson['capabilities'];
+      if (mode != null) {
+        archive = ArchiveInfo(
+          mode: mode,
+          hasLibraries:
+              capabilities is Map && capabilities['libraries'] == true,
+        );
+      }
+    }
+
+    final userJson = json['user'];
+    final features = json['features'];
+    return SessionInfo(
+      version: version,
+      authenticated: json['authenticated'] == true,
+      setupRequired: json['setupRequired'] == true,
+      ragEnabled: features is Map && features['rag'] == true,
+      archive: archive,
+      user: userJson is Map && userJson['username'] is String
+          ? SessionUser(
+              username: userJson['username'] as String,
+              role: userJson['role'] as String?,
+            )
+          : null,
+    );
+  }
+
+  /// Paperless-AI version, for example `4.5.2`.
+  final String version;
+
+  /// Whether the API Key sent with the request was accepted.
+  final bool authenticated;
+
+  final bool setupRequired;
+
+  /// `features.rag`: Archive Chat is switched on.
+  final bool ragEnabled;
+
+  /// Null on versions before 4.5 or while the archive is not configured.
+  final ArchiveInfo? archive;
+
+  final SessionUser? user;
+}

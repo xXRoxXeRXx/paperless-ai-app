@@ -1,0 +1,134 @@
+/// Everything that can go wrong when talking to an Instance.
+///
+/// The Instance client turns every failure into one of these types, so the
+/// rest of the app never sees dio or socket exceptions. None of them carries
+/// the API Key, so they are safe to log or show.
+sealed class InstanceError implements Exception {
+  const InstanceError();
+
+  @override
+  String toString() => runtimeType.toString();
+}
+
+/// The text the user entered is not a usable URL.
+final class InvalidUrlError extends InstanceError {
+  const InvalidUrlError();
+}
+
+/// The URL uses plain `http://`. The app only talks HTTPS.
+final class InsecureUrlError extends InstanceError {
+  const InsecureUrlError();
+}
+
+/// DNS lookup or TCP connection failed.
+final class UnreachableError extends InstanceError {
+  const UnreachableError();
+}
+
+/// The TLS handshake failed (untrusted, expired or mismatched certificate).
+final class CertificateError extends InstanceError {
+  const CertificateError();
+}
+
+/// The Instance did not answer in time.
+final class TimeoutError extends InstanceError {
+  const TimeoutError();
+}
+
+/// HTTP 401: the API Key is invalid, expired or revoked. The Instance does
+/// not tell these apart.
+final class UnauthorizedError extends InstanceError {
+  const UnauthorizedError();
+}
+
+/// HTTP 403 `scope_missing`: the API Key lacks a scope (permission).
+final class MissingScopeError extends InstanceError {
+  const MissingScopeError({this.scope});
+
+  /// The missing scope (`read`, `chat`, `upload`, ...), when known.
+  final String? scope;
+
+  @override
+  String toString() => 'MissingScopeError(${scope ?? 'unknown'})';
+}
+
+/// Any other HTTP 403 (for example `admin_required`).
+final class ForbiddenError extends InstanceError {
+  const ForbiddenError({this.code});
+
+  final String? code;
+
+  @override
+  String toString() => 'ForbiddenError(${code ?? '-'})';
+}
+
+/// HTTP 429: the API Key used up its rate limit.
+final class RateLimitedError extends InstanceError {
+  const RateLimitedError({this.retryAfter});
+
+  /// How long to wait before trying again, from `Retry-After`.
+  final Duration? retryAfter;
+
+  @override
+  String toString() => 'RateLimitedError(${retryAfter?.inSeconds}s)';
+}
+
+/// HTTP 404.
+final class NotFoundError extends InstanceError {
+  const NotFoundError({this.code});
+
+  final String? code;
+}
+
+/// HTTP 409 (feature disabled, not supported in this archive mode, ...).
+final class ConflictError extends InstanceError {
+  const ConflictError({this.code});
+
+  final String? code;
+
+  @override
+  String toString() => 'ConflictError(${code ?? '-'})';
+}
+
+/// Any other HTTP 4xx, usually 400 because the request body was rejected.
+final class BadRequestError extends InstanceError {
+  const BadRequestError({required this.statusCode, this.code});
+
+  final int statusCode;
+  final String? code;
+
+  @override
+  String toString() => 'BadRequestError($statusCode)';
+}
+
+/// HTTP 5xx.
+final class ServerError extends InstanceError {
+  const ServerError({required this.statusCode});
+
+  final int statusCode;
+
+  @override
+  String toString() => 'ServerError($statusCode)';
+}
+
+/// The server answered, but not like a Paperless-AI 4.5+ Instance (HTML,
+/// a redirect to a login page, missing version, ...).
+final class NotPaperlessAiError extends InstanceError {
+  const NotPaperlessAiError();
+}
+
+/// The Instance runs a Paperless-AI version older than [minimum].
+final class UnsupportedVersionError extends InstanceError {
+  const UnsupportedVersionError({required this.found, required this.minimum});
+
+  final String found;
+  final String minimum;
+
+  @override
+  String toString() => 'UnsupportedVersionError($found < $minimum)';
+}
+
+/// The Instance has not finished its first-time setup.
+final class InstanceNotSetUpError extends InstanceError {
+  const InstanceNotSetUpError();
+}

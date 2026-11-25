@@ -1,24 +1,73 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/connection/connection_controller.dart';
+import '../features/connect/presentation/connect_screen.dart';
+import '../features/home/presentation/home_screen.dart';
 import '../features/start/presentation/start_screen.dart';
 
 /// Route paths, kept in one place so features never hard-code locations.
 abstract final class AppRoutes {
+  /// Shown while the stored credentials are read on app start.
+  static const loading = '/loading';
   static const start = '/';
+  static const connect = '/connect';
+  static const home = '/home';
+
+  /// Routes reachable without a connection.
+  static const disconnected = {start, connect};
 }
 
 /// The app's single router. Features register their routes here.
+///
+/// Routing follows the connection: without stored credentials the app opens
+/// on the start screen; with them, on home. Disconnecting returns to start.
 final routerProvider = Provider<GoRouter>((ref) {
+  final refresh = ValueNotifier<int>(0);
+  ref.listen(connectionControllerProvider, (_, _) => refresh.value++);
+
   final router = GoRouter(
-    initialLocation: AppRoutes.start,
+    initialLocation: AppRoutes.loading,
+    refreshListenable: refresh,
+    redirect: (context, state) {
+      final location = state.matchedLocation;
+      final connection = ref.read(connectionControllerProvider);
+      if (!connection.hasValue && !connection.hasError) {
+        return location == AppRoutes.loading ? null : AppRoutes.loading;
+      }
+      final connected = connection.value is Connected;
+      if (connected) {
+        final onPublicRoute =
+            location == AppRoutes.loading ||
+            AppRoutes.disconnected.contains(location);
+        return onPublicRoute ? AppRoutes.home : null;
+      }
+      return AppRoutes.disconnected.contains(location) ? null : AppRoutes.start;
+    },
     routes: [
+      GoRoute(
+        path: AppRoutes.loading,
+        builder: (context, state) =>
+            const Scaffold(body: Center(child: CircularProgressIndicator())),
+      ),
       GoRoute(
         path: AppRoutes.start,
         builder: (context, state) => const StartScreen(),
       ),
+      GoRoute(
+        path: AppRoutes.connect,
+        builder: (context, state) => const ConnectScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.home,
+        builder: (context, state) => const HomeScreen(),
+      ),
     ],
   );
-  ref.onDispose(router.dispose);
+  ref.onDispose(() {
+    router.dispose();
+    refresh.dispose();
+  });
   return router;
 });

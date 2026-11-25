@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../app/router.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_mode_selector.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
-/// First screen of the app. A placeholder until the connect flow exists.
+/// First screen while not connected: welcome, entry to the connect flow
+/// and the theme choice.
 class StartScreen extends StatelessWidget {
   const StartScreen({super.key});
 
@@ -35,20 +38,28 @@ class StartScreen extends StatelessWidget {
                     const SizedBox(height: AppSpacingTokens.md),
                     Text(
                       l10n.startWelcome,
-                      style: theme.textTheme.displaySmall
-                          ?.copyWith(color: colors.onPrimaryContainer),
+                      style: theme.textTheme.displaySmall?.copyWith(
+                        color: colors.onPrimaryContainer,
+                      ),
                     ),
                     const SizedBox(height: AppSpacingTokens.sm),
                     Text(
                       l10n.startIntro,
-                      style: theme.textTheme.bodyLarge
-                          ?.copyWith(color: colors.onPrimaryContainer),
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: colors.onPrimaryContainer,
+                      ),
                     ),
                     const SizedBox(height: AppSpacingTokens.md),
                     Chip(label: Text(l10n.startUnofficialBadge)),
                   ],
                 ),
               ),
+            ),
+            const SizedBox(height: AppSpacingTokens.lg),
+            FilledButton.icon(
+              onPressed: () => context.push(AppRoutes.connect),
+              icon: const Icon(Icons.link),
+              label: Text(l10n.startConnectButton),
             ),
             const SizedBox(height: AppSpacingTokens.xl),
             Text(l10n.themeSectionTitle, style: theme.textTheme.titleLarge),

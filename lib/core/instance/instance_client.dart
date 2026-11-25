@@ -1,0 +1,178 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'instance_error.dart';
+import 'instance_url.dart';
+import 'session_info.dart';
+
+/// The HTTP seam under every [InstanceClient]. Null means dio's real
+/// network adapter; tests override it with a fake Instance.
+final instanceHttpAdapterProvider = Provider<HttpClientAdapter?>((ref) => null);
+
+/// The only code in the app that talks to an Instance over the network.
+///
+/// * HTTPS only: it takes an [InstanceUrl], which cannot hold `http://`,
+///   and never follows redirects (no silent downgrade, no login pages).
+/// * The API Key goes in the `x-api-key` header of every request and
+///   nowhere else. No logging interceptor is installed, so neither headers
+///   nor bodies are printed.
+/// * Every failure is thrown as an [InstanceError].
+///
+/// [httpAdapter] is the HTTP seam: tests pass a fake Instance there.
+class InstanceClient {
+  InstanceClient({
+    required this.url,
+    required String apiKey,
+    HttpClientAdapter? httpAdapter,
+    Duration timeout = const Duration(seconds: 15),
+  }) : _dio = Dio(
+         BaseOptions(
+           connectTimeout: timeout,
+           receiveTimeout: timeout,
+           sendTimeout: timeout,
+           followRedirects: false,
+           maxRedirects: 0,
+           responseType: ResponseType.plain,
+           validateStatus: (_) => true,
+           headers: {'x-api-key': apiKey, 'accept': 'application/json'},
+         ),
+       ) {
+    if (httpAdapter != null) _dio.httpClientAdapter = httpAdapter;
+  }
+
+  final InstanceUrl url;
+  final Dio _dio;
+
+  /// `GET /api/session`: version, archive mode, chat switch and whether the
+  /// key is accepted. Public on the Instance and free of rate limiting.
+  ///
+  /// Throws [NotPaperlessAiError] when the answer is not a Paperless-AI 4.x
+  /// session (HTML, redirect, missing version).
+  Future<SessionInfo> fetchSession() async {
+    final Object? json;
+    try {
+      json = await getJson('/api/session');
+    } on NotFoundError {
+      throw const NotPaperlessAiError();
+    } on BadRequestError {
+      throw const NotPaperlessAiError();
+    }
+    final session = SessionInfo.tryParse(json);
+    if (session == null) throw const NotPaperlessAiError();
+    return session;
+  }
+
+  /// Checks the key may read Documents (`read` scope), without changing
+  /// anything. Throws [MissingScopeError] when it may not.
+  Future<void> checkReadAccess() async {
+    await getJson('/api/documents', query: {'limit': '1', 'count': 'false'});
+  }
+
+  /// `GET` a JSON resource. Returns the decoded body.
+  Future<Object?> getJson(String path, {Map<String, String>? query}) =>
+      _send('GET', path, query: query);
+
+  /// `POST` a JSON body. Returns the decoded body.
+  Future<Object?> postJson(String path, Object? body) =>
+      _send('POST', path, body: body);
+
+  /// Releases the connection pool.
+  void close() => _dio.close(force: true);
+
+  Future<Object?> _send(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+  }) async {
+    final Response<String> response;
+    try {
+      response = await _dio.requestUri<String>(
+        url.resolve(path, query),
+        data: body,
+        options: Options(
+          method: method,
+          contentType: body == null ? null : Headers.jsonContentType,
+        ),
+      );
+    } on DioException catch (e) {
+      throw _mapException(e);
+    }
+    return _decode(response);
+  }
+
+  static InstanceError _mapException(DioException e) {
+    final cause = e.error;
+    if (cause is HandshakeException || cause is TlsException) {
+      return const CertificateError();
+    }
+    return switch (e.type) {
+      DioExceptionType.connectionTimeout ||
+      DioExceptionType.sendTimeout ||
+      DioExceptionType.receiveTimeout => const TimeoutError(),
+      DioExceptionType.badCertificate => const CertificateError(),
+      _ => const UnreachableError(),
+    };
+  }
+
+  static Object? _decode(Response<String> response) {
+    final status = response.statusCode ?? 0;
+    final contentType = response.headers.value(Headers.contentTypeHeader);
+    final isJson = contentType?.contains('json') ?? false;
+    Object? json;
+    if (isJson && (response.data?.isNotEmpty ?? false)) {
+      try {
+        json = jsonDecode(response.data!);
+      } on FormatException {
+        json = null;
+      }
+    }
+
+    if (status >= 200 && status < 300) {
+      if (!isJson) throw const NotPaperlessAiError();
+      return json;
+    }
+
+    final code = json is Map ? json['code'] as String? : null;
+    if (status >= 300 && status < 400) throw const NotPaperlessAiError();
+    if (status >= 500) throw ServerError(statusCode: status);
+    throw switch (status) {
+      401 => const UnauthorizedError(),
+      403 when code == 'scope_missing' => MissingScopeError(
+        scope: _scopeFrom(json),
+      ),
+      403 => ForbiddenError(code: code),
+      404 => NotFoundError(code: code),
+      409 => ConflictError(code: code),
+      429 => RateLimitedError(
+        retryAfter: _retryAfter(response.headers.value('retry-after')),
+      ),
+      _ => BadRequestError(statusCode: status, code: code),
+    };
+  }
+
+  /// The scope only appears in the message: `... the "read" scope`.
+  static String? _scopeFrom(Object? json) {
+    final message = json is Map ? json['error'] : null;
+    if (message is! String) return null;
+    return RegExp(r'"([a-z]+)" scope').firstMatch(message)?.group(1);
+  }
+
+  static Duration? _retryAfter(String? header) {
+    final seconds = int.tryParse(header?.trim() ?? '');
+    if (seconds != null) return Duration(seconds: seconds < 1 ? 1 : seconds);
+    if (header == null) return null;
+    try {
+      final at = HttpDate.parse(header);
+      final wait = at.difference(DateTime.now());
+      return wait.isNegative ? const Duration(seconds: 1) : wait;
+    } on FormatException {
+      return null;
+    } on HttpException {
+      return null;
+    }
+  }
+}

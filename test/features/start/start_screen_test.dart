@@ -1,14 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paperless_ai/app/app.dart';
 
-Future<void> pumpApp(WidgetTester tester, {Locale? locale}) async {
-  await tester.pumpWidget(
-    ProviderScope(child: PaperlessAiApp(locale: locale)),
-  );
-  await tester.pumpAndSettle();
-}
+import '../../support/test_app.dart';
+
+Future<void> pumpApp(WidgetTester tester, {Locale? locale}) =>
+    pumpTestApp(tester, locale: locale);
 
 void main() {
   testWidgets('start screen greets the user in English', (tester) async {
@@ -25,8 +21,9 @@ void main() {
     expect(find.text('Inoffizieller Community-Client'), findsOneWidget);
   });
 
-  testWidgets('system language is used when no locale is forced',
-      (tester) async {
+  testWidgets('system language is used when no locale is forced', (
+    tester,
+  ) async {
     tester.platformDispatcher.localesTestValue = const [Locale('de', 'DE')];
     addTearDown(tester.platformDispatcher.clearLocalesTestValue);
 
@@ -35,8 +32,9 @@ void main() {
     expect(find.text('Willkommen bei Paperless-AI'), findsOneWidget);
   });
 
-  testWidgets('unsupported system language falls back to English',
-      (tester) async {
+  testWidgets('unsupported system language falls back to English', (
+    tester,
+  ) async {
     tester.platformDispatcher.localesTestValue = const [Locale('fr', 'FR')];
     addTearDown(tester.platformDispatcher.clearLocalesTestValue);
 
@@ -51,6 +49,8 @@ void main() {
     await pumpApp(tester, locale: const Locale('en'));
     expect(_brightness(tester), Brightness.light);
 
+    await tester.scrollUntilVisible(find.text('Dark'), 200);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Dark'));
     await tester.pumpAndSettle();
 
@@ -71,6 +71,8 @@ void main() {
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     await pumpApp(tester, locale: const Locale('en'));
 
+    await tester.scrollUntilVisible(find.text('Light'), 200);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Light'));
     await tester.pumpAndSettle();
 
