@@ -217,6 +217,59 @@ void main() {
     expect(find.text('Created: May 1, 2026 – Sep 30, 2026'), findsOneWidget);
     expect(find.text('Added: Jan 1, 2026 – Jul 31, 2026'), findsOneWidget);
   });
+
+  testWidgets('removing a chip drops only that filter', (tester) async {
+    final instance = _instance();
+    await _openDocuments(tester, instance);
+    await _openFilters(tester);
+    await _pick(tester, 'Invoice');
+    await _pick(tester, 'City Council');
+    await _closeFilters(tester);
+    expect(find.text('ACME bill'), findsNothing);
+
+    await tester.tap(
+      find.descendant(
+        of: find.ancestor(
+          of: find.text('From: City Council'),
+          matching: find.byType(InputChip),
+        ),
+        matching: find.byTooltip('Remove filter'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final query = _lastPageQuery(instance);
+    expect(query.containsKey('correspondent'), isFalse);
+    expect(query['tags'], '5');
+    expect(find.text('From: City Council'), findsNothing);
+    expect(find.text('Any tag: Invoice'), findsOneWidget);
+    expect(find.text('ACME bill'), findsOneWidget);
+  });
+
+  testWidgets('without facets the options still work, just without counts', (
+    tester,
+  ) async {
+    final instance = _instance()
+      ..failRequest = (r) => r.uri.path == '/api/documents/facets' ? 409 : null;
+    await _openDocuments(tester, instance);
+    await _openFilters(tester);
+
+    await _reveal(tester, 'Invoice');
+    expect(
+      find.descendant(
+        of: find.ancestor(
+          of: _option('Invoice'),
+          matching: find.byType(ListTile),
+        ),
+        matching: find.text('2'),
+      ),
+      findsNothing,
+    );
+    await _pick(tester, 'Invoice');
+    await _closeFilters(tester);
+
+    expect(_lastPageQuery(instance)['tags'], '5');
+  });
 }
 
 /// Opens the date range of filter [label] and types [start] and [end] in

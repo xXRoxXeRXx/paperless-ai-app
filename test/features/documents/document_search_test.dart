@@ -69,8 +69,7 @@ void main() {
         FakeDocument(
           1,
           title: 'Invoice ACME',
-          snippet:
-              'Total of the <mark>invoice</mark> &amp; tax <b>due</b> &lt;now&gt;',
+          snippet: 'Total of the <mark>invoice</mark> &amp; tax <b>due</b> &lt;now&gt;',
         ),
       ];
     await _openDocuments(tester, instance);
@@ -91,9 +90,7 @@ void main() {
     expect(emphasised.map((s) => s.text), ['invoice']);
   });
 
-  testWidgets('clearing the search shows every Document again', (
-    tester,
-  ) async {
+  testWidgets('clearing the search shows every Document again', (tester) async {
     final instance = FakeInstance()
       ..documents = const [
         FakeDocument(1, title: 'Invoice ACME'),
