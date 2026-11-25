@@ -41,6 +41,7 @@ class DocumentListState {
     this.nextCursor,
     this.isLoadingMore = false,
     this.loadMoreError,
+    this.refreshError,
   });
 
   final List<DocumentRow> items;
@@ -53,6 +54,10 @@ class DocumentListState {
   /// Why loading the next page failed; the loaded rows stay.
   final Object? loadMoreError;
 
+  /// Why the last pull to refresh failed; the loaded rows stay. Set only
+  /// by that failure, so the list can tell the user once.
+  final Object? refreshError;
+
   bool get hasMore => nextCursor != null;
 
   DocumentListState copyWith({
@@ -62,11 +67,13 @@ class DocumentListState {
     bool? isLoadingMore,
     Object? loadMoreError,
     bool clearError = false,
+    Object? refreshError,
   }) => DocumentListState(
     items: items ?? this.items,
     nextCursor: clearCursor ? null : nextCursor ?? this.nextCursor,
     isLoadingMore: isLoadingMore ?? this.isLoadingMore,
     loadMoreError: clearError ? null : loadMoreError ?? this.loadMoreError,
+    refreshError: refreshError,
   );
 }
 
@@ -135,8 +142,16 @@ class DocumentListController extends AsyncNotifier<DocumentListState> {
   }
 
   /// Loads the first page again, keeping the rows on screen meanwhile.
+  /// When that fails the rows stay and [DocumentListState.refreshError]
+  /// says why; without rows the failure is the list's error.
   Future<void> refresh() async {
-    state = await AsyncValue.guard(_firstPage);
+    final query = _query;
+    final result = await AsyncValue.guard(_firstPage);
+    if (!ref.mounted || query != _query) return;
+    final current = state.hasError ? null : state.value;
+    state = result.hasError && current != null
+        ? AsyncData(current.copyWith(refreshError: result.error))
+        : result;
   }
 
   static List<DocumentRow> _unique(List<DocumentRow> rows) {

@@ -114,6 +114,20 @@ void main() {
     expect(find.text('Document 2'), findsOneWidget);
   });
 
+  testWidgets('a failed pull to refresh keeps the Documents on screen', (
+    tester,
+  ) async {
+    final instance = FakeInstance()..documents = const [FakeDocument(1)];
+    await _openDocuments(tester, instance);
+    instance.failRequest = (r) => _isPage(r) ? 503 : null;
+
+    await tester.fling(find.text('Document 1'), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Document 1'), findsOneWidget);
+    expect(find.textContaining('Could not refresh documents.'), findsOneWidget);
+  });
+
   testWidgets('sorting by title reorders the list', (tester) async {
     final instance = FakeInstance()
       ..documents = const [

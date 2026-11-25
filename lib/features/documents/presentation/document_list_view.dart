@@ -24,6 +24,19 @@ class DocumentListView extends ConsumerWidget {
     final list = ref.read(documentListProvider.notifier);
     final loaded = state.value;
 
+    // A failed pull to refresh keeps the rows; say so without hiding them.
+    ref.listen(documentListProvider.select((s) => s.value?.refreshError), (
+      _,
+      error,
+    ) {
+      if (error == null) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(l10n.documentsRefreshFailed(_errorText(l10n, error))),
+        ),
+      );
+    });
+
     if (state.hasError && !state.isLoading) {
       return _scrollableState(
         list.refresh,

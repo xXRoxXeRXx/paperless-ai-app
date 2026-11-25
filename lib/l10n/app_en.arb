@@ -498,6 +498,15 @@
   "@documentsLoadMoreFailed": {
     "description": "Document list: error below the list when the next page failed."
   },
+  "documentsRefreshFailed": "Could not refresh documents. {reason}",
+  "@documentsRefreshFailed": {
+    "description": "Document list: message when pull to refresh failed; the loaded documents stay.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "documentsTryAgain": "Try again",
   "@documentsTryAgain": {
     "description": "Document list: retry button."

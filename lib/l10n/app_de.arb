@@ -113,6 +113,7 @@
   "documentsEmptyBody": "Dokumente, die du deiner Instanz hinzufügst, erscheinen hier.",
   "documentsLoadFailed": "Dokumente konnten nicht geladen werden",
   "documentsLoadMoreFailed": "Weitere Dokumente konnten nicht geladen werden.",
+  "documentsRefreshFailed": "Dokumente konnten nicht aktualisiert werden. {reason}",
   "documentsTryAgain": "Erneut versuchen",
   "detailViewFile": "Datei",
   "detailViewDetails": "Details",

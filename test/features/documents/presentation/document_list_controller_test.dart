@@ -156,6 +156,19 @@ void main() {
     expect(idsOf(container.read(documentListProvider).value!), [9, 1]);
   });
 
+  test('a failing refresh keeps the loaded rows and reports why', () async {
+    final container = await connected();
+    await loaded(container);
+    instance.failRequest = (r) => r.uri.path == '/api/documents' ? 503 : null;
+
+    await container.read(documentListProvider.notifier).refresh();
+
+    final state = container.read(documentListProvider);
+    expect(state.hasError, isFalse);
+    expect(idsOf(state.value!), [1, 2]);
+    expect(state.value!.refreshError, isA<InternalError>());
+  });
+
   test('Companion Mode page cursors never show a Document twice', () async {
     instance.archiveMode = FakeArchiveMode.paperless;
     final container = await connected();
