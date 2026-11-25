@@ -1,6 +1,7 @@
-import 'package:paperless_ai/core/cache/app_cache.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
+
+export 'fake_app_cache.dart';
 
 /// In-memory stand-in for the Keychain / Keystore (device seam).
 class FakeCredentialStore implements CredentialStore {
@@ -20,12 +21,4 @@ class FakeCredentialStore implements CredentialStore {
 
   @override
   Future<void> clear() async => stored = null;
-}
-
-/// Records whether the app wiped its cached data.
-class FakeAppCache implements AppCache {
-  int clears = 0;
-
-  @override
-  Future<void> clear() async => clears++;
 }
