@@ -10,6 +10,7 @@ import 'document.dart';
 import 'document_facets.dart';
 import 'document_metadata.dart';
 import 'document_query.dart';
+import 'semantic_hit.dart';
 
 /// Reads Documents from the Instance: list pages, metadata names and
 /// thumbnails. Everything goes through [InstanceClient]; thumbnails are
@@ -47,6 +48,14 @@ class DocumentsRepository {
       await _client.getJson('/api/documents/facets', query: parameters),
     );
   }
+
+  /// `POST /api/rag/search`: Documents whose meaning matches [text], most
+  /// relevant first. No pagination; no Library or filter (the Instance
+  /// limits it to what the key may read).
+  Future<List<SemanticHit>> semanticSearch(String text) async =>
+      SemanticHit.parseList(
+        await _client.postJson('/api/rag/search', {'query': text}),
+      );
 
   /// The thumbnail of Document [id], from the [AppCache] when it holds it,
   /// otherwise from the Instance (and then cached).

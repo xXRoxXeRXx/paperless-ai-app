@@ -648,5 +648,37 @@
         "type": "String"
       }
     }
+  },
+  "semanticToggleOn": "Search by meaning",
+  "@semanticToggleOn": {
+    "description": "Document list: tooltip of the toggle that switches the search field to semantic search."
+  },
+  "semanticToggleOff": "Search by keywords",
+  "@semanticToggleOff": {
+    "description": "Document list: tooltip of the toggle that switches the search field back to keyword search."
+  },
+  "semanticHint": "Describe what you are looking for",
+  "@semanticHint": {
+    "description": "Document list: hint in the search field in semantic mode."
+  },
+  "semanticPromptTitle": "Search by meaning",
+  "@semanticPromptTitle": {
+    "description": "Semantic search: state before anything was searched."
+  },
+  "semanticPromptBody": "Describe the document in your own words, even if you do not remember what it says.",
+  "@semanticPromptBody": {
+    "description": "Semantic search: explanation before anything was searched."
+  },
+  "semanticNoResultsBody": "Try describing it differently.",
+  "@semanticNoResultsBody": {
+    "description": "Semantic search: empty state text when nothing matches."
+  },
+  "semanticFailed": "Search failed",
+  "@semanticFailed": {
+    "description": "Semantic search: title of the error state."
+  },
+  "semanticDisabled": "Semantic search is switched off on your Paperless-AI Instance.",
+  "@semanticDisabled": {
+    "description": "Semantic search: error when RAG is disabled on the Instance (HTTP 409)."
   }
 }

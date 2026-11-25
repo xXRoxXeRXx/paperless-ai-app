@@ -141,5 +141,13 @@
   "filterAdded": "Hinzugefügt",
   "filterAnyTime": "Beliebig",
   "filterChipCreated": "Erstellt: {range}",
-  "filterChipAdded": "Hinzugefügt: {range}"
+  "filterChipAdded": "Hinzugefügt: {range}",
+  "semanticToggleOn": "Nach Bedeutung suchen",
+  "semanticToggleOff": "Nach Stichwörtern suchen",
+  "semanticHint": "Beschreibe, was du suchst",
+  "semanticPromptTitle": "Nach Bedeutung suchen",
+  "semanticPromptBody": "Beschreibe das Dokument in eigenen Worten, auch wenn du nicht mehr weißt, was darin steht.",
+  "semanticNoResultsBody": "Versuche es mit einer anderen Beschreibung.",
+  "semanticFailed": "Suche fehlgeschlagen",
+  "semanticDisabled": "Die semantische Suche ist auf deiner Paperless-AI-Instanz ausgeschaltet."
 }
