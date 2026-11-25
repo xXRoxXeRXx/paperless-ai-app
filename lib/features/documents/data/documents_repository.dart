@@ -1,0 +1,63 @@
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/cache/app_cache.dart';
+import '../../../core/connection/connection_controller.dart';
+import '../../../core/instance/cursor_page.dart';
+import '../../../core/instance/instance_client.dart';
+import 'document.dart';
+import 'document_metadata.dart';
+import 'document_query.dart';
+
+/// Reads Documents from the Instance: list pages, metadata names and
+/// thumbnails. Everything goes through [InstanceClient]; thumbnails are
+/// kept in the [AppCache].
+class DocumentsRepository {
+  DocumentsRepository({required InstanceClient client, required AppCache cache})
+    : _client = client,
+      _cache = cache;
+
+  final InstanceClient _client;
+  final AppCache _cache;
+
+  /// One page of `GET /api/documents` for [query]. Pass the previous
+  /// page's [CursorPage.nextCursor] as [cursor] with the same [query].
+  Future<CursorPage<DocumentRow>> fetchPage(
+    DocumentQuery query, {
+    String? cursor,
+    int limit = 25,
+  }) => _client.getPage(
+    '/api/documents',
+    parseItem: DocumentRow.tryParse,
+    cursor: cursor,
+    limit: limit,
+    query: query.toQueryParameters(),
+  );
+
+  /// `GET /api/metadata`: the names of tags, correspondents and document
+  /// types.
+  Future<DocumentMetadata> fetchMetadata() async =>
+      DocumentMetadata.parse(await _client.getJson('/api/metadata'));
+
+  /// The thumbnail of Document [id], from the [AppCache] when it holds it,
+  /// otherwise from the Instance (and then cached).
+  Future<Uint8List> thumbnail(int id) async {
+    final key = 'thumb/$id';
+    final cached = await _cache.read(key);
+    if (cached != null) return cached;
+    final file = await _client.getBinary('/api/documents/$id/thumb');
+    await _cache.write(key, file.bytes);
+    return file.bytes;
+  }
+}
+
+/// The repository for the current connection; null while disconnected.
+final documentsRepositoryProvider = Provider<DocumentsRepository?>((ref) {
+  final client = ref.watch(instanceClientProvider);
+  if (client == null) return null;
+  return DocumentsRepository(
+    client: client,
+    cache: ref.watch(appCacheProvider),
+  );
+});
