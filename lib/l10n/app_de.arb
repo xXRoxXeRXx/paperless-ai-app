@@ -172,6 +172,7 @@
   "semanticPromptTitle": "Nach Bedeutung suchen",
   "semanticPromptBody": "Beschreibe das Dokument in eigenen Worten, auch wenn du nicht mehr weißt, was darin steht.",
   "semanticNoResultsBody": "Versuche es mit einer anderen Beschreibung.",
+  "semanticAllLibraries": "Die Suche nach Bedeutung durchsucht alle Bibliotheken.",
   "semanticFailed": "Suche fehlgeschlagen",
   "semanticDisabled": "Die semantische Suche ist auf deiner Paperless-AI-Instanz ausgeschaltet."
 }

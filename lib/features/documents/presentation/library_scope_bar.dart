@@ -50,3 +50,38 @@ class LibraryScopeBar extends ConsumerWidget {
     );
   }
 }
+
+/// In semantic mode, in place of [LibraryScopeBar]: says that the search
+/// covers every readable Library, since the Instance cannot limit it to
+/// one. Shown only when the Instance has Libraries.
+class SemanticLibraryNote extends ConsumerWidget {
+  const SemanticLibraryNote({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final caps = ref.watch(capabilitiesProvider).value;
+    if (caps == null || !caps.hasLibraries || caps.libraries.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacingTokens.md,
+        vertical: AppSpacingTokens.xs,
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.info_outline, size: AppSpacingTokens.md, color: color),
+          const SizedBox(width: AppSpacingTokens.sm),
+          Expanded(
+            child: Text(
+              AppLocalizations.of(context).semanticAllLibraries,
+              style: theme.textTheme.bodySmall?.copyWith(color: color),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

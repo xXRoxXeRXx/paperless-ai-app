@@ -61,6 +61,31 @@ FakeInstance _withSources() => FakeInstance()
   ];
 
 void main() {
+  testWidgets('with Libraries, semantic mode says it searches all of them', (
+    tester,
+  ) async {
+    await _openDocuments(tester, _withSources());
+    expect(find.text('Semantic search covers all libraries.'), findsNothing);
+
+    await _switchToSemantic(tester);
+
+    expect(find.text('Semantic search covers all libraries.'), findsOneWidget);
+    expect(find.text('All libraries'), findsNothing);
+  });
+
+  testWidgets('Companion Mode has no Libraries to mention in semantic mode', (
+    tester,
+  ) async {
+    await _openDocuments(
+      tester,
+      _withSources()..archiveMode = FakeArchiveMode.paperless,
+    );
+
+    await _switchToSemantic(tester);
+
+    expect(find.text('Semantic search covers all libraries.'), findsNothing);
+  });
+
   testWidgets(
     'the toggle switches to semantic search and shows results by relevance',
     (tester) async {

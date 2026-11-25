@@ -15,7 +15,8 @@ import 'semantic_search_controller.dart';
 /// header (keyword and semantic search, filters), the Library scope bar
 /// and the sort button change the shared query; the list follows it.
 /// In semantic mode the results replace the list, and sort and Library,
-/// which the semantic search cannot apply, are hidden.
+/// which the semantic search cannot apply, are hidden; a note says the
+/// search covers every Library.
 class DocumentsScreen extends ConsumerWidget {
   const DocumentsScreen({super.key});
 
@@ -32,7 +33,10 @@ class DocumentsScreen extends ConsumerWidget {
         child: Column(
           children: [
             const DocumentsSearchHeader(),
-            if (!semantic) const LibraryScopeBar(),
+            if (semantic)
+              const SemanticLibraryNote()
+            else
+              const LibraryScopeBar(),
             Expanded(
               child: semantic
                   ? const SemanticResultsView()

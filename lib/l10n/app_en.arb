@@ -782,6 +782,10 @@
   "@semanticNoResultsBody": {
     "description": "Semantic search: empty state text when nothing matches."
   },
+  "semanticAllLibraries": "Semantic search covers all libraries.",
+  "@semanticAllLibraries": {
+    "description": "Document list: note in semantic mode, in place of the Library picker, because the Instance cannot limit semantic search to one Library."
+  },
   "semanticFailed": "Search failed",
   "@semanticFailed": {
     "description": "Semantic search: title of the error state."
