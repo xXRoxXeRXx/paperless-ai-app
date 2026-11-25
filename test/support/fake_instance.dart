@@ -54,6 +54,17 @@ class FakeApiKey {
   );
 }
 
+/// One Library of a [FakeInstance] in the Built-in Archive. [role] is the
+/// caller's role (`viewer`, `editor`, `owner`, or null for a non-member
+/// administrator).
+class FakeLibrary {
+  const FakeLibrary({required this.id, required this.name, this.role});
+
+  final int id;
+  final String name;
+  final String? role;
+}
+
 /// An in-memory Paperless-AI Instance behind dio's [HttpClientAdapter]
 /// seam. It reproduces the v4.5 HTTP contract documented for spec #1
 /// (auth order, error bodies, `/api/session`, scope checks, rate limit).
@@ -78,6 +89,12 @@ class FakeInstance implements HttpClientAdapter {
   /// A personal key in the real `pai_<prefix>_<secret>` format, known by
   /// default with all scopes.
   static const validKey = 'pai_abcd1234_S3cretS3cretS3cretS3cret';
+
+  /// The Libraries `GET /api/libraries` lists (Built-in Archive only).
+  List<FakeLibrary> libraries = const [
+    FakeLibrary(id: 1, name: 'Household', role: 'editor'),
+    FakeLibrary(id: 3, name: 'Family', role: 'viewer'),
+  ];
 
   String version;
   FakeArchiveMode archiveMode;
@@ -182,6 +199,12 @@ class FakeInstance implements HttpClientAdapter {
     final route = _routes['$method $path'];
     if (route == null) {
       return _json(404, {'error': 'Route $method $path not found'});
+    }
+    if (route.adminOnly && account.role != 'admin') {
+      return _json(403, {
+        'error': 'Only administrators can do this',
+        'code': 'admin_required',
+      });
     }
     if (!account.scopes.contains(route.scope)) {
       return _json(403, {
@@ -308,24 +331,16 @@ class FakeInstance implements HttpClientAdapter {
         });
       }
       return _json(200, [
-        {
-          'id': 1,
-          'name': 'Household',
-          'description': '',
-          'role': 'editor',
-          'documents': 214,
-          'settings': {'trashDays': 30},
-          'createdAt': 1767225600000,
-        },
-        {
-          'id': 3,
-          'name': 'Family',
-          'description': 'Shared papers',
-          'role': 'viewer',
-          'documents': 57,
-          'settings': {},
-          'createdAt': 1767312000000,
-        },
+        for (final library in fake.libraries)
+          {
+            'id': library.id,
+            'name': library.name,
+            'description': '',
+            'role': library.role,
+            'documents': 0,
+            'settings': <String, Object?>{},
+            'createdAt': 1767225600000,
+          },
       ]);
     }),
     'POST /api/rag/search': _Route('chat', (fake, options) {
@@ -340,6 +355,9 @@ class FakeInstance implements HttpClientAdapter {
         });
       }
       return _json(200, {'results': []});
+    }),
+    'GET /api/api-keys': _Route('admin', adminOnly: true, (fake, options) {
+      return _json(200, <Object?>[]);
     }),
     'POST /api/documents/upload': _Route('upload', (fake, options) {
       return _json(400, {'error': 'Send the files as multipart/form-data'});
@@ -369,8 +387,11 @@ class FakeInstance implements HttpClientAdapter {
 }
 
 class _Route {
-  const _Route(this.scope, this.handle);
+  const _Route(this.scope, this.handle, {this.adminOnly = false});
 
   final String scope;
+
+  /// Members get 403 `admin_required` (checked before the scope).
+  final bool adminOnly;
   final ResponseBody Function(FakeInstance fake, RequestOptions options) handle;
 }

@@ -227,5 +227,150 @@
   "cancel": "Cancel",
   "@cancel": {
     "description": "Generic cancel button."
+  },
+  "homeArchiveChat": "Archive Chat",
+  "@homeArchiveChat": {
+    "description": "Entry point for chatting across all documents."
+  },
+  "homeArchiveChatAvailable": "Ask questions across your documents.",
+  "@homeArchiveChatAvailable": {
+    "description": "Subtitle of the Archive Chat entry when it can be used."
+  },
+  "homeUpload": "Upload",
+  "@homeUpload": {
+    "description": "Entry point for adding documents."
+  },
+  "homeUploadAvailable": "Add documents to your archive.",
+  "@homeUploadAvailable": {
+    "description": "Subtitle of the upload entry when it can be used."
+  },
+  "homeLibraries": "Libraries",
+  "@homeLibraries": {
+    "description": "Entry point for the Libraries of the Built-in Archive."
+  },
+  "homeLibrariesCount": "{count, plural, =0{No Library you can read} =1{1 Library} other{{count} Libraries}}",
+  "@homeLibrariesCount": {
+    "description": "Subtitle of the Libraries entry.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeConnectionDetails": "Connection details",
+  "@homeConnectionDetails": {
+    "description": "Entry that opens the connection summary."
+  },
+  "homeConnectionDetailsSubtitle": "Archive mode and what your API Key may do",
+  "@homeConnectionDetailsSubtitle": {
+    "description": "Subtitle of the connection details entry."
+  },
+  "homeComingLater": "This arrives in a later version of the app.",
+  "@homeComingLater": {
+    "description": "Snackbar for features not built yet."
+  },
+  "homeCapabilitiesChecking": "Checking what this Instance allows…",
+  "@homeCapabilitiesChecking": {
+    "description": "Shown while the Capabilities are detected."
+  },
+  "capabilitiesCheckFailed": "Could not check what this Instance allows",
+  "@capabilitiesCheckFailed": {
+    "description": "Headline when Capability detection failed."
+  },
+  "capabilitiesCheckAgain": "Check again",
+  "@capabilitiesCheckAgain": {
+    "description": "Button that re-runs Capability detection."
+  },
+  "accessChatMissingPermission": "Your API Key lacks the chat permission.",
+  "@accessChatMissingPermission": {
+    "description": "Chat is unavailable because the key lacks the chat scope."
+  },
+  "accessChatDisabled": "Chat is switched off on this Instance.",
+  "@accessChatDisabled": {
+    "description": "Chat is unavailable because RAG is disabled on the Instance."
+  },
+  "accessUploadMissingPermission": "Your API Key lacks the upload permission.",
+  "@accessUploadMissingPermission": {
+    "description": "Upload is unavailable because the key lacks the upload scope."
+  },
+  "accessUploadNoLibrary": "You may not add documents to any Library.",
+  "@accessUploadNoLibrary": {
+    "description": "Upload is unavailable because the user is no editor of any Library."
+  },
+  "connectionTitle": "Connection",
+  "@connectionTitle": {
+    "description": "App bar title of the connection summary."
+  },
+  "connectionInstance": "Instance",
+  "@connectionInstance": {
+    "description": "Label of the Instance URL row."
+  },
+  "connectionArchiveMode": "Archive mode",
+  "@connectionArchiveMode": {
+    "description": "Label of the archive mode row."
+  },
+  "archiveModeBuiltIn": "Built-in Archive",
+  "@archiveModeBuiltIn": {
+    "description": "Archive mode: the Instance stores the documents itself."
+  },
+  "archiveModeCompanion": "Companion Mode",
+  "@archiveModeCompanion": {
+    "description": "Archive mode: documents live in Paperless-ngx."
+  },
+  "connectionVersion": "Paperless-AI version",
+  "@connectionVersion": {
+    "description": "Label of the Instance version row."
+  },
+  "connectionUser": "User",
+  "@connectionUser": {
+    "description": "Label of the user row."
+  },
+  "connectionPermissions": "Permissions of the API Key",
+  "@connectionPermissions": {
+    "description": "Heading of the permissions section."
+  },
+  "permissionRead": "Read documents",
+  "@permissionRead": {
+    "description": "Permission row: reading documents."
+  },
+  "permissionDocumentChat": "Document Chat",
+  "@permissionDocumentChat": {
+    "description": "Permission row: chatting about one document."
+  },
+  "accessAllowed": "Allowed",
+  "@accessAllowed": {
+    "description": "Permission status: allowed."
+  },
+  "accessNotAllowed": "Not allowed by the API Key",
+  "@accessNotAllowed": {
+    "description": "Permission status: the key lacks the scope."
+  },
+  "accessDisabledOnInstance": "Switched off on the Instance",
+  "@accessDisabledOnInstance": {
+    "description": "Permission status: disabled on the Instance."
+  },
+  "accessNoWritableLibrary": "No Library you may add to",
+  "@accessNoWritableLibrary": {
+    "description": "Permission status: no writable Library."
+  },
+  "connectionNoLibraries": "Companion Mode has no Libraries.",
+  "@connectionNoLibraries": {
+    "description": "Shown instead of Libraries in Companion Mode."
+  },
+  "libraryRoleViewer": "Viewer",
+  "@libraryRoleViewer": {
+    "description": "Library role: may read."
+  },
+  "libraryRoleEditor": "Editor",
+  "@libraryRoleEditor": {
+    "description": "Library role: may change and add."
+  },
+  "libraryRoleOwner": "Owner",
+  "@libraryRoleOwner": {
+    "description": "Library role: owns the Library."
+  },
+  "libraryRoleAdmin": "Administrator",
+  "@libraryRoleAdmin": {
+    "description": "Library role: administrator who is not a member."
   }
 }

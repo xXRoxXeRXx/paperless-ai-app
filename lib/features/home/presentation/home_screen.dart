@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../app/router.dart';
+import '../../../core/capabilities/capabilities.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_mode_selector.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../connection/presentation/capabilities_state_view.dart';
 
-/// Home screen while connected. A placeholder until Documents arrive.
+/// Home screen while connected. Offers the entry points the [Capabilities]
+/// allow; the features behind them arrive in later phases.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -79,6 +84,20 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: AppSpacingTokens.lg),
+            CapabilitiesStateView(
+              builder: (context, capabilities) =>
+                  _EntryPoints(capabilities: capabilities),
+            ),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.info_outline),
+                title: Text(l10n.homeConnectionDetails),
+                subtitle: Text(l10n.homeConnectionDetailsSubtitle),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push(AppRoutes.connection),
+              ),
+            ),
+            const SizedBox(height: AppSpacingTokens.lg),
             OutlinedButton.icon(
               onPressed: () => _confirmDisconnect(context, ref),
               icon: const Icon(Icons.link_off),
@@ -89,6 +108,86 @@ class HomeScreen extends ConsumerWidget {
             const SizedBox(height: AppSpacingTokens.sm),
             const ThemeModeSelector(),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Chat, upload and Library entry points, gated by the [Capabilities]:
+/// unusable ones stay visible but disabled with the reason; Library
+/// controls appear only when the Instance has Libraries.
+class _EntryPoints extends StatelessWidget {
+  const _EntryPoints({required this.capabilities});
+
+  final Capabilities capabilities;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final caps = capabilities;
+    return Column(
+      children: [
+        _EntryTile(
+          icon: Icons.forum_outlined,
+          title: l10n.homeArchiveChat,
+          access: caps.archiveChat,
+          availableText: l10n.homeArchiveChatAvailable,
+          unavailableText: switch (caps.archiveChat) {
+            Access.disabledOnInstance => l10n.accessChatDisabled,
+            _ => l10n.accessChatMissingPermission,
+          },
+        ),
+        _EntryTile(
+          icon: Icons.upload_file_outlined,
+          title: l10n.homeUpload,
+          access: caps.upload,
+          availableText: l10n.homeUploadAvailable,
+          unavailableText: switch (caps.upload) {
+            Access.noWritableLibrary => l10n.accessUploadNoLibrary,
+            _ => l10n.accessUploadMissingPermission,
+          },
+        ),
+        if (caps.hasLibraries)
+          _EntryTile(
+            icon: Icons.folder_copy_outlined,
+            title: l10n.homeLibraries,
+            access: Access.available,
+            availableText: l10n.homeLibrariesCount(caps.libraries.length),
+            unavailableText: '',
+          ),
+      ],
+    );
+  }
+}
+
+class _EntryTile extends StatelessWidget {
+  const _EntryTile({
+    required this.icon,
+    required this.title,
+    required this.access,
+    required this.availableText,
+    required this.unavailableText,
+  });
+
+  final IconData icon;
+  final String title;
+  final Access access;
+  final String availableText;
+  final String unavailableText;
+
+  @override
+  Widget build(BuildContext context) {
+    final available = access.isAvailable;
+    return Card(
+      child: ListTile(
+        enabled: available,
+        leading: Icon(available ? icon : Icons.block),
+        title: Text(title),
+        subtitle: Text(available ? availableText : unavailableText),
+        trailing: available ? const Icon(Icons.chevron_right) : null,
+        onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppLocalizations.of(context).homeComingLater)),
         ),
       ),
     );

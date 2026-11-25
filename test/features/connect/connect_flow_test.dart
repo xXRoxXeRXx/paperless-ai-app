@@ -208,6 +208,7 @@ void main() {
         cache: cache,
       );
 
+      await tester.scrollUntilVisible(find.text('Disconnect'), 100);
       await tester.tap(find.text('Disconnect'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Disconnect'));
@@ -224,13 +225,15 @@ void main() {
       final store = FakeCredentialStore(stored);
       await pumpTestApp(tester, locale: const Locale('en'), store: store);
 
+      await tester.scrollUntilVisible(find.text('Disconnect'), 100);
       await tester.tap(find.text('Disconnect'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
 
       expect(store.stored, isNotNull);
-      expect(find.text('You are connected'), findsOneWidget);
+      expect(find.text('Disconnect'), findsOneWidget);
+      expect(find.text('Connect to an Instance'), findsNothing);
     });
   });
 }

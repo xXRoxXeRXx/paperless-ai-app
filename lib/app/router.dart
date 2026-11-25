@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/connection/connection_controller.dart';
 import '../features/connect/presentation/connect_screen.dart';
+import '../features/connection/presentation/connection_summary_screen.dart';
 import '../features/home/presentation/home_screen.dart';
 import '../features/start/presentation/start_screen.dart';
 
@@ -14,6 +15,9 @@ abstract final class AppRoutes {
   static const start = '/';
   static const connect = '/connect';
   static const home = '/home';
+
+  /// Connection summary: archive mode and Capabilities.
+  static const connection = '/home/connection';
 
   /// Routes reachable without a connection.
   static const disconnected = {start, connect};
@@ -62,6 +66,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.home,
         builder: (context, state) => const HomeScreen(),
+        routes: [
+          GoRoute(
+            path: 'connection',
+            builder: (context, state) => const ConnectionSummaryScreen(),
+          ),
+        ],
       ),
     ],
   );

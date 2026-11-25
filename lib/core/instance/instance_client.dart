@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -45,6 +46,12 @@ class InstanceClient {
 
   final InstanceUrl url;
   final Dio _dio;
+  final _permissionErrors = StreamController<InstanceError>.broadcast();
+
+  /// Every [MissingScopeError] and [ForbiddenError] a request ran into,
+  /// except those of quiet requests (Capability detection itself). The
+  /// Capabilities listen here to re-check what the API Key may do.
+  Stream<InstanceError> get permissionErrors => _permissionErrors.stream;
 
   /// `GET /api/session`: version, archive mode, chat switch and whether the
   /// key is accepted. Public on the Instance and free of rate limiting.
@@ -71,18 +78,79 @@ class InstanceClient {
     await getJson('/api/documents', query: {'limit': '1', 'count': 'false'});
   }
 
-  /// `GET` a JSON resource. Returns the decoded body.
-  Future<Object?> getJson(String path, {Map<String, String>? query}) =>
-      _send('GET', path, query: query);
+  /// Whether the key may read Documents (`read` scope).
+  Future<bool> probeRead() => _probe(
+    () => getJson(
+      '/api/documents',
+      query: {'limit': '1', 'count': 'false'},
+      quiet: true,
+    ),
+  );
 
-  /// `POST` a JSON body. Returns the decoded body.
-  Future<Object?> postJson(String path, Object? body) =>
-      _send('POST', path, body: body);
+  /// Whether the key may use the AI chat (`chat` scope). Sends an empty
+  /// search that the Instance rejects before running it.
+  Future<bool> probeChat() =>
+      _probe(() => postJson('/api/rag/search', const {}, quiet: true));
+
+  /// Whether the key may add Documents (`upload` scope). Sends an empty
+  /// JSON body that the Instance rejects before storing anything.
+  Future<bool> probeUpload() =>
+      _probe(() => postJson('/api/documents/upload', const {}, quiet: true));
+
+  /// Runs a side-effect-free scope probe: the Instance checks the scope
+  /// before it validates the request, so a 400 (or success) means the key
+  /// has the scope and [MissingScopeError] means it lacks it.
+  Future<bool> _probe(Future<Object?> Function() request) async {
+    try {
+      await request();
+      return true;
+    } on BadRequestError {
+      return true;
+    } on MissingScopeError {
+      return false;
+    }
+  }
+
+  /// `GET` a JSON resource. Returns the decoded body.
+  ///
+  /// A [quiet] request does not announce permission errors on
+  /// [permissionErrors].
+  Future<Object?> getJson(
+    String path, {
+    Map<String, String>? query,
+    bool quiet = false,
+  }) => _send('GET', path, query: query, quiet: quiet);
+
+  /// `POST` a JSON body. Returns the decoded body. See [getJson] for
+  /// [quiet].
+  Future<Object?> postJson(String path, Object? body, {bool quiet = false}) =>
+      _send('POST', path, body: body, quiet: quiet);
 
   /// Releases the connection pool.
-  void close() => _dio.close(force: true);
+  void close() {
+    _dio.close(force: true);
+    _permissionErrors.close();
+  }
 
   Future<Object?> _send(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+    bool quiet = false,
+  }) async {
+    try {
+      return await _request(method, path, query: query, body: body);
+    } on InstanceError catch (e) {
+      final isPermissionError = e is MissingScopeError || e is ForbiddenError;
+      if (isPermissionError && !quiet && !_permissionErrors.isClosed) {
+        _permissionErrors.add(e);
+      }
+      rethrow;
+    }
+  }
+
+  Future<Object?> _request(
     String method,
     String path, {
     Map<String, String>? query,
