@@ -79,28 +79,50 @@ Future<void> _closeFilters(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// Taps the filter option [label] in the open filter sheet.
-Future<void> _pick(WidgetTester tester, String label) async {
-  final option = find.descendant(
-    of: find.byType(BottomSheet),
-    matching: find.text(label),
-  );
-  await tester.ensureVisible(option);
-  await tester.tap(option);
+/// The filter option [label] in the open filter sheet.
+Finder _option(String label) =>
+    find.descendant(of: find.byType(BottomSheet), matching: find.text(label));
+
+/// Scrolls the filter sheet until the option [label] is in view.
+Future<void> _reveal(WidgetTester tester, String label) async {
+  final sheet = find
+      .descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byType(Scrollable),
+      )
+      .first;
+  if (_option(label).evaluate().isEmpty) {
+    // Built lazily: scroll back to the top, then down until it appears.
+    tester.state<ScrollableState>(sheet).position.jumpTo(0);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(_option(label), 100, scrollable: sheet);
+  }
+  await tester.ensureVisible(_option(label));
   await tester.pumpAndSettle();
 }
 
-/// The count shown next to the filter option [label].
-Finder _countOf(String label, String count) => find.descendant(
-  of: find.ancestor(
-    of: find.descendant(
-      of: find.byType(BottomSheet),
-      matching: find.text(label),
+/// Taps the filter option [label] in the open filter sheet.
+Future<void> _pick(WidgetTester tester, String label) async {
+  await _reveal(tester, label);
+  await tester.tap(_option(label));
+  await tester.pumpAndSettle();
+}
+
+/// Expects [count] next to the filter option [label].
+Future<void> _expectCount(
+  WidgetTester tester,
+  String label,
+  String count,
+) async {
+  await _reveal(tester, label);
+  expect(
+    find.descendant(
+      of: find.ancestor(of: _option(label), matching: find.byType(ListTile)),
+      matching: find.text(count),
     ),
-    matching: find.byType(ListTile),
-  ),
-  matching: find.text(count),
-);
+    findsOneWidget,
+  );
+}
 
 bool _isPage(RequestOptions request) =>
     request.uri.path == '/api/documents' &&
@@ -117,8 +139,8 @@ void main() {
     await _openDocuments(tester, instance);
 
     await _openFilters(tester);
-    expect(_countOf('Invoice', '2'), findsOneWidget);
-    expect(_countOf('Tax', '1'), findsOneWidget);
+    await _expectCount(tester, 'Invoice', '2');
+    await _expectCount(tester, 'Tax', '1');
 
     await _pick(tester, 'Invoice');
     await _closeFilters(tester);
@@ -128,5 +150,50 @@ void main() {
     expect(find.text('Tax bill'), findsOneWidget);
     expect(find.text('Council letter'), findsNothing);
     expect(find.text('Any tag: Invoice'), findsOneWidget);
+  });
+
+  testWidgets('tags can match all or none of the picked ones', (tester) async {
+    final instance = _instance();
+    await _openDocuments(tester, instance);
+    await _openFilters(tester);
+    await _pick(tester, 'Invoice');
+    await _pick(tester, 'Tax');
+
+    await _pick(tester, 'All');
+    expect(_lastPageQuery(instance)['tagsAll'], '5,7');
+    expect(_lastPageQuery(instance).containsKey('tags'), isFalse);
+
+    await _pick(tester, 'None');
+    await _closeFilters(tester);
+
+    expect(_lastPageQuery(instance)['tagsNone'], '5,7');
+    expect(_lastPageQuery(instance).containsKey('tagsAll'), isFalse);
+    expect(find.text('Council letter'), findsOneWidget);
+    expect(find.text('ACME bill'), findsNothing);
+    expect(find.text('Without: Invoice'), findsOneWidget);
+    expect(find.text('Without: Tax'), findsOneWidget);
+  });
+
+  testWidgets('correspondent and document type narrow the list, with counts', (
+    tester,
+  ) async {
+    final instance = _instance();
+    await _openDocuments(tester, instance);
+    await _openFilters(tester);
+    await _expectCount(tester, 'City Council', '2');
+    await _expectCount(tester, 'Letter', '1');
+
+    await _pick(tester, 'City Council');
+    await _pick(tester, 'Bill');
+    await _closeFilters(tester);
+
+    final query = _lastPageQuery(instance);
+    expect(query['correspondent'], '4');
+    expect(query['documentType'], '1');
+    expect(find.text('Tax bill'), findsOneWidget);
+    expect(find.text('ACME bill'), findsNothing);
+    expect(find.text('Council letter'), findsNothing);
+    expect(find.text('From: City Council'), findsOneWidget);
+    expect(find.text('Type: Bill'), findsOneWidget);
   });
 }

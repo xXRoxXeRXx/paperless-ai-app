@@ -65,8 +65,25 @@ class ActiveFilterChips extends ConsumerWidget {
                 if (t != id) t,
             ], match),
           ),
+      for (final id in query.correspondentIds)
+        _Chip(
+          l10n.filterChipCorrespondent(
+            metadata.correspondentName(id) ?? '#$id',
+          ),
+          (q) => q.copyWith(correspondentIds: _without(q.correspondentIds, id)),
+        ),
+      for (final id in query.documentTypeIds)
+        _Chip(
+          l10n.filterChipDocumentType(metadata.documentTypeName(id) ?? '#$id'),
+          (q) => q.copyWith(documentTypeIds: _without(q.documentTypeIds, id)),
+        ),
     ];
   }
+
+  static List<int> _without(List<int> ids, int id) => [
+    for (final other in ids)
+      if (other != id) other,
+  ];
 
   static String _tag(DocumentMetadata metadata, int id) =>
       metadata.tagName(id) ?? '#$id';

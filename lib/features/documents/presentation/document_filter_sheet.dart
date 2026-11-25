@@ -40,6 +40,13 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
   void _update(DocumentQuery Function(DocumentQuery q) change) =>
       ref.read(documentQueryProvider.notifier).update(change);
 
+  /// [ids] with [id] added or removed.
+  static List<int> _toggle(List<int> ids, int id, bool add) => [
+    for (final other in ids)
+      if (other != id) other,
+    if (add) id,
+  ];
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -99,6 +106,38 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
                         if (id != tag.id) id,
                       if (checked) tag.id,
                     ], tagMatch),
+                  ),
+                ),
+              AppSectionHeading(l10n.filterCorrespondent),
+              for (final item in metadata.correspondents)
+                AppCheckListItem(
+                  title: item.name,
+                  trailingText: count(facets?.correspondentCount(item.id)),
+                  checked: query.correspondentIds.contains(item.id),
+                  onChanged: (checked) => _update(
+                    (q) => q.copyWith(
+                      correspondentIds: _toggle(
+                        q.correspondentIds,
+                        item.id,
+                        checked,
+                      ),
+                    ),
+                  ),
+                ),
+              AppSectionHeading(l10n.filterDocumentType),
+              for (final item in metadata.documentTypes)
+                AppCheckListItem(
+                  title: item.name,
+                  trailingText: count(facets?.documentTypeCount(item.id)),
+                  checked: query.documentTypeIds.contains(item.id),
+                  onChanged: (checked) => _update(
+                    (q) => q.copyWith(
+                      documentTypeIds: _toggle(
+                        q.documentTypeIds,
+                        item.id,
+                        checked,
+                      ),
+                    ),
                   ),
                 ),
             ],

@@ -580,5 +580,31 @@
         "type": "String"
       }
     }
+  },
+  "filterCorrespondent": "Correspondent",
+  "@filterCorrespondent": {
+    "description": "Filter sheet: correspondent section heading."
+  },
+  "filterDocumentType": "Document type",
+  "@filterDocumentType": {
+    "description": "Filter sheet: document type section heading."
+  },
+  "filterChipCorrespondent": "From: {name}",
+  "@filterChipCorrespondent": {
+    "description": "Active filter chip: correspondent.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "filterChipDocumentType": "Type: {name}",
+  "@filterChipDocumentType": {
+    "description": "Active filter chip: document type.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }
