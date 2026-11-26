@@ -354,12 +354,12 @@
       }
     }
   },
-  "homeConnectionDetails": "Connection details",
-  "@homeConnectionDetails": {
+  "connectionDetails": "Connection details",
+  "@connectionDetails": {
     "description": "Entry that opens the connection summary."
   },
-  "homeConnectionDetailsSubtitle": "Archive mode and what your API Key may do",
-  "@homeConnectionDetailsSubtitle": {
+  "connectionDetailsSubtitle": "Archive mode and what your API Key may do",
+  "@connectionDetailsSubtitle": {
     "description": "Subtitle of the connection details entry."
   },
   "homeComingLater": "This arrives in a later version of the app.",
