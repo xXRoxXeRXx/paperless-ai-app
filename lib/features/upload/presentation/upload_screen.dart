@@ -99,12 +99,6 @@ class _UploadBodyState extends ConsumerState<_UploadBody> {
       ref.read(uploadControllerProvider.notifier);
 
   @override
-  void initState() {
-    super.initState();
-    _libraryId = widget.capabilities.uploadLibraries.firstOrNull?.id;
-  }
-
-  @override
   void dispose() {
     _title.dispose();
     super.dispose();
@@ -303,6 +297,7 @@ class _UploadBodyState extends ConsumerState<_UploadBody> {
             icon: Icons.folder_copy_outlined,
             tooltip: l10n.uploadLibraryLabel,
             options: [
+              AppMenuOption(value: null, label: l10n.uploadLibraryDefault),
               for (final library in caps.uploadLibraries)
                 AppMenuOption(value: library.id, label: library.name),
             ],

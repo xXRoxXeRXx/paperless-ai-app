@@ -225,6 +225,7 @@
   "uploadCorrespondentLabel": "Korrespondent",
   "uploadDocumentTypeLabel": "Dokumenttyp",
   "uploadLibraryLabel": "Bibliothek",
+  "uploadLibraryDefault": "Standard",
   "uploadNone": "Keine Angabe",
   "uploadStart": "{count, plural, =1{1 Datei} other{{count} Dateien}} hochladen",
   "uploadResultsHeading": "Uploads",

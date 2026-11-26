@@ -1027,6 +1027,10 @@
   "@uploadLibraryLabel": {
     "description": "Upload form: label of the target Library choice."
   },
+  "uploadLibraryDefault": "Default",
+  "@uploadLibraryDefault": {
+    "description": "Upload form: the preselected Library option, which sends no Library and leaves the choice to the Instance."
+  },
   "uploadNone": "None",
   "@uploadNone": {
     "description": "Upload form: option for no correspondent or document type."

@@ -302,6 +302,9 @@ class FakeInstance implements HttpClientAdapter {
   /// The document type names `GET /api/rag/filters` offers.
   List<String> chatFilterDocumentTypes = ['Bill', 'Contract'];
 
+  /// Whether the Built-in Archive reports Libraries at all.
+  bool builtinHasLibraries = true;
+
   /// The Libraries `GET /api/libraries` lists (Built-in Archive only).
   List<FakeLibrary> libraries = const [
     FakeLibrary(id: 1, name: 'Household', role: 'editor'),
@@ -560,7 +563,7 @@ class FakeInstance implements HttpClientAdapter {
         'upload': 'native',
         'intakeChannels': ['folder', 'mail', 'webdav'],
         'fileVersions': true,
-        'libraries': true,
+        'libraries': builtinHasLibraries,
         'fullChangeLog': true,
         'trash': 'native',
         'externalLink': false,

@@ -352,7 +352,8 @@ void main() {
     await _chooseFiles(tester);
 
     expect(find.text('Library'), findsOneWidget);
-    await _tapInForm(tester, find.text('Household'));
+    expect(find.text('Default'), findsOneWidget);
+    await _tapInForm(tester, find.byTooltip('Library'));
     expect(find.text('Office'), findsWidgets);
     expect(find.text('Family'), findsNothing);
     await tester.tap(find.text('Office').last);
@@ -369,6 +370,29 @@ void main() {
       'correspondent': ['3'],
       'library': ['4'],
     });
+  });
+
+  testWidgets('the Library is left to the Instance unless one is chosen', (
+    tester,
+  ) async {
+    final instance = FakeInstance();
+    await _openUpload(tester, instance);
+    await _chooseFiles(tester);
+    await _upload(tester);
+
+    expect(instance.uploads.single.fields.containsKey('library'), isFalse);
+  });
+
+  testWidgets('a Built-in Archive without Libraries offers no Library', (
+    tester,
+  ) async {
+    final instance = FakeInstance()..builtinHasLibraries = false;
+    await _openUpload(tester, instance);
+    await _chooseFiles(tester);
+
+    expect(find.text('Library'), findsNothing);
+    await _upload(tester);
+    expect(instance.uploads.single.fields.containsKey('library'), isFalse);
   });
 
   testWidgets('a key without upload permission gets the form explained '
