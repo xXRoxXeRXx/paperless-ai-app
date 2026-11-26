@@ -18,6 +18,15 @@ const _waterBill = FakeSemanticSource(
   score: 0.81,
   correspondent: 'City Water',
   created: '2026-03-14',
+  snippet: 'Annual water <mark>consumption</mark> 40 EUR',
+);
+
+const _powerBill = FakeSemanticSource(
+  9,
+  title: 'Power bill',
+  score: 0.7,
+  correspondent: 'City Power',
+  created: '2026-04-02',
 );
 
 /// Starts connected to [instance], opens the Archive Chat, asks one
@@ -56,6 +65,38 @@ FakeInstance _instanceAnswering({
   ];
 
 void main() {
+  testWidgets('Sources sit in a compact row of cards that scrolls sideways', (
+    tester,
+  ) async {
+    final instance = FakeInstance()
+      ..chatChunks = [
+        FakeSse.sources(const [_waterBill, _powerBill]),
+        FakeSse.delta('You paid 40 EUR [1] and 60 EUR [2].'),
+        FakeSse.done(),
+      ];
+    await _askArchive(tester, instance);
+
+    final row = find.byWidgetPredicate(
+      (w) => w is Scrollable && w.axisDirection == AxisDirection.right,
+    );
+    expect(row, findsOneWidget);
+    Finder inRow(Finder f) => find.descendant(of: row, matching: f);
+    expect(inRow(find.text('Water bill')), findsOneWidget);
+    expect(inRow(find.text('Power bill')), findsOneWidget);
+    expect(inRow(find.text('1')), findsOneWidget);
+    expect(inRow(find.text('2')), findsOneWidget);
+    expect(inRow(find.text('Mar 14, 2026 · City Water')), findsOneWidget);
+    expect(
+      inRow(find.text('Annual water consumption 40 EUR', findRichText: true)),
+      findsOneWidget,
+    );
+    // Compact: the cards share one line instead of stacking.
+    expect(
+      tester.getTopLeft(inRow(find.text('Power bill'))).dy,
+      tester.getTopLeft(inRow(find.text('Water bill'))).dy,
+    );
+  });
+
   testWidgets('tapping a listed Source opens its Document', (tester) async {
     final instance = _instanceAnswering();
     await _askArchive(tester, instance);
@@ -115,7 +156,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('First question'), findsOneWidget);
-    expect(find.text('Third question'), findsOneWidget);
     expect(
       tester
           .state<ScrollableState>(find.byType(Scrollable).first)

@@ -1,23 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../../app/router.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_icon_button.dart';
-import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_message_field.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../../documents/presentation/document_row.dart';
-import '../../documents/presentation/snippet_text.dart';
 import '../data/chat_event.dart';
 import 'chat_answer_text.dart';
 import 'chat_controller.dart';
+import 'chat_sources.dart';
 
 /// A whole conversation: the messages, oldest at the top, and the
 /// question field with its send and stop button. Works for any
@@ -315,7 +311,7 @@ class _Answer extends StatelessWidget {
             const SizedBox(height: AppSpacingTokens.sm),
             _Failure(failure: answer.failure, onRetry: onRetry),
           ],
-          if (answer.sources.isNotEmpty) _Sources(answer.sources),
+          if (answer.sources.isNotEmpty) ChatSourceStrip(answer.sources),
         ],
       ),
     );
@@ -440,45 +436,3 @@ String chatFailureText(AppLocalizations l10n, Object? failure) =>
       NotFoundError() => l10n.chatErrorDocumentUnavailable,
       _ => errorText(l10n, failure),
     };
-
-/// Opens the Document of [source] on top of the conversation, so going
-/// back returns to the same place in it.
-void openSource(BuildContext context, ChatSource source) =>
-    context.push(AppRoutes.documentDetail(source.documentId));
-
-/// The Sources under an answer, each with its marker number.
-class _Sources extends StatelessWidget {
-  const _Sources(this.sources);
-
-  final List<ChatSource> sources;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: AppSpacingTokens.md),
-        Text(l10n.chatSources, style: Theme.of(context).textTheme.titleSmall),
-        for (final source in sources)
-          AppListItem(
-            inset: false,
-            leading: SourceNumberBadge(source.number),
-            title: source.title,
-            subtitle: _line(context, source),
-            below: source.snippet.isEmpty ? null : SnippetText(source.snippet),
-            onTap: () => openSource(context, source),
-          ),
-      ],
-    );
-  }
-
-  static String? _line(BuildContext context, ChatSource source) {
-    final line = documentDateLine(
-      context,
-      source.created,
-      source.correspondent,
-    );
-    return line.isEmpty ? null : line;
-  }
-}
