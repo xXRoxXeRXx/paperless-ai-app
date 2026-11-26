@@ -49,7 +49,9 @@ Future<void> _openDocumentChat(
   await tester.tap(find.text('Lease'));
   await tester.pumpAndSettle();
   await tester.tap(
-    find.byTooltip(german ? 'Zu diesem Dokument fragen' : 'Ask about this document'),
+    find.byTooltip(
+      german ? 'Zu diesem Dokument fragen' : 'Ask about this document',
+    ),
   );
   await tester.pumpAndSettle();
 }
@@ -67,7 +69,10 @@ void main() {
     await _openArchiveChat(tester, instance);
 
     expect(find.text('Which bills are still open?'), findsOneWidget);
-    expect(find.text('What did I pay for electricity last year?'), findsOneWidget);
+    expect(
+      find.text('What did I pay for electricity last year?'),
+      findsOneWidget,
+    );
     expect(find.text('Which contracts can I cancel soon?'), findsOneWidget);
     expect(find.text('Find my insurance policies'), findsOneWidget);
 
@@ -88,7 +93,10 @@ void main() {
     await _openDocumentChat(tester, instance);
 
     expect(find.text('Summarize this document'), findsOneWidget);
-    expect(find.text('Which dates and deadlines does it name?'), findsOneWidget);
+    expect(
+      find.text('Which dates and deadlines does it name?'),
+      findsOneWidget,
+    );
     expect(find.text('Which amounts does it mention?'), findsOneWidget);
     expect(find.text('Who sent it, and what do they want?'), findsOneWidget);
     // Not the ones for the whole archive.
@@ -101,5 +109,43 @@ void main() {
       'Summarize this document',
     ]);
     expect(find.text('Which amounts does it mention?'), findsNothing);
+  });
+
+  testWidgets('the starter prompts are in German when the app is', (
+    tester,
+  ) async {
+    final instance = FakeInstance()..documents = const [_lease];
+    await _openArchiveChat(tester, instance, locale: const Locale('de'));
+
+    expect(find.text('Welche Rechnungen sind noch offen?'), findsOneWidget);
+    expect(
+      find.text('Was habe ich letztes Jahr für Strom bezahlt?'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Welche Verträge kann ich bald kündigen?'),
+      findsOneWidget,
+    );
+    expect(find.text('Finde meine Versicherungspolicen'), findsOneWidget);
+
+    await tester.tap(find.text('Welche Rechnungen sind noch offen?'));
+    await tester.pumpAndSettle();
+    expect(_asked(instance, '/api/rag/chat', 'question'), [
+      'Welche Rechnungen sind noch offen?',
+    ]);
+  });
+
+  testWidgets('the Document Chat starter prompts are in German when the app '
+      'is', (tester) async {
+    final instance = FakeInstance()..documents = const [_lease];
+    await _openDocumentChat(tester, instance, locale: const Locale('de'));
+
+    expect(find.text('Fasse dieses Dokument zusammen'), findsOneWidget);
+    expect(find.text('Welche Termine und Fristen nennt es?'), findsOneWidget);
+    expect(find.text('Welche Beträge werden genannt?'), findsOneWidget);
+    expect(
+      find.text('Wer hat es geschickt, und worum geht es?'),
+      findsOneWidget,
+    );
   });
 }
