@@ -52,14 +52,10 @@ class ChatConversationView extends ConsumerWidget {
                   title: emptyTitle,
                   message: emptyMessage,
                 )
-              // Reversed, so the newest message sits at the bottom and the
-              // list follows a growing answer.
               : ListView.builder(
-                  reverse: true,
                   padding: const EdgeInsets.all(AppSpacingTokens.md),
                   itemCount: messages.length,
-                  itemBuilder: (context, index) {
-                    final position = messages.length - 1 - index;
+                  itemBuilder: (context, position) {
                     final message = messages[position];
                     return message.role == ChatRole.user
                         ? _Question(message.text)
