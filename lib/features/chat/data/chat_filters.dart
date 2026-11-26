@@ -1,8 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../core/unset.dart';
 import '../../documents/data/document_query.dart';
-
-const Object _unset = Object();
 
 /// What an Archive Chat question is narrowed to: Documents created within
 /// a range of days, from one correspondent and of one document type. The
@@ -29,14 +28,14 @@ class ChatFilters {
   /// Pass [correspondent] or [documentType] as null to drop that filter.
   ChatFilters copyWith({
     DayRange? created,
-    Object? correspondent = _unset,
-    Object? documentType = _unset,
+    Object? correspondent = unset,
+    Object? documentType = unset,
   }) => ChatFilters(
     created: created ?? this.created,
-    correspondent: identical(correspondent, _unset)
+    correspondent: identical(correspondent, unset)
         ? this.correspondent
         : correspondent as String?,
-    documentType: identical(documentType, _unset)
+    documentType: identical(documentType, unset)
         ? this.documentType
         : documentType as String?,
   );
