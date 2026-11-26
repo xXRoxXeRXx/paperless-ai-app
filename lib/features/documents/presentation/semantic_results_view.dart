@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_error_text.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../core/widgets/app_thumbnail.dart';
@@ -73,13 +74,27 @@ class _SemanticMatchTile extends ConsumerWidget {
     final thumbnail = ref
         .watch(documentThumbnailProvider(match.documentId))
         .value;
-    final line = documentDateLine(context, match.created, match.correspondent);
+    final date = documentDateLine(context, match.created, null);
+    final correspondent = match.correspondent;
     final open = ref.watch(documentIsOpen(match.documentId));
     return AppListItem(
       leading: AppThumbnail(bytes: thumbnail),
       title: match.title,
-      subtitle: line.isEmpty ? null : line,
-      below: match.snippet.isEmpty ? null : SnippetText(match.snippet),
+      subtitle: date.isEmpty ? null : date,
+      below: correspondent == null && match.snippet.isEmpty
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (correspondent != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacingTokens.xs),
+                    child: DocumentMetadataPills(correspondent: correspondent),
+                  ),
+                if (match.snippet.isNotEmpty) SnippetText(match.snippet),
+              ],
+            ),
       selected: open,
       onTap: () =>
           ref.read(documentSelectionProvider.notifier).open(match.documentId),

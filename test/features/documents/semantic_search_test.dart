@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/widgets/app_pill.dart';
 import 'package:paperless_ai/features/documents/presentation/document_detail_screen.dart';
 
 import '../../support/fake_credential_store.dart';
@@ -105,6 +106,40 @@ void main() {
       expect(first, lessThan(second));
     },
   );
+
+  testWidgets('semantic mode is marked as AI search until switched back', (
+    tester,
+  ) async {
+    await _openDocuments(tester, _withSources());
+    expect(find.widgetWithText(AppPill, 'AI search'), findsNothing);
+
+    await _switchToSemantic(tester);
+    expect(find.widgetWithText(AppPill, 'AI search'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Search by keywords'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppPill, 'AI search'), findsNothing);
+  });
+
+  testWidgets('a result shows its correspondent as a pill', (tester) async {
+    await _openDocuments(
+      tester,
+      FakeInstance()
+        ..semanticSources = const [
+          FakeSemanticSource(
+            9,
+            title: 'Electricity bill',
+            score: 0.87,
+            correspondent: 'City Power',
+          ),
+        ],
+    );
+    await _switchToSemantic(tester);
+    await _search(tester, 'energy');
+
+    expect(find.text('Oct 3, 2026'), findsOneWidget);
+    expect(find.widgetWithText(AppPill, 'City Power'), findsOneWidget);
+  });
 
   testWidgets('tapping a result opens its Document', (tester) async {
     await _openDocuments(tester, _withSources());
