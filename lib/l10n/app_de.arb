@@ -189,5 +189,9 @@
   "chatErrorNotConfigured": "Auf deiner Paperless-AI-Instanz ist kein KI-Anbieter eingerichtet. Ein Administrator muss einen konfigurieren.",
   "chatErrorInterrupted": "Die Antwort wurde abgebrochen, bevor sie fertig war.",
   "chatErrorAnswer": "Die Instanz konnte nicht antworten: {message}",
+  "chatAskAboutDocument": "Zu diesem Dokument fragen",
+  "chatDocumentTitle": "Dokument-Chat",
+  "chatDocumentEmptyTitle": "Frag dieses Dokument",
+  "chatDocumentEmptyBody": "Stell eine Frage in eigenen Worten. Antworten stammen nur aus diesem Dokument.",
   "chatSourceMarker": "Quelle {number}: {title}"
 }

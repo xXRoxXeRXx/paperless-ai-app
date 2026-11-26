@@ -268,3 +268,37 @@ final archiveChatProvider =
     NotifierProvider<ArchiveChatController, ChatConversation>(
       ArchiveChatController.new,
     );
+
+/// The Document Chat about one Document: questions about that Document
+/// only. Each Document keeps its own conversation for as long as the
+/// connection lasts, also while its screen is closed; a new connection
+/// starts them all empty.
+class DocumentChatController extends ChatController {
+  DocumentChatController(this.documentId);
+
+  /// The Document this conversation is about.
+  final int documentId;
+
+  @override
+  ChatConversation build() {
+    ref.watch(chatRepositoryProvider);
+    return super.build();
+  }
+
+  @override
+  Stream<ChatEvent>? openAnswer(String question, List<ChatTurn> history) => ref
+      .read(chatRepositoryProvider)
+      ?.documentChat(
+        documentId: documentId,
+        question: question,
+        history: history,
+      );
+}
+
+/// The Document Chat conversation about the Document with the given id,
+/// for the current connection. Not disposed when unwatched, so returning
+/// to a Document continues its conversation.
+final documentChatProvider =
+    NotifierProvider.family<DocumentChatController, ChatConversation, int>(
+      DocumentChatController.new,
+    );

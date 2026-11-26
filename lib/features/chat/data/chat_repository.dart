@@ -51,6 +51,22 @@ class ChatRepository {
       'history': [for (final turn in history) turn.toJson()],
     }),
   );
+
+  /// `POST /api/chat/document/:id`: a Document Chat question about the
+  /// Document [documentId] only. Pass at most [maxHistory] earlier turns of
+  /// the same conversation, without the question itself. The Instance
+  /// reports a missing Document or AI provider as an error event in the
+  /// stream, not as an HTTP error.
+  Stream<ChatEvent> documentChat({
+    required int documentId,
+    required String question,
+    List<ChatTurn> history = const [],
+  }) => parseChatEvents(
+    _client.postEventStream('/api/chat/document/$documentId', {
+      'message': question,
+      'history': [for (final turn in history) turn.toJson()],
+    }),
+  );
 }
 
 /// The repository for the current connection; null while disconnected.
