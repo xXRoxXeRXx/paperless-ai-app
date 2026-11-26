@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/instance/instance_error.dart';
 import '../data/chat_event.dart';
 import '../data/chat_repository.dart';
+import 'chat_history_controller.dart';
 
 export '../data/chat_repository.dart' show ChatRole;
 
@@ -109,26 +110,91 @@ class ChatConversation {
 /// earlier turns, builds each answer from the streamed events, and lets
 /// the user stop an answer or retry a failed one.
 ///
-/// Archive Chat and Document Chat differ only in the endpoint, so a
-/// subclass supplies [openAnswer] and the rest is shared.
+/// Every ended answer is kept in the chat history on the device
+/// ([chatHistoryProvider]), so the conversation can be continued later.
+/// Deleting it from the history empties it here too.
+///
+/// Archive Chat and Document Chat differ only in the endpoint and in how
+/// their conversations are named in the history, so a subclass supplies
+/// [openAnswer] and [newHistoryId] and the rest is shared.
 abstract class ChatController extends Notifier<ChatConversation> {
   StreamSubscription<ChatEvent>? _subscription;
   Completer<void>? _answered;
+
+  /// The id of this conversation in the history; null until it is first
+  /// kept or restored.
+  String? _historyId;
+  Future<void> _restoring = Future.value();
 
   /// Starts the answer to [question] at the Instance; null while
   /// disconnected.
   @protected
   Stream<ChatEvent>? openAnswer(String question, List<ChatTurn> history);
 
+  /// The id under which a new conversation is kept in the history.
+  @protected
+  String newHistoryId();
+
+  /// The Document a Document Chat is about; null for an Archive Chat.
+  @protected
+  int? get historyDocumentId => null;
+
   @override
   ChatConversation build() {
+    _subscription = null;
+    _historyId = null;
+    _restoring = Future.value();
     ref.onDispose(() => _subscription?.cancel());
+    ref.listen(chatHistoryProvider, (previous, next) {
+      final id = _historyId;
+      bool keeps(AsyncValue<List<SavedChat>>? h) =>
+          h?.value?.any((c) => c.id == id) ?? false;
+      if (id != null && keeps(previous) && !keeps(next)) {
+        unawaited(forgetAndStartNew());
+      }
+    });
     return const ChatConversation();
   }
 
+  /// Completes when the conversation kept in the history has been loaded.
+  Future<void> get restored => _restoring;
+
+  /// Loads the conversation with [id] from the history, replacing the
+  /// current one; when [onlyIfEmpty], only while nothing has been asked
+  /// yet. Nothing happens when the history has no such conversation.
+  @protected
+  Future<void> restore(String id, {bool onlyIfEmpty = false}) =>
+      _restoring = () async {
+        final chats = await ref.read(chatHistoryProvider.future);
+        final saved = chats.where((c) => c.id == id).firstOrNull;
+        if (!ref.mounted || saved == null) return;
+        if (onlyIfEmpty && state.messages.isNotEmpty) return;
+        await _cancelAnswer();
+        _historyId = id;
+        state = ChatConversation(saved.messages);
+      }();
+
+  /// Starts an empty conversation that is kept under a new id. Stops an
+  /// arriving answer.
+  @protected
+  Future<void> forgetAndStartNew() async {
+    await _cancelAnswer();
+    _historyId = null;
+    if (ref.mounted) state = const ChatConversation();
+  }
+
+  Future<void> _cancelAnswer() async {
+    final subscription = _subscription;
+    _subscription = null;
+    _answered?.complete();
+    _answered = null;
+    await subscription?.cancel();
+  }
+
   /// Asks [question] (trimmed; blank is ignored). Does nothing while an
-  /// answer is arriving. Completes when the answer has ended.
+  /// answer is arriving. Completes when the answer has ended and is kept.
   Future<void> ask(String question) async {
+    await _restoring;
     final text = question.trim();
     if (text.isEmpty || state.isAnswering) return;
     await _send(text, state.messages);
@@ -221,8 +287,41 @@ abstract class ChatController extends Notifier<ChatConversation> {
   }
 
   void _complete() {
-    _answered?.complete();
+    final answered = _answered;
     _answered = null;
+    _keep().whenComplete(() => answered?.complete());
+  }
+
+  /// Keeps the conversation in the history: every question with its
+  /// answer, except those whose answer failed.
+  Future<void> _keep() async {
+    if (!ref.mounted) return;
+    final messages = state.messages;
+    final kept = [
+      for (var i = 0; i + 1 < messages.length; i += 2)
+        if (messages[i + 1].state
+            case AnswerState.complete || AnswerState.stopped) ...[
+          messages[i],
+          messages[i + 1],
+        ],
+    ];
+    if (kept.isEmpty) return;
+    final id = _historyId ??= newHistoryId();
+    try {
+      await ref
+          .read(chatHistoryProvider.notifier)
+          .save(
+            SavedChat(
+              id: id,
+              documentId: historyDocumentId,
+              updatedAt: DateTime.now(),
+              messages: kept,
+            ),
+          );
+    } catch (error) {
+      // Not being able to keep it must not break the conversation.
+      debugPrint('Could not keep the chat: ${error.runtimeType}');
+    }
   }
 
   /// Replaces the last message (the arriving answer) with [change] of it.
@@ -249,13 +348,24 @@ abstract class ChatController extends Notifier<ChatConversation> {
 }
 
 /// The Archive Chat: questions across every Document the API Key may
-/// read. Starts empty on every new connection.
+/// read. Starts empty on every new connection; past Archive Chats can be
+/// opened from the history and continued.
 class ArchiveChatController extends ChatController {
   @override
   ChatConversation build() {
     ref.watch(chatRepositoryProvider);
     return super.build();
   }
+
+  /// Continues the past Archive Chat with [id] from the history.
+  Future<void> open(String id) => restore(id);
+
+  /// Starts a new, empty Archive Chat; the current one stays in the
+  /// history.
+  Future<void> startNew() => forgetAndStartNew();
+
+  @override
+  String newHistoryId() => 'archive-${DateTime.now().microsecondsSinceEpoch}';
 
   @override
   Stream<ChatEvent>? openAnswer(String question, List<ChatTurn> history) => ref
@@ -270,9 +380,8 @@ final archiveChatProvider =
     );
 
 /// The Document Chat about one Document: questions about that Document
-/// only. Each Document keeps its own conversation for as long as the
-/// connection lasts, also while its screen is closed; a new connection
-/// starts them all empty.
+/// only. Each Document keeps its own conversation in the history, so
+/// coming back to it, also after a restart, continues it.
 class DocumentChatController extends ChatController {
   DocumentChatController(this.documentId);
 
@@ -282,8 +391,16 @@ class DocumentChatController extends ChatController {
   @override
   ChatConversation build() {
     ref.watch(chatRepositoryProvider);
-    return super.build();
+    final conversation = super.build();
+    restore(newHistoryId(), onlyIfEmpty: true);
+    return conversation;
   }
+
+  @override
+  String newHistoryId() => 'document-$documentId';
+
+  @override
+  int? get historyDocumentId => documentId;
 
   @override
   Stream<ChatEvent>? openAnswer(String question, List<ChatTurn> history) => ref

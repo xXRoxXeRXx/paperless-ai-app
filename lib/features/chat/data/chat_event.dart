@@ -61,6 +61,19 @@ class ChatSource {
     );
   }
 
+  /// This source in the Instance's form, which [tryParse] reads back.
+  Map<String, Object?> toJson() => {
+    'n': number,
+    'documentId': documentId,
+    'title': title,
+    'correspondent': ?correspondent,
+    'documentType': ?documentType,
+    'created': ?created?.toIso8601String(),
+    'tags': tags,
+    'snippet': snippet,
+    'score': score,
+  };
+
   @override
   bool operator ==(Object other) =>
       other is ChatSource &&

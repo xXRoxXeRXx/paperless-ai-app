@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/app/app.dart';
 import 'package:paperless_ai/core/cache/app_cache.dart';
+import 'package:paperless_ai/core/chat_history/chat_history_store.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/install/install_marker.dart';
 import 'package:paperless_ai/core/share/share_service.dart';
 
+import 'fake_chat_history_store.dart';
 import 'fake_credential_store.dart';
 import 'fake_install_marker.dart';
 import 'fake_instance.dart';
@@ -22,6 +24,7 @@ Future<void> pumpTestApp(
   FakeAppCache? cache,
   FakeInstallMarker? marker,
   FakeShareService? share,
+  FakeChatHistoryStore? history,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -35,6 +38,9 @@ Future<void> pumpTestApp(
         appCacheProvider.overrideWithValue(cache ?? FakeAppCache()),
         installMarkerProvider.overrideWithValue(marker ?? FakeInstallMarker()),
         shareServiceProvider.overrideWithValue(share ?? FakeShareService()),
+        chatHistoryStoreProvider.overrideWithValue(
+          history ?? FakeChatHistoryStore(),
+        ),
       ],
       child: PaperlessAiApp(locale: locale),
     ),
