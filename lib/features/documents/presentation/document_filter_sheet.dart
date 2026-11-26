@@ -44,24 +44,23 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
       ref.read(documentQueryProvider.notifier).update(change);
 
   Future<void> _pickRange(
-    DateTime? from,
-    DateTime? to,
-    DocumentQuery Function(DocumentQuery q, DateTimeRange range) apply,
+    DayRange current,
+    DocumentQuery Function(DocumentQuery q, DayRange range) apply,
   ) async {
-    final range = await showAppDateRangePicker(
+    final from = current.from;
+    final to = current.to;
+    final picked = await showAppDateRangePicker(
       context,
       initial: from == null || to == null
           ? null
           : DateTimeRange(start: from, end: to),
     );
-    if (range == null || !mounted) return;
-    _update((q) => apply(q, range));
+    if (picked == null || !mounted) return;
+    _update((q) => apply(q, DayRange(from: picked.start, to: picked.end)));
   }
 
-  String _rangeText(AppLocalizations l10n, DateTime? from, DateTime? to) =>
-      from == null && to == null
-      ? l10n.filterAnyTime
-      : formatDayRange(context, from, to);
+  String _rangeText(AppLocalizations l10n, DayRange range) =>
+      range.isAny ? l10n.filterAnyTime : formatDayRange(context, range);
 
   /// [ids] with [id] added or removed.
   static List<int> _toggle(List<int> ids, int id, bool add) => [
@@ -88,8 +87,7 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
       libraryNames: libraryNames,
     );
     final facets = ref.watch(documentFacetsProvider).value;
-    final tagMatch = query.tagMatch ?? _tagMatch;
-    final pickedTags = query.pickedTags;
+    final tagMatch = query.tags.isEmpty ? _tagMatch : query.tags.match;
 
     String? count(int? value) => value?.toString();
 
@@ -125,7 +123,7 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
                 selected: tagMatch,
                 onChanged: (match) {
                   setState(() => _tagMatch = match);
-                  _update((q) => q.withTags(q.pickedTags, match));
+                  _update((q) => q.copyWith(tags: q.tags.matching(match)));
                 },
               ),
               const SizedBox(height: AppSpacingTokens.sm),
@@ -136,13 +134,13 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
                   trailingText: count(
                     tags.countFor(tag, facets?.tagCount(tag.id)),
                   ),
-                  checked: pickedTags.contains(tag.id),
+                  checked: query.tags.ids.contains(tag.id),
                   onChanged: (checked) => _update(
-                    (q) => q.withTags([
-                      for (final id in q.pickedTags)
-                        if (id != tag.id) id,
-                      if (checked) tag.id,
-                    ], tagMatch),
+                    (q) => q.copyWith(
+                      tags: q.tags
+                          .matching(tagMatch)
+                          .toggled(tag.id, picked: checked),
+                    ),
                   ),
                 ),
               AppSectionHeading(l10n.filterCorrespondent),
@@ -192,28 +190,22 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
               AppSectionHeading(l10n.filterDates),
               AppListItem(
                 title: l10n.filterCreated,
-                subtitle: _rangeText(l10n, query.createdFrom, query.createdTo),
+                subtitle: _rangeText(l10n, query.created),
                 leadingIcon: Icons.event,
                 inset: false,
                 onTap: () => _pickRange(
-                  query.createdFrom,
-                  query.createdTo,
-                  (q, range) => q.copyWith(
-                    createdFrom: range.start,
-                    createdTo: range.end,
-                  ),
+                  query.created,
+                  (q, range) => q.copyWith(created: range),
                 ),
               ),
               AppListItem(
                 title: l10n.filterAdded,
-                subtitle: _rangeText(l10n, query.addedFrom, query.addedTo),
+                subtitle: _rangeText(l10n, query.added),
                 leadingIcon: Icons.add_circle_outline,
                 inset: false,
                 onTap: () => _pickRange(
-                  query.addedFrom,
-                  query.addedTo,
-                  (q, range) =>
-                      q.copyWith(addedFrom: range.start, addedTo: range.end),
+                  query.added,
+                  (q, range) => q.copyWith(added: range),
                 ),
               ),
             ],

@@ -68,21 +68,14 @@ class ActiveFilterChips extends ConsumerWidget {
     required FilterOptions correspondents,
     required FilterOptions documentTypes,
   }) {
-    final match = query.tagMatch;
+    final match = query.tags.match;
     return [
-      if (match != null)
-        for (final id in query.pickedTags)
-          _Chip(
-            switch (match) {
-              TagMatch.any => l10n.filterChipTagAny(tags.label(id)),
-              TagMatch.all => l10n.filterChipTagAll(tags.label(id)),
-              TagMatch.none => l10n.filterChipTagNone(tags.label(id)),
-            },
-            (q) => q.withTags([
-              for (final t in q.pickedTags)
-                if (t != id) t,
-            ], match),
-          ),
+      for (final id in query.tags.ids)
+        _Chip(switch (match) {
+          TagMatch.any => l10n.filterChipTagAny(tags.label(id)),
+          TagMatch.all => l10n.filterChipTagAll(tags.label(id)),
+          TagMatch.none => l10n.filterChipTagNone(tags.label(id)),
+        }, (q) => q.copyWith(tags: q.tags.toggled(id, picked: false))),
       for (final id in query.correspondentIds)
         _Chip(
           l10n.filterChipCorrespondent(correspondents.label(id)),
@@ -93,19 +86,15 @@ class ActiveFilterChips extends ConsumerWidget {
           l10n.filterChipDocumentType(documentTypes.label(id)),
           (q) => q.copyWith(documentTypeIds: _without(q.documentTypeIds, id)),
         ),
-      if (query.createdFrom != null || query.createdTo != null)
+      if (!query.created.isAny)
         _Chip(
-          l10n.filterChipCreated(
-            formatDayRange(context, query.createdFrom, query.createdTo),
-          ),
-          (q) => q.copyWith(createdFrom: null, createdTo: null),
+          l10n.filterChipCreated(formatDayRange(context, query.created)),
+          (q) => q.copyWith(created: DayRange.any),
         ),
-      if (query.addedFrom != null || query.addedTo != null)
+      if (!query.added.isAny)
         _Chip(
-          l10n.filterChipAdded(
-            formatDayRange(context, query.addedFrom, query.addedTo),
-          ),
-          (q) => q.copyWith(addedFrom: null, addedTo: null),
+          l10n.filterChipAdded(formatDayRange(context, query.added)),
+          (q) => q.copyWith(added: DayRange.any),
         ),
     ];
   }

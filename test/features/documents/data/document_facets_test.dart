@@ -44,7 +44,7 @@ void main() {
       FakeDocument(1, title: 'Invoice ACME', tags: [5]),
       FakeDocument(2, title: 'Letter', tags: [5]),
     ];
-    final query = const DocumentQuery(text: 'invoice', tagsAny: [5]);
+    final query = const DocumentQuery(text: 'invoice', tags: TagFilter([5]));
 
     final facets = await repository().fetchFacets(query);
 

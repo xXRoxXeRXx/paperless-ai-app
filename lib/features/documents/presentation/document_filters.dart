@@ -9,41 +9,6 @@ import '../data/document_query.dart';
 import '../data/documents_repository.dart';
 import 'document_list_controller.dart';
 
-/// How the picked tags narrow the list.
-enum TagMatch {
-  /// Documents with at least one of them.
-  any,
-
-  /// Documents with every one of them.
-  all,
-
-  /// Documents with none of them.
-  none,
-}
-
-/// Reading and changing the tag filter as one set of tags with a
-/// [TagMatch], which is how the filter sheet shows it.
-extension DocumentQueryTags on DocumentQuery {
-  /// How the picked tags match; null when no tag is picked.
-  TagMatch? get tagMatch => tagsAll.isNotEmpty
-      ? TagMatch.all
-      : tagsNone.isNotEmpty
-      ? TagMatch.none
-      : tagsAny.isNotEmpty
-      ? TagMatch.any
-      : null;
-
-  /// The picked tags, whatever their [TagMatch].
-  List<int> get pickedTags => [...tagsAny, ...tagsAll, ...tagsNone];
-
-  /// The query with [tags] picked and matched by [match].
-  DocumentQuery withTags(List<int> tags, TagMatch match) => copyWith(
-    tagsAny: match == TagMatch.any ? tags : const [],
-    tagsAll: match == TagMatch.all ? tags : const [],
-    tagsNone: match == TagMatch.none ? tags : const [],
-  );
-}
-
 /// The counts behind the filter options for the current query. Empty
 /// while disconnected; an error just leaves the counts out.
 final documentFacetsProvider = FutureProvider.autoDispose<DocumentFacets>((
@@ -126,10 +91,10 @@ class FilterOptions {
 
 /// A range of days such as `May 1, 2026 – Sep 30, 2026`, in the app's
 /// language; an open end shows as `…`.
-String formatDayRange(BuildContext context, DateTime? from, DateTime? to) {
+String formatDayRange(BuildContext context, DayRange range) {
   final format = DateFormat.yMMMd(
     Localizations.localeOf(context).toLanguageTag(),
   );
   String day(DateTime? d) => d == null ? '…' : format.format(d);
-  return '${day(from)} – ${day(to)}';
+  return '${day(range.from)} – ${day(range.to)}';
 }

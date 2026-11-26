@@ -49,14 +49,14 @@ void main() {
     test('sends filters in the Instance format and leaves out empty ones', () {
       final query = DocumentQuery(
         text: ' invoice ',
-        tagsAny: const [5, 7],
-        tagsAll: const [9],
-        tagsNone: const [2],
+        tags: const TagFilter([5, 7]),
         correspondentIds: const [3],
         documentTypeIds: const [1, 4],
-        createdFrom: DateTime(2026, 1, 2),
-        createdTo: DateTime(2026, 12, 31),
-        addedFrom: DateTime(2026, 3, 4),
+        created: DayRange(
+          from: DateTime(2026, 1, 2),
+          to: DateTime(2026, 12, 31),
+        ),
+        added: DayRange(from: DateTime(2026, 3, 4)),
         libraryId: 3,
       );
 
@@ -64,8 +64,6 @@ void main() {
         'sort': '-created',
         'q': 'invoice',
         'tags': '5,7',
-        'tagsAll': '9',
-        'tagsNone': '2',
         'correspondent': '3',
         'documentType': '1,4',
         'createdFrom': '2026-01-02',
@@ -75,10 +73,20 @@ void main() {
       });
     });
 
+    test('tags matching all or none go in their own parameter', () {
+      Map<String, String> sent(TagMatch match) =>
+          DocumentQuery(tags: TagFilter(const [9, 2], match: match))
+              .toQueryParameters()
+            ..remove('sort');
+
+      expect(sent(TagMatch.all), {'tagsAll': '9,2'});
+      expect(sent(TagMatch.none), {'tagsNone': '9,2'});
+    });
+
     test('queries with the same values are equal', () {
       expect(
-        const DocumentQuery(tagsAny: [1, 2]),
-        DocumentQuery(tagsAny: [1, 2].toList()),
+        const DocumentQuery(tags: TagFilter([1, 2])),
+        DocumentQuery(tags: TagFilter([1, 2].toList())),
       );
       expect(
         const DocumentQuery().copyWith(

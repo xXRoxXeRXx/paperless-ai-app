@@ -39,6 +39,86 @@ class DocumentSort {
   int get hashCode => Object.hash(field, descending);
 }
 
+/// How the picked tags narrow the list.
+enum TagMatch {
+  /// Documents with at least one of them (`tags`).
+  any('tags'),
+
+  /// Documents with every one of them (`tagsAll`).
+  all('tagsAll'),
+
+  /// Documents with none of them (`tagsNone`).
+  none('tagsNone');
+
+  const TagMatch(this.param);
+
+  /// The Instance's parameter for tags matched this way.
+  final String param;
+}
+
+/// The tag filter: the picked tag ids and how they match. One match for
+/// all of them, as the filter sheet offers it.
+@immutable
+class TagFilter {
+  const TagFilter(this.ids, {this.match = TagMatch.any});
+
+  /// No tag picked.
+  static const empty = TagFilter([]);
+
+  final List<int> ids;
+  final TagMatch match;
+
+  bool get isEmpty => ids.isEmpty;
+
+  /// The filter with tag [id] picked or not; [empty] once no tag is left.
+  TagFilter toggled(int id, {required bool picked}) {
+    final rest = [
+      for (final other in ids)
+        if (other != id) other,
+      if (picked) id,
+    ];
+    return rest.isEmpty ? empty : TagFilter(rest, match: match);
+  }
+
+  /// The same tags matched by [match].
+  TagFilter matching(TagMatch match) => TagFilter(ids, match: match);
+
+  @override
+  bool operator ==(Object other) =>
+      other is TagFilter && other.match == match && listEquals(other.ids, ids);
+
+  @override
+  int get hashCode => Object.hash(match, Object.hashAll(ids));
+}
+
+/// An inclusive range of days; either end may be open. Only the date part
+/// counts.
+@immutable
+class DayRange {
+  const DayRange({this.from, this.to});
+
+  /// Any day.
+  static const any = DayRange();
+
+  final DateTime? from;
+  final DateTime? to;
+
+  bool get isAny => from == null && to == null;
+
+  /// `YYYY-MM-DD`, as the Instance expects days.
+  static String format(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-'
+      '${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
+
+  @override
+  bool operator ==(Object other) =>
+      other is DayRange && other.from == from && other.to == to;
+
+  @override
+  int get hashCode => Object.hash(from, to);
+}
+
 const Object _unset = Object();
 
 /// Which Documents the list shows and in which order: sort, keyword
@@ -51,15 +131,11 @@ class DocumentQuery {
   const DocumentQuery({
     this.sort = DocumentSort.newestCreated,
     this.text = '',
-    this.tagsAny = const [],
-    this.tagsAll = const [],
-    this.tagsNone = const [],
+    this.tags = TagFilter.empty,
     this.correspondentIds = const [],
     this.documentTypeIds = const [],
-    this.createdFrom,
-    this.createdTo,
-    this.addedFrom,
-    this.addedTo,
+    this.created = DayRange.any,
+    this.added = DayRange.any,
     this.libraryId,
   });
 
@@ -68,14 +144,7 @@ class DocumentQuery {
   /// Keyword search; blank means none.
   final String text;
 
-  /// Documents with any of these tags.
-  final List<int> tagsAny;
-
-  /// Documents with all of these tags.
-  final List<int> tagsAll;
-
-  /// Documents with none of these tags.
-  final List<int> tagsNone;
+  final TagFilter tags;
 
   /// Documents from one of these correspondents.
   final List<int> correspondentIds;
@@ -83,48 +152,32 @@ class DocumentQuery {
   /// Documents of one of these types.
   final List<int> documentTypeIds;
 
-  /// Inclusive day ranges; only the date part counts.
-  final DateTime? createdFrom;
-  final DateTime? createdTo;
-  final DateTime? addedFrom;
-  final DateTime? addedTo;
+  /// When the Documents were created and added.
+  final DayRange created;
+  final DayRange added;
 
   /// One Library; null means every readable Library.
   final int? libraryId;
 
-  /// A copy with the given fields replaced. Pass null to clear a date or
-  /// the Library.
+  /// A copy with the given fields replaced. Pass null to clear the
+  /// Library.
   DocumentQuery copyWith({
     DocumentSort? sort,
     String? text,
-    List<int>? tagsAny,
-    List<int>? tagsAll,
-    List<int>? tagsNone,
+    TagFilter? tags,
     List<int>? correspondentIds,
     List<int>? documentTypeIds,
-    Object? createdFrom = _unset,
-    Object? createdTo = _unset,
-    Object? addedFrom = _unset,
-    Object? addedTo = _unset,
+    DayRange? created,
+    DayRange? added,
     Object? libraryId = _unset,
   }) => DocumentQuery(
     sort: sort ?? this.sort,
     text: text ?? this.text,
-    tagsAny: tagsAny ?? this.tagsAny,
-    tagsAll: tagsAll ?? this.tagsAll,
-    tagsNone: tagsNone ?? this.tagsNone,
+    tags: tags ?? this.tags,
     correspondentIds: correspondentIds ?? this.correspondentIds,
     documentTypeIds: documentTypeIds ?? this.documentTypeIds,
-    createdFrom: identical(createdFrom, _unset)
-        ? this.createdFrom
-        : createdFrom as DateTime?,
-    createdTo: identical(createdTo, _unset)
-        ? this.createdTo
-        : createdTo as DateTime?,
-    addedFrom: identical(addedFrom, _unset)
-        ? this.addedFrom
-        : addedFrom as DateTime?,
-    addedTo: identical(addedTo, _unset) ? this.addedTo : addedTo as DateTime?,
+    created: created ?? this.created,
+    added: added ?? this.added,
     libraryId: identical(libraryId, _unset)
         ? this.libraryId
         : libraryId as int?,
@@ -138,9 +191,7 @@ class DocumentQuery {
       ? this
       : copyWith(
           libraryId: id,
-          tagsAny: const [],
-          tagsAll: const [],
-          tagsNone: const [],
+          tags: TagFilter.empty,
           correspondentIds: const [],
           documentTypeIds: const [],
         );
@@ -149,23 +200,17 @@ class DocumentQuery {
   /// empty ones. Paging parameters are added by the caller.
   Map<String, String> toQueryParameters() {
     String ids(List<int> values) => values.join(',');
-    String day(DateTime d) =>
-        '${d.year.toString().padLeft(4, '0')}-'
-        '${d.month.toString().padLeft(2, '0')}-'
-        '${d.day.toString().padLeft(2, '0')}';
     final trimmed = text.trim();
     return {
       'sort': sort.param,
       if (trimmed.isNotEmpty) 'q': trimmed,
-      if (tagsAny.isNotEmpty) 'tags': ids(tagsAny),
-      if (tagsAll.isNotEmpty) 'tagsAll': ids(tagsAll),
-      if (tagsNone.isNotEmpty) 'tagsNone': ids(tagsNone),
+      if (!tags.isEmpty) tags.match.param: ids(tags.ids),
       if (correspondentIds.isNotEmpty) 'correspondent': ids(correspondentIds),
       if (documentTypeIds.isNotEmpty) 'documentType': ids(documentTypeIds),
-      if (createdFrom != null) 'createdFrom': day(createdFrom!),
-      if (createdTo != null) 'createdTo': day(createdTo!),
-      if (addedFrom != null) 'addedFrom': day(addedFrom!),
-      if (addedTo != null) 'addedTo': day(addedTo!),
+      if (created.from case final from?) 'createdFrom': DayRange.format(from),
+      if (created.to case final to?) 'createdTo': DayRange.format(to),
+      if (added.from case final from?) 'addedFrom': DayRange.format(from),
+      if (added.to case final to?) 'addedTo': DayRange.format(to),
       if (libraryId != null) 'library': '$libraryId',
     };
   }
@@ -175,30 +220,22 @@ class DocumentQuery {
       other is DocumentQuery &&
       other.sort == sort &&
       other.text == text &&
-      listEquals(other.tagsAny, tagsAny) &&
-      listEquals(other.tagsAll, tagsAll) &&
-      listEquals(other.tagsNone, tagsNone) &&
+      other.tags == tags &&
       listEquals(other.correspondentIds, correspondentIds) &&
       listEquals(other.documentTypeIds, documentTypeIds) &&
-      other.createdFrom == createdFrom &&
-      other.createdTo == createdTo &&
-      other.addedFrom == addedFrom &&
-      other.addedTo == addedTo &&
+      other.created == created &&
+      other.added == added &&
       other.libraryId == libraryId;
 
   @override
   int get hashCode => Object.hash(
     sort,
     text,
-    Object.hashAll(tagsAny),
-    Object.hashAll(tagsAll),
-    Object.hashAll(tagsNone),
+    tags,
     Object.hashAll(correspondentIds),
     Object.hashAll(documentTypeIds),
-    createdFrom,
-    createdTo,
-    addedFrom,
-    addedTo,
+    created,
+    added,
     libraryId,
   );
 }
