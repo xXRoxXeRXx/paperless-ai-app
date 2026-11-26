@@ -107,6 +107,27 @@ void main() {
     expect(find.textContaining('Water 40 EUR', findRichText: true), findsOne);
   });
 
+  testWidgets('a marker with a number too big to read stays text', (
+    tester,
+  ) async {
+    final instance = FakeInstance()
+      ..chatChunks = [
+        FakeSse.sources(const [_waterBill]),
+        FakeSse.delta('Paid 40 EUR [99999999999999999999] [1].'),
+        FakeSse.done(),
+      ];
+    await _openChat(tester, instance);
+    await _ask(tester, 'What did I pay?');
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byTooltip('Source 1: Water bill'), findsOneWidget);
+    expect(
+      find.textContaining('[99999999999999999999]', findRichText: true),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('a marker cut in half while streaming becomes a badge once whole', (
     tester,
   ) async {

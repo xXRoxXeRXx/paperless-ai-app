@@ -61,9 +61,9 @@ class _SourceMarkerSyntax extends md.InlineSyntax {
       parser.source,
       startMatchPos ?? parser.pos,
     );
-    if (match == null || !byNumber.containsKey(int.parse(match[1]!))) {
-      return false;
-    }
+    // A number too long to read is no Source's number either.
+    final number = match == null ? null : int.tryParse(match[1]!);
+    if (number == null || !byNumber.containsKey(number)) return false;
     return super.tryMatch(parser, startMatchPos);
   }
 
@@ -89,7 +89,10 @@ class _SourceMarkerBuilder extends MarkdownElementBuilder {
     TextStyle? preferredStyle,
     TextStyle? parentStyle,
   ) {
-    final source = byNumber[int.parse(element.textContent)]!;
+    final number = int.tryParse(element.textContent);
+    final source = number == null ? null : byNumber[number];
+    // Only recognised markers get here; anything else keeps its text.
+    if (source == null) return null;
     final onOpen = onOpenSource;
     // A Text whose span is a WidgetSpan merges into the surrounding text,
     // so the badge flows inline instead of breaking the paragraph apart.
