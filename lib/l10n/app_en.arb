@@ -1374,6 +1374,10 @@
   "@appLockNoScreenLock": {
     "description": "Shown when the app lock cannot be turned on because the device has no PIN, pattern, passcode or biometrics."
   },
+  "appLockInactive": "The app lock is inactive until you set up a screen lock on this device.",
+  "@appLockInactive": {
+    "description": "Shown on start and in Settings when the app lock is on but the device has no screen lock, so the app opens unlocked."
+  },
   "appLockTimeoutMinutes": "{minutes} min",
   "@appLockTimeoutMinutes": {
     "description": "Background time option in minutes.",

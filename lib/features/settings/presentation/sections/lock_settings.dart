@@ -29,7 +29,8 @@ class LockSettings extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final settings = ref.watch(appLockControllerProvider).value?.settings;
+    final lock = ref.watch(appLockControllerProvider).value;
+    final settings = lock?.settings;
     String label(Duration timeout) => timeout == Duration.zero
         ? l10n.appLockTimeoutImmediately
         : l10n.appLockTimeoutMinutes(timeout.inMinutes);
@@ -44,7 +45,9 @@ class LockSettings extends ConsumerWidget {
               AppSwitchListItem(
                 leadingIcon: Icons.lock_outline,
                 title: l10n.appLockSwitch,
-                subtitle: l10n.appLockSwitchSubtitle,
+                subtitle: lock != null && lock.inactive
+                    ? l10n.appLockInactive
+                    : l10n.appLockSwitchSubtitle,
                 value: settings?.enabled ?? false,
                 onChanged: settings == null
                     ? null

@@ -393,4 +393,31 @@ void main() {
     expect(_home, findsOneWidget);
     expect(authenticator.prompts, 0);
   });
+
+  testWidgets('a lock whose device screen lock was removed says it is '
+      'inactive, on start and in settings', (tester) async {
+    const notice =
+        'The app lock is inactive until you set up a screen lock on this '
+        'device.';
+    await _start(
+      tester,
+      authenticator: FakeDeviceAuthenticator(method: UnlockMethod.none),
+      preferences: lockedPreferences(),
+    );
+
+    expect(find.text(notice), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    expect(find.text(notice), findsNothing);
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text(notice),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+
+    expect(find.text(notice), findsOneWidget);
+  });
 }

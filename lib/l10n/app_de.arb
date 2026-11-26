@@ -303,6 +303,7 @@
   "appLockTimeoutLabel": "Erneut sperren nach Zeit im Hintergrund",
   "appLockTimeoutImmediately": "Sofort",
   "appLockNoScreenLock": "Richte zuerst eine Bildschirmsperre auf diesem Gerät ein.",
+  "appLockInactive": "Die App-Sperre ist inaktiv, bis du auf diesem Gerät eine Bildschirmsperre einrichtest.",
   "appLockTimeoutMinutes": "{minutes} Min.",
   "appLockTimeoutChange": "Ändern, wann die App wieder sperrt"
 }

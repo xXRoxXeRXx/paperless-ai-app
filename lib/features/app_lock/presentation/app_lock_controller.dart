@@ -27,6 +27,11 @@ class AppLockState {
   /// What the device unlocks with; decides the lock screen's hint.
   final UnlockMethod method;
 
+  /// True when the lock is on but the device has no screen lock to
+  /// confirm the owner with: the app then opens unlocked, so the owner is
+  /// never locked out, and tells the user the lock does nothing for now.
+  bool get inactive => settings.enabled && method == UnlockMethod.none;
+
   AppLockState copyWith({
     AppLockSettings? settings,
     bool? locked,
