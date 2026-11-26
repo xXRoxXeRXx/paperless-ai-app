@@ -259,8 +259,8 @@ class _Answer extends StatelessWidget {
       color: theme.colorScheme.onSurfaceVariant,
     );
     final progress = answer.progress;
-    final waiting =
-        answer.state == AnswerState.streaming && answer.text.isEmpty;
+    final streaming = answer.state == AnswerState.streaming;
+    final waiting = streaming && answer.text.isEmpty;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacingTokens.sm),
@@ -270,10 +270,7 @@ class _Answer extends StatelessWidget {
           if (waiting)
             Row(
               children: [
-                const SizedBox.square(
-                  dimension: AppSpacingTokens.md,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
+                _PulsingDots(label: l10n.chatThinking),
                 if (progress != null) ...[
                   const SizedBox(width: AppSpacingTokens.sm),
                   Flexible(child: Text(progress, style: muted)),
@@ -286,6 +283,10 @@ class _Answer extends StatelessWidget {
               sources: answer.sources,
               onOpenSource: (source) => openSource(context, source),
             ),
+          if (streaming && !waiting) ...[
+            const SizedBox(height: AppSpacingTokens.xs),
+            _PulsingDots(label: l10n.chatAnswerArriving, count: 1),
+          ],
           if (answer.state == AnswerState.stopped) ...[
             const SizedBox(height: AppSpacingTokens.xs),
             Text(l10n.chatStopped, style: muted),
@@ -296,6 +297,83 @@ class _Answer extends StatelessWidget {
           ],
           if (answer.sources.isNotEmpty) _Sources(answer.sources),
         ],
+      ),
+    );
+  }
+}
+
+/// A calm sign that the Instance is at work: [count] small dots that
+/// softly pulse one after the other. Holds still when the device asks for
+/// less motion. Screen readers read [label].
+class _PulsingDots extends StatefulWidget {
+  const _PulsingDots({required this.label, this.count = 3});
+
+  final String label;
+  final int count;
+
+  @override
+  State<_PulsingDots> createState() => _PulsingDotsState();
+}
+
+class _PulsingDotsState extends State<_PulsingDots>
+    with SingleTickerProviderStateMixin {
+  static const _dot = AppSpacingTokens.sm;
+
+  late final _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _pulse.value = 0.5;
+    } else if (!_pulse.isAnimating) {
+      _pulse.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  /// How bright dot [index] is at [t]: each dot rises and falls in turn.
+  double _opacity(int index, double t) {
+    final phase = (t - index / (widget.count + 1)) % 1;
+    final wave = phase < 0.5 ? phase * 2 : (1 - phase) * 2;
+    return 0.3 + 0.7 * Curves.easeInOut.transform(wave);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.primary;
+    return Semantics(
+      container: true,
+      label: widget.label,
+      child: ExcludeSemantics(
+        child: AnimatedBuilder(
+          animation: _pulse,
+          builder: (context, _) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < widget.count; i++)
+                Container(
+                  width: _dot,
+                  height: _dot,
+                  margin: const EdgeInsetsDirectional.only(
+                    end: AppSpacingTokens.xs,
+                  ),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: _opacity(i, _pulse.value)),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

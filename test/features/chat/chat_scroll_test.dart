@@ -122,12 +122,44 @@ void main() {
     expect(find.byTooltip('Jump to latest'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Jump to latest'));
-    await tester.pumpAndSettle();
+    // The answer still streams, so nothing settles: let the jump play.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     expect(_inView(tester, _point(60)), isTrue);
     expect(find.byTooltip('Jump to latest'), findsNothing);
 
     // At the bottom again, the answer is followed again.
     await _streamPoints(tester, stream, 61, 80);
     expect(_inView(tester, _point(80)), isTrue);
+  });
+
+  testWidgets('the Instance is shown thinking until text arrives, then '
+      'answering until it is done', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final stream = StreamController<String>();
+    final instance = FakeInstance()..chatStream = stream;
+    await _openChat(tester, instance);
+
+    await _ask(tester, 'What did I pay for water?');
+    expect(find.bySemanticsLabel('Thinking'), findsOneWidget);
+    expect(find.bySemanticsLabel('Answer arriving'), findsNothing);
+
+    stream.add(FakeSse.status('Searching documents…'));
+    await _arrive(tester);
+    expect(find.bySemanticsLabel('Thinking'), findsOneWidget);
+    expect(find.text('Searching documents…'), findsOneWidget);
+
+    stream.add(FakeSse.delta('You paid 40 EUR.'));
+    await _arrive(tester);
+    expect(find.bySemanticsLabel('Thinking'), findsNothing);
+    expect(find.bySemanticsLabel('Answer arriving'), findsOneWidget);
+
+    stream
+      ..add(FakeSse.done())
+      ..close();
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Thinking'), findsNothing);
+    expect(find.bySemanticsLabel('Answer arriving'), findsNothing);
+    semantics.dispose();
   });
 }
