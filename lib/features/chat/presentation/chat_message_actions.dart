@@ -34,7 +34,7 @@ class ChatAnswerActions extends ConsumerWidget {
             icon: Icons.copy_outlined,
             tooltip: l10n.chatCopyAnswer,
             onPressed: () =>
-                copyChatText(ref, text, (l10n) => l10n.chatAnswerCopied),
+                _copyChatText(ref, text, (l10n) => l10n.chatAnswerCopied),
           ),
           AppIconButton.compact(
             icon: Icons.share_outlined,
@@ -74,7 +74,7 @@ class ChatCopyableQuestion extends ConsumerWidget {
       onLongPressHint: l10n.chatCopyQuestion,
       child: GestureDetector(
         onLongPress: () =>
-            copyChatText(ref, text, (l10n) => l10n.chatQuestionCopied),
+            _copyChatText(ref, text, (l10n) => l10n.chatQuestionCopied),
         child: child,
       ),
     );
@@ -82,11 +82,13 @@ class ChatCopyableQuestion extends ConsumerWidget {
 }
 
 /// Puts [text] on the system clipboard and confirms it with [confirmation].
-Future<void> copyChatText(
+Future<void> _copyChatText(
   WidgetRef ref,
   String text,
   String Function(AppLocalizations l10n) confirmation,
 ) async {
+  // Read before the wait: the widget behind [ref] may be gone by then.
+  final messenger = ref.read(appMessengerProvider);
   await Clipboard.setData(ClipboardData(text: text));
-  ref.read(appMessengerProvider).show(confirmation);
+  messenger.show(confirmation);
 }
