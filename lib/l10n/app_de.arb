@@ -193,5 +193,7 @@
   "chatDocumentTitle": "Dokument-Chat",
   "chatDocumentEmptyTitle": "Frag dieses Dokument",
   "chatDocumentEmptyBody": "Stell eine Frage in eigenen Worten. Antworten stammen nur aus diesem Dokument.",
-  "chatSourceMarker": "Quelle {number}: {title}"
+  "chatSourceMarker": "Quelle {number}: {title}",
+  "chatFilterOptionsFailed": "Filterauswahl konnte nicht geladen werden",
+  "chatFilterNoOptions": "Deine Instanz bietet noch keine Werte an."
 }

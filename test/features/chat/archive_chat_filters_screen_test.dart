@@ -1,0 +1,203 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/credentials/credentials.dart';
+import 'package:paperless_ai/core/instance/instance_url.dart';
+
+import '../../support/fake_credential_store.dart';
+import '../../support/fake_instance.dart';
+import '../../support/test_app.dart';
+
+final _credentials = Credentials(
+  url: InstanceUrl.parse(FakeInstance.baseUrl),
+  apiKey: FakeInstance.validKey,
+);
+
+Future<void> _openChat(WidgetTester tester, FakeInstance instance) async {
+  await pumpTestApp(
+    tester,
+    locale: const Locale('en'),
+    instance: instance,
+    store: FakeCredentialStore(_credentials),
+  );
+  await tester.tap(find.text('Archive Chat'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openFilters(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Filters'));
+  await tester.pumpAndSettle();
+}
+
+/// Scrolls the filter sheet until [label] is built and visible.
+Future<void> _reveal(WidgetTester tester, String label) async {
+  final sheet = find
+      .descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byType(Scrollable),
+      )
+      .first;
+  await tester.scrollUntilVisible(find.text(label), 100, scrollable: sheet);
+  // Clear of the Done button below the list.
+  await tester.drag(sheet, const Offset(0, -300));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _closeFilters(WidgetTester tester) async {
+  await tester.tap(find.text('Done'));
+  await tester.pumpAndSettle();
+}
+
+/// Asks [question] and lets the whole (scripted) answer arrive.
+Future<void> _ask(WidgetTester tester, String question) async {
+  await tester.enterText(find.byType(TextField), question);
+  await tester.testTextInput.receiveAction(TextInputAction.send);
+  for (var i = 0; i < 5; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
+    await tester.pump();
+  }
+  await tester.pumpAndSettle();
+}
+
+/// The `filters` of the last `/api/rag/chat` request, or null without.
+Object? _lastFilters(FakeInstance instance) {
+  final body =
+      instance.requests.lastWhere((r) => r.uri.path == '/api/rag/chat').data
+          as Map<Object?, Object?>;
+  return body['filters'];
+}
+
+void main() {
+  testWidgets('the filter choices are the Instance\'s valid values', (
+    tester,
+  ) async {
+    final instance = FakeInstance()
+      ..chatFilterCorrespondents = ['Allianz', 'City Power']
+      ..chatFilterDocumentTypes = ['Contract', 'Invoice'];
+    await _openChat(tester, instance);
+
+    await _openFilters(tester);
+
+    expect(find.text('Correspondent'), findsOneWidget);
+    expect(find.text('Allianz'), findsOneWidget);
+    expect(find.text('City Power'), findsOneWidget);
+    expect(find.text('Document type'), findsOneWidget);
+    expect(find.text('Contract'), findsOneWidget);
+    expect(find.text('Invoice'), findsOneWidget);
+    await _reveal(tester, 'Created');
+    expect(find.text('Created'), findsOneWidget);
+  });
+
+  testWidgets(
+    'filters set before the chat show as chips and go with the question',
+    (tester) async {
+      final instance = FakeInstance();
+      await _openChat(tester, instance);
+
+      await _openFilters(tester);
+      await tester.tap(find.text('City Water'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bill'));
+      await tester.pumpAndSettle();
+      await _closeFilters(tester);
+
+      expect(find.text('From: City Water'), findsOneWidget);
+      expect(find.text('Type: Bill'), findsOneWidget);
+
+      await _ask(tester, 'What did I pay?');
+
+      expect(_lastFilters(instance), {
+        'correspondent': 'City Water',
+        'documentType': 'Bill',
+      });
+    },
+  );
+
+  testWidgets('only one correspondent can be picked at a time', (tester) async {
+    final instance = FakeInstance();
+    await _openChat(tester, instance);
+
+    await _openFilters(tester);
+    await tester.tap(find.text('City Water'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('City Power'));
+    await tester.pumpAndSettle();
+    await _closeFilters(tester);
+
+    expect(find.text('From: City Power'), findsOneWidget);
+    expect(find.text('From: City Water'), findsNothing);
+  });
+
+  testWidgets('a date range filter goes with the question', (tester) async {
+    final instance = FakeInstance();
+    await _openChat(tester, instance);
+
+    await _openFilters(tester);
+    await _reveal(tester, 'Created');
+    await tester.tap(find.text('Created'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Switch to input'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Start Date'),
+      '01/01/2026',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'End Date'),
+      '03/31/2026',
+    );
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await _closeFilters(tester);
+
+    expect(find.text('Created: Jan 1, 2026 – Mar 31, 2026'), findsOneWidget);
+    await _ask(tester, 'q');
+    expect(_lastFilters(instance), {'from': '2026-01-01', 'to': '2026-03-31'});
+  });
+
+  testWidgets('removing a chip during the chat drops that filter', (
+    tester,
+  ) async {
+    final instance = FakeInstance();
+    await _openChat(tester, instance);
+    await _openFilters(tester);
+    await tester.tap(find.text('City Water'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bill'));
+    await tester.pumpAndSettle();
+    await _closeFilters(tester);
+    await _ask(tester, 'one');
+
+    await tester.tap(find.byTooltip('Remove filter').first);
+    await tester.pumpAndSettle();
+    expect(find.text('From: City Water'), findsNothing);
+    expect(find.text('Type: Bill'), findsOneWidget);
+    await _ask(tester, 'two');
+
+    expect(_lastFilters(instance), {'documentType': 'Bill'});
+    expect(
+      find.text('No Document mentions that.', findRichText: true),
+      findsNWidgets(2),
+    );
+  });
+
+  testWidgets('filter choices that fail to load can be retried', (
+    tester,
+  ) async {
+    var fail = true;
+    final instance = FakeInstance()
+      ..failRequest = (r) =>
+          fail && r.uri.path == '/api/rag/filters' ? 500 : null;
+    await _openChat(tester, instance);
+
+    await _openFilters(tester);
+    expect(find.text('City Water'), findsNothing);
+    expect(find.text('Try again'), findsOneWidget);
+
+    fail = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('City Water'), findsOneWidget);
+  });
+}
