@@ -45,4 +45,35 @@ void main() {
       expect(find.text('anna'), findsNothing);
     });
   });
+
+  group('quick actions', () {
+    testWidgets('browse Documents opens the Documents tab', (tester) async {
+      await _startConnected(tester, FakeInstance());
+
+      await tester.tap(find.text('Browse documents'));
+      await tester.pumpAndSettle();
+
+      expect(_selectedTab(tester), 1);
+    });
+
+    testWidgets('a key without read permission gets browsing explained and '
+        'disabled', (tester) async {
+      final instance = FakeInstance();
+      instance.keys[FakeInstance.validKey] = const FakeApiKey(
+        scopes: {'chat'},
+      );
+      await _startConnected(tester, instance);
+
+      expect(
+        find.text('Your API Key lacks the read permission.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Browse documents'));
+      await tester.pumpAndSettle();
+      expect(_selectedTab(tester), 0);
+    });
+  });
 }
+
+int _selectedTab(WidgetTester tester) =>
+    tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex;

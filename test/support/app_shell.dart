@@ -21,3 +21,12 @@ Future<void> openSettings(WidgetTester tester) async {
   );
   await tester.pumpAndSettle();
 }
+
+/// Scrolls the Overview until the quick-action tile showing [target] is on
+/// screen, then taps it.
+Future<void> tapOverviewTile(WidgetTester tester, Finder target) async {
+  await tester.scrollUntilVisible(target, 100);
+  await tester.pumpAndSettle();
+  await tester.tap(target);
+  await tester.pumpAndSettle();
+}

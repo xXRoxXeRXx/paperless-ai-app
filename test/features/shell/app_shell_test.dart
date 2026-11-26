@@ -111,9 +111,7 @@ void main() {
     await tester.pumpAndSettle();
     await openTab(tester, 'Overview');
 
-    await tester.scrollUntilVisible(find.text('Past chats'), 100);
-    await tester.tap(find.text('Past chats'));
-    await tester.pumpAndSettle();
+    await tapOverviewTile(tester, find.text('Past chats'));
     await tester.tap(find.text('Water costs?'));
     await tester.pumpAndSettle();
 

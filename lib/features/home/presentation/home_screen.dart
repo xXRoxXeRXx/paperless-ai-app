@@ -10,16 +10,17 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_brand.dart';
 import '../../../core/widgets/app_card.dart';
-import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_pill.dart';
+import '../../../core/widgets/app_section_heading.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../connection/presentation/capabilities_state_view.dart';
 import '../../scan/presentation/scan_capture.dart';
 import '../../upload/presentation/upload_controller.dart';
 import '../../upload/presentation/upload_entry.dart';
 
-/// Home screen while connected. Offers the entry points the [Capabilities]
-/// allow; some of the features behind them arrive in later phases.
+/// The Overview tab: a Bento dashboard with the connection hero, the
+/// quick actions the [Capabilities] allow, and previews of the latest
+/// Documents and saved chats.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -34,10 +35,10 @@ class HomeScreen extends ConsumerWidget {
           padding: const EdgeInsets.all(AppSpacingTokens.lg),
           children: [
             const AppCard(tone: AppCardTone.hero, child: _Connected()),
-            const SizedBox(height: AppSpacingTokens.lg),
+            AppSectionHeading(l10n.homeQuickActions),
             CapabilitiesStateView(
               builder: (context, capabilities) =>
-                  _EntryPoints(capabilities: capabilities),
+                  _QuickActions(capabilities: capabilities),
             ),
           ],
         ),
@@ -95,11 +96,11 @@ class _Connected extends ConsumerWidget {
   }
 }
 
-/// Chat, upload and Library entry points, gated by the [Capabilities]:
-/// unusable ones stay visible but disabled with the reason; Library
-/// controls appear only when the Instance has Libraries.
-class _EntryPoints extends ConsumerWidget {
-  const _EntryPoints({required this.capabilities});
+/// The quick-action Bento tiles, gated by the [Capabilities]: unusable
+/// ones stay visible but disabled with the reason; the Libraries summary
+/// appears only when the Instance has Libraries (Built-in Archive).
+class _QuickActions extends ConsumerWidget {
+  const _QuickActions({required this.capabilities});
 
   final Capabilities capabilities;
 
@@ -112,9 +113,18 @@ class _EntryPoints extends ConsumerWidget {
       caps.upload,
       missingPermission: l10n.accessUploadMissingPermission,
     );
-    return Column(
-      children: [
-        _EntryTile(
+    return _BentoGrid(
+      tiles: [
+        _BentoTile(
+          icon: Icons.description_outlined,
+          title: l10n.homeBrowseDocuments,
+          subtitle: l10n.documentsEntrySubtitle,
+          unavailableReason: caps.canRead
+              ? null
+              : l10n.accessReadMissingPermission,
+          onTap: () => context.go(AppRoutes.documents),
+        ),
+        _BentoTile(
           icon: Icons.forum_outlined,
           title: l10n.homeArchiveChat,
           subtitle: l10n.homeArchiveChatAvailable,
@@ -127,13 +137,13 @@ class _EntryPoints extends ConsumerWidget {
         ),
         // Past chats are on the device, so they open whatever the
         // Capabilities say.
-        _EntryTile(
+        _BentoTile(
           icon: Icons.history,
           title: l10n.chatHistoryTitle,
           subtitle: l10n.homePastChatsSubtitle,
           onTap: () => context.push(AppRoutes.chatHistory),
         ),
-        _EntryTile(
+        _BentoTile(
           icon: Icons.upload_file_outlined,
           title: l10n.homeUpload,
           subtitle: _uploadSubtitle(l10n, ref.watch(uploadControllerProvider)),
@@ -141,15 +151,16 @@ class _EntryPoints extends ConsumerWidget {
           onTap: () => ref.read(uploadEntryProvider).open(),
         ),
         // A scan is uploaded: the reason above covers it too.
-        _EntryTile(
+        _BentoTile(
           icon: Icons.document_scanner_outlined,
           title: l10n.homeScan,
           subtitle: l10n.homeScanAvailable,
           enabled: uploadUnavailable == null,
           onTap: () => startScan(context, ref),
         ),
+        // A summary only: the app has no Library browser.
         if (caps.hasLibraries)
-          _EntryTile(
+          _BentoTile(
             icon: Icons.folder_copy_outlined,
             title: l10n.homeLibraries,
             subtitle: l10n.homeLibrariesCount(caps.libraries.length),
@@ -159,7 +170,7 @@ class _EntryPoints extends ConsumerWidget {
   }
 }
 
-/// What the upload entry says: how many uploads are still processing,
+/// What the upload tile says: how many uploads are still processing,
 /// that earlier uploads ended, or what it is for.
 String _uploadSubtitle(AppLocalizations l10n, UploadFormState upload) {
   final processing = upload.items.where((i) => i.processing).length;
@@ -168,8 +179,43 @@ String _uploadSubtitle(AppLocalizations l10n, UploadFormState upload) {
   return l10n.homeUploadAvailable;
 }
 
-class _EntryTile extends StatelessWidget {
-  const _EntryTile({
+/// Lays [tiles] out two by two, each pair as tall as its taller tile; an
+/// odd last tile spans the full width.
+class _BentoGrid extends StatelessWidget {
+  const _BentoGrid({required this.tiles});
+
+  final List<Widget> tiles;
+
+  @override
+  Widget build(BuildContext context) {
+    const gap = AppSpacingTokens.sm;
+    return Column(
+      children: [
+        for (var i = 0; i < tiles.length; i += 2)
+          Padding(
+            padding: EdgeInsets.only(top: i == 0 ? 0 : gap),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: tiles[i]),
+                  if (i + 1 < tiles.length) ...[
+                    const SizedBox(width: gap),
+                    Expanded(child: tiles[i + 1]),
+                  ],
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// One quick action: an accent icon badge, its name, and what it does or
+/// why it cannot be used.
+class _BentoTile extends StatelessWidget {
+  const _BentoTile({
     required this.icon,
     required this.title,
     required this.subtitle,
@@ -181,37 +227,60 @@ class _EntryTile extends StatelessWidget {
   final IconData icon;
   final String title;
 
-  /// Shown while the function is available.
+  /// Shown while the action is available.
   final String subtitle;
 
-  /// Why the function cannot be used; null when it can.
+  /// Why the action cannot be used; null when it can.
   final String? unavailableReason;
 
-  /// False disables the function without a reason of its own, when an
-  /// entry nearby already gives it.
+  /// False disables the action without a reason of its own, when a tile
+  /// nearby already gives it.
   final bool enabled;
 
-  /// Opens the function; null while it is not built yet.
+  /// Runs the action; null for a tile that only summarises.
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final available = enabled && unavailableReason == null;
-    return AppCard(
-      padded: false,
-      child: AppListItem(
-        enabled: available,
-        leadingIcon: available ? icon : Icons.block,
-        title: title,
-        subtitle: unavailableReason ?? subtitle,
-        trailingIcon: available ? Icons.chevron_right : null,
-        onTap:
-            onTap ??
-            () => ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(AppLocalizations.of(context).homeComingLater),
+    final ink = context.ink;
+    final textTheme = Theme.of(context).textTheme;
+    return Semantics(
+      button: onTap != null,
+      enabled: available,
+      child: AppCard(
+        onTap: available ? onTap : null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: available ? ink.accentSoft : ink.surface2,
+                borderRadius: AppRadii.medium,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacingTokens.sm),
+                child: Icon(
+                  available ? icon : Icons.block,
+                  color: available ? ink.accentText : ink.muted,
+                ),
               ),
             ),
+            const SizedBox(height: AppSpacingTokens.md),
+            Text(
+              title,
+              style: textTheme.titleMedium?.copyWith(
+                fontWeight: AppTypeTokens.emphasis,
+                color: available ? ink.text : ink.muted,
+              ),
+            ),
+            const SizedBox(height: AppSpacingTokens.xxs),
+            Text(
+              unavailableReason ?? subtitle,
+              style: textTheme.bodySmall?.copyWith(color: ink.muted),
+            ),
+          ],
+        ),
       ),
     );
   }

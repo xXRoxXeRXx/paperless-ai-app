@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
-import 'package:paperless_ai/core/widgets/app_list_item.dart';
 
 import '../../support/fake_credential_store.dart';
+import '../../support/fake_document_scanner.dart';
 import '../../support/fake_instance.dart';
 import '../../support/test_app.dart';
 
@@ -18,9 +18,11 @@ Future<void> _startConnected(
   WidgetTester tester,
   FakeInstance instance, {
   Locale locale = const Locale('en'),
+  FakeDocumentScanner? scanner,
 }) => pumpTestApp(
   tester,
   locale: locale,
+  scanner: scanner,
   instance: instance,
   store: FakeCredentialStore(_credentials),
 );
@@ -54,7 +56,8 @@ void main() {
   ) async {
     final instance = FakeInstance();
     instance.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'read'});
-    await _startConnected(tester, instance);
+    final scanner = FakeDocumentScanner();
+    await _startConnected(tester, instance, scanner: scanner);
 
     expect(
       find.text('Your API Key lacks the chat permission.'),
@@ -66,13 +69,9 @@ void main() {
       findsOneWidget,
     );
     await tester.scrollUntilVisible(find.text('Scan paper'), 100);
-    final scan = tester.widget<AppListItem>(
-      find.ancestor(
-        of: find.text('Scan paper'),
-        matching: find.byType(AppListItem),
-      ),
-    );
-    expect(scan.enabled, isFalse);
+    await tester.tap(find.text('Scan paper'));
+    await tester.pumpAndSettle();
+    expect(scanner.scans, isEmpty, reason: 'the scan tile is disabled');
   });
 
   testWidgets('full connection details live in the Settings tab; the '

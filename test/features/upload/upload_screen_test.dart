@@ -14,6 +14,7 @@ import '../../support/fake_document_picker.dart';
 import '../../support/fake_instance.dart';
 import '../../support/fake_pending_upload_store.dart';
 import '../../support/test_app.dart';
+import '../../support/app_shell.dart';
 
 final _credentials = Credentials(
   url: InstanceUrl.parse(FakeInstance.baseUrl),
@@ -37,9 +38,7 @@ Future<void> _openUpload(
     pendingUploads: pendingUploads,
   );
   final entry = find.text(locale.languageCode == 'de' ? 'Hochladen' : 'Upload');
-  await tester.scrollUntilVisible(entry, 100);
-  await tester.tap(entry);
-  await tester.pumpAndSettle();
+  await tapOverviewTile(tester, entry);
 }
 
 Future<void> _chooseFiles(WidgetTester tester) async {
@@ -323,9 +322,7 @@ void main() {
     // Away from the form for less than a polling round.
     instance.setStatus(instance.documents.last.id, 'processed');
     final entry = find.text('Upload');
-    await tester.scrollUntilVisible(entry, 100);
-    await tester.tap(entry);
-    await tester.pumpAndSettle();
+    await tapOverviewTile(tester, entry);
 
     expect(find.text('Ready.'), findsOneWidget);
   });
@@ -351,8 +348,7 @@ void main() {
 
     await tester.scrollUntilVisible(find.text('Upload'), 100);
     expect(find.text('Uploads finished. Open to see the results.'), findsOne);
-    await tester.tap(find.text('Upload'));
-    await tester.pumpAndSettle();
+    await tapOverviewTile(tester, find.text('Upload'));
     expect(find.text('Letter.pdf'), findsOneWidget);
     expect(find.text('Ready.'), findsOneWidget);
 

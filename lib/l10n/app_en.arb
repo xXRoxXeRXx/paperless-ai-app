@@ -390,9 +390,41 @@
       }
     }
   },
-  "homeComingLater": "This arrives in a later version of the app.",
-  "@homeComingLater": {
-    "description": "Snackbar for features not built yet."
+  "homeQuickActions": "Quick actions",
+  "@homeQuickActions": {
+    "description": "Heading above the quick-action tiles on the Overview."
+  },
+  "homeBrowseDocuments": "Browse documents",
+  "@homeBrowseDocuments": {
+    "description": "Overview tile that opens the Documents tab."
+  },
+  "accessReadMissingPermission": "Your API Key lacks the read permission.",
+  "@accessReadMissingPermission": {
+    "description": "Why browsing Documents is disabled on the Overview."
+  },
+  "homeRecentDocuments": "Recent documents",
+  "@homeRecentDocuments": {
+    "description": "Heading of the latest Documents on the Overview."
+  },
+  "homeRecentDocumentsEmpty": "No documents in your archive yet.",
+  "@homeRecentDocumentsEmpty": {
+    "description": "Shown on the Overview when the archive has no Documents."
+  },
+  "homeRecentDocumentsFailed": "Could not load the latest documents.",
+  "@homeRecentDocumentsFailed": {
+    "description": "Shown on the Overview when the latest Documents failed to load."
+  },
+  "homeRecentChats": "Recent chats",
+  "@homeRecentChats": {
+    "description": "Heading of the latest saved chats on the Overview."
+  },
+  "homeRecentChatsEmpty": "Your chats will show up here.",
+  "@homeRecentChatsEmpty": {
+    "description": "Shown on the Overview while no chat is saved on the device."
+  },
+  "homeSeeAll": "See all",
+  "@homeSeeAll": {
+    "description": "Button next to an Overview preview that opens the full list."
   },
   "homeCapabilitiesChecking": "Checking what this Instance allows…",
   "@homeCapabilitiesChecking": {

@@ -45,17 +45,20 @@ class AppWordmark extends StatelessWidget {
       children: [
         AppBrandMark(size: size),
         const SizedBox(width: AppSpacingTokens.sm),
-        Text(
-          name,
-          style: style?.copyWith(
-            color: context.ink.text,
-            fontWeight: AppTypeTokens.emphasis,
-            letterSpacing: (style.fontSize ?? 16) * -0.02,
+        Flexible(
+          child: Text(
+            name,
+            overflow: TextOverflow.ellipsis,
+            style: style?.copyWith(
+              color: context.ink.text,
+              fontWeight: AppTypeTokens.emphasis,
+              letterSpacing: (style.fontSize ?? 16) * -0.02,
+            ),
           ),
         ),
         if (version case final version?) ...[
           const SizedBox(width: AppSpacingTokens.sm),
-          AppPill(label: 'v$version', monospace: true),
+          Flexible(child: AppPill(label: 'v$version', monospace: true)),
         ],
       ],
     );

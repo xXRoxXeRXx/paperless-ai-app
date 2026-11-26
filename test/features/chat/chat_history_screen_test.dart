@@ -160,9 +160,7 @@ void main() {
     await openTab(tester, 'Overview');
 
     final pastChats = find.text('Past chats');
-    await tester.scrollUntilVisible(pastChats, 100);
-    await tester.tap(pastChats);
-    await tester.pumpAndSettle();
+    await tapOverviewTile(tester, pastChats);
     await tester.tap(find.byTooltip('Delete chat'));
     await tester.pumpAndSettle();
 
