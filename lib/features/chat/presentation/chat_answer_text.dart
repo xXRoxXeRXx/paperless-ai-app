@@ -1,37 +1,21 @@
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:markdown/markdown.dart' as md;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/chat_event.dart';
 
-/// One run of an answer text: plain text, or a marker such as `[1]` that
-/// cites one of the answer's Sources.
-typedef AnswerPart = ({String text, ChatSource? source});
+/// The Markdown element a recognised Source marker such as `[1]` becomes.
+const _markerTag = 'source-marker';
 
-/// Splits [text] into plain runs and the markers that cite one of
-/// [sources]. A marker without a matching Source (the AI may invent one)
-/// stays plain text, as does a marker still cut in half while streaming.
-List<AnswerPart> answerParts(String text, List<ChatSource> sources) {
-  final byNumber = {for (final s in sources) s.number: s};
-  final parts = <AnswerPart>[];
-  final plain = StringBuffer();
-  var index = 0;
-  for (final match in RegExp(r'\[(\d+)\]').allMatches(text)) {
-    final source = byNumber[int.parse(match.group(1)!)];
-    if (source == null) continue;
-    plain.write(text.substring(index, match.start));
-    if (plain.isNotEmpty) parts.add((text: plain.toString(), source: null));
-    plain.clear();
-    parts.add((text: match.group(0)!, source: source));
-    index = match.end;
-  }
-  plain.write(text.substring(index));
-  if (plain.isNotEmpty) parts.add((text: plain.toString(), source: null));
-  return parts;
-}
-
-/// An answer text with its Source markers shown as small numbered badges
-/// that name their Source. Tapping a marker calls [onOpenSource].
+/// An answer text, rendered as selectable Markdown, with its Source
+/// markers shown as small numbered badges that name their Source. A marker
+/// without a matching Source (the AI may invent one) stays plain text, as
+/// does a marker still cut in half while streaming. Raw HTML in the answer
+/// is never rendered, and images are shown only by their alt text: the
+/// answer never loads anything from the network. Tapping a marker calls
+/// [onOpenSource].
 class ChatAnswerText extends StatelessWidget {
   const ChatAnswerText({
     super.key,
@@ -48,28 +32,165 @@ class ChatAnswerText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.bodyLarge;
-    return Text.rich(
-      TextSpan(
-        style: style,
-        children: [
-          for (final part in answerParts(text, sources))
-            if (part.source case final source?)
-              WidgetSpan(
-                alignment: PlaceholderAlignment.middle,
-                child: SourceMarker(
-                  source: source,
-                  onTap: onOpenSource == null
-                      ? null
-                      : () => onOpenSource!(source),
-                ),
-              )
-            else
-              TextSpan(text: part.text),
-        ],
+    final byNumber = {for (final s in sources) s.number: s};
+    return SelectionArea(
+      child: MarkdownBody(
+        data: text,
+        styleSheet: chatMarkdownStyleSheet(Theme.of(context)),
+        extensionSet: md.ExtensionSet.gitHubFlavored,
+        inlineSyntaxes: [_SourceMarkerSyntax(byNumber)],
+        builders: {_markerTag: _SourceMarkerBuilder(byNumber, onOpenSource)},
+        imageBuilder: (uri, title, alt) => Text(alt ?? ''),
       ),
     );
   }
+}
+
+/// Recognises `[n]` when n is the number of one of the answer's Sources.
+/// Any other number is left to the usual Markdown rules, so it stays text.
+class _SourceMarkerSyntax extends md.InlineSyntax {
+  _SourceMarkerSyntax(this.byNumber) : super(r'\[(\d+)\]');
+
+  final Map<int, ChatSource> byNumber;
+
+  // An unknown number must not count as a match at all: the parser would
+  // otherwise stop at it without consuming it, and never move on.
+  @override
+  bool tryMatch(md.InlineParser parser, [int? startMatchPos]) {
+    final match = pattern.matchAsPrefix(
+      parser.source,
+      startMatchPos ?? parser.pos,
+    );
+    if (match == null || !byNumber.containsKey(int.parse(match[1]!))) {
+      return false;
+    }
+    return super.tryMatch(parser, startMatchPos);
+  }
+
+  @override
+  bool onMatch(md.InlineParser parser, Match match) {
+    parser.addNode(md.Element.text(_markerTag, match[1]!));
+    return true;
+  }
+}
+
+/// Builds a recognised marker as a badge inside the text of its paragraph,
+/// list item, table cell or quote.
+class _SourceMarkerBuilder extends MarkdownElementBuilder {
+  _SourceMarkerBuilder(this.byNumber, this.onOpenSource);
+
+  final Map<int, ChatSource> byNumber;
+  final ValueChanged<ChatSource>? onOpenSource;
+
+  @override
+  Widget? visitElementAfterWithContext(
+    BuildContext context,
+    md.Element element,
+    TextStyle? preferredStyle,
+    TextStyle? parentStyle,
+  ) {
+    final source = byNumber[int.parse(element.textContent)]!;
+    final onOpen = onOpenSource;
+    // A Text whose span is a WidgetSpan merges into the surrounding text,
+    // so the badge flows inline instead of breaking the paragraph apart.
+    return Text.rich(
+      WidgetSpan(
+        alignment: PlaceholderAlignment.middle,
+        child: SourceMarker(
+          source: source,
+          onTap: onOpen == null ? null : () => onOpen(source),
+        ),
+      ),
+    );
+  }
+}
+
+/// The Markdown look of an answer, taken from the app theme: Material 3
+/// Expressive type with emphasised headings, tonal containers for quotes,
+/// code and table headers.
+MarkdownStyleSheet chatMarkdownStyleSheet(ThemeData theme) {
+  final colors = theme.colorScheme;
+  final text = theme.textTheme;
+  final body = text.bodyLarge?.copyWith(color: colors.onSurface);
+  final mono = body?.copyWith(
+    fontFamily: 'monospace',
+    fontSize: (body.fontSize ?? 16) * 0.875,
+    color: colors.onSurfaceVariant,
+  );
+  TextStyle? heading(TextStyle? style) =>
+      style?.copyWith(color: colors.onSurface, fontWeight: FontWeight.w600);
+  final outline = BorderSide(color: colors.outlineVariant);
+  const cellPadding = EdgeInsets.symmetric(
+    horizontal: AppSpacingTokens.sm,
+    vertical: AppSpacingTokens.xs,
+  );
+  return MarkdownStyleSheet(
+    p: body,
+    a: body?.copyWith(
+      color: colors.primary,
+      decoration: TextDecoration.underline,
+      decorationColor: colors.primary,
+    ),
+    em: const TextStyle(fontStyle: FontStyle.italic),
+    strong: const TextStyle(fontWeight: FontWeight.bold),
+    del: const TextStyle(decoration: TextDecoration.lineThrough),
+    h1: heading(text.headlineSmall),
+    h2: heading(text.titleLarge),
+    h3: heading(text.titleMedium),
+    h4: heading(text.titleSmall),
+    h5: heading(text.titleSmall),
+    h6: heading(text.titleSmall),
+    h1Padding: const EdgeInsets.only(top: AppSpacingTokens.sm),
+    h2Padding: const EdgeInsets.only(top: AppSpacingTokens.sm),
+    h3Padding: const EdgeInsets.only(top: AppSpacingTokens.xs),
+    blockSpacing: AppSpacingTokens.sm,
+    listIndent: AppSpacingTokens.lg,
+    listBullet: body,
+    checkbox: body,
+    img: body,
+    blockquote: body?.copyWith(color: colors.onSurfaceVariant),
+    blockquotePadding: const EdgeInsets.symmetric(
+      horizontal: AppSpacingTokens.md,
+      vertical: AppSpacingTokens.sm,
+    ),
+    blockquoteDecoration: BoxDecoration(
+      color: colors.surfaceContainerLow,
+      border: Border(
+        left: BorderSide(color: colors.primary, width: AppSpacingTokens.xs),
+      ),
+      borderRadius: const BorderRadius.horizontal(
+        right: Radius.circular(AppShapeTokens.small),
+      ),
+    ),
+    code: mono?.copyWith(backgroundColor: colors.surfaceContainerHighest),
+    codeblockPadding: const EdgeInsets.all(AppSpacingTokens.md),
+    codeblockDecoration: BoxDecoration(
+      color: colors.surfaceContainerHighest,
+      borderRadius: AppRadii.medium,
+    ),
+    tableHead: body?.copyWith(fontWeight: FontWeight.w600),
+    tableBody: body,
+    tableBorder: TableBorder(
+      top: outline,
+      bottom: outline,
+      left: outline,
+      right: outline,
+      horizontalInside: outline,
+      verticalInside: outline,
+      borderRadius: const BorderRadius.all(
+        Radius.circular(AppShapeTokens.small),
+      ),
+    ),
+    tableCellsPadding: cellPadding,
+    tableHeadCellsPadding: cellPadding,
+    tableHeadCellsDecoration: BoxDecoration(
+      color: colors.surfaceContainerHigh,
+    ),
+    tableColumnWidth: const IntrinsicColumnWidth(),
+    horizontalRuleDecoration: BoxDecoration(
+      border: Border(top: BorderSide(color: colors.outlineVariant)),
+    ),
+  );
 }
 
 /// A marker in the answer text: the Source's number in a badge, with a
