@@ -8,6 +8,7 @@ import '../../../core/capabilities/capabilities_text.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -23,25 +24,13 @@ class HomeScreen extends ConsumerWidget {
 
   Future<void> _confirmDisconnect(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.disconnectConfirmTitle),
-        content: Text(l10n.disconnectConfirmBody),
-        actions: [
-          AppButton(
-            label: l10n.cancel,
-            style: AppButtonStyle.text,
-            onPressed: () => Navigator.of(context).pop(false),
-          ),
-          AppButton(
-            label: l10n.disconnectButton,
-            onPressed: () => Navigator.of(context).pop(true),
-          ),
-        ],
-      ),
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: l10n.disconnectConfirmTitle,
+      body: l10n.disconnectConfirmBody,
+      confirmLabel: l10n.disconnectButton,
     );
-    if (confirmed ?? false) {
+    if (confirmed) {
       await ref.read(connectionControllerProvider.notifier).disconnect();
     }
   }

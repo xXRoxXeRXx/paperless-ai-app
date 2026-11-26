@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/router.dart';
 import '../../../core/scan/camera_permission.dart';
 import '../../../core/scan/document_scanner.dart';
-import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'scan_controller.dart';
 
@@ -57,26 +57,14 @@ Future<List<Uint8List>> captureScan(
 /// Says why the camera is needed; true when the user wants to go on.
 Future<bool> _explainCamera(BuildContext context) async {
   final l10n = AppLocalizations.of(context);
-  final go = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      icon: const Icon(Icons.photo_camera_outlined),
-      title: Text(l10n.cameraExplainTitle),
-      content: Text(l10n.cameraExplainBody),
-      actions: [
-        AppButton(
-          label: l10n.cancel,
-          style: AppButtonStyle.text,
-          onPressed: () => Navigator.of(context).pop(false),
-        ),
-        AppButton(
-          label: l10n.cameraExplainContinue,
-          onPressed: () => Navigator.of(context).pop(true),
-        ),
-      ],
-    ),
+  final go = await showAppConfirmDialog(
+    context,
+    icon: Icons.photo_camera_outlined,
+    title: l10n.cameraExplainTitle,
+    body: l10n.cameraExplainBody,
+    confirmLabel: l10n.cameraExplainContinue,
   );
-  return go ?? false;
+  return go;
 }
 
 /// Explains that the camera is off and offers the system settings.
@@ -85,24 +73,12 @@ Future<void> _cameraDenied(
   CameraPermission permission,
 ) async {
   final l10n = AppLocalizations.of(context);
-  final openSettings = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      icon: const Icon(Icons.no_photography_outlined),
-      title: Text(l10n.cameraDeniedTitle),
-      content: Text(l10n.cameraDeniedBody),
-      actions: [
-        AppButton(
-          label: l10n.cancel,
-          style: AppButtonStyle.text,
-          onPressed: () => Navigator.of(context).pop(false),
-        ),
-        AppButton(
-          label: l10n.cameraOpenSettings,
-          onPressed: () => Navigator.of(context).pop(true),
-        ),
-      ],
-    ),
+  final openSettings = await showAppConfirmDialog(
+    context,
+    icon: Icons.no_photography_outlined,
+    title: l10n.cameraDeniedTitle,
+    body: l10n.cameraDeniedBody,
+    confirmLabel: l10n.cameraOpenSettings,
   );
-  if (openSettings ?? false) await permission.openSettings();
+  if (openSettings) await permission.openSettings();
 }

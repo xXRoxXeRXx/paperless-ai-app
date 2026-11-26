@@ -7,6 +7,7 @@ import '../../../core/scan/scan_pdf.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/upload/upload_file.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_state_view.dart';
@@ -65,25 +66,13 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
 
   Future<void> _confirmDiscard() async {
     final l10n = AppLocalizations.of(context);
-    final discard = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.scanDiscardTitle),
-        content: Text(l10n.scanDiscardBody),
-        actions: [
-          AppButton(
-            label: l10n.cancel,
-            style: AppButtonStyle.text,
-            onPressed: () => Navigator.of(context).pop(false),
-          ),
-          AppButton(
-            label: l10n.scanDiscard,
-            onPressed: () => Navigator.of(context).pop(true),
-          ),
-        ],
-      ),
+    final discard = await showAppConfirmDialog(
+      context,
+      title: l10n.scanDiscardTitle,
+      body: l10n.scanDiscardBody,
+      confirmLabel: l10n.scanDiscard,
     );
-    if ((discard ?? false) && mounted) {
+    if (discard && mounted) {
       _pages.clear();
       context.pop();
     }
