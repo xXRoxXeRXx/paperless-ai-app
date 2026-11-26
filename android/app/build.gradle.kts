@@ -6,7 +6,8 @@ plugins {
 
 android {
     namespace = "io.github.xxroxxerxx.paperless_ai"
-    compileSdk = flutter.compileSdkVersion
+    // receive_sharing_intent compiles against API 37; targetSdk stays.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
