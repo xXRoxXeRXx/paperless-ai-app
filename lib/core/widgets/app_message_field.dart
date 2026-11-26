@@ -3,8 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/app_tokens.dart';
 
 /// A multi-line message box in a pill (Material 3 Expressive), with a
-/// send button inside it that turns into a stop button while [busy]. Feature code uses this wrapper, never a raw
-/// [TextField], for writing messages.
+/// send button inside it that turns into a stop button while [busy].
+/// Feature code uses this wrapper, never a raw [TextField], for writing
+/// messages.
 class AppMessageField extends StatefulWidget {
   const AppMessageField({
     super.key,
