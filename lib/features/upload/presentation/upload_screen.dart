@@ -11,6 +11,7 @@ import '../../../core/capabilities/capabilities_text.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/upload/document_picker.dart';
+import '../../../core/widgets/app_bottom_actions.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
@@ -228,7 +229,6 @@ class _UploadBodyState extends ConsumerState<_UploadBody> {
           style: AppButtonStyle.outlined,
           onPressed: _pickFiles,
         ),
-        const SizedBox(height: AppSpacingTokens.sm),
         AppButton(label: l10n.uploadDone, onPressed: _done),
       ];
     } else {
@@ -238,18 +238,7 @@ class _UploadBodyState extends ConsumerState<_UploadBody> {
       children: [
         Expanded(child: list),
         if (actions.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacingTokens.lg,
-              AppSpacingTokens.sm,
-              AppSpacingTokens.lg,
-              AppSpacingTokens.lg,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: actions,
-            ),
-          ),
+          AppBottomActions(children: actions),
       ],
     );
   }

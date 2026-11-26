@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/scan/scan_pdf.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/upload/upload_file.dart';
+import '../../../core/widgets/app_bottom_actions.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_card.dart';
@@ -114,33 +115,22 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
                         ),
                       ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacingTokens.lg,
-                  AppSpacingTokens.sm,
-                  AppSpacingTokens.lg,
-                  AppSpacingTokens.lg,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
+              AppBottomActions(
+                children: [
+                  AppButton(
+                    label: l10n.scanAddPages,
+                    icon: Icons.add_a_photo_outlined,
+                    style: AppButtonStyle.outlined,
+                    onPressed: _building ? null : _addPages,
+                  ),
+                  if (pages.isNotEmpty)
                     AppButton(
-                      label: l10n.scanAddPages,
-                      icon: Icons.add_a_photo_outlined,
-                      style: AppButtonStyle.outlined,
-                      onPressed: _building ? null : _addPages,
+                      key: const Key('scan-continue'),
+                      label: l10n.scanContinue(pages.length),
+                      icon: Icons.picture_as_pdf_outlined,
+                      onPressed: _building ? null : _continue,
                     ),
-                    if (pages.isNotEmpty) ...[
-                      const SizedBox(height: AppSpacingTokens.sm),
-                      AppButton(
-                        key: const Key('scan-continue'),
-                        label: l10n.scanContinue(pages.length),
-                        icon: Icons.picture_as_pdf_outlined,
-                        onPressed: _building ? null : _continue,
-                      ),
-                    ],
-                  ],
-                ),
+                ],
               ),
             ],
           ),
