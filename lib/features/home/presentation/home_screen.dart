@@ -12,6 +12,7 @@ import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../app_lock/presentation/app_lock_section.dart';
 import '../../connection/presentation/capabilities_state_view.dart';
 import '../../scan/presentation/scan_capture.dart';
 import '../../theme_sample/presentation/appearance_section.dart';
@@ -81,6 +82,9 @@ class HomeScreen extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacingTokens.xl),
             const AppearanceSection(),
+            // Until the Settings screen hosts it.
+            const SizedBox(height: AppSpacingTokens.xl),
+            const AppLockSection(),
           ],
         ),
       ),

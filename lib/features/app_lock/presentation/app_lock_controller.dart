@@ -81,6 +81,39 @@ class AppLockController extends AsyncNotifier<AppLockState> {
     }
   }
 
+  /// Turns the lock on once the device confirms the owner, so nobody turns
+  /// it on who could not unlock it again.
+  Future<AppLockEnableResult> enable({required String reason}) async {
+    final method = await _authenticator.available();
+    if (method == UnlockMethod.none) return AppLockEnableResult.noScreenLock;
+    if (!await _authenticate(reason)) return AppLockEnableResult.cancelled;
+    final current = await future;
+    await _save(current.settings.copyWith(enabled: true), method: method);
+    return AppLockEnableResult.enabled;
+  }
+
+  Future<void> disable() async {
+    final current = await future;
+    await _save(current.settings.copyWith(enabled: false));
+  }
+
+  /// Keeps how long the app may stay in the background before it locks.
+  Future<void> selectTimeout(Duration timeout) async {
+    final current = await future;
+    await _save(current.settings.copyWith(timeout: timeout));
+  }
+
+  Future<void> _save(AppLockSettings settings, {UnlockMethod? method}) async {
+    await ref.read(appLockSettingsStoreProvider).write(settings);
+    state = AsyncData(
+      state.requireValue.copyWith(
+        settings: settings,
+        locked: false,
+        method: method,
+      ),
+    );
+  }
+
   /// The user left the app. A system prompt of the lock itself does not
   /// count.
   void movedToBackground() {

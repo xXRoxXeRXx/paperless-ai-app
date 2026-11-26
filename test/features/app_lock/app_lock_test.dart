@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/lock/app_lock_settings.dart';
+import 'package:paperless_ai/core/lock/device_authenticator.dart';
+import 'package:paperless_ai/features/home/presentation/home_screen.dart';
 
 import '../../support/fake_app_lock.dart';
 import '../../support/fake_credential_store.dart';
@@ -55,6 +57,38 @@ Future<void> _returnToApp(WidgetTester tester) async {
   ]) {
     tester.binding.handleAppLifecycleStateChanged(state);
   }
+  await tester.pumpAndSettle();
+}
+
+final _lockSwitch = find.text('Lock the app');
+
+/// Ends the running app and starts it again on the same device.
+Future<void> _restart(
+  WidgetTester tester, {
+  required FakeDeviceAuthenticator authenticator,
+  required FakeAppLockSettingsStore lockSettings,
+}) async {
+  await tester.pumpWidget(const SizedBox());
+  await _start(
+    tester,
+    authenticator: authenticator,
+    lockSettings: lockSettings,
+  );
+}
+
+/// Scrolls the settings on home to the app lock and taps [finder].
+Future<void> _tapInLockSection(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(
+    finder.hitTestable(),
+    200,
+    scrollable: find
+        .descendant(
+          of: find.byType(HomeScreen),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  await tester.tap(finder);
   await tester.pumpAndSettle();
 }
 
@@ -146,6 +180,126 @@ void main() {
     );
     await _returnToApp(tester);
 
+    expect(_home, findsOneWidget);
+    expect(authenticator.prompts, 1);
+  });
+
+  testWidgets('turning the lock on asks the device first and keeps it for '
+      'the next start', (tester) async {
+    final authenticator = FakeDeviceAuthenticator();
+    final lockSettings = FakeAppLockSettingsStore();
+    await _start(
+      tester,
+      authenticator: authenticator,
+      lockSettings: lockSettings,
+    );
+
+    await _tapInLockSection(tester, _lockSwitch);
+
+    expect(authenticator.prompts, 1);
+    expect(lockSettings.settings.enabled, isTrue);
+    expect(_lockScreen, findsNothing);
+
+    authenticator.succeeds = false;
+    await _restart(
+      tester,
+      authenticator: authenticator,
+      lockSettings: lockSettings,
+    );
+    expect(authenticator.prompts, 2);
+    expect(_lockScreen, findsOneWidget);
+  });
+
+  testWidgets('a cancelled prompt leaves the lock off', (tester) async {
+    final lockSettings = FakeAppLockSettingsStore();
+    await _start(
+      tester,
+      authenticator: FakeDeviceAuthenticator(succeeds: false),
+      lockSettings: lockSettings,
+    );
+
+    await _tapInLockSection(tester, _lockSwitch);
+
+    expect(lockSettings.settings.enabled, isFalse);
+  });
+
+  testWidgets('without biometrics the lock falls back to the device PIN', (
+    tester,
+  ) async {
+    final authenticator = FakeDeviceAuthenticator(
+      method: UnlockMethod.deviceCredential,
+    );
+    final lockSettings = FakeAppLockSettingsStore();
+    await _start(
+      tester,
+      authenticator: authenticator,
+      lockSettings: lockSettings,
+    );
+
+    await _tapInLockSection(tester, _lockSwitch);
+    expect(lockSettings.settings.enabled, isTrue);
+
+    authenticator.succeeds = false;
+    await _restart(
+      tester,
+      authenticator: authenticator,
+      lockSettings: lockSettings,
+    );
+    expect(find.text('Unlock with your device PIN.'), findsOneWidget);
+  });
+
+  testWidgets('a device without a screen lock cannot turn the lock on', (
+    tester,
+  ) async {
+    final authenticator = FakeDeviceAuthenticator(method: UnlockMethod.none);
+    final lockSettings = FakeAppLockSettingsStore();
+    await _start(
+      tester,
+      authenticator: authenticator,
+      lockSettings: lockSettings,
+    );
+
+    await _tapInLockSection(tester, _lockSwitch);
+
+    expect(lockSettings.settings.enabled, isFalse);
+    expect(authenticator.prompts, 0);
+    expect(
+      find.text('Set up a screen lock on this device first.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the background time is chosen in settings and kept', (
+    tester,
+  ) async {
+    final lockSettings = FakeAppLockSettingsStore(_locked);
+    await _start(tester, lockSettings: lockSettings);
+
+    await _tapInLockSection(tester, find.text('15 min'));
+
+    expect(lockSettings.settings.timeout, const Duration(minutes: 15));
+    expect(lockSettings.settings.enabled, isTrue);
+  });
+
+  testWidgets('turning the lock off keeps it off on the next start', (
+    tester,
+  ) async {
+    final authenticator = FakeDeviceAuthenticator();
+    final lockSettings = FakeAppLockSettingsStore(_locked);
+    await _start(
+      tester,
+      authenticator: authenticator,
+      lockSettings: lockSettings,
+    );
+
+    await _tapInLockSection(tester, _lockSwitch);
+    expect(lockSettings.settings.enabled, isFalse);
+
+    await _restart(
+      tester,
+      authenticator: authenticator,
+      lockSettings: lockSettings,
+    );
     expect(_home, findsOneWidget);
     expect(authenticator.prompts, 1);
   });
