@@ -1,12 +1,29 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:paperless_ai/core/widgets/app_brand.dart';
+
 import '../../support/test_app.dart';
 
 Future<void> pumpApp(WidgetTester tester, {Locale? locale}) =>
     pumpTestApp(tester, locale: locale);
 
 void main() {
+  testWidgets('start screen shows the Paperless-AI brand, highlights and the '
+      'way to connect, with no settings block', (tester) async {
+    await pumpApp(tester, locale: const Locale('en'));
+
+    expect(find.byType(AppBrandMark), findsWidgets);
+    expect(find.text('Paperless-AI'), findsWidgets);
+    expect(find.text('Unofficial community client'), findsOneWidget);
+    expect(find.text('Semantic search'), findsOneWidget);
+    expect(find.text('Archive Chat'), findsOneWidget);
+    expect(find.text('Your own Instance'), findsOneWidget);
+    expect(find.text('Connect to an Instance'), findsOneWidget);
+    expect(find.text('Accent colour'), findsNothing);
+    expect(find.text('Light'), findsNothing);
+  });
+
   testWidgets('start screen greets the user in English', (tester) async {
     await pumpApp(tester, locale: const Locale('en'));
 
