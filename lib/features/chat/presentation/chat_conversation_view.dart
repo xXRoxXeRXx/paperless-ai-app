@@ -176,7 +176,6 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
                           children: [
                             for (final prompt in widget.starterPrompts)
                               AppSuggestionChip(
-                                icon: Icons.auto_awesome_outlined,
                                 label: prompt,
                                 onPressed: () => controller.ask(prompt),
                               ),
@@ -388,7 +387,7 @@ class _PulsingDotsState extends State<_PulsingDots>
 
   late final _pulse = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1400),
+    duration: AppMotionTokens.pulse,
   );
 
   @override
