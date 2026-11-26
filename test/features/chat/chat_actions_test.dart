@@ -139,6 +139,26 @@ void main() {
     expect(share.sharedTexts, ['Once upon']);
   });
 
+  testWidgets('an answer stopped before any text offers neither copy nor '
+      'share, only regenerate', (tester) async {
+    final stream = StreamController<String>();
+    final instance = FakeInstance()..chatStream = stream;
+    await _openChat(tester, instance);
+    await tester.enterText(find.byType(TextField), 'Tell me everything');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+
+    await tester.tap(find.byTooltip('Stop answer'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Stopped'), findsOneWidget);
+    expect(find.byTooltip('Copy answer'), findsNothing);
+    expect(find.byTooltip('Share answer'), findsNothing);
+    expect(find.byTooltip('Regenerate answer'), findsOneWidget);
+  });
+
   testWidgets('regenerating the latest answer asks again with the earlier '
       'turns and replaces it, also in the history on the device', (
     tester,

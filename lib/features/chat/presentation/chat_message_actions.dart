@@ -7,8 +7,8 @@ import '../../../core/share/share_service.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
-/// The subtle row of actions under an ended answer: copy it, share it
-/// and, on the latest answer, ask for it again.
+/// The subtle row of actions under an ended answer: copy it and share it
+/// when it has text and, on the latest answer, ask for it again.
 class ChatAnswerActions extends ConsumerWidget {
   const ChatAnswerActions({
     super.key,
@@ -29,17 +29,19 @@ class ChatAnswerActions extends ConsumerWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        AppIconButton.compact(
-          icon: Icons.copy_outlined,
-          tooltip: l10n.chatCopyAnswer,
-          onPressed: () =>
-              copyChatText(ref, text, (l10n) => l10n.chatAnswerCopied),
-        ),
-        AppIconButton.compact(
-          icon: Icons.share_outlined,
-          tooltip: l10n.chatShareAnswer,
-          onPressed: () => ref.read(shareServiceProvider).shareText(text),
-        ),
+        if (text.isNotEmpty) ...[
+          AppIconButton.compact(
+            icon: Icons.copy_outlined,
+            tooltip: l10n.chatCopyAnswer,
+            onPressed: () =>
+                copyChatText(ref, text, (l10n) => l10n.chatAnswerCopied),
+          ),
+          AppIconButton.compact(
+            icon: Icons.share_outlined,
+            tooltip: l10n.chatShareAnswer,
+            onPressed: () => ref.read(shareServiceProvider).shareText(text),
+          ),
+        ],
         if (onRegenerate != null)
           AppIconButton.compact(
             icon: Icons.refresh,
