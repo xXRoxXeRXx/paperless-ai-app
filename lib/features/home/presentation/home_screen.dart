@@ -7,8 +7,6 @@ import '../../../core/capabilities/capabilities.dart';
 import '../../../core/capabilities/capabilities_text.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../core/widgets/app_button.dart';
-import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -22,19 +20,6 @@ import '../../upload/presentation/upload_entry.dart';
 /// allow; some of the features behind them arrive in later phases.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
-
-  Future<void> _confirmDisconnect(BuildContext context, WidgetRef ref) async {
-    final l10n = AppLocalizations.of(context);
-    final confirmed = await showAppConfirmDialog(
-      context,
-      title: l10n.disconnectConfirmTitle,
-      body: l10n.disconnectConfirmBody,
-      confirmLabel: l10n.disconnectButton,
-    );
-    if (confirmed) {
-      await ref.read(connectionControllerProvider.notifier).disconnect();
-    }
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -74,13 +59,6 @@ class HomeScreen extends ConsumerWidget {
                 trailingIcon: Icons.chevron_right,
                 onTap: () => context.push(AppRoutes.connection),
               ),
-            ),
-            const SizedBox(height: AppSpacingTokens.lg),
-            AppButton(
-              label: l10n.disconnectButton,
-              icon: Icons.link_off,
-              style: AppButtonStyle.outlined,
-              onPressed: () => _confirmDisconnect(context, ref),
             ),
           ],
         ),

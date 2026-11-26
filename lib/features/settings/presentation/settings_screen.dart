@@ -4,6 +4,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'sections/appearance_settings.dart';
 import 'sections/cache_settings.dart';
+import 'sections/connection_settings.dart';
 import 'sections/language_settings.dart';
 
 /// Settings: the user's choices for the app and its connection, one
@@ -18,6 +19,7 @@ class SettingsScreen extends StatelessWidget {
     LanguageSettings(),
     AppearanceSettings(),
     CacheSettings(),
+    ConnectionSettings(),
   ];
 
   @override

@@ -1,9 +1,12 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_test/flutter_test.dart';
-
 import 'dart:typed_data';
 
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:paperless_ai/core/credentials/credentials.dart';
+import 'package:paperless_ai/core/instance/instance_url.dart';
+
 import '../../support/fake_credential_store.dart';
+import '../../support/fake_instance.dart';
 import '../../support/fake_preference_store.dart';
 import '../../support/test_app.dart';
 
@@ -160,6 +163,96 @@ void main() {
 
       await scrollTo(tester, find.text('1,5 MB'));
       expect(find.text('1,5 MB'), findsOneWidget);
+    });
+  });
+
+  group('connection', () {
+    final credentials = Credentials(
+      url: InstanceUrl.parse(FakeInstance.baseUrl),
+      apiKey: FakeInstance.validKey,
+    );
+
+    Future<void> startConnected(
+      WidgetTester tester, {
+      FakeInstance? instance,
+      FakeCredentialStore? store,
+      FakeAppCache? cache,
+    }) => pumpTestApp(
+      tester,
+      locale: const Locale('en'),
+      instance: instance,
+      store: store ?? FakeCredentialStore(credentials),
+      cache: cache,
+    );
+
+    testWidgets('shows the Instance, its archive mode and what the key may '
+        'do', (tester) async {
+      await startConnected(tester);
+      await openSettings(tester);
+
+      await scrollTo(tester, find.text('Key permissions'));
+      expect(find.text(FakeInstance.baseUrl), findsOneWidget);
+      expect(find.text('Built-in Archive'), findsOneWidget);
+      expect(find.text('Read, Chat, Upload'), findsOneWidget);
+    });
+
+    testWidgets('a read-only key in Companion Mode', (tester) async {
+      final instance = FakeInstance(
+        archiveMode: FakeArchiveMode.paperless,
+        keys: {
+          FakeInstance.validKey: const FakeApiKey(scopes: {'read'}),
+        },
+      );
+      await startConnected(tester, instance: instance);
+      await openSettings(tester);
+
+      await scrollTo(tester, find.text('Key permissions'));
+      expect(find.text('Companion Mode'), findsOneWidget);
+      expect(find.text('Read'), findsOneWidget);
+    });
+
+    testWidgets('is hidden while disconnected', (tester) async {
+      await pumpTestApp(tester, locale: const Locale('en'));
+      await openSettings(tester);
+
+      await scrollTo(tester, find.text('Clear cache'));
+      expect(find.text('Key permissions'), findsNothing);
+      expect(find.text('Disconnect'), findsNothing);
+    });
+
+    testWidgets('disconnect wipes credentials and cache and returns to '
+        'start', (tester) async {
+      final store = FakeCredentialStore(credentials);
+      final cache = FakeAppCache();
+      await startConnected(tester, store: store, cache: cache);
+      await openSettings(tester);
+
+      await scrollTo(tester, find.text('Disconnect'));
+      await tester.tap(find.text('Disconnect'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Disconnect'));
+      await tester.pumpAndSettle();
+
+      expect(store.stored, isNull);
+      expect(cache.clears, 1);
+      expect(find.text('Connect to an Instance'), findsOneWidget);
+    });
+
+    testWidgets('cancelling the disconnect keeps the connection', (
+      tester,
+    ) async {
+      final store = FakeCredentialStore(credentials);
+      await startConnected(tester, store: store);
+      await openSettings(tester);
+
+      await scrollTo(tester, find.text('Disconnect'));
+      await tester.tap(find.text('Disconnect'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(store.stored, isNotNull);
+      expect(find.text('Disconnect'), findsOneWidget);
     });
   });
 }

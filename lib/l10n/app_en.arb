@@ -44,6 +44,22 @@
   "@cacheClear": {
     "description": "Button that deletes all cached thumbnails and Document files now."
   },
+  "settingsKeyPermissions": "Key permissions",
+  "@settingsKeyPermissions": {
+    "description": "Settings row listing what the API Key may do."
+  },
+  "keyPermissionRead": "Read",
+  "@keyPermissionRead": {
+    "description": "API Key permission to read Documents, in a comma-separated list."
+  },
+  "keyPermissionChat": "Chat",
+  "@keyPermissionChat": {
+    "description": "API Key permission to use the chats, in a comma-separated list."
+  },
+  "keyPermissionUpload": "Upload",
+  "@keyPermissionUpload": {
+    "description": "API Key permission to add Documents, in a comma-separated list."
+  },
   "themeSectionTitle": "Appearance",
   "@themeSectionTitle": {
     "description": "Heading above the theme mode choice."
