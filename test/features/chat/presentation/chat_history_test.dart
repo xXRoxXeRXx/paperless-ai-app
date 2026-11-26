@@ -170,6 +170,53 @@ void main() {
     expect(chats.single.isDocumentChat, isTrue);
   });
 
+  test('retrying while a past chat is being opened acts on the opened '
+      'chat', () async {
+    final container = await start();
+    final chat = container.read(archiveChatProvider.notifier);
+    answerWith('40 EUR.');
+    await chat.ask('Water costs?');
+    final id = (await pastChats(container)).single.id;
+    await chat.startNew();
+    instance.serverErrorStatus = 500;
+    await chat.ask('When does the lease end?');
+    instance.serverErrorStatus = null;
+    final sent = chatRequests().length;
+
+    final opening = chat.open(id);
+    await chat.retry();
+    await opening;
+
+    expect(chatRequests(), hasLength(sent));
+    expect(texts(container.read(archiveChatProvider)), [
+      'Water costs?',
+      '40 EUR.',
+    ]);
+  });
+
+  test('chats that end at the same time are all kept', () async {
+    final container = await start();
+    final history = container.read(chatHistoryProvider.notifier);
+    SavedChat chat(String id, String question) => SavedChat(
+      id: id,
+      updatedAt: DateTime(2026, 11, 26),
+      messages: [
+        ChatMessage.question(question),
+        const ChatMessage.answer(text: 'Yes.', state: AnswerState.complete),
+      ],
+    );
+
+    await Future.wait([
+      history.save(chat('archive-1', 'Water costs?')),
+      history.save(chat('archive-2', 'Until when?')),
+    ]);
+
+    expect(
+      (await pastChats(container)).map((c) => c.title),
+      unorderedEquals(['Water costs?', 'Until when?']),
+    );
+  });
+
   test('a failed answer and its question are not kept', () async {
     instance.serverErrorStatus = 500;
     final container = await start();

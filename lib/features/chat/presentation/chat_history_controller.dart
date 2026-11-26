@@ -112,24 +112,35 @@ class ChatHistoryController extends AsyncNotifier<List<SavedChat>> {
   }
 
   /// Keeps [chat], replacing the earlier state of the same conversation.
-  Future<void> save(SavedChat chat) async {
+  Future<void> save(SavedChat chat) => _serially(() async {
     final chats = await future;
     await _store.write(chat.id, chat._encode());
     state = AsyncData(_sorted([chat, ...chats.where((c) => c.id != chat.id)]));
-  }
+  });
 
   /// Deletes the conversation with [id] from the device.
-  Future<void> delete(String id) async {
+  Future<void> delete(String id) => _serially(() async {
     final chats = await future;
     await _store.delete(id);
     state = AsyncData([...chats.where((c) => c.id != id)]);
-  }
+  });
 
   /// Deletes every conversation from the device.
-  Future<void> deleteAll() async {
+  Future<void> deleteAll() => _serially(() async {
     await future;
     await _store.clear();
     state = const AsyncData([]);
+  });
+
+  /// The last change, which the next one waits for.
+  Future<void> _changes = Future.value();
+
+  /// Runs [change] after the earlier ones, so each one reads the list the
+  /// one before left and none is lost.
+  Future<void> _serially(Future<void> Function() change) {
+    final next = _changes.then((_) => change());
+    _changes = next.then<void>((_) {}, onError: (_) {});
+    return next;
   }
 
   static List<SavedChat> _sorted(List<SavedChat> chats) =>
