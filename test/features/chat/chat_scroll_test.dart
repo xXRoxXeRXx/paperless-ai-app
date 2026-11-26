@@ -66,10 +66,8 @@ bool _inView(WidgetTester tester, Finder finder) {
   return bottom > kToolbarHeight && bottom <= _conversationBottom(tester);
 }
 
-double _scrollOffset(WidgetTester tester) => tester
-    .state<ScrollableState>(find.byType(Scrollable).first)
-    .position
-    .pixels;
+double _scrollOffset(WidgetTester tester) =>
+    tester.state<ScrollableState>(find.byType(Scrollable).first).position.pixels;
 
 void main() {
   testWidgets('a short conversation starts at the top, not at the bottom', (
@@ -83,7 +81,9 @@ void main() {
 
     final question = tester.getTopLeft(find.text('Where is my lease?')).dy;
     final answer = tester
-        .getTopLeft(find.text('No Document mentions that.', findRichText: true))
+        .getTopLeft(
+          find.text('No Document mentions that.', findRichText: true),
+        )
         .dy;
     expect(question, lessThan(answer));
     // Right under the app bar, far from the message field.

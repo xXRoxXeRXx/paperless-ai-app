@@ -107,33 +107,35 @@ void main() {
     expect(find.textContaining('Water 40 EUR', findRichText: true), findsOne);
   });
 
-  testWidgets(
-    'a marker cut in half while streaming becomes a badge once whole',
-    (tester) async {
-      final stream = StreamController<String>();
-      final instance = FakeInstance()..chatStream = stream;
-      await _openChat(tester, instance);
-      await _ask(tester, 'What did I pay?');
+  testWidgets('a marker cut in half while streaming becomes a badge once whole', (
+    tester,
+  ) async {
+    final stream = StreamController<String>();
+    final instance = FakeInstance()..chatStream = stream;
+    await _openChat(tester, instance);
+    await _ask(tester, 'What did I pay?');
 
-      stream
-        ..add(FakeSse.sources(const [_waterBill]))
-        ..add(FakeSse.delta('- You paid 40 EUR [1'));
-      await _arrive(tester);
-      expect(find.byTooltip('Source 1: Water bill'), findsNothing);
-      expect(_rich('You paid 40 EUR [1'), findsOneWidget);
+    stream
+      ..add(FakeSse.sources(const [_waterBill]))
+      ..add(FakeSse.delta('- You paid 40 EUR [1'));
+    await _arrive(tester);
+    expect(find.byTooltip('Source 1: Water bill'), findsNothing);
+    expect(_rich('You paid 40 EUR [1'), findsOneWidget);
 
-      stream.add(FakeSse.delta('].'));
-      await _arrive(tester);
-      expect(find.byTooltip('Source 1: Water bill'), findsOneWidget);
-      expect(find.textContaining('[1', findRichText: true), findsNothing);
-    },
-  );
+    stream.add(FakeSse.delta('].'));
+    await _arrive(tester);
+    expect(find.byTooltip('Source 1: Water bill'), findsOneWidget);
+    expect(find.textContaining('[1', findRichText: true), findsNothing);
+  });
 
   testWidgets('raw HTML in an answer is shown as text, not rendered', (
     tester,
   ) async {
     final instance = FakeInstance()
-      ..chatChunks = [FakeSse.delta('Paid <b>40 EUR</b>.'), FakeSse.done()];
+      ..chatChunks = [
+        FakeSse.delta('Paid <b>40 EUR</b>.'),
+        FakeSse.done(),
+      ];
     await _openChat(tester, instance);
     await _ask(tester, 'What did I pay?');
     await tester.pumpAndSettle();
