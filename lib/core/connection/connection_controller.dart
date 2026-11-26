@@ -41,8 +41,8 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   }
 
   /// On the first launch after an install, deletes credentials, cache and
-  /// chat history that an earlier install left behind (the iOS Keychain survives an
-  /// uninstall), so a reinstall never reconnects silently.
+  /// chat history that an earlier install left behind (the iOS Keychain
+  /// survives an uninstall), so a reinstall never reconnects silently.
   Future<void> _wipeLeftoversFromEarlierInstall() async {
     final marker = ref.read(installMarkerProvider);
     if (await marker.hasLaunched()) return;

@@ -940,7 +940,7 @@
   },
   "chatSourceMarker": "Source {number}: {title}",
   "@chatSourceMarker": {
-    "description": "Chat: tooltip of a citation marker in an answer, naming the Source it cites.",
+    "description": "Chat: tooltip of a Source marker in an answer, naming the Source it points to.",
     "placeholders": {
       "number": {
         "type": "int"

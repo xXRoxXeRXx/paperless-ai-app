@@ -106,10 +106,10 @@ class SourceNumberBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 2),
+      margin: const EdgeInsets.symmetric(horizontal: AppSpacingTokens.xxs),
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacingTokens.xs + 2,
-        vertical: 1,
+        horizontal: AppSpacingTokens.sm,
+        vertical: AppSpacingTokens.xxs,
       ),
       decoration: BoxDecoration(
         color: colors.secondaryContainer,

@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
-
 import '../../../core/instance/instance_error.dart';
 import '../../../core/share/share_service.dart';
 import '../../../core/theme/app_tokens.dart';

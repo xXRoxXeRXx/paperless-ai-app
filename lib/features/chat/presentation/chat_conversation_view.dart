@@ -116,7 +116,7 @@ class _Question extends StatelessWidget {
         margin: const EdgeInsets.symmetric(vertical: AppSpacingTokens.sm),
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacingTokens.md,
-          vertical: AppSpacingTokens.sm + 2,
+          vertical: AppSpacingTokens.sm,
         ),
         decoration: BoxDecoration(
           color: colors.primaryContainer,
