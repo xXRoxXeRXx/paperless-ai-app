@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_button.dart';
@@ -83,52 +84,74 @@ class _SourceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final ink = context.ink;
     final line = _sourceLine(context, source);
     return SizedBox(
       width: AppSizeTokens.stripCardWidth,
-      child: AppCard(
-        padded: false,
-        onTap: () => openSource(context, source),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacingTokens.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  SourceNumberBadge(source.number),
-                  const SizedBox(width: AppSpacingTokens.xs),
-                  Expanded(
-                    child: Text(
-                      source.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall,
-                    ),
-                  ),
-                ],
-              ),
-              if (line != null) ...[
-                const SizedBox(height: AppSpacingTokens.xs),
-                Text(
-                  line,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-              if (source.snippet.isNotEmpty) ...[
-                const SizedBox(height: AppSpacingTokens.xs),
-                SnippetText(source.snippet, maxLines: 2),
-              ],
-            ],
-          ),
+      // One button for screen readers, saying what a tap does.
+      child: MergeSemantics(
+        child: Semantics(
+          button: true,
+          onTapHint: AppLocalizations.of(context).chatSourceOpenDocument,
+          child: _card(context, theme, ink, line),
         ),
       ),
     );
   }
+
+  Widget _card(
+    BuildContext context,
+    ThemeData theme,
+    AppInk ink,
+    String? line,
+  ) => AppCard(
+    padded: false,
+    onTap: () => openSource(context, source),
+    child: Padding(
+      padding: const EdgeInsets.all(AppSpacingTokens.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              SourceNumberBadge(source.number),
+              const SizedBox(width: AppSpacingTokens.xs),
+              Expanded(
+                child: Text(
+                  source.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall,
+                ),
+              ),
+              const SizedBox(width: AppSpacingTokens.xs),
+              // Shows at a glance that the card opens the Document.
+              Icon(
+                Icons.arrow_outward,
+                size: AppSizeTokens.iconSmall,
+                color: ink.accentText,
+              ),
+            ],
+          ),
+          if (line != null) ...[
+            const SizedBox(height: AppSpacingTokens.xs),
+            Text(
+              line,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+          if (source.snippet.isNotEmpty) ...[
+            const SizedBox(height: AppSpacingTokens.xs),
+            SnippetText(source.snippet, maxLines: 2),
+          ],
+        ],
+      ),
+    ),
+  );
 }
 
 /// The content of the Source preview sheet.

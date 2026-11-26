@@ -112,4 +112,35 @@ void main() {
       semantics.dispose();
     });
   });
+
+  testWidgets('a cited Source is a framed card that says it opens its '
+      'Document', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final instance = FakeInstance()
+      ..chatChunks = [
+        FakeSse.sources(const [
+          FakeSemanticSource(8, title: 'Water bill', score: 0.81),
+        ]),
+        FakeSse.delta('You paid 40 EUR [1].'),
+        FakeSse.done(),
+      ];
+    await openArchiveChat(tester, instance);
+    await sendChatQuestion(tester, 'What did I pay?');
+    await tester.pumpAndSettle();
+
+    final card = find.ancestor(
+      of: find.text('Water bill'),
+      matching: find.byType(Card),
+    );
+    expect(card, findsOneWidget);
+    expect(
+      tester.getSemantics(find.text('Water bill')),
+      isSemantics(
+        isButton: true,
+        hasTapAction: true,
+        onTapHint: 'Open document',
+      ),
+    );
+    semantics.dispose();
+  });
 }
