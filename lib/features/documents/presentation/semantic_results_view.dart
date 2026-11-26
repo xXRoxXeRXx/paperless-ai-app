@@ -30,7 +30,7 @@ class SemanticResultsView extends ConsumerWidget {
       return AppStateView.error(
         title: l10n.semanticFailed,
         message: _errorText(l10n, state.error),
-        actionLabel: l10n.documentsTryAgain,
+        actionLabel: l10n.tryAgain,
         onAction: () => ref.invalidate(semanticResultsProvider),
       );
     }

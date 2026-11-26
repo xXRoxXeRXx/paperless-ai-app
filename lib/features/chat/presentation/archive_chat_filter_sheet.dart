@@ -108,7 +108,7 @@ class ArchiveChatFilterSheet extends ConsumerWidget {
                   AppStateView.error(
                     title: l10n.chatFilterOptionsFailed,
                     message: errorText(l10n, error),
-                    actionLabel: l10n.documentsTryAgain,
+                    actionLabel: l10n.tryAgain,
                     onAction: () =>
                         ref.invalidate(archiveChatFilterOptionsProvider),
                   ),

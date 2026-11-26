@@ -211,7 +211,7 @@ class _Failure extends StatelessWidget {
           if (onRetry != null) ...[
             const SizedBox(height: AppSpacingTokens.sm),
             AppButton(
-              label: l10n.documentsTryAgain,
+              label: l10n.tryAgain,
               icon: Icons.refresh,
               style: AppButtonStyle.tonal,
               onPressed: onRetry,

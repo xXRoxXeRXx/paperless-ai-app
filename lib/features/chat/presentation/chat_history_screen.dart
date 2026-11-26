@@ -94,7 +94,7 @@ class ChatHistoryScreen extends ConsumerWidget {
         AsyncValue(:final error?) => AppStateView.error(
           title: l10n.chatHistoryTitle,
           message: errorText(l10n, error),
-          actionLabel: l10n.documentsTryAgain,
+          actionLabel: l10n.tryAgain,
           onAction: () => ref.invalidate(chatHistoryProvider),
         ),
         _ => const AppStateView.loading(),

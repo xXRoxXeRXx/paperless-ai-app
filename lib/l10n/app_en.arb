@@ -511,9 +511,9 @@
       }
     }
   },
-  "documentsTryAgain": "Try again",
-  "@documentsTryAgain": {
-    "description": "Document list: retry button."
+  "tryAgain": "Try again",
+  "@tryAgain": {
+    "description": "Retry button after something failed, anywhere in the app."
   },
   "detailFallbackFileName": "Document-{id}",
   "@detailFallbackFileName": {
