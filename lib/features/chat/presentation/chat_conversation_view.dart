@@ -12,6 +12,7 @@ import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_message_field.dart';
 import '../../../core/widgets/app_state_view.dart';
+import '../../../core/widgets/app_suggestion_chip.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../documents/presentation/document_row.dart';
 import '../../documents/presentation/snippet_text.dart';
@@ -32,6 +33,7 @@ class ChatConversationView extends ConsumerStatefulWidget {
     required this.chat,
     required this.emptyTitle,
     required this.emptyMessage,
+    this.starterPrompts = const [],
   });
 
   /// The conversation to show and drive.
@@ -40,6 +42,9 @@ class ChatConversationView extends ConsumerStatefulWidget {
   /// Shown before the first question.
   final String emptyTitle;
   final String emptyMessage;
+
+  /// Questions offered before the first one; tapping one asks it.
+  final List<String> starterPrompts;
 
   @override
   ConsumerState<ChatConversationView> createState() =>
@@ -151,6 +156,21 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
                   icon: Icons.forum_outlined,
                   title: widget.emptyTitle,
                   message: widget.emptyMessage,
+                  footer: widget.starterPrompts.isEmpty
+                      ? null
+                      : Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: AppSpacingTokens.sm,
+                          runSpacing: AppSpacingTokens.sm,
+                          children: [
+                            for (final prompt in widget.starterPrompts)
+                              AppSuggestionChip(
+                                icon: Icons.auto_awesome_outlined,
+                                label: prompt,
+                                onPressed: () => controller.ask(prompt),
+                              ),
+                          ],
+                        ),
                 )
               : Stack(
                   children: [
