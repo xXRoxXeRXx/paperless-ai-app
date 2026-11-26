@@ -40,3 +40,32 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   generate: true
+
+  # Bundled so the app needs no network for its look. Licences ship next to
+  # them and are listed in the app (lib/app/bundled_licences.dart).
+  assets:
+    - assets/brand/
+    - assets/fonts/OFL.txt
+
+  fonts:
+    # Geist and Geist Mono (vercel/geist-font, SIL OFL 1.1).
+    - family: Geist
+      fonts:
+        - asset: assets/fonts/Geist-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Geist-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Geist-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Geist-Bold.ttf
+          weight: 700
+    - family: Geist Mono
+      fonts:
+        - asset: assets/fonts/GeistMono-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/GeistMono-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/GeistMono-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/GeistMono-Bold.ttf
+          weight: 700
