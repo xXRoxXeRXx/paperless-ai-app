@@ -1,5 +1,13 @@
 import 'package:flutter/foundation.dart';
 
+/// [ids] with [id] added (when [picked]) or removed; the others keep their
+/// order.
+List<int> toggleId(List<int> ids, int id, {required bool picked}) => [
+  for (final other in ids)
+    if (other != id) other,
+  if (picked) id,
+];
+
 /// What the Document list can be sorted by.
 enum DocumentSortField {
   created('created'),
@@ -72,11 +80,7 @@ class TagFilter {
 
   /// The filter with tag [id] picked or not; [empty] once no tag is left.
   TagFilter toggled(int id, {required bool picked}) {
-    final rest = [
-      for (final other in ids)
-        if (other != id) other,
-      if (picked) id,
-    ];
+    final rest = toggleId(ids, id, picked: picked);
     return rest.isEmpty ? empty : TagFilter(rest, match: match);
   }
 

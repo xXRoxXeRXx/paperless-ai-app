@@ -10,7 +10,6 @@ import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_section_heading.dart';
 import '../../../core/widgets/app_segmented_choice.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../data/document_metadata.dart';
 import '../data/document_query.dart';
 import 'document_filters.dart';
 import 'document_list_controller.dart';
@@ -62,34 +61,36 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
   String _rangeText(AppLocalizations l10n, DayRange range) =>
       range.isAny ? l10n.filterAnyTime : formatDayRange(context, range);
 
-  /// [ids] with [id] added or removed.
-  static List<int> _toggle(List<int> ids, int id, bool add) => [
-    for (final other in ids)
-      if (other != id) other,
-    if (add) id,
+  /// One checkable row per option: its name, its Library when several are
+  /// shown, and its count from [facetCount].
+  List<Widget> _optionItems(
+    FilterOptions options, {
+    required List<int> picked,
+    required int? Function(int id)? facetCount,
+    required DocumentQuery Function(DocumentQuery q, int id, bool checked)
+    toggle,
+  }) => [
+    for (final item in options.items)
+      AppCheckListItem(
+        title: item.name,
+        subtitle: options.libraryOf(item),
+        trailingText: options
+            .countFor(item, facetCount?.call(item.id))
+            ?.toString(),
+        checked: picked.contains(item.id),
+        onChanged: (checked) => _update((q) => toggle(q, item.id, checked)),
+      ),
   ];
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final query = ref.watch(documentQueryProvider);
-    final metadata =
-        (ref.watch(documentMetadataProvider).value ?? DocumentMetadata.empty)
-            .inLibrary(query.libraryId);
-    final libraryNames = ref.watch(libraryNamesProvider);
-    final tags = FilterOptions(metadata.tags, libraryNames: libraryNames);
-    final correspondents = FilterOptions(
-      metadata.correspondents,
-      libraryNames: libraryNames,
-    );
-    final documentTypes = FilterOptions(
-      metadata.documentTypes,
-      libraryNames: libraryNames,
+    final (:tags, :correspondents, :documentTypes) = ref.watch(
+      documentFilterOptionsProvider,
     );
     final facets = ref.watch(documentFacetsProvider).value;
     final tagMatch = query.tags.isEmpty ? _tagMatch : query.tags.match;
-
-    String? count(int? value) => value?.toString();
 
     return Column(
       children: [
@@ -127,66 +128,40 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
                 },
               ),
               const SizedBox(height: AppSpacingTokens.sm),
-              for (final tag in tags.items)
-                AppCheckListItem(
-                  title: tag.name,
-                  subtitle: tags.libraryOf(tag),
-                  trailingText: count(
-                    tags.countFor(tag, facets?.tagCount(tag.id)),
-                  ),
-                  checked: query.tags.ids.contains(tag.id),
-                  onChanged: (checked) => _update(
-                    (q) => q.copyWith(
-                      tags: q.tags
-                          .matching(tagMatch)
-                          .toggled(tag.id, picked: checked),
-                    ),
-                  ),
+              ..._optionItems(
+                tags,
+                picked: query.tags.ids,
+                facetCount: facets?.tagCount,
+                toggle: (q, id, checked) => q.copyWith(
+                  tags: q.tags.matching(tagMatch).toggled(id, picked: checked),
                 ),
+              ),
               AppSectionHeading(l10n.filterCorrespondent),
-              for (final item in correspondents.items)
-                AppCheckListItem(
-                  title: item.name,
-                  subtitle: correspondents.libraryOf(item),
-                  trailingText: count(
-                    correspondents.countFor(
-                      item,
-                      facets?.correspondentCount(item.id),
-                    ),
-                  ),
-                  checked: query.correspondentIds.contains(item.id),
-                  onChanged: (checked) => _update(
-                    (q) => q.copyWith(
-                      correspondentIds: _toggle(
-                        q.correspondentIds,
-                        item.id,
-                        checked,
-                      ),
-                    ),
+              ..._optionItems(
+                correspondents,
+                picked: query.correspondentIds,
+                facetCount: facets?.correspondentCount,
+                toggle: (q, id, checked) => q.copyWith(
+                  correspondentIds: toggleId(
+                    q.correspondentIds,
+                    id,
+                    picked: checked,
                   ),
                 ),
+              ),
               AppSectionHeading(l10n.filterDocumentType),
-              for (final item in documentTypes.items)
-                AppCheckListItem(
-                  title: item.name,
-                  subtitle: documentTypes.libraryOf(item),
-                  trailingText: count(
-                    documentTypes.countFor(
-                      item,
-                      facets?.documentTypeCount(item.id),
-                    ),
-                  ),
-                  checked: query.documentTypeIds.contains(item.id),
-                  onChanged: (checked) => _update(
-                    (q) => q.copyWith(
-                      documentTypeIds: _toggle(
-                        q.documentTypeIds,
-                        item.id,
-                        checked,
-                      ),
-                    ),
+              ..._optionItems(
+                documentTypes,
+                picked: query.documentTypeIds,
+                facetCount: facets?.documentTypeCount,
+                toggle: (q, id, checked) => q.copyWith(
+                  documentTypeIds: toggleId(
+                    q.documentTypeIds,
+                    id,
+                    picked: checked,
                   ),
                 ),
+              ),
               AppSectionHeading(l10n.filterDates),
               AppListItem(
                 title: l10n.filterCreated,

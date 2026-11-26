@@ -34,6 +34,29 @@ final libraryNamesProvider = Provider<Map<int, String>>((ref) {
   };
 });
 
+/// The tag, correspondent and document type options for the chosen
+/// Library, shared by the filter sheet and the chips.
+typedef DocumentFilterOptions = ({
+  FilterOptions tags,
+  FilterOptions correspondents,
+  FilterOptions documentTypes,
+});
+
+final documentFilterOptionsProvider = Provider<DocumentFilterOptions>((ref) {
+  final libraryId = ref.watch(documentQueryProvider.select((q) => q.libraryId));
+  final metadata =
+      (ref.watch(documentMetadataProvider).value ?? DocumentMetadata.empty)
+          .inLibrary(libraryId);
+  final libraryNames = ref.watch(libraryNamesProvider);
+  FilterOptions options(List<MetadataItem> items) =>
+      FilterOptions(items, libraryNames: libraryNames);
+  return (
+    tags: options(metadata.tags),
+    correspondents: options(metadata.correspondents),
+    documentTypes: options(metadata.documentTypes),
+  );
+});
+
 /// The filter options of one kind (tags, correspondents or document
 /// types) for the chosen Library. Ids are only unique within a Library:
 /// with every Library chosen, one id can stand for items of several, and

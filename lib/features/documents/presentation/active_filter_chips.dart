@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_input_chip.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../data/document_metadata.dart';
 import '../data/document_query.dart';
 import 'document_filters.dart';
 import 'document_list_controller.dart';
@@ -17,23 +16,11 @@ class ActiveFilterChips extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final query = ref.watch(documentQueryProvider);
-    final metadata =
-        (ref.watch(documentMetadataProvider).value ?? DocumentMetadata.empty)
-            .inLibrary(query.libraryId);
-    final libraryNames = ref.watch(libraryNamesProvider);
     final chips = _chips(
       context,
       l10n,
       query,
-      tags: FilterOptions(metadata.tags, libraryNames: libraryNames),
-      correspondents: FilterOptions(
-        metadata.correspondents,
-        libraryNames: libraryNames,
-      ),
-      documentTypes: FilterOptions(
-        metadata.documentTypes,
-        libraryNames: libraryNames,
-      ),
+      ref.watch(documentFilterOptionsProvider),
     );
     if (chips.isEmpty) return const SizedBox.shrink();
 
@@ -63,11 +50,10 @@ class ActiveFilterChips extends ConsumerWidget {
   static List<_Chip> _chips(
     BuildContext context,
     AppLocalizations l10n,
-    DocumentQuery query, {
-    required FilterOptions tags,
-    required FilterOptions correspondents,
-    required FilterOptions documentTypes,
-  }) {
+    DocumentQuery query,
+    DocumentFilterOptions options,
+  ) {
+    final (:tags, :correspondents, :documentTypes) = options;
     final match = query.tags.match;
     return [
       for (final id in query.tags.ids)
@@ -79,12 +65,16 @@ class ActiveFilterChips extends ConsumerWidget {
       for (final id in query.correspondentIds)
         _Chip(
           l10n.filterChipCorrespondent(correspondents.label(id)),
-          (q) => q.copyWith(correspondentIds: _without(q.correspondentIds, id)),
+          (q) => q.copyWith(
+            correspondentIds: toggleId(q.correspondentIds, id, picked: false),
+          ),
         ),
       for (final id in query.documentTypeIds)
         _Chip(
           l10n.filterChipDocumentType(documentTypes.label(id)),
-          (q) => q.copyWith(documentTypeIds: _without(q.documentTypeIds, id)),
+          (q) => q.copyWith(
+            documentTypeIds: toggleId(q.documentTypeIds, id, picked: false),
+          ),
         ),
       if (!query.created.isAny)
         _Chip(
@@ -98,11 +88,6 @@ class ActiveFilterChips extends ConsumerWidget {
         ),
     ];
   }
-
-  static List<int> _without(List<int> ids, int id) => [
-    for (final other in ids)
-      if (other != id) other,
-  ];
 }
 
 class _Chip {

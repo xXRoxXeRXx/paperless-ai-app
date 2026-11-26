@@ -244,35 +244,22 @@ class InstanceClient {
   /// [NotPaperlessAiError].
   Future<InstanceBinary> getBinary(String path, {Map<String, String>? query}) =>
       _guard(() async {
-        final Response<List<int>> response;
-        try {
-          response = await _dio.requestUri<List<int>>(
-            url.resolve(path, query),
-            options: Options(
-              method: 'GET',
-              responseType: ResponseType.bytes,
-              headers: {'accept': '*/*'},
-            ),
-          );
-        } on DioException catch (e) {
-          throw _mapException(e);
-        }
-        final status = response.statusCode ?? 0;
-        final contentType = response.headers.value(Headers.contentTypeHeader);
+        final response = await _call<List<int>>(
+          'GET',
+          path,
+          query: query,
+          responseType: ResponseType.bytes,
+          headers: {'accept': '*/*'},
+        );
         final data = response.data ?? const <int>[];
-        if (status >= 200 && status < 300) {
-          if (contentType?.contains('text/html') ?? false) {
-            throw const NotPaperlessAiError();
-          }
-          return InstanceBinary(
-            bytes: data is Uint8List ? data : Uint8List.fromList(data),
-            contentType: contentType?.split(';').first.trim(),
-          );
+        _expectSuccess(response, utf8.decode(data, allowMalformed: true));
+        final contentType = response.headers.value(Headers.contentTypeHeader);
+        if (contentType?.contains('text/html') ?? false) {
+          throw const NotPaperlessAiError();
         }
-        _throwFor(
-          status: status,
-          json: _jsonBody(contentType, utf8.decode(data, allowMalformed: true)),
-          retryAfter: response.headers.value('retry-after'),
+        return InstanceBinary(
+          bytes: data is Uint8List ? data : Uint8List.fromList(data),
+          contentType: contentType?.split(';').first.trim(),
         );
       });
 
@@ -321,20 +308,55 @@ class InstanceClient {
     Map<String, String>? query,
     Object? body,
   }) async {
-    final Response<String> response;
+    final response = await _call<String>(
+      method,
+      path,
+      query: query,
+      body: body,
+    );
+    _expectSuccess(response, response.data);
+    final contentType = response.headers.value(Headers.contentTypeHeader);
+    if (!(contentType?.contains('json') ?? false)) {
+      throw const NotPaperlessAiError();
+    }
+    return _jsonBody(contentType, response.data);
+  }
+
+  /// Sends one request; a transport failure becomes an [InstanceError].
+  Future<Response<T>> _call<T>(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+    ResponseType? responseType,
+    Map<String, Object?>? headers,
+  }) async {
     try {
-      response = await _dio.requestUri<String>(
+      return await _dio.requestUri<T>(
         url.resolve(path, query),
         data: body,
         options: Options(
           method: method,
           contentType: body == null ? null : Headers.jsonContentType,
+          responseType: responseType,
+          headers: headers,
         ),
       );
     } on DioException catch (e) {
       throw _mapException(e);
     }
-    return _decode(response);
+  }
+
+  /// Throws the matching [InstanceError] unless [response] has a 2xx
+  /// status. [text] is the body as text, read for the error details.
+  static void _expectSuccess(Response<Object?> response, String? text) {
+    final status = response.statusCode ?? 0;
+    if (status >= 200 && status < 300) return;
+    _throwFor(
+      status: status,
+      json: _jsonBody(response.headers.value(Headers.contentTypeHeader), text),
+      retryAfter: response.headers.value('retry-after'),
+    );
   }
 
   static InstanceError _mapException(DioException e) {
@@ -349,23 +371,6 @@ class InstanceClient {
       DioExceptionType.badCertificate => const CertificateError(),
       _ => const UnreachableError(),
     };
-  }
-
-  static Object? _decode(Response<String> response) {
-    final status = response.statusCode ?? 0;
-    final contentType = response.headers.value(Headers.contentTypeHeader);
-    final isJson = contentType?.contains('json') ?? false;
-    final json = _jsonBody(contentType, response.data);
-
-    if (status >= 200 && status < 300) {
-      if (!isJson) throw const NotPaperlessAiError();
-      return json;
-    }
-    _throwFor(
-      status: status,
-      json: json,
-      retryAfter: response.headers.value('retry-after'),
-    );
   }
 
   /// The decoded body when it is JSON, otherwise null.

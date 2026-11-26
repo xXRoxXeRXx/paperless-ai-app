@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../../app/router.dart';
 import '../../../core/instance/instance_error.dart';
@@ -12,6 +11,7 @@ import '../../../core/widgets/app_thumbnail.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/semantic_match.dart';
 import 'document_list_controller.dart';
+import 'document_row.dart';
 import 'semantic_search_controller.dart';
 import 'snippet_text.dart';
 
@@ -74,12 +74,7 @@ class _SemanticMatchTile extends ConsumerWidget {
     final thumbnail = ref
         .watch(documentThumbnailProvider(match.documentId))
         .value;
-    final locale = Localizations.localeOf(context).toLanguageTag();
-    final created = match.created;
-    final line = [
-      if (created != null) DateFormat.yMMMd(locale).format(created),
-      ?match.correspondent,
-    ].join(' · ');
+    final line = documentDateLine(context, match.created, match.correspondent);
     return AppListItem(
       leading: AppThumbnail(bytes: thumbnail),
       title: match.title,
