@@ -4,8 +4,6 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../chat/presentation/chat_history_controller.dart';
@@ -24,34 +22,17 @@ class RecentChats extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final history = ref.watch(chatHistoryProvider);
-    return OverviewPreview(
+    return OverviewPreview<SavedChat>(
       title: l10n.homeRecentChats,
       onSeeAll: () => context.push(AppRoutes.chatHistory),
-      child: switch (history) {
-        AsyncValue(value: final chats?) when chats.isEmpty =>
-          OverviewPreviewNote(l10n.homeRecentChatsEmpty),
-        AsyncValue(value: final chats?) => AppCard(
-          padded: false,
-          child: Column(
-            children: [
-              for (final chat in chats.take(recentChatCount))
-                _RecentChat(
-                  chat: chat,
-                  onOpen: () => openSavedChat(context, ref, chat),
-                ),
-            ],
-          ),
-        ),
-        AsyncValue(hasError: true) => OverviewPreviewNote(
-          l10n.homeRecentChatsFailed,
-          actionLabel: l10n.tryAgain,
-          onAction: () => ref.invalidate(chatHistoryProvider),
-        ),
-        _ => const Padding(
-          padding: EdgeInsets.all(AppSpacingTokens.lg),
-          child: Center(child: CircularProgressIndicator()),
-        ),
-      },
+      items: history.whenData((chats) => chats.take(recentChatCount).toList()),
+      itemBuilder: (context, chat) => _RecentChat(
+        chat: chat,
+        onOpen: () => openSavedChat(context, ref, chat),
+      ),
+      emptyText: l10n.homeRecentChatsEmpty,
+      failedText: l10n.homeRecentChatsFailed,
+      onRetry: () => ref.invalidate(chatHistoryProvider),
     );
   }
 }

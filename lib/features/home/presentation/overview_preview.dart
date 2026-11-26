@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -7,21 +8,34 @@ import '../../../core/widgets/app_card.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
 /// A recent-activity section of the Overview: a heading with a "See all"
-/// button that opens the full list, above [child].
-class OverviewPreview extends StatelessWidget {
+/// button that opens the full list, above the [items] in a card, each
+/// built by [itemBuilder]. While they load a spinner stands in their
+/// place; when there are none, a note with [emptyText]; when loading
+/// them failed, a note with [failedText] and an action to try again
+/// through [onRetry].
+class OverviewPreview<T> extends StatelessWidget {
   const OverviewPreview({
     super.key,
     required this.title,
     required this.onSeeAll,
-    required this.child,
+    required this.items,
+    required this.itemBuilder,
+    required this.emptyText,
+    required this.failedText,
+    required this.onRetry,
   });
 
   final String title;
   final VoidCallback onSeeAll;
-  final Widget child;
+  final AsyncValue<List<T>> items;
+  final Widget Function(BuildContext context, T item) itemBuilder;
+  final String emptyText;
+  final String failedText;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final textTheme = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -35,14 +49,31 @@ class OverviewPreview extends StatelessWidget {
             children: [
               Expanded(child: Text(title, style: textTheme.titleLarge)),
               AppButton(
-                label: AppLocalizations.of(context).homeSeeAll,
+                label: l10n.homeSeeAll,
                 style: AppButtonStyle.text,
                 onPressed: onSeeAll,
               ),
             ],
           ),
         ),
-        child,
+        switch (items) {
+          AsyncValue(value: final list?) when list.isEmpty => _Note(emptyText),
+          AsyncValue(value: final list?) => AppCard(
+            padded: false,
+            child: Column(
+              children: [for (final item in list) itemBuilder(context, item)],
+            ),
+          ),
+          AsyncValue(hasError: true) => _Note(
+            failedText,
+            actionLabel: l10n.tryAgain,
+            onAction: onRetry,
+          ),
+          _ => const Padding(
+            padding: EdgeInsets.all(AppSpacingTokens.lg),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        },
       ],
     );
   }
@@ -50,13 +81,8 @@ class OverviewPreview extends StatelessWidget {
 
 /// A short note in place of a preview's items: nothing there yet, or
 /// loading them failed (then with an action to try again).
-class OverviewPreviewNote extends StatelessWidget {
-  const OverviewPreviewNote(
-    this.text, {
-    super.key,
-    this.actionLabel,
-    this.onAction,
-  });
+class _Note extends StatelessWidget {
+  const _Note(this.text, {this.actionLabel, this.onAction});
 
   final String text;
   final String? actionLabel;

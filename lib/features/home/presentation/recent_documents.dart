@@ -4,8 +4,6 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../documents/data/document.dart';
@@ -40,29 +38,14 @@ class RecentDocuments extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final documents = ref.watch(recentDocumentsProvider);
-    return OverviewPreview(
+    return OverviewPreview<DocumentRow>(
       title: l10n.homeRecentDocuments,
       onSeeAll: () => context.go(AppRoutes.documents),
-      child: switch (documents) {
-        AsyncValue(value: final rows?) when rows.isEmpty => OverviewPreviewNote(
-          l10n.homeRecentDocumentsEmpty,
-        ),
-        AsyncValue(value: final rows?) => AppCard(
-          padded: false,
-          child: Column(
-            children: [for (final row in rows) _RecentDocument(row: row)],
-          ),
-        ),
-        AsyncValue(hasError: true) => OverviewPreviewNote(
-          l10n.homeRecentDocumentsFailed,
-          actionLabel: l10n.tryAgain,
-          onAction: () => ref.invalidate(recentDocumentsProvider),
-        ),
-        _ => const Padding(
-          padding: EdgeInsets.all(AppSpacingTokens.lg),
-          child: Center(child: CircularProgressIndicator()),
-        ),
-      },
+      items: documents,
+      itemBuilder: (context, row) => _RecentDocument(row: row),
+      emptyText: l10n.homeRecentDocumentsEmpty,
+      failedText: l10n.homeRecentDocumentsFailed,
+      onRetry: () => ref.invalidate(recentDocumentsProvider),
     );
   }
 }

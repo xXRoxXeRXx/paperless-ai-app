@@ -129,6 +129,33 @@ void main() {
       expect(find.text('New letter'), findsOneWidget);
     });
 
+    testWidgets('that could not load can be tried again', (tester) async {
+      final instance = FakeInstance()
+        ..documents = const [FakeDocument(1, title: 'Gas bill')]
+        // Fails listing Documents, but not the read probe of the
+        // Capabilities, which asks for a single one.
+        ..failRequest = (request) =>
+            request.uri.path == '/api/documents' &&
+                request.uri.queryParameters['limit'] != '1'
+            ? 500
+            : null;
+      await _startConnected(tester, instance);
+
+      final failed = find.text('Could not load the latest documents.');
+      await tester.scrollUntilVisible(failed, 100);
+      expect(find.text('Gas bill'), findsNothing);
+
+      instance.failRequest = null;
+      final tryAgain = find.text('Try again');
+      await tester.ensureVisible(tryAgain);
+      await tester.pumpAndSettle();
+      await tester.tap(tryAgain);
+      await tester.pumpAndSettle();
+
+      expect(failed, findsNothing);
+      expect(find.text('Gas bill'), findsOneWidget);
+    });
+
     testWidgets('are left out for a key without read permission', (
       tester,
     ) async {
