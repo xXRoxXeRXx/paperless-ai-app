@@ -79,17 +79,20 @@ void main() {
       expect(request.uri.toString(), isNot(contains(FakeInstance.validKey)));
     });
 
-    test('is kept in the cache, so opening it again needs no request', () async {
-      instance.documents = const [FakeDocument(42)];
-      await repository().file(42);
-      instance.requests.clear();
+    test(
+      'is kept in the cache, so opening it again needs no request',
+      () async {
+        instance.documents = const [FakeDocument(42)];
+        await repository().file(42);
+        instance.requests.clear();
 
-      final again = await repository().file(42);
+        final again = await repository().file(42);
 
-      expect(cache.entries.keys, contains('file/42'));
-      expect(instance.requests, isEmpty);
-      expect(again.isPdf, isTrue);
-    });
+        expect(cache.entries.keys, contains('file/42'));
+        expect(instance.requests, isEmpty);
+        expect(again.isPdf, isTrue);
+      },
+    );
 
     test('tells a PDF from an image by its content', () async {
       instance.documents = const [
@@ -108,13 +111,9 @@ void main() {
 
     test('a failure is reported and nothing is cached', () async {
       instance.documents = const [FakeDocument(42)];
-      instance.failRequest = (r) =>
-          r.uri.path.endsWith('/file') ? 500 : null;
+      instance.failRequest = (r) => r.uri.path.endsWith('/file') ? 500 : null;
 
-      await expectLater(
-        repository().file(42),
-        throwsA(isA<InternalError>()),
-      );
+      await expectLater(repository().file(42), throwsA(isA<InternalError>()));
       expect(cache.entries, isEmpty);
     });
   });
