@@ -51,6 +51,21 @@ enum UploadStage {
       this == statusUnknown;
 }
 
+/// What sends one file to the Instance: the file, the form's choices and
+/// the idempotency key that every attempt carries, so a retry never stores
+/// it twice.
+class UploadRequest {
+  const UploadRequest({
+    required this.file,
+    required this.metadata,
+    required this.idempotencyKey,
+  });
+
+  final UploadFile file;
+  final UploadMetadata metadata;
+  final String idempotencyKey;
+}
+
 /// One file sent (or being sent) to the Instance, with what happened.
 class UploadItem {
   /// Failed checks in a row after which the Processing Status of a file is
@@ -59,9 +74,8 @@ class UploadItem {
 
   const UploadItem({
     required this.id,
-    required this.file,
-    required this.metadata,
-    required this.idempotencyKey,
+    required this.fileName,
+    this.request,
     this.sending = false,
     this.progress = 0,
     this.result,
@@ -76,21 +90,22 @@ class UploadItem {
   /// ended then; followed again from its Processing Status.
   factory UploadItem.restored(int id, PendingUpload pending) => UploadItem(
     id: id,
-    file: UploadFile.fromBytes(Uint8List(0), name: pending.fileName),
-    metadata: const UploadMetadata(),
-    idempotencyKey: '',
+    fileName: pending.fileName,
     result: UploadStored(pending.documentId),
     tracking: true,
   );
 
+  /// A file of the form to send with [request].
+  factory UploadItem.toSend(int id, UploadRequest request) =>
+      UploadItem(id: id, fileName: request.file.name, request: request);
+
   /// Local id, unique while the app runs.
   final int id;
-  final UploadFile file;
-  final UploadMetadata metadata;
+  final String fileName;
 
-  /// Sent with every attempt of this file, so a retry never stores it
-  /// twice.
-  final String idempotencyKey;
+  /// What sends the file; null for a Document taken up again after an app
+  /// start, which is only followed and never sent.
+  final UploadRequest? request;
 
   /// Being sent right now; [progress] is the share sent, from 0 to 1.
   final bool sending;
@@ -116,6 +131,12 @@ class UploadItem {
 
   /// Checks of the Processing Status that failed in a row.
   final int checkFailures;
+
+  /// The Document the Instance stored this file as; null until it did.
+  int? get storedDocumentId => switch (result) {
+    UploadStored(:final documentId) => documentId,
+    _ => null,
+  };
 
   UploadStage get stage {
     if (sending) return UploadStage.sending;
@@ -150,7 +171,7 @@ class UploadItem {
   /// Stored on the Instance and followed, but its processing has not ended:
   /// kept across app starts so it is checked again.
   bool get pendingOnInstance =>
-      tracking && status == null && result is UploadStored;
+      tracking && status == null && storedDocumentId != null;
 
   /// Nothing more happens to this file.
   bool get finished => switch (stage) {
@@ -175,9 +196,8 @@ class UploadItem {
     int? checkFailures,
   }) => UploadItem(
     id: id,
-    file: file,
-    metadata: metadata,
-    idempotencyKey: idempotencyKey,
+    fileName: fileName,
+    request: request,
     sending: sending ?? this.sending,
     progress: progress ?? this.progress,
     result: identical(result, unset) ? this.result : result as UploadResult?,
@@ -281,8 +301,8 @@ class UploadController extends Notifier<UploadFormState> {
       for (final item in state.items)
         if (item.pendingOnInstance)
           PendingUpload(
-            documentId: (item.result! as UploadStored).documentId,
-            fileName: item.file.name,
+            documentId: item.storedDocumentId!,
+            fileName: item.fileName,
           ),
     ];
     if (listEquals(pending, _kept)) return;
@@ -307,11 +327,13 @@ class UploadController extends Notifier<UploadFormState> {
     if (state.draft.isEmpty) return;
     final items = [
       for (final file in state.draft)
-        UploadItem(
-          id: _nextId++,
-          file: file,
-          metadata: metadata,
-          idempotencyKey: _newKey(),
+        UploadItem.toSend(
+          _nextId++,
+          UploadRequest(
+            file: file,
+            metadata: metadata,
+            idempotencyKey: _newKey(),
+          ),
         ),
     ];
     state = UploadFormState(items: [...state.items, ...items]);
@@ -381,13 +403,14 @@ class UploadController extends Notifier<UploadFormState> {
 
   Future<void> _send(UploadItem item) async {
     final repository = ref.read(uploadRepositoryProvider);
-    if (repository == null) return;
+    final request = item.request;
+    if (repository == null || request == null) return;
     _update(item.id, (i) => i.copyWith(sending: true, progress: 0));
     try {
       var result = await repository.upload(
-        item.file,
-        item.metadata,
-        idempotencyKey: item.idempotencyKey,
+        request.file,
+        request.metadata,
+        idempotencyKey: request.idempotencyKey,
         onProgress: (sent) {
           if (ref.mounted) _update(item.id, (i) => i.copyWith(progress: sent));
         },
@@ -454,7 +477,7 @@ class UploadController extends Notifier<UploadFormState> {
     _polling = true;
     try {
       for (final item in pending) {
-        final id = (item.result! as UploadStored).documentId;
+        final id = item.storedDocumentId!;
         try {
           final status = await repository.fetchStatus(id);
           if (!ref.mounted) return;

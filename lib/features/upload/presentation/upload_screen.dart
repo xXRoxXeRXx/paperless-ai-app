@@ -473,7 +473,7 @@ class _UploadItemCard extends ConsumerWidget {
       child: AppListItem(
         leadingIcon: _icon,
         leadingIconColor: item.stage.isProblem ? colors.error : null,
-        title: item.file.name,
+        title: item.fileName,
         subtitle: _statusText(l10n),
         isThreeLine: true,
         below: item.sending
