@@ -26,6 +26,8 @@ Future<void> _startConnected(
 
 Future<void> _openConnectionDetails(WidgetTester tester) async {
   await tester.scrollUntilVisible(find.text('Connection details'), 100);
+  await tester.ensureVisible(find.text('Connection details'));
+  await tester.pumpAndSettle();
   await tester.tap(find.text('Connection details'));
   await tester.pumpAndSettle();
 }
@@ -54,7 +56,9 @@ void main() {
     expect(find.text('Libraries'), findsNothing);
   });
 
-  testWidgets('a read-only key gets chat and upload explained', (tester) async {
+  testWidgets('a read-only key gets chat, upload and scan explained', (
+    tester,
+  ) async {
     final instance = FakeInstance();
     instance.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'read'});
     await _startConnected(tester, instance);
@@ -63,9 +67,10 @@ void main() {
       find.text('Your API Key lacks the chat permission.'),
       findsOneWidget,
     );
+    // Upload and scan both upload.
     expect(
       find.text('Your API Key lacks the upload permission.'),
-      findsOneWidget,
+      findsNWidgets(2),
     );
   });
 

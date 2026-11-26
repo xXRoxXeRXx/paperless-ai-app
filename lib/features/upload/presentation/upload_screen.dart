@@ -27,6 +27,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../connection/presentation/capabilities_state_view.dart';
 import '../../documents/data/document_metadata.dart';
 import '../../documents/presentation/document_list_controller.dart';
+import '../../scan/presentation/scan_capture.dart';
 import 'upload_controller.dart';
 
 /// The upload form: the chosen files, optional metadata and the target
@@ -204,6 +205,13 @@ class _UploadBodyState extends ConsumerState<_UploadBody> {
             icon: Icons.attach_file,
             style: AppButtonStyle.outlined,
             onPressed: _pickFiles,
+          ),
+          const SizedBox(height: AppSpacingTokens.sm),
+          AppButton(
+            label: l10n.uploadScan,
+            icon: Icons.document_scanner_outlined,
+            style: AppButtonStyle.outlined,
+            onPressed: () => startScan(context, ref),
           ),
           if (session.draft.isNotEmpty) ..._details(l10n),
         ],

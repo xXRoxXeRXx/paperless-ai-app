@@ -14,7 +14,11 @@
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
-        android:fullBackupContent="false">
+        android:fullBackupContent="false"
+        tools:replace="android:fullBackupContent"
+        tools:remove="android:dataExtractionRules">
+        <!-- The document scanner plugin brings its own backup rules; the
+             app keeps its own (no backup), so they are replaced. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"

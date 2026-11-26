@@ -1,3 +1,4 @@
+import AVFoundation
 import Flutter
 import UIKit
 
@@ -14,6 +15,9 @@ import UIKit
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "BackupExclusion") {
       registerBackupChannel(messenger: registrar.messenger())
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "CameraPermission") {
+      registerCameraChannel(messenger: registrar.messenger())
     }
   }
 
@@ -36,6 +40,43 @@ import UIKit
       } catch {
         result(FlutterError(code: "exclude_failed", message: error.localizedDescription, details: nil))
       }
+    }
+  }
+
+  /// Lets Dart read and request the camera permission and open the app's
+  /// settings, so it can explain the permission before the system asks.
+  /// Paired with `DeviceCameraPermission` in
+  /// lib/core/scan/camera_permission.dart.
+  private func registerCameraChannel(messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(name: "paperless_ai/camera", binaryMessenger: messenger)
+    channel.setMethodCallHandler { call, result in
+      switch call.method {
+      case "status":
+        result(Self.cameraStatus())
+      case "request":
+        if AVCaptureDevice.authorizationStatus(for: .video) != .notDetermined {
+          result(Self.cameraStatus())
+          return
+        }
+        AVCaptureDevice.requestAccess(for: .video) { _ in
+          DispatchQueue.main.async { result(Self.cameraStatus()) }
+        }
+      case "openSettings":
+        if let url = URL(string: UIApplication.openSettingsURLString) {
+          UIApplication.shared.open(url)
+        }
+        result(nil)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  private static func cameraStatus() -> String {
+    switch AVCaptureDevice.authorizationStatus(for: .video) {
+    case .authorized: return "granted"
+    case .notDetermined: return "notAsked"
+    default: return "denied"
     }
   }
 }
