@@ -8,9 +8,11 @@ import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/install/install_marker.dart';
 import 'package:paperless_ai/core/share/share_service.dart';
+import 'package:paperless_ai/core/upload/document_picker.dart';
 
 import 'fake_chat_history_store.dart';
 import 'fake_credential_store.dart';
+import 'fake_document_picker.dart';
 import 'fake_install_marker.dart';
 import 'fake_instance.dart';
 import 'fake_share_service.dart';
@@ -25,6 +27,7 @@ Future<void> pumpTestApp(
   FakeInstallMarker? marker,
   FakeShareService? share,
   FakeChatHistoryStore? history,
+  FakeDocumentPicker? picker,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -40,6 +43,9 @@ Future<void> pumpTestApp(
         shareServiceProvider.overrideWithValue(share ?? FakeShareService()),
         chatHistoryStoreProvider.overrideWithValue(
           history ?? FakeChatHistoryStore(),
+        ),
+        documentPickerProvider.overrideWithValue(
+          picker ?? FakeDocumentPicker(),
         ),
       ],
       child: PaperlessAiApp(locale: locale),

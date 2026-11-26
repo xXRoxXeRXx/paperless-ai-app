@@ -957,5 +957,148 @@
   "chatFilterNoOptions": "Your Instance offers no values yet.",
   "@chatFilterNoOptions": {
     "description": "Archive Chat filter sheet: shown under Correspondent or Document type when the Instance lists no value for it."
+  },
+  "uploadTitle": "Upload",
+  "@uploadTitle": {
+    "description": "Upload form: screen title."
+  },
+  "uploadFilesHeading": "Files",
+  "@uploadFilesHeading": {
+    "description": "Upload form: heading above the chosen files."
+  },
+  "uploadNoFiles": "Choose PDFs or images to add to your archive.",
+  "@uploadNoFiles": {
+    "description": "Upload form: shown while no file is chosen."
+  },
+  "uploadChooseFiles": "Choose files",
+  "@uploadChooseFiles": {
+    "description": "Upload form: button that opens the system file picker."
+  },
+  "uploadRemoveFile": "Remove file",
+  "@uploadRemoveFile": {
+    "description": "Upload form: tooltip of the button that removes a chosen file before upload."
+  },
+  "uploadDetailsHeading": "Details (optional)",
+  "@uploadDetailsHeading": {
+    "description": "Upload form: heading above the optional metadata."
+  },
+  "uploadTitleLabel": "Title",
+  "@uploadTitleLabel": {
+    "description": "Upload form: label of the title field."
+  },
+  "uploadDateLabel": "Date",
+  "@uploadDateLabel": {
+    "description": "Upload form: label of the document date."
+  },
+  "uploadClearDate": "Clear date",
+  "@uploadClearDate": {
+    "description": "Upload form: tooltip that clears the chosen date."
+  },
+  "uploadNotSet": "Not set",
+  "@uploadNotSet": {
+    "description": "Upload form: value of an optional field that is empty."
+  },
+  "uploadTagsLabel": "Tags",
+  "@uploadTagsLabel": {
+    "description": "Upload form: label of the tag choice."
+  },
+  "uploadCorrespondentLabel": "Correspondent",
+  "@uploadCorrespondentLabel": {
+    "description": "Upload form: label of the correspondent choice."
+  },
+  "uploadDocumentTypeLabel": "Document type",
+  "@uploadDocumentTypeLabel": {
+    "description": "Upload form: label of the document type choice."
+  },
+  "uploadLibraryLabel": "Library",
+  "@uploadLibraryLabel": {
+    "description": "Upload form: label of the target Library choice."
+  },
+  "uploadNone": "None",
+  "@uploadNone": {
+    "description": "Upload form: option for no correspondent or document type."
+  },
+  "uploadStart": "Upload {count, plural, =1{1 file} other{{count} files}}",
+  "@uploadStart": {
+    "description": "Upload form: button that sends the chosen files.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "uploadResultsHeading": "Uploads",
+  "@uploadResultsHeading": {
+    "description": "Upload form: heading above the per-file results."
+  },
+  "uploadWaiting": "Waiting…",
+  "@uploadWaiting": {
+    "description": "Upload result: the file waits for its turn."
+  },
+  "uploadSending": "Uploading… {percent}%",
+  "@uploadSending": {
+    "description": "Upload result: the file is being sent.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "uploadProcessing": "Stored. Processing…",
+  "@uploadProcessing": {
+    "description": "Upload result: stored in the Built-in Archive, Processing Status still pending."
+  },
+  "uploadProcessed": "Ready.",
+  "@uploadProcessed": {
+    "description": "Upload result: processing has finished."
+  },
+  "uploadProcessingFailed": "Stored, but processing failed on the Instance.",
+  "@uploadProcessingFailed": {
+    "description": "Upload result: Processing Status failed."
+  },
+  "uploadProcessingSkipped": "Stored, but the Instance skipped processing.",
+  "@uploadProcessingSkipped": {
+    "description": "Upload result: Processing Status skipped."
+  },
+  "uploadStored": "Stored in your archive.",
+  "@uploadStored": {
+    "description": "Upload result: stored, Processing Status is not followed."
+  },
+  "uploadDuplicate": "Already in your archive.",
+  "@uploadDuplicate": {
+    "description": "Upload result: the Instance already holds this file."
+  },
+  "uploadRejected": "Rejected by the Instance.",
+  "@uploadRejected": {
+    "description": "Upload result: the Instance refused the file."
+  },
+  "uploadRejectedReason": "Rejected by the Instance: {reason}",
+  "@uploadRejectedReason": {
+    "description": "Upload result: the Instance refused the file, with its reason.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "uploadFailed": "The Instance could not store the file.",
+  "@uploadFailed": {
+    "description": "Upload result: the Instance failed to store the file."
+  },
+  "uploadForwarded": "Sent to your archive. Processing continues on the server.",
+  "@uploadForwarded": {
+    "description": "Upload result in Companion Mode: forwarded, nothing to follow."
+  },
+  "uploadOpenDocument": "Open document",
+  "@uploadOpenDocument": {
+    "description": "Upload result: opens the uploaded Document."
+  },
+  "uploadMore": "Upload more",
+  "@uploadMore": {
+    "description": "Upload form: button that chooses more files after an upload."
+  },
+  "uploadDone": "Done",
+  "@uploadDone": {
+    "description": "Upload form: closes the form and forgets finished results."
   }
 }

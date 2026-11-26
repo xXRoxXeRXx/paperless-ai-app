@@ -13,6 +13,7 @@ import '../../../core/widgets/app_list_item.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../connection/presentation/capabilities_state_view.dart';
 import '../../theme_sample/presentation/appearance_section.dart';
+import '../../upload/presentation/upload_entry.dart';
 
 /// Home screen while connected. Offers the entry points the [Capabilities]
 /// allow; some of the features behind them arrive in later phases.
@@ -121,13 +122,13 @@ class _Connected extends ConsumerWidget {
 /// Chat, upload and Library entry points, gated by the [Capabilities]:
 /// unusable ones stay visible but disabled with the reason; Library
 /// controls appear only when the Instance has Libraries.
-class _EntryPoints extends StatelessWidget {
+class _EntryPoints extends ConsumerWidget {
   const _EntryPoints({required this.capabilities});
 
   final Capabilities capabilities;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final caps = capabilities;
     return Column(
@@ -160,6 +161,7 @@ class _EntryPoints extends StatelessWidget {
             caps.upload,
             missingPermission: l10n.accessUploadMissingPermission,
           ),
+          onTap: () => ref.read(uploadEntryProvider).open(),
         ),
         if (caps.hasLibraries)
           _EntryTile(

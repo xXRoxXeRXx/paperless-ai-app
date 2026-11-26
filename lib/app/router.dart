@@ -13,6 +13,7 @@ import '../features/documents/presentation/documents_screen.dart';
 import '../features/home/presentation/home_screen.dart';
 import '../features/start/presentation/start_screen.dart';
 import '../features/theme_sample/presentation/theme_sample_screen.dart';
+import '../features/upload/presentation/upload_screen.dart';
 
 /// Route paths, kept in one place so features never hard-code locations.
 abstract final class AppRoutes {
@@ -40,6 +41,10 @@ abstract final class AppRoutes {
   /// The past Archive Chats and Document Chats kept on the device. Not
   /// below the Archive Chat, so it opens also while that is unavailable.
   static const chatHistory = '/home/chats';
+
+  /// The upload form. Open it through `uploadEntryProvider`, which also
+  /// hands it the files.
+  static const upload = '/home/upload';
 
   /// Theme preview: the shared widgets in light and dark mode. Reachable
   /// with and without a connection.
@@ -109,6 +114,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'chats',
             builder: (context, state) => const ChatHistoryScreen(),
+          ),
+          GoRoute(
+            path: 'upload',
+            builder: (context, state) => const UploadScreen(),
           ),
           GoRoute(
             path: 'documents',
