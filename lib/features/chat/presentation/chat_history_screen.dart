@@ -49,13 +49,13 @@ class ChatHistoryScreen extends ConsumerWidget {
     WidgetRef ref,
     SavedChat chat,
   ) async {
-    final documentId = chat.documentId;
-    if (documentId != null) {
-      context.go(AppRoutes.documentChat(documentId));
-      return;
+    switch (chat.key) {
+      case DocumentChatKey(:final documentId):
+        context.go(AppRoutes.documentChat(documentId));
+      case final ArchiveChatKey key:
+        await ref.read(archiveChatProvider.notifier).open(key);
+        if (context.mounted) context.go(AppRoutes.archiveChat);
     }
-    await ref.read(archiveChatProvider.notifier).open(chat.id);
-    if (context.mounted) context.go(AppRoutes.archiveChat);
   }
 
   @override
@@ -88,7 +88,7 @@ class ChatHistoryScreen extends ConsumerWidget {
             chat: chats[index],
             onOpen: () => _open(context, ref, chats[index]),
             onDelete: () =>
-                ref.read(chatHistoryProvider.notifier).delete(chats[index].id),
+                ref.read(chatHistoryProvider.notifier).delete(chats[index].key),
           ),
         ),
         AsyncValue(:final error?) => AppStateView.error(
@@ -120,14 +120,17 @@ class _PastChat extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context).toLanguageTag();
     final date = DateFormat.yMMMd(locale).format(chat.updatedAt);
+    final (icon, kind) = switch (chat.key) {
+      DocumentChatKey() => (
+        Icons.description_outlined,
+        l10n.chatHistoryDocument(date),
+      ),
+      ArchiveChatKey() => (Icons.forum_outlined, l10n.chatHistoryArchive(date)),
+    };
     return AppListItem(
-      leadingIcon: chat.isDocumentChat
-          ? Icons.description_outlined
-          : Icons.forum_outlined,
+      leadingIcon: icon,
       title: chat.title,
-      subtitle: chat.isDocumentChat
-          ? l10n.chatHistoryDocument(date)
-          : l10n.chatHistoryArchive(date),
+      subtitle: kind,
       onTap: onOpen,
       trailing: AppIconButton(
         icon: Icons.delete_outline,

@@ -5,107 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/instance/instance_error.dart';
 import '../data/chat_event.dart';
+import '../data/chat_message.dart';
 import '../data/chat_repository.dart';
 import 'archive_chat_filters.dart';
 import 'chat_history_controller.dart';
 
+export '../data/chat_message.dart';
 export '../data/chat_repository.dart' show ChatRole;
-
-/// Where an answer stands.
-enum AnswerState {
-  /// Still arriving.
-  streaming,
-
-  /// Arrived in full (also every question of the user).
-  complete,
-
-  /// The user stopped it; the text so far stays.
-  stopped,
-
-  /// It failed; see [ChatMessage.failure].
-  failed,
-}
-
-/// The answer stream ended before the Instance said it was done, for
-/// example because a proxy or the Instance closed the connection.
-@immutable
-final class ChatInterrupted {
-  const ChatInterrupted();
-
-  @override
-  bool operator ==(Object other) => other is ChatInterrupted;
-
-  @override
-  int get hashCode => (ChatInterrupted).hashCode;
-}
-
-/// One message of a conversation: a question of the user or an answer of
-/// the Instance.
-@immutable
-class ChatMessage {
-  const ChatMessage.question(this.text)
-    : role = ChatRole.user,
-      state = AnswerState.complete,
-      sources = const [],
-      progress = null,
-      failure = null;
-
-  const ChatMessage.answer({
-    this.text = '',
-    this.state = AnswerState.streaming,
-    this.sources = const [],
-    this.progress,
-    this.failure,
-  }) : role = ChatRole.assistant;
-
-  final ChatRole role;
-
-  /// The question, or the answer text so far. Answers cite their [sources]
-  /// with markers such as `[1]`.
-  final String text;
-  final AnswerState state;
-
-  /// The Sources the answer cites (Archive Chat only).
-  final List<ChatSource> sources;
-
-  /// What the Instance is doing while the answer has no text yet, such as
-  /// "Searching documents…". Null once the text starts.
-  final String? progress;
-
-  /// Why the answer failed: an [InstanceError], a [ChatStreamError] or
-  /// [ChatInterrupted]. Null unless [state] is [AnswerState.failed].
-  final Object? failure;
-
-  ChatMessage _copyWith({
-    String? text,
-    AnswerState? state,
-    List<ChatSource>? sources,
-    String? Function()? progress,
-    Object? failure,
-  }) => ChatMessage.answer(
-    text: text ?? this.text,
-    state: state ?? this.state,
-    sources: sources ?? this.sources,
-    progress: progress == null ? this.progress : progress(),
-    failure: failure ?? this.failure,
-  );
-}
-
-/// A conversation: the questions and answers so far, oldest first.
-@immutable
-class ChatConversation {
-  const ChatConversation([this.messages = const []]);
-
-  final List<ChatMessage> messages;
-
-  /// An answer is arriving; no new question can be asked until it ends.
-  bool get isAnswering =>
-      messages.isNotEmpty && messages.last.state == AnswerState.streaming;
-
-  /// The last answer failed and its question can be asked again.
-  bool get canRetry =>
-      messages.length >= 2 && messages.last.state == AnswerState.failed;
-}
 
 /// Runs one conversation with the Instance: sends questions with the
 /// earlier turns, builds each answer from the streamed events, and lets
@@ -117,14 +23,14 @@ class ChatConversation {
 ///
 /// Archive Chat and Document Chat differ only in the endpoint and in how
 /// their conversations are named in the history, so a subclass supplies
-/// [openAnswer] and [newHistoryId] and the rest is shared.
+/// [openAnswer] and [newHistoryKey] and the rest is shared.
 abstract class ChatController extends Notifier<ChatConversation> {
   StreamSubscription<ChatEvent>? _subscription;
   Completer<void>? _answered;
 
-  /// The id of this conversation in the history; null until it is first
+  /// The key of this conversation in the history; null until it is first
   /// kept or restored.
-  String? _historyId;
+  ChatKey? _historyKey;
   Future<void> _restoring = Future.value();
 
   /// Starts the answer to [question] at the Instance; null while
@@ -132,30 +38,26 @@ abstract class ChatController extends Notifier<ChatConversation> {
   @protected
   Stream<ChatEvent>? openAnswer(String question, List<ChatTurn> history);
 
-  /// The id under which a new conversation is kept in the history.
+  /// The key under which a new conversation is kept in the history.
   @protected
-  String newHistoryId();
+  ChatKey newHistoryKey();
 
   /// What an error the Instance sent while answering means, where its
   /// text tells reliably; otherwise [error] itself.
   @protected
   Object failureOf(ChatStreamError error) => error;
 
-  /// The Document a Document Chat is about; null for an Archive Chat.
-  @protected
-  int? get historyDocumentId => null;
-
   @override
   ChatConversation build() {
     _subscription = null;
-    _historyId = null;
+    _historyKey = null;
     _restoring = Future.value();
     ref.onDispose(() => _subscription?.cancel());
     ref.listen(chatHistoryProvider, (previous, next) {
-      final id = _historyId;
+      final key = _historyKey;
       bool keeps(AsyncValue<List<SavedChat>>? h) =>
-          h?.value?.any((c) => c.id == id) ?? false;
-      if (id != null && keeps(previous) && !keeps(next)) {
+          h?.value?.any((c) => c.key == key) ?? false;
+      if (key != null && keeps(previous) && !keeps(next)) {
         unawaited(forgetAndStartNew());
       }
     });
@@ -165,27 +67,27 @@ abstract class ChatController extends Notifier<ChatConversation> {
   /// Completes when the conversation kept in the history has been loaded.
   Future<void> get restored => _restoring;
 
-  /// Loads the conversation with [id] from the history, replacing the
+  /// Loads the conversation with [key] from the history, replacing the
   /// current one; when [onlyIfEmpty], only while nothing has been asked
   /// yet. Nothing happens when the history has no such conversation.
   @protected
-  Future<void> restore(String id, {bool onlyIfEmpty = false}) =>
+  Future<void> restore(ChatKey key, {bool onlyIfEmpty = false}) =>
       _restoring = () async {
         final chats = await ref.read(chatHistoryProvider.future);
-        final saved = chats.where((c) => c.id == id).firstOrNull;
+        final saved = chats.where((c) => c.key == key).firstOrNull;
         if (!ref.mounted || saved == null) return;
         if (onlyIfEmpty && state.messages.isNotEmpty) return;
         await _cancelAnswer();
-        _historyId = id;
+        _historyKey = key;
         state = ChatConversation(saved.messages);
       }();
 
-  /// Starts an empty conversation that is kept under a new id. Stops an
+  /// Starts an empty conversation that is kept under a new key. Stops an
   /// arriving answer.
   @protected
   Future<void> forgetAndStartNew() async {
     await _cancelAnswer();
-    _historyId = null;
+    _historyKey = null;
     if (ref.mounted) state = const ChatConversation();
   }
 
@@ -221,8 +123,7 @@ abstract class ChatController extends Notifier<ChatConversation> {
     final subscription = _subscription;
     _subscription = null;
     _update(
-      (answer) =>
-          answer._copyWith(state: AnswerState.stopped, progress: () => null),
+      (answer) => answer.copyWith(state: AnswerState.stopped, progress: null),
     );
     _complete();
     await subscription?.cancel();
@@ -262,18 +163,14 @@ abstract class ChatController extends Notifier<ChatConversation> {
   void _apply(ChatEvent event) {
     switch (event) {
       case ChatStatus(:final message):
-        _update(
-          (a) => a.text.isEmpty ? a._copyWith(progress: () => message) : a,
-        );
+        _update((a) => a.text.isEmpty ? a.copyWith(progress: message) : a);
       case ChatSources(:final sources):
-        _update((a) => a._copyWith(sources: sources));
+        _update((a) => a.copyWith(sources: sources));
       case ChatDelta(text: final delta):
-        _update((a) => a._copyWith(text: a.text + delta, progress: () => null));
+        _update((a) => a.copyWith(text: a.text + delta, progress: null));
       case ChatDone():
         _subscription = null;
-        _update(
-          (a) => a._copyWith(state: AnswerState.complete, progress: () => null),
-        );
+        _update((a) => a.copyWith(state: AnswerState.complete, progress: null));
         _complete();
       case ChatStreamError():
         _fail(failureOf(event));
@@ -283,10 +180,10 @@ abstract class ChatController extends Notifier<ChatConversation> {
   void _fail(Object failure) {
     _subscription = null;
     _update(
-      (a) => a._copyWith(
+      (a) => a.copyWith(
         state: AnswerState.failed,
         failure: failure,
-        progress: () => null,
+        progress: null,
       ),
     );
     _complete();
@@ -312,18 +209,11 @@ abstract class ChatController extends Notifier<ChatConversation> {
         ],
     ];
     if (kept.isEmpty) return;
-    final id = _historyId ??= newHistoryId();
+    final key = _historyKey ??= newHistoryKey();
     try {
       await ref
           .read(chatHistoryProvider.notifier)
-          .save(
-            SavedChat(
-              id: id,
-              documentId: historyDocumentId,
-              updatedAt: DateTime.now(),
-              messages: kept,
-            ),
-          );
+          .save(SavedChat(key: key, updatedAt: DateTime.now(), messages: kept));
     } catch (error) {
       // Not being able to keep it must not break the conversation.
       debugPrint('Could not keep the chat: ${error.runtimeType}');
@@ -363,15 +253,15 @@ class ArchiveChatController extends ChatController {
     return super.build();
   }
 
-  /// Continues the past Archive Chat with [id] from the history.
-  Future<void> open(String id) => restore(id);
+  /// Continues the past Archive Chat with [key] from the history.
+  Future<void> open(ArchiveChatKey key) => restore(key);
 
   /// Starts a new, empty Archive Chat; the current one stays in the
   /// history.
   Future<void> startNew() => forgetAndStartNew();
 
   @override
-  String newHistoryId() => 'archive-${DateTime.now().microsecondsSinceEpoch}';
+  ChatKey newHistoryKey() => ArchiveChatKey.next();
 
   @override
   Stream<ChatEvent>? openAnswer(String question, List<ChatTurn> history) => ref
@@ -402,15 +292,12 @@ class DocumentChatController extends ChatController {
   ChatConversation build() {
     ref.watch(chatRepositoryProvider);
     final conversation = super.build();
-    restore(newHistoryId(), onlyIfEmpty: true);
+    restore(newHistoryKey(), onlyIfEmpty: true);
     return conversation;
   }
 
   @override
-  String newHistoryId() => 'document-$documentId';
-
-  @override
-  int? get historyDocumentId => documentId;
+  ChatKey newHistoryKey() => DocumentChatKey(documentId);
 
   /// The Instance reports a Document it cannot find with the status code
   /// of Paperless-ngx in its text, such as "Request failed (404)".

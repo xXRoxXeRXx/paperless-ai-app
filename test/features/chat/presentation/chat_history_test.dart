@@ -82,7 +82,7 @@ void main() {
 
     expect(chats, hasLength(1));
     expect(chats.single.title, 'Water costs?');
-    expect(chats.single.documentId, isNull);
+    expect(chats.single.key, isA<ArchiveChatKey>());
     expect(chats.single.messages.map((m) => m.text), [
       'Water costs?',
       'You paid 40 EUR [1].',
@@ -99,9 +99,9 @@ void main() {
     first.dispose();
 
     final restarted = await start();
-    final id = (await pastChats(restarted)).single.id;
+    final key = (await pastChats(restarted)).single.key as ArchiveChatKey;
     final chat = restarted.read(archiveChatProvider.notifier);
-    await chat.open(id);
+    await chat.open(key);
     expect(texts(restarted.read(archiveChatProvider)), [
       'Water costs?',
       '40 EUR.',
@@ -166,8 +166,7 @@ void main() {
     ]);
     expect(restarted.read(documentChatProvider(9)).messages, isEmpty);
     final chats = await pastChats(restarted);
-    expect(chats.single.documentId, 4);
-    expect(chats.single.isDocumentChat, isTrue);
+    expect(chats.single.key, const DocumentChatKey(4));
   });
 
   test('retrying while a past chat is being opened acts on the opened '
@@ -176,14 +175,14 @@ void main() {
     final chat = container.read(archiveChatProvider.notifier);
     answerWith('40 EUR.');
     await chat.ask('Water costs?');
-    final id = (await pastChats(container)).single.id;
+    final key = (await pastChats(container)).single.key as ArchiveChatKey;
     await chat.startNew();
     instance.serverErrorStatus = 500;
     await chat.ask('When does the lease end?');
     instance.serverErrorStatus = null;
     final sent = chatRequests().length;
 
-    final opening = chat.open(id);
+    final opening = chat.open(key);
     await chat.retry();
     await opening;
 
@@ -197,8 +196,8 @@ void main() {
   test('chats that end at the same time are all kept', () async {
     final container = await start();
     final history = container.read(chatHistoryProvider.notifier);
-    SavedChat chat(String id, String question) => SavedChat(
-      id: id,
+    SavedChat chat(ChatKey key, String question) => SavedChat(
+      key: key,
       updatedAt: DateTime(2026, 11, 26),
       messages: [
         ChatMessage.question(question),
@@ -207,8 +206,8 @@ void main() {
     );
 
     await Future.wait([
-      history.save(chat('archive-1', 'Water costs?')),
-      history.save(chat('archive-2', 'Until when?')),
+      history.save(chat(ArchiveChatKey.next(), 'Water costs?')),
+      history.save(chat(const DocumentChatKey(4), 'Until when?')),
     ]);
 
     expect(
@@ -237,11 +236,11 @@ void main() {
     await chat.ask('When does the lease end?');
     final open = (await pastChats(container)).first;
 
-    await container.read(chatHistoryProvider.notifier).delete(open.id);
+    await container.read(chatHistoryProvider.notifier).delete(open.key);
     await pumpEventQueue();
 
     expect((await pastChats(container)).map((c) => c.title), ['Water costs?']);
-    expect(history.records.keys, isNot(contains(open.id)));
+    expect(history.records.keys, isNot(contains(open.key.id)));
     expect(container.read(archiveChatProvider).messages, isEmpty);
   });
 
