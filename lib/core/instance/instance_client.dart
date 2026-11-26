@@ -7,6 +7,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../credentials/credentials.dart';
+import '../upload/upload_file.dart';
 import 'cursor_page.dart';
 import 'instance_error.dart';
 import 'instance_url.dart';
@@ -268,6 +269,49 @@ class InstanceClient {
   Future<Object?> postJson(String path, Object? body, {bool quiet = false}) =>
       _send('POST', path, body: body, quiet: quiet);
 
+  /// `POST` a `multipart/form-data` body: [fields] (a field with several
+  /// values is sent once per value) and each of [files] under its field
+  /// name. Returns the decoded JSON answer.
+  ///
+  /// [headers] are added to the request, for example an
+  /// `Idempotency-Key`. [onSendProgress] reports the bytes sent so far
+  /// and the total.
+  Future<Object?> postMultipart(
+    String path, {
+    Map<String, List<String>> fields = const {},
+    required List<(String field, UploadFile file)> files,
+    Map<String, String> headers = const {},
+    void Function(int sent, int total)? onSendProgress,
+  }) => _guard(() async {
+    final form = FormData();
+    for (final MapEntry(:key, :value) in fields.entries) {
+      for (final v in value) {
+        form.fields.add(MapEntry(key, v));
+      }
+    }
+    for (final (field, file) in files) {
+      form.files.add(
+        MapEntry(
+          field,
+          MultipartFile.fromStream(
+            file.openRead,
+            file.length,
+            filename: file.name,
+            contentType: DioMediaType.parse(file.mimeType),
+          ),
+        ),
+      );
+    }
+    final response = await _call<String>(
+      'POST',
+      path,
+      body: form,
+      headers: headers,
+      onSendProgress: onSendProgress,
+    );
+    return _checkedJson(response);
+  });
+
   /// How long a streamed answer may stay silent before it counts as
   /// timed out. The Instance sends a keep-alive comment every 15 seconds,
   /// so this is well above that.
@@ -401,6 +445,12 @@ class InstanceClient {
       query: query,
       body: body,
     );
+    return _checkedJson(response);
+  }
+
+  /// The decoded JSON of a 2xx [response]; throws the matching
+  /// [InstanceError] otherwise, or [NotPaperlessAiError] for non-JSON.
+  static Object? _checkedJson(Response<String> response) {
     _expectSuccess(response, response.data);
     final contentType = response.headers.value(Headers.contentTypeHeader);
     if (!(contentType?.contains('json') ?? false)) {
@@ -419,15 +469,20 @@ class InstanceClient {
     Map<String, Object?>? headers,
     Duration? receiveTimeout,
     CancelToken? cancelToken,
+    ProgressCallback? onSendProgress,
   }) async {
     try {
       return await _dio.requestUri<T>(
         url.resolve(path, query),
         data: body,
         cancelToken: cancelToken,
+        onSendProgress: onSendProgress,
         options: Options(
           method: method,
-          contentType: body == null ? null : Headers.jsonContentType,
+          // Dio sets the multipart boundary itself.
+          contentType: body == null || body is FormData
+              ? null
+              : Headers.jsonContentType,
           responseType: responseType,
           headers: headers,
           receiveTimeout: receiveTimeout,

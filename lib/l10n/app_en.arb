@@ -252,6 +252,19 @@
   "@homeUploadAvailable": {
     "description": "Subtitle of the upload entry when it can be used."
   },
+  "homeUploadProcessing": "{count, plural, =1{1 upload processing.} other{{count} uploads processing.}}",
+  "@homeUploadProcessing": {
+    "description": "Subtitle of the upload entry while uploaded Documents are still being processed.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeUploadFinished": "Uploads finished. Open to see the results.",
+  "@homeUploadFinished": {
+    "description": "Subtitle of the upload entry when earlier uploads have ended and their results were not looked at yet."
+  },
   "homeLibraries": "Libraries",
   "@homeLibraries": {
     "description": "Entry point for the Libraries of the Built-in Archive."
@@ -957,5 +970,276 @@
   "chatFilterNoOptions": "Your Instance offers no values yet.",
   "@chatFilterNoOptions": {
     "description": "Archive Chat filter sheet: shown under Correspondent or Document type when the Instance lists no value for it."
+  },
+  "uploadTitle": "Upload",
+  "@uploadTitle": {
+    "description": "Upload form: screen title."
+  },
+  "uploadFilesHeading": "Files",
+  "@uploadFilesHeading": {
+    "description": "Upload form: heading above the chosen files."
+  },
+  "uploadNoFiles": "Choose PDFs or images to add to your archive.",
+  "@uploadNoFiles": {
+    "description": "Upload form: shown while no file is chosen."
+  },
+  "uploadChooseFiles": "Choose files",
+  "@uploadChooseFiles": {
+    "description": "Upload form: button that opens the system file picker."
+  },
+  "uploadRemoveFile": "Remove file",
+  "@uploadRemoveFile": {
+    "description": "Upload form: tooltip of the button that removes a chosen file before upload."
+  },
+  "uploadDetailsHeading": "Details (optional)",
+  "@uploadDetailsHeading": {
+    "description": "Upload form: heading above the optional metadata."
+  },
+  "uploadTitleLabel": "Title",
+  "@uploadTitleLabel": {
+    "description": "Upload form: label of the title field."
+  },
+  "uploadDateLabel": "Date",
+  "@uploadDateLabel": {
+    "description": "Upload form: label of the document date."
+  },
+  "uploadClearDate": "Clear date",
+  "@uploadClearDate": {
+    "description": "Upload form: tooltip that clears the chosen date."
+  },
+  "uploadNotSet": "Not set",
+  "@uploadNotSet": {
+    "description": "Upload form: value of an optional field that is empty."
+  },
+  "uploadTagsLabel": "Tags",
+  "@uploadTagsLabel": {
+    "description": "Upload form: label of the tag choice."
+  },
+  "uploadCorrespondentLabel": "Correspondent",
+  "@uploadCorrespondentLabel": {
+    "description": "Upload form: label of the correspondent choice."
+  },
+  "uploadDocumentTypeLabel": "Document type",
+  "@uploadDocumentTypeLabel": {
+    "description": "Upload form: label of the document type choice."
+  },
+  "uploadLibraryLabel": "Library",
+  "@uploadLibraryLabel": {
+    "description": "Upload form: label of the target Library choice."
+  },
+  "uploadLibraryDefault": "Default",
+  "@uploadLibraryDefault": {
+    "description": "Upload form: the preselected Library option, which sends no Library and leaves the choice to the Instance."
+  },
+  "uploadNone": "None",
+  "@uploadNone": {
+    "description": "Upload form: option for no correspondent or document type."
+  },
+  "uploadStart": "Upload {count, plural, =1{1 file} other{{count} files}}",
+  "@uploadStart": {
+    "description": "Upload form: button that sends the chosen files.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "uploadResultsHeading": "Uploads",
+  "@uploadResultsHeading": {
+    "description": "Upload form: heading above the per-file results."
+  },
+  "uploadWaiting": "Waiting…",
+  "@uploadWaiting": {
+    "description": "Upload result: the file waits for its turn."
+  },
+  "uploadSending": "Uploading… {percent}%",
+  "@uploadSending": {
+    "description": "Upload result: the file is being sent.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "uploadProcessing": "Stored. Processing…",
+  "@uploadProcessing": {
+    "description": "Upload result: stored in the Built-in Archive, Processing Status still pending."
+  },
+  "uploadProcessed": "Ready.",
+  "@uploadProcessed": {
+    "description": "Upload result: processing has finished."
+  },
+  "uploadProcessingFailed": "Stored, but processing failed on the Instance.",
+  "@uploadProcessingFailed": {
+    "description": "Upload result: Processing Status failed."
+  },
+  "uploadProcessingSkipped": "Stored, but the Instance skipped processing.",
+  "@uploadProcessingSkipped": {
+    "description": "Upload result: Processing Status skipped."
+  },
+  "uploadStored": "Stored in your archive.",
+  "@uploadStored": {
+    "description": "Upload result: stored, Processing Status is not followed."
+  },
+  "uploadStatusUnknown": "Stored, but its status could not be checked.",
+  "@uploadStatusUnknown": {
+    "description": "Upload result: checking the Processing Status failed several times in a row; Try again checks once more."
+  },
+  "uploadDuplicate": "Already in your archive.",
+  "@uploadDuplicate": {
+    "description": "Upload result: the Instance already holds this file."
+  },
+  "uploadRejected": "Rejected by the Instance.",
+  "@uploadRejected": {
+    "description": "Upload result: the Instance refused the file."
+  },
+  "uploadRejectedReason": "Rejected by the Instance: {reason}",
+  "@uploadRejectedReason": {
+    "description": "Upload result: the Instance refused the file, with its reason.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "uploadFailed": "The Instance could not store the file.",
+  "@uploadFailed": {
+    "description": "Upload result: the Instance failed to store the file."
+  },
+  "uploadForwarded": "Sent to your archive. Processing continues there.",
+  "@uploadForwarded": {
+    "description": "Upload result in Companion Mode: forwarded, nothing to follow."
+  },
+  "uploadOpenDocument": "Open document",
+  "@uploadOpenDocument": {
+    "description": "Upload result: opens the uploaded Document."
+  },
+  "uploadMore": "Upload more",
+  "@uploadMore": {
+    "description": "Upload form: button that chooses more files after an upload."
+  },
+  "uploadDone": "Done",
+  "@uploadDone": {
+    "description": "Upload form: closes the form and forgets finished results."
+  },
+  "homeScan": "Scan paper",
+  "@homeScan": {
+    "description": "Home: entry that scans paper with the camera."
+  },
+  "homeScanAvailable": "Capture pages with the camera and upload them as one PDF.",
+  "@homeScanAvailable": {
+    "description": "Subtitle of the scan entry when it can be used."
+  },
+  "scanReviewTitle": "Review scan",
+  "@scanReviewTitle": {
+    "description": "Title of the screen that reviews scanned pages."
+  },
+  "scanPage": "Page {number}",
+  "@scanPage": {
+    "description": "Scan review: label of one page.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "scanPageOptions": "Options for page {number}",
+  "@scanPageOptions": {
+    "description": "Scan review: tooltip of the menu of one page.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "scanMoveUp": "Move up",
+  "@scanMoveUp": {
+    "description": "Scan review: moves a page one place earlier."
+  },
+  "scanMoveDown": "Move down",
+  "@scanMoveDown": {
+    "description": "Scan review: moves a page one place later."
+  },
+  "scanRetake": "Retake",
+  "@scanRetake": {
+    "description": "Scan review: scans one page again in its place."
+  },
+  "scanDelete": "Delete",
+  "@scanDelete": {
+    "description": "Scan review: removes one page."
+  },
+  "scanAddPages": "Add pages",
+  "@scanAddPages": {
+    "description": "Scan review: scans more pages after the last."
+  },
+  "scanFileName": "Scan {stamp}",
+  "@scanFileName": {
+    "description": "Scan review: name of the PDF built from the pages, without the .pdf extension. The stamp is the date and time of the scan, such as 2026-11-26 1430.",
+    "placeholders": {
+      "stamp": {
+        "type": "String"
+      }
+    }
+  },
+  "scanContinue": "Continue with {count, plural, =1{1 page} other{{count} pages}}",
+  "@scanContinue": {
+    "description": "Scan review: combines the pages into one PDF and opens the upload form.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scanNoPages": "No pages left. Add pages to continue.",
+  "@scanNoPages": {
+    "description": "Scan review: every page was deleted."
+  },
+  "scanDiscardTitle": "Discard scan?",
+  "@scanDiscardTitle": {
+    "description": "Scan review: title of the question before leaving with pages."
+  },
+  "scanDiscardBody": "The scanned pages will be lost.",
+  "@scanDiscardBody": {
+    "description": "Scan review: body of the question before leaving with pages."
+  },
+  "scanDiscard": "Discard",
+  "@scanDiscard": {
+    "description": "Scan review: leaves and drops the scanned pages."
+  },
+  "scanFailed": "The scanner could not start.",
+  "@scanFailed": {
+    "description": "Shown when the document scanner fails for another reason than camera access."
+  },
+  "cameraExplainTitle": "Camera access",
+  "@cameraExplainTitle": {
+    "description": "Title of the explanation shown before the system asks for the camera."
+  },
+  "cameraExplainBody": "To scan paper, the app needs your camera. Pages stay on this device until you upload them. Your device will ask for access next.",
+  "@cameraExplainBody": {
+    "description": "Explanation shown before the system asks for the camera."
+  },
+  "cameraExplainContinue": "Continue",
+  "@cameraExplainContinue": {
+    "description": "Continues to the system question for camera access."
+  },
+  "cameraDeniedTitle": "Camera access is off",
+  "@cameraDeniedTitle": {
+    "description": "Title shown when camera access was denied."
+  },
+  "cameraDeniedBody": "To scan paper, allow camera access for Paperless-AI in the system settings.",
+  "@cameraDeniedBody": {
+    "description": "Shown when camera access was denied; offers the settings."
+  },
+  "cameraOpenSettings": "Open settings",
+  "@cameraOpenSettings": {
+    "description": "Opens the app's page in the system settings."
+  },
+  "shareNothingToUpload": "Nothing to upload: only PDFs and images can be added.",
+  "@shareNothingToUpload": {
+    "description": "Shown when another app shared files to this app, but none of them is a PDF or an image."
+  },
+  "uploadScan": "Scan paper",
+  "@uploadScan": {
+    "description": "Upload form: button that scans paper with the camera."
   }
 }

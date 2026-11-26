@@ -39,6 +39,7 @@ class Capabilities {
     required this.upload,
     required this.hasLibraries,
     this.libraries = const [],
+    this.uploadLibraries = const [],
     this.username,
   });
 
@@ -83,6 +84,9 @@ class Capabilities {
       upload: upload,
       hasLibraries: archive.hasLibraries,
       libraries: archive.hasLibraries ? libraries : const [],
+      uploadLibraries: archive.hasLibraries
+          ? libraries.where(writable).toList()
+          : const [],
     );
   }
 
@@ -112,6 +116,9 @@ class Capabilities {
 
   /// The Libraries the key may read.
   final List<Library> libraries;
+
+  /// The [libraries] the user may add Documents to.
+  final List<Library> uploadLibraries;
 }
 
 /// Detects the [Capabilities] of the current connection.

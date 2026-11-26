@@ -6,13 +6,22 @@ import 'package:paperless_ai/core/cache/app_cache.dart';
 import 'package:paperless_ai/core/chat_history/chat_history_store.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
+import 'package:paperless_ai/core/scan/camera_permission.dart';
+import 'package:paperless_ai/core/scan/document_scanner.dart';
 import 'package:paperless_ai/core/install/install_marker.dart';
 import 'package:paperless_ai/core/share/share_service.dart';
+import 'package:paperless_ai/core/upload/document_picker.dart';
+import 'package:paperless_ai/core/upload/pending_upload_store.dart';
+import 'package:paperless_ai/core/upload/share_intake.dart';
 
 import 'fake_chat_history_store.dart';
 import 'fake_credential_store.dart';
+import 'fake_document_picker.dart';
+import 'fake_document_scanner.dart';
 import 'fake_install_marker.dart';
 import 'fake_instance.dart';
+import 'fake_pending_upload_store.dart';
+import 'fake_share_intake.dart';
 import 'fake_share_service.dart';
 
 /// Pumps the whole app with fakes at both seams (Instance HTTP and device).
@@ -25,6 +34,11 @@ Future<void> pumpTestApp(
   FakeInstallMarker? marker,
   FakeShareService? share,
   FakeChatHistoryStore? history,
+  FakeDocumentPicker? picker,
+  FakeShareIntake? shareIntake,
+  FakeDocumentScanner? scanner,
+  FakeCameraPermission? camera,
+  FakePendingUploadStore? pendingUploads,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -40,6 +54,19 @@ Future<void> pumpTestApp(
         shareServiceProvider.overrideWithValue(share ?? FakeShareService()),
         chatHistoryStoreProvider.overrideWithValue(
           history ?? FakeChatHistoryStore(),
+        ),
+        documentPickerProvider.overrideWithValue(
+          picker ?? FakeDocumentPicker(),
+        ),
+        shareIntakeProvider.overrideWithValue(shareIntake ?? FakeShareIntake()),
+        documentScannerProvider.overrideWithValue(
+          scanner ?? FakeDocumentScanner(),
+        ),
+        cameraPermissionProvider.overrideWithValue(
+          camera ?? FakeCameraPermission(),
+        ),
+        pendingUploadStoreProvider.overrideWithValue(
+          pendingUploads ?? FakePendingUploadStore(),
         ),
       ],
       child: PaperlessAiApp(locale: locale),

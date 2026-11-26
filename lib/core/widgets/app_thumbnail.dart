@@ -17,6 +17,10 @@ class AppThumbnail extends StatelessWidget {
     this.height = 64,
   });
 
+  /// A larger preview, where the image itself matters, such as a scanned
+  /// page under review.
+  const AppThumbnail.large({super.key, this.bytes}) : width = 72, height = 96;
+
   final Uint8List? bytes;
   final double width;
   final double height;

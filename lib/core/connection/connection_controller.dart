@@ -8,6 +8,7 @@ import '../instance/instance_client.dart';
 import '../instance/instance_error.dart';
 import '../instance/session_info.dart';
 import '../install/install_marker.dart';
+import '../upload/pending_upload_store.dart';
 
 /// Whether the app is connected to an Instance.
 sealed class ConnectionStatus {
@@ -74,12 +75,13 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     }
   }
 
-  /// Deletes the stored credentials, every cached piece of data and all
-  /// chat history.
+  /// Deletes the stored credentials, every cached piece of data, all chat
+  /// history and the uploads kept for the next start.
   Future<void> disconnect() async {
     await ref.read(credentialStoreProvider).clear();
     await ref.read(appCacheProvider).clear();
     await ref.read(chatHistoryStoreProvider).clear();
+    await ref.read(pendingUploadStoreProvider).write(const []);
     state = const AsyncData(Disconnected());
   }
 }

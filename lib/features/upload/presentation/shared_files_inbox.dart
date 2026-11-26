@@ -1,0 +1,64 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../app/app_messenger.dart';
+import '../../../app/router.dart';
+import '../../../core/connection/connection_controller.dart';
+import '../../../core/upload/share_intake.dart';
+import '../../../core/upload/upload_file.dart';
+import 'upload_entry.dart';
+
+/// Takes the files other apps share, at app start or while it runs, and
+/// opens them in the upload form once the app is connected and past its
+/// start-up screen. Shares that arrive before that wait here.
+class SharedFilesInbox {
+  SharedFilesInbox(this._ref) {
+    final intake = _ref.read(shareIntakeProvider);
+    _subscription = intake.sharedFiles.listen(_receive);
+    unawaited(intake.initialFiles().then(_receive));
+
+    final router = _ref.read(routerProvider);
+    router.routerDelegate.addListener(_deliver);
+    _ref.onDispose(() {
+      router.routerDelegate.removeListener(_deliver);
+      unawaited(_subscription.cancel());
+    });
+  }
+
+  final Ref _ref;
+  late final StreamSubscription<List<UploadFile>> _subscription;
+  final List<UploadFile> _waiting = [];
+
+  /// Keeps the PDFs and images of a share; the share menu may also hand
+  /// over other files sent along with them. A share with none of them is
+  /// explained.
+  void _receive(List<UploadFile> files) {
+    if (files.isEmpty) return;
+    final supported = files.where((f) => f.isPdfOrImage);
+    if (supported.isEmpty) {
+      _ref.read(appMessengerProvider).show((l10n) => l10n.shareNothingToUpload);
+      return;
+    }
+    _waiting.addAll(supported);
+    _deliver();
+  }
+
+  /// Opens the waiting files once the router shows a connected screen.
+  void _deliver() {
+    if (_waiting.isEmpty) return;
+    final connected =
+        _ref.read(connectionControllerProvider).value is Connected;
+    final location = _ref.read(routerProvider).state.matchedLocation;
+    if (!connected || !location.startsWith(AppRoutes.home)) return;
+    final files = List.of(_waiting);
+    _waiting.clear();
+    _ref.read(uploadEntryProvider).open(files);
+  }
+}
+
+/// The app's [SharedFilesInbox]. Watched by the root widget, so it listens
+/// for shares as long as the app runs.
+final sharedFilesInboxProvider = Provider<SharedFilesInbox>(
+  SharedFilesInbox.new,
+);

@@ -38,4 +38,25 @@ void main() {
       );
     }
   });
+
+  test('the app is offered in the share menu for one or several PDFs and '
+      'images', () {
+    final manifest = File('android/app/src/main/AndroidManifest.xml')
+        .readAsStringSync()
+        .replaceAll(RegExp(r'\s+'), ' ');
+
+    for (final action in ['SEND', 'SEND_MULTIPLE']) {
+      expect(
+        manifest,
+        contains(
+          '<intent-filter> '
+          '<action android:name="android.intent.action.$action"/> '
+          '<category android:name="android.intent.category.DEFAULT"/> '
+          '<data android:mimeType="application/pdf"/> '
+          '<data android:mimeType="image/*"/> '
+          '</intent-filter>',
+        ),
+      );
+    }
+  });
 }

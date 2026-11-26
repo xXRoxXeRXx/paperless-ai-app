@@ -42,3 +42,32 @@ class AppMenuButton<T> extends StatelessWidget {
     ],
   );
 }
+
+/// An icon button that opens a menu of actions, for example what can be
+/// done with one item of a list. Unlike [AppMenuButton] nothing is
+/// checked: choosing an option runs it.
+class AppActionMenuButton<T> extends StatelessWidget {
+  const AppActionMenuButton({
+    super.key,
+    this.icon = Icons.more_vert,
+    required this.tooltip,
+    required this.options,
+    required this.onSelected,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final List<AppMenuOption<T>> options;
+  final ValueChanged<T> onSelected;
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<T>(
+    icon: Icon(icon),
+    tooltip: tooltip,
+    onSelected: onSelected,
+    itemBuilder: (context) => [
+      for (final option in options)
+        PopupMenuItem<T>(value: option.value, child: Text(option.label)),
+    ],
+  );
+}

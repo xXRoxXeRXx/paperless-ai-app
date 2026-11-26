@@ -5,7 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../../app/router.dart';
 import '../../../core/instance/instance_error_text.dart';
-import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_state_view.dart';
@@ -21,25 +21,13 @@ class ChatHistoryScreen extends ConsumerWidget {
 
   Future<void> _confirmDeleteAll(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.chatDeleteAllConfirmTitle),
-        content: Text(l10n.chatDeleteAllConfirmBody),
-        actions: [
-          AppButton(
-            label: l10n.cancel,
-            style: AppButtonStyle.text,
-            onPressed: () => Navigator.of(context).pop(false),
-          ),
-          AppButton(
-            label: l10n.chatDeleteAllButton,
-            onPressed: () => Navigator.of(context).pop(true),
-          ),
-        ],
-      ),
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: l10n.chatDeleteAllConfirmTitle,
+      body: l10n.chatDeleteAllConfirmBody,
+      confirmLabel: l10n.chatDeleteAllButton,
     );
-    if (confirmed ?? false) {
+    if (confirmed) {
       await ref.read(chatHistoryProvider.notifier).deleteAll();
     }
   }

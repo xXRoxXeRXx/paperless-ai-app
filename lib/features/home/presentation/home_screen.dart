@@ -8,11 +8,15 @@ import '../../../core/capabilities/capabilities_text.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../connection/presentation/capabilities_state_view.dart';
+import '../../scan/presentation/scan_capture.dart';
 import '../../theme_sample/presentation/appearance_section.dart';
+import '../../upload/presentation/upload_controller.dart';
+import '../../upload/presentation/upload_entry.dart';
 
 /// Home screen while connected. Offers the entry points the [Capabilities]
 /// allow; some of the features behind them arrive in later phases.
@@ -21,25 +25,13 @@ class HomeScreen extends ConsumerWidget {
 
   Future<void> _confirmDisconnect(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.disconnectConfirmTitle),
-        content: Text(l10n.disconnectConfirmBody),
-        actions: [
-          AppButton(
-            label: l10n.cancel,
-            style: AppButtonStyle.text,
-            onPressed: () => Navigator.of(context).pop(false),
-          ),
-          AppButton(
-            label: l10n.disconnectButton,
-            onPressed: () => Navigator.of(context).pop(true),
-          ),
-        ],
-      ),
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: l10n.disconnectConfirmTitle,
+      body: l10n.disconnectConfirmBody,
+      confirmLabel: l10n.disconnectButton,
     );
-    if (confirmed ?? false) {
+    if (confirmed) {
       await ref.read(connectionControllerProvider.notifier).disconnect();
     }
   }
@@ -121,15 +113,20 @@ class _Connected extends ConsumerWidget {
 /// Chat, upload and Library entry points, gated by the [Capabilities]:
 /// unusable ones stay visible but disabled with the reason; Library
 /// controls appear only when the Instance has Libraries.
-class _EntryPoints extends StatelessWidget {
+class _EntryPoints extends ConsumerWidget {
   const _EntryPoints({required this.capabilities});
 
   final Capabilities capabilities;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final caps = capabilities;
+    final uploadUnavailable = unavailableReasonText(
+      l10n,
+      caps.upload,
+      missingPermission: l10n.accessUploadMissingPermission,
+    );
     return Column(
       children: [
         _EntryTile(
@@ -154,12 +151,17 @@ class _EntryPoints extends StatelessWidget {
         _EntryTile(
           icon: Icons.upload_file_outlined,
           title: l10n.homeUpload,
-          subtitle: l10n.homeUploadAvailable,
-          unavailableReason: unavailableReasonText(
-            l10n,
-            caps.upload,
-            missingPermission: l10n.accessUploadMissingPermission,
-          ),
+          subtitle: _uploadSubtitle(l10n, ref.watch(uploadControllerProvider)),
+          unavailableReason: uploadUnavailable,
+          onTap: () => ref.read(uploadEntryProvider).open(),
+        ),
+        // A scan is uploaded: the reason above covers it too.
+        _EntryTile(
+          icon: Icons.document_scanner_outlined,
+          title: l10n.homeScan,
+          subtitle: l10n.homeScanAvailable,
+          enabled: uploadUnavailable == null,
+          onTap: () => startScan(context, ref),
         ),
         if (caps.hasLibraries)
           _EntryTile(
@@ -172,12 +174,22 @@ class _EntryPoints extends StatelessWidget {
   }
 }
 
+/// What the upload entry says: how many uploads are still processing,
+/// that earlier uploads ended, or what it is for.
+String _uploadSubtitle(AppLocalizations l10n, UploadFormState upload) {
+  final processing = upload.items.where((i) => i.processing).length;
+  if (processing > 0) return l10n.homeUploadProcessing(processing);
+  if (upload.items.isNotEmpty) return l10n.homeUploadFinished;
+  return l10n.homeUploadAvailable;
+}
+
 class _EntryTile extends StatelessWidget {
   const _EntryTile({
     required this.icon,
     required this.title,
     required this.subtitle,
     this.unavailableReason,
+    this.enabled = true,
     this.onTap,
   });
 
@@ -190,12 +202,16 @@ class _EntryTile extends StatelessWidget {
   /// Why the function cannot be used; null when it can.
   final String? unavailableReason;
 
+  /// False disables the function without a reason of its own, when an
+  /// entry nearby already gives it.
+  final bool enabled;
+
   /// Opens the function; null while it is not built yet.
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final available = unavailableReason == null;
+    final available = enabled && unavailableReason == null;
     return AppCard(
       padded: false,
       child: AppListItem(

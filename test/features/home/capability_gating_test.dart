@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/widgets/app_list_item.dart';
 
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
@@ -26,6 +27,8 @@ Future<void> _startConnected(
 
 Future<void> _openConnectionDetails(WidgetTester tester) async {
   await tester.scrollUntilVisible(find.text('Connection details'), 100);
+  await tester.ensureVisible(find.text('Connection details'));
+  await tester.pumpAndSettle();
   await tester.tap(find.text('Connection details'));
   await tester.pumpAndSettle();
 }
@@ -54,7 +57,9 @@ void main() {
     expect(find.text('Libraries'), findsNothing);
   });
 
-  testWidgets('a read-only key gets chat and upload explained', (tester) async {
+  testWidgets('a read-only key gets chat, upload and scan explained', (
+    tester,
+  ) async {
     final instance = FakeInstance();
     instance.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'read'});
     await _startConnected(tester, instance);
@@ -63,10 +68,19 @@ void main() {
       find.text('Your API Key lacks the chat permission.'),
       findsOneWidget,
     );
+    // Said once: the scan entry below upload is disabled with it.
     expect(
       find.text('Your API Key lacks the upload permission.'),
       findsOneWidget,
     );
+    await tester.scrollUntilVisible(find.text('Scan paper'), 100);
+    final scan = tester.widget<AppListItem>(
+      find.ancestor(
+        of: find.text('Scan paper'),
+        matching: find.byType(AppListItem),
+      ),
+    );
+    expect(scan.enabled, isFalse);
   });
 
   testWidgets('connection details show mode and Capabilities', (tester) async {
