@@ -67,4 +67,49 @@ void main() {
     await tester.pumpAndSettle();
     expect(badge, findsOneWidget);
   });
+
+  group('while the Instance thinks', () {
+    Future<StreamController<String>> askAndWait(WidgetTester tester) async {
+      final stream = StreamController<String>();
+      final instance = FakeInstance()..chatStream = stream;
+      await openArchiveChat(tester, instance);
+      await sendChatQuestion(tester, 'Is it paid?');
+      return stream;
+    }
+
+    testWidgets('its dots keep moving until text arrives', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final stream = await askAndWait(tester);
+
+      expect(find.bySemanticsLabel('Thinking'), findsOneWidget);
+      await tester.pump(AppMotionTokens.pulse);
+      expect(tester.hasRunningAnimations, isTrue);
+
+      stream
+        ..add(FakeSse.done())
+        ..close();
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Thinking'), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('its dots hold still when the device asks for less motion', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      final semantics = tester.ensureSemantics();
+      final stream = await askAndWait(tester);
+      await tester.pump(AppMotionTokens.pulse);
+
+      expect(find.bySemanticsLabel('Thinking'), findsOneWidget);
+      expect(tester.hasRunningAnimations, isFalse);
+      await stream.close();
+      await tester.pumpAndSettle();
+      semantics.dispose();
+    });
+  });
 }
