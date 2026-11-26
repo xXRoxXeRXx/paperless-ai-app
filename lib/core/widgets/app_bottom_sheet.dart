@@ -13,6 +13,8 @@ Future<void> showAppBottomSheet(
   double initialSize = 0.75,
 }) => showModalBottomSheet<void>(
   context: context,
+  // Above the App Shell's navigation bar, not inside the tab.
+  useRootNavigator: true,
   isScrollControlled: true,
   showDragHandle: true,
   useSafeArea: true,
