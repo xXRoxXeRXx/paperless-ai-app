@@ -6,7 +6,8 @@ import 'app_button.dart';
 /// A centered full-area state: empty, failed or loading. Feature code
 /// uses this for every list state instead of building its own.
 class AppStateView extends StatelessWidget {
-  /// Nothing to show yet, with an [icon] and explanation.
+  /// Nothing to show yet, with an [icon] and explanation, and optionally
+  /// a [footer] below it, such as suggestions to start with.
   const AppStateView({
     super.key,
     required String this.title,
@@ -14,6 +15,7 @@ class AppStateView extends StatelessWidget {
     this.icon,
     this.actionLabel,
     this.onAction,
+    this.footer,
   }) : _loading = false,
        _error = false;
 
@@ -25,6 +27,7 @@ class AppStateView extends StatelessWidget {
     this.actionLabel,
     this.onAction,
   }) : icon = Icons.error_outline,
+       footer = null,
        _loading = false,
        _error = true;
 
@@ -35,6 +38,7 @@ class AppStateView extends StatelessWidget {
       icon = null,
       actionLabel = null,
       onAction = null,
+      footer = null,
       _loading = true,
       _error = false;
 
@@ -43,6 +47,7 @@ class AppStateView extends StatelessWidget {
   final IconData? icon;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final Widget? footer;
   final bool _loading;
   final bool _error;
 
@@ -89,6 +94,10 @@ class AppStateView extends StatelessWidget {
                 style: AppButtonStyle.tonal,
                 onPressed: onAction,
               ),
+            ],
+            if (footer != null) ...[
+              const SizedBox(height: AppSpacingTokens.lg),
+              footer!,
             ],
           ],
         ),
