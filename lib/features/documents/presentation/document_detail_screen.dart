@@ -1,10 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../app/router.dart';
+import '../../../core/capabilities/capabilities.dart';
+import '../../../core/instance/instance_error.dart';
 import '../../../core/share/share_service.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_segmented_choice.dart';
+import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'document_detail_controller.dart';
 import 'document_details_view.dart';
@@ -13,7 +18,8 @@ import 'document_file_view.dart';
 enum _DetailView { file, details }
 
 /// One Document, read-only: the file in an in-app viewer and its
-/// metadata, with share and "open in another app".
+/// metadata, with share, "open in another app" and, when the Capabilities
+/// allow it, a Document Chat about it.
 class DocumentDetailScreen extends ConsumerStatefulWidget {
   const DocumentDetailScreen({super.key, required this.documentId});
 
@@ -66,6 +72,9 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
     // Watched here so the file loads while the details are shown.
     final file = ref.watch(documentFileProvider(_id));
     final canHandOver = file.hasValue && !_handingOver;
+    final canChat =
+        ref.watch(capabilitiesProvider).value?.documentChat.isAvailable ??
+        false;
 
     return Scaffold(
       appBar: AppBar(
@@ -74,6 +83,12 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
+          if (canChat)
+            AppIconButton(
+              tooltip: l10n.chatAskAboutDocument,
+              icon: Icons.forum_outlined,
+              onPressed: () => context.push(AppRoutes.documentChat(_id)),
+            ),
           AppIconButton(
             tooltip: l10n.detailShare,
             icon: Icons.share_outlined,
@@ -87,51 +102,63 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
         ],
       ),
       body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacingTokens.md,
-                AppSpacingTokens.sm,
-                AppSpacingTokens.md,
-                AppSpacingTokens.sm,
-              ),
-              child: AppSegmentedChoice<_DetailView>(
-                options: [
-                  AppChoiceOption(
-                    value: _DetailView.file,
-                    label: l10n.detailViewFile,
-                    icon: Icons.description_outlined,
+        child: _isGone(detail.error)
+            ? AppStateView(
+                icon: Icons.visibility_off_outlined,
+                title: l10n.detailNotAvailableTitle,
+                message: l10n.detailNotAvailableBody,
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacingTokens.md,
+                      AppSpacingTokens.sm,
+                      AppSpacingTokens.md,
+                      AppSpacingTokens.sm,
+                    ),
+                    child: AppSegmentedChoice<_DetailView>(
+                      options: [
+                        AppChoiceOption(
+                          value: _DetailView.file,
+                          label: l10n.detailViewFile,
+                          icon: Icons.description_outlined,
+                        ),
+                        AppChoiceOption(
+                          value: _DetailView.details,
+                          label: l10n.detailViewDetails,
+                          icon: Icons.info_outline,
+                        ),
+                      ],
+                      selected: _view,
+                      onChanged: (view) => setState(() => _view = view),
+                    ),
                   ),
-                  AppChoiceOption(
-                    value: _DetailView.details,
-                    label: l10n.detailViewDetails,
-                    icon: Icons.info_outline,
+                  Expanded(
+                    child: switch (_view) {
+                      _DetailView.file => DocumentFileView(
+                        documentId: _id,
+                        file: file,
+                        onOpenInOtherApp: canHandOver
+                            ? () => _handOver(share: false)
+                            : null,
+                      ),
+                      _DetailView.details => DocumentDetailsView(
+                        documentId: _id,
+                        detail: detail,
+                      ),
+                    },
                   ),
                 ],
-                selected: _view,
-                onChanged: (view) => setState(() => _view = view),
               ),
-            ),
-            Expanded(
-              child: switch (_view) {
-                _DetailView.file => DocumentFileView(
-                  documentId: _id,
-                  file: file,
-                  onOpenInOtherApp: canHandOver
-                      ? () => _handOver(share: false)
-                      : null,
-                ),
-                _DetailView.details => DocumentDetailsView(
-                  documentId: _id,
-                  detail: detail,
-                ),
-              },
-            ),
-          ],
-        ),
       ),
     );
   }
+
+  /// The Document no longer exists or the API Key may no longer read it,
+  /// for example a Source of an older chat answer. Trying again cannot
+  /// help, unlike a network failure.
+  static bool _isGone(Object? error) =>
+      error is NotFoundError || error is ForbiddenError;
 }

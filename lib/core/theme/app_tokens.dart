@@ -21,6 +21,8 @@ abstract final class AppShapeTokens {
 
 /// Spacing scale on a 4-point grid.
 abstract final class AppSpacingTokens {
+  /// Half a grid step, for hairline gaps inside small badges.
+  static const xxs = 2.0;
   static const xs = 4.0;
   static const sm = 8.0;
   static const md = 16.0;

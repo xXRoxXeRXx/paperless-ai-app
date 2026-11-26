@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/cache/app_cache.dart';
+import 'package:paperless_ai/core/chat_history/chat_history_store.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
@@ -13,6 +14,7 @@ import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/instance/session_info.dart';
 import 'package:paperless_ai/core/install/install_marker.dart';
 
+import '../../support/fake_chat_history_store.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_install_marker.dart';
 import '../../support/fake_instance.dart';
@@ -22,6 +24,7 @@ void main() {
   late FakeCredentialStore store;
   late FakeAppCache cache;
   late FakeInstallMarker marker;
+  late FakeChatHistoryStore history;
 
   final credentials = Credentials(
     url: InstanceUrl.parse(FakeInstance.baseUrl),
@@ -35,6 +38,7 @@ void main() {
         credentialStoreProvider.overrideWithValue(store),
         appCacheProvider.overrideWithValue(cache),
         installMarkerProvider.overrideWithValue(marker),
+        chatHistoryStoreProvider.overrideWithValue(history),
       ],
     );
     addTearDown(container.dispose);
@@ -46,6 +50,7 @@ void main() {
     store = FakeCredentialStore();
     cache = FakeAppCache();
     marker = FakeInstallMarker();
+    history = FakeChatHistoryStore();
   });
 
   test('starts disconnected when nothing is stored', () async {
@@ -71,21 +76,21 @@ void main() {
     },
   );
 
-  test(
-    'first launch after an install wipes leftover credentials and cache',
-    () async {
-      store.stored = credentials;
-      marker = FakeInstallMarker.freshInstall();
-      final container = makeContainer();
+  test('first launch after an install wipes leftover credentials, cache and '
+      'chat history', () async {
+    store.stored = credentials;
+    history.records['archive-1'] = '{}';
+    marker = FakeInstallMarker.freshInstall();
+    final container = makeContainer();
 
-      final status = await container.read(connectionControllerProvider.future);
+    final status = await container.read(connectionControllerProvider.future);
 
-      expect(status, isA<Disconnected>());
-      expect(store.stored, isNull);
-      expect(cache.clears, 1);
-      expect(marker.launched, isTrue);
-    },
-  );
+    expect(status, isA<Disconnected>());
+    expect(store.stored, isNull);
+    expect(cache.clears, 1);
+    expect(history.records, isEmpty);
+    expect(marker.launched, isTrue);
+  });
 
   test('later launches keep the stored credentials', () async {
     store.stored = credentials;
@@ -194,21 +199,26 @@ void main() {
     });
   });
 
-  test('disconnect deletes credentials and cached data', () async {
-    store.stored = credentials;
-    final container = makeContainer();
-    await container.read(connectionControllerProvider.future);
+  test(
+    'disconnect deletes credentials, cached data and chat history',
+    () async {
+      store.stored = credentials;
+      history.records['archive-1'] = '{}';
+      final container = makeContainer();
+      await container.read(connectionControllerProvider.future);
 
-    await container.read(connectionControllerProvider.notifier).disconnect();
+      await container.read(connectionControllerProvider.notifier).disconnect();
 
-    expect(store.stored, isNull);
-    expect(cache.clears, 1);
-    expect(
-      container.read(connectionControllerProvider).value,
-      isA<Disconnected>(),
-    );
-    expect(container.read(instanceClientProvider), isNull);
-  });
+      expect(store.stored, isNull);
+      expect(cache.clears, 1);
+      expect(history.records, isEmpty);
+      expect(
+        container.read(connectionControllerProvider).value,
+        isA<Disconnected>(),
+      );
+      expect(container.read(instanceClientProvider), isNull);
+    },
+  );
 
   test('credentials never print the API Key', () {
     expect(credentials.toString(), isNot(contains(FakeInstance.validKey)));

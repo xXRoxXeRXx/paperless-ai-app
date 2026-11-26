@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../core/unset.dart';
+
 /// [ids] with [id] added (when [picked]) or removed; the others keep their
 /// order.
 List<int> toggleId(List<int> ids, int id, {required bool picked}) => [
@@ -123,8 +125,6 @@ class DayRange {
   int get hashCode => Object.hash(from, to);
 }
 
-const Object _unset = Object();
-
 /// Which Documents the list shows and in which order: sort, keyword
 /// search, filters and Library. Immutable; change it with [copyWith].
 ///
@@ -173,7 +173,7 @@ class DocumentQuery {
     List<int>? documentTypeIds,
     DayRange? created,
     DayRange? added,
-    Object? libraryId = _unset,
+    Object? libraryId = unset,
   }) => DocumentQuery(
     sort: sort ?? this.sort,
     text: text ?? this.text,
@@ -182,9 +182,7 @@ class DocumentQuery {
     documentTypeIds: documentTypeIds ?? this.documentTypeIds,
     created: created ?? this.created,
     added: added ?? this.added,
-    libraryId: identical(libraryId, _unset)
-        ? this.libraryId
-        : libraryId as int?,
+    libraryId: identical(libraryId, unset) ? this.libraryId : libraryId as int?,
   );
 
   /// The query limited to Library [id] (null: every readable Library).

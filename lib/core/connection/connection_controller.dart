@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../cache/app_cache.dart';
+import '../chat_history/chat_history_store.dart';
 import '../credentials/credential_store.dart';
 import '../credentials/credentials.dart';
 import '../instance/instance_client.dart';
@@ -39,14 +40,15 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
         : Connected(credentials: stored);
   }
 
-  /// On the first launch after an install, deletes credentials and cache
-  /// that an earlier install left behind (the iOS Keychain survives an
-  /// uninstall), so a reinstall never reconnects silently.
+  /// On the first launch after an install, deletes credentials, cache and
+  /// chat history that an earlier install left behind (the iOS Keychain
+  /// survives an uninstall), so a reinstall never reconnects silently.
   Future<void> _wipeLeftoversFromEarlierInstall() async {
     final marker = ref.read(installMarkerProvider);
     if (await marker.hasLaunched()) return;
     await ref.read(credentialStoreProvider).clear();
     await ref.read(appCacheProvider).clear();
+    await ref.read(chatHistoryStoreProvider).clear();
     await marker.markLaunched();
   }
 
@@ -72,10 +74,12 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     }
   }
 
-  /// Deletes the stored credentials and every cached piece of data.
+  /// Deletes the stored credentials, every cached piece of data and all
+  /// chat history.
   Future<void> disconnect() async {
     await ref.read(credentialStoreProvider).clear();
     await ref.read(appCacheProvider).clear();
+    await ref.read(chatHistoryStoreProvider).clear();
     state = const AsyncData(Disconnected());
   }
 }

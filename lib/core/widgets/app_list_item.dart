@@ -13,6 +13,7 @@ class AppListItem extends StatelessWidget {
     this.isThreeLine = false,
     this.below,
     this.trailingIcon,
+    this.trailing,
     this.onTap,
     this.enabled = true,
     this.inset = true,
@@ -34,6 +35,9 @@ class AppListItem extends StatelessWidget {
   /// Extra content under the [subtitle], such as a search snippet.
   final Widget? below;
   final IconData? trailingIcon;
+
+  /// A trailing widget such as an action button; replaces [trailingIcon].
+  final Widget? trailing;
   final VoidCallback? onTap;
   final bool enabled;
 
@@ -59,7 +63,7 @@ class AppListItem extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [?(subtitle == null ? null : Text(subtitle!)), below!],
           ),
-    trailing: trailingIcon == null ? null : Icon(trailingIcon),
+    trailing: trailing ?? (trailingIcon == null ? null : Icon(trailingIcon)),
     onTap: onTap,
   );
 }

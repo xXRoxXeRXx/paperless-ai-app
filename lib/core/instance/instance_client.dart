@@ -268,6 +268,93 @@ class InstanceClient {
   Future<Object?> postJson(String path, Object? body, {bool quiet = false}) =>
       _send('POST', path, body: body, quiet: quiet);
 
+  /// How long a streamed answer may stay silent before it counts as
+  /// timed out. The Instance sends a keep-alive comment every 15 seconds,
+  /// so this is well above that.
+  static const eventStreamIdleTimeout = Duration(seconds: 60);
+
+  /// `POST` a JSON body and receive a server-sent event stream, such as a
+  /// chat answer. Emits the response text as it arrives, in network-sized
+  /// chunks (multi-byte characters are never split).
+  ///
+  /// An error answer before the stream starts (rate limit, missing scope,
+  /// chat switched off) is emitted as its [InstanceError], like for
+  /// [postJson]; so is a connection failure while streaming. Cancelling the
+  /// subscription closes the connection, which stops the Instance from
+  /// answering further.
+  Stream<String> postEventStream(String path, Object? body) {
+    final cancel = CancelToken();
+    StreamSubscription<String>? subscription;
+    late final StreamController<String> out;
+
+    Future<void> start() async {
+      try {
+        final response = await _guard(() async {
+          final response = await _call<ResponseBody>(
+            'POST',
+            path,
+            body: body,
+            responseType: ResponseType.stream,
+            headers: {'accept': 'text/event-stream'},
+            receiveTimeout: eventStreamIdleTimeout,
+            cancelToken: cancel,
+          );
+          final status = response.statusCode ?? 0;
+          if (status < 200 || status >= 300) {
+            _expectSuccess(response, await _readText(response.data));
+          }
+          final contentType = response.headers.value(Headers.contentTypeHeader);
+          if (!(contentType?.contains('text/event-stream') ?? false)) {
+            throw const NotPaperlessAiError();
+          }
+          return response;
+        });
+        if (cancel.isCancelled) {
+          // Stopped while waiting for the answer: close it unread.
+          await response.data?.stream.listen(null).cancel();
+          await out.close();
+          return;
+        }
+        subscription = utf8.decoder
+            .bind(response.data!.stream)
+            .listen(
+              out.add,
+              onError: (Object e, StackTrace s) {
+                out.addError(
+                  e is DioException
+                      ? _mapException(e)
+                      : const UnreachableError(),
+                  s,
+                );
+                // cancelOnError ends the subscription without onDone.
+                out.close();
+              },
+              onDone: out.close,
+              cancelOnError: true,
+            );
+      } on Object catch (e, s) {
+        if (!cancel.isCancelled) out.addError(e, s);
+        await out.close();
+      }
+    }
+
+    out = StreamController<String>(
+      onListen: start,
+      onPause: () => subscription?.pause(),
+      onResume: () => subscription?.resume(),
+      onCancel: () async {
+        cancel.cancel();
+        await subscription?.cancel();
+      },
+    );
+    return out.stream;
+  }
+
+  static Future<String?> _readText(ResponseBody? body) async {
+    if (body == null) return null;
+    return utf8.decoder.bind(body.stream).join();
+  }
+
   /// Releases the connection pool.
   void close() {
     _dio.close(force: true);
@@ -330,16 +417,20 @@ class InstanceClient {
     Object? body,
     ResponseType? responseType,
     Map<String, Object?>? headers,
+    Duration? receiveTimeout,
+    CancelToken? cancelToken,
   }) async {
     try {
       return await _dio.requestUri<T>(
         url.resolve(path, query),
         data: body,
+        cancelToken: cancelToken,
         options: Options(
           method: method,
           contentType: body == null ? null : Headers.jsonContentType,
           responseType: responseType,
           headers: headers,
+          receiveTimeout: receiveTimeout,
         ),
       );
     } on DioException catch (e) {

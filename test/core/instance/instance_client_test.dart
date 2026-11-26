@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
@@ -368,6 +371,127 @@ void main() {
         clientFor().getBinary('/api/documents/42/thumb'),
         throwsA(isA<InternalError>()),
       );
+    });
+  });
+
+  group('event streams', () {
+    test('streams the answer text as it arrives, split as sent', () async {
+      instance.chatChunks = ['data: {"type":"del', 'ta","text":"Hi"}\n\n'];
+
+      final chunks = await clientFor().postEventStream('/api/rag/chat', {
+        'question': 'Hello?',
+      }).toList();
+
+      expect(chunks.join(), 'data: {"type":"delta","text":"Hi"}\n\n');
+      final request = instance.requests.single;
+      expect(request.method, 'POST');
+      expect(request.data, {'question': 'Hello?'});
+      expect(request.headers['accept'], 'text/event-stream');
+    });
+
+    test('an error answer before the stream is thrown as usual', () async {
+      instance.ragEnabled = false;
+
+      await expectLater(
+        clientFor().postEventStream('/api/rag/chat', {'question': 'q'}).first,
+        throwsA(isA<ConflictError>().having((e) => e.code, 'code', isNull)),
+      );
+    });
+
+    test('a missing AI provider is a conflict with its code', () async {
+      instance.aiConfigured = false;
+
+      await expectLater(
+        clientFor().postEventStream('/api/rag/chat', {'question': 'q'}).first,
+        throwsA(
+          isA<ConflictError>().having((e) => e.code, 'code', 'not_configured'),
+        ),
+      );
+    });
+
+    test('rate limiting carries the retry delay', () async {
+      instance.keys[FakeInstance.validKey] = const FakeApiKey(
+        rateLimited: true,
+      );
+
+      await expectLater(
+        clientFor().postEventStream('/api/rag/chat', {'question': 'q'}).first,
+        throwsA(
+          isA<RateLimitedError>().having(
+            (e) => e.retryAfter,
+            'retryAfter',
+            const Duration(seconds: 12),
+          ),
+        ),
+      );
+    });
+
+    test('a missing chat permission is announced', () async {
+      instance.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'read'});
+      final client = clientFor();
+      final announced = <InstanceError>[];
+      client.permissionErrors.listen(announced.add);
+
+      await expectLater(
+        client.postEventStream('/api/rag/chat', {'question': 'q'}).first,
+        throwsA(isA<MissingScopeError>()),
+      );
+      await pumpEventQueue();
+      expect(announced, hasLength(1));
+    });
+
+    test('an unreachable Instance is a network error', () async {
+      instance.networkFailure = FakeNetworkFailure.unreachable;
+
+      await expectLater(
+        clientFor().postEventStream('/api/rag/chat', {'question': 'q'}).first,
+        throwsA(isA<UnreachableError>()),
+      );
+    });
+
+    test('cancelling closes the connection', () async {
+      final controller = StreamController<String>();
+      instance.chatStream = controller;
+      final received = <String>[];
+      final subscription = clientFor()
+          .postEventStream('/api/rag/chat', {'question': 'q'})
+          .listen(received.add);
+      controller.add(FakeSse.delta('A'));
+      await pumpEventQueue();
+
+      await subscription.cancel();
+      await pumpEventQueue();
+
+      expect(received.join(), FakeSse.delta('A'));
+      expect(instance.chatCancellations, 1);
+    });
+
+    test('a connection that breaks while streaming is a network error, '
+        'and the stream ends', () async {
+      final controller = StreamController<String>();
+      instance.chatStream = controller;
+      final errors = <Object>[];
+      final ended = Completer<void>();
+      clientFor()
+          .postEventStream('/api/rag/chat', {'question': 'q'})
+          .listen(null, onError: errors.add, onDone: ended.complete);
+      controller.add(FakeSse.delta('A'));
+      await pumpEventQueue();
+
+      controller.addError(const SocketException('Connection reset'));
+      await pumpEventQueue();
+
+      expect(errors.single, isA<UnreachableError>());
+      expect(ended.isCompleted, isTrue);
+    });
+
+    test('cancelling before the answer arrives sends nothing more', () async {
+      final subscription = clientFor()
+          .postEventStream('/api/rag/chat', {'question': 'q'})
+          .listen((_) => fail('no data expected'));
+
+      await subscription.cancel();
+      await pumpEventQueue();
     });
   });
 }

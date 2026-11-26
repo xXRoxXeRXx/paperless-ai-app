@@ -32,7 +32,7 @@ class DocumentDetailsView extends ConsumerWidget {
         return AppStateView.error(
           title: l10n.detailLoadFailed,
           message: errorText(l10n, detail.error),
-          actionLabel: l10n.documentsTryAgain,
+          actionLabel: l10n.tryAgain,
           onAction: () => ref.invalidate(documentDetailProvider(documentId)),
         );
       }

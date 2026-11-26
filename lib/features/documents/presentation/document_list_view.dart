@@ -41,7 +41,7 @@ class DocumentListView extends ConsumerWidget {
         AppStateView.error(
           title: l10n.documentsLoadFailed,
           message: errorText(l10n, state.error),
-          actionLabel: l10n.documentsTryAgain,
+          actionLabel: l10n.tryAgain,
           onAction: () => ref.invalidate(documentListProvider),
         ),
       );
@@ -83,7 +83,7 @@ class DocumentListView extends ConsumerWidget {
           if (loaded.loadMoreError != null) {
             return AppListFooter.error(
               message: l10n.documentsLoadMoreFailed,
-              actionLabel: l10n.documentsTryAgain,
+              actionLabel: l10n.tryAgain,
               onAction: list.loadMore,
             );
           }

@@ -240,6 +240,10 @@
   "@homeArchiveChatAvailable": {
     "description": "Subtitle of the Archive Chat entry when it can be used."
   },
+  "homePastChatsSubtitle": "Continue or delete your earlier chats.",
+  "@homePastChatsSubtitle": {
+    "description": "Subtitle of the past chats entry on Home; its title is chatHistoryTitle."
+  },
   "homeUpload": "Upload",
   "@homeUpload": {
     "description": "Entry point for adding documents."
@@ -507,9 +511,9 @@
       }
     }
   },
-  "documentsTryAgain": "Try again",
-  "@documentsTryAgain": {
-    "description": "Document list: retry button."
+  "tryAgain": "Try again",
+  "@tryAgain": {
+    "description": "Retry button after something failed, anywhere in the app."
   },
   "detailFallbackFileName": "Document-{id}",
   "@detailFallbackFileName": {
@@ -571,6 +575,14 @@
   "detailStatusPending": "Not processed yet",
   "@detailStatusPending": {
     "description": "Processing Status: not processed yet (pending)."
+  },
+  "detailNotAvailableTitle": "Document not available",
+  "@detailNotAvailableTitle": {
+    "description": "Document detail: title when the Document no longer exists or the API Key may no longer read it, for example when opened from a chat Source."
+  },
+  "detailNotAvailableBody": "It may have been deleted, or your API Key can no longer read it.",
+  "@detailNotAvailableBody": {
+    "description": "Document detail: explanation under detailNotAvailableTitle."
   },
   "detailLoadFailed": "Could not load the document",
   "@detailLoadFailed": {
@@ -802,5 +814,148 @@
   "semanticDisabled": "Semantic search is switched off on your Paperless-AI Instance.",
   "@semanticDisabled": {
     "description": "Semantic search: error when RAG is disabled on the Instance (HTTP 409)."
+  },
+  "chatEmptyTitle": "Ask your archive",
+  "@chatEmptyTitle": {
+    "description": "Archive Chat: title of the empty conversation."
+  },
+  "chatEmptyBody": "Ask a question in plain language. Answers name the documents they come from.",
+  "@chatEmptyBody": {
+    "description": "Archive Chat: explanation in the empty conversation."
+  },
+  "chatInputHint": "Ask a question",
+  "@chatInputHint": {
+    "description": "Chat: hint in the question field."
+  },
+  "chatSend": "Send",
+  "@chatSend": {
+    "description": "Chat: tooltip of the send button."
+  },
+  "chatStop": "Stop answer",
+  "@chatStop": {
+    "description": "Chat: tooltip of the button that stops the arriving answer."
+  },
+  "chatStopped": "Stopped",
+  "@chatStopped": {
+    "description": "Chat: note under an answer the user stopped."
+  },
+  "chatSources": "Sources",
+  "@chatSources": {
+    "description": "Chat: heading above the Sources of an answer."
+  },
+  "chatErrorDisabled": "Chat is switched off on your Paperless-AI Instance.",
+  "@chatErrorDisabled": {
+    "description": "Chat: error when RAG/chat is disabled on the Instance (HTTP 409 without code)."
+  },
+  "chatErrorNotConfigured": "No AI provider is set up on your Paperless-AI Instance. An administrator needs to configure one.",
+  "@chatErrorNotConfigured": {
+    "description": "Chat: error when the Instance has no AI provider configured (HTTP 409 not_configured)."
+  },
+  "chatErrorInterrupted": "The answer was cut off before it was finished.",
+  "@chatErrorInterrupted": {
+    "description": "Chat: error when the answer stream ended without being complete."
+  },
+  "chatErrorAnswer": "The Instance could not answer: {message}",
+  "@chatErrorAnswer": {
+    "description": "Chat: error sent by the Instance while answering; message is the Instance's English text.",
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "chatErrorDocumentUnavailable": "This document is not available. It may have been deleted, or your API Key can no longer read it.",
+  "@chatErrorDocumentUnavailable": {
+    "description": "Document Chat: the Instance could not find the Document the questions are about."
+  },
+  "chatAskAboutDocument": "Ask about this document",
+  "@chatAskAboutDocument": {
+    "description": "Document detail: action that opens the Document Chat about this document."
+  },
+  "chatDocumentTitle": "Document Chat",
+  "@chatDocumentTitle": {
+    "description": "Document Chat: screen title; the document's title is shown below it."
+  },
+  "chatDocumentEmptyTitle": "Ask this document",
+  "@chatDocumentEmptyTitle": {
+    "description": "Document Chat: title of the empty conversation."
+  },
+  "chatDocumentEmptyBody": "Ask a question in plain language. Answers come from this document only.",
+  "@chatDocumentEmptyBody": {
+    "description": "Document Chat: explanation in the empty conversation."
+  },
+  "chatHistoryTitle": "Past chats",
+  "@chatHistoryTitle": {
+    "description": "Chat history: screen title and the tooltip of the action that opens it."
+  },
+  "chatNew": "New chat",
+  "@chatNew": {
+    "description": "Archive Chat: action that starts a new, empty conversation; the current one stays in the history."
+  },
+  "chatHistoryEmptyTitle": "No past chats",
+  "@chatHistoryEmptyTitle": {
+    "description": "Chat history: title when no conversation is kept."
+  },
+  "chatHistoryEmptyBody": "Your Archive Chats and Document Chats are kept here, on this device only.",
+  "@chatHistoryEmptyBody": {
+    "description": "Chat history: explanation when no conversation is kept."
+  },
+  "chatHistoryArchive": "Archive Chat · {date}",
+  "@chatHistoryArchive": {
+    "description": "Chat history: subtitle of a past Archive Chat with the date of its last answer.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "chatHistoryDocument": "Document Chat · {date}",
+  "@chatHistoryDocument": {
+    "description": "Chat history: subtitle of a past Document Chat with the date of its last answer.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "chatDelete": "Delete chat",
+  "@chatDelete": {
+    "description": "Chat history: tooltip of the action that deletes one past chat."
+  },
+  "chatDeleteAll": "Delete all chats",
+  "@chatDeleteAll": {
+    "description": "Chat history: tooltip of the action that deletes every past chat."
+  },
+  "chatDeleteAllConfirmTitle": "Delete all chats?",
+  "@chatDeleteAllConfirmTitle": {
+    "description": "Chat history: title of the confirmation before deleting every past chat."
+  },
+  "chatDeleteAllConfirmBody": "Every past Archive Chat and Document Chat is removed from this device.",
+  "@chatDeleteAllConfirmBody": {
+    "description": "Chat history: body of the confirmation before deleting every past chat."
+  },
+  "chatDeleteAllButton": "Delete all",
+  "@chatDeleteAllButton": {
+    "description": "Chat history: confirming button that deletes every past chat."
+  },
+  "chatSourceMarker": "Source {number}: {title}",
+  "@chatSourceMarker": {
+    "description": "Chat: tooltip of a Source marker in an answer, naming the Source it points to.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "chatFilterOptionsFailed": "Filter choices could not be loaded",
+  "@chatFilterOptionsFailed": {
+    "description": "Archive Chat filter sheet: title when the Instance's list of valid filter values could not be loaded."
+  },
+  "chatFilterNoOptions": "Your Instance offers no values yet.",
+  "@chatFilterNoOptions": {
+    "description": "Archive Chat filter sheet: shown under Correspondent or Document type when the Instance lists no value for it."
   }
 }

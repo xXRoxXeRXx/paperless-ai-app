@@ -1,0 +1,180 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/credentials/credentials.dart';
+import 'package:paperless_ai/core/instance/instance_url.dart';
+
+import '../../support/fake_credential_store.dart';
+import '../../support/fake_instance.dart';
+import '../../support/test_app.dart';
+
+final _credentials = Credentials(
+  url: InstanceUrl.parse(FakeInstance.baseUrl),
+  apiKey: FakeInstance.validKey,
+);
+
+const _waterBill = FakeSemanticSource(
+  8,
+  title: 'Water bill',
+  score: 0.81,
+  correspondent: 'City Water',
+  created: '2026-03-14',
+);
+
+/// Starts connected to [instance], opens the Archive Chat, asks one
+/// question and lets its whole answer arrive.
+Future<void> _askArchive(
+  WidgetTester tester,
+  FakeInstance instance, {
+  String question = 'What did I pay for water?',
+  Locale locale = const Locale('en'),
+}) async {
+  await pumpTestApp(
+    tester,
+    locale: locale,
+    instance: instance,
+    store: FakeCredentialStore(_credentials),
+  );
+  await tester.tap(
+    find.text(locale.languageCode == 'de' ? 'Archiv-Chat' : 'Archive Chat'),
+  );
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byType(TextField), question);
+  await tester.testTextInput.receiveAction(TextInputAction.send);
+  await tester.pumpAndSettle();
+}
+
+FakeInstance _instanceAnswering({
+  List<FakeDocument> documents = const [
+    FakeDocument(8, title: 'Water bill 2026'),
+  ],
+}) => FakeInstance()
+  ..documents = documents
+  ..chatChunks = [
+    FakeSse.sources(const [_waterBill]),
+    FakeSse.delta('You paid 40 EUR [1].'),
+    FakeSse.done(),
+  ];
+
+void main() {
+  testWidgets('tapping a listed Source opens its Document', (tester) async {
+    final instance = _instanceAnswering();
+    await _askArchive(tester, instance);
+
+    await tester.tap(find.text('Water bill'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Water bill 2026'), findsOneWidget);
+    expect(find.text('Details'), findsOneWidget);
+    expect(
+      instance.requests.where((r) => r.uri.path == '/api/documents/8'),
+      isNotEmpty,
+    );
+  });
+
+  testWidgets('tapping a marker in the answer opens its Document', (
+    tester,
+  ) async {
+    final instance = _instanceAnswering();
+    await _askArchive(tester, instance);
+
+    await tester.tap(find.byTooltip('Source 1: Water bill'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Water bill 2026'), findsOneWidget);
+    expect(find.text('Details'), findsOneWidget);
+  });
+
+  testWidgets('going back returns to the same place in the conversation', (
+    tester,
+  ) async {
+    final instance = _instanceAnswering();
+    await _askArchive(tester, instance, question: 'First question');
+    for (final question in ['Second question', 'Third question']) {
+      await tester.enterText(find.byType(TextField), question);
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await tester.pumpAndSettle();
+    }
+    // Scroll back up to the first answer and open its Source.
+    await tester.scrollUntilVisible(
+      find.text('First question'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    final scrolled = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position
+        .pixels;
+    expect(scrolled, greaterThan(0));
+    final firstSource = find.text('Water bill').last;
+    await tester.tap(firstSource);
+    await tester.pumpAndSettle();
+    expect(find.text('Water bill 2026'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    expect(find.text('First question'), findsOneWidget);
+    expect(find.text('Third question'), findsOneWidget);
+    expect(
+      tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position
+          .pixels,
+      scrolled,
+    );
+    expect(
+      instance.requests.where((r) => r.uri.path == '/api/rag/chat'),
+      hasLength(3),
+    );
+  });
+
+  group('a Source the user may no longer read says it is not available', () {
+    testWidgets('deleted since the answer', (tester) async {
+      final instance = _instanceAnswering(documents: const []);
+      await _askArchive(tester, instance);
+
+      await tester.tap(find.text('Water bill'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Document not available'), findsOneWidget);
+      expect(
+        find.text(
+          'It may have been deleted, or your API Key can no longer read it.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Try again'), findsNothing);
+      expect(find.text('Details'), findsNothing);
+    });
+
+    testWidgets('in a Library the key may no longer read', (tester) async {
+      final instance = _instanceAnswering()
+        ..failRequest = (r) =>
+            r.uri.path.startsWith('/api/documents/8') ? 403 : null;
+      await _askArchive(tester, instance);
+
+      await tester.tap(find.byTooltip('Source 1: Water bill'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Document not available'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('You paid 40 EUR', findRichText: true),
+        findsOneWidget,
+      );
+      expect(find.text('Water bill'), findsOneWidget);
+    });
+
+    testWidgets('in German', (tester) async {
+      final instance = _instanceAnswering(documents: const []);
+      await _askArchive(tester, instance, locale: const Locale('de'));
+
+      await tester.tap(find.text('Water bill'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Dokument nicht verfügbar'), findsOneWidget);
+    });
+  });
+}

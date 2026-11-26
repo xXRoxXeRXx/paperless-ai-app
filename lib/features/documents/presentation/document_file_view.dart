@@ -31,7 +31,7 @@ class DocumentFileView extends ConsumerWidget {
         return AppStateView.error(
           title: l10n.detailFileLoadFailed,
           message: errorText(l10n, file.error),
-          actionLabel: l10n.documentsTryAgain,
+          actionLabel: l10n.tryAgain,
           onAction: () => ref.invalidate(documentFileProvider(documentId)),
         );
       }

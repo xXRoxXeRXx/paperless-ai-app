@@ -15,7 +15,7 @@ import '../../connection/presentation/capabilities_state_view.dart';
 import '../../theme_sample/presentation/appearance_section.dart';
 
 /// Home screen while connected. Offers the entry points the [Capabilities]
-/// allow; the features behind them arrive in later phases.
+/// allow; some of the features behind them arrive in later phases.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -141,6 +141,15 @@ class _EntryPoints extends StatelessWidget {
             caps.archiveChat,
             missingPermission: l10n.accessChatMissingPermission,
           ),
+          onTap: () => context.push(AppRoutes.archiveChat),
+        ),
+        // Past chats are on the device, so they open whatever the
+        // Capabilities say.
+        _EntryTile(
+          icon: Icons.history,
+          title: l10n.chatHistoryTitle,
+          subtitle: l10n.homePastChatsSubtitle,
+          onTap: () => context.push(AppRoutes.chatHistory),
         ),
         _EntryTile(
           icon: Icons.upload_file_outlined,
@@ -169,6 +178,7 @@ class _EntryTile extends StatelessWidget {
     required this.title,
     required this.subtitle,
     this.unavailableReason,
+    this.onTap,
   });
 
   final IconData icon;
@@ -179,6 +189,9 @@ class _EntryTile extends StatelessWidget {
 
   /// Why the function cannot be used; null when it can.
   final String? unavailableReason;
+
+  /// Opens the function; null while it is not built yet.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -191,9 +204,13 @@ class _EntryTile extends StatelessWidget {
         title: title,
         subtitle: unavailableReason ?? subtitle,
         trailingIcon: available ? Icons.chevron_right : null,
-        onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppLocalizations.of(context).homeComingLater)),
-        ),
+        onTap:
+            onTap ??
+            () => ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(AppLocalizations.of(context).homeComingLater),
+              ),
+            ),
       ),
     );
   }
