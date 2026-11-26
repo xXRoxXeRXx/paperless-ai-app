@@ -124,7 +124,7 @@ void main() {
   });
 
   test('a retry with the same Idempotency-Key after a lost answer creates '
-      'no second Document', () async {
+      'no second Document and is answered as its duplicate', () async {
     instance.loseNextUploadAnswer = true;
     final before = instance.documents.length;
 
@@ -142,7 +142,15 @@ void main() {
       idempotencyKey: 'same',
     );
 
-    expect(retried, isA<UploadStored>());
+    // The Instance names the Document the lost attempt stored.
+    expect(
+      retried,
+      isA<UploadDuplicate>().having(
+        (d) => d.documentId,
+        'documentId',
+        instance.documents.last.id,
+      ),
+    );
     expect(instance.documents.length, before + 1);
     expect(instance.uploads.map((u) => u.idempotencyKey), ['same', 'same']);
   });

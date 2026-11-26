@@ -129,8 +129,8 @@ void main() {
     expect(find.text('Open document'), findsOneWidget);
   });
 
-  testWidgets('a file whose answer was lost is retried with the same key and '
-      'stored only once', (tester) async {
+  testWidgets('a file whose answer was lost is retried with the same key, '
+      'stored only once and still followed until processed', (tester) async {
     final instance = FakeInstance()..loseNextUploadAnswer = true;
     await _openUpload(tester, instance);
     final before = instance.documents.length;
@@ -149,6 +149,11 @@ void main() {
     expect(keys, hasLength(2));
     expect(keys.first, isNotNull);
     expect(keys.last, keys.first);
+
+    instance.setStatus(instance.documents.last.id, 'processed');
+    await _nextPoll(tester);
+    expect(find.text('Ready.'), findsOneWidget);
+    expect(find.text('Open document'), findsOneWidget);
   });
 
   testWidgets('every file gets its own Idempotency-Key', (tester) async {

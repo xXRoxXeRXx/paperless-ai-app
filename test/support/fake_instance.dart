@@ -379,8 +379,8 @@ class FakeInstance implements HttpClientAdapter {
   /// Every upload the Instance received, in order (retries included).
   final List<FakeUpload> uploads = [];
 
-  /// Results already given per `Idempotency-Key` and file: a repeat gets
-  /// the same result instead of storing the file again.
+  /// The first result given per `Idempotency-Key` and file: a repeat is
+  /// answered from it instead of storing the file again.
   final Map<String, Map<String, Object?>> _idempotentResults = {};
   int _nextDocumentId = 1000;
   int _nextTaskId = 1;
@@ -784,7 +784,8 @@ class FakeInstance implements HttpClientAdapter {
   ];
 
   /// `POST /api/documents/upload`: one result per file, in order. A
-  /// repeated `Idempotency-Key` gets the earlier result again.
+  /// repeated `Idempotency-Key` stores nothing: a file stored before is
+  /// answered as `duplicate` of that Document, any other result again.
   Future<ResponseBody> _upload(RequestOptions options, FormData form) async {
     final fields = <String, List<String>>{};
     for (final f in form.fields) {
@@ -808,8 +809,16 @@ class FakeInstance implements HttpClientAdapter {
         ),
       );
       final replay = key == null ? null : _idempotentResults['$key/$name'];
-      final result = replay ?? _store(name, file, fields);
-      if (key != null && result['status'] != 'failed') {
+      final result = switch (replay) {
+        {'status': 'stored', 'documentId': final id} => {
+          'filename': name,
+          'status': 'duplicate',
+          'documentId': id,
+        },
+        null => _store(name, file, fields),
+        _ => replay,
+      };
+      if (key != null && replay == null && result['status'] != 'failed') {
         _idempotentResults['$key/$name'] = result;
       }
       results.add(result);

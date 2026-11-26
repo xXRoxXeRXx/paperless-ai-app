@@ -2,13 +2,13 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
-
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/session_info.dart';
+import '../../../core/unset.dart';
 import '../../../core/upload/pending_upload_store.dart';
 import '../data/upload_repository.dart';
 
@@ -27,6 +27,7 @@ class UploadItem {
     this.error,
     this.tracking = false,
     this.status,
+    this.afterLostAnswer = false,
   });
 
   /// A Document stored before the app last ended whose processing had not
@@ -67,6 +68,10 @@ class UploadItem {
   /// The Processing Status once it reached an end; null while pending.
   final ProcessingStatus? status;
 
+  /// Sent again after the answer to an earlier attempt was lost: that
+  /// attempt may have stored the file already.
+  final bool afterLostAnswer;
+
   /// Not sent yet and not failed: waits for its turn.
   bool get waiting => !sending && result == null && error == null;
 
@@ -84,14 +89,16 @@ class UploadItem {
   /// Nothing more happens to this file.
   bool get finished => !sending && !waiting && !canRetry && !processing;
 
+  /// A copy with the given fields changed; [result], [error] and [status]
+  /// are cleared by an explicit null.
   UploadItem copyWith({
     bool? sending,
     double? progress,
-    UploadResult? result,
-    Object? error,
-    bool clearError = false,
+    Object? result = unset,
+    Object? error = unset,
     bool? tracking,
-    ProcessingStatus? status,
+    Object? status = unset,
+    bool? afterLostAnswer,
   }) => UploadItem(
     id: id,
     file: file,
@@ -99,10 +106,13 @@ class UploadItem {
     idempotencyKey: idempotencyKey,
     sending: sending ?? this.sending,
     progress: progress ?? this.progress,
-    result: result ?? this.result,
-    error: clearError ? null : error ?? this.error,
+    result: identical(result, unset) ? this.result : result as UploadResult?,
+    error: identical(error, unset) ? this.error : error,
     tracking: tracking ?? this.tracking,
-    status: status ?? this.status,
+    status: identical(status, unset)
+        ? this.status
+        : status as ProcessingStatus?,
+    afterLostAnswer: afterLostAnswer ?? this.afterLostAnswer,
   );
 }
 
@@ -236,11 +246,11 @@ class UploadController extends Notifier<UploadFormState> {
     if (item == null || !item.canRetry) return;
     _update(
       id,
-      (i) => UploadItem(
-        id: i.id,
-        file: i.file,
-        metadata: i.metadata,
-        idempotencyKey: i.idempotencyKey,
+      (i) => i.copyWith(
+        progress: 0,
+        result: null,
+        error: null,
+        afterLostAnswer: i.afterLostAnswer || i.error != null,
       ),
     );
     await _sendWaiting();
@@ -280,7 +290,7 @@ class UploadController extends Notifier<UploadFormState> {
     if (repository == null) return;
     _update(item.id, (i) => i.copyWith(sending: true, progress: 0));
     try {
-      final result = await repository.upload(
+      var result = await repository.upload(
         item.file,
         item.metadata,
         idempotencyKey: item.idempotencyKey,
@@ -289,6 +299,13 @@ class UploadController extends Notifier<UploadFormState> {
         },
       );
       if (!ref.mounted) return;
+      // The lost attempt stored the file: the Instance names it as a
+      // duplicate of itself. Followed like any stored file.
+      if (item.afterLostAnswer) {
+        if (result case UploadDuplicate(:final documentId?)) {
+          result = UploadStored(documentId);
+        }
+      }
       final track = result is UploadStored && _canTrack();
       _update(
         item.id,
