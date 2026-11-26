@@ -191,5 +191,16 @@
   "chatDocumentTitle": "Dokument-Chat",
   "chatDocumentEmptyTitle": "Frag dieses Dokument",
   "chatDocumentEmptyBody": "Stell eine Frage in eigenen Worten. Antworten stammen nur aus diesem Dokument.",
+  "chatHistoryTitle": "Frühere Chats",
+  "chatNew": "Neuer Chat",
+  "chatHistoryEmptyTitle": "Keine früheren Chats",
+  "chatHistoryEmptyBody": "Deine Archiv-Chats und Dokument-Chats werden hier aufbewahrt, nur auf diesem Gerät.",
+  "chatHistoryArchive": "Archiv-Chat · {date}",
+  "chatHistoryDocument": "Dokument-Chat · {date}",
+  "chatDelete": "Chat löschen",
+  "chatDeleteAll": "Alle Chats löschen",
+  "chatDeleteAllConfirmTitle": "Alle Chats löschen?",
+  "chatDeleteAllConfirmBody": "Alle früheren Archiv-Chats und Dokument-Chats werden von diesem Gerät entfernt.",
+  "chatDeleteAllButton": "Alle löschen",
   "chatSourceMarker": "Quelle {number}: {title}"
 }

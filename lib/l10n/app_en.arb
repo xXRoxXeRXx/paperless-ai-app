@@ -868,6 +868,60 @@
   "@chatDocumentEmptyBody": {
     "description": "Document Chat: explanation in the empty conversation."
   },
+  "chatHistoryTitle": "Past chats",
+  "@chatHistoryTitle": {
+    "description": "Chat history: screen title and the tooltip of the action that opens it."
+  },
+  "chatNew": "New chat",
+  "@chatNew": {
+    "description": "Archive Chat: action that starts a new, empty conversation; the current one stays in the history."
+  },
+  "chatHistoryEmptyTitle": "No past chats",
+  "@chatHistoryEmptyTitle": {
+    "description": "Chat history: title when no conversation is kept."
+  },
+  "chatHistoryEmptyBody": "Your Archive Chats and Document Chats are kept here, on this device only.",
+  "@chatHistoryEmptyBody": {
+    "description": "Chat history: explanation when no conversation is kept."
+  },
+  "chatHistoryArchive": "Archive Chat · {date}",
+  "@chatHistoryArchive": {
+    "description": "Chat history: subtitle of a past Archive Chat with the date of its last answer.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "chatHistoryDocument": "Document Chat · {date}",
+  "@chatHistoryDocument": {
+    "description": "Chat history: subtitle of a past Document Chat with the date of its last answer.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "chatDelete": "Delete chat",
+  "@chatDelete": {
+    "description": "Chat history: tooltip of the action that deletes one past chat."
+  },
+  "chatDeleteAll": "Delete all chats",
+  "@chatDeleteAll": {
+    "description": "Chat history: tooltip of the action that deletes every past chat."
+  },
+  "chatDeleteAllConfirmTitle": "Delete all chats?",
+  "@chatDeleteAllConfirmTitle": {
+    "description": "Chat history: title of the confirmation before deleting every past chat."
+  },
+  "chatDeleteAllConfirmBody": "Every past Archive Chat and Document Chat is removed from this device.",
+  "@chatDeleteAllConfirmBody": {
+    "description": "Chat history: body of the confirmation before deleting every past chat."
+  },
+  "chatDeleteAllButton": "Delete all",
+  "@chatDeleteAllButton": {
+    "description": "Chat history: confirming button that deletes every past chat."
+  },
   "chatSourceMarker": "Source {number}: {title}",
   "@chatSourceMarker": {
     "description": "Chat: tooltip of a citation marker in an answer, naming the Source it cites.",

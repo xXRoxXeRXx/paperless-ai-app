@@ -1,0 +1,165 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/credentials/credentials.dart';
+import 'package:paperless_ai/core/instance/instance_url.dart';
+
+import '../../support/fake_chat_history_store.dart';
+import '../../support/fake_credential_store.dart';
+import '../../support/fake_instance.dart';
+import '../../support/test_app.dart';
+
+final _credentials = Credentials(
+  url: InstanceUrl.parse(FakeInstance.baseUrl),
+  apiKey: FakeInstance.validKey,
+);
+
+/// Starts the app connected, on the same device as every other start with
+/// [history], and opens the Archive Chat.
+Future<void> _openArchiveChat(
+  WidgetTester tester,
+  FakeInstance instance,
+  FakeChatHistoryStore history,
+) async {
+  // Ends an app that is already running, so this is a fresh start.
+  await tester.pumpWidget(const SizedBox());
+  await pumpTestApp(
+    tester,
+    instance: instance,
+    store: FakeCredentialStore(_credentials),
+    history: history,
+  );
+  await tester.tap(find.text('Archive Chat'));
+  await tester.pumpAndSettle();
+}
+
+/// Asks [question] and lets the scripted answer [answer] arrive in full.
+Future<void> _ask(
+  WidgetTester tester,
+  FakeInstance instance,
+  String question,
+  String answer,
+) async {
+  instance.chatChunks = [FakeSse.delta(answer), FakeSse.done()];
+  await tester.enterText(find.byType(TextField), question);
+  await tester.testTextInput.receiveAction(TextInputAction.send);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openPastChats(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Past chats'));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  late FakeInstance instance;
+  late FakeChatHistoryStore history;
+
+  setUp(() {
+    instance = FakeInstance()
+      ..documents = const [
+        FakeDocument(4, title: 'Lease', mimeType: 'image/png'),
+      ];
+    history = FakeChatHistoryStore();
+  });
+
+  testWidgets('past Archive Chats are listed after a restart and can be '
+      'continued', (tester) async {
+    await _openArchiveChat(tester, instance, history);
+    await _ask(tester, instance, 'Water costs?', '40 EUR.');
+    await tester.tap(find.byTooltip('New chat'));
+    await tester.pumpAndSettle();
+    expect(find.text('40 EUR.', findRichText: true), findsNothing);
+    await _ask(tester, instance, 'When does the lease end?', 'In 2027.');
+
+    await _openArchiveChat(tester, instance, history);
+    expect(find.text('Ask your archive'), findsOneWidget);
+    await _openPastChats(tester);
+    expect(find.text('When does the lease end?'), findsOneWidget);
+    expect(find.text('Water costs?'), findsOneWidget);
+    expect(find.textContaining('Archive Chat ·'), findsNWidgets(2));
+
+    await tester.tap(find.text('Water costs?'));
+    await tester.pumpAndSettle();
+    expect(find.text('Water costs?'), findsOneWidget);
+    expect(find.text('40 EUR.', findRichText: true), findsOneWidget);
+    await _ask(tester, instance, 'And last year?', '35 EUR.');
+
+    final sent = instance.requests.last.data as Map<Object?, Object?>;
+    expect(sent['history'], [
+      {'role': 'user', 'content': 'Water costs?'},
+      {'role': 'assistant', 'content': '40 EUR.'},
+    ]);
+  });
+
+  testWidgets('a past Document Chat opens its Document Chat', (tester) async {
+    await pumpTestApp(
+      tester,
+      instance: instance,
+      store: FakeCredentialStore(_credentials),
+      history: history,
+    );
+    await tester.tap(find.text('Documents'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lease'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Ask about this document'));
+    await tester.pumpAndSettle();
+    instance.documentChatChunks = [
+      FakeSse.delta('Until 2027.'),
+      FakeSse.done(),
+    ];
+    await tester.enterText(find.byType(TextField), 'Until when?');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pumpAndSettle();
+
+    await _openArchiveChat(tester, instance, history);
+    await _openPastChats(tester);
+    expect(find.textContaining('Document Chat ·'), findsOneWidget);
+    await tester.tap(find.text('Until when?'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Document Chat'), findsOneWidget);
+    expect(find.text('Until 2027.', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('one past chat can be deleted', (tester) async {
+    await _openArchiveChat(tester, instance, history);
+    await _ask(tester, instance, 'Water costs?', '40 EUR.');
+    await tester.tap(find.byTooltip('New chat'));
+    await tester.pumpAndSettle();
+    await _ask(tester, instance, 'When does the lease end?', 'In 2027.');
+    await _openPastChats(tester);
+
+    await tester.tap(find.byTooltip('Delete chat').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Water costs?'), findsNothing);
+    expect(find.text('When does the lease end?'), findsOneWidget);
+    expect(history.records, hasLength(1));
+  });
+
+  testWidgets('all past chats can be deleted after confirming', (tester) async {
+    await _openArchiveChat(tester, instance, history);
+    await _ask(tester, instance, 'Water costs?', '40 EUR.');
+    await _openPastChats(tester);
+
+    await tester.tap(find.byTooltip('Delete all chats'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Water costs?'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Delete all chats'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete all'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Water costs?'), findsNothing);
+    expect(find.text('No past chats'), findsOneWidget);
+    expect(history.records, isEmpty);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Ask your archive'), findsOneWidget);
+  });
+}

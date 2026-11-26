@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/connection/connection_controller.dart';
 import '../features/chat/presentation/archive_chat_screen.dart';
+import '../features/chat/presentation/chat_history_screen.dart';
 import '../features/chat/presentation/document_chat_screen.dart';
 import '../features/connect/presentation/connect_screen.dart';
 import '../features/connection/presentation/connection_summary_screen.dart';
@@ -35,6 +36,9 @@ abstract final class AppRoutes {
 
   /// The Archive Chat.
   static const archiveChat = '/home/chat';
+
+  /// The past Archive Chats and Document Chats kept on the device.
+  static const chatHistory = '$archiveChat/history';
 
   /// Theme preview: the shared widgets in light and dark mode. Reachable
   /// with and without a connection.
@@ -100,6 +104,12 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'chat',
             builder: (context, state) => const ArchiveChatScreen(),
+            routes: [
+              GoRoute(
+                path: 'history',
+                builder: (context, state) => const ChatHistoryScreen(),
+              ),
+            ],
           ),
           GoRoute(
             path: 'documents',
