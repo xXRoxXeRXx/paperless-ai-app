@@ -860,6 +860,10 @@
       }
     }
   },
+  "chatErrorDocumentUnavailable": "This document is not available. It may have been deleted, or your API Key can no longer read it.",
+  "@chatErrorDocumentUnavailable": {
+    "description": "Document Chat: the Instance could not find the Document the questions are about."
+  },
   "chatAskAboutDocument": "Ask about this document",
   "@chatAskAboutDocument": {
     "description": "Document detail: action that opens the Document Chat about this document."

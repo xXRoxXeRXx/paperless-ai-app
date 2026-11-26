@@ -136,6 +136,11 @@ abstract class ChatController extends Notifier<ChatConversation> {
   @protected
   String newHistoryId();
 
+  /// What an error the Instance sent while answering means, where its
+  /// text tells reliably; otherwise [error] itself.
+  @protected
+  Object failureOf(ChatStreamError error) => error;
+
   /// The Document a Document Chat is about; null for an Archive Chat.
   @protected
   int? get historyDocumentId => null;
@@ -271,7 +276,7 @@ abstract class ChatController extends Notifier<ChatConversation> {
         );
         _complete();
       case ChatStreamError():
-        _fail(event);
+        _fail(failureOf(event));
     }
   }
 
@@ -406,6 +411,14 @@ class DocumentChatController extends ChatController {
 
   @override
   int? get historyDocumentId => documentId;
+
+  /// The Instance reports a Document it cannot find with the status code
+  /// of Paperless-ngx in its text, such as "Request failed (404)".
+  @override
+  Object failureOf(ChatStreamError error) =>
+      RegExp(r'\b404\b').hasMatch(error.message)
+      ? const NotFoundError()
+      : error;
 
   @override
   Stream<ChatEvent>? openAnswer(String question, List<ChatTurn> history) => ref

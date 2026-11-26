@@ -230,6 +230,7 @@ String chatFailureText(AppLocalizations l10n, Object? failure) =>
       ConflictError() => l10n.chatErrorDisabled,
       ChatStreamError(:final message) => l10n.chatErrorAnswer(message),
       ChatInterrupted() => l10n.chatErrorInterrupted,
+      NotFoundError() => l10n.chatErrorDocumentUnavailable,
       _ => errorText(l10n, failure),
     };
 

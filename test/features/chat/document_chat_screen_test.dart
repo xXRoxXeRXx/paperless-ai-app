@@ -155,6 +155,26 @@ void main() {
     );
   });
 
+  testWidgets('a Document that is gone says it is not available', (
+    tester,
+  ) async {
+    final instance = FakeInstance()..documents = const [_lease];
+    await _openDocument(tester, instance);
+    await _askAboutIt(tester);
+    instance.documents = const [];
+
+    await _ask(tester, 'Until when?');
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'This document is not available. It may have been deleted, or your '
+        'API Key can no longer read it.',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('a rate limit shows the retry delay', (tester) async {
     final instance = FakeInstance()..documents = const [_lease];
     await _openDocument(tester, instance);
