@@ -24,8 +24,7 @@ class DeviceDocumentPicker implements DocumentPicker {
       for (final file in picked)
         UploadFile(
           name: file.name,
-          mimeType:
-              UploadFile.mimeTypeFor(file.name) ?? 'application/octet-stream',
+          mimeType: UploadFile.typeOf(file.name),
           length: file.lengthSync() ?? await file.length() ?? 0,
           openRead: file.readAsByteStream,
         ),

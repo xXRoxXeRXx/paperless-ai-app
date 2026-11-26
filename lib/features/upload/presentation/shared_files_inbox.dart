@@ -32,14 +32,11 @@ class SharedFilesInbox {
   /// Keeps the PDFs and images of a share; the share menu may also hand
   /// over other files sent along with them.
   void _receive(List<UploadFile> files) {
-    final supported = files.where(_isPdfOrImage);
+    final supported = files.where((f) => f.isPdfOrImage);
     if (supported.isEmpty) return;
     _waiting.addAll(supported);
     _deliver();
   }
-
-  static bool _isPdfOrImage(UploadFile file) =>
-      file.mimeType == 'application/pdf' || file.mimeType.startsWith('image/');
 
   /// Opens the waiting files once the router shows a connected screen.
   void _deliver() {

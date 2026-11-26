@@ -5,6 +5,7 @@ import '../../../core/instance/instance_client.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/upload/upload_file.dart';
 import '../../documents/data/document.dart';
+import '../../documents/data/document_query.dart' show DayRange;
 
 export '../../../core/upload/upload_file.dart';
 export '../../documents/data/document.dart' show ProcessingStatus;
@@ -37,14 +38,9 @@ class UploadMetadata {
   Map<String, List<String>> toFields() {
     final title = this.title?.trim();
     final created = this.created;
-    String two(int n) => n.toString().padLeft(2, '0');
     return {
       if (title != null && title.isNotEmpty) 'title': [title],
-      if (created != null)
-        'created': [
-          '${created.year.toString().padLeft(4, '0')}-'
-              '${two(created.month)}-${two(created.day)}',
-        ],
+      if (created != null) 'created': [DayRange.format(created)],
       if (tagIds.isNotEmpty) 'tags': [for (final id in tagIds) '$id'],
       if (correspondentId != null) 'correspondent': ['$correspondentId'],
       if (documentTypeId != null) 'document_type': ['$documentTypeId'],

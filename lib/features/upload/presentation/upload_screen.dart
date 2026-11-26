@@ -358,9 +358,8 @@ class _UploadBodyState extends ConsumerState<_UploadBody> {
   }
 }
 
-IconData _fileIcon(UploadFile file) => file.mimeType == 'application/pdf'
-    ? Icons.picture_as_pdf_outlined
-    : Icons.image_outlined;
+IconData _fileIcon(UploadFile file) =>
+    file.isPdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined;
 
 /// A label with a choice next to it.
 class _ChoiceRow extends StatelessWidget {

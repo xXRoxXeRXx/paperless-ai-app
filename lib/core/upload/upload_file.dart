@@ -21,7 +21,7 @@ class UploadFile {
     String? mimeType,
   }) => UploadFile(
     name: name,
-    mimeType: mimeType ?? mimeTypeFor(name) ?? 'application/octet-stream',
+    mimeType: mimeType ?? typeOf(name),
     length: bytes.length,
     openRead: () => Stream.value(bytes),
   );
@@ -37,7 +37,7 @@ class UploadFile {
     final fileName = name ?? file.uri.pathSegments.last;
     return UploadFile(
       name: fileName,
-      mimeType: mimeType ?? mimeTypeFor(fileName) ?? 'application/octet-stream',
+      mimeType: mimeType ?? typeOf(fileName),
       length: await file.length(),
       openRead: file.openRead,
     );
@@ -57,10 +57,20 @@ class UploadFile {
   /// The file's bytes, from the start; each call reads it anew.
   Stream<List<int>> openRead() => _openRead();
 
+  bool get isPdf => mimeType == 'application/pdf';
+
+  /// The kinds of file the app uploads.
+  bool get isPdfOrImage => isPdf || mimeType.startsWith('image/');
+
   /// Extensions of the files the app offers to upload: PDFs and images.
   static const supportedExtensions = [
     'pdf', 'png', 'jpg', 'jpeg', 'tif', 'tiff', 'webp', 'gif', 'heic', //
   ];
+
+  /// The type of a file named [name]: that of a PDF or image, else the
+  /// generic `application/octet-stream`.
+  static String typeOf(String name) =>
+      mimeTypeFor(name) ?? 'application/octet-stream';
 
   /// The type of a PDF or image named [name]; null for anything else.
   static String? mimeTypeFor(String name) {
