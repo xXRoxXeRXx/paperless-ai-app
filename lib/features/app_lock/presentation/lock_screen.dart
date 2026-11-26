@@ -18,6 +18,16 @@ class LockScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final textTheme = Theme.of(context).textTheme;
+    final (hint, unlockIcon) = switch (method) {
+      UnlockMethod.biometrics => (
+        l10n.appLockBiometricsHint,
+        Icons.fingerprint,
+      ),
+      UnlockMethod.deviceCredential || UnlockMethod.none => (
+        l10n.appLockDeviceCredentialHint,
+        Icons.pin_outlined,
+      ),
+    };
     return Scaffold(
       key: const Key('appLock.screen'),
       body: SafeArea(
@@ -36,18 +46,14 @@ class LockScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: AppSpacingTokens.sm),
                 Text(
-                  method == UnlockMethod.biometrics
-                      ? l10n.appLockBiometricsHint
-                      : l10n.appLockDeviceCredentialHint,
+                  hint,
                   style: textTheme.bodyLarge,
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: AppSpacingTokens.lg),
                 AppButton(
                   label: l10n.appLockUnlock,
-                  icon: method == UnlockMethod.biometrics
-                      ? Icons.fingerprint
-                      : Icons.pin_outlined,
+                  icon: unlockIcon,
                   onPressed: () => ref
                       .read(appLockControllerProvider.notifier)
                       .unlock(reason: l10n.appLockUnlockReason),
