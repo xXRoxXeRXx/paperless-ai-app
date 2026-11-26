@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_message_field.dart';
@@ -333,12 +332,15 @@ class _Answer extends StatelessWidget {
             const SizedBox(height: AppSpacingTokens.xs),
             Text(l10n.chatStopped, style: muted),
           ],
-          if (answer.state case AnswerState.complete || AnswerState.stopped)
-            ChatAnswerActions(text: answer.text, onRegenerate: onRegenerate),
           if (answer.state == AnswerState.failed) ...[
             const SizedBox(height: AppSpacingTokens.sm),
-            _Failure(failure: answer.failure, onRetry: onRegenerate),
+            AppCard(
+              tone: AppCardTone.error,
+              child: Text(chatFailureText(l10n, answer.failure)),
+            ),
           ],
+          if (!streaming)
+            ChatAnswerActions(text: answer.text, onRegenerate: onRegenerate),
           if (answer.sources.isNotEmpty) ChatSourceStrip(answer.sources),
         ],
       ),
@@ -418,37 +420,6 @@ class _PulsingDotsState extends State<_PulsingDots>
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Why an answer failed, with a retry.
-class _Failure extends StatelessWidget {
-  const _Failure({required this.failure, required this.onRetry});
-
-  final Object? failure;
-  final VoidCallback? onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return AppCard(
-      tone: AppCardTone.error,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(chatFailureText(l10n, failure)),
-          if (onRetry != null) ...[
-            const SizedBox(height: AppSpacingTokens.sm),
-            AppButton(
-              label: l10n.tryAgain,
-              icon: Icons.refresh,
-              style: AppButtonStyle.tonal,
-              onPressed: onRetry,
-            ),
-          ],
-        ],
       ),
     );
   }
