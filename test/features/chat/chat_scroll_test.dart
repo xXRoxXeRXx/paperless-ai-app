@@ -162,4 +162,36 @@ void main() {
     expect(find.bySemanticsLabel('Answer arriving'), findsNothing);
     semantics.dispose();
   });
+
+  group('answers use the width of the screen up to a reading width', () {
+    final longAnswer = List.filled(120, 'word').join(' ');
+
+    Future<Rect> answerOn(WidgetTester tester, Size size) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+      final instance = FakeInstance()
+        ..chatChunks = [FakeSse.delta(longAnswer), FakeSse.done()];
+      await _openChat(tester, instance);
+      await _ask(tester, 'q');
+      await tester.pumpAndSettle();
+      return tester.getRect(find.text(longAnswer, findRichText: true));
+    }
+
+    testWidgets('on a phone the answer spans the screen', (tester) async {
+      final answer = await answerOn(tester, const Size(400, 860));
+      expect(answer.width, greaterThan(400 - 2 * 24));
+    });
+
+    testWidgets('on a tablet the answer is centred at a reading width', (
+      tester,
+    ) async {
+      final answer = await answerOn(tester, const Size(1280, 800));
+      expect(answer.width, lessThanOrEqualTo(760));
+      expect(answer.width, greaterThan(600));
+      final field = tester.getRect(find.byType(TextField));
+      expect(answer.center.dx, closeTo(1280 / 2, 1));
+      expect(field.width, lessThan(760));
+    });
+  });
 }

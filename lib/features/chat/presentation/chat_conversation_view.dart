@@ -112,6 +112,16 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
     return false;
   }
 
+  /// Padding that keeps the messages within the reading width, centred
+  /// on wide screens, while the whole width still scrolls.
+  static EdgeInsets _readingPadding(double width) {
+    final side = (width - AppBreakpoints.readingWidth) / 2;
+    return EdgeInsets.symmetric(
+      horizontal: side > AppSpacingTokens.md ? side : AppSpacingTokens.md,
+      vertical: AppSpacingTokens.md,
+    );
+  }
+
   /// Scrolls down to the latest message and follows it again.
   Future<void> _jumpToLatest() async {
     _setAnchored(true);
@@ -143,26 +153,29 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
                 )
               : Stack(
                   children: [
-                    NotificationListener<ScrollNotification>(
-                      onNotification: _onScroll,
-                      child: ListView.builder(
-                        controller: _scroll,
-                        padding: const EdgeInsets.all(AppSpacingTokens.md),
-                        itemCount: messages.length,
-                        itemBuilder: (context, position) {
-                          final message = messages[position];
-                          return message.role == ChatRole.user
-                              ? _Question(message.text)
-                              : _Answer(
-                                  answer: message,
-                                  onRetry:
-                                      position == messages.length - 1 &&
-                                          conversation.canRetry
-                                      ? controller.retry
-                                      : null,
-                                );
-                        },
-                      ),
+                    LayoutBuilder(
+                      builder: (context, constraints) =>
+                          NotificationListener<ScrollNotification>(
+                            onNotification: _onScroll,
+                            child: ListView.builder(
+                              controller: _scroll,
+                              padding: _readingPadding(constraints.maxWidth),
+                              itemCount: messages.length,
+                              itemBuilder: (context, position) {
+                                final message = messages[position];
+                                return message.role == ChatRole.user
+                                    ? _Question(message.text)
+                                    : _Answer(
+                                        answer: message,
+                                        onRetry:
+                                            position == messages.length - 1 &&
+                                                conversation.canRetry
+                                            ? controller.retry
+                                            : null,
+                                      );
+                              },
+                            ),
+                          ),
                     ),
                     PositionedDirectional(
                       end: AppSpacingTokens.md,
@@ -192,13 +205,20 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
               AppSpacingTokens.md,
               AppSpacingTokens.md,
             ),
-            child: AppMessageField(
-              hint: l10n.chatInputHint,
-              sendTooltip: l10n.chatSend,
-              stopTooltip: l10n.chatStop,
-              busy: conversation.isAnswering,
-              onSend: controller.ask,
-              onStop: controller.stop,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: AppBreakpoints.readingWidth,
+                ),
+                child: AppMessageField(
+                  hint: l10n.chatInputHint,
+                  sendTooltip: l10n.chatSend,
+                  stopTooltip: l10n.chatStop,
+                  busy: conversation.isAnswering,
+                  onSend: controller.ask,
+                  onStop: controller.stop,
+                ),
+              ),
             ),
           ),
         ),
@@ -216,25 +236,25 @@ class _Question extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Align(
-      alignment: AlignmentDirectional.centerEnd,
-      child: Container(
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * 0.8,
-        ),
-        margin: const EdgeInsets.symmetric(vertical: AppSpacingTokens.sm),
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacingTokens.md,
-          vertical: AppSpacingTokens.sm,
-        ),
-        decoration: BoxDecoration(
-          color: colors.primaryContainer,
-          borderRadius: AppRadii.large,
-        ),
-        child: Text(
-          text,
-          style: Theme.of(context).textTheme.bodyLarge
-              ?.copyWith(color: colors.onPrimaryContainer),
+    return LayoutBuilder(
+      builder: (context, constraints) => Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: Container(
+          constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.8),
+          margin: const EdgeInsets.symmetric(vertical: AppSpacingTokens.sm),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacingTokens.md,
+            vertical: AppSpacingTokens.sm,
+          ),
+          decoration: BoxDecoration(
+            color: colors.primaryContainer,
+            borderRadius: AppRadii.large,
+          ),
+          child: Text(
+            text,
+            style: Theme.of(context).textTheme.bodyLarge
+                ?.copyWith(color: colors.onPrimaryContainer),
+          ),
         ),
       ),
     );
