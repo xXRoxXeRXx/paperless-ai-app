@@ -54,4 +54,37 @@ void main() {
       expect(_brightness(tester), Brightness.light);
     });
   });
+
+  group('language', () {
+    testWidgets('user can switch the app to German, and it stays German '
+        'after a restart', (tester) async {
+      final preferences = FakePreferenceStore();
+      Future<void> pump() => pumpTestApp(tester, preferences: preferences);
+      await pump();
+      await openSettings(tester);
+
+      await tester.tap(find.text('Deutsch'));
+      await tester.pumpAndSettle();
+      expect(find.text('Einstellungen'), findsOneWidget);
+
+      await restart(tester, pump);
+      expect(find.text('Willkommen bei Paperless-AI'), findsOneWidget);
+    });
+
+    testWidgets('system language follows the device again', (tester) async {
+      tester.platformDispatcher.localesTestValue = const [Locale('de', 'DE')];
+      addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+      await pumpTestApp(tester);
+      await tester.tap(find.byTooltip('Einstellungen'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('English'));
+      await tester.pumpAndSettle();
+      expect(find.text('Settings'), findsOneWidget);
+
+      await tester.tap(find.text('System language'));
+      await tester.pumpAndSettle();
+      expect(find.text('Einstellungen'), findsOneWidget);
+    });
+  });
 }
