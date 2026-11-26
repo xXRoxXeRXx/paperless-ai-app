@@ -42,24 +42,44 @@ Future<void> showAppearanceSheet(BuildContext context) {
             style: Theme.of(sheetContext).textTheme.titleLarge,
           ),
           const SizedBox(height: AppSpacingTokens.md),
-          const ThemeModeSelector(),
-          const SizedBox(height: AppSpacingTokens.lg),
-          const AccentPicker(),
-          const SizedBox(height: AppSpacingTokens.md),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: AppButton(
-              label: l10n.themeSampleOpen,
-              icon: Icons.visibility_outlined,
-              style: AppButtonStyle.text,
-              onPressed: () {
-                Navigator.of(sheetContext).pop();
-                router.push(AppRoutes.themeSample);
-              },
-            ),
+          AppearanceControls(
+            onPreview: () {
+              Navigator.of(sheetContext).pop();
+              router.push(AppRoutes.themeSample);
+            },
           ),
         ],
       );
     },
+  );
+}
+
+/// Theme mode, the five accent swatches and the theme preview link: the
+/// appearance choices, shared by the [showAppearanceSheet] and the
+/// Appearance section of Settings. Choices apply and persist at once.
+class AppearanceControls extends StatelessWidget {
+  const AppearanceControls({super.key, required this.onPreview});
+
+  /// Opens the theme preview.
+  final VoidCallback onPreview;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const ThemeModeSelector(),
+      const SizedBox(height: AppSpacingTokens.lg),
+      const AccentPicker(),
+      const SizedBox(height: AppSpacingTokens.md),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: AppButton(
+          label: AppLocalizations.of(context).themeSampleOpen,
+          icon: Icons.visibility_outlined,
+          style: AppButtonStyle.text,
+          onPressed: onPreview,
+        ),
+      ),
+    ],
   );
 }

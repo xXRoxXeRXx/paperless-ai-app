@@ -122,6 +122,29 @@ void main() {
     });
   });
 
+  group('appearance', () {
+    testWidgets('the Settings tab offers theme mode, all five accents and '
+        'the theme preview', (tester) async {
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        store: FakeCredentialStore(fakeInstanceCredentials),
+      );
+      await openSettings(tester);
+
+      expect(find.text('Appearance'), findsOneWidget);
+      expect(find.text('System'), findsOneWidget);
+      for (final name in ['Iris', 'Ocean', 'Emerald', 'Amber', 'Rose']) {
+        expect(find.bySemanticsLabel(name), findsOneWidget);
+      }
+      await scrollTo(tester, find.text('Preview theme'));
+      await tester.tap(find.text('Preview theme'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Theme preview'), findsOneWidget);
+    });
+  });
+
   group('language', () {
     testWidgets('user can switch the app to German, and it stays German '
         'after a restart', (tester) async {
