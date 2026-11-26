@@ -83,4 +83,49 @@ void main() {
     expect(find.text('Water bill 2026'), findsOneWidget);
     expect(find.text('Details'), findsOneWidget);
   });
+
+  testWidgets('going back returns to the same place in the conversation', (
+    tester,
+  ) async {
+    final instance = _instanceAnswering();
+    await _askArchive(tester, instance, question: 'First question');
+    for (final question in ['Second question', 'Third question']) {
+      await tester.enterText(find.byType(TextField), question);
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await tester.pumpAndSettle();
+    }
+    // Scroll back up to the first answer and open its Source.
+    await tester.scrollUntilVisible(
+      find.text('First question'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    final scrolled = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position
+        .pixels;
+    expect(scrolled, greaterThan(0));
+    final firstSource = find.text('Water bill').last;
+    await tester.tap(firstSource);
+    await tester.pumpAndSettle();
+    expect(find.text('Water bill 2026'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    expect(find.text('First question'), findsOneWidget);
+    expect(find.text('Third question'), findsOneWidget);
+    expect(
+      tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position
+          .pixels,
+      scrolled,
+    );
+    expect(
+      instance.requests.where((r) => r.uri.path == '/api/rag/chat'),
+      hasLength(3),
+    );
+  });
 }
