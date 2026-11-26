@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/instance/instance_client.dart';
 import 'chat_event.dart';
+import 'chat_filters.dart';
 import 'chat_stream_parser.dart';
 
 /// Who wrote a turn of a conversation.
@@ -41,14 +42,17 @@ class ChatRepository {
 
   /// `POST /api/rag/chat`: an Archive Chat question across every Document
   /// the API Key may read. Pass at most [maxHistory] earlier turns, without
-  /// the question itself.
+  /// the question itself. Non-empty [filters] narrow the Documents the
+  /// answer may draw on.
   Stream<ChatEvent> archiveChat({
     required String question,
     List<ChatTurn> history = const [],
+    ChatFilters filters = ChatFilters.none,
   }) => parseChatEvents(
     _client.postEventStream('/api/rag/chat', {
       'question': question,
       'history': [for (final turn in history) turn.toJson()],
+      if (!filters.isEmpty) 'filters': filters.toJson(),
     }),
   );
 
@@ -67,6 +71,11 @@ class ChatRepository {
       'history': [for (final turn in history) turn.toJson()],
     }),
   );
+
+  /// `GET /api/rag/filters`: the values the Instance accepts as Archive
+  /// Chat filters.
+  Future<ChatFilterOptions> filterOptions() async =>
+      ChatFilterOptions.parse(await _client.getJson('/api/rag/filters'));
 }
 
 /// The repository for the current connection; null while disconnected.

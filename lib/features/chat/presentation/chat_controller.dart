@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/instance/instance_error.dart';
 import '../data/chat_event.dart';
 import '../data/chat_repository.dart';
+import 'archive_chat_filters.dart';
 import 'chat_history_controller.dart';
 
 export '../data/chat_repository.dart' show ChatRole;
@@ -370,7 +371,11 @@ class ArchiveChatController extends ChatController {
   @override
   Stream<ChatEvent>? openAnswer(String question, List<ChatTurn> history) => ref
       .read(chatRepositoryProvider)
-      ?.archiveChat(question: question, history: history);
+      ?.archiveChat(
+        question: question,
+        history: history,
+        filters: ref.read(archiveChatFiltersProvider),
+      );
 }
 
 /// The Archive Chat conversation of the current connection.

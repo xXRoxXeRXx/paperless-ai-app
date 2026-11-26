@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../app/router.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -170,7 +172,11 @@ class _Answer extends StatelessWidget {
               ],
             ),
           if (answer.text.isNotEmpty)
-            ChatAnswerText(text: answer.text, sources: answer.sources),
+            ChatAnswerText(
+              text: answer.text,
+              sources: answer.sources,
+              onOpenSource: (source) => openSource(context, source),
+            ),
           if (answer.state == AnswerState.stopped) ...[
             const SizedBox(height: AppSpacingTokens.xs),
             Text(l10n.chatStopped, style: muted),
@@ -227,6 +233,11 @@ String chatFailureText(AppLocalizations l10n, Object? failure) =>
       _ => errorText(l10n, failure),
     };
 
+/// Opens the Document of [source] on top of the conversation, so going
+/// back returns to the same place in it.
+void openSource(BuildContext context, ChatSource source) =>
+    context.push(AppRoutes.documentDetail(source.documentId));
+
 /// The Sources under an answer, each with its marker number.
 class _Sources extends StatelessWidget {
   const _Sources(this.sources);
@@ -248,6 +259,7 @@ class _Sources extends StatelessWidget {
             title: source.title,
             subtitle: _line(context, source),
             below: source.snippet.isEmpty ? null : SnippetText(source.snippet),
+            onTap: () => openSource(context, source),
           ),
       ],
     );

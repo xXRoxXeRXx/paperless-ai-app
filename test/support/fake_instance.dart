@@ -255,6 +255,13 @@ class FakeInstance implements HttpClientAdapter {
   /// How many chat streams the app closed before they ended (stop button).
   int chatCancellations = 0;
 
+  /// The correspondent names `GET /api/rag/filters` offers for Archive
+  /// Chat filters.
+  List<String> chatFilterCorrespondents = ['City Power', 'City Water'];
+
+  /// The document type names `GET /api/rag/filters` offers.
+  List<String> chatFilterDocumentTypes = ['Bill', 'Contract'];
+
   /// The Libraries `GET /api/libraries` lists (Built-in Archive only).
   List<FakeLibrary> libraries = const [
     FakeLibrary(id: 1, name: 'Household', role: 'editor'),
@@ -629,6 +636,12 @@ class FakeInstance implements HttpClientAdapter {
         ],
         'mode': 'search',
         'tookMs': 7,
+      });
+    }),
+    _Route('GET', r'/api/rag/filters', 'read', (fake, options, _) {
+      return _json(200, {
+        'correspondents': fake.chatFilterCorrespondents,
+        'documentTypes': fake.chatFilterDocumentTypes,
       });
     }),
     _Route('POST', r'/api/rag/chat', 'chat', (fake, options, _) {

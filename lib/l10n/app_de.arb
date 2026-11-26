@@ -129,6 +129,8 @@
   "detailStatusFailed": "Verarbeitung fehlgeschlagen",
   "detailStatusSkipped": "Übersprungen",
   "detailStatusPending": "Noch nicht verarbeitet",
+  "detailNotAvailableTitle": "Dokument nicht verfügbar",
+  "detailNotAvailableBody": "Vielleicht wurde es gelöscht, oder dein API-Schlüssel darf es nicht mehr lesen.",
   "detailLoadFailed": "Das Dokument konnte nicht geladen werden",
   "detailFileLoadFailed": "Die Datei konnte nicht geladen werden",
   "detailCannotShowTitle": "Keine Vorschau für diese Datei",
@@ -202,5 +204,7 @@
   "chatDeleteAllConfirmTitle": "Alle Chats löschen?",
   "chatDeleteAllConfirmBody": "Alle früheren Archiv-Chats und Dokument-Chats werden von diesem Gerät entfernt.",
   "chatDeleteAllButton": "Alle löschen",
-  "chatSourceMarker": "Quelle {number}: {title}"
+  "chatSourceMarker": "Quelle {number}: {title}",
+  "chatFilterOptionsFailed": "Filterauswahl konnte nicht geladen werden",
+  "chatFilterNoOptions": "Deine Instanz bietet noch keine Werte an."
 }
