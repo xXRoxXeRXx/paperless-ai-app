@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'sections/appearance_settings.dart';
+import 'sections/cache_settings.dart';
 import 'sections/language_settings.dart';
 
 /// Settings: the user's choices for the app and its connection, one
@@ -13,7 +14,11 @@ class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
   /// The sections, top to bottom. A new section is one widget here.
-  static const sections = <Widget>[LanguageSettings(), AppearanceSettings()];
+  static const sections = <Widget>[
+    LanguageSettings(),
+    AppearanceSettings(),
+    CacheSettings(),
+  ];
 
   @override
   Widget build(BuildContext context) {

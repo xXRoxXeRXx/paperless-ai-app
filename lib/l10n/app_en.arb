@@ -24,6 +24,26 @@
   "@languageSystem": {
     "description": "Language option that follows the device language."
   },
+  "cacheSectionTitle": "Storage",
+  "@cacheSectionTitle": {
+    "description": "Heading above the cache settings."
+  },
+  "cacheSize": "Cache size",
+  "@cacheSize": {
+    "description": "How much thumbnails and Document files take on the device."
+  },
+  "cacheLimit": "Cache limit",
+  "@cacheLimit": {
+    "description": "The most the cache may keep on the device."
+  },
+  "cacheLimitChange": "Change cache limit",
+  "@cacheLimitChange": {
+    "description": "Tooltip of the button that opens the cache limit choices."
+  },
+  "cacheClear": "Clear cache",
+  "@cacheClear": {
+    "description": "Button that deletes all cached thumbnails and Document files now."
+  },
   "themeSectionTitle": "Appearance",
   "@themeSectionTitle": {
     "description": "Heading above the theme mode choice."

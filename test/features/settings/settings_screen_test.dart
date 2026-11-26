@@ -1,12 +1,23 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'dart:typed_data';
+
+import '../../support/fake_credential_store.dart';
 import '../../support/fake_preference_store.dart';
 import '../../support/test_app.dart';
 
 /// Opens Settings from the app bar of the current screen.
 Future<void> openSettings(WidgetTester tester) async {
   await tester.tap(find.byTooltip('Settings'));
+  await tester.pumpAndSettle();
+}
+
+/// Scrolls Settings until [finder] is fully on screen.
+Future<void> scrollTo(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(finder, 200);
+  await tester.pumpAndSettle();
+  await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
 }
 
@@ -85,6 +96,70 @@ void main() {
       await tester.tap(find.text('System language'));
       await tester.pumpAndSettle();
       expect(find.text('Einstellungen'), findsOneWidget);
+    });
+  });
+
+  group('cache', () {
+    const mb = 1024 * 1024;
+
+    testWidgets('shows how much the cache holds', (tester) async {
+      final cache = FakeAppCache()
+        ..entries['thumb/1'] = Uint8List(3 * mb)
+        ..entries['file/1'] = Uint8List(mb ~/ 2);
+      await pumpTestApp(tester, locale: const Locale('en'), cache: cache);
+      await openSettings(tester);
+
+      await scrollTo(tester, find.text('3.5 MB'));
+      expect(find.text('3.5 MB'), findsOneWidget);
+    });
+
+    testWidgets('clear now empties the cache', (tester) async {
+      final cache = FakeAppCache()..entries['thumb/1'] = Uint8List(2 * mb);
+      await pumpTestApp(tester, locale: const Locale('en'), cache: cache);
+      await openSettings(tester);
+
+      await scrollTo(tester, find.text('Clear cache'));
+      await tester.tap(find.text('Clear cache'));
+      await tester.pumpAndSettle();
+
+      expect(cache.clears, 1);
+      expect(find.text('0 B'), findsOneWidget);
+    });
+
+    testWidgets('a picked limit is shown and kept after a restart', (
+      tester,
+    ) async {
+      final preferences = FakePreferenceStore();
+      Future<void> pump() => pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        preferences: preferences,
+      );
+      await pump();
+      await openSettings(tester);
+      await scrollTo(tester, find.text('Cache limit'));
+      expect(find.text('500 MB'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Change cache limit'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('1 GB'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 GB'), findsOneWidget);
+
+      await restart(tester, pump);
+      await openSettings(tester);
+      await scrollTo(tester, find.text('Cache limit'));
+      expect(find.text('1 GB'), findsOneWidget);
+    });
+
+    testWidgets('sizes are written the German way', (tester) async {
+      final cache = FakeAppCache()..entries['thumb/1'] = Uint8List(mb ~/ 2 * 3);
+      await pumpTestApp(tester, locale: const Locale('de'), cache: cache);
+      await tester.tap(find.byTooltip('Einstellungen'));
+      await tester.pumpAndSettle();
+
+      await scrollTo(tester, find.text('1,5 MB'));
+      expect(find.text('1,5 MB'), findsOneWidget);
     });
   });
 }
