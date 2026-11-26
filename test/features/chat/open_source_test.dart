@@ -97,16 +97,16 @@ void main() {
     // Scroll back up to the first answer and open its Source.
     await tester.scrollUntilVisible(
       find.text('First question'),
-      200,
+      -200,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
-    final scrolled = tester
+    final position = tester
         .state<ScrollableState>(find.byType(Scrollable).first)
-        .position
-        .pixels;
-    expect(scrolled, greaterThan(0));
-    final firstSource = find.text('Water bill').last;
+        .position;
+    final scrolled = position.pixels;
+    expect(scrolled, lessThan(position.maxScrollExtent));
+    final firstSource = find.text('Water bill').first;
     await tester.tap(firstSource);
     await tester.pumpAndSettle();
     expect(find.text('Water bill 2026'), findsOneWidget);
