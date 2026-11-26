@@ -27,6 +27,7 @@ class AppPill extends StatelessWidget {
     this.icon,
     this.tone = AppPillTone.neutral,
     this.monospace = false,
+    this.dotColor,
   });
 
   final String label;
@@ -35,6 +36,11 @@ class AppPill extends StatelessWidget {
 
   /// Sets the label in Geist Mono, for technical values such as versions.
   final bool monospace;
+
+  /// A small dot before the label in a colour of the data, such as a
+  /// tag's own colour. It only decorates: the label keeps the tone's
+  /// readable text colour. Replaces [icon].
+  final Color? dotColor;
 
   static Color _edge(Color status) => status.withValues(alpha: 0.4);
 
@@ -76,7 +82,21 @@ class AppPill extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (icon != null) ...[
+            if (dotColor != null) ...[
+              DecoratedBox(
+                decoration: ShapeDecoration(
+                  color: dotColor,
+                  shape: CircleBorder(
+                    side: BorderSide(
+                      color: ink.borderStrong,
+                      width: AppSizeTokens.hairline,
+                    ),
+                  ),
+                ),
+                child: const SizedBox.square(dimension: AppSpacingTokens.sm),
+              ),
+              const SizedBox(width: AppSpacingTokens.xs),
+            ] else if (icon != null) ...[
               Icon(icon, size: AppSizeTokens.iconSmall - 4, color: foreground),
               const SizedBox(width: AppSpacingTokens.xs),
             ],
