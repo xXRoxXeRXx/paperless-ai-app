@@ -147,6 +147,45 @@ void main() {
       expect(find.text('No document open'), findsNothing);
     });
 
+    testWidgets('the opened Document is pushed as a page of its own, and '
+        'system back closes it', (tester) async {
+      await _openDocuments(tester, _instanceWith(3), size: _phone);
+
+      await tester.tap(find.text('Document 2'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      // Mid-transition the list still shows below the incoming page.
+      expect(find.text('Document 1'), findsOneWidget);
+      expect(find.byType(PdfViewer), findsOneWidget);
+      final detailRoute = ModalRoute.of(tester.element(find.byType(PdfViewer)));
+      expect(detailRoute, isA<PageRoute<void>>());
+      expect(
+        detailRoute,
+        isNot(ModalRoute.of(tester.element(find.text('Document 1')))),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PdfViewer), findsNothing);
+      expect(find.text('Document 1'), findsOneWidget);
+    });
+
+    testWidgets('on iOS a swipe from the left edge closes the opened '
+        'Document', (tester) async {
+      await _openDocuments(tester, _instanceWith(3), size: _phone);
+      await tester.tap(find.text('Document 2'));
+      await tester.pumpAndSettle();
+
+      await tester.dragFrom(const Offset(5, 300), const Offset(300, 0));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PdfViewer), findsNothing);
+      expect(find.text('Document 1'), findsOneWidget);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
     testWidgets('back from the list still leaves it', (tester) async {
       await _openDocuments(tester, _instanceWith(3), size: _phone);
 
