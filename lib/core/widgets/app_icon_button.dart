@@ -1,5 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_tokens.dart';
+
+/// The looks an [AppIconButton] can take.
+enum _AppIconButtonVariant { standard, tonal, compact }
+
 /// An icon-only button with a tooltip. Feature code uses this wrapper,
 /// never Material's [IconButton] directly.
 class AppIconButton extends StatelessWidget {
@@ -8,8 +13,7 @@ class AppIconButton extends StatelessWidget {
     required this.icon,
     required this.tooltip,
     required this.onPressed,
-  }) : tonal = false,
-       compact = false;
+  }) : _variant = _AppIconButtonVariant.standard;
 
   /// On a tonal filled circle, for a button that floats above content.
   const AppIconButton.tonal({
@@ -17,8 +21,7 @@ class AppIconButton extends StatelessWidget {
     required this.icon,
     required this.tooltip,
     required this.onPressed,
-  }) : tonal = true,
-       compact = false;
+  }) : _variant = _AppIconButtonVariant.tonal;
 
   /// Small and dense, for a subtle row of actions under content.
   const AppIconButton.compact({
@@ -26,34 +29,32 @@ class AppIconButton extends StatelessWidget {
     required this.icon,
     required this.tooltip,
     required this.onPressed,
-  }) : tonal = false,
-       compact = true;
+  }) : _variant = _AppIconButtonVariant.compact;
 
   final IconData icon;
   final String tooltip;
   final VoidCallback? onPressed;
-  final bool tonal;
-  final bool compact;
+  final _AppIconButtonVariant _variant;
 
   @override
-  Widget build(BuildContext context) {
-    if (tonal) {
-      return IconButton.filledTonal(
-        icon: Icon(icon),
-        tooltip: tooltip,
-        onPressed: onPressed,
-      );
-    }
-    if (compact) {
-      return IconButton(
-        icon: Icon(icon),
-        iconSize: 18,
-        visualDensity: VisualDensity.compact,
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-        tooltip: tooltip,
-        onPressed: onPressed,
-      );
-    }
-    return IconButton(icon: Icon(icon), tooltip: tooltip, onPressed: onPressed);
-  }
+  Widget build(BuildContext context) => switch (_variant) {
+    _AppIconButtonVariant.standard => IconButton(
+      icon: Icon(icon),
+      tooltip: tooltip,
+      onPressed: onPressed,
+    ),
+    _AppIconButtonVariant.tonal => IconButton.filledTonal(
+      icon: Icon(icon),
+      tooltip: tooltip,
+      onPressed: onPressed,
+    ),
+    _AppIconButtonVariant.compact => IconButton(
+      icon: Icon(icon),
+      iconSize: AppSizeTokens.iconSmall,
+      visualDensity: VisualDensity.compact,
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+      tooltip: tooltip,
+      onPressed: onPressed,
+    ),
+  };
 }
