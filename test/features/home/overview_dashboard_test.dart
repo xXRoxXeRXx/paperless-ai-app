@@ -61,9 +61,7 @@ void main() {
     testWidgets('a key without read permission gets browsing explained and '
         'disabled', (tester) async {
       final instance = FakeInstance();
-      instance.keys[FakeInstance.validKey] = const FakeApiKey(
-        scopes: {'chat'},
-      );
+      instance.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'chat'});
       await _startConnected(tester, instance);
 
       expect(
@@ -109,13 +107,33 @@ void main() {
       );
     });
 
+    testWidgets('pull to refresh brings in a newly added Document', (
+      tester,
+    ) async {
+      final instance = FakeInstance()
+        ..documents = const [FakeDocument(1, title: 'Old letter')];
+      await _startConnected(tester, instance);
+      instance.documents = const [
+        FakeDocument(2, title: 'New letter', added: '2026-11-25T08:00:00Z'),
+        FakeDocument(1, title: 'Old letter'),
+      ];
+
+      await tester.fling(
+        find.text('You are connected'),
+        const Offset(0, 400),
+        1000,
+      );
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(find.text('New letter'), 100);
+      expect(find.text('New letter'), findsOneWidget);
+    });
+
     testWidgets('are left out for a key without read permission', (
       tester,
     ) async {
       final instance = FakeInstance();
-      instance.keys[FakeInstance.validKey] = const FakeApiKey(
-        scopes: {'chat'},
-      );
+      instance.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'chat'});
       await _startConnected(tester, instance);
 
       await tester.scrollUntilVisible(find.text('Recent chats'), 100);

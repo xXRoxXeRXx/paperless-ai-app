@@ -64,9 +64,8 @@ class OverviewPreviewNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(
-      context,
-    ).textTheme.bodyMedium?.copyWith(color: context.ink.muted);
+    final style = Theme.of(context).textTheme.bodyMedium
+        ?.copyWith(color: context.ink.muted);
     return AppCard(
       child: Row(
         children: [

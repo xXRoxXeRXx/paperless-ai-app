@@ -11,6 +11,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_brand.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_pill.dart';
+import '../../../core/widgets/app_refresh.dart';
 import '../../../core/widgets/app_section_heading.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../connection/presentation/capabilities_state_view.dart';
@@ -33,22 +34,33 @@ class HomeScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.appTitle)),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(AppSpacingTokens.lg),
-          children: [
-            const AppCard(tone: AppCardTone.hero, child: _Connected()),
-            AppSectionHeading(l10n.homeQuickActions),
-            CapabilitiesStateView(
-              builder: (context, capabilities) => Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _QuickActions(capabilities: capabilities),
-                  if (capabilities.canRead) const RecentDocuments(),
-                ],
+        child: AppRefresh(
+          // Saved chats update by themselves; Documents may have been
+          // added elsewhere.
+          onRefresh: () async {
+            ref.invalidate(recentDocumentsProvider);
+            await ref
+                .read(recentDocumentsProvider.future)
+                .then<void>((_) {}, onError: (_) {});
+          },
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(AppSpacingTokens.lg),
+            children: [
+              const AppCard(tone: AppCardTone.hero, child: _Connected()),
+              AppSectionHeading(l10n.homeQuickActions),
+              CapabilitiesStateView(
+                builder: (context, capabilities) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _QuickActions(capabilities: capabilities),
+                    if (capabilities.canRead) const RecentDocuments(),
+                  ],
+                ),
               ),
-            ),
-            const RecentChats(),
-          ],
+              const RecentChats(),
+            ],
+          ),
         ),
       ),
     );
