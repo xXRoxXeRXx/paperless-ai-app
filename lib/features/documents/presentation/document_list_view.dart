@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/widgets/app_list_footer.dart';
 import '../../../core/widgets/app_refresh.dart';
@@ -31,7 +30,7 @@ class DocumentListView extends ConsumerWidget {
       if (error == null) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(l10n.documentsRefreshFailed(_errorText(l10n, error))),
+          content: Text(l10n.documentsRefreshFailed(errorText(l10n, error))),
         ),
       );
     });
@@ -41,7 +40,7 @@ class DocumentListView extends ConsumerWidget {
         list.refresh,
         AppStateView.error(
           title: l10n.documentsLoadFailed,
-          message: _errorText(l10n, state.error),
+          message: errorText(l10n, state.error),
           actionLabel: l10n.documentsTryAgain,
           onAction: () => ref.invalidate(documentListProvider),
         ),
@@ -114,9 +113,4 @@ class DocumentListView extends ConsumerWidget {
       slivers: [SliverFillRemaining(hasScrollBody: false, child: child)],
     ),
   );
-
-  static String _errorText(AppLocalizations l10n, Object? error) =>
-      error is InstanceError
-      ? instanceErrorText(l10n, error)
-      : l10n.errorUnexpected;
 }

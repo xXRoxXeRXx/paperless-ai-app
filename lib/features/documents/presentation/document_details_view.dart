@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_card.dart';
@@ -30,12 +29,9 @@ class DocumentDetailsView extends ConsumerWidget {
     final loaded = detail.value;
     if (loaded == null) {
       if (detail.hasError) {
-        final error = detail.error;
         return AppStateView.error(
           title: l10n.detailLoadFailed,
-          message: error is InstanceError
-              ? instanceErrorText(l10n, error)
-              : l10n.errorUnexpected,
+          message: errorText(l10n, detail.error),
           actionLabel: l10n.documentsTryAgain,
           onAction: () => ref.invalidate(documentDetailProvider(documentId)),
         );
@@ -56,7 +52,10 @@ class DocumentDetailsView extends ConsumerWidget {
           );
     final type = loaded.documentTypeId == null
         ? null
-        : metadata?.documentTypeName(loaded.documentTypeId!, libraryId: library);
+        : metadata?.documentTypeName(
+            loaded.documentTypeId!,
+            libraryId: library,
+          );
     final tags = [
       for (final id in loaded.tagIds) ?metadata?.tag(id, libraryId: library),
     ];

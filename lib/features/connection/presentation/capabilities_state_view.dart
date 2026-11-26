@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/capabilities/capabilities.dart';
-import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_button.dart';
@@ -24,11 +23,8 @@ class CapabilitiesStateView extends ConsumerWidget {
     final state = ref.watch(capabilitiesProvider);
 
     if (state.hasError && !state.isLoading) {
-      final error = state.error;
       return _Failure(
-        message: error is InstanceError
-            ? instanceErrorText(l10n, error)
-            : l10n.errorUnexpected,
+        message: errorText(l10n, state.error),
         onRetry: () => ref.read(capabilitiesProvider.notifier).recheck(),
       );
     }

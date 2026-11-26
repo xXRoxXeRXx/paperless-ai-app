@@ -59,8 +59,7 @@ class SemanticResultsView extends ConsumerWidget {
       switch (error) {
         // 409: RAG is switched off on the Instance.
         ConflictError() => l10n.semanticDisabled,
-        InstanceError() => instanceErrorText(l10n, error),
-        _ => l10n.errorUnexpected,
+        _ => errorText(l10n, error),
       };
 }
 

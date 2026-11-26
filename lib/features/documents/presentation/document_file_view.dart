@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -29,12 +28,9 @@ class DocumentFileView extends ConsumerWidget {
     final loaded = file.value;
     if (loaded == null) {
       if (file.hasError) {
-        final error = file.error;
         return AppStateView.error(
           title: l10n.detailFileLoadFailed,
-          message: error is InstanceError
-              ? instanceErrorText(l10n, error)
-              : l10n.errorUnexpected,
+          message: errorText(l10n, file.error),
           actionLabel: l10n.documentsTryAgain,
           onAction: () => ref.invalidate(documentFileProvider(documentId)),
         );
