@@ -67,6 +67,66 @@ void main() {
     });
   });
 
+  group('accent', () {
+    ColorScheme colors(WidgetTester tester) =>
+        Theme.of(tester.element(find.byType(Scaffold).first)).colorScheme;
+
+    testWidgets('the app starts in the Iris accent', (tester) async {
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      await pumpTestApp(tester, locale: const Locale('en'));
+
+      expect(colors(tester).primary, const Color(0xFF5B3FF3));
+    });
+
+    testWidgets('user can pick the Ocean accent, and it stays after a '
+        'restart', (tester) async {
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      final preferences = FakePreferenceStore();
+      Future<void> pump() => pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        preferences: preferences,
+      );
+      await pump();
+      await openSettings(tester);
+
+      await scrollTo(tester, find.bySemanticsLabel('Ocean'));
+      await tester.tap(find.bySemanticsLabel('Ocean'));
+      await tester.pumpAndSettle();
+      expect(colors(tester).primary, const Color(0xFF1D5FE0));
+      expect(colors(tester).secondary, const Color(0xFF06B6D4));
+
+      await restart(tester, pump);
+      expect(colors(tester).primary, const Color(0xFF1D5FE0));
+    });
+
+    testWidgets('the picked accent has its own dark colors', (tester) async {
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      await pumpTestApp(tester, locale: const Locale('en'));
+      await openSettings(tester);
+
+      await scrollTo(tester, find.bySemanticsLabel('Rose'));
+      await tester.tap(find.bySemanticsLabel('Rose'));
+      await tester.pumpAndSettle();
+
+      expect(colors(tester).primary, const Color(0xFFFF6B8E));
+      expect(colors(tester).secondary, const Color(0xFFFB923C));
+    });
+
+    testWidgets('accent names are translated to German', (tester) async {
+      await pumpTestApp(tester, locale: const Locale('de'));
+      await tester.tap(find.byTooltip('Einstellungen'));
+      await tester.pumpAndSettle();
+
+      await scrollTo(tester, find.bySemanticsLabel('Smaragd'));
+      expect(find.bySemanticsLabel('Ozean'), findsOneWidget);
+      expect(find.text('Akzentfarbe'), findsOneWidget);
+    });
+  });
+
   group('language', () {
     testWidgets('user can switch the app to German, and it stays German '
         'after a restart', (tester) async {

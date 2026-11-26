@@ -108,6 +108,30 @@
   "@themeModeDark": {
     "description": "Theme option for the dark theme."
   },
+  "accentLabel": "Accent colour",
+  "@accentLabel": {
+    "description": "Label above the accent colour swatches."
+  },
+  "accentIris": "Iris",
+  "@accentIris": {
+    "description": "Name of the violet accent colour preset (the default)."
+  },
+  "accentOcean": "Ocean",
+  "@accentOcean": {
+    "description": "Name of the blue accent colour preset."
+  },
+  "accentEmerald": "Emerald",
+  "@accentEmerald": {
+    "description": "Name of the green accent colour preset."
+  },
+  "accentAmber": "Amber",
+  "@accentAmber": {
+    "description": "Name of the orange accent colour preset."
+  },
+  "accentRose": "Rose",
+  "@accentRose": {
+    "description": "Name of the pink-red accent colour preset."
+  },
   "startIntro": "Connect your own Paperless-AI Instance to browse, search and chat with your documents.",
   "@startIntro": {
     "description": "Short explanation on the start screen."

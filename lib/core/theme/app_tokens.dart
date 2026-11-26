@@ -1,18 +1,19 @@
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 
-/// Design tokens: the only place raw colours, radii, spacing and motion
-/// values live. Feature widgets use these (or the theme built from them)
-/// instead of hard-coding values.
-abstract final class AppColorTokens {
-  /// Brand seed for the Material 3 tonal palettes.
-  static const seed = Color(0xFF2E6B5E);
-}
+export 'ink_tokens.dart';
+
+// Design tokens: the only place raw colours, radii, spacing and motion
+// values live. Feature widgets use these (or the theme built from them)
+// instead of hard-coding values. Colours are in `ink_tokens.dart`.
 
 /// Expressive shape scale (corner radii).
 abstract final class AppShapeTokens {
   static const extraSmall = 4.0;
   static const small = 8.0;
+
+  /// Text fields and search fields.
+  static const input = 10.0;
   static const medium = 16.0;
   static const large = 24.0;
   static const extraLarge = 32.0;
@@ -48,13 +49,21 @@ abstract final class AppMotionTokens {
 
 /// Type adjustments on top of the Material type scale.
 abstract final class AppTypeTokens {
+  /// The bundled sans family of all text (`assets/fonts`, SIL OFL 1.1).
+  static const family = 'Geist';
+
+  /// Tight tracking of display, headline and title styles, as a share of
+  /// the font size (-0.018em).
+  static const tightTracking = -0.018;
+
   /// Weight of emphasised text: Expressive headings, titles and labels,
   /// and the header row of a table.
   static const emphasis = FontWeight.w600;
 
-  /// Code is set in this font family, at this share of the size of the
+  /// Code and technical values (Document IDs, Instance URLs, versions) are
+  /// set in this bundled font family, at this share of the size of the
   /// text around it, so its wider letters do not look larger.
-  static const monospaceFamily = 'monospace';
+  static const monospaceFamily = 'Geist Mono';
   static const monospaceScale = 0.875;
 }
 
@@ -63,6 +72,12 @@ abstract final class AppSizeTokens {
   /// A small icon in a dense control, such as a compact icon button or a
   /// chip's avatar.
   static const iconSmall = 18.0;
+
+  /// Diameter of a colour swatch in the accent picker.
+  static const swatch = 36.0;
+
+  /// Width of the hairline border around cards, inputs and badges.
+  static const hairline = 1.0;
 
   /// Width of a compact card in a horizontally scrolling strip, such as a
   /// chat answer's Sources.

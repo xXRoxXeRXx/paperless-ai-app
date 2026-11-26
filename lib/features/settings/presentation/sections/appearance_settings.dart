@@ -2,12 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router.dart';
+import '../../../../core/theme/accent_picker.dart';
 import '../../../../core/theme/theme_mode_selector.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../settings_section.dart';
 
-/// The theme choice and the way to the theme preview.
+/// The theme and accent choices and the way to the theme preview.
 class AppearanceSettings extends StatelessWidget {
   const AppearanceSettings({super.key});
 
@@ -18,6 +19,7 @@ class AppearanceSettings extends StatelessWidget {
       title: l10n.themeSectionTitle,
       children: [
         const ThemeModeSelector(),
+        const AccentPicker(),
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: AppButton(
