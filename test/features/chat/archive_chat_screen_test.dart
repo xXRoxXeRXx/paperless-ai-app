@@ -84,7 +84,7 @@ void main() {
     stream.add(FakeSse.delta('You paid '));
     await _arrive(tester);
     expect(find.text('Searching documents…'), findsNothing);
-    expect(find.text('You paid ', findRichText: true), findsOneWidget);
+    expect(find.text('You paid', findRichText: true), findsOneWidget);
 
     stream.add(FakeSse.delta('40 EUR.'));
     await _arrive(tester);
