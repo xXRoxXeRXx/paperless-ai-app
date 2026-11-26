@@ -27,6 +27,13 @@ Future<void> _enterKeyAndCheck(WidgetTester tester, String key) async {
   await tester.pumpAndSettle();
 }
 
+String? _fieldFont(WidgetTester tester, Finder field) => tester
+    .widget<EditableText>(
+      find.descendant(of: field, matching: find.byType(EditableText)),
+    )
+    .style
+    .fontFamily;
+
 void main() {
   testWidgets('new user connects in three steps and lands on home', (
     tester,
@@ -43,6 +50,44 @@ void main() {
     expect(find.text('You are connected'), findsOneWidget);
     expect(find.textContaining('fake.instance'), findsWidgets);
     expect(store.stored?.apiKey, FakeInstance.validKey);
+  });
+
+  testWidgets('a step indicator names the three steps and marks the finished '
+      'ones', (tester) async {
+    final instance = FakeInstance()..keys.clear();
+    await pumpTestApp(tester, locale: const Locale('en'), instance: instance);
+
+    await _openConnectFlow(tester);
+    expect(find.text('Connection check'), findsOneWidget);
+    expect(find.bySemanticsLabel('Instance URL, done'), findsNothing);
+
+    await _enterUrl(tester, FakeInstance.baseUrl);
+    expect(find.bySemanticsLabel('Instance URL, done'), findsOneWidget);
+    expect(find.bySemanticsLabel('API Key, done'), findsNothing);
+
+    await _enterKeyAndCheck(tester, FakeInstance.validKey);
+    expect(find.bySemanticsLabel('API Key, done'), findsOneWidget);
+    expect(find.text('Could not connect'), findsOneWidget);
+  });
+
+  testWidgets('step names are translated to German', (tester) async {
+    await pumpTestApp(tester, locale: const Locale('de'));
+
+    await tester.tap(find.text('Mit einer Instanz verbinden'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Verbindungsprüfung'), findsOneWidget);
+  });
+
+  testWidgets('Instance URL and API Key are typed in Geist Mono', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, locale: const Locale('en'));
+
+    await _openConnectFlow(tester);
+    expect(_fieldFont(tester, _urlField), 'Geist Mono');
+    await _enterUrl(tester, FakeInstance.baseUrl);
+    expect(_fieldFont(tester, _keyField), 'Geist Mono');
   });
 
   testWidgets('plain http is refused before anything is sent', (tester) async {
