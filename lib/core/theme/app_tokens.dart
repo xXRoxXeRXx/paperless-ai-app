@@ -46,6 +46,18 @@ abstract final class AppMotionTokens {
   static const standard = Curves.easeInOutCubicEmphasized;
 }
 
+/// Type adjustments on top of the Material type scale.
+abstract final class AppTypeTokens {
+  /// Weight of emphasised text: Expressive headings, titles and labels,
+  /// and the header row of a table.
+  static const emphasis = FontWeight.w600;
+
+  /// Code is set in this font family, at this share of the size of the
+  /// text around it, so its wider letters do not look larger.
+  static const monospaceFamily = 'monospace';
+  static const monospaceScale = 0.875;
+}
+
 /// Sizes of icons and of fixed-width elements.
 abstract final class AppSizeTokens {
   /// A small icon in a dense control, such as a compact icon button or a
