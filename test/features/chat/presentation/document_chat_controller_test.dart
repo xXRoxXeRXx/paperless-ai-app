@@ -6,9 +6,9 @@ import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
+import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/install/install_marker.dart';
-import 'package:paperless_ai/features/chat/data/chat_event.dart';
 import 'package:paperless_ai/features/chat/presentation/chat_controller.dart';
 
 import '../../../support/fake_chat_history_store.dart';
@@ -145,7 +145,7 @@ void main() {
   );
 
   test(
-    'a Document the Instance cannot find fails in the stream, with retry',
+    'a Document the Instance cannot find fails as not found, with retry',
     () async {
       final container = await connected();
       container.listen(documentChatProvider(77), (_, _) {});
@@ -154,8 +154,7 @@ void main() {
 
       final answer = conversation(container, 77).messages.last;
       expect(answer.state, AnswerState.failed);
-      expect(answer.failure, isA<ChatStreamError>());
-      expect((answer.failure! as ChatStreamError).message, contains('404'));
+      expect(answer.failure, isA<NotFoundError>());
       expect(conversation(container, 77).canRetry, isTrue);
     },
   );
