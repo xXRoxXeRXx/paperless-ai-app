@@ -60,6 +60,34 @@
   "@keyPermissionUpload": {
     "description": "API Key permission to add Documents, in a comma-separated list."
   },
+  "aboutSectionTitle": "About",
+  "@aboutSectionTitle": {
+    "description": "Heading above the information about the app in Settings."
+  },
+  "aboutUnofficialTitle": "Unofficial community client",
+  "@aboutUnofficialTitle": {
+    "description": "Title of the notice that the app is not official."
+  },
+  "aboutUnofficialBody": "This app is not made by the Paperless-AI project. Report problems with the app to its source repository.",
+  "@aboutUnofficialBody": {
+    "description": "Notice that the app is not made by the Paperless-AI project."
+  },
+  "aboutVersion": "Version",
+  "@aboutVersion": {
+    "description": "Settings row with the installed app version."
+  },
+  "aboutSourceCode": "Source code",
+  "@aboutSourceCode": {
+    "description": "Settings row with the link to the app's source repository; tapping copies it."
+  },
+  "aboutLinkCopied": "Link copied",
+  "@aboutLinkCopied": {
+    "description": "Shown after the source repository link was copied."
+  },
+  "aboutLicence": "Licence",
+  "@aboutLicence": {
+    "description": "Settings row with the app's licence; tapping lists all licences."
+  },
   "themeSectionTitle": "Appearance",
   "@themeSectionTitle": {
     "description": "Heading above the theme mode choice."

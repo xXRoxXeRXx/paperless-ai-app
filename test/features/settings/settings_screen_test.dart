@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
@@ -253,6 +254,85 @@ void main() {
 
       expect(store.stored, isNotNull);
       expect(find.text('Disconnect'), findsOneWidget);
+    });
+  });
+
+  group('about', () {
+    testWidgets('shows version, source repository, licence and that the app '
+        'is unofficial', (tester) async {
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        appVersion: '1.2.3 (45)',
+      );
+      await openSettings(tester);
+
+      await scrollTo(tester, find.text('Licence'));
+      expect(find.text('1.2.3 (45)'), findsOneWidget);
+      expect(
+        find.text('https://github.com/xXRoxXeRXx/paperless-ai-app'),
+        findsOneWidget,
+      );
+      expect(find.text('MIT License'), findsOneWidget);
+      expect(
+        find.textContaining('not made by the Paperless-AI project'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('tapping the source repository copies its link', (
+      tester,
+    ) async {
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String?;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await pumpTestApp(tester, locale: const Locale('en'));
+      await openSettings(tester);
+
+      await scrollTo(tester, find.text('Source code'));
+      await tester.tap(find.text('Source code'));
+      await tester.pumpAndSettle();
+
+      expect(copied, 'https://github.com/xXRoxXeRXx/paperless-ai-app');
+      expect(find.text('Link copied'), findsOneWidget);
+    });
+
+    testWidgets('the licence opens the licences of the app and the packages '
+        'it uses', (tester) async {
+      await pumpTestApp(tester, locale: const Locale('en'));
+      await openSettings(tester);
+
+      await scrollTo(tester, find.text('Licence'));
+      await tester.tap(find.text('Licence'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LicensePage), findsOneWidget);
+    });
+
+    testWidgets('is translated to German', (tester) async {
+      await pumpTestApp(tester, locale: const Locale('de'));
+      await tester.tap(find.byTooltip('Einstellungen'));
+      await tester.pumpAndSettle();
+
+      await scrollTo(tester, find.text('Lizenz'));
+      expect(find.text('Quellcode'), findsOneWidget);
+      expect(
+        find.textContaining('nicht vom Paperless-AI-Projekt'),
+        findsOneWidget,
+      );
     });
   });
 }

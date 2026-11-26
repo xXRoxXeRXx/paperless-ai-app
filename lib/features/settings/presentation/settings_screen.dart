@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import 'sections/about_settings.dart';
 import 'sections/appearance_settings.dart';
 import 'sections/cache_settings.dart';
 import 'sections/connection_settings.dart';
@@ -20,6 +21,7 @@ class SettingsScreen extends StatelessWidget {
     AppearanceSettings(),
     CacheSettings(),
     ConnectionSettings(),
+    AboutSettings(),
   ];
 
   @override

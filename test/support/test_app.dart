@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/app/app.dart';
+import 'package:paperless_ai/core/app_info/app_version.dart';
 import 'package:paperless_ai/core/cache/app_cache.dart';
 import 'package:paperless_ai/core/chat_history/chat_history_store.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
@@ -42,6 +43,7 @@ Future<void> pumpTestApp(
   FakeCameraPermission? camera,
   FakePendingUploadStore? pendingUploads,
   FakePreferenceStore? preferences,
+  String appVersion = '0.1.0 (1)',
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -74,6 +76,7 @@ Future<void> pumpTestApp(
         preferenceStoreProvider.overrideWithValue(
           preferences ?? FakePreferenceStore(),
         ),
+        appVersionProvider.overrideWithValue(AsyncData(appVersion)),
       ],
       child: PaperlessAiApp(locale: locale),
     ),
