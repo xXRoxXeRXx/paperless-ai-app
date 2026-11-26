@@ -237,8 +237,7 @@ class _UploadBodyState extends ConsumerState<_UploadBody> {
     return Column(
       children: [
         Expanded(child: list),
-        if (actions.isNotEmpty)
-          AppBottomActions(children: actions),
+        if (actions.isNotEmpty) AppBottomActions(children: actions),
       ],
     );
   }
