@@ -63,4 +63,8 @@ abstract final class AppBreakpoints {
 
   /// Width of the list pane beside an opened item.
   static const listPaneWidth = 360.0;
+
+  /// Widest a column of running text gets, such as a chat conversation;
+  /// wider windows centre it.
+  static const readingWidth = 720.0;
 }

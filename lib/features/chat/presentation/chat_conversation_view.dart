@@ -8,6 +8,7 @@ import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_message_field.dart';
 import '../../../core/widgets/app_state_view.dart';
@@ -18,10 +19,13 @@ import '../data/chat_event.dart';
 import 'chat_answer_text.dart';
 import 'chat_controller.dart';
 
-/// A whole conversation: the messages, newest at the bottom, and the
+/// A whole conversation: the messages, oldest at the top, and the
 /// question field with its send and stop button. Works for any
 /// [ChatController], so Archive Chat and Document Chat share it.
-class ChatConversationView extends ConsumerWidget {
+///
+/// While the user stays at the bottom, a growing answer is followed. As
+/// soon as they scroll up it is not, and a button leads back down.
+class ChatConversationView extends ConsumerStatefulWidget {
   const ChatConversationView({
     super.key,
     required this.chat,
@@ -37,10 +41,105 @@ class ChatConversationView extends ConsumerWidget {
   final String emptyMessage;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ChatConversationView> createState() =>
+      _ChatConversationViewState();
+}
+
+class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
+  /// How close to the end still counts as being at the bottom.
+  static const _bottomSlack = AppSpacingTokens.xxl;
+
+  final _scroll = ScrollController();
+
+  /// The user is at the bottom, so new text is followed.
+  bool _anchored = true;
+
+  @override
+  void initState() {
+    super.initState();
+    // A conversation opened again starts at its latest message.
+    if (ref.read(widget.chat).messages.isNotEmpty) _followBottom();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _setAnchored(bool anchored) {
+    if (anchored != _anchored) setState(() => _anchored = anchored);
+  }
+
+  /// Keeps the end of the conversation in view after the next layout,
+  /// again as long as the list's length is still settling.
+  void _followBottom([int tries = 5]) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_anchored || !_scroll.hasClients) return;
+      final position = _scroll.position;
+      if (position.pixels >= position.maxScrollExtent) return;
+      _scroll.jumpTo(position.maxScrollExtent);
+      if (tries > 1) _followBottom(tries - 1);
+    });
+  }
+
+  void _onChanged(ChatConversation? before, ChatConversation now) {
+    final previous = before?.messages ?? const <ChatMessage>[];
+    // A question was just asked (or asked again): show its answer.
+    final asked = now.isAnswering && !(before?.isAnswering ?? false);
+    // Another conversation was opened, or a new one started.
+    final replaced =
+        now.messages.length < previous.length ||
+        (previous.isNotEmpty &&
+            now.messages.isNotEmpty &&
+            !identical(previous.first, now.messages.first));
+    if (asked || replaced) _setAnchored(true);
+    if (_anchored) _followBottom();
+  }
+
+  bool _onScroll(ScrollNotification notification) {
+    if (notification.depth != 0 || notification is! ScrollUpdateNotification) {
+      return false;
+    }
+    final delta = notification.scrollDelta ?? 0;
+    if (delta < 0) {
+      // Up, towards older messages: stop following at once.
+      _setAnchored(false);
+    } else if (delta > 0 && notification.metrics.extentAfter <= _bottomSlack) {
+      // Back down at the end: follow again.
+      _setAnchored(true);
+    }
+    return false;
+  }
+
+  /// Padding that keeps the messages within the reading width, centred
+  /// on wide screens, while the whole width still scrolls.
+  static EdgeInsets _readingPadding(double width) {
+    final side = (width - AppBreakpoints.readingWidth) / 2;
+    return EdgeInsets.symmetric(
+      horizontal: side > AppSpacingTokens.md ? side : AppSpacingTokens.md,
+      vertical: AppSpacingTokens.md,
+    );
+  }
+
+  /// Scrolls down to the latest message and follows it again.
+  Future<void> _jumpToLatest() async {
+    _setAnchored(true);
+    if (!_scroll.hasClients) return;
+    await _scroll.animateTo(
+      _scroll.position.maxScrollExtent,
+      duration: AppMotionTokens.medium,
+      curve: AppMotionTokens.standard,
+    );
+    _followBottom();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final conversation = ref.watch(chat);
-    final controller = ref.read(chat.notifier);
+    ref.listen(widget.chat, _onChanged);
+    final conversation = ref.watch(widget.chat);
+    final controller = ref.read(widget.chat.notifier);
     final messages = conversation.messages;
 
     return Column(
@@ -49,29 +148,52 @@ class ChatConversationView extends ConsumerWidget {
           child: messages.isEmpty
               ? AppStateView(
                   icon: Icons.forum_outlined,
-                  title: emptyTitle,
-                  message: emptyMessage,
+                  title: widget.emptyTitle,
+                  message: widget.emptyMessage,
                 )
-              // Reversed, so the newest message sits at the bottom and the
-              // list follows a growing answer.
-              : ListView.builder(
-                  reverse: true,
-                  padding: const EdgeInsets.all(AppSpacingTokens.md),
-                  itemCount: messages.length,
-                  itemBuilder: (context, index) {
-                    final position = messages.length - 1 - index;
-                    final message = messages[position];
-                    return message.role == ChatRole.user
-                        ? _Question(message.text)
-                        : _Answer(
-                            answer: message,
-                            onRetry:
-                                position == messages.length - 1 &&
-                                    conversation.canRetry
-                                ? controller.retry
-                                : null,
-                          );
-                  },
+              : Stack(
+                  children: [
+                    LayoutBuilder(
+                      builder: (context, constraints) =>
+                          NotificationListener<ScrollNotification>(
+                            onNotification: _onScroll,
+                            child: ListView.builder(
+                              controller: _scroll,
+                              padding: _readingPadding(constraints.maxWidth),
+                              itemCount: messages.length,
+                              itemBuilder: (context, position) {
+                                final message = messages[position];
+                                return message.role == ChatRole.user
+                                    ? _Question(message.text)
+                                    : _Answer(
+                                        answer: message,
+                                        onRetry:
+                                            position == messages.length - 1 &&
+                                                conversation.canRetry
+                                            ? controller.retry
+                                            : null,
+                                      );
+                              },
+                            ),
+                          ),
+                    ),
+                    PositionedDirectional(
+                      end: AppSpacingTokens.md,
+                      bottom: AppSpacingTokens.sm,
+                      child: AnimatedSwitcher(
+                        duration: AppMotionTokens.short,
+                        transitionBuilder: (child, animation) =>
+                            ScaleTransition(scale: animation, child: child),
+                        child: _anchored
+                            ? const SizedBox.shrink()
+                            : AppIconButton.tonal(
+                                icon: Icons.arrow_downward,
+                                tooltip: l10n.chatJumpToLatest,
+                                onPressed: _jumpToLatest,
+                              ),
+                      ),
+                    ),
+                  ],
                 ),
         ),
         SafeArea(
@@ -83,13 +205,20 @@ class ChatConversationView extends ConsumerWidget {
               AppSpacingTokens.md,
               AppSpacingTokens.md,
             ),
-            child: AppMessageField(
-              hint: l10n.chatInputHint,
-              sendTooltip: l10n.chatSend,
-              stopTooltip: l10n.chatStop,
-              busy: conversation.isAnswering,
-              onSend: controller.ask,
-              onStop: controller.stop,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: AppBreakpoints.readingWidth,
+                ),
+                child: AppMessageField(
+                  hint: l10n.chatInputHint,
+                  sendTooltip: l10n.chatSend,
+                  stopTooltip: l10n.chatStop,
+                  busy: conversation.isAnswering,
+                  onSend: controller.ask,
+                  onStop: controller.stop,
+                ),
+              ),
             ),
           ),
         ),
@@ -107,25 +236,25 @@ class _Question extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Align(
-      alignment: AlignmentDirectional.centerEnd,
-      child: Container(
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * 0.8,
-        ),
-        margin: const EdgeInsets.symmetric(vertical: AppSpacingTokens.sm),
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacingTokens.md,
-          vertical: AppSpacingTokens.sm,
-        ),
-        decoration: BoxDecoration(
-          color: colors.primaryContainer,
-          borderRadius: AppRadii.large,
-        ),
-        child: Text(
-          text,
-          style: Theme.of(context).textTheme.bodyLarge
-              ?.copyWith(color: colors.onPrimaryContainer),
+    return LayoutBuilder(
+      builder: (context, constraints) => Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: Container(
+          constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.8),
+          margin: const EdgeInsets.symmetric(vertical: AppSpacingTokens.sm),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacingTokens.md,
+            vertical: AppSpacingTokens.sm,
+          ),
+          decoration: BoxDecoration(
+            color: colors.primaryContainer,
+            borderRadius: AppRadii.large,
+          ),
+          child: Text(
+            text,
+            style: Theme.of(context).textTheme.bodyLarge
+                ?.copyWith(color: colors.onPrimaryContainer),
+          ),
         ),
       ),
     );
@@ -150,8 +279,8 @@ class _Answer extends StatelessWidget {
       color: theme.colorScheme.onSurfaceVariant,
     );
     final progress = answer.progress;
-    final waiting =
-        answer.state == AnswerState.streaming && answer.text.isEmpty;
+    final streaming = answer.state == AnswerState.streaming;
+    final waiting = streaming && answer.text.isEmpty;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacingTokens.sm),
@@ -161,10 +290,7 @@ class _Answer extends StatelessWidget {
           if (waiting)
             Row(
               children: [
-                const SizedBox.square(
-                  dimension: AppSpacingTokens.md,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
+                _PulsingDots(label: l10n.chatThinking),
                 if (progress != null) ...[
                   const SizedBox(width: AppSpacingTokens.sm),
                   Flexible(child: Text(progress, style: muted)),
@@ -177,6 +303,10 @@ class _Answer extends StatelessWidget {
               sources: answer.sources,
               onOpenSource: (source) => openSource(context, source),
             ),
+          if (streaming && !waiting) ...[
+            const SizedBox(height: AppSpacingTokens.xs),
+            _PulsingDots(label: l10n.chatAnswerArriving, count: 1),
+          ],
           if (answer.state == AnswerState.stopped) ...[
             const SizedBox(height: AppSpacingTokens.xs),
             Text(l10n.chatStopped, style: muted),
@@ -187,6 +317,83 @@ class _Answer extends StatelessWidget {
           ],
           if (answer.sources.isNotEmpty) _Sources(answer.sources),
         ],
+      ),
+    );
+  }
+}
+
+/// A calm sign that the Instance is at work: [count] small dots that
+/// softly pulse one after the other. Holds still when the device asks for
+/// less motion. Screen readers read [label].
+class _PulsingDots extends StatefulWidget {
+  const _PulsingDots({required this.label, this.count = 3});
+
+  final String label;
+  final int count;
+
+  @override
+  State<_PulsingDots> createState() => _PulsingDotsState();
+}
+
+class _PulsingDotsState extends State<_PulsingDots>
+    with SingleTickerProviderStateMixin {
+  static const _dot = AppSpacingTokens.sm;
+
+  late final _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _pulse.value = 0.5;
+    } else if (!_pulse.isAnimating) {
+      _pulse.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  /// How bright dot [index] is at [t]: each dot rises and falls in turn.
+  double _opacity(int index, double t) {
+    final phase = (t - index / (widget.count + 1)) % 1;
+    final wave = phase < 0.5 ? phase * 2 : (1 - phase) * 2;
+    return 0.3 + 0.7 * Curves.easeInOut.transform(wave);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.primary;
+    return Semantics(
+      container: true,
+      label: widget.label,
+      child: ExcludeSemantics(
+        child: AnimatedBuilder(
+          animation: _pulse,
+          builder: (context, _) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < widget.count; i++)
+                Container(
+                  width: _dot,
+                  height: _dot,
+                  margin: const EdgeInsetsDirectional.only(
+                    end: AppSpacingTokens.xs,
+                  ),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: _opacity(i, _pulse.value)),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

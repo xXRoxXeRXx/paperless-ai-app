@@ -940,6 +940,18 @@
   "@chatStopped": {
     "description": "Chat: note under an answer the user stopped."
   },
+  "chatJumpToLatest": "Jump to latest",
+  "@chatJumpToLatest": {
+    "description": "Chat: tooltip of the button that scrolls back down to the latest message."
+  },
+  "chatThinking": "Thinking",
+  "@chatThinking": {
+    "description": "Chat: screen reader label of the indicator shown while the Instance works on an answer that has no text yet."
+  },
+  "chatAnswerArriving": "Answer arriving",
+  "@chatAnswerArriving": {
+    "description": "Chat: screen reader label of the indicator shown while the text of an answer is still arriving."
+  },
   "chatSources": "Sources",
   "@chatSources": {
     "description": "Chat: heading above the Sources of an answer."
