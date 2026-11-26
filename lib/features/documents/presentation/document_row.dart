@@ -34,6 +34,9 @@ class DocumentRowTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final metadata = ref.watch(documentMetadataProvider).value;
     final thumbnail = ref.watch(documentThumbnailProvider(row.id)).value;
+    final open = ref.watch(
+      documentSelectionProvider.select((id) => id == row.id),
+    );
 
     final correspondent = row.correspondentId == null
         ? null
@@ -57,6 +60,7 @@ class DocumentRowTile extends ConsumerWidget {
       subtitle: lines.isEmpty ? null : lines.join('\n'),
       isThreeLine: lines.length > 1,
       below: row.snippet == null ? null : SnippetText(row.snippet!),
+      selected: open,
       onTap: () => ref.read(documentSelectionProvider.notifier).open(row.id),
     );
   }

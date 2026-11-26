@@ -16,6 +16,7 @@ class AppListItem extends StatelessWidget {
     this.trailing,
     this.onTap,
     this.enabled = true,
+    this.selected = false,
     this.inset = true,
   });
 
@@ -41,6 +42,10 @@ class AppListItem extends StatelessWidget {
   final VoidCallback? onTap;
   final bool enabled;
 
+  /// Marks the item as the one currently open, such as the Document shown
+  /// beside the list.
+  final bool selected;
+
   /// False removes the horizontal padding, so the item lines up with other
   /// content of the screen instead of the edges of a card.
   final bool inset;
@@ -48,6 +53,7 @@ class AppListItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListTile(
     enabled: enabled,
+    selected: selected,
     contentPadding: inset ? null : EdgeInsets.zero,
     isThreeLine: isThreeLine || below != null,
     leading:

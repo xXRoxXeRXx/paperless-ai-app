@@ -110,6 +110,24 @@ void main() {
     });
   });
 
+  group('on a tablet, the list marks', () {
+    bool marked(WidgetTester tester, String title) => tester
+        .widget<ListTile>(
+          find.ancestor(of: find.text(title), matching: find.byType(ListTile)),
+        )
+        .selected;
+
+    testWidgets('the opened Document', (tester) async {
+      await _openDocuments(tester, _instanceWith(3), size: _tabletLandscape);
+
+      await tester.tap(find.text('Document 2'));
+      await tester.pumpAndSettle();
+
+      expect(marked(tester, 'Document 2'), isTrue);
+      expect(marked(tester, 'Document 1'), isFalse);
+    });
+  });
+
   group('on a phone', () {
     testWidgets('the opened Document takes the place of the list and back '
         'returns to it', (tester) async {
