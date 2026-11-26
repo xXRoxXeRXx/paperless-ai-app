@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/app_messenger.dart';
 import '../../../../core/app_info/app_version.dart';
 import '../../../../core/app_info/source_repository.dart';
 import '../../../../core/widgets/app_card.dart';
@@ -44,13 +45,12 @@ class AboutSettings extends ConsumerWidget {
                 subtitle: sourceRepositoryUrl,
                 trailingIcon: Icons.copy,
                 onTap: () async {
-                  final messenger = ScaffoldMessenger.of(context);
                   await Clipboard.setData(
                     const ClipboardData(text: sourceRepositoryUrl),
                   );
-                  messenger.showSnackBar(
-                    SnackBar(content: Text(l10n.aboutLinkCopied)),
-                  );
+                  ref
+                      .read(appMessengerProvider)
+                      .show((l10n) => l10n.aboutLinkCopied);
                 },
               ),
               AppListItem(
