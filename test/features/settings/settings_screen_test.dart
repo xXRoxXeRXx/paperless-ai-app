@@ -2,17 +2,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/app_shell.dart';
 import '../../support/fake_chat_history_store.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/fake_preference_store.dart';
 import '../../support/test_app.dart';
-
-/// Opens Settings from the app bar of the current screen.
-Future<void> openSettings(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Settings'));
-  await tester.pumpAndSettle();
-}
 
 /// Scrolls Settings until [finder] is fully on screen.
 Future<void> scrollTo(WidgetTester tester, Finder finder) async {

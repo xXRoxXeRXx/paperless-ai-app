@@ -6,6 +6,7 @@ import 'package:paperless_ai/core/lock/app_lock_settings.dart';
 import 'package:paperless_ai/core/lock/device_authenticator.dart';
 import 'package:paperless_ai/features/settings/presentation/settings_screen.dart';
 
+import '../../support/app_shell.dart';
 import '../../support/fake_app_lock.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_preference_store.dart';
@@ -74,8 +75,7 @@ Future<void> _restart(
 /// Opens Settings, scrolls to the app lock and taps [finder].
 Future<void> _tapInLockSection(WidgetTester tester, Finder finder) async {
   if (find.byType(SettingsScreen).evaluate().isEmpty) {
-    await tester.tap(find.byTooltip('Settings'));
-    await tester.pumpAndSettle();
+    await openSettings(tester);
   }
   await tester.scrollUntilVisible(
     finder.hitTestable(),
@@ -459,8 +459,7 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     await tester.pumpAndSettle();
     expect(find.text(_inactiveNotice), findsNothing);
-    await tester.tap(find.byTooltip('Settings'));
-    await tester.pumpAndSettle();
+    await openSettings(tester);
     await tester.scrollUntilVisible(
       find.text(_inactiveNotice),
       200,

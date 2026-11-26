@@ -13,3 +13,13 @@ Future<void> openTab(WidgetTester tester, String label) async {
   await tester.tap(appShellTab(label));
   await tester.pumpAndSettle();
 }
+
+/// Opens Settings: the Settings tab while connected, otherwise the
+/// Settings button in the app bar of the current screen.
+Future<void> openSettings(WidgetTester tester) async {
+  final tab = appShellTab('Settings');
+  await tester.tap(
+    tab.evaluate().isNotEmpty ? tab : find.byTooltip('Settings'),
+  );
+  await tester.pumpAndSettle();
+}
