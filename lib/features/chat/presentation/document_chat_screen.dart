@@ -1,0 +1,66 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/capabilities/capabilities.dart';
+import '../../../core/capabilities/capabilities_text.dart';
+import '../../../core/widgets/app_state_view.dart';
+import '../../../l10n/generated/app_localizations.dart';
+import '../../documents/presentation/document_detail_controller.dart';
+import 'chat_controller.dart';
+import 'chat_conversation_view.dart';
+
+/// The Document Chat: questions about one Document only, opened from its
+/// detail screen. Its conversation stays when the screen closes, so coming
+/// back continues it. Explains instead of offering the chat when the
+/// Capabilities lack it (for example after the key lost the chat
+/// permission).
+class DocumentChatScreen extends ConsumerWidget {
+  const DocumentChatScreen({super.key, required this.documentId});
+
+  /// The Document the questions are about.
+  final int documentId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final title = ref.watch(documentDetailProvider(documentId)).value?.title;
+    final access = ref.watch(capabilitiesProvider).value?.documentChat;
+    final unavailable = access == null
+        ? null
+        : unavailableReasonText(
+            l10n,
+            access,
+            missingPermission: l10n.accessChatMissingPermission,
+          );
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.chatDocumentTitle),
+            if (title != null)
+              Text(
+                title,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+          ],
+        ),
+      ),
+      body: unavailable != null
+          ? AppStateView(
+              icon: Icons.block,
+              title: l10n.chatDocumentTitle,
+              message: unavailable,
+            )
+          : ChatConversationView(
+              chat: documentChatProvider(documentId),
+              emptyTitle: l10n.chatDocumentEmptyTitle,
+              emptyMessage: l10n.chatDocumentEmptyBody,
+            ),
+    );
+  }
+}

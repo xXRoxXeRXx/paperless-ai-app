@@ -239,8 +239,17 @@ class FakeInstance implements HttpClientAdapter {
   /// middle of an answer.
   StreamController<String>? chatStream;
 
+  /// What `POST /api/chat/document/:id` streams for a Document that
+  /// exists, one network chunk per entry. Document Chat sends no Sources.
+  /// Ignored while [chatStream] is set.
+  List<String> documentChatChunks = [
+    FakeSse.delta('The Document does not say.'),
+    FakeSse.done(),
+  ];
+
   /// False makes `POST /api/rag/chat` answer 409 `not_configured`, like an
-  /// Instance without an AI provider.
+  /// Instance without an AI provider. Document Chat reports it as an error
+  /// event inside the stream instead, as the Instance does.
   bool aiConfigured = true;
 
   /// How many chat streams the app closed before they ended (stop button).
@@ -658,6 +667,33 @@ class FakeInstance implements HttpClientAdapter {
       }
       return fake._eventStream(
         fake.chatStream?.stream ?? Stream.fromIterable(fake.chatChunks),
+      );
+    }),
+    // Like the Instance: no RAG check and no checks before the stream; a
+    // missing Document or AI provider arrives as an error event.
+    _Route('POST', r'/api/chat/document/(\d+)', 'chat', (fake, options, m) {
+      final body = options.data;
+      final message = body is Map ? body['message'] : null;
+      final history = body is Map ? body['history'] : null;
+      if (message is! String || message.isEmpty) {
+        return _json(400, {'error': 'Invalid request: body/message Required'});
+      }
+      if (history is List && history.length > 50) {
+        return _json(400, {'error': 'Invalid request: body/history Too big'});
+      }
+      if (!fake.aiConfigured) {
+        return fake._eventStream(
+          Stream.value(FakeSse.error('No AI provider is configured')),
+        );
+      }
+      final id = int.parse(m.group(1)!);
+      if (fake._document(id) == null) {
+        return fake._eventStream(
+          Stream.value(FakeSse.error('Request failed (404): Not found')),
+        );
+      }
+      return fake._eventStream(
+        fake.chatStream?.stream ?? Stream.fromIterable(fake.documentChatChunks),
       );
     }),
     _Route('GET', r'/api/api-keys', 'admin', adminOnly: true, (f, o, _) {

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/connection/connection_controller.dart';
 import '../features/chat/presentation/archive_chat_screen.dart';
+import '../features/chat/presentation/document_chat_screen.dart';
 import '../features/connect/presentation/connect_screen.dart';
 import '../features/connection/presentation/connection_summary_screen.dart';
 import '../features/documents/presentation/document_detail_screen.dart';
@@ -28,6 +29,9 @@ abstract final class AppRoutes {
 
   /// One Document.
   static String documentDetail(int id) => '$documents/$id';
+
+  /// The Document Chat about one Document.
+  static String documentChat(int id) => '${documentDetail(id)}/chat';
 
   /// The Archive Chat.
   static const archiveChat = '/home/chat';
@@ -108,6 +112,13 @@ final routerProvider = Provider<GoRouter>((ref) {
                     _documentId(state) == null ? AppRoutes.documents : null,
                 builder: (context, state) =>
                     DocumentDetailScreen(documentId: _documentId(state)!),
+                routes: [
+                  GoRoute(
+                    path: 'chat',
+                    builder: (context, state) =>
+                        DocumentChatScreen(documentId: _documentId(state)!),
+                  ),
+                ],
               ),
             ],
           ),
