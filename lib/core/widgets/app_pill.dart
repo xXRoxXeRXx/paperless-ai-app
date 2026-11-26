@@ -11,7 +11,7 @@ enum AppPillTone {
   /// Soft accent tint with accent text: tags, active modes, AI highlights.
   accent,
 
-  /// Soft status tints with their status text.
+  /// Status text on the surface, framed by a hairline in the status colour.
   success,
   warning,
   danger,
@@ -36,15 +36,19 @@ class AppPill extends StatelessWidget {
   /// Sets the label in Geist Mono, for technical values such as versions.
   final bool monospace;
 
+  static Color _edge(Color status) => status.withValues(alpha: 0.4);
+
   @override
   Widget build(BuildContext context) {
     final ink = context.ink;
     final (background, foreground, border) = switch (tone) {
       AppPillTone.neutral => (ink.surface, ink.muted, ink.border),
       AppPillTone.accent => (ink.accentSoft, ink.accentText, ink.accentSoft),
-      AppPillTone.success => (ink.successSoft, ink.success, ink.successSoft),
-      AppPillTone.warning => (ink.warnSoft, ink.warn, ink.warnSoft),
-      AppPillTone.danger => (ink.dangerSoft, ink.danger, ink.dangerSoft),
+      // Status text on the plain surface: on the soft status tints it
+      // would fall below 4.5:1 contrast.
+      AppPillTone.success => (ink.surface, ink.success, _edge(ink.success)),
+      AppPillTone.warning => (ink.surface, ink.warn, _edge(ink.warn)),
+      AppPillTone.danger => (ink.surface, ink.danger, _edge(ink.danger)),
     };
     final base = Theme.of(context).textTheme.labelMedium;
     final style =

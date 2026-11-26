@@ -61,4 +61,13 @@ void main() {
     expect(tester.widget<Card>(find.byType(Card)).color, isNull);
     expect(_textColor(tester, 'Styled'), colors.onSurface);
   });
+
+  testWidgets('a hero card keeps the regular, readable text colors', (
+    tester,
+  ) async {
+    final colors = await _pumpCard(tester, AppCardTone.hero);
+
+    expect(_textColor(tester, 'Styled'), colors.onSurface);
+    expect(_textColor(tester, 'Plain'), colors.onSurface);
+  });
 }
