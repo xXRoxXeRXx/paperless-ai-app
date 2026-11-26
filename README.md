@@ -6,7 +6,7 @@ An **unofficial community client** for Paperless-AI on iOS and Android. It lets 
 
 ## Status
 
-Early development. The app connects to an Instance with an API Key (the key is kept in the Keychain or Keystore), detects what the Instance and the key allow (the Capabilities) and shows only the entry points those cover. The app is available in German and English, with light, dark and system theme; a theme preview shows the shared widgets in both modes. Browsing, search, upload and chat follow in later phases.
+Early development. The app connects to an Instance with an API Key (the key is kept in the Keychain or Keystore), detects what the Instance and the key allow (the Capabilities) and shows only the entry points those cover. The app is available in German and English, with light, dark and system theme; a theme preview shows the shared widgets in both modes. You can browse the Documents (sorted, filtered and limited to one Library), search them by keyword or by meaning, and open one to read its file and details or hand it to another app; thumbnails and recently opened files are cached on the device (500 MB by default). Upload and chat follow in later phases.
 
 ## Requirements
 
@@ -15,7 +15,7 @@ Early development. The app connects to an Instance with an API Key (the key is k
 
 ## Development
 
-Requires Flutter 3.47 (stable).
+Requires Flutter 3.50 (stable).
 
 ```sh
 flutter pub get      # also generates the translations

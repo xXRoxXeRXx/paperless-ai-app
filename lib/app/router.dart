@@ -1,10 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/connection/connection_controller.dart';
 import '../features/connect/presentation/connect_screen.dart';
 import '../features/connection/presentation/connection_summary_screen.dart';
+import '../features/documents/presentation/document_detail_screen.dart';
+import '../features/documents/presentation/documents_screen.dart';
 import '../features/home/presentation/home_screen.dart';
 import '../features/start/presentation/start_screen.dart';
 import '../features/theme_sample/presentation/theme_sample_screen.dart';
@@ -19,6 +21,12 @@ abstract final class AppRoutes {
 
   /// Connection summary: archive mode and Capabilities.
   static const connection = '/home/connection';
+
+  /// The Document list.
+  static const documents = '/home/documents';
+
+  /// One Document.
+  static String documentDetail(int id) => '$documents/$id';
 
   /// Theme preview: the shared widgets in light and dark mode. Reachable
   /// with and without a connection.
@@ -81,6 +89,20 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: 'connection',
             builder: (context, state) => const ConnectionSummaryScreen(),
           ),
+          GoRoute(
+            path: 'documents',
+            builder: (context, state) => const DocumentsScreen(),
+            routes: [
+              GoRoute(
+                path: ':id',
+                // A malformed id is no Document: back to the list.
+                redirect: (context, state) =>
+                    _documentId(state) == null ? AppRoutes.documents : null,
+                builder: (context, state) =>
+                    DocumentDetailScreen(documentId: _documentId(state)!),
+              ),
+            ],
+          ),
         ],
       ),
     ],
@@ -91,3 +113,9 @@ final routerProvider = Provider<GoRouter>((ref) {
   });
   return router;
 });
+
+/// The Document id in the path of [state]; null when it is not one.
+int? _documentId(GoRouterState state) {
+  final id = int.tryParse(state.pathParameters['id'] ?? '');
+  return id == null || id < 0 ? null : id;
+}

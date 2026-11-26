@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/widgets/app_list_item.dart';
 
@@ -29,5 +29,22 @@ void main() {
     );
 
     expect(tester.getTopLeft(find.text('Instance')).dx, 0);
+  });
+
+  testWidgets('a leading widget takes the place of the icon', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Material(
+          child: AppListItem(
+            title: 'Invoice',
+            leadingIcon: Icons.block,
+            leading: SizedBox(key: Key('thumbnail')),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byKey(const Key('thumbnail')), findsOneWidget);
+    expect(find.byIcon(Icons.block), findsNothing);
   });
 }

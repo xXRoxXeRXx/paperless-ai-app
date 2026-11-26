@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Visual weight of an [AppButton], from most to least emphasis.
 enum AppButtonStyle { filled, tonal, outlined, text }

@@ -42,10 +42,12 @@ abstract final class AppMotionTokens {
 
 /// Ready-made radii built from [AppShapeTokens].
 abstract final class AppRadii {
-  static const medium =
-      BorderRadius.all(Radius.circular(AppShapeTokens.medium));
+  static const medium = BorderRadius.all(
+    Radius.circular(AppShapeTokens.medium),
+  );
   static const large = BorderRadius.all(Radius.circular(AppShapeTokens.large));
-  static const extraLarge =
-      BorderRadius.all(Radius.circular(AppShapeTokens.extraLarge));
+  static const extraLarge = BorderRadius.all(
+    Radius.circular(AppShapeTokens.extraLarge),
+  );
   static const full = BorderRadius.all(Radius.circular(AppShapeTokens.full));
 }

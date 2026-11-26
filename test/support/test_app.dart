@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/app/app.dart';
@@ -6,10 +6,12 @@ import 'package:paperless_ai/core/cache/app_cache.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/install/install_marker.dart';
+import 'package:paperless_ai/core/share/share_service.dart';
 
 import 'fake_credential_store.dart';
 import 'fake_install_marker.dart';
 import 'fake_instance.dart';
+import 'fake_share_service.dart';
 
 /// Pumps the whole app with fakes at both seams (Instance HTTP and device).
 Future<void> pumpTestApp(
@@ -19,6 +21,7 @@ Future<void> pumpTestApp(
   FakeCredentialStore? store,
   FakeAppCache? cache,
   FakeInstallMarker? marker,
+  FakeShareService? share,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -31,6 +34,7 @@ Future<void> pumpTestApp(
         ),
         appCacheProvider.overrideWithValue(cache ?? FakeAppCache()),
         installMarkerProvider.overrideWithValue(marker ?? FakeInstallMarker()),
+        shareServiceProvider.overrideWithValue(share ?? FakeShareService()),
       ],
       child: PaperlessAiApp(locale: locale),
     ),

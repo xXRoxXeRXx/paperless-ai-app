@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'app_tokens.dart';
 
@@ -49,12 +49,11 @@ abstract final class AppTheme {
 
   /// Expressive typography: emphasised display, headline and label weights.
   static TextTheme _typography(TextTheme base) => base.copyWith(
-        displaySmall: base.displaySmall?.copyWith(fontWeight: FontWeight.w600),
-        headlineMedium:
-            base.headlineMedium?.copyWith(fontWeight: FontWeight.w600),
-        titleLarge: base.titleLarge?.copyWith(fontWeight: FontWeight.w600),
-        labelLarge: base.labelLarge?.copyWith(fontWeight: FontWeight.w600),
-      );
+    displaySmall: base.displaySmall?.copyWith(fontWeight: FontWeight.w600),
+    headlineMedium: base.headlineMedium?.copyWith(fontWeight: FontWeight.w600),
+    titleLarge: base.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+    labelLarge: base.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+  );
 }
 
 /// Tokens Material's [ThemeData] has no slot for (motion), exposed through
@@ -82,12 +81,11 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
     Duration? motionShort,
     Duration? motionMedium,
     Curve? springCurve,
-  }) =>
-      AppThemeTokens(
-        motionShort: motionShort ?? this.motionShort,
-        motionMedium: motionMedium ?? this.motionMedium,
-        springCurve: springCurve ?? this.springCurve,
-      );
+  }) => AppThemeTokens(
+    motionShort: motionShort ?? this.motionShort,
+    motionMedium: motionMedium ?? this.motionMedium,
+    springCurve: springCurve ?? this.springCurve,
+  );
 
   @override
   AppThemeTokens lerp(AppThemeTokens? other, double t) =>

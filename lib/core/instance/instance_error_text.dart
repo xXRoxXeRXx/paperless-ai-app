@@ -28,3 +28,9 @@ String instanceErrorText(AppLocalizations l10n, InstanceError error) =>
       ConflictError() ||
       BadRequestError() => l10n.errorUnexpected,
     };
+
+/// The translated message for any failure: [instanceErrorText] for an
+/// [InstanceError], a generic one for anything else.
+String errorText(AppLocalizations l10n, Object? error) => error is InstanceError
+    ? instanceErrorText(l10n, error)
+    : l10n.errorUnexpected;

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,6 +30,17 @@ class KeyScopes {
 
   /// May add Documents (`upload` scope).
   final bool upload;
+}
+
+/// A file the Instance sent (a thumbnail or a Document file).
+class InstanceBinary {
+  const InstanceBinary({required this.bytes, this.contentType});
+
+  final Uint8List bytes;
+
+  /// The `Content-Type` the Instance sent, for example `image/png` or
+  /// `application/pdf`. Null when it sent none.
+  final String? contentType;
 }
 
 /// The HTTP seam under every [InstanceClient]. Null means dio's real
@@ -222,6 +234,35 @@ class InstanceClient {
     );
   }
 
+  /// `GET` a binary resource such as `/api/documents/42/thumb` or
+  /// `/api/documents/42/file`.
+  ///
+  /// Like every request, it authenticates with the `x-api-key` header
+  /// only: the key never goes into the URL, so it cannot leak through an
+  /// image URL, a cache key or a log. Errors are mapped the same way as for
+  /// JSON requests; an HTML page instead of a file is
+  /// [NotPaperlessAiError].
+  Future<InstanceBinary> getBinary(String path, {Map<String, String>? query}) =>
+      _guard(() async {
+        final response = await _call<List<int>>(
+          'GET',
+          path,
+          query: query,
+          responseType: ResponseType.bytes,
+          headers: {'accept': '*/*'},
+        );
+        final data = response.data ?? const <int>[];
+        _expectSuccess(response, utf8.decode(data, allowMalformed: true));
+        final contentType = response.headers.value(Headers.contentTypeHeader);
+        if (contentType?.contains('text/html') ?? false) {
+          throw const NotPaperlessAiError();
+        }
+        return InstanceBinary(
+          bytes: data is Uint8List ? data : Uint8List.fromList(data),
+          contentType: contentType?.split(';').first.trim(),
+        );
+      });
+
   /// `POST` a JSON body. Returns the decoded body. See [getJson] for
   /// [quiet].
   Future<Object?> postJson(String path, Object? body, {bool quiet = false}) =>
@@ -239,9 +280,19 @@ class InstanceClient {
     Map<String, String>? query,
     Object? body,
     bool quiet = false,
+  }) => _guard(
+    () => _request(method, path, query: query, body: body),
+    quiet: quiet,
+  );
+
+  /// Runs [request] and announces permission errors on [permissionErrors]
+  /// unless the request is [quiet].
+  Future<T> _guard<T>(
+    Future<T> Function() request, {
+    bool quiet = false,
   }) async {
     try {
-      return await _request(method, path, query: query, body: body);
+      return await request();
     } on InstanceError catch (e) {
       final isPermissionError = e is MissingScopeError || e is ForbiddenError;
       if (isPermissionError && !quiet && !_permissionErrors.isClosed) {
@@ -257,20 +308,55 @@ class InstanceClient {
     Map<String, String>? query,
     Object? body,
   }) async {
-    final Response<String> response;
+    final response = await _call<String>(
+      method,
+      path,
+      query: query,
+      body: body,
+    );
+    _expectSuccess(response, response.data);
+    final contentType = response.headers.value(Headers.contentTypeHeader);
+    if (!(contentType?.contains('json') ?? false)) {
+      throw const NotPaperlessAiError();
+    }
+    return _jsonBody(contentType, response.data);
+  }
+
+  /// Sends one request; a transport failure becomes an [InstanceError].
+  Future<Response<T>> _call<T>(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+    ResponseType? responseType,
+    Map<String, Object?>? headers,
+  }) async {
     try {
-      response = await _dio.requestUri<String>(
+      return await _dio.requestUri<T>(
         url.resolve(path, query),
         data: body,
         options: Options(
           method: method,
           contentType: body == null ? null : Headers.jsonContentType,
+          responseType: responseType,
+          headers: headers,
         ),
       );
     } on DioException catch (e) {
       throw _mapException(e);
     }
-    return _decode(response);
+  }
+
+  /// Throws the matching [InstanceError] unless [response] has a 2xx
+  /// status. [text] is the body as text, read for the error details.
+  static void _expectSuccess(Response<Object?> response, String? text) {
+    final status = response.statusCode ?? 0;
+    if (status >= 200 && status < 300) return;
+    _throwFor(
+      status: status,
+      json: _jsonBody(response.headers.value(Headers.contentTypeHeader), text),
+      retryAfter: response.headers.value('retry-after'),
+    );
   }
 
   static InstanceError _mapException(DioException e) {
@@ -287,24 +373,23 @@ class InstanceClient {
     };
   }
 
-  static Object? _decode(Response<String> response) {
-    final status = response.statusCode ?? 0;
-    final contentType = response.headers.value(Headers.contentTypeHeader);
+  /// The decoded body when it is JSON, otherwise null.
+  static Object? _jsonBody(String? contentType, String? data) {
     final isJson = contentType?.contains('json') ?? false;
-    Object? json;
-    if (isJson && (response.data?.isNotEmpty ?? false)) {
-      try {
-        json = jsonDecode(response.data!);
-      } on FormatException {
-        json = null;
-      }
+    if (!isJson || data == null || data.isEmpty) return null;
+    try {
+      return jsonDecode(data);
+    } on FormatException {
+      return null;
     }
+  }
 
-    if (status >= 200 && status < 300) {
-      if (!isJson) throw const NotPaperlessAiError();
-      return json;
-    }
-
+  /// Throws the [InstanceError] for a non-2xx answer.
+  static Never _throwFor({
+    required int status,
+    required Object? json,
+    required String? retryAfter,
+  }) {
     final code = json is Map ? json['code'] as String? : null;
     if (status >= 300 && status < 400) throw const NotPaperlessAiError();
     if (status >= 500) throw InternalError(statusCode: status);
@@ -316,9 +401,7 @@ class InstanceClient {
       403 => ForbiddenError(code: code),
       404 => NotFoundError(code: code),
       409 => ConflictError(code: code),
-      429 => RateLimitedError(
-        retryAfter: _retryAfter(response.headers.value('retry-after')),
-      ),
+      429 => RateLimitedError(retryAfter: _retryAfter(retryAfter)),
       _ => BadRequestError(statusCode: status, code: code),
     };
   }

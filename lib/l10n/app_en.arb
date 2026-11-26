@@ -445,5 +445,362 @@
         "type": "int"
       }
     }
+  },
+  "documentsTitle": "Documents",
+  "@documentsTitle": {
+    "description": "Document list: screen title and home entry."
+  },
+  "documentsEntrySubtitle": "Browse everything in your archive.",
+  "@documentsEntrySubtitle": {
+    "description": "Home entry to the Document list: subtitle."
+  },
+  "documentsSort": "Sort",
+  "@documentsSort": {
+    "description": "Document list: tooltip of the sort menu."
+  },
+  "documentsSortCreatedNewest": "Newest first",
+  "@documentsSortCreatedNewest": {
+    "description": "Sort option: created date, newest first."
+  },
+  "documentsSortCreatedOldest": "Oldest first",
+  "@documentsSortCreatedOldest": {
+    "description": "Sort option: created date, oldest first."
+  },
+  "documentsSortAddedNewest": "Recently added",
+  "@documentsSortAddedNewest": {
+    "description": "Sort option: added date, newest first."
+  },
+  "documentsSortAddedOldest": "First added",
+  "@documentsSortAddedOldest": {
+    "description": "Sort option: added date, oldest first."
+  },
+  "documentsSortTitleAscending": "Title A–Z",
+  "@documentsSortTitleAscending": {
+    "description": "Sort option: title ascending."
+  },
+  "documentsSortTitleDescending": "Title Z–A",
+  "@documentsSortTitleDescending": {
+    "description": "Sort option: title descending."
+  },
+  "documentsEmptyTitle": "No documents yet",
+  "@documentsEmptyTitle": {
+    "description": "Document list: empty state title."
+  },
+  "documentsEmptyBody": "Documents added to your Instance appear here.",
+  "@documentsEmptyBody": {
+    "description": "Document list: empty state text."
+  },
+  "documentsLoadFailed": "Could not load documents",
+  "@documentsLoadFailed": {
+    "description": "Document list: error state title."
+  },
+  "documentsLoadMoreFailed": "Could not load more documents.",
+  "@documentsLoadMoreFailed": {
+    "description": "Document list: error below the list when the next page failed."
+  },
+  "documentsRefreshFailed": "Could not refresh documents. {reason}",
+  "@documentsRefreshFailed": {
+    "description": "Document list: message when pull to refresh failed; the loaded documents stay.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "documentsTryAgain": "Try again",
+  "@documentsTryAgain": {
+    "description": "Document list: retry button."
+  },
+  "detailFallbackFileName": "Document-{id}",
+  "@detailFallbackFileName": {
+    "description": "Document detail: file name (without extension) for sharing or opening a Document whose own name is unusable. {id} is the Document id, unformatted.",
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "detailViewFile": "File",
+  "@detailViewFile": {
+    "description": "Document detail: switch to the file viewer."
+  },
+  "detailViewDetails": "Details",
+  "@detailViewDetails": {
+    "description": "Document detail: switch to the metadata."
+  },
+  "detailCreated": "Created",
+  "@detailCreated": {
+    "description": "Document detail: label of the Document's own date."
+  },
+  "detailAdded": "Added",
+  "@detailAdded": {
+    "description": "Document detail: label of the date it was added to the archive."
+  },
+  "detailCorrespondent": "Correspondent",
+  "@detailCorrespondent": {
+    "description": "Document detail: label of the correspondent."
+  },
+  "detailDocumentType": "Document type",
+  "@detailDocumentType": {
+    "description": "Document detail: label of the document type."
+  },
+  "detailTags": "Tags",
+  "@detailTags": {
+    "description": "Document detail: label of the tags."
+  },
+  "detailPages": "Pages",
+  "@detailPages": {
+    "description": "Document detail: label of the page count."
+  },
+  "detailProcessingStatus": "Processing Status",
+  "@detailProcessingStatus": {
+    "description": "Document detail: label of the Processing Status."
+  },
+  "detailStatusProcessed": "Processed",
+  "@detailStatusProcessed": {
+    "description": "Processing Status: the Instance processed the Document."
+  },
+  "detailStatusFailed": "Processing failed",
+  "@detailStatusFailed": {
+    "description": "Processing Status: processing failed."
+  },
+  "detailStatusSkipped": "Skipped",
+  "@detailStatusSkipped": {
+    "description": "Processing Status: the Instance skipped the Document."
+  },
+  "detailStatusPending": "Not processed yet",
+  "@detailStatusPending": {
+    "description": "Processing Status: not processed yet (pending)."
+  },
+  "detailLoadFailed": "Could not load the document",
+  "@detailLoadFailed": {
+    "description": "Document detail: error title when the metadata failed to load."
+  },
+  "detailFileLoadFailed": "Could not load the file",
+  "@detailFileLoadFailed": {
+    "description": "Document detail: error title when the file failed to load."
+  },
+  "detailCannotShowTitle": "No preview for this file",
+  "@detailCannotShowTitle": {
+    "description": "Document detail: the file is neither a PDF nor a readable image."
+  },
+  "detailCannotShowBody": "Open it in another app to read it.",
+  "@detailCannotShowBody": {
+    "description": "Document detail: hint below detailCannotShowTitle."
+  },
+  "detailShare": "Share",
+  "@detailShare": {
+    "description": "Document detail: share the file."
+  },
+  "detailOpenInOtherApp": "Open in another app",
+  "@detailOpenInOtherApp": {
+    "description": "Document detail: open the file in another app."
+  },
+  "detailNoAppToOpen": "No app on this device can open this file.",
+  "@detailNoAppToOpen": {
+    "description": "Document detail: no installed app can open the file."
+  },
+  "detailHandOverFailed": "Could not hand the file to another app.",
+  "@detailHandOverFailed": {
+    "description": "Document detail: sharing or opening elsewhere failed."
+  },
+  "detailPageOf": "Page {page} of {count}",
+  "@detailPageOf": {
+    "description": "PDF viewer: the current page and the page count.",
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "detailPreviousPage": "Previous page",
+  "@detailPreviousPage": {
+    "description": "PDF viewer: go to the previous page."
+  },
+  "detailNextPage": "Next page",
+  "@detailNextPage": {
+    "description": "PDF viewer: go to the next page."
+  },
+  "libraryFilterAll": "All libraries",
+  "@libraryFilterAll": {
+    "description": "Library filter above the Document list: browse every readable Library."
+  },
+  "libraryFilterTooltip": "Library",
+  "@libraryFilterTooltip": {
+    "description": "Tooltip of the Library filter above the Document list."
+  },
+  "searchHint": "Search documents",
+  "@searchHint": {
+    "description": "Document list: hint in the keyword search field."
+  },
+  "searchClear": "Clear search",
+  "@searchClear": {
+    "description": "Document list: tooltip of the button that clears the search field."
+  },
+  "searchNoResultsTitle": "No matching documents",
+  "@searchNoResultsTitle": {
+    "description": "Document list: empty state when search or filters match nothing."
+  },
+  "searchNoResultsBody": "Try other words or remove a filter.",
+  "@searchNoResultsBody": {
+    "description": "Document list: empty state text when search or filters match nothing."
+  },
+  "filterOpen": "Filters",
+  "@filterOpen": {
+    "description": "Document list: tooltip of the button that opens the filters."
+  },
+  "filterTitle": "Filters",
+  "@filterTitle": {
+    "description": "Filter sheet: title."
+  },
+  "filterTags": "Tags",
+  "@filterTags": {
+    "description": "Filter sheet: tags section heading."
+  },
+  "filterTagMatchAny": "Any",
+  "@filterTagMatchAny": {
+    "description": "Filter sheet: tag match option, Documents with any of the picked tags."
+  },
+  "filterTagMatchAll": "All",
+  "@filterTagMatchAll": {
+    "description": "Filter sheet: tag match option, Documents with all picked tags."
+  },
+  "filterTagMatchNone": "None",
+  "@filterTagMatchNone": {
+    "description": "Filter sheet: tag match option, Documents with none of the picked tags."
+  },
+  "filterDone": "Done",
+  "@filterDone": {
+    "description": "Filter sheet: button that closes the sheet."
+  },
+  "filterRemove": "Remove filter",
+  "@filterRemove": {
+    "description": "Active filter chip: tooltip of the remove button."
+  },
+  "filterChipTagAny": "Any tag: {name}",
+  "@filterChipTagAny": {
+    "description": "Active filter chip: tag matched with any.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "filterChipTagAll": "All tags: {name}",
+  "@filterChipTagAll": {
+    "description": "Active filter chip: tag matched with all.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "filterChipTagNone": "Without: {name}",
+  "@filterChipTagNone": {
+    "description": "Active filter chip: tag excluded.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "filterCorrespondent": "Correspondent",
+  "@filterCorrespondent": {
+    "description": "Filter sheet: correspondent section heading."
+  },
+  "filterDocumentType": "Document type",
+  "@filterDocumentType": {
+    "description": "Filter sheet: document type section heading."
+  },
+  "filterChipCorrespondent": "From: {name}",
+  "@filterChipCorrespondent": {
+    "description": "Active filter chip: correspondent.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "filterChipDocumentType": "Type: {name}",
+  "@filterChipDocumentType": {
+    "description": "Active filter chip: document type.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "filterDates": "Dates",
+  "@filterDates": {
+    "description": "Filter sheet: date ranges section heading."
+  },
+  "filterCreated": "Created",
+  "@filterCreated": {
+    "description": "Filter sheet: created date range option."
+  },
+  "filterAdded": "Added",
+  "@filterAdded": {
+    "description": "Filter sheet: added date range option."
+  },
+  "filterAnyTime": "Any time",
+  "@filterAnyTime": {
+    "description": "Filter sheet: no date range picked."
+  },
+  "filterChipCreated": "Created: {range}",
+  "@filterChipCreated": {
+    "description": "Active filter chip: created date range.",
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "filterChipAdded": "Added: {range}",
+  "@filterChipAdded": {
+    "description": "Active filter chip: added date range.",
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "semanticToggleOn": "Search by meaning",
+  "@semanticToggleOn": {
+    "description": "Document list: tooltip of the toggle that switches the search field to semantic search."
+  },
+  "semanticToggleOff": "Search by keywords",
+  "@semanticToggleOff": {
+    "description": "Document list: tooltip of the toggle that switches the search field back to keyword search."
+  },
+  "semanticHint": "Describe what you are looking for",
+  "@semanticHint": {
+    "description": "Document list: hint in the search field in semantic mode."
+  },
+  "semanticPromptTitle": "Search by meaning",
+  "@semanticPromptTitle": {
+    "description": "Semantic search: state before anything was searched."
+  },
+  "semanticPromptBody": "Describe the document in your own words, even if you do not remember what it says.",
+  "@semanticPromptBody": {
+    "description": "Semantic search: explanation before anything was searched."
+  },
+  "semanticNoResultsBody": "Try describing it differently.",
+  "@semanticNoResultsBody": {
+    "description": "Semantic search: empty state text when nothing matches."
+  },
+  "semanticAllLibraries": "Semantic search covers all libraries.",
+  "@semanticAllLibraries": {
+    "description": "Document list: note in semantic mode, in place of the Library picker, because the Instance cannot limit semantic search to one Library."
+  },
+  "semanticFailed": "Search failed",
+  "@semanticFailed": {
+    "description": "Semantic search: title of the error state."
+  },
+  "semanticDisabled": "Semantic search is switched off on your Paperless-AI Instance.",
+  "@semanticDisabled": {
+    "description": "Semantic search: error when RAG is disabled on the Instance (HTTP 409)."
   }
 }

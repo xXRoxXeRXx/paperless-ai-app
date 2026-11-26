@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One row of a list. Feature code uses this wrapper, never Material's
 /// [ListTile] directly.
@@ -9,6 +9,9 @@ class AppListItem extends StatelessWidget {
     this.subtitle,
     this.leadingIcon,
     this.leadingIconColor,
+    this.leading,
+    this.isThreeLine = false,
+    this.below,
     this.trailingIcon,
     this.onTap,
     this.enabled = true,
@@ -21,6 +24,15 @@ class AppListItem extends StatelessWidget {
 
   /// Null uses the theme's icon color.
   final Color? leadingIconColor;
+
+  /// A leading widget such as a thumbnail; replaces [leadingIcon].
+  final Widget? leading;
+
+  /// Gives a two-line [subtitle] room.
+  final bool isThreeLine;
+
+  /// Extra content under the [subtitle], such as a search snippet.
+  final Widget? below;
   final IconData? trailingIcon;
   final VoidCallback? onTap;
   final bool enabled;
@@ -33,11 +45,20 @@ class AppListItem extends StatelessWidget {
   Widget build(BuildContext context) => ListTile(
     enabled: enabled,
     contentPadding: inset ? null : EdgeInsets.zero,
-    leading: leadingIcon == null
-        ? null
-        : Icon(leadingIcon, color: leadingIconColor),
+    isThreeLine: isThreeLine || below != null,
+    leading:
+        leading ??
+        (leadingIcon == null
+            ? null
+            : Icon(leadingIcon, color: leadingIconColor)),
     title: Text(title),
-    subtitle: subtitle == null ? null : Text(subtitle!),
+    subtitle: below == null
+        ? (subtitle == null ? null : Text(subtitle!))
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [?(subtitle == null ? null : Text(subtitle!)), below!],
+          ),
     trailing: trailingIcon == null ? null : Icon(trailingIcon),
     onTap: onTap,
   );
