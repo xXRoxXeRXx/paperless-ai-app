@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../data/documents_repository.dart';
-import '../data/semantic_hit.dart';
+import '../data/semantic_match.dart';
 
 /// How the search field searches.
 enum SearchMode {
@@ -69,7 +69,9 @@ final semanticQueryProvider = NotifierProvider<SemanticQueryController, String>(
 
 /// The semantic search results for [semanticQueryProvider], most relevant
 /// first; null before anything was searched.
-final semanticResultsProvider = FutureProvider<List<SemanticHit>?>((ref) async {
+final semanticResultsProvider = FutureProvider<List<SemanticMatch>?>((
+  ref,
+) async {
   final text = ref.watch(semanticQueryProvider);
   final repository = ref.watch(documentsRepositoryProvider);
   if (text.isEmpty || repository == null) return null;

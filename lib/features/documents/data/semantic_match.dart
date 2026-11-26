@@ -1,8 +1,8 @@
 /// One result of the semantic search (`POST /api/rag/search`, a
 /// `RagSource`): a passage of a Document that matches the meaning of the
 /// query. Correspondent and type arrive as names, not ids.
-class SemanticHit {
-  const SemanticHit({
+class SemanticMatch {
+  const SemanticMatch({
     required this.documentId,
     required this.title,
     this.snippet = '',
@@ -20,7 +20,7 @@ class SemanticHit {
   final DateTime? created;
 
   /// Parses one source; null when [json] has no document id.
-  static SemanticHit? tryParse(Object? json) {
+  static SemanticMatch? tryParse(Object? json) {
     if (json is! Map) return null;
     final id = json['documentId'];
     if (id is! int) return null;
@@ -28,7 +28,7 @@ class SemanticHit {
     final snippet = json['snippet'];
     final correspondent = json['correspondent'];
     final created = json['created'];
-    return SemanticHit(
+    return SemanticMatch(
       documentId: id,
       title: title is String ? title : '',
       snippet: snippet is String ? snippet : '',
@@ -39,7 +39,7 @@ class SemanticHit {
 
   /// The sources of a search response, in the Instance's order (most
   /// relevant first).
-  static List<SemanticHit> parseList(Object? json) {
+  static List<SemanticMatch> parseList(Object? json) {
     final sources = json is Map ? json['sources'] : null;
     return [
       if (sources is List)

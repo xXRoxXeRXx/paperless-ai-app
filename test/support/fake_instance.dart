@@ -126,7 +126,7 @@ class FakeDocument {
   final String originalFileName;
 }
 
-/// One hit of the semantic search `POST /api/rag/search` of a
+/// One result of the semantic search `POST /api/rag/search` of a
 /// [FakeInstance] (a `RagSource`). Names, not ids, like the real server.
 class FakeSemanticSource {
   const FakeSemanticSource(

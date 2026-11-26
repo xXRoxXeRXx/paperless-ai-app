@@ -10,7 +10,7 @@ import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../core/widgets/app_thumbnail.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../data/semantic_hit.dart';
+import '../data/semantic_match.dart';
 import 'document_list_controller.dart';
 import 'semantic_search_controller.dart';
 import 'snippet_text.dart';
@@ -34,15 +34,15 @@ class SemanticResultsView extends ConsumerWidget {
         onAction: () => ref.invalidate(semanticResultsProvider),
       );
     }
-    final hits = state.value;
-    if (hits == null) {
+    final matches = state.value;
+    if (matches == null) {
       return AppStateView(
         icon: Icons.auto_awesome_outlined,
         title: l10n.semanticPromptTitle,
         message: l10n.semanticPromptBody,
       );
     }
-    if (hits.isEmpty) {
+    if (matches.isEmpty) {
       return AppStateView(
         icon: Icons.search_off,
         title: l10n.searchNoResultsTitle,
@@ -50,8 +50,9 @@ class SemanticResultsView extends ConsumerWidget {
       );
     }
     return ListView.builder(
-      itemCount: hits.length,
-      itemBuilder: (context, index) => _SemanticHitTile(hit: hits[index]),
+      itemCount: matches.length,
+      itemBuilder: (context, index) =>
+          _SemanticMatchTile(match: matches[index]),
     );
   }
 
@@ -63,28 +64,28 @@ class SemanticResultsView extends ConsumerWidget {
       };
 }
 
-class _SemanticHitTile extends ConsumerWidget {
-  const _SemanticHitTile({required this.hit});
+class _SemanticMatchTile extends ConsumerWidget {
+  const _SemanticMatchTile({required this.match});
 
-  final SemanticHit hit;
+  final SemanticMatch match;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final thumbnail = ref
-        .watch(documentThumbnailProvider(hit.documentId))
+        .watch(documentThumbnailProvider(match.documentId))
         .value;
     final locale = Localizations.localeOf(context).toLanguageTag();
-    final created = hit.created;
+    final created = match.created;
     final line = [
       if (created != null) DateFormat.yMMMd(locale).format(created),
-      ?hit.correspondent,
+      ?match.correspondent,
     ].join(' · ');
     return AppListItem(
       leading: AppThumbnail(bytes: thumbnail),
-      title: hit.title,
+      title: match.title,
       subtitle: line.isEmpty ? null : line,
-      below: hit.snippet.isEmpty ? null : SnippetText(hit.snippet),
-      onTap: () => context.push(AppRoutes.documentDetail(hit.documentId)),
+      below: match.snippet.isEmpty ? null : SnippetText(match.snippet),
+      onTap: () => context.push(AppRoutes.documentDetail(match.documentId)),
     );
   }
 }
