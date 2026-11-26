@@ -1,5 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../app/router.dart';
+import '../../../core/capabilities/capabilities.dart';
 
 import '../../../core/share/share_service.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -13,7 +17,8 @@ import 'document_file_view.dart';
 enum _DetailView { file, details }
 
 /// One Document, read-only: the file in an in-app viewer and its
-/// metadata, with share and "open in another app".
+/// metadata, with share, "open in another app" and, when the Capabilities
+/// allow it, a Document Chat about it.
 class DocumentDetailScreen extends ConsumerStatefulWidget {
   const DocumentDetailScreen({super.key, required this.documentId});
 
@@ -66,6 +71,9 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
     // Watched here so the file loads while the details are shown.
     final file = ref.watch(documentFileProvider(_id));
     final canHandOver = file.hasValue && !_handingOver;
+    final canChat =
+        ref.watch(capabilitiesProvider).value?.documentChat.isAvailable ??
+        false;
 
     return Scaffold(
       appBar: AppBar(
@@ -74,6 +82,12 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
+          if (canChat)
+            AppIconButton(
+              tooltip: l10n.chatAskAboutDocument,
+              icon: Icons.forum_outlined,
+              onPressed: () => context.push(AppRoutes.documentChat(_id)),
+            ),
           AppIconButton(
             tooltip: l10n.detailShare,
             icon: Icons.share_outlined,

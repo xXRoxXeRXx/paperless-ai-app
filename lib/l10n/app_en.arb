@@ -852,6 +852,22 @@
       }
     }
   },
+  "chatAskAboutDocument": "Ask about this document",
+  "@chatAskAboutDocument": {
+    "description": "Document detail: action that opens the Document Chat about this document."
+  },
+  "chatDocumentTitle": "Document Chat",
+  "@chatDocumentTitle": {
+    "description": "Document Chat: screen title; the document's title is shown below it."
+  },
+  "chatDocumentEmptyTitle": "Ask this document",
+  "@chatDocumentEmptyTitle": {
+    "description": "Document Chat: title of the empty conversation."
+  },
+  "chatDocumentEmptyBody": "Ask a question in plain language. Answers come from this document only.",
+  "@chatDocumentEmptyBody": {
+    "description": "Document Chat: explanation in the empty conversation."
+  },
   "chatSourceMarker": "Source {number}: {title}",
   "@chatSourceMarker": {
     "description": "Chat: tooltip of a citation marker in an answer, naming the Source it cites.",
