@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/lock/app_lock_settings.dart';
@@ -14,6 +16,9 @@ const _locked = AppLockSettings(enabled: true);
 final _home = find.text('You are connected');
 final _lockScreen = find.byKey(const Key('appLock.screen'));
 final _cover = find.byKey(const Key('appLock.cover'));
+
+const _inactiveNotice =
+    'The app lock is inactive until you set up a screen lock on this device.';
 
 /// Starts connected, with the given lock fakes.
 Future<void> _start(
@@ -407,39 +412,61 @@ void main() {
     expect(_lockScreen, findsNothing);
     expect(_home, findsOneWidget);
     expect(authenticator.prompts, 1);
-    expect(
-      find.text(
-        'The app lock is inactive until you set up a screen lock on this '
-        'device.',
-      ),
-      findsOneWidget,
+    expect(find.text(_inactiveNotice), findsOneWidget);
+  });
+
+  testWidgets('on return after the chosen time the content stays hidden '
+      'while the device is asked for its screen lock', (tester) async {
+    final authenticator = FakeDeviceAuthenticator();
+    final clock = FakeClock();
+    await _start(
+      tester,
+      authenticator: authenticator,
+      clock: clock,
+      preferences: await lockedPreferences(timeout: const Duration(minutes: 5)),
     );
+    expect(authenticator.prompts, 1);
+
+    final answer = Completer<UnlockMethod>();
+    authenticator.pendingAvailable = answer;
+    _leaveApp(tester);
+    clock.advance(const Duration(minutes: 5));
+    await _returnToApp(tester);
+
+    expect(_lockScreen, findsOneWidget);
+    expect(_home, findsNothing);
+    expect(authenticator.prompts, 1);
+
+    answer.complete(UnlockMethod.none);
+    await tester.pumpAndSettle();
+
+    expect(_lockScreen, findsNothing);
+    expect(_home, findsOneWidget);
+    expect(authenticator.prompts, 1);
+    expect(find.text(_inactiveNotice), findsOneWidget);
   });
 
   testWidgets('a lock whose device screen lock was removed says it is '
       'inactive, on start and in settings', (tester) async {
-    const notice =
-        'The app lock is inactive until you set up a screen lock on this '
-        'device.';
     await _start(
       tester,
       authenticator: FakeDeviceAuthenticator(method: UnlockMethod.none),
       preferences: await lockedPreferences(),
     );
 
-    expect(find.text(notice), findsOneWidget);
+    expect(find.text(_inactiveNotice), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 10));
     await tester.pumpAndSettle();
-    expect(find.text(notice), findsNothing);
+    expect(find.text(_inactiveNotice), findsNothing);
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text(notice),
+      find.text(_inactiveNotice),
       200,
       scrollable: find.byType(Scrollable).last,
     );
 
-    expect(find.text(notice), findsOneWidget);
+    expect(find.text(_inactiveNotice), findsOneWidget);
   });
 }

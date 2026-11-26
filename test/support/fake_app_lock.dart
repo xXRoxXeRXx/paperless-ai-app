@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:paperless_ai/core/lock/app_lock_settings.dart';
 import 'package:paperless_ai/core/lock/app_switcher_privacy.dart';
 import 'package:paperless_ai/core/lock/device_authenticator.dart';
@@ -26,8 +28,13 @@ class FakeDeviceAuthenticator implements DeviceAuthenticator {
   /// background as the device PIN screen does.
   Future<void> Function()? whilePrompting;
 
+  /// When set, [available] answers only once this completes, as a slow
+  /// device does.
+  Completer<UnlockMethod>? pendingAvailable;
+
   @override
-  Future<UnlockMethod> available() async => method;
+  Future<UnlockMethod> available() async =>
+      pendingAvailable?.future ?? Future.value(method);
 
   @override
   Future<bool> authenticate({required String reason}) async {
