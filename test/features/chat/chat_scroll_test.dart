@@ -1,7 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/features/chat/data/chat_event.dart';
+import 'package:paperless_ai/features/chat/data/chat_repository.dart';
+import 'package:paperless_ai/features/chat/presentation/chat_controller.dart';
 
 import '../../support/archive_chat.dart';
 import '../../support/fake_instance.dart';
@@ -37,6 +41,26 @@ double _scrollOffset(WidgetTester tester) => tester
     .state<ScrollableState>(find.byType(Scrollable).first)
     .position
     .pixels;
+
+/// Archive Chat that can lose its connection: while [offline], no answer
+/// can be started, so an attempt fails at once.
+class _DroppingArchiveChat extends ArchiveChatController {
+  static bool offline = false;
+
+  @override
+  Stream<ChatEvent>? openAnswer(String question, List<ChatTurn> history) =>
+      offline ? null : super.openAnswer(question, history);
+}
+
+/// A long answer, `Point 1.` to `Point n.`, that arrives at once and
+/// cites one Source.
+List<String> _longAnswer(int n) => [
+  FakeSse.sources(const [
+    FakeSemanticSource(8, title: 'Water bill', score: 0.81),
+  ]),
+  FakeSse.delta([for (var i = 1; i <= n; i++) 'Point $i.'].join('\n\n')),
+  FakeSse.done(),
+];
 
 void main() {
   testWidgets('a short conversation starts at the top, not at the bottom', (
@@ -182,4 +206,70 @@ void main() {
       expect(field.width, lessThan(760));
     });
   });
+
+  group(
+    'a question or regenerate that fails at once still shows its error',
+    () {
+      setUp(() => _DroppingArchiveChat.offline = false);
+
+      Future<void> scrolledUpInLongChat(
+        WidgetTester tester,
+        FakeInstance instance,
+      ) async {
+        await openArchiveChat(
+          tester,
+          instance,
+          overrides: [
+            archiveChatProvider.overrideWith(_DroppingArchiveChat.new),
+          ],
+        );
+        instance.chatChunks = _longAnswer(40);
+        await sendChatQuestion(tester, 'First');
+        await tester.pumpAndSettle();
+        instance.chatChunks = _longAnswer(40);
+        await sendChatQuestion(tester, 'Second');
+        await tester.pumpAndSettle();
+        // The user drags far up, to the first answer.
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, 1500));
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('Jump to latest'), findsOneWidget);
+      }
+
+      testWidgets('asking', (tester) async {
+        final instance = FakeInstance();
+        await scrolledUpInLongChat(tester, instance);
+
+        _DroppingArchiveChat.offline = true;
+        await sendChatQuestion(tester, 'Third');
+        await tester.pumpAndSettle();
+
+        expect(
+          _inView(tester, find.textContaining('cannot be reached')),
+          isTrue,
+        );
+      });
+
+      testWidgets('regenerating', (tester) async {
+        final instance = FakeInstance();
+        await scrolledUpInLongChat(tester, instance);
+        // Back down far enough to reach Regenerate, above the Sources at
+        // the very end.
+        final position = tester
+            .state<ScrollableState>(find.byType(Scrollable).first)
+            .position;
+        position.jumpTo(position.maxScrollExtent - 100);
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('Jump to latest'), findsOneWidget);
+
+        _DroppingArchiveChat.offline = true;
+        await tester.tap(find.byTooltip('Regenerate answer'));
+        await tester.pumpAndSettle();
+
+        expect(
+          _inView(tester, find.textContaining('cannot be reached')),
+          isTrue,
+        );
+      });
+    },
+  );
 }

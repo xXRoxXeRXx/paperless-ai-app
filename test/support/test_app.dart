@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/app/app.dart';
 import 'package:paperless_ai/core/app_info/app_version.dart';
@@ -32,6 +33,7 @@ import 'fake_share_intake.dart';
 import 'fake_share_service.dart';
 
 /// Pumps the whole app with fakes at both seams (Instance HTTP and device).
+/// [overrides] adds further ones.
 Future<void> pumpTestApp(
   WidgetTester tester, {
   Locale? locale,
@@ -51,6 +53,7 @@ Future<void> pumpTestApp(
   FakeAppSwitcherPrivacy? switcherPrivacy,
   FakePreferenceStore? preferences,
   String appVersion = '0.1.0 (1)',
+  List<Override> overrides = const [],
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -91,6 +94,7 @@ Future<void> pumpTestApp(
           preferences ?? FakePreferenceStore(),
         ),
         appVersionProvider.overrideWithValue(AsyncData(appVersion)),
+        ...overrides,
       ],
       child: PaperlessAiApp(locale: locale),
     ),

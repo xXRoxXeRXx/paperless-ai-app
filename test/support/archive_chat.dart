@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,6 +15,7 @@ Future<void> openArchiveChat(
   Locale locale = const Locale('en'),
   FakeShareService? share,
   FakeChatHistoryStore? history,
+  List<Override> overrides = const [],
 }) async {
   await pumpTestApp(
     tester,
@@ -22,6 +24,7 @@ Future<void> openArchiveChat(
     store: FakeCredentialStore(fakeInstanceCredentials),
     share: share,
     history: history,
+    overrides: overrides,
   );
   await tester.tap(
     find.text(locale.languageCode == 'de' ? 'Archiv-Chat' : 'Archive Chat'),
