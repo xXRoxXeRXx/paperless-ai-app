@@ -31,9 +31,7 @@ class AppThumbnail extends StatelessWidget {
     final ink = context.ink;
     final placeholder = ColoredBox(
       color: ink.surface2,
-      child: Center(
-        child: Icon(Icons.description_outlined, color: ink.faint),
-      ),
+      child: Center(child: Icon(Icons.description_outlined, color: ink.faint)),
     );
     const radius = BorderRadius.all(Radius.circular(AppShapeTokens.small));
     final frame = ShapeDecoration(

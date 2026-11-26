@@ -948,6 +948,10 @@
   "@semanticToggleOff": {
     "description": "Document list: tooltip of the toggle that switches the search field back to keyword search."
   },
+  "semanticModeIndicator": "AI search",
+  "@semanticModeIndicator": {
+    "description": "Document list: pill under the search field while the semantic search (by meaning, through the Instance's AI) is active."
+  },
   "semanticHint": "Describe what you are looking for",
   "@semanticHint": {
     "description": "Document list: hint in the search field in semantic mode."

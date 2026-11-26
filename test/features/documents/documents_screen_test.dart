@@ -42,9 +42,7 @@ bool _isPage(RequestOptions request) =>
 
 void main() {
   testWidgets('shows each Document with title, date, and the correspondent '
-      'and tags as pills', (
-    tester,
-  ) async {
+      'and tags as pills', (tester) async {
     final instance = FakeInstance()
       ..documents = const [
         FakeDocument(

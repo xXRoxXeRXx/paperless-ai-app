@@ -211,6 +211,7 @@
   "filterChipAdded": "Hinzugefügt: {range}",
   "semanticToggleOn": "Nach Bedeutung suchen",
   "semanticToggleOff": "Nach Stichwörtern suchen",
+  "semanticModeIndicator": "KI-Suche",
   "semanticHint": "Beschreibe, was du suchst",
   "semanticPromptTitle": "Nach Bedeutung suchen",
   "semanticPromptBody": "Beschreibe das Dokument in eigenen Worten, auch wenn du nicht mehr weißt, was darin steht.",
