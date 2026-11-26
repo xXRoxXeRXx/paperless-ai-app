@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -42,5 +44,27 @@ void main() {
       find.ancestor(of: question, matching: find.byType(DecoratedBox)).first,
     );
     expect((bubble.decoration as BoxDecoration).color, ocean.accent);
+  });
+
+  testWidgets('every answer is headed by the Paperless-AI badge, already '
+      'while it is being thought about', (tester) async {
+    final stream = StreamController<String>();
+    final instance = FakeInstance()..chatStream = stream;
+    await openArchiveChat(tester, instance);
+    final badge = find.descendant(
+      of: find.byType(ChatConversationView),
+      matching: find.text('Paperless-AI'),
+    );
+    expect(badge, findsNothing);
+
+    await sendChatQuestion(tester, 'Is it paid?');
+    expect(badge, findsOneWidget);
+
+    stream
+      ..add(FakeSse.delta('Yes.'))
+      ..add(FakeSse.done())
+      ..close();
+    await tester.pumpAndSettle();
+    expect(badge, findsOneWidget);
   });
 }

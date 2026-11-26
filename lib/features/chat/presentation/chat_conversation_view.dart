@@ -5,6 +5,7 @@ import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_brand.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_message_field.dart';
@@ -51,6 +52,10 @@ class ChatConversationView extends ConsumerStatefulWidget {
 class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
   /// How close to the end still counts as being at the bottom.
   static const _bottomSlack = AppSpacingTokens.xxl;
+
+  /// Room at the sides of the messages on a phone; a little less than
+  /// elsewhere, as answers bring their own frame.
+  static const _sideGutter = AppSpacingTokens.sm + AppSpacingTokens.xs;
 
   final _scroll = ScrollController();
 
@@ -135,7 +140,7 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
   static EdgeInsets _readingPadding(double width) {
     final side = (width - AppBreakpoints.readingWidth) / 2;
     return EdgeInsets.symmetric(
-      horizontal: side > AppSpacingTokens.md ? side : AppSpacingTokens.md,
+      horizontal: side > _sideGutter ? side : _sideGutter,
       vertical: AppSpacingTokens.md,
     );
   }
@@ -339,35 +344,41 @@ class _Answer extends StatelessWidget {
     final streaming = answer.state == AnswerState.streaming;
     final waiting = streaming && answer.text.isEmpty;
 
+    final body = [
+      if (waiting)
+        Row(
+          children: [
+            _PulsingDots(label: l10n.chatThinking),
+            if (progress != null) ...[
+              const SizedBox(width: AppSpacingTokens.sm),
+              Flexible(child: Text(progress, style: muted)),
+            ],
+          ],
+        ),
+      if (answer.text.isNotEmpty)
+        ChatAnswerText(
+          text: answer.text,
+          sources: answer.sources,
+          onOpenSource: (source) => showSourcePreview(context, source),
+        ),
+      if (streaming && !waiting) ...[
+        const SizedBox(height: AppSpacingTokens.xs),
+        _PulsingDots(label: l10n.chatAnswerArriving, count: 1),
+      ],
+      if (answer.state == AnswerState.stopped) ...[
+        const SizedBox(height: AppSpacingTokens.xs),
+        Text(l10n.chatStopped, style: muted),
+      ],
+    ];
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacingTokens.sm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (waiting)
-            Row(
-              children: [
-                _PulsingDots(label: l10n.chatThinking),
-                if (progress != null) ...[
-                  const SizedBox(width: AppSpacingTokens.sm),
-                  Flexible(child: Text(progress, style: muted)),
-                ],
-              ],
-            ),
-          if (answer.text.isNotEmpty)
-            ChatAnswerText(
-              text: answer.text,
-              sources: answer.sources,
-              onOpenSource: (source) => showSourcePreview(context, source),
-            ),
-          if (streaming && !waiting) ...[
-            const SizedBox(height: AppSpacingTokens.xs),
-            _PulsingDots(label: l10n.chatAnswerArriving, count: 1),
-          ],
-          if (answer.state == AnswerState.stopped) ...[
-            const SizedBox(height: AppSpacingTokens.xs),
-            Text(l10n.chatStopped, style: muted),
-          ],
+          const _AnswerHeader(),
+          const SizedBox(height: AppSpacingTokens.xs),
+          if (body.isNotEmpty) _AnswerFrame(children: body),
           if (answer.state == AnswerState.failed) ...[
             const SizedBox(height: AppSpacingTokens.sm),
             AppCard(
@@ -386,6 +397,83 @@ class _Answer extends StatelessWidget {
             ),
           if (answer.sources.isNotEmpty) ChatSourceStrip(answer.sources),
         ],
+      ),
+    );
+  }
+}
+
+/// The badge over every answer: the Paperless-AI mark in the accent
+/// gradient and the name, so answers read apart from questions at a
+/// glance.
+class _AnswerHeader extends StatelessWidget {
+  const _AnswerHeader();
+
+  static const _mark = AppSizeTokens.iconSmall + AppSpacingTokens.xs;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = context.ink;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ExcludeSemantics(
+          child: Container(
+            width: _mark,
+            height: _mark,
+            decoration: BoxDecoration(
+              gradient: ink.accentGradient,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.auto_awesome,
+              size: AppSizeTokens.iconSmall - AppSpacingTokens.xs,
+              color: ink.onAccent,
+            ),
+          ),
+        ),
+        const SizedBox(width: AppSpacingTokens.sm),
+        Text(
+          AppWordmark.name,
+          style: Theme.of(context).textTheme.labelLarge?.copyWith(
+            color: ink.text,
+            fontWeight: AppTypeTokens.emphasis,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The Ink frame around the text of an answer: the surface with a
+/// hairline, its corner towards the badge tucked in. Kept snug, so the
+/// answer still spans the width of a phone.
+class _AnswerFrame extends StatelessWidget {
+  const _AnswerFrame({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = context.ink;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacingTokens.sm + AppSpacingTokens.xxs,
+        vertical: AppSpacingTokens.sm,
+      ),
+      decoration: BoxDecoration(
+        color: ink.surface,
+        border: Border.all(color: ink.border, width: AppSizeTokens.hairline),
+        borderRadius: const BorderRadiusDirectional.only(
+          topStart: Radius.circular(AppShapeTokens.extraSmall),
+          topEnd: Radius.circular(AppShapeTokens.medium),
+          bottomStart: Radius.circular(AppShapeTokens.medium),
+          bottomEnd: Radius.circular(AppShapeTokens.medium),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: children,
       ),
     );
   }
