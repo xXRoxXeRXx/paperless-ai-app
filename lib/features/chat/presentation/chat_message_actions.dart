@@ -51,6 +51,34 @@ class ChatAnswerActions extends ConsumerWidget {
   }
 }
 
+/// A question of the user that a long press copies.
+class ChatCopyableQuestion extends ConsumerWidget {
+  const ChatCopyableQuestion({
+    super.key,
+    required this.text,
+    required this.child,
+  });
+
+  /// The question text.
+  final String text;
+
+  /// The question as shown.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    return Semantics(
+      onLongPressHint: l10n.chatCopyQuestion,
+      child: GestureDetector(
+        onLongPress: () =>
+            copyChatText(ref, text, (l10n) => l10n.chatQuestionCopied),
+        child: child,
+      ),
+    );
+  }
+}
+
 /// Puts [text] on the system clipboard and confirms it with [confirmation].
 Future<void> copyChatText(
   WidgetRef ref,

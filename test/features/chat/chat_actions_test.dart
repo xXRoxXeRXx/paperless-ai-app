@@ -86,6 +86,38 @@ void main() {
     expect(find.text('Answer copied'), findsOneWidget);
   });
 
+  testWidgets('a question can be copied with a long press', (tester) async {
+    final copied = _recordClipboard(tester);
+    final instance = FakeInstance();
+    await _openChat(tester, instance);
+    await _ask(tester, instance, 'Water costs?', 'You paid 40 EUR.');
+
+    await tester.longPress(find.text('Water costs?'));
+    await tester.pumpAndSettle();
+
+    expect(copied, ['Water costs?']);
+    expect(find.text('Question copied'), findsOneWidget);
+  });
+
+  testWidgets('the actions and confirmations are in German', (tester) async {
+    _recordClipboard(tester);
+    final instance = FakeInstance();
+    await _openChat(tester, instance, locale: const Locale('de'));
+    await _ask(tester, instance, 'Wasserkosten?', '40 EUR.');
+
+    expect(find.byTooltip('Antwort teilen'), findsOneWidget);
+    expect(find.byTooltip('Antwort neu erzeugen'), findsOneWidget);
+    await tester.tap(find.byTooltip('Antwort kopieren'));
+    await tester.pumpAndSettle();
+    expect(find.text('Antwort kopiert'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+
+    await tester.longPress(find.text('Wasserkosten?'));
+    await tester.pumpAndSettle();
+    expect(find.text('Frage kopiert'), findsOneWidget);
+  });
+
   testWidgets('a stopped answer can be shared as text', (tester) async {
     final share = FakeShareService();
     final stream = StreamController<String>();

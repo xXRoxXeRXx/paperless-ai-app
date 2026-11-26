@@ -228,7 +228,8 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
   }
 }
 
-/// A question of the user, as a bubble on the right.
+/// A question of the user, as a bubble on the right; a long press copies
+/// it.
 class _Question extends StatelessWidget {
   const _Question(this.text);
 
@@ -240,21 +241,24 @@ class _Question extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) => Align(
         alignment: AlignmentDirectional.centerEnd,
-        child: Container(
-          constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.8),
-          margin: const EdgeInsets.symmetric(vertical: AppSpacingTokens.sm),
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacingTokens.md,
-            vertical: AppSpacingTokens.sm,
-          ),
-          decoration: BoxDecoration(
-            color: colors.primaryContainer,
-            borderRadius: AppRadii.large,
-          ),
-          child: Text(
-            text,
-            style: Theme.of(context).textTheme.bodyLarge
-                ?.copyWith(color: colors.onPrimaryContainer),
+        child: ChatCopyableQuestion(
+          text: text,
+          child: Container(
+            constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.8),
+            margin: const EdgeInsets.symmetric(vertical: AppSpacingTokens.sm),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacingTokens.md,
+              vertical: AppSpacingTokens.sm,
+            ),
+            decoration: BoxDecoration(
+              color: colors.primaryContainer,
+              borderRadius: AppRadii.large,
+            ),
+            child: Text(
+              text,
+              style: Theme.of(context).textTheme.bodyLarge
+                  ?.copyWith(color: colors.onPrimaryContainer),
+            ),
           ),
         ),
       ),
