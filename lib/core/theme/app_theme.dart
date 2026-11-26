@@ -49,10 +49,14 @@ abstract final class AppTheme {
 
   /// Expressive typography: emphasised display, headline and label weights.
   static TextTheme _typography(TextTheme base) => base.copyWith(
-    displaySmall: base.displaySmall?.copyWith(fontWeight: FontWeight.w600),
-    headlineMedium: base.headlineMedium?.copyWith(fontWeight: FontWeight.w600),
-    titleLarge: base.titleLarge?.copyWith(fontWeight: FontWeight.w600),
-    labelLarge: base.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+    displaySmall: base.displaySmall?.copyWith(
+      fontWeight: AppTypeTokens.emphasis,
+    ),
+    headlineMedium: base.headlineMedium?.copyWith(
+      fontWeight: AppTypeTokens.emphasis,
+    ),
+    titleLarge: base.titleLarge?.copyWith(fontWeight: AppTypeTokens.emphasis),
+    labelLarge: base.labelLarge?.copyWith(fontWeight: AppTypeTokens.emphasis),
   );
 }
 

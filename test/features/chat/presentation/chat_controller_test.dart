@@ -185,7 +185,7 @@ void main() {
     );
 
     instance.networkFailure = null;
-    await chat(container).retry();
+    await chat(container).regenerate();
     await pumpEventQueue();
 
     final messages = conversation(container).messages;

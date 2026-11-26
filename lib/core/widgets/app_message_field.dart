@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_tokens.dart';
+import 'app_icon_button.dart';
 
-/// A multi-line message box with a send button that turns into a stop
-/// button while [busy]. Feature code uses this wrapper, never a raw
-/// [TextField], for writing messages.
+/// A multi-line message box in a pill (Material 3 Expressive), with a
+/// send button inside it that turns into a stop button while [busy].
+/// Feature code uses this wrapper, never a raw [TextField], for writing
+/// messages.
 class AppMessageField extends StatefulWidget {
   const AppMessageField({
     super.key,
@@ -50,32 +52,53 @@ class _AppMessageFieldState extends State<AppMessageField> {
   }
 
   @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.end,
-    children: [
-      Expanded(
-        child: TextField(
-          controller: _controller,
-          minLines: 1,
-          maxLines: 5,
-          textInputAction: TextInputAction.send,
-          textCapitalization: TextCapitalization.sentences,
-          onSubmitted: (_) => _send(),
-          decoration: InputDecoration(hintText: widget.hint),
-        ),
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AppSpacingTokens.lg,
+        AppSpacingTokens.xs,
+        AppSpacingTokens.xs,
+        AppSpacingTokens.xs,
       ),
-      const SizedBox(width: AppSpacingTokens.sm),
-      widget.busy
-          ? IconButton.filledTonal(
-              icon: const Icon(Icons.stop),
-              tooltip: widget.stopTooltip,
-              onPressed: widget.onStop,
-            )
-          : IconButton.filled(
-              icon: const Icon(Icons.arrow_upward),
-              tooltip: widget.sendTooltip,
-              onPressed: _send,
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHigh,
+        borderRadius: AppRadii.full,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                vertical: AppSpacingTokens.sm,
+              ),
+              child: TextField(
+                controller: _controller,
+                minLines: 1,
+                maxLines: 5,
+                textInputAction: TextInputAction.send,
+                textCapitalization: TextCapitalization.sentences,
+                onSubmitted: (_) => _send(),
+                decoration: InputDecoration.collapsed(hintText: widget.hint)
+                    .copyWith(isDense: true),
+              ),
             ),
-    ],
-  );
+          ),
+          const SizedBox(width: AppSpacingTokens.sm),
+          widget.busy
+              ? AppIconButton.tonal(
+                  icon: Icons.stop,
+                  tooltip: widget.stopTooltip,
+                  onPressed: widget.onStop,
+                )
+              : AppIconButton.filled(
+                  icon: Icons.arrow_upward,
+                  tooltip: widget.sendTooltip,
+                  onPressed: _send,
+                ),
+        ],
+      ),
+    );
+  }
 }

@@ -2,48 +2,11 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paperless_ai/core/credentials/credentials.dart';
-import 'package:paperless_ai/core/instance/instance_url.dart';
 
+import '../../support/archive_chat.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/test_app.dart';
-
-final _credentials = Credentials(
-  url: InstanceUrl.parse(FakeInstance.baseUrl),
-  apiKey: FakeInstance.validKey,
-);
-
-Future<void> _openChat(
-  WidgetTester tester,
-  FakeInstance instance, {
-  Locale locale = const Locale('en'),
-}) async {
-  await pumpTestApp(
-    tester,
-    locale: locale,
-    instance: instance,
-    store: FakeCredentialStore(_credentials),
-  );
-  await tester.tap(
-    find.text(locale.languageCode == 'de' ? 'Archiv-Chat' : 'Archive Chat'),
-  );
-  await tester.pumpAndSettle();
-}
-
-/// Types [question] and sends it, then lets the answer arrive as far as
-/// the Instance has sent it. Never settles: an answer may still stream.
-Future<void> _ask(WidgetTester tester, String question) async {
-  await tester.enterText(find.byType(TextField), question);
-  await tester.testTextInput.receiveAction(TextInputAction.send);
-  await _arrive(tester);
-}
-
-Future<void> _arrive(WidgetTester tester) async {
-  for (var i = 0; i < 5; i++) {
-    await tester.pump(const Duration(milliseconds: 10));
-  }
-}
 
 /// Lets the end of a response stream arrive. dio delivers it outside the
 /// fake test clock, so it needs a moment of real time.
@@ -72,22 +35,22 @@ void main() {
   ) async {
     final stream = StreamController<String>();
     final instance = FakeInstance()..chatStream = stream;
-    await _openChat(tester, instance);
+    await openArchiveChat(tester, instance);
 
-    await _ask(tester, 'What did I pay for water?');
+    await sendChatQuestion(tester, 'What did I pay for water?');
     expect(find.text('What did I pay for water?'), findsOneWidget);
 
     stream.add(FakeSse.status('Searching documents…'));
-    await _arrive(tester);
+    await letAnswerArrive(tester);
     expect(find.text('Searching documents…'), findsOneWidget);
 
     stream.add(FakeSse.delta('You paid '));
-    await _arrive(tester);
+    await letAnswerArrive(tester);
     expect(find.text('Searching documents…'), findsNothing);
-    expect(find.text('You paid ', findRichText: true), findsOneWidget);
+    expect(find.text('You paid', findRichText: true), findsOneWidget);
 
     stream.add(FakeSse.delta('40 EUR.'));
-    await _arrive(tester);
+    await letAnswerArrive(tester);
     expect(find.text('You paid 40 EUR.', findRichText: true), findsOneWidget);
 
     stream
@@ -103,10 +66,10 @@ void main() {
   ) async {
     final stream = StreamController<String>();
     final instance = FakeInstance()..chatStream = stream;
-    await _openChat(tester, instance);
-    await _ask(tester, 'Tell me everything');
+    await openArchiveChat(tester, instance);
+    await sendChatQuestion(tester, 'Tell me everything');
     stream.add(FakeSse.delta('Once upon'));
-    await _arrive(tester);
+    await letAnswerArrive(tester);
 
     await tester.tap(find.byTooltip('Stop answer'));
     await tester.pumpAndSettle();
@@ -127,9 +90,9 @@ void main() {
         FakeSse.delta('You paid 40 EUR [1]. See also [7].'),
         FakeSse.done(),
       ];
-    await _openChat(tester, instance);
+    await openArchiveChat(tester, instance);
 
-    await _ask(tester, 'What did I pay for water?');
+    await sendChatQuestion(tester, 'What did I pay for water?');
     await tester.pumpAndSettle();
 
     expect(find.text('Sources'), findsOneWidget);
@@ -148,27 +111,30 @@ void main() {
     );
   });
 
-  group('errors show in the conversation with a retry', () {
+  group('errors show in the conversation with a Regenerate action', () {
     testWidgets('chat switched off on the Instance', (tester) async {
       final instance = FakeInstance();
-      await _openChat(tester, instance);
+      await openArchiveChat(tester, instance);
       instance.ragEnabled = false;
 
-      await _ask(tester, 'q');
+      await sendChatQuestion(tester, 'q');
       await tester.pumpAndSettle();
 
       expect(
         find.text('Chat is switched off on your Paperless-AI Instance.'),
         findsOneWidget,
       );
-      expect(find.text('Try again'), findsOneWidget);
+      expect(find.byTooltip('Regenerate answer'), findsOneWidget);
+      expect(find.text('Try again'), findsNothing);
+      expect(find.byTooltip('Copy answer'), findsNothing);
+      expect(find.byTooltip('Share answer'), findsNothing);
     });
 
     testWidgets('no AI provider configured', (tester) async {
       final instance = FakeInstance()..aiConfigured = false;
-      await _openChat(tester, instance);
+      await openArchiveChat(tester, instance);
 
-      await _ask(tester, 'q');
+      await sendChatQuestion(tester, 'q');
       await tester.pumpAndSettle();
 
       expect(
@@ -178,17 +144,18 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('Try again'), findsOneWidget);
+      expect(find.byTooltip('Regenerate answer'), findsOneWidget);
+      expect(find.text('Try again'), findsNothing);
     });
 
     testWidgets('rate limited', (tester) async {
       final instance = FakeInstance();
-      await _openChat(tester, instance);
+      await openArchiveChat(tester, instance);
       instance.keys[FakeInstance.validKey] = instance
           .keys[FakeInstance.validKey]!
           .copyWith(rateLimited: true);
 
-      await _ask(tester, 'q');
+      await sendChatQuestion(tester, 'q');
       await tester.pumpAndSettle();
 
       expect(
@@ -197,15 +164,16 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('Try again'), findsOneWidget);
+      expect(find.byTooltip('Regenerate answer'), findsOneWidget);
+      expect(find.text('Try again'), findsNothing);
     });
 
     testWidgets('an error while answering', (tester) async {
       final instance = FakeInstance()
         ..chatChunks = [FakeSse.error('Invalid API key for the provider')];
-      await _openChat(tester, instance);
+      await openArchiveChat(tester, instance);
 
-      await _ask(tester, 'q');
+      await sendChatQuestion(tester, 'q');
       await tester.pumpAndSettle();
 
       expect(
@@ -218,28 +186,32 @@ void main() {
 
     testWidgets('an answer that is cut off', (tester) async {
       final instance = FakeInstance()..chatChunks = [FakeSse.delta('Half')];
-      await _openChat(tester, instance);
+      await openArchiveChat(tester, instance);
 
-      await _ask(tester, 'q');
+      await sendChatQuestion(tester, 'q');
       await _letStreamClose(tester);
       expect(find.text('Half', findRichText: true), findsOneWidget);
       expect(
         find.text('The answer was cut off before it was finished.'),
         findsOneWidget,
       );
+      // Copy and Share are for completed and stopped answers only.
+      expect(find.byTooltip('Copy answer'), findsNothing);
+      expect(find.byTooltip('Share answer'), findsNothing);
+      expect(find.byTooltip('Regenerate answer'), findsOneWidget);
     });
 
-    testWidgets('network failure, then try again', (tester) async {
+    testWidgets('network failure, then regenerate', (tester) async {
       final instance = FakeInstance();
-      await _openChat(tester, instance);
+      await openArchiveChat(tester, instance);
       instance.networkFailure = FakeNetworkFailure.unreachable;
 
-      await _ask(tester, 'Where is my lease?');
+      await sendChatQuestion(tester, 'Where is my lease?');
       await tester.pumpAndSettle();
       expect(find.textContaining('cannot be reached'), findsOneWidget);
 
       instance.networkFailure = null;
-      await tester.tap(find.text('Try again'));
+      await tester.tap(find.byTooltip('Regenerate answer'));
       await tester.pumpAndSettle();
 
       expect(find.textContaining('cannot be reached'), findsNothing);
@@ -255,10 +227,10 @@ void main() {
     tester,
   ) async {
     final instance = FakeInstance();
-    await _openChat(tester, instance);
+    await openArchiveChat(tester, instance);
     instance.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'read'});
 
-    await _ask(tester, 'q');
+    await sendChatQuestion(tester, 'q');
     await tester.pumpAndSettle();
 
     expect(
@@ -275,7 +247,7 @@ void main() {
       tester,
       locale: const Locale('en'),
       instance: FakeInstance(ragEnabled: false),
-      store: FakeCredentialStore(_credentials),
+      store: FakeCredentialStore(fakeInstanceCredentials),
     );
 
     await tester.tap(find.text('Archive Chat'));
@@ -287,12 +259,12 @@ void main() {
 
   testWidgets('works in German', (tester) async {
     final instance = FakeInstance()..aiConfigured = false;
-    await _openChat(tester, instance, locale: const Locale('de'));
+    await openArchiveChat(tester, instance, locale: const Locale('de'));
 
     expect(find.text('Frag dein Archiv'), findsOneWidget);
-    await _ask(tester, 'Was habe ich bezahlt?');
+    await sendChatQuestion(tester, 'Was habe ich bezahlt?');
     await tester.pumpAndSettle();
 
-    expect(find.text('Erneut versuchen'), findsOneWidget);
+    expect(find.byTooltip('Antwort neu erzeugen'), findsOneWidget);
   });
 }

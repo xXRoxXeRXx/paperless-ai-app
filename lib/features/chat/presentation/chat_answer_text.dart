@@ -1,37 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_markdown_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/chat_event.dart';
 
-/// One run of an answer text: plain text, or a marker such as `[1]` that
-/// cites one of the answer's Sources.
-typedef AnswerPart = ({String text, ChatSource? source});
-
-/// Splits [text] into plain runs and the markers that cite one of
-/// [sources]. A marker without a matching Source (the AI may invent one)
-/// stays plain text, as does a marker still cut in half while streaming.
-List<AnswerPart> answerParts(String text, List<ChatSource> sources) {
-  final byNumber = {for (final s in sources) s.number: s};
-  final parts = <AnswerPart>[];
-  final plain = StringBuffer();
-  var index = 0;
-  for (final match in RegExp(r'\[(\d+)\]').allMatches(text)) {
-    final source = byNumber[int.parse(match.group(1)!)];
-    if (source == null) continue;
-    plain.write(text.substring(index, match.start));
-    if (plain.isNotEmpty) parts.add((text: plain.toString(), source: null));
-    plain.clear();
-    parts.add((text: match.group(0)!, source: source));
-    index = match.end;
-  }
-  plain.write(text.substring(index));
-  if (plain.isNotEmpty) parts.add((text: plain.toString(), source: null));
-  return parts;
-}
-
-/// An answer text with its Source markers shown as small numbered badges
-/// that name their Source. Tapping a marker calls [onOpenSource].
+/// An answer text, rendered as selectable Markdown, with its Source
+/// markers shown as small numbered badges that name their Source. A marker
+/// without a matching Source (the AI may invent one) stays plain text, as
+/// does a marker still cut in half while streaming. Raw HTML in the answer
+/// is never rendered, and images are shown only by their alt text: the
+/// answer never loads anything from the network. Tapping a marker calls
+/// [onOpenSource].
 class ChatAnswerText extends StatelessWidget {
   const ChatAnswerText({
     super.key,
@@ -48,26 +28,29 @@ class ChatAnswerText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.bodyLarge;
-    return Text.rich(
-      TextSpan(
-        style: style,
-        children: [
-          for (final part in answerParts(text, sources))
-            if (part.source case final source?)
-              WidgetSpan(
-                alignment: PlaceholderAlignment.middle,
-                child: SourceMarker(
-                  source: source,
-                  onTap: onOpenSource == null
-                      ? null
-                      : () => onOpenSource!(source),
-                ),
-              )
-            else
-              TextSpan(text: part.text),
-        ],
-      ),
+    final byNumber = {for (final s in sources) s.number: s};
+    final onOpen = onOpenSource;
+    return AppMarkdownView(
+      data: text,
+      inlines: [
+        AppMarkdownInline(
+          // `[n]` counts only when n is the number of one of the answer's
+          // Sources; any other number stays text. A number too long to
+          // read is no Source's number either.
+          pattern: r'\[(\d+)\]',
+          recognise: (match) {
+            final number = int.tryParse(match[1]!);
+            return byNumber.containsKey(number) ? '$number' : null;
+          },
+          build: (context, value) {
+            final source = byNumber[int.parse(value)]!;
+            return SourceMarker(
+              source: source,
+              onTap: onOpen == null ? null : () => onOpen(source),
+            );
+          },
+        ),
+      ],
     );
   }
 }

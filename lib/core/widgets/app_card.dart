@@ -26,6 +26,7 @@ class AppCard extends StatelessWidget {
     required this.child,
     this.padded = true,
     this.tone = AppCardTone.surface,
+    this.onTap,
   });
 
   final Widget child;
@@ -34,6 +35,9 @@ class AppCard extends StatelessWidget {
   final bool padded;
 
   final AppCardTone tone;
+
+  /// Makes the whole card tappable, with the theme's ink response.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -76,7 +80,7 @@ class AppCard extends StatelessWidget {
     return Card(
       color: toneColors?.$1,
       clipBehavior: Clip.antiAlias,
-      child: content,
+      child: onTap == null ? content : InkWell(onTap: onTap, child: content),
     );
   }
 }
