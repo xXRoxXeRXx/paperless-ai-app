@@ -1013,6 +1013,22 @@
   "@chatStarterArchiveInsurance": {
     "description": "Archive Chat: starter prompt in the empty conversation, sent as a question when tapped."
   },
+  "chatStarterDocumentSummary": "Summarize this document",
+  "@chatStarterDocumentSummary": {
+    "description": "Document Chat: starter prompt in the empty conversation, sent as a question when tapped."
+  },
+  "chatStarterDocumentDates": "Which dates and deadlines does it name?",
+  "@chatStarterDocumentDates": {
+    "description": "Document Chat: starter prompt in the empty conversation, sent as a question when tapped."
+  },
+  "chatStarterDocumentAmounts": "Which amounts does it mention?",
+  "@chatStarterDocumentAmounts": {
+    "description": "Document Chat: starter prompt in the empty conversation, sent as a question when tapped."
+  },
+  "chatStarterDocumentSender": "Who sent it, and what do they want?",
+  "@chatStarterDocumentSender": {
+    "description": "Document Chat: starter prompt in the empty conversation, sent as a question when tapped."
+  },
   "chatHistoryTitle": "Past chats",
   "@chatHistoryTitle": {
     "description": "Chat history: screen title and the tooltip of the action that opens it."

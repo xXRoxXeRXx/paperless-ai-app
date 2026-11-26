@@ -81,4 +81,25 @@ void main() {
     expect(find.text('Which contracts can I cancel soon?'), findsOneWidget);
     expect(find.text('Which bills are still open?'), findsNothing);
   });
+
+  testWidgets('an empty Document Chat offers starter prompts about the '
+      'Document, and tapping one asks it at once', (tester) async {
+    final instance = FakeInstance()..documents = const [_lease];
+    await _openDocumentChat(tester, instance);
+
+    expect(find.text('Summarize this document'), findsOneWidget);
+    expect(find.text('Which dates and deadlines does it name?'), findsOneWidget);
+    expect(find.text('Which amounts does it mention?'), findsOneWidget);
+    expect(find.text('Who sent it, and what do they want?'), findsOneWidget);
+    // Not the ones for the whole archive.
+    expect(find.text('Which bills are still open?'), findsNothing);
+
+    await tester.tap(find.text('Summarize this document'));
+    await tester.pumpAndSettle();
+
+    expect(_asked(instance, '/api/chat/document/4', 'message'), [
+      'Summarize this document',
+    ]);
+    expect(find.text('Which amounts does it mention?'), findsNothing);
+  });
 }
