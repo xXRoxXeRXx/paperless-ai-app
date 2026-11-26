@@ -148,7 +148,7 @@ void main() {
     );
   });
 
-  group('errors show in the conversation with a retry', () {
+  group('errors show in the conversation with a Regenerate action', () {
     testWidgets('chat switched off on the Instance', (tester) async {
       final instance = FakeInstance();
       await _openChat(tester, instance);
@@ -161,7 +161,11 @@ void main() {
         find.text('Chat is switched off on your Paperless-AI Instance.'),
         findsOneWidget,
       );
-      expect(find.text('Try again'), findsOneWidget);
+      expect(find.byTooltip('Regenerate answer'), findsOneWidget);
+      expect(find.text('Try again'), findsNothing);
+      // No text to copy or share.
+      expect(find.byTooltip('Copy answer'), findsNothing);
+      expect(find.byTooltip('Share answer'), findsNothing);
     });
 
     testWidgets('no AI provider configured', (tester) async {
@@ -178,7 +182,8 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('Try again'), findsOneWidget);
+      expect(find.byTooltip('Regenerate answer'), findsOneWidget);
+      expect(find.text('Try again'), findsNothing);
     });
 
     testWidgets('rate limited', (tester) async {
@@ -197,7 +202,8 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('Try again'), findsOneWidget);
+      expect(find.byTooltip('Regenerate answer'), findsOneWidget);
+      expect(find.text('Try again'), findsNothing);
     });
 
     testWidgets('an error while answering', (tester) async {
@@ -227,9 +233,11 @@ void main() {
         find.text('The answer was cut off before it was finished.'),
         findsOneWidget,
       );
+      expect(find.byTooltip('Copy answer'), findsOneWidget);
+      expect(find.byTooltip('Regenerate answer'), findsOneWidget);
     });
 
-    testWidgets('network failure, then try again', (tester) async {
+    testWidgets('network failure, then regenerate', (tester) async {
       final instance = FakeInstance();
       await _openChat(tester, instance);
       instance.networkFailure = FakeNetworkFailure.unreachable;
@@ -239,7 +247,7 @@ void main() {
       expect(find.textContaining('cannot be reached'), findsOneWidget);
 
       instance.networkFailure = null;
-      await tester.tap(find.text('Try again'));
+      await tester.tap(find.byTooltip('Regenerate answer'));
       await tester.pumpAndSettle();
 
       expect(find.textContaining('cannot be reached'), findsNothing);
@@ -293,6 +301,6 @@ void main() {
     await _ask(tester, 'Was habe ich bezahlt?');
     await tester.pumpAndSettle();
 
-    expect(find.text('Erneut versuchen'), findsOneWidget);
+    expect(find.byTooltip('Antwort neu erzeugen'), findsOneWidget);
   });
 }

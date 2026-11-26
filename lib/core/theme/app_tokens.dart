@@ -37,9 +37,24 @@ abstract final class AppMotionTokens {
   static const medium = Duration(milliseconds: 300);
   static const long = Duration(milliseconds: 500);
 
+  /// One round of a calm, repeating pulse, such as dots that show work
+  /// in progress.
+  static const pulse = Duration(milliseconds: 1400);
+
   /// Slight overshoot, used for expressive entrances.
   static const springy = Cubic(0.34, 1.36, 0.64, 1.0);
   static const standard = Curves.easeInOutCubicEmphasized;
+}
+
+/// Sizes of icons and of fixed-width elements.
+abstract final class AppSizeTokens {
+  /// A small icon in a dense control, such as a compact icon button or a
+  /// chip's avatar.
+  static const iconSmall = 18.0;
+
+  /// Width of a compact card in a horizontally scrolling strip, such as a
+  /// chat answer's Sources.
+  static const stripCardWidth = 240.0;
 }
 
 /// Ready-made radii built from [AppShapeTokens].

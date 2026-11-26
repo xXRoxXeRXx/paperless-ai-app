@@ -78,8 +78,6 @@ class ChatSourceStrip extends StatelessWidget {
 class _SourceCard extends StatelessWidget {
   const _SourceCard(this.source);
 
-  static const _width = 240.0;
-
   final ChatSource source;
 
   @override
@@ -87,7 +85,7 @@ class _SourceCard extends StatelessWidget {
     final theme = Theme.of(context);
     final line = _sourceLine(context, source);
     return SizedBox(
-      width: _width,
+      width: AppSizeTokens.stripCardWidth,
       child: AppCard(
         padded: false,
         onTap: () => openSource(context, source),

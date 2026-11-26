@@ -7,8 +7,8 @@ import '../../../core/share/share_service.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
-/// The subtle row of actions under an ended answer: copy it, share it
-/// and, on the latest answer, ask for it again.
+/// The subtle row of actions under an ended answer: copy it and share it
+/// when it has text and, on the latest answer, ask for it again.
 class ChatAnswerActions extends ConsumerWidget {
   const ChatAnswerActions({
     super.key,
@@ -29,17 +29,19 @@ class ChatAnswerActions extends ConsumerWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        AppIconButton.compact(
-          icon: Icons.copy_outlined,
-          tooltip: l10n.chatCopyAnswer,
-          onPressed: () =>
-              copyChatText(ref, text, (l10n) => l10n.chatAnswerCopied),
-        ),
-        AppIconButton.compact(
-          icon: Icons.share_outlined,
-          tooltip: l10n.chatShareAnswer,
-          onPressed: () => ref.read(shareServiceProvider).shareText(text),
-        ),
+        if (text.isNotEmpty) ...[
+          AppIconButton.compact(
+            icon: Icons.copy_outlined,
+            tooltip: l10n.chatCopyAnswer,
+            onPressed: () =>
+                _copyChatText(ref, text, (l10n) => l10n.chatAnswerCopied),
+          ),
+          AppIconButton.compact(
+            icon: Icons.share_outlined,
+            tooltip: l10n.chatShareAnswer,
+            onPressed: () => ref.read(shareServiceProvider).shareText(text),
+          ),
+        ],
         if (onRegenerate != null)
           AppIconButton.compact(
             icon: Icons.refresh,
@@ -72,7 +74,7 @@ class ChatCopyableQuestion extends ConsumerWidget {
       onLongPressHint: l10n.chatCopyQuestion,
       child: GestureDetector(
         onLongPress: () =>
-            copyChatText(ref, text, (l10n) => l10n.chatQuestionCopied),
+            _copyChatText(ref, text, (l10n) => l10n.chatQuestionCopied),
         child: child,
       ),
     );
@@ -80,11 +82,13 @@ class ChatCopyableQuestion extends ConsumerWidget {
 }
 
 /// Puts [text] on the system clipboard and confirms it with [confirmation].
-Future<void> copyChatText(
+Future<void> _copyChatText(
   WidgetRef ref,
   String text,
   String Function(AppLocalizations l10n) confirmation,
 ) async {
+  // Read before the wait: the widget behind [ref] may be gone by then.
+  final messenger = ref.read(appMessengerProvider);
   await Clipboard.setData(ClipboardData(text: text));
-  ref.read(appMessengerProvider).show(confirmation);
+  messenger.show(confirmation);
 }
