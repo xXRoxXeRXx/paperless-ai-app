@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:paperless_ai/core/widgets/app_brand.dart';
 
+import '../../support/fake_preference_store.dart';
 import '../../support/test_app.dart';
 
 Future<void> pumpApp(WidgetTester tester, {Locale? locale}) =>
@@ -68,7 +69,75 @@ void main() {
 
     expect(_brightness(tester), Brightness.dark);
   });
+
+  group('appearance sheet', () {
+    testWidgets('offers theme mode, all five accents and the theme preview', (
+      tester,
+    ) async {
+      await pumpApp(tester, locale: const Locale('en'));
+      await _openAppearanceSheet(tester);
+
+      expect(find.text('System'), findsOneWidget);
+      expect(find.text('Light'), findsOneWidget);
+      expect(find.text('Dark'), findsOneWidget);
+      for (final name in ['Iris', 'Ocean', 'Emerald', 'Amber', 'Rose']) {
+        expect(find.bySemanticsLabel(name), findsOneWidget);
+      }
+      expect(find.text('Preview theme'), findsOneWidget);
+    });
+
+    testWidgets('user can switch to dark mode and the Ocean accent from '
+        'Start, and both stay after a restart', (tester) async {
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      final preferences = FakePreferenceStore();
+      Future<void> pump() => pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        preferences: preferences,
+      );
+      await pump();
+      await _openAppearanceSheet(tester);
+
+      await tester.tap(find.text('Dark'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Ocean'));
+      await tester.pumpAndSettle();
+      expect(_brightness(tester), Brightness.dark);
+
+      await tester.pumpWidget(const SizedBox());
+      await pump();
+      expect(_brightness(tester), Brightness.dark);
+      expect(_colors(tester).primary, const Color(0xFF5E9BFF));
+    });
+
+    testWidgets('the theme preview opens from the sheet', (tester) async {
+      await pumpApp(tester, locale: const Locale('en'));
+      await _openAppearanceSheet(tester);
+
+      await tester.tap(find.text('Preview theme'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.text('Theme preview'), findsOneWidget);
+      expect(find.byTooltip('Appearance'), findsNothing);
+    });
+
+    testWidgets('Settings stay reachable from Start', (tester) async {
+      await pumpApp(tester, locale: const Locale('en'));
+
+      expect(find.byTooltip('Settings'), findsOneWidget);
+    });
+  });
 }
 
+Future<void> _openAppearanceSheet(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Appearance'));
+  await tester.pumpAndSettle();
+}
+
+ColorScheme _colors(WidgetTester tester) =>
+    Theme.of(tester.element(find.byType(Scaffold).first)).colorScheme;
+
 Brightness _brightness(WidgetTester tester) =>
-    Theme.of(tester.element(find.byType(Scaffold))).brightness;
+    Theme.of(tester.element(find.byType(Scaffold).first)).brightness;

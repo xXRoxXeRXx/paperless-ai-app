@@ -94,7 +94,7 @@
   },
   "themeSectionTitle": "Appearance",
   "@themeSectionTitle": {
-    "description": "Heading above the theme mode choice."
+    "description": "Heading above the theme mode choice, title of the appearance sheet and tooltip of the app bar button that opens it."
   },
   "themeModeSystem": "System",
   "@themeModeSystem": {

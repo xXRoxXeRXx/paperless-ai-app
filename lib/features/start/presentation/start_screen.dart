@@ -9,6 +9,7 @@ import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_pill.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../settings/presentation/appearance_sheet.dart';
 import '../../settings/presentation/settings_button.dart';
 
 /// First screen while not connected: a focused welcome with the brand,
@@ -22,7 +23,7 @@ class StartScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
 
     return Scaffold(
-      appBar: AppBar(actions: const [SettingsButton()]),
+      appBar: AppBar(actions: const [AppearanceButton(), SettingsButton()]),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
