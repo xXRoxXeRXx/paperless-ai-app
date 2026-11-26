@@ -4,6 +4,22 @@
   "@appTitle": {
     "description": "Application name shown in the app bar and task switcher."
   },
+  "navOverview": "Overview",
+  "@navOverview": {
+    "description": "Label of the bottom navigation tab with the connection overview and quick actions."
+  },
+  "navDocuments": "Documents",
+  "@navDocuments": {
+    "description": "Label of the bottom navigation tab with the Document list."
+  },
+  "navChat": "Chat",
+  "@navChat": {
+    "description": "Label of the bottom navigation tab with the Archive Chat."
+  },
+  "navSettings": "Settings",
+  "@navSettings": {
+    "description": "Label of the bottom navigation tab with the Settings."
+  },
   "startWelcome": "Welcome to Paperless-AI",
   "@startWelcome": {
     "description": "Headline on the start screen."

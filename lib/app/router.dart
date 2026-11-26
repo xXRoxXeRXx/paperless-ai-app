@@ -13,6 +13,7 @@ import '../features/documents/presentation/documents_screen.dart';
 import '../features/home/presentation/home_screen.dart';
 import '../features/scan/presentation/scan_review_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
+import '../features/shell/presentation/app_shell.dart';
 import '../features/start/presentation/start_screen.dart';
 import '../features/theme_sample/presentation/theme_sample_screen.dart';
 import '../features/upload/presentation/upload_screen.dart';
@@ -56,8 +57,12 @@ abstract final class AppRoutes {
   /// with and without a connection.
   static const themeSample = '/theme-sample';
 
-  /// Settings. Reachable with and without a connection.
+  /// Settings. Reachable with and without a connection; while connected
+  /// the Settings tab ([settingsTab]) shows the same screen.
   static const settings = '/settings';
+
+  /// The Settings tab of the App Shell.
+  static const settingsTab = '/home/settings';
 
   /// Routes reachable with and without a connection.
   static const anyConnection = {themeSample, settings};
@@ -74,7 +79,11 @@ final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier<int>(0);
   ref.listen(connectionControllerProvider, (_, _) => refresh.value++);
 
+  // Pages opened from a tab are pushed here, above the App Shell.
+  final rootKey = GlobalKey<NavigatorState>();
+
   final router = GoRouter(
+    navigatorKey: rootKey,
     initialLocation: AppRoutes.loading,
     refreshListenable: refresh,
     redirect: (context, state) {
@@ -115,48 +124,84 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.settings,
         builder: (context, state) => const SettingsScreen(),
       ),
-      GoRoute(
-        path: AppRoutes.home,
-        builder: (context, state) => const HomeScreen(),
-        routes: [
-          GoRoute(
-            path: 'connection',
-            builder: (context, state) => const ConnectionSummaryScreen(),
-          ),
-          GoRoute(
-            path: 'chat',
-            builder: (context, state) => const ArchiveChatScreen(),
-          ),
-          GoRoute(
-            path: 'chats',
-            builder: (context, state) => const ChatHistoryScreen(),
-          ),
-          GoRoute(
-            path: 'upload',
-            builder: (context, state) => const UploadScreen(),
-          ),
-          GoRoute(
-            path: 'scan',
-            builder: (context, state) => const ScanReviewScreen(),
-          ),
-          GoRoute(
-            path: 'documents',
-            builder: (context, state) => const DocumentsScreen(),
+      // The connected App Shell. Each branch is one tab with its own
+      // navigation stack; pages opened from a tab (Document Detail,
+      // Document Chat, past chats, upload, ...) cover the whole shell.
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) =>
+            AppShell(navigationShell: navigationShell),
+        branches: [
+          StatefulShellBranch(
             routes: [
               GoRoute(
-                path: ':id',
-                // A malformed id is no Document: back to the list.
-                redirect: (context, state) =>
-                    _documentId(state) == null ? AppRoutes.documents : null,
-                builder: (context, state) =>
-                    DocumentDetailScreen(documentId: _documentId(state)!),
+                path: AppRoutes.home,
+                builder: (context, state) => const HomeScreen(),
                 routes: [
                   GoRoute(
-                    path: 'chat',
+                    path: 'connection',
+                    parentNavigatorKey: rootKey,
                     builder: (context, state) =>
-                        DocumentChatScreen(documentId: _documentId(state)!),
+                        const ConnectionSummaryScreen(),
+                  ),
+                  GoRoute(
+                    path: 'chats',
+                    parentNavigatorKey: rootKey,
+                    builder: (context, state) => const ChatHistoryScreen(),
+                  ),
+                  GoRoute(
+                    path: 'upload',
+                    parentNavigatorKey: rootKey,
+                    builder: (context, state) => const UploadScreen(),
+                  ),
+                  GoRoute(
+                    path: 'scan',
+                    parentNavigatorKey: rootKey,
+                    builder: (context, state) => const ScanReviewScreen(),
                   ),
                 ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.documents,
+                builder: (context, state) => const DocumentsScreen(),
+                routes: [
+                  GoRoute(
+                    path: ':id',
+                    parentNavigatorKey: rootKey,
+                    // A malformed id is no Document: back to the list.
+                    redirect: (context, state) =>
+                        _documentId(state) == null ? AppRoutes.documents : null,
+                    builder: (context, state) =>
+                        DocumentDetailScreen(documentId: _documentId(state)!),
+                    routes: [
+                      GoRoute(
+                        path: 'chat',
+                        parentNavigatorKey: rootKey,
+                        builder: (context, state) =>
+                            DocumentChatScreen(documentId: _documentId(state)!),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.archiveChat,
+                builder: (context, state) => const ArchiveChatScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.settingsTab,
+                builder: (context, state) => const SettingsScreen(),
               ),
             ],
           ),

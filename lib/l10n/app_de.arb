@@ -1,6 +1,10 @@
 {
   "@@locale": "de",
   "appTitle": "Paperless-AI",
+  "navOverview": "Übersicht",
+  "navDocuments": "Dokumente",
+  "navChat": "Chat",
+  "navSettings": "Einstellungen",
   "startWelcome": "Willkommen bei Paperless-AI",
   "startUnofficialBadge": "Inoffizieller Community-Client",
   "settingsTitle": "Einstellungen",

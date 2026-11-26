@@ -1,0 +1,15 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// The tab labelled [label] in the bottom navigation bar of the App Shell.
+Finder appShellTab(String label) => find.descendant(
+  of: find.byType(NavigationBar),
+  matching: find.text(label),
+);
+
+/// Switches the App Shell to the tab labelled [label] (Overview,
+/// Documents, Chat or Settings, or their German labels).
+Future<void> openTab(WidgetTester tester, String label) async {
+  await tester.tap(appShellTab(label));
+  await tester.pumpAndSettle();
+}
