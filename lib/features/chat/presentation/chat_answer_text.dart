@@ -183,9 +183,7 @@ MarkdownStyleSheet chatMarkdownStyleSheet(ThemeData theme) {
     ),
     tableCellsPadding: cellPadding,
     tableHeadCellsPadding: cellPadding,
-    tableHeadCellsDecoration: BoxDecoration(
-      color: colors.surfaceContainerHigh,
-    ),
+    tableHeadCellsDecoration: BoxDecoration(color: colors.surfaceContainerHigh),
     tableColumnWidth: const IntrinsicColumnWidth(),
     horizontalRuleDecoration: BoxDecoration(
       border: Border(top: BorderSide(color: colors.outlineVariant)),
