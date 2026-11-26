@@ -197,6 +197,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('First question'), findsOneWidget);
+    expect(find.text('Second question'), findsOneWidget);
     expect(
       tester
           .state<ScrollableState>(find.byType(Scrollable).first)

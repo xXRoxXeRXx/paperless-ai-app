@@ -956,6 +956,30 @@
   "@chatSources": {
     "description": "Chat: heading above the Sources of an answer."
   },
+  "chatCopyAnswer": "Copy answer",
+  "@chatCopyAnswer": {
+    "description": "Chat: tooltip of the action under an answer that copies its text to the clipboard."
+  },
+  "chatAnswerCopied": "Answer copied",
+  "@chatAnswerCopied": {
+    "description": "Chat: confirmation after an answer was copied to the clipboard."
+  },
+  "chatShareAnswer": "Share answer",
+  "@chatShareAnswer": {
+    "description": "Chat: tooltip of the action under an answer that shares its text through the system share sheet."
+  },
+  "chatRegenerate": "Regenerate answer",
+  "@chatRegenerate": {
+    "description": "Chat: tooltip of the action under the latest answer that asks its question again and replaces the answer."
+  },
+  "chatCopyQuestion": "Copy question",
+  "@chatCopyQuestion": {
+    "description": "Chat: what a long press on one of the user's questions does (read by screen readers)."
+  },
+  "chatQuestionCopied": "Question copied",
+  "@chatQuestionCopied": {
+    "description": "Chat: confirmation after a question of the user was copied to the clipboard."
+  },
   "chatErrorDisabled": "Chat is switched off on your Paperless-AI Instance.",
   "@chatErrorDisabled": {
     "description": "Chat: error when RAG/chat is disabled on the Instance (HTTP 409 without code)."
@@ -996,6 +1020,38 @@
   "chatDocumentEmptyBody": "Ask a question in plain language. Answers come from this document only.",
   "@chatDocumentEmptyBody": {
     "description": "Document Chat: explanation in the empty conversation."
+  },
+  "chatStarterArchiveOpenBills": "Which bills are still open?",
+  "@chatStarterArchiveOpenBills": {
+    "description": "Archive Chat: starter prompt in the empty conversation, sent as a question when tapped."
+  },
+  "chatStarterArchiveElectricity": "What did I pay for electricity last year?",
+  "@chatStarterArchiveElectricity": {
+    "description": "Archive Chat: starter prompt in the empty conversation, sent as a question when tapped."
+  },
+  "chatStarterArchiveContracts": "Which contracts can I cancel soon?",
+  "@chatStarterArchiveContracts": {
+    "description": "Archive Chat: starter prompt in the empty conversation, sent as a question when tapped."
+  },
+  "chatStarterArchiveInsurance": "Find my insurance policies",
+  "@chatStarterArchiveInsurance": {
+    "description": "Archive Chat: starter prompt in the empty conversation, sent as a question when tapped."
+  },
+  "chatStarterDocumentSummary": "Summarize this document",
+  "@chatStarterDocumentSummary": {
+    "description": "Document Chat: starter prompt in the empty conversation, sent as a question when tapped."
+  },
+  "chatStarterDocumentDates": "Which dates and deadlines does it name?",
+  "@chatStarterDocumentDates": {
+    "description": "Document Chat: starter prompt in the empty conversation, sent as a question when tapped."
+  },
+  "chatStarterDocumentAmounts": "Which amounts does it mention?",
+  "@chatStarterDocumentAmounts": {
+    "description": "Document Chat: starter prompt in the empty conversation, sent as a question when tapped."
+  },
+  "chatStarterDocumentSender": "Who sent it, and what do they want?",
+  "@chatStarterDocumentSender": {
+    "description": "Document Chat: starter prompt in the empty conversation, sent as a question when tapped."
   },
   "chatHistoryTitle": "Past chats",
   "@chatHistoryTitle": {

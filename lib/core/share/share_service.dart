@@ -22,11 +22,14 @@ class SharedFile {
   final String mimeType;
 }
 
-/// Hands files to other apps (device seam): the system share sheet and
-/// "open in another app".
+/// Hands files and text to other apps (device seam): the system share
+/// sheet and "open in another app".
 abstract interface class ShareService {
   /// Opens the share sheet for [file].
   Future<void> share(SharedFile file);
+
+  /// Opens the share sheet for the plain [text].
+  Future<void> shareText(String text);
 
   /// Opens [file] in another app. False when no installed app can open
   /// it; throws when handing it over failed otherwise.
@@ -58,6 +61,11 @@ class DeviceShareService implements ShareService {
         files: [XFile(written.path, mimeType: file.mimeType, name: file.name)],
       ),
     );
+  }
+
+  @override
+  Future<void> shareText(String text) async {
+    await SharePlus.instance.share(ShareParams(text: text));
   }
 
   @override

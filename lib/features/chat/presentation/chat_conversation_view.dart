@@ -9,10 +9,12 @@ import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_message_field.dart';
 import '../../../core/widgets/app_state_view.dart';
+import '../../../core/widgets/app_suggestion_chip.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/chat_event.dart';
 import 'chat_answer_text.dart';
 import 'chat_controller.dart';
+import 'chat_message_actions.dart';
 import 'chat_sources.dart';
 
 /// A whole conversation: the messages, oldest at the top, and the
@@ -27,6 +29,7 @@ class ChatConversationView extends ConsumerStatefulWidget {
     required this.chat,
     required this.emptyTitle,
     required this.emptyMessage,
+    this.starterPrompts = const [],
   });
 
   /// The conversation to show and drive.
@@ -35,6 +38,9 @@ class ChatConversationView extends ConsumerStatefulWidget {
   /// Shown before the first question.
   final String emptyTitle;
   final String emptyMessage;
+
+  /// Questions offered before the first one; tapping one asks it.
+  final List<String> starterPrompts;
 
   @override
   ConsumerState<ChatConversationView> createState() =>
@@ -146,6 +152,21 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
                   icon: Icons.forum_outlined,
                   title: widget.emptyTitle,
                   message: widget.emptyMessage,
+                  footer: widget.starterPrompts.isEmpty
+                      ? null
+                      : Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: AppSpacingTokens.sm,
+                          runSpacing: AppSpacingTokens.sm,
+                          children: [
+                            for (final prompt in widget.starterPrompts)
+                              AppSuggestionChip(
+                                icon: Icons.auto_awesome_outlined,
+                                label: prompt,
+                                onPressed: () => controller.ask(prompt),
+                              ),
+                          ],
+                        ),
                 )
               : Stack(
                   children: [
@@ -163,10 +184,10 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
                                     ? _Question(message.text)
                                     : _Answer(
                                         answer: message,
-                                        onRetry:
+                                        onRegenerate:
                                             position == messages.length - 1 &&
-                                                conversation.canRetry
-                                            ? controller.retry
+                                                conversation.canRegenerate
+                                            ? controller.regenerate
                                             : null,
                                       );
                               },
@@ -223,7 +244,8 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
   }
 }
 
-/// A question of the user, as a bubble on the right.
+/// A question of the user, as a bubble on the right; a long press copies
+/// it.
 class _Question extends StatelessWidget {
   const _Question(this.text);
 
@@ -235,21 +257,24 @@ class _Question extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) => Align(
         alignment: AlignmentDirectional.centerEnd,
-        child: Container(
-          constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.8),
-          margin: const EdgeInsets.symmetric(vertical: AppSpacingTokens.sm),
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacingTokens.md,
-            vertical: AppSpacingTokens.sm,
-          ),
-          decoration: BoxDecoration(
-            color: colors.primaryContainer,
-            borderRadius: AppRadii.large,
-          ),
-          child: Text(
-            text,
-            style: Theme.of(context).textTheme.bodyLarge
-                ?.copyWith(color: colors.onPrimaryContainer),
+        child: ChatCopyableQuestion(
+          text: text,
+          child: Container(
+            constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.8),
+            margin: const EdgeInsets.symmetric(vertical: AppSpacingTokens.sm),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacingTokens.md,
+              vertical: AppSpacingTokens.sm,
+            ),
+            decoration: BoxDecoration(
+              color: colors.primaryContainer,
+              borderRadius: AppRadii.large,
+            ),
+            child: Text(
+              text,
+              style: Theme.of(context).textTheme.bodyLarge
+                  ?.copyWith(color: colors.onPrimaryContainer),
+            ),
           ),
         ),
       ),
@@ -260,12 +285,13 @@ class _Question extends StatelessWidget {
 /// An answer of the Instance: progress line, text with markers, its state
 /// and the Sources it cites.
 class _Answer extends StatelessWidget {
-  const _Answer({required this.answer, required this.onRetry});
+  const _Answer({required this.answer, required this.onRegenerate});
 
   final ChatMessage answer;
 
-  /// Asks the question again; null when this answer cannot be retried.
-  final VoidCallback? onRetry;
+  /// Asks the question again in place of this answer; null unless it is
+  /// the latest answer and has ended.
+  final VoidCallback? onRegenerate;
 
   @override
   Widget build(BuildContext context) {
@@ -307,9 +333,11 @@ class _Answer extends StatelessWidget {
             const SizedBox(height: AppSpacingTokens.xs),
             Text(l10n.chatStopped, style: muted),
           ],
+          if (answer.state case AnswerState.complete || AnswerState.stopped)
+            ChatAnswerActions(text: answer.text, onRegenerate: onRegenerate),
           if (answer.state == AnswerState.failed) ...[
             const SizedBox(height: AppSpacingTokens.sm),
-            _Failure(failure: answer.failure, onRetry: onRetry),
+            _Failure(failure: answer.failure, onRetry: onRegenerate),
           ],
           if (answer.sources.isNotEmpty) ChatSourceStrip(answer.sources),
         ],

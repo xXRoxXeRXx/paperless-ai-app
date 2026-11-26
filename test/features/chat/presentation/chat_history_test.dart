@@ -172,7 +172,7 @@ void main() {
     final sent = chatRequests().length;
 
     final opening = chat.open(key);
-    await chat.retry();
+    await chat.regenerate();
     await opening;
 
     expect(chatRequests(), hasLength(sent));
