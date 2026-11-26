@@ -44,6 +44,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Paperless-AI uses the camera to scan paper documents, which you can then upload to your archive.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Paperless-AI uses Face ID to unlock the app when you turn on the app lock.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
