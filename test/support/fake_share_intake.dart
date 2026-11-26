@@ -6,7 +6,7 @@ import 'package:paperless_ai/core/upload/upload_file.dart';
 /// Delivers files as if another app shared them through the system share
 /// menu (device seam).
 class FakeShareIntake implements ShareIntake {
-  FakeShareIntake({List<UploadFile> initial = const []}) : _initial = initial;
+  FakeShareIntake({this._initial = const []});
 
   List<UploadFile> _initial;
   final _shares = StreamController<List<UploadFile>>.broadcast();
