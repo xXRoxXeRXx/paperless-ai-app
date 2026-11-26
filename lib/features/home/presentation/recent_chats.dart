@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
@@ -8,6 +7,7 @@ import '../../../core/widgets/app_list_item.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../chat/presentation/chat_history_controller.dart';
 import '../../chat/presentation/open_saved_chat.dart';
+import '../../chat/presentation/saved_chat_kind.dart';
 import 'overview_preview.dart';
 
 /// How many past chats the Overview previews.
@@ -46,20 +46,11 @@ class _RecentChat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final locale = Localizations.localeOf(context).toLanguageTag();
-    final date = DateFormat.yMMMd(locale).format(chat.updatedAt);
-    final (icon, kind) = switch (chat.key) {
-      DocumentChatKey() => (
-        Icons.description_outlined,
-        l10n.chatHistoryDocument(date),
-      ),
-      ArchiveChatKey() => (Icons.forum_outlined, l10n.chatHistoryArchive(date)),
-    };
+    final (:icon, :label) = savedChatKind(context, chat);
     return AppListItem(
       leadingIcon: icon,
       title: chat.title,
-      subtitle: kind,
+      subtitle: label,
       trailingIcon: Icons.chevron_right,
       onTap: onOpen,
     );

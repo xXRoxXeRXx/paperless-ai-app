@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
@@ -10,6 +9,7 @@ import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'chat_history_controller.dart';
 import 'open_saved_chat.dart';
+import 'saved_chat_kind.dart';
 
 /// The past Archive Chats and Document Chats kept on this device, most
 /// recent first. Tapping one continues it; each can be deleted, or all at
@@ -90,19 +90,11 @@ class _PastChat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final locale = Localizations.localeOf(context).toLanguageTag();
-    final date = DateFormat.yMMMd(locale).format(chat.updatedAt);
-    final (icon, kind) = switch (chat.key) {
-      DocumentChatKey() => (
-        Icons.description_outlined,
-        l10n.chatHistoryDocument(date),
-      ),
-      ArchiveChatKey() => (Icons.forum_outlined, l10n.chatHistoryArchive(date)),
-    };
+    final (:icon, :label) = savedChatKind(context, chat);
     return AppListItem(
       leadingIcon: icon,
       title: chat.title,
-      subtitle: kind,
+      subtitle: label,
       onTap: onOpen,
       trailing: AppIconButton(
         icon: Icons.delete_outline,
