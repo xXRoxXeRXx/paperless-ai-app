@@ -572,6 +572,14 @@
   "@detailStatusPending": {
     "description": "Processing Status: not processed yet (pending)."
   },
+  "detailNotAvailableTitle": "Document not available",
+  "@detailNotAvailableTitle": {
+    "description": "Document detail: title when the Document no longer exists or the API Key may no longer read it, for example when opened from a chat Source."
+  },
+  "detailNotAvailableBody": "It may have been deleted, or your API Key can no longer read it.",
+  "@detailNotAvailableBody": {
+    "description": "Document detail: explanation under detailNotAvailableTitle."
+  },
   "detailLoadFailed": "Could not load the document",
   "@detailLoadFailed": {
     "description": "Document detail: error title when the metadata failed to load."

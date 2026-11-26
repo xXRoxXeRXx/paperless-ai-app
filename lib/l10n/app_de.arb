@@ -129,6 +129,8 @@
   "detailStatusFailed": "Verarbeitung fehlgeschlagen",
   "detailStatusSkipped": "Übersprungen",
   "detailStatusPending": "Noch nicht verarbeitet",
+  "detailNotAvailableTitle": "Dokument nicht verfügbar",
+  "detailNotAvailableBody": "Vielleicht wurde es gelöscht, oder dein API-Schlüssel darf es nicht mehr lesen.",
   "detailLoadFailed": "Das Dokument konnte nicht geladen werden",
   "detailFileLoadFailed": "Die Datei konnte nicht geladen werden",
   "detailCannotShowTitle": "Keine Vorschau für diese Datei",

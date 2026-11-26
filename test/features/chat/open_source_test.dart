@@ -128,4 +128,53 @@ void main() {
       hasLength(3),
     );
   });
+
+  group('a Source the user may no longer read says it is not available', () {
+    testWidgets('deleted since the answer', (tester) async {
+      final instance = _instanceAnswering(documents: const []);
+      await _askArchive(tester, instance);
+
+      await tester.tap(find.text('Water bill'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Document not available'), findsOneWidget);
+      expect(
+        find.text(
+          'It may have been deleted, or your API Key can no longer read it.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Try again'), findsNothing);
+      expect(find.text('Details'), findsNothing);
+    });
+
+    testWidgets('in a Library the key may no longer read', (tester) async {
+      final instance = _instanceAnswering()
+        ..failRequest = (r) =>
+            r.uri.path.startsWith('/api/documents/8') ? 403 : null;
+      await _askArchive(tester, instance);
+
+      await tester.tap(find.byTooltip('Source 1: Water bill'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Document not available'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('You paid 40 EUR', findRichText: true),
+        findsOneWidget,
+      );
+      expect(find.text('Water bill'), findsOneWidget);
+    });
+
+    testWidgets('in German', (tester) async {
+      final instance = _instanceAnswering(documents: const []);
+      await _askArchive(tester, instance, locale: const Locale('de'));
+
+      await tester.tap(find.text('Water bill'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Dokument nicht verfügbar'), findsOneWidget);
+    });
+  });
 }
