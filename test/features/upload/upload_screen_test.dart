@@ -262,7 +262,7 @@ void main() {
     expect(find.text('Ready.'), findsOneWidget);
   });
 
-  testWidgets('Companion Mode says processing continues on the server and '
+  testWidgets('Companion Mode says processing continues in the archive and '
       'follows nothing', (tester) async {
     final instance = FakeInstance()..archiveMode = FakeArchiveMode.paperless;
     await _openUpload(tester, instance);
@@ -273,7 +273,7 @@ void main() {
     await _nextPoll(tester);
 
     expect(
-      find.text('Sent to your archive. Processing continues on the server.'),
+      find.text('Sent to your archive. Processing continues there.'),
       findsOneWidget,
     );
     expect(_statusChecks(instance), 0);
@@ -382,10 +382,7 @@ void main() {
     await _upload(tester);
 
     expect(
-      find.text(
-        'An dein Archiv gesendet. Die Verarbeitung läuft auf dem Server '
-        'weiter.',
-      ),
+      find.text('An dein Archiv gesendet. Die Verarbeitung läuft dort weiter.'),
       findsOneWidget,
     );
   });

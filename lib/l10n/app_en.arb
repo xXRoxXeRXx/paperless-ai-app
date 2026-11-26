@@ -1085,7 +1085,7 @@
   "@uploadFailed": {
     "description": "Upload result: the Instance failed to store the file."
   },
-  "uploadForwarded": "Sent to your archive. Processing continues on the server.",
+  "uploadForwarded": "Sent to your archive. Processing continues there.",
   "@uploadForwarded": {
     "description": "Upload result in Companion Mode: forwarded, nothing to follow."
   },

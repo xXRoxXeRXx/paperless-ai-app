@@ -237,7 +237,7 @@
   "uploadRejected": "Von der Instanz abgelehnt.",
   "uploadRejectedReason": "Von der Instanz abgelehnt: {reason}",
   "uploadFailed": "Die Instanz konnte die Datei nicht speichern.",
-  "uploadForwarded": "An dein Archiv gesendet. Die Verarbeitung läuft auf dem Server weiter.",
+  "uploadForwarded": "An dein Archiv gesendet. Die Verarbeitung läuft dort weiter.",
   "uploadOpenDocument": "Dokument öffnen",
   "uploadMore": "Weitere hochladen",
   "uploadDone": "Fertig",
