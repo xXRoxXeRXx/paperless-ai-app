@@ -21,7 +21,8 @@ import 'chat_sources.dart';
 /// [ChatController], so Archive Chat and Document Chat share it.
 ///
 /// While the user stays at the bottom, a growing answer is followed. As
-/// soon as they scroll up it is not, and a button leads back down.
+/// soon as they scroll up it is not, and once the end is out of reach a
+/// button leads back down.
 class ChatConversationView extends ConsumerStatefulWidget {
   const ChatConversationView({
     super.key,
@@ -54,6 +55,9 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
 
   /// The user is at the bottom, so new text is followed.
   bool _anchored = true;
+
+  /// The end of the conversation is farther away than [_bottomSlack].
+  bool _farFromEnd = false;
 
   @override
   void initState() {
@@ -98,10 +102,22 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
     if (_anchored) _followBottom();
   }
 
+  /// Notes whether the end is out of reach, after a scroll or when the
+  /// content grows or shrinks.
+  void _measure(ScrollMetrics metrics) {
+    final far = metrics.extentAfter > _bottomSlack;
+    if (far != _farFromEnd) setState(() => _farFromEnd = far);
+  }
+
+  bool _onMetricsChanged(ScrollMetricsNotification notification) {
+    if (notification.depth == 0) _measure(notification.metrics);
+    return false;
+  }
+
   bool _onScroll(ScrollNotification notification) {
-    if (notification.depth != 0 || notification is! ScrollUpdateNotification) {
-      return false;
-    }
+    if (notification.depth != 0) return false;
+    _measure(notification.metrics);
+    if (notification is! ScrollUpdateNotification) return false;
     final delta = notification.scrollDelta ?? 0;
     if (delta < 0) {
       // Up, towards older messages: stop following at once.
@@ -171,25 +187,28 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
                   children: [
                     LayoutBuilder(
                       builder: (context, constraints) =>
-                          NotificationListener<ScrollNotification>(
-                            onNotification: _onScroll,
-                            child: ListView.builder(
-                              controller: _scroll,
-                              padding: _readingPadding(constraints.maxWidth),
-                              itemCount: messages.length,
-                              itemBuilder: (context, position) {
-                                final message = messages[position];
-                                return message.role == ChatRole.user
-                                    ? _Question(message.text)
-                                    : _Answer(
-                                        answer: message,
-                                        onRegenerate:
-                                            position == messages.length - 1 &&
-                                                conversation.canRegenerate
-                                            ? controller.regenerate
-                                            : null,
-                                      );
-                              },
+                          NotificationListener<ScrollMetricsNotification>(
+                            onNotification: _onMetricsChanged,
+                            child: NotificationListener<ScrollNotification>(
+                              onNotification: _onScroll,
+                              child: ListView.builder(
+                                controller: _scroll,
+                                padding: _readingPadding(constraints.maxWidth),
+                                itemCount: messages.length,
+                                itemBuilder: (context, position) {
+                                  final message = messages[position];
+                                  return message.role == ChatRole.user
+                                      ? _Question(message.text)
+                                      : _Answer(
+                                          answer: message,
+                                          onRegenerate:
+                                              position == messages.length - 1 &&
+                                                  conversation.canRegenerate
+                                              ? controller.regenerate
+                                              : null,
+                                        );
+                                },
+                              ),
                             ),
                           ),
                     ),
@@ -200,7 +219,9 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
                         duration: AppMotionTokens.short,
                         transitionBuilder: (child, animation) =>
                             ScaleTransition(scale: animation, child: child),
-                        child: _anchored
+                        // Following may pause on a nudge up; the button
+                        // waits until the end is actually out of reach.
+                        child: _anchored || !_farFromEnd
                             ? const SizedBox.shrink()
                             : AppIconButton.tonal(
                                 icon: Icons.arrow_downward,

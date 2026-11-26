@@ -133,6 +133,27 @@ void main() {
     expect(_inView(tester, _point(80)), isTrue);
   });
 
+  testWidgets('a nudge up near the bottom shows no jump button until the '
+      'end is out of reach', (tester) async {
+    final stream = StreamController<String>();
+    final instance = FakeInstance()..chatStream = stream;
+    await _openChat(tester, instance);
+    await _ask(tester, 'Tell me everything');
+    await _streamPoints(tester, stream, 1, 40);
+
+    // A small drag down, still within reach of the end.
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 40));
+    // The answer still streams, so nothing settles: let the drag end.
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byTooltip('Jump to latest'), findsNothing);
+
+    // Following has paused, so the growing answer moves the end away.
+    await _streamPoints(tester, stream, 41, 60);
+    await tester.pump(const Duration(seconds: 1));
+    expect(_inView(tester, _point(60)), isFalse);
+    expect(find.byTooltip('Jump to latest'), findsOneWidget);
+  });
+
   testWidgets('the Instance is shown thinking until text arrives, then '
       'answering until it is done', (tester) async {
     final semantics = tester.ensureSemantics();
