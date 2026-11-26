@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 
+import '../../support/app_shell.dart';
 import '../../support/fake_chat_history_store.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
@@ -152,10 +153,11 @@ void main() {
     expect(find.text('Until when?'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < 2; i++) {
       await tester.pageBack();
       await tester.pumpAndSettle();
     }
+    await openTab(tester, 'Overview');
 
     final pastChats = find.text('Past chats');
     await tester.scrollUntilVisible(pastChats, 100);

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../../support/app_shell.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/test_app.dart';
@@ -179,14 +180,16 @@ void main() {
       expect(find.text('Document 1'), findsOneWidget);
     }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
-    testWidgets('back from the list still leaves it', (tester) async {
+    testWidgets('the list is a tab: no back, another tab leaves it', (
+      tester,
+    ) async {
       await _openDocuments(tester, _instanceWith(3), size: _phone);
+      expect(find.byTooltip('Back'), findsNothing);
 
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+      await openTab(tester, 'Overview');
 
       expect(find.text('Document 1'), findsNothing);
-      expect(find.text('Documents'), findsOneWidget);
+      expect(find.text('You are connected'), findsOneWidget);
     });
   });
 
