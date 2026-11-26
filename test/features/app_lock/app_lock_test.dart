@@ -386,6 +386,36 @@ void main() {
     expect(authenticator.prompts, 0);
   });
 
+  testWidgets('a device screen lock removed while the app runs does not '
+      'lock the owner out on return', (tester) async {
+    final authenticator = FakeDeviceAuthenticator();
+    final clock = FakeClock();
+    await _start(
+      tester,
+      authenticator: authenticator,
+      clock: clock,
+      preferences: await lockedPreferences(timeout: const Duration(minutes: 5)),
+    );
+    expect(_home, findsOneWidget);
+    expect(authenticator.prompts, 1);
+
+    authenticator.method = UnlockMethod.none;
+    _leaveApp(tester);
+    clock.advance(const Duration(minutes: 5));
+    await _returnToApp(tester);
+
+    expect(_lockScreen, findsNothing);
+    expect(_home, findsOneWidget);
+    expect(authenticator.prompts, 1);
+    expect(
+      find.text(
+        'The app lock is inactive until you set up a screen lock on this '
+        'device.',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('a lock whose device screen lock was removed says it is '
       'inactive, on start and in settings', (tester) async {
     const notice =

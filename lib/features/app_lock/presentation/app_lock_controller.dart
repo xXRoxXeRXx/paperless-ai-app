@@ -136,15 +136,21 @@ class AppLockController extends AsyncNotifier<AppLockState> {
   }
 
   /// The user came back: locks when the app was away for the chosen time.
-  void returnedToForeground() {
+  /// Asks the device again what it unlocks with, as the owner may have
+  /// removed or set up the screen lock meanwhile; without one the app
+  /// stays open and the lock turns inactive.
+  Future<void> returnedToForeground() async {
     final since = _backgroundSince;
     _backgroundSince = null;
     final current = state.value;
     if (since == null || current == null || !current.settings.enabled) return;
-    if (current.method == UnlockMethod.none) return;
-    if (_now().difference(since) >= current.settings.timeout) {
-      state = AsyncData(current.copyWith(locked: true));
-    }
+    if (_now().difference(since) < current.settings.timeout) return;
+    final method = await _authenticator.available();
+    final latest = state.requireValue;
+    if (!latest.settings.enabled) return;
+    state = AsyncData(
+      latest.copyWith(method: method, locked: method != UnlockMethod.none),
+    );
   }
 
   Future<void> _hidePreview(bool hidden) =>
