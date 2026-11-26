@@ -139,9 +139,7 @@ class _SourceCard extends StatelessWidget {
               line,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+              style: theme.textTheme.bodySmall?.copyWith(color: ink.muted),
             ),
           ],
           if (source.snippet.isNotEmpty) ...[
@@ -172,7 +170,7 @@ class SourcePreview extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodyMedium?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
+      color: context.ink.muted,
     );
     final correspondent = source.correspondent;
     final created = source.created;
