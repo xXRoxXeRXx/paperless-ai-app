@@ -262,5 +262,6 @@
   "cameraExplainContinue": "Weiter",
   "cameraDeniedTitle": "Kamerazugriff ist aus",
   "cameraDeniedBody": "Erlaube Paperless-AI in den Systemeinstellungen den Zugriff auf die Kamera, um Papier zu scannen.",
-  "cameraOpenSettings": "Einstellungen öffnen"
+  "cameraOpenSettings": "Einstellungen öffnen",
+  "uploadScan": "Papier scannen"
 }

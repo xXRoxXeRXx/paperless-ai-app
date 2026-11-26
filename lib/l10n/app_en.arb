@@ -1203,5 +1203,9 @@
   "cameraOpenSettings": "Open settings",
   "@cameraOpenSettings": {
     "description": "Opens the app's page in the system settings."
+  },
+  "uploadScan": "Scan paper",
+  "@uploadScan": {
+    "description": "Upload form: button that scans paper with the camera."
   }
 }
