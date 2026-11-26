@@ -22,6 +22,10 @@ class CameraAccessDenied implements Exception {
 
 /// [DocumentScanner] with the system document scanner: ML Kit on Android,
 /// VisionKit on iOS.
+///
+/// Only iOS reports a denied camera as [CameraAccessDenied]. On Android the
+/// scanner in Google Play services asks for the camera itself and never
+/// reports a denial to the app.
 class DeviceDocumentScanner implements DocumentScanner {
   const DeviceDocumentScanner();
 

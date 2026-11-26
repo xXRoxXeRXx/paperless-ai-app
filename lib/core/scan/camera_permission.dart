@@ -1,5 +1,4 @@
-import 'dart:io';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -30,14 +29,17 @@ abstract interface class CameraPermission {
 /// On iOS it asks AVFoundation through the `paperless_ai/camera` channel
 /// in ios/Runner/AppDelegate.swift. On Android the document scanner runs
 /// in Google Play services, which holds the camera permission itself, so
-/// the app needs none.
+/// the app needs none; the same channel in MainActivity.kt only opens the
+/// app's settings page.
 class DeviceCameraPermission implements CameraPermission {
   const DeviceCameraPermission();
 
   static const _channel = MethodChannel('paperless_ai/camera');
 
   Future<CameraAccess> _call(String method) async {
-    if (!Platform.isIOS) return CameraAccess.granted;
+    if (defaultTargetPlatform != TargetPlatform.iOS) {
+      return CameraAccess.granted;
+    }
     final status = await _channel.invokeMethod<String>(method);
     return switch (status) {
       'granted' => CameraAccess.granted,
@@ -53,9 +55,7 @@ class DeviceCameraPermission implements CameraPermission {
   Future<CameraAccess> request() => _call('request');
 
   @override
-  Future<void> openSettings() async {
-    if (Platform.isIOS) await _channel.invokeMethod<void>('openSettings');
-  }
+  Future<void> openSettings() => _channel.invokeMethod<void>('openSettings');
 }
 
 /// The app's [CameraPermission]. Override in tests with a fake.
