@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/instance/instance_client.dart';
 import '../../../core/instance/instance_error.dart';
+import '../../../core/unset.dart';
 import '../../../core/upload/upload_file.dart';
 import '../../documents/data/document.dart';
 import '../../documents/data/document_query.dart' show DayRange;
@@ -32,6 +33,34 @@ class UploadMetadata {
 
   /// Built-in Archive only: the Library to store the Document in.
   final int? libraryId;
+
+  /// A copy with the given fields changed; the nullable ones are cleared
+  /// by an explicit null.
+  UploadMetadata copyWith({
+    Object? title = unset,
+    Object? created = unset,
+    List<int>? tagIds,
+    Object? correspondentId = unset,
+    Object? documentTypeId = unset,
+    Object? libraryId = unset,
+  }) => UploadMetadata(
+    title: identical(title, unset) ? this.title : title as String?,
+    created: identical(created, unset) ? this.created : created as DateTime?,
+    tagIds: tagIds ?? this.tagIds,
+    correspondentId: identical(correspondentId, unset)
+        ? this.correspondentId
+        : correspondentId as int?,
+    documentTypeId: identical(documentTypeId, unset)
+        ? this.documentTypeId
+        : documentTypeId as int?,
+    libraryId: identical(libraryId, unset) ? this.libraryId : libraryId as int?,
+  );
+
+  /// The same metadata in Library [id]: tags, correspondent and document
+  /// type belong to one Library, so they are cleared.
+  UploadMetadata inLibrary(int? id) => id == libraryId
+      ? this
+      : UploadMetadata(title: title, created: created, libraryId: id);
 
   /// The form fields of `POST /api/documents/upload`; empty ones are left
   /// out.
