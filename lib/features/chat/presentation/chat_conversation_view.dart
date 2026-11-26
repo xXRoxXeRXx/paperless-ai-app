@@ -416,20 +416,9 @@ class _AnswerHeader extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        ExcludeSemantics(
-          child: Container(
-            width: _mark,
-            height: _mark,
-            decoration: BoxDecoration(
-              gradient: ink.accentGradient,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Icons.auto_awesome,
-              size: AppSizeTokens.iconSmall - AppSpacingTokens.xs,
-              color: ink.onAccent,
-            ),
-          ),
+        const AppAiMark(
+          size: _mark,
+          iconSize: AppSizeTokens.iconSmall - AppSpacingTokens.xs,
         ),
         const SizedBox(width: AppSpacingTokens.sm),
         Text(

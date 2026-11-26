@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_brand.dart';
 import '../../../core/widgets/app_frame.dart';
 import '../../../core/widgets/app_pill.dart';
 
@@ -49,19 +50,7 @@ class ChatStateView extends StatelessWidget {
             children: [
               ExcludeSemantics(
                 child: available
-                    ? Container(
-                        width: _mark,
-                        height: _mark,
-                        decoration: BoxDecoration(
-                          gradient: ink.accentGradient,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          icon,
-                          size: AppSpacingTokens.xl,
-                          color: ink.onAccent,
-                        ),
-                      )
+                    ? const AppAiMark(size: _mark)
                     : AppFrame.circle(
                         size: _mark,
                         borderColor: ink.borderStrong,

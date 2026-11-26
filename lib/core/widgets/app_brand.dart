@@ -25,6 +25,39 @@ class AppBrandMark extends StatelessWidget {
   );
 }
 
+/// The mark of what the Instance's AI says and offers: a sparkle on a
+/// circle in the accent gradient, [size] across. Heads every answer and
+/// greets an empty chat. Decorative: screen readers skip it.
+class AppAiMark extends StatelessWidget {
+  const AppAiMark({super.key, required this.size, this.iconSize});
+
+  final double size;
+
+  /// Half of [size] unless given.
+  final double? iconSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = context.ink;
+    return ExcludeSemantics(
+      child: SizedBox.square(
+        dimension: size,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: ink.accentGradient,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            Icons.auto_awesome,
+            size: iconSize ?? size / 2,
+            color: ink.onAccent,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The logo mark with the name "Paperless-AI" and, when given, a version
 /// pill in Geist Mono (upstream `Wordmark`).
 class AppWordmark extends StatelessWidget {
