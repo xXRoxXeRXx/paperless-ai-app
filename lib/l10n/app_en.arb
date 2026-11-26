@@ -12,6 +12,82 @@
   "@startUnofficialBadge": {
     "description": "Badge clarifying the app is not made by the Paperless-AI project."
   },
+  "settingsTitle": "Settings",
+  "@settingsTitle": {
+    "description": "Title of the Settings screen and tooltip of the button that opens it."
+  },
+  "languageSectionTitle": "Language",
+  "@languageSectionTitle": {
+    "description": "Heading above the language choice in Settings."
+  },
+  "languageSystem": "System language",
+  "@languageSystem": {
+    "description": "Language option that follows the device language."
+  },
+  "cacheSectionTitle": "Storage",
+  "@cacheSectionTitle": {
+    "description": "Heading above the cache settings."
+  },
+  "cacheSize": "Cache size",
+  "@cacheSize": {
+    "description": "How much thumbnails and Document files take on the device."
+  },
+  "cacheLimit": "Cache limit",
+  "@cacheLimit": {
+    "description": "The most the cache may keep on the device."
+  },
+  "cacheLimitChange": "Change cache limit",
+  "@cacheLimitChange": {
+    "description": "Tooltip of the button that opens the cache limit choices."
+  },
+  "cacheClear": "Clear cache",
+  "@cacheClear": {
+    "description": "Button that deletes all cached thumbnails and Document files now."
+  },
+  "settingsKeyPermissions": "Key permissions",
+  "@settingsKeyPermissions": {
+    "description": "Settings row listing what the API Key may do."
+  },
+  "keyPermissionRead": "Read",
+  "@keyPermissionRead": {
+    "description": "API Key permission to read Documents, in a comma-separated list."
+  },
+  "keyPermissionChat": "Chat",
+  "@keyPermissionChat": {
+    "description": "API Key permission to use the chats, in a comma-separated list."
+  },
+  "keyPermissionUpload": "Upload",
+  "@keyPermissionUpload": {
+    "description": "API Key permission to add Documents, in a comma-separated list."
+  },
+  "aboutSectionTitle": "About",
+  "@aboutSectionTitle": {
+    "description": "Heading above the information about the app in Settings."
+  },
+  "aboutUnofficialTitle": "Unofficial community client",
+  "@aboutUnofficialTitle": {
+    "description": "Title of the notice that the app is not official."
+  },
+  "aboutUnofficialBody": "This app is not made by the Paperless-AI project. Report problems with the app to its source repository.",
+  "@aboutUnofficialBody": {
+    "description": "Notice that the app is not made by the Paperless-AI project."
+  },
+  "aboutVersion": "Version",
+  "@aboutVersion": {
+    "description": "Settings row with the installed app version."
+  },
+  "aboutSourceCode": "Source code",
+  "@aboutSourceCode": {
+    "description": "Settings row with the link to the app's source repository; tapping copies it."
+  },
+  "aboutLinkCopied": "Link copied",
+  "@aboutLinkCopied": {
+    "description": "Shown after the source repository link was copied."
+  },
+  "aboutLicence": "Licence",
+  "@aboutLicence": {
+    "description": "Settings row with the app's licence; tapping lists all licences."
+  },
   "themeSectionTitle": "Appearance",
   "@themeSectionTitle": {
     "description": "Heading above the theme mode choice."

@@ -31,6 +31,14 @@ String? unavailableReasonText(
   Access.noWritableLibrary => l10n.accessUploadNoLibrary,
 };
 
+/// What the API Key may do, for example `Read, Chat, Upload`: the
+/// permissions the app uses, as far as the [Capabilities] show them.
+String keyPermissionsText(AppLocalizations l10n, Capabilities caps) => [
+  if (caps.canRead) l10n.keyPermissionRead,
+  if (caps.documentChat != Access.missingPermission) l10n.keyPermissionChat,
+  if (caps.upload != Access.missingPermission) l10n.keyPermissionUpload,
+].join(', ');
+
 /// Translated name of a [LibraryRole]; null means a non-member admin.
 String libraryRoleText(AppLocalizations l10n, LibraryRole? role) =>
     switch (role) {

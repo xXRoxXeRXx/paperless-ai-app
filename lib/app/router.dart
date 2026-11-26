@@ -12,6 +12,7 @@ import '../features/documents/presentation/document_detail_screen.dart';
 import '../features/documents/presentation/documents_screen.dart';
 import '../features/home/presentation/home_screen.dart';
 import '../features/scan/presentation/scan_review_screen.dart';
+import '../features/settings/presentation/settings_screen.dart';
 import '../features/start/presentation/start_screen.dart';
 import '../features/theme_sample/presentation/theme_sample_screen.dart';
 import '../features/upload/presentation/upload_screen.dart';
@@ -55,6 +56,12 @@ abstract final class AppRoutes {
   /// with and without a connection.
   static const themeSample = '/theme-sample';
 
+  /// Settings. Reachable with and without a connection.
+  static const settings = '/settings';
+
+  /// Routes reachable with and without a connection.
+  static const anyConnection = {themeSample, settings};
+
   /// Routes reachable without a connection.
   static const disconnected = {start, connect};
 }
@@ -76,7 +83,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (!connection.hasValue && !connection.hasError) {
         return location == AppRoutes.loading ? null : AppRoutes.loading;
       }
-      if (location == AppRoutes.themeSample) return null;
+      if (AppRoutes.anyConnection.contains(location)) return null;
       final connected = connection.value is Connected;
       if (connected) {
         final onPublicRoute =
@@ -103,6 +110,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.themeSample,
         builder: (context, state) => const ThemeSampleScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.settings,
+        builder: (context, state) => const SettingsScreen(),
       ),
       GoRoute(
         path: AppRoutes.home,

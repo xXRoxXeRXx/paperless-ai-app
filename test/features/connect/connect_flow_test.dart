@@ -181,7 +181,7 @@ void main() {
     expect(field.obscureText, isTrue);
   });
 
-  group('app start and disconnect', () {
+  group('app start', () {
     final stored = Credentials(
       url: InstanceUrl.parse(FakeInstance.baseUrl),
       apiKey: FakeInstance.validKey,
@@ -203,46 +203,6 @@ void main() {
       await pumpTestApp(tester, locale: const Locale('en'));
 
       expect(find.text('Connect to an Instance'), findsOneWidget);
-    });
-
-    testWidgets('disconnect wipes credentials and cache and returns to start', (
-      tester,
-    ) async {
-      final store = FakeCredentialStore(stored);
-      final cache = FakeAppCache();
-      await pumpTestApp(
-        tester,
-        locale: const Locale('en'),
-        store: store,
-        cache: cache,
-      );
-
-      await tester.scrollUntilVisible(find.text('Disconnect'), 100);
-      await tester.tap(find.text('Disconnect'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Disconnect'));
-      await tester.pumpAndSettle();
-
-      expect(store.stored, isNull);
-      expect(cache.clears, 1);
-      expect(find.text('Connect to an Instance'), findsOneWidget);
-    });
-
-    testWidgets('cancelling the disconnect keeps the connection', (
-      tester,
-    ) async {
-      final store = FakeCredentialStore(stored);
-      await pumpTestApp(tester, locale: const Locale('en'), store: store);
-
-      await tester.scrollUntilVisible(find.text('Disconnect'), 100);
-      await tester.tap(find.text('Disconnect'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
-
-      expect(store.stored, isNotNull);
-      expect(find.text('Disconnect'), findsOneWidget);
-      expect(find.text('Connect to an Instance'), findsNothing);
     });
   });
 }

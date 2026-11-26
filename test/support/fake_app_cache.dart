@@ -25,6 +25,10 @@ class FakeAppCache implements AppCache {
   }
 
   @override
+  Future<int> size() async =>
+      entries.values.fold<int>(0, (sum, bytes) => sum + bytes.length);
+
+  @override
   Future<void> clear() async {
     clears++;
     entries.clear();

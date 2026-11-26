@@ -7,14 +7,12 @@ import '../../../core/capabilities/capabilities.dart';
 import '../../../core/capabilities/capabilities_text.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../core/widgets/app_button.dart';
-import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../connection/presentation/capabilities_state_view.dart';
 import '../../scan/presentation/scan_capture.dart';
-import '../../theme_sample/presentation/appearance_section.dart';
+import '../../settings/presentation/settings_button.dart';
 import '../../upload/presentation/upload_controller.dart';
 import '../../upload/presentation/upload_entry.dart';
 
@@ -23,25 +21,15 @@ import '../../upload/presentation/upload_entry.dart';
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
-  Future<void> _confirmDisconnect(BuildContext context, WidgetRef ref) async {
-    final l10n = AppLocalizations.of(context);
-    final confirmed = await showAppConfirmDialog(
-      context,
-      title: l10n.disconnectConfirmTitle,
-      body: l10n.disconnectConfirmBody,
-      confirmLabel: l10n.disconnectButton,
-    );
-    if (confirmed) {
-      await ref.read(connectionControllerProvider.notifier).disconnect();
-    }
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.appTitle)),
+      appBar: AppBar(
+        title: Text(l10n.appTitle),
+        actions: const [SettingsButton()],
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(AppSpacingTokens.lg),
@@ -72,15 +60,6 @@ class HomeScreen extends ConsumerWidget {
                 onTap: () => context.push(AppRoutes.connection),
               ),
             ),
-            const SizedBox(height: AppSpacingTokens.lg),
-            AppButton(
-              label: l10n.disconnectButton,
-              icon: Icons.link_off,
-              style: AppButtonStyle.outlined,
-              onPressed: () => _confirmDisconnect(context, ref),
-            ),
-            const SizedBox(height: AppSpacingTokens.xl),
-            const AppearanceSection(),
           ],
         ),
       ),

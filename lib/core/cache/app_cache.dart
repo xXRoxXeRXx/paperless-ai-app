@@ -20,6 +20,9 @@ abstract interface class AppCache {
 
   /// Deletes every entry.
   Future<void> clear();
+
+  /// How many bytes the cache holds on the device.
+  Future<int> size();
 }
 
 /// [AppCache] in files on disk, limited to what [limitBytes] answers in
@@ -102,6 +105,17 @@ class DiskAppCache implements AppCache {
       total -= stat.size;
     }
   }
+
+  @override
+  Future<int> size() => _serial(() async {
+    final directory = await _directory();
+    if (!await directory.exists()) return 0;
+    var total = 0;
+    await for (final entity in directory.list(recursive: true)) {
+      if (entity is File) total += (await entity.stat()).size;
+    }
+    return total;
+  });
 
   @override
   Future<void> clear() => _serial(() async {
