@@ -17,4 +17,10 @@ class FakePreferenceStore implements PreferenceStore {
 
   @override
   Future<void> setInt(String key, int value) async => values[key] = value;
+
+  @override
+  Future<bool?> getBool(String key) async => values[key] as bool?;
+
+  @override
+  Future<void> setBool(String key, bool value) async => values[key] = value;
 }
