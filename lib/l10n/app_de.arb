@@ -105,6 +105,8 @@
   "themeSampleListItem": "Listeneintrag {number}",
   "documentsTitle": "Dokumente",
   "documentsEntrySubtitle": "Alles in deinem Archiv durchsehen.",
+  "documentsNoneOpenTitle": "Kein Dokument geöffnet",
+  "documentsNoneOpenBody": "Wähle ein Dokument aus der Liste, um es hier zu sehen.",
   "documentsSort": "Sortieren",
   "documentsSortCreatedNewest": "Neueste zuerst",
   "documentsSortCreatedOldest": "Älteste zuerst",

@@ -53,3 +53,14 @@ abstract final class AppRadii {
   );
   static const full = BorderRadius.all(Radius.circular(AppShapeTokens.full));
 }
+
+/// Window widths at which layouts adapt, after the Material 3 window size
+/// classes.
+abstract final class AppBreakpoints {
+  /// From this width on (the expanded class: tablets in landscape, wide
+  /// windows) a list and the item opened from it sit side by side.
+  static const expanded = 840.0;
+
+  /// Width of the list pane beside an opened item.
+  static const listPaneWidth = 360.0;
+}
