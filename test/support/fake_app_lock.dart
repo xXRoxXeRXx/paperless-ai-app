@@ -19,12 +19,17 @@ class FakeDeviceAuthenticator implements DeviceAuthenticator {
   /// How often the system prompt was shown.
   int prompts = 0;
 
+  /// Runs while the prompt is open, for example to send the app to the
+  /// background as the device PIN screen does.
+  Future<void> Function()? whilePrompting;
+
   @override
   Future<UnlockMethod> available() async => method;
 
   @override
   Future<bool> authenticate({required String reason}) async {
     prompts++;
+    await whilePrompting?.call();
     return method != UnlockMethod.none && succeeds;
   }
 }
@@ -42,4 +47,13 @@ class FakeAppLockSettingsStore implements AppLockSettingsStore {
   @override
   Future<void> write(AppLockSettings settings) async =>
       this.settings = settings;
+}
+
+/// A clock the test moves on by hand.
+class FakeClock {
+  DateTime now = DateTime(2026, 11, 26, 9);
+
+  void advance(Duration duration) => now = now.add(duration);
+
+  DateTime call() => now;
 }

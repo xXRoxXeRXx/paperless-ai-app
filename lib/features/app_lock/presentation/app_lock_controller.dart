@@ -50,6 +50,9 @@ enum AppLockEnableResult {
 /// Locks the app on start and after the chosen time in the background,
 /// and unlocks it once the device confirms the owner. Off by default.
 class AppLockController extends AsyncNotifier<AppLockState> {
+  /// When the app went to the background; null while in the foreground.
+  DateTime? _backgroundSince;
+
   /// True while the system prompt is open. The prompt itself can send the
   /// app to the background (the device PIN screen), which must not count.
   bool _authenticating = false;
@@ -77,6 +80,26 @@ class AppLockController extends AsyncNotifier<AppLockState> {
       state = AsyncData(state.requireValue.copyWith(locked: false));
     }
   }
+
+  /// The user left the app. A system prompt of the lock itself does not
+  /// count.
+  void movedToBackground() {
+    if (_authenticating || state.value?.settings.enabled != true) return;
+    _backgroundSince ??= _now();
+  }
+
+  /// The user came back: locks when the app was away for the chosen time.
+  void returnedToForeground() {
+    final since = _backgroundSince;
+    _backgroundSince = null;
+    final current = state.value;
+    if (since == null || current == null || !current.settings.enabled) return;
+    if (_now().difference(since) >= current.settings.timeout) {
+      state = AsyncData(current.copyWith(locked: true));
+    }
+  }
+
+  DateTime _now() => ref.read(appLockClockProvider)();
 
   Future<bool> _authenticate(String reason) async {
     _authenticating = true;

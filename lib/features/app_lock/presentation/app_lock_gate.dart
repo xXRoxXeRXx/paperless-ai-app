@@ -18,6 +18,27 @@ class AppLockGate extends ConsumerStatefulWidget {
 }
 
 class _AppLockGateState extends ConsumerState<AppLockGate> {
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Hide and show, not pause and resume: coming back passes through
+    // hidden again, which must not start the background time anew.
+    _lifecycle = AppLifecycleListener(
+      onHide: () =>
+          ref.read(appLockControllerProvider.notifier).movedToBackground(),
+      onShow: () =>
+          ref.read(appLockControllerProvider.notifier).returnedToForeground(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
   void _promptUnlock() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;

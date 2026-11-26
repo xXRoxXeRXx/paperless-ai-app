@@ -15,6 +15,7 @@ import 'package:paperless_ai/core/share/share_service.dart';
 import 'package:paperless_ai/core/upload/document_picker.dart';
 import 'package:paperless_ai/core/upload/pending_upload_store.dart';
 import 'package:paperless_ai/core/upload/share_intake.dart';
+import 'package:paperless_ai/features/app_lock/presentation/app_lock_controller.dart';
 
 import 'fake_app_lock.dart';
 import 'fake_chat_history_store.dart';
@@ -44,6 +45,7 @@ Future<void> pumpTestApp(
   FakePendingUploadStore? pendingUploads,
   FakeDeviceAuthenticator? authenticator,
   FakeAppLockSettingsStore? lockSettings,
+  FakeClock? clock,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -79,6 +81,7 @@ Future<void> pumpTestApp(
         appLockSettingsStoreProvider.overrideWithValue(
           lockSettings ?? FakeAppLockSettingsStore(),
         ),
+        appLockClockProvider.overrideWithValue((clock ?? FakeClock()).call),
       ],
       child: PaperlessAiApp(locale: locale),
     ),
