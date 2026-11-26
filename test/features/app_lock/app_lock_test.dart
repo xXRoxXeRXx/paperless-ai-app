@@ -374,4 +374,18 @@ void main() {
     );
     expect(restarted.previewHidden, isTrue);
   });
+
+  testWidgets('a lock whose device screen lock was removed does not lock '
+      'the owner out', (tester) async {
+    final authenticator = FakeDeviceAuthenticator(method: UnlockMethod.none);
+
+    await _start(
+      tester,
+      authenticator: authenticator,
+      lockSettings: FakeAppLockSettingsStore(_locked),
+    );
+
+    expect(_home, findsOneWidget);
+    expect(authenticator.prompts, 0);
+  });
 }

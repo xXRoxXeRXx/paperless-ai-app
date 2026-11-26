@@ -65,12 +65,15 @@ class AppLockController extends AsyncNotifier<AppLockState> {
   Future<AppLockState> build() async {
     final settings = await ref.watch(appLockSettingsStoreProvider).read();
     await _hidePreview(settings.enabled);
+    final method = settings.enabled
+        ? await _authenticator.available()
+        : UnlockMethod.none;
     return AppLockState(
       settings: settings,
-      locked: settings.enabled,
-      method: settings.enabled
-          ? await _authenticator.available()
-          : UnlockMethod.none,
+      // Without a screen lock on the device nobody could unlock the app,
+      // and anyone holding the device can open it anyway.
+      locked: settings.enabled && method != UnlockMethod.none,
+      method: method,
     );
   }
 
@@ -130,6 +133,7 @@ class AppLockController extends AsyncNotifier<AppLockState> {
     _backgroundSince = null;
     final current = state.value;
     if (since == null || current == null || !current.settings.enabled) return;
+    if (current.method == UnlockMethod.none) return;
     if (_now().difference(since) >= current.settings.timeout) {
       state = AsyncData(current.copyWith(locked: true));
     }
