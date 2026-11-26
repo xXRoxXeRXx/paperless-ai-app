@@ -89,14 +89,16 @@ class UploadItem {
 
 /// The upload form's state: the files chosen but not sent yet ([draft])
 /// and the files sent so far ([items]).
-class UploadSession {
-  const UploadSession({this.draft = const [], this.items = const []});
+class UploadFormState {
+  const UploadFormState({this.draft = const [], this.items = const []});
 
   final List<UploadFile> draft;
   final List<UploadItem> items;
 
-  UploadSession copyWith({List<UploadFile>? draft, List<UploadItem>? items}) =>
-      UploadSession(draft: draft ?? this.draft, items: items ?? this.items);
+  UploadFormState copyWith({
+    List<UploadFile>? draft,
+    List<UploadItem>? items,
+  }) => UploadFormState(draft: draft ?? this.draft, items: items ?? this.items);
 }
 
 /// Sends files to the Instance one after the other, keeps each file's
@@ -106,7 +108,7 @@ class UploadSession {
 /// The Processing Status is polled only while the app is in the
 /// foreground, and checked again as soon as it returns there. It lives as
 /// long as the connection, so the results stay when the form is closed.
-class UploadController extends Notifier<UploadSession> {
+class UploadController extends Notifier<UploadFormState> {
   /// How often a pending Processing Status is checked.
   static const pollInterval = Duration(seconds: 3);
 
@@ -118,7 +120,7 @@ class UploadController extends Notifier<UploadSession> {
   bool _sending = false;
 
   @override
-  UploadSession build() {
+  UploadFormState build() {
     // A new connection starts with an empty form.
     ref.watch(uploadRepositoryProvider);
     _foreground = true;
@@ -139,7 +141,7 @@ class UploadController extends Notifier<UploadSession> {
       lifecycle.dispose();
       _pollTimer?.cancel();
     });
-    return const UploadSession();
+    return const UploadFormState();
   }
 
   /// Adds [files] to the files waiting to be sent. Every way into the
@@ -166,7 +168,7 @@ class UploadController extends Notifier<UploadSession> {
           idempotencyKey: _newKey(),
         ),
     ];
-    state = UploadSession(items: [...state.items, ...items]);
+    state = UploadFormState(items: [...state.items, ...items]);
     await _sendWaiting();
   }
 
@@ -316,4 +318,4 @@ class UploadController extends Notifier<UploadSession> {
 
 /// The upload form's state for the current connection.
 final uploadControllerProvider =
-    NotifierProvider<UploadController, UploadSession>(UploadController.new);
+    NotifierProvider<UploadController, UploadFormState>(UploadController.new);

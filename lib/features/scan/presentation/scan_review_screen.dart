@@ -14,7 +14,7 @@ import '../../../core/widgets/app_thumbnail.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../upload/presentation/upload_entry.dart';
 import 'scan_capture.dart';
-import 'scan_pages.dart';
+import 'scan_controller.dart';
 
 /// The review of a scan: reorder, delete and retake pages, add more, then
 /// combine them into one PDF and hand it to the upload form.
@@ -30,7 +30,7 @@ enum _PageAction { moveUp, moveDown, retake, delete }
 class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
   bool _building = false;
 
-  ScanPages get _pages => ref.read(scanPagesProvider.notifier);
+  ScanController get _pages => ref.read(scanControllerProvider.notifier);
 
   Future<void> _addPages() async {
     final images = await captureScan(context, ref);
@@ -52,7 +52,7 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
   /// Combines the pages into one PDF and opens the upload form with it.
   Future<void> _continue() async {
     setState(() => _building = true);
-    final pages = ref.read(scanPagesProvider);
+    final pages = ref.read(scanControllerProvider);
     final pdf = await scanPdf([for (final page in pages) page.image]);
     if (!mounted) return;
     final stamp = DateFormat('yyyy-MM-dd HHmm').format(DateTime.now());
@@ -92,7 +92,7 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final pages = ref.watch(scanPagesProvider);
+    final pages = ref.watch(scanControllerProvider);
     return PopScope(
       // Scanned pages exist only here: ask before throwing them away.
       canPop: pages.isEmpty,

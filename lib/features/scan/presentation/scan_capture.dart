@@ -9,14 +9,14 @@ import '../../../core/scan/camera_permission.dart';
 import '../../../core/scan/document_scanner.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import 'scan_pages.dart';
+import 'scan_controller.dart';
 
 /// Scans paper and opens the review of the pages. Nothing happens when the
 /// user cancels or the camera may not be used.
 Future<void> startScan(BuildContext context, WidgetRef ref) async {
   final images = await captureScan(context, ref);
   if (images.isEmpty || !context.mounted) return;
-  ref.read(scanPagesProvider.notifier).start(images);
+  ref.read(scanControllerProvider.notifier).start(images);
   await context.push(AppRoutes.scan);
 }
 

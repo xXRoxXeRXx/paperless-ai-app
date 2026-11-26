@@ -16,7 +16,7 @@ class ScanPage {
 }
 
 /// The pages of the scan under review, in order.
-class ScanPages extends Notifier<List<ScanPage>> {
+class ScanController extends Notifier<List<ScanPage>> {
   @override
   List<ScanPage> build() => const [];
 
@@ -44,6 +44,6 @@ class ScanPages extends Notifier<List<ScanPage>> {
   void clear() => state = const [];
 }
 
-final scanPagesProvider = NotifierProvider<ScanPages, List<ScanPage>>(
-  ScanPages.new,
+final scanControllerProvider = NotifierProvider<ScanController, List<ScanPage>>(
+  ScanController.new,
 );
