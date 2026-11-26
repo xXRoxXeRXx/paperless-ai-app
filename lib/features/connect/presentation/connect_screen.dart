@@ -11,6 +11,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_brand.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_frame.dart';
 import '../../../core/widgets/app_pill.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
@@ -316,20 +317,11 @@ class _StepIndicator extends StatelessWidget {
 
     Widget dot(_Step step) {
       final filled = done(step) || step == current;
-      return AnimatedContainer(
+      return AppFrame.circle(
         duration: duration,
-        curve: AppMotionTokens.standard,
-        width: AppSizeTokens.stepDot,
-        height: AppSizeTokens.stepDot,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: filled ? ink.accent : ink.surface,
-          border: Border.all(
-            color: filled ? ink.accent : ink.borderStrong,
-            width: AppSizeTokens.hairline,
-          ),
-        ),
+        size: AppSizeTokens.stepDot,
+        color: filled ? ink.accent : ink.surface,
+        borderColor: filled ? ink.accent : ink.borderStrong,
         child: done(step)
             ? Icon(
                 Icons.check,

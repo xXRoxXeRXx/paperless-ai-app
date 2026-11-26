@@ -151,9 +151,7 @@ void main() {
     }) async {
       final instance = FakeInstance();
       await openArchiveChat(tester, instance, locale: locale);
-      instance.keys[FakeInstance.validKey] = const FakeApiKey(
-        scopes: {'read'},
-      );
+      instance.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'read'});
       await sendChatQuestion(tester, 'q');
       await tester.pumpAndSettle();
     }

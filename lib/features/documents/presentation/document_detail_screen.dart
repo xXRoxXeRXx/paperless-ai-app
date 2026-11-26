@@ -6,8 +6,8 @@ import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/share/share_service.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_frame.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_segmented_choice.dart';
 import '../../../core/widgets/app_state_view.dart';
@@ -193,8 +193,6 @@ class _FileFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = context.ink;
-    const radius = BorderRadius.all(Radius.circular(AppShapeTokens.large));
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacingTokens.md,
@@ -202,22 +200,7 @@ class _FileFrame extends StatelessWidget {
         AppSpacingTokens.md,
         AppSpacingTokens.md,
       ),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: Container(
-          color: ink.surface,
-          foregroundDecoration: ShapeDecoration(
-            shape: RoundedRectangleBorder(
-              borderRadius: radius,
-              side: BorderSide(
-                color: ink.border,
-                width: AppSizeTokens.hairline,
-              ),
-            ),
-          ),
-          child: child,
-        ),
-      ),
+      child: AppFrame(child: child),
     );
   }
 }

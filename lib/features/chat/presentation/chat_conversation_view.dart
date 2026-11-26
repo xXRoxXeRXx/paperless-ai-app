@@ -7,6 +7,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_brand.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_frame.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_message_field.dart';
 import '../../../core/widgets/app_suggestion_chip.dart';
@@ -451,22 +452,17 @@ class _AnswerFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = context.ink;
-    return Container(
+    return AppFrame(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacingTokens.sm + AppSpacingTokens.xxs,
         vertical: AppSpacingTokens.sm,
       ),
-      decoration: BoxDecoration(
-        color: ink.surface,
-        border: Border.all(color: ink.border, width: AppSizeTokens.hairline),
-        borderRadius: const BorderRadiusDirectional.only(
-          topStart: Radius.circular(AppShapeTokens.extraSmall),
-          topEnd: Radius.circular(AppShapeTokens.medium),
-          bottomStart: Radius.circular(AppShapeTokens.medium),
-          bottomEnd: Radius.circular(AppShapeTokens.medium),
-        ),
+      borderRadius: const BorderRadiusDirectional.only(
+        topStart: Radius.circular(AppShapeTokens.extraSmall),
+        topEnd: Radius.circular(AppShapeTokens.medium),
+        bottomStart: Radius.circular(AppShapeTokens.medium),
+        bottomEnd: Radius.circular(AppShapeTokens.medium),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

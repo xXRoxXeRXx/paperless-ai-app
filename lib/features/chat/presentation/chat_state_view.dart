@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_frame.dart';
 import '../../../core/widgets/app_pill.dart';
 
 /// A whole-area state of a chat in the Ink style: a round mark, a
@@ -47,28 +48,29 @@ class ChatStateView extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               ExcludeSemantics(
-                child: Container(
-                  width: _mark,
-                  height: _mark,
-                  decoration: available
-                      ? BoxDecoration(
+                child: available
+                    ? Container(
+                        width: _mark,
+                        height: _mark,
+                        decoration: BoxDecoration(
                           gradient: ink.accentGradient,
                           shape: BoxShape.circle,
-                        )
-                      : BoxDecoration(
-                          color: ink.surface,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: ink.borderStrong,
-                            width: AppSizeTokens.hairline,
-                          ),
                         ),
-                  child: Icon(
-                    icon,
-                    size: AppSpacingTokens.xl,
-                    color: available ? ink.onAccent : ink.muted,
-                  ),
-                ),
+                        child: Icon(
+                          icon,
+                          size: AppSpacingTokens.xl,
+                          color: ink.onAccent,
+                        ),
+                      )
+                    : AppFrame.circle(
+                        size: _mark,
+                        borderColor: ink.borderStrong,
+                        child: Icon(
+                          icon,
+                          size: AppSpacingTokens.xl,
+                          color: ink.muted,
+                        ),
+                      ),
               ),
               const SizedBox(height: AppSpacingTokens.md),
               Text(
