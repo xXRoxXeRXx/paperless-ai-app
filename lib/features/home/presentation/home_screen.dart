@@ -12,6 +12,7 @@ import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../connection/presentation/capabilities_state_view.dart';
+import '../../scan/presentation/scan_capture.dart';
 import '../../theme_sample/presentation/appearance_section.dart';
 import '../../upload/presentation/upload_entry.dart';
 
@@ -162,6 +163,17 @@ class _EntryPoints extends ConsumerWidget {
             missingPermission: l10n.accessUploadMissingPermission,
           ),
           onTap: () => ref.read(uploadEntryProvider).open(),
+        ),
+        _EntryTile(
+          icon: Icons.document_scanner_outlined,
+          title: l10n.homeScan,
+          subtitle: l10n.homeScanAvailable,
+          unavailableReason: unavailableReasonText(
+            l10n,
+            caps.upload,
+            missingPermission: l10n.accessUploadMissingPermission,
+          ),
+          onTap: () => startScan(context, ref),
         ),
         if (caps.hasLibraries)
           _EntryTile(

@@ -9,9 +9,11 @@ class FakeDocumentScanner implements DocumentScanner {
   /// Each [scan] hands out the next entry of [results]; once they run out,
   /// a scan is cancelled. Null simulates a denied camera.
   FakeDocumentScanner([List<List<Uint8List>?>? results])
-    : results = results ?? [
-        [fakePage(0), fakePage(1)],
-      ];
+    : results =
+          results ??
+          [
+            [fakePage(0), fakePage(1)],
+          ];
 
   final List<List<Uint8List>?> results;
 

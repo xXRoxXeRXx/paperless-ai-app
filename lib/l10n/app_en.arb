@@ -1100,5 +1100,108 @@
   "uploadDone": "Done",
   "@uploadDone": {
     "description": "Upload form: closes the form and forgets finished results."
+  },
+  "homeScan": "Scan paper",
+  "@homeScan": {
+    "description": "Home: entry that scans paper with the camera."
+  },
+  "homeScanAvailable": "Capture pages with the camera and upload them as one PDF.",
+  "@homeScanAvailable": {
+    "description": "Subtitle of the scan entry when it can be used."
+  },
+  "scanReviewTitle": "Review scan",
+  "@scanReviewTitle": {
+    "description": "Title of the screen that reviews scanned pages."
+  },
+  "scanPage": "Page {number}",
+  "@scanPage": {
+    "description": "Scan review: label of one page.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "scanPageOptions": "Options for page {number}",
+  "@scanPageOptions": {
+    "description": "Scan review: tooltip of the menu of one page.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "scanMoveUp": "Move up",
+  "@scanMoveUp": {
+    "description": "Scan review: moves a page one place earlier."
+  },
+  "scanMoveDown": "Move down",
+  "@scanMoveDown": {
+    "description": "Scan review: moves a page one place later."
+  },
+  "scanRetake": "Retake",
+  "@scanRetake": {
+    "description": "Scan review: scans one page again in its place."
+  },
+  "scanDelete": "Delete",
+  "@scanDelete": {
+    "description": "Scan review: removes one page."
+  },
+  "scanAddPages": "Add pages",
+  "@scanAddPages": {
+    "description": "Scan review: scans more pages after the last."
+  },
+  "scanContinue": "Continue with {count, plural, =1{1 page} other{{count} pages}}",
+  "@scanContinue": {
+    "description": "Scan review: combines the pages into one PDF and opens the upload form.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scanNoPages": "No pages left. Add pages to continue.",
+  "@scanNoPages": {
+    "description": "Scan review: every page was deleted."
+  },
+  "scanDiscardTitle": "Discard scan?",
+  "@scanDiscardTitle": {
+    "description": "Scan review: title of the question before leaving with pages."
+  },
+  "scanDiscardBody": "The scanned pages will be lost.",
+  "@scanDiscardBody": {
+    "description": "Scan review: body of the question before leaving with pages."
+  },
+  "scanDiscard": "Discard",
+  "@scanDiscard": {
+    "description": "Scan review: leaves and drops the scanned pages."
+  },
+  "scanFailed": "The scanner could not start.",
+  "@scanFailed": {
+    "description": "Shown when the document scanner fails for another reason than camera access."
+  },
+  "cameraExplainTitle": "Camera access",
+  "@cameraExplainTitle": {
+    "description": "Title of the explanation shown before the system asks for the camera."
+  },
+  "cameraExplainBody": "To scan paper, the app needs your camera. Pages stay on this device until you upload them. Your device will ask for access next.",
+  "@cameraExplainBody": {
+    "description": "Explanation shown before the system asks for the camera."
+  },
+  "cameraExplainContinue": "Continue",
+  "@cameraExplainContinue": {
+    "description": "Continues to the system question for camera access."
+  },
+  "cameraDeniedTitle": "Camera access is off",
+  "@cameraDeniedTitle": {
+    "description": "Title shown when camera access was denied."
+  },
+  "cameraDeniedBody": "To scan paper, allow camera access for Paperless-AI in the system settings.",
+  "@cameraDeniedBody": {
+    "description": "Shown when camera access was denied; offers the settings."
+  },
+  "cameraOpenSettings": "Open settings",
+  "@cameraOpenSettings": {
+    "description": "Opens the app's page in the system settings."
   }
 }
