@@ -802,5 +802,66 @@
   "semanticDisabled": "Semantic search is switched off on your Paperless-AI Instance.",
   "@semanticDisabled": {
     "description": "Semantic search: error when RAG is disabled on the Instance (HTTP 409)."
+  },
+  "chatEmptyTitle": "Ask your archive",
+  "@chatEmptyTitle": {
+    "description": "Archive Chat: title of the empty conversation."
+  },
+  "chatEmptyBody": "Ask a question in plain language. Answers name the documents they come from.",
+  "@chatEmptyBody": {
+    "description": "Archive Chat: explanation in the empty conversation."
+  },
+  "chatInputHint": "Ask a question",
+  "@chatInputHint": {
+    "description": "Chat: hint in the question field."
+  },
+  "chatSend": "Send",
+  "@chatSend": {
+    "description": "Chat: tooltip of the send button."
+  },
+  "chatStop": "Stop answer",
+  "@chatStop": {
+    "description": "Chat: tooltip of the button that stops the arriving answer."
+  },
+  "chatStopped": "Stopped",
+  "@chatStopped": {
+    "description": "Chat: note under an answer the user stopped."
+  },
+  "chatSources": "Sources",
+  "@chatSources": {
+    "description": "Chat: heading above the Sources of an answer."
+  },
+  "chatErrorDisabled": "Chat is switched off on your Paperless-AI Instance.",
+  "@chatErrorDisabled": {
+    "description": "Chat: error when RAG/chat is disabled on the Instance (HTTP 409 without code)."
+  },
+  "chatErrorNotConfigured": "No AI provider is set up on your Paperless-AI Instance. An administrator needs to configure one.",
+  "@chatErrorNotConfigured": {
+    "description": "Chat: error when the Instance has no AI provider configured (HTTP 409 not_configured)."
+  },
+  "chatErrorInterrupted": "The answer was cut off before it was finished.",
+  "@chatErrorInterrupted": {
+    "description": "Chat: error when the answer stream ended without being complete."
+  },
+  "chatErrorAnswer": "The Instance could not answer: {message}",
+  "@chatErrorAnswer": {
+    "description": "Chat: error sent by the Instance while answering; message is the Instance's English text.",
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSourceMarker": "Source {number}: {title}",
+  "@chatSourceMarker": {
+    "description": "Chat: tooltip of a citation marker in an answer, naming the Source it cites.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
   }
 }

@@ -175,5 +175,17 @@
   "semanticNoResultsBody": "Versuche es mit einer anderen Beschreibung.",
   "semanticAllLibraries": "Die Suche nach Bedeutung durchsucht alle Bibliotheken.",
   "semanticFailed": "Suche fehlgeschlagen",
-  "semanticDisabled": "Die semantische Suche ist auf deiner Paperless-AI-Instanz ausgeschaltet."
+  "semanticDisabled": "Die semantische Suche ist auf deiner Paperless-AI-Instanz ausgeschaltet.",
+  "chatEmptyTitle": "Frag dein Archiv",
+  "chatEmptyBody": "Stell eine Frage in eigenen Worten. Antworten nennen die Dokumente, aus denen sie stammen.",
+  "chatInputHint": "Frage stellen",
+  "chatSend": "Senden",
+  "chatStop": "Antwort stoppen",
+  "chatStopped": "Gestoppt",
+  "chatSources": "Quellen",
+  "chatErrorDisabled": "Der Chat ist auf deiner Paperless-AI-Instanz ausgeschaltet.",
+  "chatErrorNotConfigured": "Auf deiner Paperless-AI-Instanz ist kein KI-Anbieter eingerichtet. Ein Administrator muss einen konfigurieren.",
+  "chatErrorInterrupted": "Die Antwort wurde abgebrochen, bevor sie fertig war.",
+  "chatErrorAnswer": "Die Instanz konnte nicht antworten: {message}",
+  "chatSourceMarker": "Quelle {number}: {title}"
 }

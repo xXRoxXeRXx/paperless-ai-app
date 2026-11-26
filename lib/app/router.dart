@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/connection/connection_controller.dart';
+import '../features/chat/presentation/archive_chat_screen.dart';
 import '../features/connect/presentation/connect_screen.dart';
 import '../features/connection/presentation/connection_summary_screen.dart';
 import '../features/documents/presentation/document_detail_screen.dart';
@@ -27,6 +28,9 @@ abstract final class AppRoutes {
 
   /// One Document.
   static String documentDetail(int id) => '$documents/$id';
+
+  /// The Archive Chat.
+  static const archiveChat = '/home/chat';
 
   /// Theme preview: the shared widgets in light and dark mode. Reachable
   /// with and without a connection.
@@ -88,6 +92,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'connection',
             builder: (context, state) => const ConnectionSummaryScreen(),
+          ),
+          GoRoute(
+            path: 'chat',
+            builder: (context, state) => const ArchiveChatScreen(),
           ),
           GoRoute(
             path: 'documents',
