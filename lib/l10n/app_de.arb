@@ -236,6 +236,7 @@
   "uploadProcessingFailed": "Gespeichert, aber die Verarbeitung auf der Instanz ist fehlgeschlagen.",
   "uploadProcessingSkipped": "Gespeichert, aber die Instanz hat die Verarbeitung übersprungen.",
   "uploadStored": "In deinem Archiv gespeichert.",
+  "uploadStatusUnknown": "Gespeichert, aber der Status ließ sich nicht abfragen.",
   "uploadDuplicate": "Bereits in deinem Archiv.",
   "uploadRejected": "Von der Instanz abgelehnt.",
   "uploadRejectedReason": "Von der Instanz abgelehnt: {reason}",

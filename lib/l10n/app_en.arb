@@ -1081,6 +1081,10 @@
   "@uploadStored": {
     "description": "Upload result: stored, Processing Status is not followed."
   },
+  "uploadStatusUnknown": "Stored, but its status could not be checked.",
+  "@uploadStatusUnknown": {
+    "description": "Upload result: checking the Processing Status failed several times in a row; Try again checks once more."
+  },
   "uploadDuplicate": "Already in your archive.",
   "@uploadDuplicate": {
     "description": "Upload result: the Instance already holds this file."

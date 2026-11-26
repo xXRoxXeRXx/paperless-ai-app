@@ -14,8 +14,49 @@ import '../data/upload_repository.dart';
 
 export '../data/upload_repository.dart';
 
+/// Where one file of the upload form stands.
+enum UploadStage {
+  /// Not sent yet: waits for its turn.
+  waiting,
+  sending,
+
+  /// Stored; its Processing Status is followed until processing ends.
+  processing,
+
+  /// Stored; its Processing Status is not followed (no read access, or
+  /// the Document is gone).
+  stored,
+  processed,
+  processingFailed,
+  processingSkipped,
+
+  /// Stored, but checking its Processing Status failed repeatedly; the
+  /// user may check again.
+  statusUnknown,
+  duplicate,
+  rejected,
+
+  /// The request failed or the Instance could not store the file; the
+  /// user may send it again.
+  failed,
+
+  /// Companion Mode: handed on to Paperless-ngx.
+  forwarded;
+
+  /// Something went wrong that the user should notice.
+  bool get isProblem =>
+      this == failed ||
+      this == rejected ||
+      this == processingFailed ||
+      this == statusUnknown;
+}
+
 /// One file sent (or being sent) to the Instance, with what happened.
 class UploadItem {
+  /// Failed checks in a row after which the Processing Status of a file is
+  /// no longer polled until the user asks.
+  static const maxCheckFailures = 3;
+
   const UploadItem({
     required this.id,
     required this.file,
@@ -28,6 +69,7 @@ class UploadItem {
     this.tracking = false,
     this.status,
     this.afterLostAnswer = false,
+    this.checkFailures = 0,
   });
 
   /// A Document stored before the app last ended whose processing had not
@@ -72,14 +114,38 @@ class UploadItem {
   /// attempt may have stored the file already.
   final bool afterLostAnswer;
 
-  /// Not sent yet and not failed: waits for its turn.
-  bool get waiting => !sending && result == null && error == null;
+  /// Checks of the Processing Status that failed in a row.
+  final int checkFailures;
 
-  /// The request failed or the Instance could not store the file.
-  bool get canRetry => !sending && (error != null || result is UploadFailed);
+  UploadStage get stage {
+    if (sending) return UploadStage.sending;
+    if (error != null) return UploadStage.failed;
+    return switch (result) {
+      null => UploadStage.waiting,
+      UploadStored() => switch (status) {
+        ProcessingStatus.processed => UploadStage.processed,
+        ProcessingStatus.failed => UploadStage.processingFailed,
+        ProcessingStatus.skipped => UploadStage.processingSkipped,
+        null when !tracking => UploadStage.stored,
+        null when checkFailures >= maxCheckFailures =>
+          UploadStage.statusUnknown,
+        null => UploadStage.processing,
+      },
+      UploadDuplicate() => UploadStage.duplicate,
+      UploadRejected() => UploadStage.rejected,
+      UploadFailed() => UploadStage.failed,
+      UploadForwarded() => UploadStage.forwarded,
+    };
+  }
 
-  /// A stored Document whose processing has not ended yet.
-  bool get processing => tracking && status == null && result is UploadStored;
+  bool get waiting => stage == UploadStage.waiting;
+
+  /// The file can be sent again, or its status checked again.
+  bool get canRetry =>
+      stage == UploadStage.failed || stage == UploadStage.statusUnknown;
+
+  /// A stored Document whose Processing Status is being polled.
+  bool get processing => stage == UploadStage.processing;
 
   /// Stored on the Instance and followed, but its processing has not ended:
   /// kept across app starts so it is checked again.
@@ -87,7 +153,14 @@ class UploadItem {
       tracking && status == null && result is UploadStored;
 
   /// Nothing more happens to this file.
-  bool get finished => !sending && !waiting && !canRetry && !processing;
+  bool get finished => switch (stage) {
+    UploadStage.waiting ||
+    UploadStage.sending ||
+    UploadStage.processing ||
+    UploadStage.statusUnknown ||
+    UploadStage.failed => false,
+    _ => true,
+  };
 
   /// A copy with the given fields changed; [result], [error] and [status]
   /// are cleared by an explicit null.
@@ -99,6 +172,7 @@ class UploadItem {
     bool? tracking,
     Object? status = unset,
     bool? afterLostAnswer,
+    int? checkFailures,
   }) => UploadItem(
     id: id,
     file: file,
@@ -113,6 +187,7 @@ class UploadItem {
         ? this.status
         : status as ProcessingStatus?,
     afterLostAnswer: afterLostAnswer ?? this.afterLostAnswer,
+    checkFailures: checkFailures ?? this.checkFailures,
   );
 }
 
@@ -240,10 +315,16 @@ class UploadController extends Notifier<UploadFormState> {
     await _sendWaiting();
   }
 
-  /// Sends the failed file [id] again, with the same idempotency key.
+  /// Sends the failed file [id] again, with the same idempotency key, or
+  /// checks its Processing Status again when that failed.
   Future<void> retry(int id) async {
     final item = _item(id);
     if (item == null || !item.canRetry) return;
+    if (item.stage == UploadStage.statusUnknown) {
+      _update(id, (i) => i.copyWith(checkFailures: 0));
+      await _poll();
+      return;
+    }
     _update(
       id,
       (i) => i.copyWith(
@@ -335,10 +416,14 @@ class UploadController extends Notifier<UploadFormState> {
         caps.canRead;
   }
 
+  /// Schedules the next check while any Document is processing. After
+  /// failed checks it waits twice as long for each.
   void _schedulePoll() {
     if (!_foreground || _pollTimer != null || _polling) return;
-    if (!state.items.any((i) => i.processing)) return;
-    _pollTimer = Timer(pollInterval, () {
+    final processing = state.items.where((i) => i.processing);
+    if (processing.isEmpty) return;
+    final failures = processing.map((i) => i.checkFailures).reduce(max);
+    _pollTimer = Timer(pollInterval * (1 << failures), () {
       _pollTimer = null;
       unawaited(_poll());
     });
@@ -360,16 +445,17 @@ class UploadController extends Notifier<UploadFormState> {
         try {
           final status = await repository.fetchStatus(id);
           if (!ref.mounted) return;
-          if (status != null) {
-            _update(item.id, (i) => i.copyWith(status: status));
-          }
-        } on NotFoundError {
-          // Gone, or no longer readable: nothing left to follow.
-          if (ref.mounted) _update(item.id, (i) => i.copyWith(tracking: false));
-        } on MissingScopeError {
-          if (ref.mounted) _update(item.id, (i) => i.copyWith(tracking: false));
-        } on InstanceError {
-          // Unreachable for now: tried again on the next round.
+          _update(item.id, (i) => i.copyWith(status: status, checkFailures: 0));
+        } on InstanceError catch (error) {
+          if (!ref.mounted) return;
+          _update(
+            item.id,
+            (i) => error is NotFoundError || error is MissingScopeError
+                // Gone, or no longer readable: nothing left to follow.
+                ? i.copyWith(tracking: false)
+                // Unreachable for now: tried again later, then given up.
+                : i.copyWith(checkFailures: i.checkFailures + 1),
+          );
         }
       }
     } finally {

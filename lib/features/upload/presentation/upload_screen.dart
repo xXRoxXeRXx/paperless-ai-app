@@ -415,54 +415,49 @@ class _UploadItemCard extends ConsumerWidget {
 
   final UploadItem item;
 
-  String _statusText(AppLocalizations l10n) {
-    if (item.sending) {
-      return l10n.uploadSending((item.progress * 100).round());
-    }
-    final error = item.error;
-    if (error != null) return errorText(l10n, error);
-    return switch (item.result) {
-      null => l10n.uploadWaiting,
-      UploadStored() => switch (item.status) {
-        ProcessingStatus.processed => l10n.uploadProcessed,
-        ProcessingStatus.failed => l10n.uploadProcessingFailed,
-        ProcessingStatus.skipped => l10n.uploadProcessingSkipped,
-        null => item.tracking ? l10n.uploadProcessing : l10n.uploadStored,
-      },
-      UploadDuplicate() => l10n.uploadDuplicate,
+  String _statusText(AppLocalizations l10n) => switch (item.stage) {
+    UploadStage.waiting => l10n.uploadWaiting,
+    UploadStage.sending => l10n.uploadSending((item.progress * 100).round()),
+    UploadStage.processing => l10n.uploadProcessing,
+    UploadStage.stored => l10n.uploadStored,
+    UploadStage.processed => l10n.uploadProcessed,
+    UploadStage.processingFailed => l10n.uploadProcessingFailed,
+    UploadStage.processingSkipped => l10n.uploadProcessingSkipped,
+    UploadStage.statusUnknown => l10n.uploadStatusUnknown,
+    UploadStage.duplicate => l10n.uploadDuplicate,
+    UploadStage.rejected => switch (item.result) {
       UploadRejected(:final reason?) => l10n.uploadRejectedReason(reason),
-      UploadRejected() => l10n.uploadRejected,
-      UploadFailed() => l10n.uploadFailed,
-      UploadForwarded() => l10n.uploadForwarded,
-    };
-  }
+      _ => l10n.uploadRejected,
+    },
+    UploadStage.failed => switch (item.error) {
+      final error? => errorText(l10n, error),
+      null => l10n.uploadFailed,
+    },
+    UploadStage.forwarded => l10n.uploadForwarded,
+  };
 
   /// The Document to open: a processed upload, or the one that already
   /// held a duplicate.
   int? get _openableId => switch (item.result) {
-    UploadStored(:final documentId)
-        when item.status == ProcessingStatus.processed =>
+    UploadStored(:final documentId) when item.stage == UploadStage.processed =>
       documentId,
     UploadDuplicate(:final documentId) => documentId,
     _ => null,
   };
 
-  IconData get _icon {
-    if (item.sending || item.waiting || item.processing) {
-      return Icons.hourglass_top;
-    }
-    if (item.error != null) return Icons.error_outline;
-    return switch (item.result) {
-      UploadStored() when item.status == ProcessingStatus.failed =>
-        Icons.error_outline,
-      UploadStored() when item.status == ProcessingStatus.skipped =>
-        Icons.warning_amber_outlined,
-      UploadRejected() || UploadFailed() => Icons.error_outline,
-      UploadDuplicate() => Icons.content_copy_outlined,
-      UploadForwarded() => Icons.cloud_upload_outlined,
-      _ => Icons.check_circle_outline,
-    };
-  }
+  IconData get _icon => switch (item.stage) {
+    UploadStage.waiting ||
+    UploadStage.sending ||
+    UploadStage.processing => Icons.hourglass_top,
+    UploadStage.processingSkipped => Icons.warning_amber_outlined,
+    UploadStage.duplicate => Icons.content_copy_outlined,
+    UploadStage.forwarded => Icons.cloud_upload_outlined,
+    UploadStage.stored || UploadStage.processed => Icons.check_circle_outline,
+    UploadStage.processingFailed ||
+    UploadStage.statusUnknown ||
+    UploadStage.rejected ||
+    UploadStage.failed => Icons.error_outline,
+  };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -470,16 +465,11 @@ class _UploadItemCard extends ConsumerWidget {
     final controller = ref.read(uploadControllerProvider.notifier);
     final openable = _openableId;
     final colors = Theme.of(context).colorScheme;
-    final failed =
-        item.error != null ||
-        item.result is UploadRejected ||
-        item.result is UploadFailed ||
-        item.status == ProcessingStatus.failed;
     return AppCard(
       padded: false,
       child: AppListItem(
         leadingIcon: _icon,
-        leadingIconColor: failed ? colors.error : null,
+        leadingIconColor: item.stage.isProblem ? colors.error : null,
         title: item.file.name,
         subtitle: _statusText(l10n),
         isThreeLine: true,

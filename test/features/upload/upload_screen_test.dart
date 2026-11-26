@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart' show RequestOptions;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -211,6 +212,39 @@ void main() {
       expect(_statusChecks(instance), checks);
     });
   }
+
+  testWidgets('repeated errors while checking the status stop the polling '
+      'and let the user check again', (tester) async {
+    final instance = FakeInstance();
+    await _openUpload(tester, instance);
+    await _chooseFiles(tester);
+    await _upload(tester);
+
+    instance.failRequest = (request) => _isStatusCheck(request) ? 502 : null;
+    for (var i = 0; i < 20; i++) {
+      await _nextPoll(tester);
+    }
+    // Backs off between the failed checks, then gives up.
+    expect(_statusChecks(instance), lessThanOrEqualTo(4));
+    final checks = _statusChecks(instance);
+    for (var i = 0; i < 20; i++) {
+      await _nextPoll(tester);
+    }
+    expect(_statusChecks(instance), checks);
+    expect(
+      find.text('Stored, but its status could not be checked.'),
+      findsOneWidget,
+    );
+
+    instance
+      ..failRequest = null
+      ..setStatus(instance.documents.last.id, 'processed');
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ready.'), findsOneWidget);
+    // The upload itself was not sent again.
+    expect(instance.uploads, hasLength(1));
+  });
 
   testWidgets('polling stops when processed', (tester) async {
     final instance = FakeInstance()..uploadedStatus = 'processed';
@@ -473,13 +507,12 @@ void main() {
 }
 
 /// How often the app asked for a Document's Processing Status.
-int _statusChecks(FakeInstance instance) => instance.requests
-    .where(
-      (r) =>
-          r.method == 'GET' &&
-          RegExp(r'/api/documents/\d+$').hasMatch(r.uri.path),
-    )
-    .length;
+int _statusChecks(FakeInstance instance) =>
+    instance.requests.where(_isStatusCheck).length;
+
+bool _isStatusCheck(RequestOptions request) =>
+    request.method == 'GET' &&
+    RegExp(r'/api/documents/\d+$').hasMatch(request.uri.path);
 
 /// The upload entry point, as the share menu and the camera scan use it.
 UploadEntry _entry(WidgetTester tester) =>
