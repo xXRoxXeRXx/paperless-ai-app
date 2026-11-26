@@ -299,8 +299,6 @@ class _StepIndicator extends StatelessWidget {
 
   final _Step current;
 
-  static const _dotSize = 28.0;
-
   static String _name(AppLocalizations l10n, _Step step) => switch (step) {
     _Step.url => l10n.connectUrlLabel,
     _Step.apiKey => l10n.connectKeyLabel,
@@ -321,8 +319,8 @@ class _StepIndicator extends StatelessWidget {
       return AnimatedContainer(
         duration: duration,
         curve: AppMotionTokens.standard,
-        width: _dotSize,
-        height: _dotSize,
+        width: AppSizeTokens.stepDot,
+        height: AppSizeTokens.stepDot,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
@@ -351,7 +349,7 @@ class _StepIndicator extends StatelessWidget {
     Widget bar({required bool reached}) => Expanded(
       child: AnimatedContainer(
         duration: duration,
-        height: 2,
+        height: AppSizeTokens.stepBar,
         margin: const EdgeInsets.symmetric(horizontal: AppSpacingTokens.xs),
         decoration: BoxDecoration(
           color: reached ? ink.accent : ink.border,

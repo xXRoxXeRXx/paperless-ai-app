@@ -82,6 +82,13 @@ abstract final class AppSizeTokens {
   /// Width of a compact card in a horizontally scrolling strip, such as a
   /// chat answer's Sources.
   static const stripCardWidth = 240.0;
+
+  /// Diameter of a numbered step dot in a step indicator, such as the
+  /// one guiding through connecting.
+  static const stepDot = 28.0;
+
+  /// Thickness of the bar joining the dots of a step indicator.
+  static const stepBar = 2.0;
 }
 
 /// Ready-made radii built from [AppShapeTokens].
