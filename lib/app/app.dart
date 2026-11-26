@@ -8,6 +8,7 @@ import '../core/theme/app_theme.dart';
 import '../core/theme/theme_mode_controller.dart';
 import '../features/upload/presentation/shared_files_inbox.dart';
 import '../l10n/generated/app_localizations.dart';
+import 'app_messenger.dart';
 import 'router.dart';
 
 /// Root widget. Wires theme, localisation and routing together.
@@ -26,6 +27,7 @@ class PaperlessAiApp extends ConsumerWidget {
     return MaterialApp.router(
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       debugShowCheckedModeBanner: false,
+      scaffoldMessengerKey: ref.watch(appMessengerProvider).key,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: ref.watch(themeModeControllerProvider),

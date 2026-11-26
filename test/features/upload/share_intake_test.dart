@@ -122,9 +122,8 @@ void main() {
     expect(find.text('Notes.txt'), findsNothing);
   });
 
-  testWidgets('a share with no PDF or image leaves the app where it is', (
-    tester,
-  ) async {
+  testWidgets('a share with no PDF or image leaves the app where it is and '
+      'says why', (tester) async {
     final intake = FakeShareIntake();
     await pumpTestApp(
       tester,
@@ -137,5 +136,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Choose files'), findsNothing);
     expect(find.text('Upload'), findsOneWidget);
+    expect(
+      find.text('Nothing to upload: only PDFs and images can be added.'),
+      findsOneWidget,
+    );
   });
 }

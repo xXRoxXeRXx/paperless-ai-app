@@ -268,5 +268,6 @@
   "cameraDeniedTitle": "Kamerazugriff ist aus",
   "cameraDeniedBody": "Erlaube Paperless-AI in den Systemeinstellungen den Zugriff auf die Kamera, um Papier zu scannen.",
   "cameraOpenSettings": "Einstellungen öffnen",
+  "shareNothingToUpload": "Nichts zum Hochladen: Nur PDFs und Bilder lassen sich hinzufügen.",
   "uploadScan": "Papier scannen"
 }

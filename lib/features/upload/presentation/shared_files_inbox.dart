@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/app_messenger.dart';
 import '../../../app/router.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/upload/share_intake.dart';
@@ -30,10 +31,15 @@ class SharedFilesInbox {
   final List<UploadFile> _waiting = [];
 
   /// Keeps the PDFs and images of a share; the share menu may also hand
-  /// over other files sent along with them.
+  /// over other files sent along with them. A share with none of them is
+  /// explained.
   void _receive(List<UploadFile> files) {
+    if (files.isEmpty) return;
     final supported = files.where((f) => f.isPdfOrImage);
-    if (supported.isEmpty) return;
+    if (supported.isEmpty) {
+      _ref.read(appMessengerProvider).show((l10n) => l10n.shareNothingToUpload);
+      return;
+    }
     _waiting.addAll(supported);
     _deliver();
   }
