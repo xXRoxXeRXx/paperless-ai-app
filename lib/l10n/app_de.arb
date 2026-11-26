@@ -234,6 +234,7 @@
   "chatDeleteAllConfirmBody": "Alle früheren Archiv-Chats und Dokument-Chats werden von diesem Gerät entfernt.",
   "chatDeleteAllButton": "Alle löschen",
   "chatSourceMarker": "Quelle {number}: {title}",
+  "chatSourceOpenDocument": "Dokument öffnen",
   "chatFilterOptionsFailed": "Filterauswahl konnte nicht geladen werden",
   "chatFilterNoOptions": "Deine Instanz bietet noch keine Werte an.",
   "uploadTitle": "Hochladen",

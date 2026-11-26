@@ -297,7 +297,7 @@ class _Answer extends StatelessWidget {
             ChatAnswerText(
               text: answer.text,
               sources: answer.sources,
-              onOpenSource: (source) => openSource(context, source),
+              onOpenSource: (source) => showSourcePreview(context, source),
             ),
           if (streaming && !waiting) ...[
             const SizedBox(height: AppSpacingTokens.xs),

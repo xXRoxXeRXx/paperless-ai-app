@@ -50,12 +50,13 @@ String _decodeEntities(String text) => text.replaceAllMapped(
   },
 );
 
-/// A search snippet with its highlights in bold.
+/// A search snippet with its highlights in bold, cut off after [maxLines]
+/// lines; a null [maxLines] shows all of it.
 class SnippetText extends StatelessWidget {
   const SnippetText(this.snippet, {super.key, this.maxLines = 3});
 
   final String snippet;
-  final int maxLines;
+  final int? maxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -80,7 +81,7 @@ class SnippetText extends StatelessWidget {
         ],
       ),
       maxLines: maxLines,
-      overflow: TextOverflow.ellipsis,
+      overflow: maxLines == null ? null : TextOverflow.ellipsis,
     );
   }
 }

@@ -3,12 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/app_tokens.dart';
 
 /// Shows [builder]'s content in a modal sheet from the bottom that can
-/// grow to most of the screen and scrolls. Feature code uses this, never
-/// Material's sheet functions directly.
+/// grow to most of the screen and scrolls. It opens at [initialSize], a
+/// share of the screen height. Feature code uses this, never Material's
+/// sheet functions directly.
 Future<void> showAppBottomSheet(
   BuildContext context, {
   required Widget Function(BuildContext context, ScrollController scroll)
   builder,
+  double initialSize = 0.75,
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
@@ -16,7 +18,7 @@ Future<void> showAppBottomSheet(
   useSafeArea: true,
   builder: (context) => DraggableScrollableSheet(
     expand: false,
-    initialChildSize: 0.75,
+    initialChildSize: initialSize,
     minChildSize: 0.4,
     maxChildSize: 1,
     builder: (context, scroll) => Padding(

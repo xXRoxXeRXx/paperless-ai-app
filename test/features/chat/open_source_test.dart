@@ -112,7 +112,7 @@ void main() {
     );
   });
 
-  testWidgets('tapping a marker in the answer opens its Document', (
+  testWidgets('tapping a marker previews its Source before opening it', (
     tester,
   ) async {
     final instance = _instanceAnswering();
@@ -121,8 +121,49 @@ void main() {
     await tester.tap(find.byTooltip('Source 1: Water bill'));
     await tester.pumpAndSettle();
 
+    final sheet = find.byType(BottomSheet);
+    expect(sheet, findsOneWidget);
+    Finder inSheet(Finder f) => find.descendant(of: sheet, matching: f);
+    expect(inSheet(find.text('Water bill')), findsOneWidget);
+    expect(inSheet(find.text('City Water')), findsOneWidget);
+    expect(inSheet(find.text('Mar 14, 2026')), findsOneWidget);
+    expect(
+      inSheet(find.text('Annual water consumption 40 EUR', findRichText: true)),
+      findsOneWidget,
+    );
+    // Still in the conversation: nothing was fetched yet.
+    expect(find.text('Details'), findsNothing);
+    expect(
+      instance.requests.where((r) => r.uri.path == '/api/documents/8'),
+      isEmpty,
+    );
+
+    await tester.tap(inSheet(find.text('Open document')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BottomSheet), findsNothing);
     expect(find.text('Water bill 2026'), findsOneWidget);
     expect(find.text('Details'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('You paid 40 EUR', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.byType(BottomSheet), findsNothing);
+  });
+
+  testWidgets('the Source preview speaks German', (tester) async {
+    final instance = _instanceAnswering();
+    await _askArchive(tester, instance, locale: const Locale('de'));
+
+    await tester.tap(find.byTooltip('Quelle 1: Water bill'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dokument öffnen'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Water bill 2026'), findsOneWidget);
   });
 
   testWidgets('going back returns to the same place in the conversation', (
@@ -195,6 +236,8 @@ void main() {
       await _askArchive(tester, instance);
 
       await tester.tap(find.byTooltip('Source 1: Water bill'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open document'));
       await tester.pumpAndSettle();
 
       expect(find.text('Document not available'), findsOneWidget);
