@@ -36,9 +36,12 @@ Future<void> _openDocuments(
   await tester.pumpAndSettle();
 }
 
+/// A page of the Documents list, not the Overview's recent Documents
+/// (sorted by when they were added).
 bool _isPage(RequestOptions request) =>
     request.uri.path == '/api/documents' &&
-    request.uri.queryParameters['count'] != 'false';
+    request.uri.queryParameters['count'] != 'false' &&
+    request.uri.queryParameters['sort'] != '-added';
 
 void main() {
   testWidgets('shows each Document with title, date, and the correspondent '

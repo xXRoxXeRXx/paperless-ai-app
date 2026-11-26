@@ -188,7 +188,9 @@ void main() {
 
       await openTab(tester, 'Overview');
 
-      expect(find.text('Document 1'), findsNothing);
+      // Only the tab label is left of the Documents list; the Overview
+      // may preview Document 1 among its recent Documents.
+      expect(find.text('Documents'), findsOneWidget);
       expect(find.text('You are connected'), findsOneWidget);
     });
   });

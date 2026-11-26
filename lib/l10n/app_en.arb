@@ -422,6 +422,10 @@
   "@homeRecentChatsEmpty": {
     "description": "Shown on the Overview while no chat is saved on the device."
   },
+  "homeRecentChatsFailed": "Could not load your past chats.",
+  "@homeRecentChatsFailed": {
+    "description": "Shown on the Overview when the saved chats failed to load."
+  },
   "homeSeeAll": "See all",
   "@homeSeeAll": {
     "description": "Button next to an Overview preview that opens the full list."

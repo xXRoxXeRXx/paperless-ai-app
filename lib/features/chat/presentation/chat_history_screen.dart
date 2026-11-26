@@ -1,17 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-import '../../../app/router.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import 'chat_controller.dart';
 import 'chat_history_controller.dart';
+import 'open_saved_chat.dart';
 
 /// The past Archive Chats and Document Chats kept on this device, most
 /// recent first. Tapping one continues it; each can be deleted, or all at
@@ -29,20 +27,6 @@ class ChatHistoryScreen extends ConsumerWidget {
     );
     if (confirmed) {
       await ref.read(chatHistoryProvider.notifier).deleteAll();
-    }
-  }
-
-  Future<void> _open(
-    BuildContext context,
-    WidgetRef ref,
-    SavedChat chat,
-  ) async {
-    switch (chat.key) {
-      case DocumentChatKey(:final documentId):
-        context.go(AppRoutes.documentChat(documentId));
-      case final ArchiveChatKey key:
-        await ref.read(archiveChatProvider.notifier).open(key);
-        if (context.mounted) context.go(AppRoutes.archiveChat);
     }
   }
 
@@ -74,7 +58,7 @@ class ChatHistoryScreen extends ConsumerWidget {
           itemCount: chats.length,
           itemBuilder: (context, index) => _PastChat(
             chat: chats[index],
-            onOpen: () => _open(context, ref, chats[index]),
+            onOpen: () => openSavedChat(context, ref, chats[index]),
             onDelete: () =>
                 ref.read(chatHistoryProvider.notifier).delete(chats[index].key),
           ),

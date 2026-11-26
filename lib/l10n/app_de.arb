@@ -94,6 +94,7 @@
   "homeRecentDocumentsFailed": "Die neuesten Dokumente konnten nicht geladen werden.",
   "homeRecentChats": "Letzte Chats",
   "homeRecentChatsEmpty": "Deine Chats erscheinen hier.",
+  "homeRecentChatsFailed": "Deine bisherigen Chats konnten nicht geladen werden.",
   "homeSeeAll": "Alle anzeigen",
   "homeCapabilitiesChecking": "Prüfe, was diese Instanz erlaubt…",
   "capabilitiesCheckFailed": "Konnte nicht prüfen, was diese Instanz erlaubt",

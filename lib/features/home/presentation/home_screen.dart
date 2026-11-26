@@ -17,6 +17,8 @@ import '../../connection/presentation/capabilities_state_view.dart';
 import '../../scan/presentation/scan_capture.dart';
 import '../../upload/presentation/upload_controller.dart';
 import '../../upload/presentation/upload_entry.dart';
+import 'recent_chats.dart';
+import 'recent_documents.dart';
 
 /// The Overview tab: a Bento dashboard with the connection hero, the
 /// quick actions the [Capabilities] allow, and previews of the latest
@@ -37,9 +39,15 @@ class HomeScreen extends ConsumerWidget {
             const AppCard(tone: AppCardTone.hero, child: _Connected()),
             AppSectionHeading(l10n.homeQuickActions),
             CapabilitiesStateView(
-              builder: (context, capabilities) =>
+              builder: (context, capabilities) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                   _QuickActions(capabilities: capabilities),
+                  if (capabilities.canRead) const RecentDocuments(),
+                ],
+              ),
             ),
+            const RecentChats(),
           ],
         ),
       ),
