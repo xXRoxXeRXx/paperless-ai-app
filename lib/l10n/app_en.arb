@@ -88,6 +88,10 @@
   "@aboutLicence": {
     "description": "Settings row with the app's licence; tapping lists all licences."
   },
+  "aboutLicenceName": "MIT License",
+  "@aboutLicenceName": {
+    "description": "The licence the app is published under (see LICENSE), shown under the licence row."
+  },
   "themeSectionTitle": "Appearance",
   "@themeSectionTitle": {
     "description": "Heading above the theme mode choice."

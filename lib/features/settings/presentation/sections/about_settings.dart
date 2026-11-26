@@ -2,8 +2,11 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/app_messenger.dart';
 import '../../../../core/app_info/app_version.dart';
+import '../../../../core/app_info/source_repository.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/app_licence_page.dart';
 import '../../../../core/widgets/app_list_item.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../settings_section.dart';
@@ -42,23 +45,22 @@ class AboutSettings extends ConsumerWidget {
                 subtitle: sourceRepositoryUrl,
                 trailingIcon: Icons.copy,
                 onTap: () async {
-                  final messenger = ScaffoldMessenger.of(context);
                   await Clipboard.setData(
                     const ClipboardData(text: sourceRepositoryUrl),
                   );
-                  messenger.showSnackBar(
-                    SnackBar(content: Text(l10n.aboutLinkCopied)),
-                  );
+                  ref
+                      .read(appMessengerProvider)
+                      .show((l10n) => l10n.aboutLinkCopied);
                 },
               ),
               AppListItem(
                 leadingIcon: Icons.gavel_outlined,
                 title: l10n.aboutLicence,
-                subtitle: appLicenceName,
+                subtitle: l10n.aboutLicenceName,
                 trailingIcon: Icons.chevron_right,
                 // Also lists the licences of the packages the app uses.
-                onTap: () => showLicensePage(
-                  context: context,
+                onTap: () => showAppLicencePage(
+                  context,
                   applicationName: l10n.appTitle,
                   applicationVersion: version,
                 ),

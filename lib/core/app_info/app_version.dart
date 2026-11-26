@@ -9,9 +9,3 @@ final appVersionProvider = FutureProvider<String>((ref) async {
       ? info.version
       : '${info.version} (${info.buildNumber})';
 });
-
-/// Where the app's source code lives.
-const sourceRepositoryUrl = 'https://github.com/xXRoxXeRXx/paperless-ai-app';
-
-/// The licence the app is published under (see `LICENSE`).
-const appLicenceName = 'MIT License';

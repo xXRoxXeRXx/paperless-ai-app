@@ -64,6 +64,10 @@ class AppLockController extends AsyncNotifier<AppLockState> {
   /// app to the background (the device PIN screen), which must not count.
   bool _authenticating = false;
 
+  /// Set while the device is asked again for its screen lock after the
+  /// app returned; no prompt opens before it answers.
+  Future<void>? _deviceCheck;
+
   DeviceAuthenticator get _authenticator =>
       ref.read(deviceAuthenticatorProvider);
 
@@ -87,6 +91,7 @@ class AppLockController extends AsyncNotifier<AppLockState> {
 
   /// Asks the device to confirm the owner; unlocks when it does.
   Future<void> unlock({required String reason}) async {
+    await _deviceCheck;
     final current = state.value;
     if (current == null || !current.locked || _authenticating) return;
     if (await _authenticate(reason)) {
@@ -135,16 +140,35 @@ class AppLockController extends AsyncNotifier<AppLockState> {
     _backgroundSince ??= _now();
   }
 
-  /// The user came back: locks when the app was away for the chosen time.
-  void returnedToForeground() {
+  /// The user came back: locks at once when the app was away for the
+  /// chosen time, then asks the device again what it unlocks with, as the
+  /// owner may have removed or set up the screen lock meanwhile. Without
+  /// one the app opens again and the lock turns inactive.
+  Future<void> returnedToForeground() async {
     final since = _backgroundSince;
     _backgroundSince = null;
     final current = state.value;
     if (since == null || current == null || !current.settings.enabled) return;
-    if (current.method == UnlockMethod.none) return;
-    if (_now().difference(since) >= current.settings.timeout) {
-      state = AsyncData(current.copyWith(locked: true));
+    if (_now().difference(since) < current.settings.timeout) return;
+    state = AsyncData(current.copyWith(locked: true));
+    final check = _recheckDevice();
+    _deviceCheck = check;
+    try {
+      await check;
+    } finally {
+      if (identical(_deviceCheck, check)) _deviceCheck = null;
     }
+  }
+
+  Future<void> _recheckDevice() async {
+    final method = await _authenticator.available();
+    final latest = state.requireValue;
+    state = AsyncData(
+      latest.copyWith(
+        method: method,
+        locked: latest.locked && method != UnlockMethod.none,
+      ),
+    );
   }
 
   Future<void> _hidePreview(bool hidden) =>
