@@ -4,13 +4,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
-import '../../../core/capabilities/capabilities_text.dart';
 import '../../../core/widgets/app_icon_button.dart';
-import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../documents/presentation/document_detail_controller.dart';
 import 'chat_controller.dart';
 import 'chat_conversation_view.dart';
+import 'chat_unavailable_view.dart';
 
 /// The Document Chat: questions about one Document only, opened from its
 /// detail screen. Its conversation stays when the screen closes, so coming
@@ -27,14 +26,10 @@ class DocumentChatScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final title = ref.watch(documentDetailProvider(documentId)).value?.title;
-    final access = ref.watch(capabilitiesProvider).value?.documentChat;
-    final unavailable = access == null
-        ? null
-        : unavailableReasonText(
-            l10n,
-            access,
-            missingPermission: l10n.accessChatMissingPermission,
-          );
+    final unavailable = chatUnavailableReason(
+      l10n,
+      ref.watch(capabilitiesProvider).value?.documentChat,
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -61,10 +56,9 @@ class DocumentChatScreen extends ConsumerWidget {
         ],
       ),
       body: unavailable != null
-          ? AppStateView(
-              icon: Icons.block,
+          ? ChatUnavailableView(
               title: l10n.chatDocumentTitle,
-              message: unavailable,
+              reason: unavailable,
             )
           : ChatConversationView(
               chat: documentChatProvider(documentId),
