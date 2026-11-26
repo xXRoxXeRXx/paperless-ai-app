@@ -3,8 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/lock/app_lock_settings.dart';
 import '../../../../core/widgets/app_card.dart';
-import '../../../../core/widgets/app_list_item.dart';
-import '../../../../core/widgets/app_menu_button.dart';
+import '../../../../core/widgets/app_choice_list_item.dart';
 import '../../../../core/widgets/app_switch_list_item.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../app_lock/presentation/app_lock_controller.dart';
@@ -54,26 +53,16 @@ class LockSettings extends ConsumerWidget {
                     : (on) => _toggle(context, ref, on),
               ),
               if (settings != null && settings.enabled)
-                AppListItem(
+                AppChoiceListItem<Duration>(
                   leadingIcon: Icons.timer_outlined,
                   title: l10n.appLockTimeoutLabel,
-                  subtitle: label(settings.timeout),
-                  trailing: AppMenuButton<Duration>(
-                    icon: Icons.expand_more,
-                    tooltip: l10n.appLockTimeoutChange,
-                    options: [
-                      // A time kept by an earlier version stays pickable.
-                      for (final timeout in {
-                        ...AppLockSettings.timeouts,
-                        settings.timeout,
-                      })
-                        AppMenuOption(value: timeout, label: label(timeout)),
-                    ],
-                    selected: settings.timeout,
-                    onSelected: ref
-                        .read(appLockControllerProvider.notifier)
-                        .selectTimeout,
-                  ),
+                  tooltip: l10n.appLockTimeoutChange,
+                  choices: AppLockSettings.timeouts,
+                  label: label,
+                  value: settings.timeout,
+                  onSelected: ref
+                      .read(appLockControllerProvider.notifier)
+                      .selectTimeout,
                 ),
             ],
           ),
