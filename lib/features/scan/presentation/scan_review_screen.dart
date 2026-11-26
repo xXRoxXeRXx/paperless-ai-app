@@ -10,6 +10,7 @@ import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_list_item.dart';
+import '../../../core/widgets/app_menu_button.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../core/widgets/app_thumbnail.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -170,30 +171,21 @@ class _PageCard extends StatelessWidget {
     return AppCard(
       padded: false,
       child: AppListItem(
-        leading: AppThumbnail(bytes: page.image, width: 72, height: 96),
+        leading: AppThumbnail.large(bytes: page.image),
         title: l10n.scanPage(number),
-        trailing: PopupMenuButton<_PageAction>(
+        trailing: AppActionMenuButton<_PageAction>(
           tooltip: l10n.scanPageOptions(number),
           onSelected: onAction,
-          itemBuilder: (context) => [
+          options: [
             if (index > 0)
-              PopupMenuItem(
-                value: _PageAction.moveUp,
-                child: Text(l10n.scanMoveUp),
-              ),
+              AppMenuOption(value: _PageAction.moveUp, label: l10n.scanMoveUp),
             if (!isLast)
-              PopupMenuItem(
+              AppMenuOption(
                 value: _PageAction.moveDown,
-                child: Text(l10n.scanMoveDown),
+                label: l10n.scanMoveDown,
               ),
-            PopupMenuItem(
-              value: _PageAction.retake,
-              child: Text(l10n.scanRetake),
-            ),
-            PopupMenuItem(
-              value: _PageAction.delete,
-              child: Text(l10n.scanDelete),
-            ),
+            AppMenuOption(value: _PageAction.retake, label: l10n.scanRetake),
+            AppMenuOption(value: _PageAction.delete, label: l10n.scanDelete),
           ],
         ),
       ),
