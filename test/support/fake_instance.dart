@@ -893,6 +893,8 @@ class FakeInstance implements HttpClientAdapter {
       onListen: () {
         final subscription = chunks.listen(
           (chunk) => out.add(Uint8List.fromList(utf8.encode(chunk))),
+          // A connection that breaks while streaming.
+          onError: out.addError,
           onDone: () {
             ended = true;
             out.close();

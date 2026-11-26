@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
@@ -463,6 +464,25 @@ void main() {
 
       expect(received.join(), FakeSse.delta('A'));
       expect(instance.chatCancellations, 1);
+    });
+
+    test('a connection that breaks while streaming is a network error, '
+        'and the stream ends', () async {
+      final controller = StreamController<String>();
+      instance.chatStream = controller;
+      final errors = <Object>[];
+      final ended = Completer<void>();
+      clientFor()
+          .postEventStream('/api/rag/chat', {'question': 'q'})
+          .listen(null, onError: errors.add, onDone: ended.complete);
+      controller.add(FakeSse.delta('A'));
+      await pumpEventQueue();
+
+      controller.addError(const SocketException('Connection reset'));
+      await pumpEventQueue();
+
+      expect(errors.single, isA<UnreachableError>());
+      expect(ended.isCompleted, isTrue);
     });
 
     test('cancelling before the answer arrives sends nothing more', () async {

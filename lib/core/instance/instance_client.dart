@@ -312,22 +312,28 @@ class InstanceClient {
         if (cancel.isCancelled) {
           // Stopped while waiting for the answer: close it unread.
           await response.data?.stream.listen(null).cancel();
+          await out.close();
           return;
         }
         subscription = utf8.decoder
             .bind(response.data!.stream)
             .listen(
               out.add,
-              onError: (Object e, StackTrace s) => out.addError(
-                e is DioException ? _mapException(e) : const UnreachableError(),
-                s,
-              ),
+              onError: (Object e, StackTrace s) {
+                out.addError(
+                  e is DioException
+                      ? _mapException(e)
+                      : const UnreachableError(),
+                  s,
+                );
+                // cancelOnError ends the subscription without onDone.
+                out.close();
+              },
               onDone: out.close,
               cancelOnError: true,
             );
       } on Object catch (e, s) {
-        if (cancel.isCancelled) return;
-        out.addError(e, s);
+        if (!cancel.isCancelled) out.addError(e, s);
         await out.close();
       }
     }
