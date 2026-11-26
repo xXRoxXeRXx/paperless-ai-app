@@ -72,6 +72,22 @@ List<String> _recordClipboard(WidgetTester tester) {
   return copied;
 }
 
+/// Opens the past Archive Chat that starts with [firstQuestion] after a
+/// restart, to see what the history on the device holds.
+Future<void> _reopenPastChat(
+  WidgetTester tester,
+  FakeInstance instance,
+  FakeChatHistoryStore history,
+  String firstQuestion,
+) async {
+  await tester.pumpWidget(const SizedBox());
+  await _openChat(tester, instance, history: history);
+  await tester.tap(find.byTooltip('Past chats'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(firstQuestion));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('a completed answer can be copied', (tester) async {
     final copied = _recordClipboard(tester);
@@ -195,5 +211,79 @@ void main() {
     expect(find.text('And last year?'), findsOneWidget);
     expect(find.text('30 EUR.', findRichText: true), findsNothing);
     expect(find.text('35 EUR.', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('regenerating a stopped answer asks again without it and '
+      'replaces it, also in the history on the device', (tester) async {
+    final instance = FakeInstance();
+    final history = FakeChatHistoryStore();
+    await _openChat(tester, instance, history: history);
+    await _ask(tester, instance, 'Water costs?', '40 EUR.');
+
+    final stream = StreamController<String>();
+    instance.chatStream = stream;
+    await tester.enterText(find.byType(TextField), 'And last year?');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    stream.add(FakeSse.delta('Last year you'));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    await tester.tap(find.byTooltip('Stop answer'));
+    await tester.pumpAndSettle();
+
+    instance
+      ..chatStream = null
+      ..chatChunks = [FakeSse.delta('30 EUR.'), FakeSse.done()];
+    await tester.tap(find.byTooltip('Regenerate answer'));
+    await tester.pumpAndSettle();
+
+    final sent = instance.requests.last.data as Map<Object?, Object?>;
+    expect(sent['question'], 'And last year?');
+    expect(sent['history'], [
+      {'role': 'user', 'content': 'Water costs?'},
+      {'role': 'assistant', 'content': '40 EUR.'},
+    ]);
+    expect(find.text('Last year you', findRichText: true), findsNothing);
+    expect(find.text('Stopped'), findsNothing);
+    expect(find.text('30 EUR.', findRichText: true), findsOneWidget);
+
+    await _reopenPastChat(tester, instance, history, 'Water costs?');
+    expect(find.text('And last year?'), findsOneWidget);
+    expect(find.text('Last year you', findRichText: true), findsNothing);
+    expect(find.text('30 EUR.', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('regenerating a failed answer asks again without it and '
+      'replaces it, also in the history on the device', (tester) async {
+    final instance = FakeInstance();
+    final history = FakeChatHistoryStore();
+    await _openChat(tester, instance, history: history);
+    await _ask(tester, instance, 'Water costs?', '40 EUR.');
+    instance.chatChunks = [FakeSse.error('Provider overloaded')];
+    await tester.enterText(find.byType(TextField), 'And last year?');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('The Instance could not answer: Provider overloaded'),
+      findsOneWidget,
+    );
+
+    instance.chatChunks = [FakeSse.delta('30 EUR.'), FakeSse.done()];
+    await tester.tap(find.byTooltip('Regenerate answer'));
+    await tester.pumpAndSettle();
+
+    final sent = instance.requests.last.data as Map<Object?, Object?>;
+    expect(sent['question'], 'And last year?');
+    expect(sent['history'], [
+      {'role': 'user', 'content': 'Water costs?'},
+      {'role': 'assistant', 'content': '40 EUR.'},
+    ]);
+    expect(find.textContaining('could not answer'), findsNothing);
+    expect(find.text('30 EUR.', findRichText: true), findsOneWidget);
+
+    await _reopenPastChat(tester, instance, history, 'Water costs?');
+    expect(find.text('And last year?'), findsOneWidget);
+    expect(find.textContaining('could not answer'), findsNothing);
+    expect(find.text('30 EUR.', findRichText: true), findsOneWidget);
   });
 }
