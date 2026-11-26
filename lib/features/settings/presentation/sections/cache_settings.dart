@@ -53,10 +53,7 @@ class CacheSettings extends ConsumerWidget {
             label: l10n.cacheClear,
             icon: Icons.delete_sweep_outlined,
             style: AppButtonStyle.text,
-            onPressed: () async {
-              await ref.read(appCacheProvider).clear();
-              ref.invalidate(cacheSizeProvider);
-            },
+            onPressed: ref.read(cacheLimitProvider.notifier).clear,
           ),
         ),
       ],
