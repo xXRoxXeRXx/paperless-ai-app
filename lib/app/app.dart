@@ -30,7 +30,7 @@ class PaperlessAiApp extends ConsumerWidget {
       scaffoldMessengerKey: ref.watch(appMessengerProvider).key,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
-      themeMode: ref.watch(themeModeControllerProvider),
+      themeMode: ref.watch(themeModeProvider),
       locale: locale,
       // Not AppLocalizations.localizationsDelegates: gen-l10n still lists the
       // deprecated Flutter-SDK Material/Cupertino delegates, which widgets

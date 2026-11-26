@@ -14,7 +14,7 @@ import '../../../core/widgets/app_list_item.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../connection/presentation/capabilities_state_view.dart';
 import '../../scan/presentation/scan_capture.dart';
-import '../../theme_sample/presentation/appearance_section.dart';
+import '../../settings/presentation/settings_button.dart';
 import '../../upload/presentation/upload_controller.dart';
 import '../../upload/presentation/upload_entry.dart';
 
@@ -41,7 +41,10 @@ class HomeScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.appTitle)),
+      appBar: AppBar(
+        title: Text(l10n.appTitle),
+        actions: const [SettingsButton()],
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(AppSpacingTokens.lg),
@@ -79,8 +82,6 @@ class HomeScreen extends ConsumerWidget {
               style: AppButtonStyle.outlined,
               onPressed: () => _confirmDisconnect(context, ref),
             ),
-            const SizedBox(height: AppSpacingTokens.xl),
-            const AppearanceSection(),
           ],
         ),
       ),

@@ -6,6 +6,7 @@ import 'package:paperless_ai/core/chat_history/chat_history_store.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/install/install_marker.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
+import 'package:paperless_ai/core/preferences/preference_store.dart';
 import 'package:paperless_ai/core/upload/pending_upload_store.dart';
 
 import 'fake_chat_history_store.dart';
@@ -13,6 +14,7 @@ import 'fake_credential_store.dart';
 import 'fake_install_marker.dart';
 import 'fake_instance.dart';
 import 'fake_pending_upload_store.dart';
+import 'fake_preference_store.dart';
 
 /// A [ProviderContainer] with fakes at both seams (Instance HTTP and the
 /// device stores a connection touches), disposed after the test. Pass a
@@ -24,6 +26,7 @@ ProviderContainer testContainer({
   FakeInstallMarker? marker,
   FakeChatHistoryStore? history,
   FakePendingUploadStore? pendingUploads,
+  FakePreferenceStore? preferences,
   List<Override> overrides = const [],
 }) {
   final container = ProviderContainer(
@@ -37,6 +40,9 @@ ProviderContainer testContainer({
       ),
       pendingUploadStoreProvider.overrideWithValue(
         pendingUploads ?? FakePendingUploadStore(),
+      ),
+      preferenceStoreProvider.overrideWithValue(
+        preferences ?? FakePreferenceStore(),
       ),
       ...overrides,
     ],

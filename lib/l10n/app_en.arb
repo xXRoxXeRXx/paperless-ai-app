@@ -12,6 +12,10 @@
   "@startUnofficialBadge": {
     "description": "Badge clarifying the app is not made by the Paperless-AI project."
   },
+  "settingsTitle": "Settings",
+  "@settingsTitle": {
+    "description": "Title of the Settings screen and tooltip of the button that opens it."
+  },
   "themeSectionTitle": "Appearance",
   "@themeSectionTitle": {
     "description": "Heading above the theme mode choice."

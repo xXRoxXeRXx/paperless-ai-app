@@ -8,6 +8,8 @@ import '../../support/fake_instance.dart';
 import '../../support/test_app.dart';
 
 Future<void> _openThemePreview(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Settings'));
+  await tester.pumpAndSettle();
   await tester.scrollUntilVisible(find.text('Preview theme'), 200);
   await tester.pumpAndSettle();
   await tester.tap(find.text('Preview theme'));
@@ -68,6 +70,8 @@ void main() {
   testWidgets('theme preview is translated to German', (tester) async {
     await pumpTestApp(tester, locale: const Locale('de'));
 
+    await tester.tap(find.byTooltip('Einstellungen'));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Design-Vorschau'), 200);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Design-Vorschau'));

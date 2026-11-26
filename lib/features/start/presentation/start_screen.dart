@@ -6,10 +6,10 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../../theme_sample/presentation/appearance_section.dart';
+import '../../settings/presentation/settings_button.dart';
 
 /// First screen while not connected: welcome, entry to the connect flow
-/// and the theme choice.
+/// and to Settings.
 class StartScreen extends StatelessWidget {
   const StartScreen({super.key});
 
@@ -18,7 +18,10 @@ class StartScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.appTitle)),
+      appBar: AppBar(
+        title: Text(l10n.appTitle),
+        actions: const [SettingsButton()],
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(AppSpacingTokens.lg),
@@ -30,8 +33,6 @@ class StartScreen extends StatelessWidget {
               icon: Icons.link,
               onPressed: () => context.push(AppRoutes.connect),
             ),
-            const SizedBox(height: AppSpacingTokens.xl),
-            const AppearanceSection(),
           ],
         ),
       ),

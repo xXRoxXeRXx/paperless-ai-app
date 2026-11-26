@@ -31,7 +31,7 @@ class ThemeModeSelector extends ConsumerWidget {
           icon: Icons.dark_mode_outlined,
         ),
       ],
-      selected: ref.watch(themeModeControllerProvider),
+      selected: ref.watch(themeModeProvider),
       onChanged: ref.read(themeModeControllerProvider.notifier).select,
     );
   }
