@@ -1241,5 +1241,62 @@
   "uploadScan": "Scan paper",
   "@uploadScan": {
     "description": "Upload form: button that scans paper with the camera."
+  },
+  "appLockLockedTitle": "Paperless-AI is locked",
+  "@appLockLockedTitle": {
+    "description": "Shown on the lock screen while the app lock is on and not yet confirmed."
+  },
+  "appLockBiometricsHint": "Unlock with Face ID, fingerprint or your device PIN.",
+  "@appLockBiometricsHint": {
+    "description": "Lock screen hint when the device has biometrics."
+  },
+  "appLockDeviceCredentialHint": "Unlock with your device PIN.",
+  "@appLockDeviceCredentialHint": {
+    "description": "Lock screen hint when the device has no biometrics, only a PIN, pattern or passcode."
+  },
+  "appLockUnlock": "Unlock",
+  "@appLockUnlock": {
+    "description": "Lock screen button that asks for biometrics or the device PIN again."
+  },
+  "appLockUnlockReason": "Unlock Paperless-AI",
+  "@appLockUnlockReason": {
+    "description": "Reason shown in the system prompt for biometrics or the device PIN when unlocking."
+  },
+  "appLockEnableReason": "Turn on the app lock",
+  "@appLockEnableReason": {
+    "description": "Reason shown in the system prompt when the user turns the app lock on."
+  },
+  "appLockSectionTitle": "App lock",
+  "@appLockSectionTitle": {
+    "description": "Settings heading above the app lock choices."
+  },
+  "appLockSwitch": "Lock the app",
+  "@appLockSwitch": {
+    "description": "Settings switch that turns the app lock on or off."
+  },
+  "appLockSwitchSubtitle": "Ask for Face ID, fingerprint or device PIN when the app opens.",
+  "@appLockSwitchSubtitle": {
+    "description": "Explains the app lock switch."
+  },
+  "appLockTimeoutLabel": "Lock again after this time in the background",
+  "@appLockTimeoutLabel": {
+    "description": "Label above the choice of how long the app may stay in the background before it locks again."
+  },
+  "appLockTimeoutImmediately": "Immediately",
+  "@appLockTimeoutImmediately": {
+    "description": "Background time option: lock on every return to the app."
+  },
+  "appLockNoScreenLock": "Set up a screen lock on this device first.",
+  "@appLockNoScreenLock": {
+    "description": "Shown when the app lock cannot be turned on because the device has no PIN, pattern, passcode or biometrics."
+  },
+  "appLockTimeoutMinutes": "{minutes} min",
+  "@appLockTimeoutMinutes": {
+    "description": "Background time option in minutes.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
   }
 }

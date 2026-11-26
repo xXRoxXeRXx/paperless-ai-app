@@ -9,11 +9,14 @@ import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/scan/camera_permission.dart';
 import 'package:paperless_ai/core/scan/document_scanner.dart';
 import 'package:paperless_ai/core/install/install_marker.dart';
+import 'package:paperless_ai/core/lock/app_lock_settings.dart';
+import 'package:paperless_ai/core/lock/device_authenticator.dart';
 import 'package:paperless_ai/core/share/share_service.dart';
 import 'package:paperless_ai/core/upload/document_picker.dart';
 import 'package:paperless_ai/core/upload/pending_upload_store.dart';
 import 'package:paperless_ai/core/upload/share_intake.dart';
 
+import 'fake_app_lock.dart';
 import 'fake_chat_history_store.dart';
 import 'fake_credential_store.dart';
 import 'fake_document_picker.dart';
@@ -39,6 +42,8 @@ Future<void> pumpTestApp(
   FakeDocumentScanner? scanner,
   FakeCameraPermission? camera,
   FakePendingUploadStore? pendingUploads,
+  FakeDeviceAuthenticator? authenticator,
+  FakeAppLockSettingsStore? lockSettings,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -67,6 +72,12 @@ Future<void> pumpTestApp(
         ),
         pendingUploadStoreProvider.overrideWithValue(
           pendingUploads ?? FakePendingUploadStore(),
+        ),
+        deviceAuthenticatorProvider.overrideWithValue(
+          authenticator ?? FakeDeviceAuthenticator(),
+        ),
+        appLockSettingsStoreProvider.overrideWithValue(
+          lockSettings ?? FakeAppLockSettingsStore(),
         ),
       ],
       child: PaperlessAiApp(locale: locale),
