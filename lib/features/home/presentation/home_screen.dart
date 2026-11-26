@@ -6,9 +6,12 @@ import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/capabilities/capabilities_text.dart';
 import '../../../core/connection/connection_controller.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_brand.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_list_item.dart';
+import '../../../core/widgets/app_pill.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../connection/presentation/capabilities_state_view.dart';
 import '../../scan/presentation/scan_capture.dart';
@@ -30,7 +33,7 @@ class HomeScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.all(AppSpacingTokens.lg),
           children: [
-            const AppCard(tone: AppCardTone.primary, child: _Connected()),
+            const AppCard(tone: AppCardTone.hero, child: _Connected()),
             const SizedBox(height: AppSpacingTokens.lg),
             CapabilitiesStateView(
               builder: (context, capabilities) =>
@@ -43,7 +46,10 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-/// What the hero card says while connected.
+/// The hero status card: the connected Instance URL in Geist Mono, the
+/// Paperless-AI version, the archive mode and, when the key has one, the
+/// username. Version, mode and username follow once the Capabilities are
+/// known.
 class _Connected extends ConsumerWidget {
   const _Connected();
 
@@ -52,14 +58,38 @@ class _Connected extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final textTheme = Theme.of(context).textTheme;
     final url = ref.watch(connectedInstanceUrlProvider) ?? '';
+    final caps = ref.watch(capabilitiesProvider).value;
+    final username = caps?.username;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Icon(Icons.cloud_done_outlined, size: AppSpacingTokens.xxl),
-        const SizedBox(height: AppSpacingTokens.md),
-        Text(l10n.homeConnectedTitle, style: textTheme.headlineMedium),
-        const SizedBox(height: AppSpacingTokens.sm),
-        Text(l10n.homeConnectedTo(url), style: textTheme.bodyLarge),
+        AppWordmark(version: caps?.instanceVersion),
+        const SizedBox(height: AppSpacingTokens.lg),
+        Text(l10n.homeConnectedTitle, style: textTheme.headlineSmall),
+        const SizedBox(height: AppSpacingTokens.xs),
+        Text(
+          url,
+          style: textTheme.bodyMedium?.copyWith(
+            fontFamily: AppTypeTokens.monospaceFamily,
+            color: context.ink.muted,
+          ),
+        ),
+        if (caps != null) ...[
+          const SizedBox(height: AppSpacingTokens.md),
+          Wrap(
+            spacing: AppSpacingTokens.sm,
+            runSpacing: AppSpacingTokens.sm,
+            children: [
+              AppPill(
+                icon: Icons.inventory_2_outlined,
+                label: archiveModeText(l10n, caps.archiveMode),
+                tone: AppPillTone.accent,
+              ),
+              if (username != null && username.isNotEmpty)
+                AppPill(icon: Icons.person_outline, label: username),
+            ],
+          ),
+        ],
       ],
     );
   }

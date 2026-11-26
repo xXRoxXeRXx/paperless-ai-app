@@ -75,14 +75,14 @@ void main() {
     expect(scan.enabled, isFalse);
   });
 
-  testWidgets('connection details live in the Settings tab, not on the '
-      'Overview', (tester) async {
+  testWidgets('full connection details live in the Settings tab; the '
+      'Overview hero only summarises them', (tester) async {
     await _startConnected(tester, FakeInstance());
 
     await tester.scrollUntilVisible(find.text('Scan paper'), 100);
     await tester.pumpAndSettle();
     expect(find.text('Connection details'), findsNothing);
-    expect(find.text('Built-in Archive'), findsNothing);
+    expect(find.text('Disconnect'), findsNothing);
   });
 
   testWidgets('a rate limit during the check shows the retry delay', (
