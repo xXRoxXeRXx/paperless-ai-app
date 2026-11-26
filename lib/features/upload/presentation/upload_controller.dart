@@ -210,8 +210,11 @@ class UploadFormState {
 /// Built-in Archive follows the Processing Status of stored Documents.
 ///
 /// The Processing Status is polled only while the app is in the
-/// foreground, and checked again as soon as it returns there. It lives as
-/// long as the connection, so the results stay when the form is closed.
+/// foreground, and checked again as soon as it returns there; repeated
+/// errors slow the polling down and then stop it until the user asks.
+/// Documents still processing are kept in the [PendingUploadStore] and
+/// checked again on the next start. It lives as long as the connection,
+/// so the results stay when the form is closed.
 class UploadController extends Notifier<UploadFormState> {
   /// How often a pending Processing Status is checked.
   static const pollInterval = Duration(seconds: 3);
