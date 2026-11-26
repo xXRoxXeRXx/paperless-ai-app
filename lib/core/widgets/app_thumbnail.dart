@@ -2,9 +2,10 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 
-/// A small Document preview from image [bytes]. Shows a document icon
+/// A small Document preview from image [bytes], framed by a hairline. Shows a document icon
 /// while [bytes] is null (loading or no thumbnail) or cannot be decoded.
 ///
 /// It only displays bytes: fetching them is the caller's job, so no image
@@ -27,18 +28,22 @@ class AppThumbnail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final ink = context.ink;
     final placeholder = ColoredBox(
-      color: colors.surfaceContainerHighest,
-      child: Center(
-        child: Icon(Icons.description_outlined, color: colors.onSurfaceVariant),
+      color: ink.surface2,
+      child: Center(child: Icon(Icons.description_outlined, color: ink.faint)),
+    );
+    const radius = BorderRadius.all(Radius.circular(AppShapeTokens.small));
+    final frame = ShapeDecoration(
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: BorderSide(color: ink.border, width: AppSizeTokens.hairline),
       ),
     );
     return ClipRRect(
-      borderRadius: const BorderRadius.all(
-        Radius.circular(AppShapeTokens.extraSmall),
-      ),
-      child: SizedBox(
+      borderRadius: radius,
+      child: Container(
+        foregroundDecoration: frame,
         width: width,
         height: height,
         child: bytes == null

@@ -4,24 +4,42 @@ import 'package:intl/intl.dart';
 
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_pill.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/document.dart';
 import '../data/document_detail.dart';
 import 'document_detail_controller.dart';
 import 'document_list_controller.dart';
+import 'document_row.dart';
 
-/// The read-only metadata of one Document.
+/// The read-only metadata of one Document in Ink cards: a header card
+/// with the title, id, Processing Status and the actions, then the dates
+/// and the classification.
 class DocumentDetailsView extends ConsumerWidget {
   const DocumentDetailsView({
     super.key,
     required this.documentId,
     required this.detail,
+    this.onAskAboutDocument,
+    this.onShare,
+    this.onOpenInOtherApp,
   });
 
   final int documentId;
   final AsyncValue<DocumentDetail> detail;
+
+  /// Opens the Document Chat; null hides the action, when the
+  /// Capabilities do not allow it.
+  final VoidCallback? onAskAboutDocument;
+
+  /// Null disables the action, such as while the file loads.
+  final VoidCallback? onShare;
+
+  /// Null disables the action, such as while the file loads.
+  final VoidCallback? onOpenInOtherApp;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -60,49 +78,118 @@ class DocumentDetailsView extends ConsumerWidget {
       for (final id in loaded.tagIds) ?metadata?.tag(id, libraryId: library),
     ];
 
-    return ListView(
+    final status = loaded.status;
+
+    // A short, fixed set of cards: built at once rather than lazily.
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpacingTokens.md),
-      children: [
-        Text(loaded.title, style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: AppSpacingTokens.md),
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _Field(label: l10n.detailCreated, value: day(loaded.created)),
-              _Field(label: l10n.detailAdded, value: day(loaded.added)),
-              _Field(label: l10n.detailCorrespondent, value: correspondent),
-              _Field(label: l10n.detailDocumentType, value: type),
-              _Field(
-                label: l10n.detailTags,
-                child: tags.isEmpty
-                    ? null
-                    : Wrap(
-                        spacing: AppSpacingTokens.sm,
-                        runSpacing: AppSpacingTokens.xs,
-                        children: [
-                          for (final tag in tags)
-                            _TagLabel(name: tag.name, color: tag.color),
-                        ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppCard(
+            tone: AppCardTone.hero,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  loaded.title,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: AppSpacingTokens.sm),
+                Wrap(
+                  spacing: AppSpacingTokens.xs,
+                  runSpacing: AppSpacingTokens.xs,
+                  children: [
+                    AppPill(label: '#$documentId', monospace: true),
+                    AppPill(
+                      label: switch (status) {
+                        ProcessingStatus.processed =>
+                          l10n.detailStatusProcessed,
+                        ProcessingStatus.failed => l10n.detailStatusFailed,
+                        ProcessingStatus.skipped => l10n.detailStatusSkipped,
+                        null => l10n.detailStatusPending,
+                      },
+                      tone: switch (status) {
+                        ProcessingStatus.processed => AppPillTone.success,
+                        ProcessingStatus.failed => AppPillTone.danger,
+                        ProcessingStatus.skipped => AppPillTone.warning,
+                        null => AppPillTone.neutral,
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacingTokens.md),
+                if (onAskAboutDocument != null) ...[
+                  AppButton(
+                    label: l10n.chatAskAboutDocument,
+                    icon: Icons.forum_outlined,
+                    onPressed: onAskAboutDocument,
+                  ),
+                  const SizedBox(height: AppSpacingTokens.sm),
+                ],
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppButton(
+                        label: l10n.detailShare,
+                        icon: Icons.share_outlined,
+                        style: AppButtonStyle.outlined,
+                        onPressed: onShare,
                       ),
-              ),
-              _Field(
-                label: l10n.detailPages,
-                value: loaded.pageCount?.toString(),
-              ),
-              _Field(
-                label: l10n.detailProcessingStatus,
-                value: switch (loaded.status) {
-                  ProcessingStatus.processed => l10n.detailStatusProcessed,
-                  ProcessingStatus.failed => l10n.detailStatusFailed,
-                  ProcessingStatus.skipped => l10n.detailStatusSkipped,
-                  null => l10n.detailStatusPending,
-                },
-              ),
-            ],
+                    ),
+                    const SizedBox(width: AppSpacingTokens.sm),
+                    Expanded(
+                      child: AppButton(
+                        label: l10n.detailOpenInOtherApp,
+                        icon: Icons.open_in_new,
+                        style: AppButtonStyle.outlined,
+                        onPressed: onOpenInOtherApp,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
+          const SizedBox(height: AppSpacingTokens.md),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _Field(label: l10n.detailCreated, value: day(loaded.created)),
+                _Field(label: l10n.detailAdded, value: day(loaded.added)),
+                _Field(
+                  label: l10n.detailPages,
+                  value: loaded.pageCount?.toString(),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacingTokens.md),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _Field(
+                  label: l10n.detailCorrespondent,
+                  child: correspondent == null
+                      ? null
+                      : DocumentMetadataPills(correspondent: correspondent),
+                ),
+                _Field(label: l10n.detailDocumentType, value: type),
+                _Field(
+                  label: l10n.detailTags,
+                  child: tags.isEmpty
+                      ? null
+                      : DocumentMetadataPills(
+                          tags: [for (final tag in tags) (tag.name, tag.color)],
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -133,31 +220,6 @@ class _Field extends StatelessWidget {
           child ?? Text(value ?? '–', style: theme.textTheme.bodyLarge),
         ],
       ),
-    );
-  }
-}
-
-/// A tag name with a dot in the tag's color.
-class _TagLabel extends StatelessWidget {
-  const _TagLabel({required this.name, this.color});
-
-  final String name;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          Icons.circle,
-          size: AppSpacingTokens.sm + AppSpacingTokens.xs,
-          color: color ?? theme.colorScheme.primary,
-        ),
-        const SizedBox(width: AppSpacingTokens.xs),
-        Text(name, style: theme.textTheme.bodyLarge),
-      ],
     );
   }
 }

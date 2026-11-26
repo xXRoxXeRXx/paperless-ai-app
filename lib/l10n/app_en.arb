@@ -94,7 +94,7 @@
   },
   "themeSectionTitle": "Appearance",
   "@themeSectionTitle": {
-    "description": "Heading above the theme mode choice."
+    "description": "Heading above the theme mode choice, title of the appearance sheet and tooltip of the app bar button that opens it."
   },
   "themeModeSystem": "System",
   "@themeModeSystem": {
@@ -948,6 +948,10 @@
   "@semanticToggleOff": {
     "description": "Document list: tooltip of the toggle that switches the search field back to keyword search."
   },
+  "semanticModeIndicator": "AI search",
+  "@semanticModeIndicator": {
+    "description": "Document list: pill under the search field while the semantic search (by meaning, through the Instance's AI) is active."
+  },
   "semanticHint": "Describe what you are looking for",
   "@semanticHint": {
     "description": "Document list: hint in the search field in semantic mode."
@@ -1530,5 +1534,30 @@
   "appLockTimeoutChange": "Change when the app locks again",
   "@appLockTimeoutChange": {
     "description": "Tooltip of the menu that picks the background time before the app locks again."
+  },
+  "startHighlightSearch": "Semantic search",
+  "@startHighlightSearch": {
+    "description": "Start screen highlight pill: the app can search documents by meaning."
+  },
+  "startHighlightChat": "Archive Chat",
+  "@startHighlightChat": {
+    "description": "Start screen highlight pill: the app can chat with the whole archive."
+  },
+  "startHighlightOwnInstance": "Your own Instance",
+  "@startHighlightOwnInstance": {
+    "description": "Start screen highlight pill: the app talks only to the user's own Paperless-AI Instance."
+  },
+  "connectStepCheck": "Connection check",
+  "@connectStepCheck": {
+    "description": "Name of the third connect step in the step indicator."
+  },
+  "connectStepDone": "{step}, done",
+  "@connectStepDone": {
+    "description": "Screen reader label of a finished step in the connect step indicator.",
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
   }
 }

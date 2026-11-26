@@ -211,6 +211,7 @@
   "filterChipAdded": "Hinzugefügt: {range}",
   "semanticToggleOn": "Nach Bedeutung suchen",
   "semanticToggleOff": "Nach Stichwörtern suchen",
+  "semanticModeIndicator": "KI-Suche",
   "semanticHint": "Beschreibe, was du suchst",
   "semanticPromptTitle": "Nach Bedeutung suchen",
   "semanticPromptBody": "Beschreibe das Dokument in eigenen Worten, auch wenn du nicht mehr weißt, was darin steht.",
@@ -340,5 +341,10 @@
   "appLockNoScreenLock": "Richte zuerst eine Bildschirmsperre auf diesem Gerät ein.",
   "appLockInactive": "Die App-Sperre ist inaktiv, bis du auf diesem Gerät eine Bildschirmsperre einrichtest.",
   "appLockTimeoutMinutes": "{minutes} Min.",
-  "appLockTimeoutChange": "Ändern, wann die App wieder sperrt"
+  "appLockTimeoutChange": "Ändern, wann die App wieder sperrt",
+  "startHighlightSearch": "Semantische Suche",
+  "startHighlightChat": "Archiv-Chat",
+  "startHighlightOwnInstance": "Deine eigene Instanz",
+  "connectStepCheck": "Verbindungsprüfung",
+  "connectStepDone": "{step}, erledigt"
 }

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/widgets/app_pill.dart';
 
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
@@ -40,9 +41,8 @@ bool _isPage(RequestOptions request) =>
     request.uri.queryParameters['count'] != 'false';
 
 void main() {
-  testWidgets('shows each Document with title, date, correspondent and tags', (
-    tester,
-  ) async {
+  testWidgets('shows each Document with title, date, and the correspondent '
+      'and tags as pills', (tester) async {
     final instance = FakeInstance()
       ..documents = const [
         FakeDocument(
@@ -57,8 +57,10 @@ void main() {
     await _openDocuments(tester, instance);
 
     expect(find.text('Invoice ACME 2026-10'), findsOneWidget);
-    expect(find.textContaining('Oct 3, 2026 · ACME Corp'), findsOneWidget);
-    expect(find.textContaining('Invoice, Tax'), findsOneWidget);
+    expect(find.text('Oct 3, 2026'), findsOneWidget);
+    expect(find.widgetWithText(AppPill, 'ACME Corp'), findsOneWidget);
+    expect(find.widgetWithText(AppPill, 'Invoice'), findsOneWidget);
+    expect(find.widgetWithText(AppPill, 'Tax'), findsOneWidget);
   });
 
   testWidgets('dates follow the language', (tester) async {

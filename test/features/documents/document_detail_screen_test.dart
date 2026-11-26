@@ -4,6 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/app/router.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/widgets/app_button.dart';
+import 'package:paperless_ai/core/widgets/app_pill.dart';
+import 'package:paperless_ai/features/chat/presentation/document_chat_screen.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../../support/fake_credential_store.dart';
@@ -103,6 +106,89 @@ void main() {
     expect(find.text('Tax'), findsOneWidget);
     expect(find.text('4'), findsOneWidget);
     expect(find.text('Processing failed'), findsOneWidget);
+  });
+
+  testWidgets('the details show the id, correspondent, tags and Processing '
+      'Status as pills', (tester) async {
+    final instance = FakeInstance()
+      ..documents = const [
+        FakeDocument(
+          42,
+          title: 'Invoice ACME 2026-10',
+          correspondent: 3,
+          tags: [5, 7],
+          status: 'processed',
+        ),
+      ];
+
+    await _openDocument(tester, instance, title: 'Invoice ACME 2026-10');
+    await tester.tap(find.text('Details'));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(AppPill, '#42'), findsOneWidget);
+    expect(find.widgetWithText(AppPill, 'ACME Corp'), findsOneWidget);
+    expect(find.widgetWithText(AppPill, 'Invoice'), findsOneWidget);
+    expect(find.widgetWithText(AppPill, 'Tax'), findsOneWidget);
+    expect(find.widgetWithText(AppPill, 'Processed'), findsOneWidget);
+  });
+
+  group('the details card actions', () {
+    Future<void> openDetails(
+      WidgetTester tester,
+      FakeInstance instance, {
+      FakeShareService? share,
+    }) async {
+      await _openDocument(tester, instance, title: 'Contract', share: share);
+      await tester.tap(find.text('Details'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tapAction(WidgetTester tester, String label) async {
+      final action = find.widgetWithText(AppButton, label);
+      await tester.ensureVisible(action);
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+    }
+
+    FakeInstance contract() =>
+        FakeInstance()..documents = const [FakeDocument(42, title: 'Contract')];
+
+    testWidgets('start a Document Chat', (tester) async {
+      await openDetails(tester, contract());
+
+      await tapAction(tester, 'Ask about this document');
+
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is DocumentChatScreen && w.documentId == 42,
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('share the file and open it in another app', (tester) async {
+      final share = FakeShareService();
+      await openDetails(tester, contract(), share: share);
+
+      await tapAction(tester, 'Share');
+      await tapAction(tester, 'Open in another app');
+
+      expect(share.shared, hasLength(1));
+      expect(share.opened, hasLength(1));
+    });
+
+    testWidgets('offer no Document Chat to a key without the chat '
+        'permission', (tester) async {
+      final instance = contract()
+        ..keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'read'});
+      await openDetails(tester, instance);
+
+      expect(
+        find.widgetWithText(AppButton, 'Ask about this document'),
+        findsNothing,
+      );
+      expect(find.widgetWithText(AppButton, 'Share'), findsOneWidget);
+    });
   });
 
   testWidgets('a PDF opens in the PDF viewer', (tester) async {
