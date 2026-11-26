@@ -123,6 +123,27 @@ void main() {
     expect(_inView(tester, _point(80)), isTrue);
   });
 
+  testWidgets('with animations turned off on the device, the jump to the '
+      'latest message is instant', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final instance = FakeInstance()..chatChunks = _longAnswer(60);
+    await openArchiveChat(tester, instance);
+    await sendChatQuestion(tester, 'Tell me everything');
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 1500));
+    await tester.pumpAndSettle();
+    expect(_inView(tester, _point(60)), isFalse);
+
+    await tester.tap(find.byTooltip('Jump to latest'));
+    // A single frame, no time passing: nothing may still be moving.
+    await tester.pump();
+
+    expect(_inView(tester, _point(60)), isTrue);
+    expect(find.byTooltip('Jump to latest'), findsNothing);
+  });
+
   testWidgets('a nudge up near the bottom shows no jump button until the '
       'end is out of reach', (tester) async {
     final stream = StreamController<String>();
