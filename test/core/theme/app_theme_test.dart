@@ -1,0 +1,86 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:paperless_ai/core/theme/app_theme.dart';
+import 'package:paperless_ai/core/theme/app_tokens.dart';
+
+/// WCAG contrast ratio of two opaque colours.
+double _contrast(Color a, Color b) {
+  final la = a.computeLuminance();
+  final lb = b.computeLuminance();
+  final (hi, lo) = la > lb ? (la, lb) : (lb, la);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+void main() {
+  for (final brightness in Brightness.values) {
+    for (final accent in AppAccent.values) {
+      test('${accent.name} in ${brightness.name} mode keeps text readable '
+          '(at least 4.5:1)', () {
+        final theme = AppTheme.build(brightness, accent);
+        final c = theme.colorScheme;
+        final ink = theme.extension<AppInk>()!;
+        final pairs = {
+          'onPrimary on primary': (c.onPrimary, c.primary),
+          'onPrimaryContainer on primaryContainer': (
+            c.onPrimaryContainer,
+            c.primaryContainer,
+          ),
+          'onSecondary on secondary': (c.onSecondary, c.secondary),
+          'onSecondaryContainer on secondaryContainer': (
+            c.onSecondaryContainer,
+            c.secondaryContainer,
+          ),
+          'onSurface on surface': (c.onSurface, c.surface),
+          'onSurfaceVariant on surface': (c.onSurfaceVariant, c.surface),
+          'onSurface on canvas': (c.onSurface, theme.scaffoldBackgroundColor),
+          'accent text on surface': (ink.accentText, ink.surface),
+          'accent text on canvas': (ink.accentText, ink.canvas),
+          'onError on error': (c.onError, c.error),
+          'onErrorContainer on errorContainer': (
+            c.onErrorContainer,
+            c.errorContainer,
+          ),
+        };
+        for (final MapEntry(key: name, value: (fg, bg)) in pairs.entries) {
+          expect(
+            _contrast(fg, bg),
+            greaterThanOrEqualTo(4.5),
+            reason: '$name: $fg on $bg',
+          );
+        }
+      });
+    }
+  }
+
+  test('light mode sits on the neutral Ink canvas with white cards', () {
+    final theme = AppTheme.light();
+
+    expect(theme.scaffoldBackgroundColor, const Color(0xFFF1F1F4));
+    expect(theme.colorScheme.surface, const Color(0xFFFFFFFF));
+  });
+
+  test('dark mode sits on the near-black Ink canvas', () {
+    final theme = AppTheme.dark();
+
+    expect(theme.scaffoldBackgroundColor, const Color(0xFF08080B));
+    expect(theme.colorScheme.surface, const Color(0xFF141419));
+  });
+
+  test('cards are framed by a 1px hairline in the Ink border colour', () {
+    for (final (theme, border) in [
+      (AppTheme.light(), const Color(0xFFE6E6EC)),
+      (AppTheme.dark(), const Color(0xFF25252F)),
+    ]) {
+      final shape = theme.cardTheme.shape! as RoundedRectangleBorder;
+      expect(shape.side.width, 1);
+      expect(shape.side.color, border);
+    }
+  });
+
+  test('text is set in the bundled Geist font', () {
+    final text = AppTheme.light().textTheme;
+
+    expect(text.bodyMedium?.fontFamily, 'Geist');
+    expect(text.titleLarge?.fontFamily, 'Geist');
+  });
+}
