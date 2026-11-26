@@ -73,7 +73,7 @@ void main() {
     expect(_selectedTab(tester), 2);
 
     await openTab(tester, 'Settings');
-    expect(find.text('Language'), findsOneWidget);
+    expect(find.text('Appearance'), findsOneWidget);
     expect(_selectedTab(tester), 3);
   });
 
