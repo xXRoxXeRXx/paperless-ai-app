@@ -1,8 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:paperless_ai/core/credentials/credentials.dart';
-import 'package:paperless_ai/core/instance/instance_url.dart';
 
 import '../../support/fake_chat_history_store.dart';
 import '../../support/fake_credential_store.dart';
@@ -187,11 +185,6 @@ void main() {
   });
 
   group('connection', () {
-    final credentials = Credentials(
-      url: InstanceUrl.parse(FakeInstance.baseUrl),
-      apiKey: FakeInstance.validKey,
-    );
-
     Future<void> startConnected(
       WidgetTester tester, {
       FakeInstance? instance,
@@ -202,7 +195,7 @@ void main() {
       tester,
       locale: const Locale('en'),
       instance: instance,
-      store: store ?? FakeCredentialStore(credentials),
+      store: store ?? FakeCredentialStore(fakeInstanceCredentials),
       cache: cache,
       history: history,
     );
@@ -244,7 +237,7 @@ void main() {
 
     testWidgets('disconnect wipes credentials, cache and chat history and '
         'returns to start', (tester) async {
-      final store = FakeCredentialStore(credentials);
+      final store = FakeCredentialStore(fakeInstanceCredentials);
       final cache = FakeAppCache();
       final history = FakeChatHistoryStore()..records['c1'] = '{}';
       await startConnected(
@@ -270,7 +263,7 @@ void main() {
     testWidgets('cancelling the disconnect keeps the connection', (
       tester,
     ) async {
-      final store = FakeCredentialStore(credentials);
+      final store = FakeCredentialStore(fakeInstanceCredentials);
       await startConnected(tester, store: store);
       await openSettings(tester);
 

@@ -38,13 +38,13 @@ class FakeDeviceAuthenticator implements DeviceAuthenticator {
 }
 
 /// Preferences of a device on which the app lock was turned on.
-FakePreferenceStore lockedPreferences({
+Future<FakePreferenceStore> lockedPreferences({
   Duration timeout = AppLockSettings.defaultTimeout,
-}) => FakePreferenceStore()
-  ..values.addAll({
-    'app_lock_enabled': true,
-    'app_lock_timeout_seconds': timeout.inSeconds,
-  });
+}) async {
+  final store = FakePreferenceStore();
+  await AppLockSettings(enabled: true, timeout: timeout).write(store);
+  return store;
+}
 
 /// The app lock choice kept in [preferences].
 Future<AppLockSettings> storedLock(FakePreferenceStore preferences) =>

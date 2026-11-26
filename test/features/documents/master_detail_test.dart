@@ -1,17 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paperless_ai/core/credentials/credentials.dart';
-import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/test_app.dart';
-
-final _credentials = Credentials(
-  url: InstanceUrl.parse(FakeInstance.baseUrl),
-  apiKey: FakeInstance.validKey,
-);
 
 const _phone = Size(400, 860);
 const _tabletLandscape = Size(1280, 800);
@@ -37,7 +30,7 @@ Future<void> _openDocuments(
     tester,
     locale: const Locale('en'),
     instance: instance,
-    store: FakeCredentialStore(_credentials),
+    store: FakeCredentialStore(fakeInstanceCredentials),
   );
   await tester.tap(find.text('Documents'));
   await tester.pumpAndSettle();
