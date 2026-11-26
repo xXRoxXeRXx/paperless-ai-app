@@ -11,7 +11,6 @@ import 'package:paperless_ai/core/preferences/preference_store.dart';
 import 'package:paperless_ai/core/scan/camera_permission.dart';
 import 'package:paperless_ai/core/scan/document_scanner.dart';
 import 'package:paperless_ai/core/install/install_marker.dart';
-import 'package:paperless_ai/core/lock/app_lock_settings.dart';
 import 'package:paperless_ai/core/lock/app_switcher_privacy.dart';
 import 'package:paperless_ai/core/lock/device_authenticator.dart';
 import 'package:paperless_ai/core/share/share_service.dart';
@@ -48,7 +47,6 @@ Future<void> pumpTestApp(
   FakeCameraPermission? camera,
   FakePendingUploadStore? pendingUploads,
   FakeDeviceAuthenticator? authenticator,
-  FakeAppLockSettingsStore? lockSettings,
   FakeClock? clock,
   FakeAppSwitcherPrivacy? switcherPrivacy,
   FakePreferenceStore? preferences,
@@ -84,9 +82,6 @@ Future<void> pumpTestApp(
         ),
         deviceAuthenticatorProvider.overrideWithValue(
           authenticator ?? FakeDeviceAuthenticator(),
-        ),
-        appLockSettingsStoreProvider.overrideWithValue(
-          lockSettings ?? FakeAppLockSettingsStore(),
         ),
         appLockClockProvider.overrideWithValue((clock ?? FakeClock()).call),
         appSwitcherPrivacyProvider.overrideWithValue(

@@ -7,6 +7,7 @@ import 'sections/appearance_settings.dart';
 import 'sections/cache_settings.dart';
 import 'sections/connection_settings.dart';
 import 'sections/language_settings.dart';
+import 'sections/lock_settings.dart';
 
 /// Settings: the user's choices for the app and its connection, one
 /// [SettingsSection] per concern. Reachable with and without a
@@ -19,6 +20,7 @@ class SettingsScreen extends StatelessWidget {
   static const sections = <Widget>[
     LanguageSettings(),
     AppearanceSettings(),
+    LockSettings(),
     CacheSettings(),
     ConnectionSettings(),
     AboutSettings(),

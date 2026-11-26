@@ -2,6 +2,8 @@ import 'package:paperless_ai/core/lock/app_lock_settings.dart';
 import 'package:paperless_ai/core/lock/app_switcher_privacy.dart';
 import 'package:paperless_ai/core/lock/device_authenticator.dart';
 
+import 'fake_preference_store.dart';
+
 /// Confirms the owner as the device would, with biometrics or the device
 /// PIN (device seam).
 class FakeDeviceAuthenticator implements DeviceAuthenticator {
@@ -35,20 +37,18 @@ class FakeDeviceAuthenticator implements DeviceAuthenticator {
   }
 }
 
-/// In-memory stand-in for the kept app lock choice (device seam). App
-/// pumps that share it stand for a restart on one device.
-class FakeAppLockSettingsStore implements AppLockSettingsStore {
-  FakeAppLockSettingsStore([this.settings = AppLockSettings.off]);
+/// Preferences of a device on which the app lock was turned on.
+FakePreferenceStore lockedPreferences({
+  Duration timeout = AppLockSettings.defaultTimeout,
+}) => FakePreferenceStore()
+  ..values.addAll({
+    'app_lock_enabled': true,
+    'app_lock_timeout_seconds': timeout.inSeconds,
+  });
 
-  AppLockSettings settings;
-
-  @override
-  Future<AppLockSettings> read() async => settings;
-
-  @override
-  Future<void> write(AppLockSettings settings) async =>
-      this.settings = settings;
-}
+/// The app lock choice kept in [preferences].
+Future<AppLockSettings> storedLock(FakePreferenceStore preferences) =>
+    AppLockSettings.read(preferences);
 
 /// A clock the test moves on by hand.
 class FakeClock {

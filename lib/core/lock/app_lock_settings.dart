@@ -1,8 +1,7 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../preferences/preference_store.dart';
 
 /// The user's app lock choice: on or off, and how long the app may stay in
-/// the background before it locks again.
+/// the background before it locks again. Kept in the [PreferenceStore].
 class AppLockSettings {
   const AppLockSettings({this.enabled = false, this.timeout = defaultTimeout});
 
@@ -19,8 +18,31 @@ class AppLockSettings {
     Duration(minutes: 15),
   ];
 
+  static const _enabledKey = 'app_lock_enabled';
+  static const _timeoutKey = 'app_lock_timeout_seconds';
+
   final bool enabled;
   final Duration timeout;
+
+  /// The kept choice; off until the user turns the lock on. An unreadable
+  /// choice counts as on: the app then asks once, if the device can.
+  static Future<AppLockSettings> read(PreferenceStore store) async {
+    try {
+      final seconds = await store.getInt(_timeoutKey);
+      return AppLockSettings(
+        enabled: await store.getBool(_enabledKey) ?? false,
+        timeout: seconds == null ? defaultTimeout : Duration(seconds: seconds),
+      );
+    } on Object {
+      return const AppLockSettings(enabled: true);
+    }
+  }
+
+  /// Keeps this choice for the next app start.
+  Future<void> write(PreferenceStore store) async {
+    await store.setBool(_enabledKey, enabled);
+    await store.setInt(_timeoutKey, timeout.inSeconds);
+  }
 
   AppLockSettings copyWith({bool? enabled, Duration? timeout}) =>
       AppLockSettings(
@@ -37,43 +59,3 @@ class AppLockSettings {
   @override
   int get hashCode => Object.hash(enabled, timeout);
 }
-
-/// Where the app lock choice is kept (device seam).
-abstract interface class AppLockSettingsStore {
-  Future<AppLockSettings> read();
-
-  Future<void> write(AppLockSettings settings);
-}
-
-/// Keeps the app lock choice in shared preferences.
-class SharedPreferencesAppLockSettingsStore implements AppLockSettingsStore {
-  SharedPreferencesAppLockSettingsStore([SharedPreferencesAsync? prefs])
-    : _prefs = prefs ?? SharedPreferencesAsync();
-
-  static const _enabledKey = 'app_lock_enabled';
-  static const _timeoutKey = 'app_lock_timeout_seconds';
-
-  final SharedPreferencesAsync _prefs;
-
-  @override
-  Future<AppLockSettings> read() async {
-    final seconds = await _prefs.getInt(_timeoutKey);
-    return AppLockSettings(
-      enabled: await _prefs.getBool(_enabledKey) ?? false,
-      timeout: seconds == null
-          ? AppLockSettings.defaultTimeout
-          : Duration(seconds: seconds),
-    );
-  }
-
-  @override
-  Future<void> write(AppLockSettings settings) async {
-    await _prefs.setBool(_enabledKey, settings.enabled);
-    await _prefs.setInt(_timeoutKey, settings.timeout.inSeconds);
-  }
-}
-
-/// The app lock settings store. Tests override it with a fake.
-final appLockSettingsStoreProvider = Provider<AppLockSettingsStore>(
-  (ref) => SharedPreferencesAppLockSettingsStore(),
-);

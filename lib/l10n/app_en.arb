@@ -1362,9 +1362,9 @@
   "@appLockSwitchSubtitle": {
     "description": "Explains the app lock switch."
   },
-  "appLockTimeoutLabel": "Lock again after this time in the background",
+  "appLockTimeoutLabel": "Lock again after time in the background",
   "@appLockTimeoutLabel": {
-    "description": "Label above the choice of how long the app may stay in the background before it locks again."
+    "description": "Settings row for how long the app may stay in the background before it locks again; the chosen time shows below."
   },
   "appLockTimeoutImmediately": "Immediately",
   "@appLockTimeoutImmediately": {
@@ -1382,5 +1382,9 @@
         "type": "int"
       }
     }
+  },
+  "appLockTimeoutChange": "Change when the app locks again",
+  "@appLockTimeoutChange": {
+    "description": "Tooltip of the menu that picks the background time before the app locks again."
   }
 }

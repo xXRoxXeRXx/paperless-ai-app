@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/lock/app_lock_settings.dart';
 import '../../../core/lock/app_switcher_privacy.dart';
 import '../../../core/lock/device_authenticator.dart';
+import '../../../core/preferences/preference_store.dart';
 
 /// The time as the app lock sees it. Tests override it to move time on.
 final appLockClockProvider = Provider<DateTime Function()>(
@@ -63,7 +64,9 @@ class AppLockController extends AsyncNotifier<AppLockState> {
 
   @override
   Future<AppLockState> build() async {
-    final settings = await ref.watch(appLockSettingsStoreProvider).read();
+    final settings = await AppLockSettings.read(
+      ref.watch(preferenceStoreProvider),
+    );
     await _hidePreview(settings.enabled);
     final method = settings.enabled
         ? await _authenticator.available()
@@ -109,7 +112,7 @@ class AppLockController extends AsyncNotifier<AppLockState> {
   }
 
   Future<void> _save(AppLockSettings settings, {UnlockMethod? method}) async {
-    await ref.read(appLockSettingsStoreProvider).write(settings);
+    await settings.write(ref.read(preferenceStoreProvider));
     await _hidePreview(settings.enabled);
     state = AsyncData(
       state.requireValue.copyWith(
