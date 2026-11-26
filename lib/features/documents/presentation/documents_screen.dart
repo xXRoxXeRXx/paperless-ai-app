@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_back_button.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'document_detail_screen.dart';
@@ -123,7 +124,10 @@ class _DocumentListPane extends ConsumerWidget {
     return Scaffold(
       key: const ValueKey('document-list'),
       appBar: AppBar(
-        leading: onLeave == null ? null : BackButton(onPressed: onLeave),
+        leading: switch (onLeave) {
+          null => null,
+          final leave => AppBackButton(onPressed: leave),
+        },
         title: Text(l10n.documentsTitle),
         actions: [if (!semantic) const DocumentSortButton()],
       ),
