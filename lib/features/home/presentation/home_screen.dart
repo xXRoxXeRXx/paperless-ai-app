@@ -121,6 +121,11 @@ class _EntryPoints extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final caps = capabilities;
+    final uploadUnavailable = unavailableReasonText(
+      l10n,
+      caps.upload,
+      missingPermission: l10n.accessUploadMissingPermission,
+    );
     return Column(
       children: [
         _EntryTile(
@@ -146,22 +151,15 @@ class _EntryPoints extends ConsumerWidget {
           icon: Icons.upload_file_outlined,
           title: l10n.homeUpload,
           subtitle: l10n.homeUploadAvailable,
-          unavailableReason: unavailableReasonText(
-            l10n,
-            caps.upload,
-            missingPermission: l10n.accessUploadMissingPermission,
-          ),
+          unavailableReason: uploadUnavailable,
           onTap: () => ref.read(uploadEntryProvider).open(),
         ),
+        // A scan is uploaded: the reason above covers it too.
         _EntryTile(
           icon: Icons.document_scanner_outlined,
           title: l10n.homeScan,
           subtitle: l10n.homeScanAvailable,
-          unavailableReason: unavailableReasonText(
-            l10n,
-            caps.upload,
-            missingPermission: l10n.accessUploadMissingPermission,
-          ),
+          enabled: uploadUnavailable == null,
           onTap: () => startScan(context, ref),
         ),
         if (caps.hasLibraries)
@@ -181,6 +179,7 @@ class _EntryTile extends StatelessWidget {
     required this.title,
     required this.subtitle,
     this.unavailableReason,
+    this.enabled = true,
     this.onTap,
   });
 
@@ -193,12 +192,16 @@ class _EntryTile extends StatelessWidget {
   /// Why the function cannot be used; null when it can.
   final String? unavailableReason;
 
+  /// False disables the function without a reason of its own, when an
+  /// entry nearby already gives it.
+  final bool enabled;
+
   /// Opens the function; null while it is not built yet.
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final available = unavailableReason == null;
+    final available = enabled && unavailableReason == null;
     return AppCard(
       padded: false,
       child: AppListItem(

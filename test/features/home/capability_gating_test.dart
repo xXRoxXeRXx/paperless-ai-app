@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/widgets/app_list_item.dart';
 
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
@@ -67,11 +68,19 @@ void main() {
       find.text('Your API Key lacks the chat permission.'),
       findsOneWidget,
     );
-    // Upload and scan both upload.
+    // Said once: the scan entry below upload is disabled with it.
     expect(
       find.text('Your API Key lacks the upload permission.'),
-      findsNWidgets(2),
+      findsOneWidget,
     );
+    await tester.scrollUntilVisible(find.text('Scan paper'), 100);
+    final scan = tester.widget<AppListItem>(
+      find.ancestor(
+        of: find.text('Scan paper'),
+        matching: find.byType(AppListItem),
+      ),
+    );
+    expect(scan.enabled, isFalse);
   });
 
   testWidgets('connection details show mode and Capabilities', (tester) async {
