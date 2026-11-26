@@ -12,7 +12,6 @@ import '../../../core/widgets/app_list_item.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../connection/presentation/capabilities_state_view.dart';
 import '../../scan/presentation/scan_capture.dart';
-import '../../settings/presentation/settings_button.dart';
 import '../../upload/presentation/upload_controller.dart';
 import '../../upload/presentation/upload_entry.dart';
 
@@ -26,26 +25,13 @@ class HomeScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.appTitle),
-        actions: const [SettingsButton()],
-      ),
+      appBar: AppBar(title: Text(l10n.appTitle)),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(AppSpacingTokens.lg),
           children: [
             const AppCard(tone: AppCardTone.primary, child: _Connected()),
             const SizedBox(height: AppSpacingTokens.lg),
-            AppCard(
-              padded: false,
-              child: AppListItem(
-                leadingIcon: Icons.description_outlined,
-                title: l10n.documentsTitle,
-                subtitle: l10n.documentsEntrySubtitle,
-                trailingIcon: Icons.chevron_right,
-                onTap: () => context.push(AppRoutes.documents),
-              ),
-            ),
             CapabilitiesStateView(
               builder: (context, capabilities) =>
                   _EntryPoints(capabilities: capabilities),
@@ -117,7 +103,7 @@ class _EntryPoints extends ConsumerWidget {
             caps.archiveChat,
             missingPermission: l10n.accessChatMissingPermission,
           ),
-          onTap: () => context.push(AppRoutes.archiveChat),
+          onTap: () => context.go(AppRoutes.archiveChat),
         ),
         // Past chats are on the device, so they open whatever the
         // Capabilities say.

@@ -3,13 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 
+import '../../support/app_shell.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/test_app.dart';
 
 Future<void> _openThemePreview(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Settings'));
-  await tester.pumpAndSettle();
+  await openSettings(tester);
   await tester.scrollUntilVisible(find.text('Preview theme'), 200);
   await tester.pumpAndSettle();
   await tester.tap(find.text('Preview theme'));
