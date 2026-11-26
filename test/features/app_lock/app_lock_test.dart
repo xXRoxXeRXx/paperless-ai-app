@@ -20,6 +20,7 @@ const _locked = AppLockSettings(enabled: true);
 
 final _home = find.text('You are connected');
 final _lockScreen = find.byKey(const Key('appLock.screen'));
+final _cover = find.byKey(const Key('appLock.cover'));
 
 /// Starts connected, with the given lock fakes.
 Future<void> _start(
@@ -93,6 +94,13 @@ Future<void> _tapInLockSection(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  // Lifecycle changes outlive a test on the shared binding.
+  tearDown(
+    () => TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(
+      AppLifecycleState.resumed,
+    ),
+  );
+
   testWidgets('the lock is off by default: the app opens without asking', (
     tester,
   ) async {
@@ -302,5 +310,68 @@ void main() {
     );
     expect(_home, findsOneWidget);
     expect(authenticator.prompts, 1);
+  });
+
+  testWidgets('with the lock on, the app switcher shows a cover instead of '
+      'the content', (tester) async {
+    await _start(tester, lockSettings: FakeAppLockSettingsStore(_locked));
+    expect(_cover, findsNothing);
+
+    // The app switcher opens: the app turns inactive before it hides.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+
+    expect(_cover, findsOneWidget);
+    expect(_home, findsNothing);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(_cover, findsNothing);
+    expect(_home, findsOneWidget);
+  });
+
+  testWidgets('with the lock off, the app switcher shows the content', (
+    tester,
+  ) async {
+    await _start(tester);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+
+    expect(_cover, findsNothing);
+    expect(_home, findsOneWidget);
+  });
+
+  testWidgets('the system preview of the app is turned off with the lock', (
+    tester,
+  ) async {
+    final privacy = FakeAppSwitcherPrivacy();
+    final lockSettings = FakeAppLockSettingsStore();
+    await pumpTestApp(
+      tester,
+      locale: const Locale('en'),
+      store: FakeCredentialStore(_credentials),
+      lockSettings: lockSettings,
+      switcherPrivacy: privacy,
+    );
+    expect(privacy.previewHidden, isFalse);
+
+    await _tapInLockSection(tester, _lockSwitch);
+    expect(privacy.previewHidden, isTrue);
+
+    await _tapInLockSection(tester, _lockSwitch);
+    expect(privacy.previewHidden, isFalse);
+
+    await tester.pumpWidget(const SizedBox());
+    lockSettings.settings = _locked;
+    final restarted = FakeAppSwitcherPrivacy();
+    await pumpTestApp(
+      tester,
+      store: FakeCredentialStore(_credentials),
+      lockSettings: lockSettings,
+      switcherPrivacy: restarted,
+    );
+    expect(restarted.previewHidden, isTrue);
   });
 }

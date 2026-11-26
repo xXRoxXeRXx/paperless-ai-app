@@ -1,4 +1,5 @@
 import 'package:paperless_ai/core/lock/app_lock_settings.dart';
+import 'package:paperless_ai/core/lock/app_switcher_privacy.dart';
 import 'package:paperless_ai/core/lock/device_authenticator.dart';
 
 /// Confirms the owner as the device would, with biometrics or the device
@@ -56,4 +57,13 @@ class FakeClock {
   void advance(Duration duration) => now = now.add(duration);
 
   DateTime call() => now;
+}
+
+/// Records whether the app asked the system to hide its app-switcher
+/// preview (device seam).
+class FakeAppSwitcherPrivacy implements AppSwitcherPrivacy {
+  bool previewHidden = false;
+
+  @override
+  Future<void> hidePreview(bool hidden) async => previewHidden = hidden;
 }

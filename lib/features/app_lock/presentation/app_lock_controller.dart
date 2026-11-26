@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/lock/app_lock_settings.dart';
+import '../../../core/lock/app_switcher_privacy.dart';
 import '../../../core/lock/device_authenticator.dart';
 
 /// The time as the app lock sees it. Tests override it to move time on.
@@ -63,6 +64,7 @@ class AppLockController extends AsyncNotifier<AppLockState> {
   @override
   Future<AppLockState> build() async {
     final settings = await ref.watch(appLockSettingsStoreProvider).read();
+    await _hidePreview(settings.enabled);
     return AppLockState(
       settings: settings,
       locked: settings.enabled,
@@ -105,6 +107,7 @@ class AppLockController extends AsyncNotifier<AppLockState> {
 
   Future<void> _save(AppLockSettings settings, {UnlockMethod? method}) async {
     await ref.read(appLockSettingsStoreProvider).write(settings);
+    await _hidePreview(settings.enabled);
     state = AsyncData(
       state.requireValue.copyWith(
         settings: settings,
@@ -131,6 +134,9 @@ class AppLockController extends AsyncNotifier<AppLockState> {
       state = AsyncData(current.copyWith(locked: true));
     }
   }
+
+  Future<void> _hidePreview(bool hidden) =>
+      ref.read(appSwitcherPrivacyProvider).hidePreview(hidden);
 
   DateTime _now() => ref.read(appLockClockProvider)();
 

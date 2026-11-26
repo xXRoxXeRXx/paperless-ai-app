@@ -20,6 +20,13 @@ class AppLockGate extends ConsumerStatefulWidget {
 class _AppLockGateState extends ConsumerState<AppLockGate> {
   late final AppLifecycleListener _lifecycle;
 
+  /// True while the app is not in the foreground, including while the app
+  /// switcher shows it: the system takes its preview then.
+  bool _away = _isAway(WidgetsBinding.instance.lifecycleState);
+
+  static bool _isAway(AppLifecycleState? state) =>
+      state != null && state != AppLifecycleState.resumed;
+
   @override
   void initState() {
     super.initState();
@@ -30,6 +37,9 @@ class _AppLockGateState extends ConsumerState<AppLockGate> {
           ref.read(appLockControllerProvider.notifier).movedToBackground(),
       onShow: () =>
           ref.read(appLockControllerProvider.notifier).returnedToForeground(),
+      onStateChange: (state) {
+        if (_isAway(state) != _away) setState(() => _away = _isAway(state));
+      },
     );
   }
 
@@ -56,7 +66,10 @@ class _AppLockGateState extends ConsumerState<AppLockGate> {
     });
     final lock = ref.watch(appLockControllerProvider);
     // Until the choice is read, nothing shows: the lock may be on.
-    final hidden = !lock.hasValue || lock.requireValue.locked;
+    final hidden = switch (lock.value) {
+      null => true,
+      final state => state.locked || (_away && state.settings.enabled),
+    };
     return Stack(
       fit: StackFit.expand,
       children: [
