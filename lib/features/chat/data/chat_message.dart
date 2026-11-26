@@ -98,7 +98,10 @@ class ChatConversation {
   bool get isAnswering =>
       messages.isNotEmpty && messages.last.state == AnswerState.streaming;
 
-  /// The last answer failed and its question can be asked again.
-  bool get canRetry =>
-      messages.length >= 2 && messages.last.state == AnswerState.failed;
+  /// The last answer has ended (arrived, stopped or failed) and its
+  /// question can be asked again in its place.
+  bool get canRegenerate =>
+      messages.length >= 2 &&
+      messages.last.role == ChatRole.assistant &&
+      !isAnswering;
 }

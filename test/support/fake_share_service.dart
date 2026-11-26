@@ -5,6 +5,9 @@ class FakeShareService implements ShareService {
   /// Files sent to the share sheet, in order.
   final List<SharedFile> shared = [];
 
+  /// Plain texts sent to the share sheet, in order.
+  final List<String> sharedTexts = [];
+
   /// Files opened in another app, in order.
   final List<SharedFile> opened = [];
 
@@ -18,6 +21,12 @@ class FakeShareService implements ShareService {
   Future<void> share(SharedFile file) async {
     if (failure != null) throw failure!;
     shared.add(file);
+  }
+
+  @override
+  Future<void> shareText(String text) async {
+    if (failure != null) throw failure!;
+    sharedTexts.add(text);
   }
 
   @override

@@ -956,6 +956,30 @@
   "@chatSources": {
     "description": "Chat: heading above the Sources of an answer."
   },
+  "chatCopyAnswer": "Copy answer",
+  "@chatCopyAnswer": {
+    "description": "Chat: tooltip of the action under an answer that copies its text to the clipboard."
+  },
+  "chatAnswerCopied": "Answer copied",
+  "@chatAnswerCopied": {
+    "description": "Chat: confirmation after an answer was copied to the clipboard."
+  },
+  "chatShareAnswer": "Share answer",
+  "@chatShareAnswer": {
+    "description": "Chat: tooltip of the action under an answer that shares its text through the system share sheet."
+  },
+  "chatRegenerate": "Regenerate answer",
+  "@chatRegenerate": {
+    "description": "Chat: tooltip of the action under the latest answer that asks its question again and replaces the answer."
+  },
+  "chatCopyQuestion": "Copy question",
+  "@chatCopyQuestion": {
+    "description": "Chat: what a long press on one of the user's questions does (read by screen readers)."
+  },
+  "chatQuestionCopied": "Question copied",
+  "@chatQuestionCopied": {
+    "description": "Chat: confirmation after a question of the user was copied to the clipboard."
+  },
   "chatErrorDisabled": "Chat is switched off on your Paperless-AI Instance.",
   "@chatErrorDisabled": {
     "description": "Chat: error when RAG/chat is disabled on the Instance (HTTP 409 without code)."
