@@ -1,45 +1,28 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paperless_ai/core/cache/app_cache.dart';
-import 'package:paperless_ai/core/chat_history/chat_history_store.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
-import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
-import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
-import 'package:paperless_ai/core/install/install_marker.dart';
 import 'package:paperless_ai/features/chat/presentation/chat_controller.dart';
-import 'package:paperless_ai/core/upload/pending_upload_store.dart';
 
-import '../../../support/fake_chat_history_store.dart';
 import '../../../support/fake_credential_store.dart';
-import '../../../support/fake_install_marker.dart';
 import '../../../support/fake_instance.dart';
-import '../../../support/fake_pending_upload_store.dart';
+import '../../../support/test_container.dart';
 
 void main() {
   late FakeInstance instance;
 
   Future<ProviderContainer> connected() async {
-    final container = ProviderContainer(
-      overrides: [
-        instanceHttpAdapterProvider.overrideWithValue(instance),
-        credentialStoreProvider.overrideWithValue(
-          FakeCredentialStore(
-            Credentials(
-              url: InstanceUrl.parse(FakeInstance.baseUrl),
-              apiKey: FakeInstance.validKey,
-            ),
-          ),
+    final container = testContainer(
+      instance: instance,
+      store: FakeCredentialStore(
+        Credentials(
+          url: InstanceUrl.parse(FakeInstance.baseUrl),
+          apiKey: FakeInstance.validKey,
         ),
-        appCacheProvider.overrideWithValue(FakeAppCache()),
-        installMarkerProvider.overrideWithValue(FakeInstallMarker()),
-        chatHistoryStoreProvider.overrideWithValue(FakeChatHistoryStore()),
-        pendingUploadStoreProvider.overrideWithValue(FakePendingUploadStore()),
-      ],
+      ),
     );
-    addTearDown(container.dispose);
     await container.read(connectionControllerProvider.future);
     return container;
   }

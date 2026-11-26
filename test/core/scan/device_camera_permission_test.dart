@@ -25,14 +25,16 @@ void main() {
   });
 
   for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
-    test('opens the app page in the system settings on ${platform.name}',
-        () async {
-      debugDefaultTargetPlatformOverride = platform;
+    test(
+      'opens the app page in the system settings on ${platform.name}',
+      () async {
+        debugDefaultTargetPlatformOverride = platform;
 
-      await const DeviceCameraPermission().openSettings();
+        await const DeviceCameraPermission().openSettings();
 
-      expect(calls, ['openSettings']);
-    });
+        expect(calls, ['openSettings']);
+      },
+    );
   }
 
   test('on Android the camera counts as granted without asking', () async {
@@ -40,7 +42,10 @@ void main() {
     // permission itself.
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
 
-    expect(await const DeviceCameraPermission().request(), CameraAccess.granted);
+    expect(
+      await const DeviceCameraPermission().request(),
+      CameraAccess.granted,
+    );
     expect(calls, isEmpty);
   });
 }

@@ -3,16 +3,11 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paperless_ai/core/cache/app_cache.dart';
-import 'package:paperless_ai/core/chat_history/chat_history_store.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
-import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
-import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/instance/session_info.dart';
-import 'package:paperless_ai/core/install/install_marker.dart';
 import 'package:paperless_ai/core/upload/pending_upload_store.dart';
 
 import '../../support/fake_chat_history_store.dart';
@@ -20,6 +15,7 @@ import '../../support/fake_credential_store.dart';
 import '../../support/fake_install_marker.dart';
 import '../../support/fake_instance.dart';
 import '../../support/fake_pending_upload_store.dart';
+import '../../support/test_container.dart';
 
 void main() {
   late FakeInstance instance;
@@ -34,20 +30,14 @@ void main() {
     apiKey: FakeInstance.validKey,
   );
 
-  ProviderContainer makeContainer() {
-    final container = ProviderContainer(
-      overrides: [
-        instanceHttpAdapterProvider.overrideWithValue(instance),
-        credentialStoreProvider.overrideWithValue(store),
-        appCacheProvider.overrideWithValue(cache),
-        installMarkerProvider.overrideWithValue(marker),
-        chatHistoryStoreProvider.overrideWithValue(history),
-        pendingUploadStoreProvider.overrideWithValue(pendingUploads),
-      ],
-    );
-    addTearDown(container.dispose);
-    return container;
-  }
+  ProviderContainer makeContainer() => testContainer(
+    instance: instance,
+    store: store,
+    cache: cache,
+    marker: marker,
+    history: history,
+    pendingUploads: pendingUploads,
+  );
 
   setUp(() {
     instance = FakeInstance();
