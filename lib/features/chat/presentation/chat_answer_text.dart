@@ -31,12 +31,20 @@ List<AnswerPart> answerParts(String text, List<ChatSource> sources) {
 }
 
 /// An answer text with its Source markers shown as small numbered badges
-/// that name their Source.
+/// that name their Source. Tapping a marker calls [onOpenSource].
 class ChatAnswerText extends StatelessWidget {
-  const ChatAnswerText({super.key, required this.text, required this.sources});
+  const ChatAnswerText({
+    super.key,
+    required this.text,
+    required this.sources,
+    this.onOpenSource,
+  });
 
   final String text;
   final List<ChatSource> sources;
+
+  /// Opens the Source a tapped marker cites.
+  final ValueChanged<ChatSource>? onOpenSource;
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +57,12 @@ class ChatAnswerText extends StatelessWidget {
             if (part.source case final source?)
               WidgetSpan(
                 alignment: PlaceholderAlignment.middle,
-                child: SourceMarker(source: source),
+                child: SourceMarker(
+                  source: source,
+                  onTap: onOpenSource == null
+                      ? null
+                      : () => onOpenSource!(source),
+                ),
               )
             else
               TextSpan(text: part.text),
@@ -60,17 +73,25 @@ class ChatAnswerText extends StatelessWidget {
 }
 
 /// A marker in the answer text: the Source's number in a badge, with a
-/// tooltip naming the Source it cites.
+/// tooltip naming the Source it cites. Tapping it calls [onTap].
 class SourceMarker extends StatelessWidget {
-  const SourceMarker({super.key, required this.source});
+  const SourceMarker({super.key, required this.source, this.onTap});
 
   final ChatSource source;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => Tooltip(
     message: AppLocalizations.of(context)
         .chatSourceMarker(source.number, source.title),
-    child: SourceNumberBadge(source.number),
+    child: Semantics(
+      button: onTap != null,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SourceNumberBadge(source.number),
+      ),
+    ),
   );
 }
 

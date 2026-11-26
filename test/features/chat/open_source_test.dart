@@ -70,4 +70,17 @@ void main() {
       isNotEmpty,
     );
   });
+
+  testWidgets('tapping a marker in the answer opens its Document', (
+    tester,
+  ) async {
+    final instance = _instanceAnswering();
+    await _askArchive(tester, instance);
+
+    await tester.tap(find.byTooltip('Source 1: Water bill'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Water bill 2026'), findsOneWidget);
+    expect(find.text('Details'), findsOneWidget);
+  });
 }

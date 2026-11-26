@@ -172,7 +172,11 @@ class _Answer extends StatelessWidget {
               ],
             ),
           if (answer.text.isNotEmpty)
-            ChatAnswerText(text: answer.text, sources: answer.sources),
+            ChatAnswerText(
+              text: answer.text,
+              sources: answer.sources,
+              onOpenSource: (source) => openSource(context, source),
+            ),
           if (answer.state == AnswerState.stopped) ...[
             const SizedBox(height: AppSpacingTokens.xs),
             Text(l10n.chatStopped, style: muted),
