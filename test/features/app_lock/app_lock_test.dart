@@ -4,6 +4,7 @@ import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/lock/app_lock_settings.dart';
 import 'package:paperless_ai/core/lock/device_authenticator.dart';
+import 'package:paperless_ai/core/widgets/app_segmented_choice.dart';
 import 'package:paperless_ai/features/home/presentation/home_screen.dart';
 
 import '../../support/fake_app_lock.dart';
@@ -388,4 +389,32 @@ void main() {
     expect(_home, findsOneWidget);
     expect(authenticator.prompts, 0);
   });
+
+  for (final locale in const [Locale('en'), Locale('de')]) {
+    testWidgets('the background times fit a small phone '
+        '(${locale.languageCode})', (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await pumpTestApp(
+        tester,
+        locale: locale,
+        store: FakeCredentialStore(_credentials),
+        lockSettings: FakeAppLockSettingsStore(_locked),
+      );
+      await tester.scrollUntilVisible(
+        find.byType(AppSegmentedChoice<Duration>).hitTestable(),
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byType(HomeScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
