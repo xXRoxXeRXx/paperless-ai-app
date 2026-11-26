@@ -18,14 +18,21 @@ abstract interface class AppCache {
   /// Stores [bytes] under [key], replacing what was there.
   Future<void> write(String key, Uint8List bytes);
 
+  /// Deletes the least recently used entries until at most [limitBytes]
+  /// remain, for a limit the user just lowered.
+  Future<void> trim(int limitBytes);
+
   /// Deletes every entry.
   Future<void> clear();
+
+  /// How many bytes the cache holds on the device.
+  Future<int> size();
 }
 
 /// [AppCache] in files on disk, limited to what [limitBytes] answers in
 /// total. Above the limit the least recently used entries are deleted
-/// first. The limit is read on every write, so a changed setting applies
-/// on the next one.
+/// first. The limit is read on every write; [trim] applies a lowered one
+/// at once.
 class DiskAppCache implements AppCache {
   DiskAppCache({
     required this._directory,
@@ -104,6 +111,22 @@ class DiskAppCache implements AppCache {
   }
 
   @override
+  Future<void> trim(int limitBytes) => _serial(() async {
+    if (await (await _directory()).exists()) await _evict(limitBytes);
+  });
+
+  @override
+  Future<int> size() => _serial(() async {
+    final directory = await _directory();
+    if (!await directory.exists()) return 0;
+    var total = 0;
+    await for (final entity in directory.list(recursive: true)) {
+      if (entity is File) total += (await entity.stat()).size;
+    }
+    return total;
+  });
+
+  @override
   Future<void> clear() => _serial(() async {
     final directory = await _directory();
     if (await directory.exists()) await directory.delete(recursive: true);
@@ -121,6 +144,12 @@ final appCacheProvider = Provider<AppCache>(
         .read(cacheLimitProvider.future)
         .catchError((Object _) => DiskAppCache.defaultLimitBytes),
   ),
+);
+
+/// How much the cache holds on the device, read afresh each time it is
+/// watched.
+final cacheSizeProvider = FutureProvider.autoDispose<int>(
+  (ref) => ref.watch(appCacheProvider).size(),
 );
 
 /// Where [DiskAppCache] keeps its files. Other device code may keep files

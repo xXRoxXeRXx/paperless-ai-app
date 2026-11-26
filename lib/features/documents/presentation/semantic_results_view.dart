@@ -1,8 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../../app/router.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/widgets/app_list_item.dart';
@@ -12,6 +10,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../data/semantic_match.dart';
 import 'document_list_controller.dart';
 import 'document_row.dart';
+import 'document_selection.dart';
 import 'semantic_search_controller.dart';
 import 'snippet_text.dart';
 
@@ -75,12 +74,15 @@ class _SemanticMatchTile extends ConsumerWidget {
         .watch(documentThumbnailProvider(match.documentId))
         .value;
     final line = documentDateLine(context, match.created, match.correspondent);
+    final open = ref.watch(documentIsOpen(match.documentId));
     return AppListItem(
       leading: AppThumbnail(bytes: thumbnail),
       title: match.title,
       subtitle: line.isEmpty ? null : line,
       below: match.snippet.isEmpty ? null : SnippetText(match.snippet),
-      onTap: () => context.push(AppRoutes.documentDetail(match.documentId)),
+      selected: open,
+      onTap: () =>
+          ref.read(documentSelectionProvider.notifier).open(match.documentId),
     );
   }
 }

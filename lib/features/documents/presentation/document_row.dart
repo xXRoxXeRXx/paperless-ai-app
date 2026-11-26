@@ -1,13 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-import '../../../app/router.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_thumbnail.dart';
 import '../data/document.dart';
 import 'document_list_controller.dart';
+import 'document_selection.dart';
 import 'snippet_text.dart';
 
 /// A Document's created date (in the app's language) and correspondent,
@@ -25,7 +24,7 @@ String documentDateLine(
 }
 
 /// One Document in the list: thumbnail, title, date, correspondent and
-/// tags. Opens the Document on tap.
+/// tags. Opens the Document on tap, beside or in place of the list.
 class DocumentRowTile extends ConsumerWidget {
   const DocumentRowTile({super.key, required this.row});
 
@@ -35,6 +34,7 @@ class DocumentRowTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final metadata = ref.watch(documentMetadataProvider).value;
     final thumbnail = ref.watch(documentThumbnailProvider(row.id)).value;
+    final open = ref.watch(documentIsOpen(row.id));
 
     final correspondent = row.correspondentId == null
         ? null
@@ -58,7 +58,8 @@ class DocumentRowTile extends ConsumerWidget {
       subtitle: lines.isEmpty ? null : lines.join('\n'),
       isThreeLine: lines.length > 1,
       below: row.snippet == null ? null : SnippetText(row.snippet!),
-      onTap: () => context.push(AppRoutes.documentDetail(row.id)),
+      selected: open,
+      onTap: () => ref.read(documentSelectionProvider.notifier).open(row.id),
     );
   }
 }

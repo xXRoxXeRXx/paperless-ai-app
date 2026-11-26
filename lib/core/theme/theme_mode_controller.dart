@@ -1,15 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// The user's theme choice: system, light or dark. Defaults to system.
-///
-/// Held in memory for now; persisting it belongs to a later settings ticket.
-class ThemeModeController extends Notifier<ThemeMode> {
-  @override
-  ThemeMode build() => ThemeMode.system;
+import '../preferences/preference_store.dart';
 
-  void select(ThemeMode mode) => state = mode;
-}
-
+/// The user's theme choice: system, light or dark. Defaults to system and
+/// is kept for the next app start. Read the current mode through
+/// [themeModeProvider].
 final themeModeControllerProvider =
-    NotifierProvider<ThemeModeController, ThemeMode>(ThemeModeController.new);
+    AsyncNotifierProvider<EnumPreference<ThemeMode>, ThemeMode>(
+      () => EnumPreference(
+        key: 'theme_mode',
+        values: ThemeMode.values,
+        fallback: ThemeMode.system,
+      ),
+    );
+
+/// The theme mode to show: the user's choice, or system while it loads.
+final themeModeProvider = Provider<ThemeMode>(
+  (ref) => ref.watch(themeModeControllerProvider).value ?? ThemeMode.system,
+);

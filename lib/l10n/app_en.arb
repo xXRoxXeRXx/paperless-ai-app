@@ -12,6 +12,86 @@
   "@startUnofficialBadge": {
     "description": "Badge clarifying the app is not made by the Paperless-AI project."
   },
+  "settingsTitle": "Settings",
+  "@settingsTitle": {
+    "description": "Title of the Settings screen and tooltip of the button that opens it."
+  },
+  "languageSectionTitle": "Language",
+  "@languageSectionTitle": {
+    "description": "Heading above the language choice in Settings."
+  },
+  "languageSystem": "System language",
+  "@languageSystem": {
+    "description": "Language option that follows the device language."
+  },
+  "cacheSectionTitle": "Storage",
+  "@cacheSectionTitle": {
+    "description": "Heading above the cache settings."
+  },
+  "cacheSize": "Cache size",
+  "@cacheSize": {
+    "description": "How much thumbnails and Document files take on the device."
+  },
+  "cacheLimit": "Cache limit",
+  "@cacheLimit": {
+    "description": "The most the cache may keep on the device."
+  },
+  "cacheLimitChange": "Change cache limit",
+  "@cacheLimitChange": {
+    "description": "Tooltip of the button that opens the cache limit choices."
+  },
+  "cacheClear": "Clear cache",
+  "@cacheClear": {
+    "description": "Button that deletes all cached thumbnails and Document files now."
+  },
+  "settingsKeyPermissions": "Key permissions",
+  "@settingsKeyPermissions": {
+    "description": "Settings row listing what the API Key may do."
+  },
+  "keyPermissionRead": "Read",
+  "@keyPermissionRead": {
+    "description": "API Key permission to read Documents, in a comma-separated list."
+  },
+  "keyPermissionChat": "Chat",
+  "@keyPermissionChat": {
+    "description": "API Key permission to use the chats, in a comma-separated list."
+  },
+  "keyPermissionUpload": "Upload",
+  "@keyPermissionUpload": {
+    "description": "API Key permission to add Documents, in a comma-separated list."
+  },
+  "aboutSectionTitle": "About",
+  "@aboutSectionTitle": {
+    "description": "Heading above the information about the app in Settings."
+  },
+  "aboutUnofficialTitle": "Unofficial community client",
+  "@aboutUnofficialTitle": {
+    "description": "Title of the notice that the app is not official."
+  },
+  "aboutUnofficialBody": "This app is not made by the Paperless-AI project. Report problems with the app to its source repository.",
+  "@aboutUnofficialBody": {
+    "description": "Notice that the app is not made by the Paperless-AI project."
+  },
+  "aboutVersion": "Version",
+  "@aboutVersion": {
+    "description": "Settings row with the installed app version."
+  },
+  "aboutSourceCode": "Source code",
+  "@aboutSourceCode": {
+    "description": "Settings row with the link to the app's source repository; tapping copies it."
+  },
+  "aboutLinkCopied": "Link copied",
+  "@aboutLinkCopied": {
+    "description": "Shown after the source repository link was copied."
+  },
+  "aboutLicence": "Licence",
+  "@aboutLicence": {
+    "description": "Settings row with the app's licence; tapping lists all licences."
+  },
+  "aboutLicenceName": "MIT License",
+  "@aboutLicenceName": {
+    "description": "The licence the app is published under (see LICENSE), shown under the licence row."
+  },
   "themeSectionTitle": "Appearance",
   "@themeSectionTitle": {
     "description": "Heading above the theme mode choice."
@@ -278,12 +358,12 @@
       }
     }
   },
-  "homeConnectionDetails": "Connection details",
-  "@homeConnectionDetails": {
+  "connectionDetails": "Connection details",
+  "@connectionDetails": {
     "description": "Entry that opens the connection summary."
   },
-  "homeConnectionDetailsSubtitle": "Archive mode and what your API Key may do",
-  "@homeConnectionDetailsSubtitle": {
+  "connectionDetailsSubtitle": "Archive mode and what your API Key may do",
+  "@connectionDetailsSubtitle": {
     "description": "Subtitle of the connection details entry."
   },
   "homeComingLater": "This arrives in a later version of the app.",
@@ -470,6 +550,14 @@
   "documentsEntrySubtitle": "Browse everything in your archive.",
   "@documentsEntrySubtitle": {
     "description": "Home entry to the Document list: subtitle."
+  },
+  "documentsNoneOpenTitle": "No document open",
+  "@documentsNoneOpenTitle": {
+    "description": "Document list on a wide screen: title of the pane beside the list while no Document is open."
+  },
+  "documentsNoneOpenBody": "Pick a document from the list to see it here.",
+  "@documentsNoneOpenBody": {
+    "description": "Document list on a wide screen: explanation under documentsNoneOpenTitle."
   },
   "documentsSort": "Sort",
   "@documentsSort": {
@@ -1241,5 +1329,70 @@
   "uploadScan": "Scan paper",
   "@uploadScan": {
     "description": "Upload form: button that scans paper with the camera."
+  },
+  "appLockLockedTitle": "Paperless-AI is locked",
+  "@appLockLockedTitle": {
+    "description": "Shown on the lock screen while the app lock is on and not yet confirmed."
+  },
+  "appLockBiometricsHint": "Unlock with Face ID, fingerprint or your device PIN.",
+  "@appLockBiometricsHint": {
+    "description": "Lock screen hint when the device has biometrics."
+  },
+  "appLockDeviceCredentialHint": "Unlock with your device PIN.",
+  "@appLockDeviceCredentialHint": {
+    "description": "Lock screen hint when the device has no biometrics, only a PIN, pattern or passcode."
+  },
+  "appLockUnlock": "Unlock",
+  "@appLockUnlock": {
+    "description": "Lock screen button that asks for biometrics or the device PIN again."
+  },
+  "appLockUnlockReason": "Unlock Paperless-AI",
+  "@appLockUnlockReason": {
+    "description": "Reason shown in the system prompt for biometrics or the device PIN when unlocking."
+  },
+  "appLockEnableReason": "Turn on the app lock",
+  "@appLockEnableReason": {
+    "description": "Reason shown in the system prompt when the user turns the app lock on."
+  },
+  "appLockSectionTitle": "App lock",
+  "@appLockSectionTitle": {
+    "description": "Settings heading above the app lock choices."
+  },
+  "appLockSwitch": "Lock the app",
+  "@appLockSwitch": {
+    "description": "Settings switch that turns the app lock on or off."
+  },
+  "appLockSwitchSubtitle": "Ask for Face ID, fingerprint or device PIN when the app opens.",
+  "@appLockSwitchSubtitle": {
+    "description": "Explains the app lock switch."
+  },
+  "appLockTimeoutLabel": "Lock again after time in the background",
+  "@appLockTimeoutLabel": {
+    "description": "Settings row for how long the app may stay in the background before it locks again; the chosen time shows below."
+  },
+  "appLockTimeoutImmediately": "Immediately",
+  "@appLockTimeoutImmediately": {
+    "description": "Background time option: lock on every return to the app."
+  },
+  "appLockNoScreenLock": "Set up a screen lock on this device first.",
+  "@appLockNoScreenLock": {
+    "description": "Shown when the app lock cannot be turned on because the device has no PIN, pattern, passcode or biometrics."
+  },
+  "appLockInactive": "The app lock is inactive until you set up a screen lock on this device.",
+  "@appLockInactive": {
+    "description": "Shown on start and in Settings when the app lock is on but the device has no screen lock, so the app opens unlocked."
+  },
+  "appLockTimeoutMinutes": "{minutes} min",
+  "@appLockTimeoutMinutes": {
+    "description": "Background time option in minutes.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "appLockTimeoutChange": "Change when the app locks again",
+  "@appLockTimeoutChange": {
+    "description": "Tooltip of the menu that picks the background time before the app locks again."
   }
 }

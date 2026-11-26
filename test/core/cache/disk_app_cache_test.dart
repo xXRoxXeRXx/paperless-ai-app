@@ -59,6 +59,28 @@ void main() {
     expect(await cache.read('thumb/3'), isNotNull);
   });
 
+  test('trim deletes the least recently used entries down to a lowered '
+      'limit at once', () async {
+    final cache = cacheWith(limitBytes: 12);
+    await cache.write('thumb/1', bytes(4));
+    await cache.write('thumb/2', bytes(4));
+    await cache.write('thumb/3', bytes(4));
+    await cache.read('thumb/1');
+
+    await cache.trim(8);
+
+    expect(await cache.size(), 8);
+    expect(await cache.read('thumb/1'), isNotNull);
+    expect(await cache.read('thumb/2'), isNull);
+    expect(await cache.read('thumb/3'), isNotNull);
+  });
+
+  test('trim on an empty cache does nothing', () async {
+    await cacheWith().trim(8);
+
+    expect(await cacheWith().size(), 0);
+  });
+
   test('an entry larger than the limit is not kept', () async {
     final cache = cacheWith(limitBytes: 10);
 
@@ -109,5 +131,22 @@ void main() {
 
     expect(await cache.read('thumb/1'), isNull);
     expect(await cache.read('file/1'), isNull);
+  });
+
+  test('size counts every entry, also files in sub-folders', () async {
+    File('${root.path}/shared/Invoice.pdf')
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(bytes(8));
+    final cache = cacheWith();
+    await cache.write('thumb/1', bytes(4));
+    await cache.write('file/1', bytes(3));
+
+    expect(await cache.size(), 15);
+  });
+
+  test('size is zero before anything was cached', () async {
+    root.deleteSync(recursive: true);
+
+    expect(await cacheWith().size(), 0);
   });
 }

@@ -122,6 +122,26 @@ void main() {
     );
   });
 
+  testWidgets('on a tablet a result opens beside the results', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 800);
+    addTearDown(tester.view.reset);
+    await _openDocuments(tester, _withSources());
+    await _switchToSemantic(tester);
+    await _search(tester, 'energy');
+
+    await tester.tap(find.text('Electricity bill').first);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is DocumentDetailScreen && w.documentId == 9,
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Water bill'), findsOneWidget);
+  });
+
   testWidgets('the toggle is hidden when the key lacks the chat permission', (
     tester,
   ) async {
