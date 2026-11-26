@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/capabilities/capabilities_text.dart';
+import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import 'chat_state_view.dart';
 
 /// Why a chat with [access] cannot be used; null when it can, and while
 /// the Capabilities are not known yet.
@@ -29,8 +29,7 @@ class ChatUnavailableView extends StatelessWidget {
   final String reason;
 
   @override
-  Widget build(BuildContext context) => ChatStateView(
-    available: false,
+  Widget build(BuildContext context) => AppStateView(
     icon: Icons.forum_outlined,
     title: title,
     badge: AppLocalizations.of(context).chatUnavailableBadge,

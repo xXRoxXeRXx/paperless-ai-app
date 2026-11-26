@@ -10,6 +10,7 @@ import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_frame.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_message_field.dart';
+import '../../../core/widgets/app_state_view.dart';
 import '../../../core/widgets/app_suggestion_chip.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/chat_event.dart';
@@ -17,7 +18,6 @@ import 'chat_answer_text.dart';
 import 'chat_controller.dart';
 import 'chat_message_actions.dart';
 import 'chat_sources.dart';
-import 'chat_state_view.dart';
 
 /// A whole conversation: the messages, oldest at the top, and the
 /// question field with its send and stop button. Works for any
@@ -176,7 +176,7 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
       children: [
         Expanded(
           child: messages.isEmpty
-              ? ChatStateView(
+              ? AppStateView.ai(
                   title: widget.emptyTitle,
                   message: widget.emptyMessage,
                   footer: widget.starterPrompts.isEmpty
