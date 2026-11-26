@@ -168,10 +168,10 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
                                     ? _Question(message.text)
                                     : _Answer(
                                         answer: message,
-                                        onRetry:
+                                        onRegenerate:
                                             position == messages.length - 1 &&
-                                                conversation.canRetry
-                                            ? controller.retry
+                                                conversation.canRegenerate
+                                            ? controller.regenerate
                                             : null,
                                       );
                               },
@@ -265,12 +265,13 @@ class _Question extends StatelessWidget {
 /// An answer of the Instance: progress line, text with markers, its state
 /// and the Sources it cites.
 class _Answer extends StatelessWidget {
-  const _Answer({required this.answer, required this.onRetry});
+  const _Answer({required this.answer, required this.onRegenerate});
 
   final ChatMessage answer;
 
-  /// Asks the question again; null when this answer cannot be retried.
-  final VoidCallback? onRetry;
+  /// Asks the question again in place of this answer; null unless it is
+  /// the latest answer and has ended.
+  final VoidCallback? onRegenerate;
 
   @override
   Widget build(BuildContext context) {
@@ -313,10 +314,10 @@ class _Answer extends StatelessWidget {
             Text(l10n.chatStopped, style: muted),
           ],
           if (answer.state case AnswerState.complete || AnswerState.stopped)
-            ChatAnswerActions(text: answer.text),
+            ChatAnswerActions(text: answer.text, onRegenerate: onRegenerate),
           if (answer.state == AnswerState.failed) ...[
             const SizedBox(height: AppSpacingTokens.sm),
-            _Failure(failure: answer.failure, onRetry: onRetry),
+            _Failure(failure: answer.failure, onRetry: onRegenerate),
           ],
           if (answer.sources.isNotEmpty) _Sources(answer.sources),
         ],

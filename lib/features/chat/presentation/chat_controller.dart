@@ -15,7 +15,7 @@ export '../data/chat_repository.dart' show ChatRole;
 
 /// Runs one conversation with the Instance: sends questions with the
 /// earlier turns, builds each answer from the streamed events, and lets
-/// the user stop an answer or retry a failed one.
+/// the user stop an answer or ask for the latest one again.
 ///
 /// Every ended answer is kept in the chat history on the device
 /// ([chatHistoryProvider]), so the conversation can be continued later.
@@ -108,9 +108,12 @@ abstract class ChatController extends Notifier<ChatConversation> {
     await _send(text, state.messages);
   }
 
-  /// Asks the question of a failed answer again, with the same history.
-  Future<void> retry() async {
-    if (!state.canRetry) return;
+  /// Asks the question of the latest answer (arrived, stopped or failed)
+  /// again with the same earlier turns. The new answer replaces that
+  /// question and answer, here and in the history, so the conversation
+  /// stays linear.
+  Future<void> regenerate() async {
+    if (!state.canRegenerate) return;
     final messages = state.messages;
     final question = messages[messages.length - 2].text;
     await _send(question, messages.sublist(0, messages.length - 2));

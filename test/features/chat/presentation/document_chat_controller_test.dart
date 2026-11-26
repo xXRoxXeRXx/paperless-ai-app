@@ -141,7 +141,7 @@ void main() {
       final answer = conversation(container, 77).messages.last;
       expect(answer.state, AnswerState.failed);
       expect(answer.failure, isA<NotFoundError>());
-      expect(conversation(container, 77).canRetry, isTrue);
+      expect(conversation(container, 77).canRegenerate, isTrue);
     },
   );
 

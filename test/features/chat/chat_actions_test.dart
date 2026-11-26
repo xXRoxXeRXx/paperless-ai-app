@@ -106,4 +106,42 @@ void main() {
 
     expect(share.sharedTexts, ['Once upon']);
   });
+
+  testWidgets('regenerating the latest answer asks again with the earlier '
+      'turns and replaces it, also in the history on the device', (
+    tester,
+  ) async {
+    final instance = FakeInstance();
+    final history = FakeChatHistoryStore();
+    await _openChat(tester, instance, history: history);
+    await _ask(tester, instance, 'Water costs?', '40 EUR.');
+    await _ask(tester, instance, 'And last year?', '30 EUR.');
+    // Only the latest answer can be regenerated.
+    expect(find.byTooltip('Regenerate answer'), findsOneWidget);
+
+    instance.chatChunks = [FakeSse.delta('35 EUR.'), FakeSse.done()];
+    await tester.tap(find.byTooltip('Regenerate answer'));
+    await tester.pumpAndSettle();
+
+    final sent = instance.requests.last.data as Map<Object?, Object?>;
+    expect(sent['question'], 'And last year?');
+    expect(sent['history'], [
+      {'role': 'user', 'content': 'Water costs?'},
+      {'role': 'assistant', 'content': '40 EUR.'},
+    ]);
+    expect(find.text('And last year?'), findsOneWidget);
+    expect(find.text('30 EUR.', findRichText: true), findsNothing);
+    expect(find.text('35 EUR.', findRichText: true), findsOneWidget);
+
+    // After a restart the past chat holds the new answer only.
+    await tester.pumpWidget(const SizedBox());
+    await _openChat(tester, instance, history: history);
+    await tester.tap(find.byTooltip('Past chats'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Water costs?'));
+    await tester.pumpAndSettle();
+    expect(find.text('And last year?'), findsOneWidget);
+    expect(find.text('30 EUR.', findRichText: true), findsNothing);
+    expect(find.text('35 EUR.', findRichText: true), findsOneWidget);
+  });
 }

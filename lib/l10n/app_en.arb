@@ -968,6 +968,10 @@
   "@chatShareAnswer": {
     "description": "Chat: tooltip of the action under an answer that shares its text through the system share sheet."
   },
+  "chatRegenerate": "Regenerate answer",
+  "@chatRegenerate": {
+    "description": "Chat: tooltip of the action under the latest answer that asks its question again and replaces the answer."
+  },
   "chatErrorDisabled": "Chat is switched off on your Paperless-AI Instance.",
   "@chatErrorDisabled": {
     "description": "Chat: error when RAG/chat is disabled on the Instance (HTTP 409 without code)."

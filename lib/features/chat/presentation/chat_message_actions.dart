@@ -7,12 +7,21 @@ import '../../../core/share/share_service.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
-/// The subtle row of actions under an answer: copy it or share it.
+/// The subtle row of actions under an ended answer: copy it, share it
+/// and, on the latest answer, ask for it again.
 class ChatAnswerActions extends ConsumerWidget {
-  const ChatAnswerActions({super.key, required this.text});
+  const ChatAnswerActions({
+    super.key,
+    required this.text,
+    required this.onRegenerate,
+  });
 
   /// The answer text, as the Instance sent it.
   final String text;
+
+  /// Asks the question again in place of this answer; null hides the
+  /// action.
+  final VoidCallback? onRegenerate;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -20,17 +29,23 @@ class ChatAnswerActions extends ConsumerWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        AppIconButton(
+        AppIconButton.compact(
           icon: Icons.copy_outlined,
           tooltip: l10n.chatCopyAnswer,
           onPressed: () =>
               copyChatText(ref, text, (l10n) => l10n.chatAnswerCopied),
         ),
-        AppIconButton(
+        AppIconButton.compact(
           icon: Icons.share_outlined,
           tooltip: l10n.chatShareAnswer,
           onPressed: () => ref.read(shareServiceProvider).shareText(text),
         ),
+        if (onRegenerate != null)
+          AppIconButton.compact(
+            icon: Icons.refresh,
+            tooltip: l10n.chatRegenerate,
+            onPressed: onRegenerate,
+          ),
       ],
     );
   }
