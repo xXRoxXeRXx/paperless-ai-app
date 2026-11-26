@@ -155,6 +155,26 @@ void main() {
       expect(find.text('1 GB'), findsOneWidget);
     });
 
+    testWidgets('lowering the limit trims the cache right away', (
+      tester,
+    ) async {
+      final cache = FakeAppCache()
+        ..entries['file/1'] = Uint8List(80 * mb)
+        ..entries['file/2'] = Uint8List(80 * mb);
+      await pumpTestApp(tester, locale: const Locale('en'), cache: cache);
+      await openSettings(tester);
+      await scrollTo(tester, find.text('Cache limit'));
+      expect(find.text('160 MB'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Change cache limit'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('100 MB'));
+      await tester.pumpAndSettle();
+
+      expect(cache.entries.keys, ['file/2']);
+      expect(find.text('80 MB'), findsOneWidget);
+    });
+
     testWidgets('sizes are written the German way', (tester) async {
       final cache = FakeAppCache()..entries['thumb/1'] = Uint8List(mb ~/ 2 * 3);
       await pumpTestApp(tester, locale: const Locale('de'), cache: cache);
