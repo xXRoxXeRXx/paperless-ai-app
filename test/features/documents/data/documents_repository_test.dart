@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
@@ -145,6 +147,15 @@ void main() {
       expect(metadata.correspondentName(3), 'ACME Corp');
       expect(metadata.documentTypeName(1), 'Bill');
       expect(metadata.tagName(99), isNull);
+      expect(metadata.tag(5)!.color, const Color(0xFFA6CEE3));
+    });
+
+    test('a tag colour that is no #rrggbb is left out', () async {
+      instance.tags = const [FakeMetadataItem(5, 'Invoice', color: 'teal')];
+
+      final metadata = await repository().fetchMetadata();
+
+      expect(metadata.tag(5)!.color, isNull);
     });
 
     test('tells apart equal ids from different Libraries', () async {

@@ -1,3 +1,5 @@
+import 'dart:ui' show Color;
+
 /// A tag, correspondent or document type from `GET /api/metadata`.
 class MetadataItem {
   const MetadataItem({
@@ -16,8 +18,8 @@ class MetadataItem {
   /// unique within one Library there.
   final int? libraryId;
 
-  /// Tags only: a CSS color such as `#a6cee3`.
-  final String? color;
+  /// Tags only; null when the Instance sent none or not as `#rrggbb`.
+  final Color? color;
 
   static MetadataItem? tryParse(Object? json) {
     if (json is! Map) return null;
@@ -32,9 +34,17 @@ class MetadataItem {
       name: name,
       documentCount: count is int ? count : null,
       libraryId: library is int ? library : null,
-      color: color is String ? color : null,
+      color: _parseColor(color),
     );
   }
+}
+
+/// A CSS colour such as `#a6cee3`, fully opaque; null for anything else.
+Color? _parseColor(Object? css) {
+  final hex = RegExp(r'^#([0-9a-fA-F]{6})$')
+      .firstMatch(css is String ? css : '');
+  if (hex == null) return null;
+  return Color(0xFF000000 | int.parse(hex.group(1)!, radix: 16));
 }
 
 /// The names behind the ids in Document rows and facets, across every

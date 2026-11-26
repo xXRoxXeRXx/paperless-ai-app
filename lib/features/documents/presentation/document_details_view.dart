@@ -142,13 +142,7 @@ class _TagLabel extends StatelessWidget {
   const _TagLabel({required this.name, this.color});
 
   final String name;
-  final String? color;
-
-  static Color? _parse(String? css) {
-    final hex = RegExp(r'^#([0-9a-fA-F]{6})$').firstMatch(css ?? '');
-    if (hex == null) return null;
-    return Color(0xFF000000 | int.parse(hex.group(1)!, radix: 16));
-  }
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -159,7 +153,7 @@ class _TagLabel extends StatelessWidget {
         Icon(
           Icons.circle,
           size: AppSpacingTokens.sm + AppSpacingTokens.xs,
-          color: _parse(color) ?? theme.colorScheme.primary,
+          color: color ?? theme.colorScheme.primary,
         ),
         const SizedBox(width: AppSpacingTokens.xs),
         Text(name, style: theme.textTheme.bodyLarge),
