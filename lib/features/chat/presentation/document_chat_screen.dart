@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/capabilities/capabilities_text.dart';
+import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../documents/presentation/document_detail_controller.dart';
@@ -49,6 +52,13 @@ class DocumentChatScreen extends ConsumerWidget {
               ),
           ],
         ),
+        actions: [
+          AppIconButton(
+            icon: Icons.history,
+            tooltip: l10n.chatHistoryTitle,
+            onPressed: () => context.push(AppRoutes.chatHistory),
+          ),
+        ],
       ),
       body: unavailable != null
           ? AppStateView(

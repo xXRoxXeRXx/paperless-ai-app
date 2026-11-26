@@ -37,8 +37,9 @@ abstract final class AppRoutes {
   /// The Archive Chat.
   static const archiveChat = '/home/chat';
 
-  /// The past Archive Chats and Document Chats kept on the device.
-  static const chatHistory = '$archiveChat/history';
+  /// The past Archive Chats and Document Chats kept on the device. Not
+  /// below the Archive Chat, so it opens also while that is unavailable.
+  static const chatHistory = '/home/chats';
 
   /// Theme preview: the shared widgets in light and dark mode. Reachable
   /// with and without a connection.
@@ -104,12 +105,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'chat',
             builder: (context, state) => const ArchiveChatScreen(),
-            routes: [
-              GoRoute(
-                path: 'history',
-                builder: (context, state) => const ChatHistoryScreen(),
-              ),
-            ],
+          ),
+          GoRoute(
+            path: 'chats',
+            builder: (context, state) => const ChatHistoryScreen(),
           ),
           GoRoute(
             path: 'documents',

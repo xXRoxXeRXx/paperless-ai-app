@@ -143,6 +143,14 @@ class _EntryPoints extends StatelessWidget {
           ),
           onTap: () => context.push(AppRoutes.archiveChat),
         ),
+        // Past chats are on the device, so they open whatever the
+        // Capabilities say.
+        _EntryTile(
+          icon: Icons.history,
+          title: l10n.chatHistoryTitle,
+          subtitle: l10n.homePastChatsSubtitle,
+          onTap: () => context.push(AppRoutes.chatHistory),
+        ),
         _EntryTile(
           icon: Icons.upload_file_outlined,
           title: l10n.homeUpload,

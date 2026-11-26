@@ -240,6 +240,10 @@
   "@homeArchiveChatAvailable": {
     "description": "Subtitle of the Archive Chat entry when it can be used."
   },
+  "homePastChatsSubtitle": "Continue or delete your earlier chats.",
+  "@homePastChatsSubtitle": {
+    "description": "Subtitle of the past chats entry on Home; its title is chatHistoryTitle."
+  },
   "homeUpload": "Upload",
   "@homeUpload": {
     "description": "Entry point for adding documents."
