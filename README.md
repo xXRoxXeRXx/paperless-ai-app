@@ -15,7 +15,7 @@ Early development. The app connects to an Instance with an API Key (the key is k
 
 ## Development
 
-Requires Flutter 3.47 (stable).
+Requires Flutter 3.50 (stable).
 
 ```sh
 flutter pub get      # also generates the translations

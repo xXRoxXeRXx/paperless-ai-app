@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A list row with a checkbox, for picking several options. Feature code
 /// uses this wrapper, never Material's [CheckboxListTile] directly.

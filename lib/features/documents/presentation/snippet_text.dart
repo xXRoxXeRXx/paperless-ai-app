@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One run of a search snippet: plain or highlighted.
 typedef SnippetPart = ({String text, bool highlighted});

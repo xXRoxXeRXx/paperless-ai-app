@@ -1,5 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' as cupertino;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/app_theme.dart';
 import '../core/theme/theme_mode_controller.dart';
@@ -24,7 +27,15 @@ class PaperlessAiApp extends ConsumerWidget {
       darkTheme: AppTheme.dark(),
       themeMode: ref.watch(themeModeControllerProvider),
       locale: locale,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      // Not AppLocalizations.localizationsDelegates: gen-l10n still lists the
+      // deprecated Flutter-SDK Material/Cupertino delegates, which widgets
+      // from material_ui and cupertino_ui don't find.
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        cupertino.GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ],
       supportedLocales: AppLocalizations.supportedLocales,
       localeListResolutionCallback: resolveLocale,
       routerConfig: ref.watch(routerProvider),

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One option in an [AppSegmentedChoice].
 class AppChoiceOption<T> {

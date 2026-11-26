@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// An icon-only button with a tooltip. Feature code uses this wrapper,
 /// never Material's [IconButton] directly.

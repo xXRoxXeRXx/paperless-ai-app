@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One row of a list. Feature code uses this wrapper, never Material's
 /// [ListTile] directly.

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A chip for an active choice, such as a filter, that the user can
 /// remove. Feature code uses this wrapper, never Material's chips

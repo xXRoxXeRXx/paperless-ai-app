@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A one-line search box with a search icon and a clear button. Feature
 /// code uses this wrapper, never a raw [TextField], for searching.
