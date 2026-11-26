@@ -12,6 +12,29 @@ enum FakeArchiveMode { builtin, paperless }
 /// the same way dio's real IO adapter throws them.
 enum FakeNetworkFailure { unreachable, certificate, timeout }
 
+/// What `POST /api/documents/upload` of a Built-in [FakeInstance] does with
+/// one file. Companion Mode always forwards.
+enum FakeUploadOutcome { stored, duplicate, rejected, failed }
+
+/// One upload a [FakeInstance] received: the file and the form fields.
+class FakeUpload {
+  const FakeUpload({
+    required this.fileName,
+    required this.contentType,
+    required this.length,
+    required this.fields,
+    required this.idempotencyKey,
+  });
+
+  final String fileName;
+  final String? contentType;
+  final int length;
+
+  /// The form fields besides the file; repeated fields keep every value.
+  final Map<String, List<String>> fields;
+  final String? idempotencyKey;
+}
+
 /// One API Key known to a [FakeInstance].
 class FakeApiKey {
   const FakeApiKey({
@@ -124,6 +147,23 @@ class FakeDocument {
 
   /// The name of the uploaded file.
   final String originalFileName;
+
+  FakeDocument withStatus(String? status) => FakeDocument(
+    id,
+    title: title,
+    created: created,
+    added: added,
+    correspondent: correspondent,
+    documentType: documentType,
+    tags: tags,
+    mimeType: mimeType,
+    pageCount: pageCount,
+    status: status,
+    libraryId: libraryId,
+    snippet: snippet,
+    hasThumbnail: hasThumbnail,
+    originalFileName: originalFileName,
+  );
 }
 
 /// One result of the semantic search `POST /api/rag/search` of a
@@ -319,6 +359,39 @@ class FakeInstance implements HttpClientAdapter {
   /// Every request the app sent, in order.
   final List<RequestOptions> requests = [];
 
+  /// What `POST /api/documents/upload` does with a file of the Built-in
+  /// Archive, by file name. Stored files become new [documents].
+  FakeUploadOutcome Function(String fileName) uploadOutcome = (_) =>
+      FakeUploadOutcome.stored;
+
+  /// The Processing Status a newly stored Document starts with; null is
+  /// pending. Move it on with [setStatus].
+  String? uploadedStatus;
+
+  /// When set, `POST /api/documents/upload` answers only once it completes,
+  /// after the file has been received (so the app saw its progress).
+  Completer<void>? uploadGate;
+
+  /// When true, the next upload is stored (or forwarded) but the answer is
+  /// lost on the way back, like a connection that drops. Resets itself.
+  bool loseNextUploadAnswer = false;
+
+  /// Every upload the Instance received, in order (retries included).
+  final List<FakeUpload> uploads = [];
+
+  /// Results already given per `Idempotency-Key` and file: a repeat gets
+  /// the same result instead of storing the file again.
+  final Map<String, Map<String, Object?>> _idempotentResults = {};
+  int _nextDocumentId = 1000;
+  int _nextTaskId = 1;
+
+  /// Sets the Processing Status of Document [id] (null is pending).
+  void setStatus(int id, String? status) {
+    documents = [
+      for (final d in documents) d.id == id ? d.withStatus(status) : d,
+    ];
+  }
+
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
@@ -326,6 +399,8 @@ class FakeInstance implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     requests.add(options);
+    // Receives a multipart body, so the app's send progress advances.
+    if (options.data is FormData) await requestStream?.drain<void>();
     switch (networkFailure) {
       case FakeNetworkFailure.unreachable:
         throw DioException.connectionError(
@@ -419,7 +494,7 @@ class FakeInstance implements HttpClientAdapter {
     if (failure != null) {
       return _json(failure, {'error': 'Simulated failure'});
     }
-    return route.handle(this, options, match);
+    return await route.handle(this, options, match);
   }
 
   static (_Route?, RegExpMatch?) _routeFor(String method, String path) {
@@ -700,9 +775,111 @@ class FakeInstance implements HttpClientAdapter {
       return _json(200, <Object?>[]);
     }),
     _Route('POST', r'/api/documents/upload', 'upload', (fake, options, _) {
-      return _json(400, {'error': 'Send the files as multipart/form-data'});
+      final form = options.data;
+      if (form is! FormData || form.files.isEmpty) {
+        return _json(400, {'error': 'Send the files as multipart/form-data'});
+      }
+      return fake._upload(options, form);
     }),
   ];
+
+  /// `POST /api/documents/upload`: one result per file, in order. A
+  /// repeated `Idempotency-Key` gets the earlier result again.
+  Future<ResponseBody> _upload(RequestOptions options, FormData form) async {
+    final fields = <String, List<String>>{};
+    for (final f in form.fields) {
+      (fields[f.key] ??= []).add(f.value);
+    }
+    final key = options.headers.entries
+        .where((e) => e.key.toLowerCase() == 'idempotency-key')
+        .map((e) => e.value?.toString())
+        .firstOrNull;
+    final results = <Map<String, Object?>>[];
+    for (final entry in form.files) {
+      final file = entry.value;
+      final name = file.filename ?? 'upload';
+      uploads.add(
+        FakeUpload(
+          fileName: name,
+          contentType: file.contentType?.mimeType,
+          length: file.length,
+          fields: fields,
+          idempotencyKey: key,
+        ),
+      );
+      final replay = key == null ? null : _idempotentResults['$key/$name'];
+      final result = replay ?? _store(name, file, fields);
+      if (key != null && result['status'] != 'failed') {
+        _idempotentResults['$key/$name'] = result;
+      }
+      results.add(result);
+    }
+    if (uploadGate != null) await uploadGate!.future;
+    if (loseNextUploadAnswer) {
+      loseNextUploadAnswer = false;
+      throw DioException.connectionError(
+        requestOptions: options,
+        reason: 'Connection closed while receiving data',
+        error: const SocketException('Connection reset by peer'),
+      );
+    }
+    return _json(200, {'results': results});
+  }
+
+  Map<String, Object?> _store(
+    String name,
+    MultipartFile file,
+    Map<String, List<String>> fields,
+  ) {
+    if (archiveMode == FakeArchiveMode.paperless) {
+      return {
+        'filename': name,
+        'status': 'forwarded',
+        'taskId': 'task-${_nextTaskId++}',
+      };
+    }
+    switch (uploadOutcome(name)) {
+      case FakeUploadOutcome.stored:
+        final id = _nextDocumentId++;
+        String? one(String field) => fields[field]?.firstOrNull;
+        documents = [
+          ...documents,
+          FakeDocument(
+            id,
+            title: one('title') ?? name.replaceFirst(RegExp(r'\.[^.]*$'), ''),
+            created: one('created'),
+            correspondent: int.tryParse(one('correspondent') ?? ''),
+            documentType: int.tryParse(one('document_type') ?? ''),
+            tags: [
+              for (final t in fields['tags'] ?? <String>[]) ?int.tryParse(t),
+            ],
+            mimeType: file.contentType?.mimeType ?? 'application/pdf',
+            status: uploadedStatus,
+            libraryId: int.tryParse(one('library') ?? ''),
+            originalFileName: name,
+          ),
+        ];
+        return {'filename': name, 'status': 'stored', 'documentId': id};
+      case FakeUploadOutcome.duplicate:
+        return {
+          'filename': name,
+          'status': 'duplicate',
+          'documentId': documents.first.id,
+        };
+      case FakeUploadOutcome.rejected:
+        return {
+          'filename': name,
+          'status': 'rejected',
+          'error': 'Unsupported file type',
+        };
+      case FakeUploadOutcome.failed:
+        return {
+          'filename': name,
+          'status': 'failed',
+          'error': 'Could not store the file',
+        };
+    }
+  }
 
   FakeDocument? _document(int id) {
     for (final document in documents) {
@@ -997,7 +1174,7 @@ class _Route {
 
   /// Members get 403 `admin_required` (checked before the scope).
   final bool adminOnly;
-  final ResponseBody Function(
+  final FutureOr<ResponseBody> Function(
     FakeInstance fake,
     RequestOptions options,
     RegExpMatch match,
