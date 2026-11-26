@@ -6,13 +6,12 @@ import 'package:flutter/services.dart';
 /// startup.
 void registerBundledLicences() {
   LicenseRegistry.addLicense(() async* {
-    yield LicenseEntryWithLineBreaks(
-      const ['Geist', 'Geist Mono'],
-      await rootBundle.loadString('assets/fonts/OFL.txt'),
-    );
-    yield LicenseEntryWithLineBreaks(
-      const ['Paperless-AI logo'],
-      await rootBundle.loadString('assets/brand/LICENSE'),
-    );
+    yield LicenseEntryWithLineBreaks(const [
+      'Geist',
+      'Geist Mono',
+    ], await rootBundle.loadString('assets/fonts/OFL.txt'));
+    yield LicenseEntryWithLineBreaks(const [
+      'Paperless-AI logo',
+    ], await rootBundle.loadString('assets/brand/LICENSE'));
   });
 }

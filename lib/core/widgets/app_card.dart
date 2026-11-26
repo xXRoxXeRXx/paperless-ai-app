@@ -1,14 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 
 /// Color role of an [AppCard].
 enum AppCardTone {
-  /// The theme's regular card surface.
+  /// The Ink card surface with a 1px hairline border.
   surface,
 
-  /// Highlights the main message of a screen (welcome, connected).
+  /// Highlights the main message of a screen (welcome, connected): the
+  /// soft accent tint with accent text.
   primary,
+
+  /// The accent hero: a soft accent glow over the surface, framed by an
+  /// accent hairline, for the one card a screen leads with (dashboard
+  /// status, onboarding). Content keeps the regular text colours.
+  hero,
 
   /// Reports a failure.
   error,
@@ -17,7 +24,7 @@ enum AppCardTone {
 /// Surface that groups related content. Feature code uses this wrapper,
 /// never Material's [Card] directly.
 ///
-/// A [tone] other than [AppCardTone.surface] also recolors the content:
+/// [AppCardTone.primary] and [AppCardTone.error] also recolor the content:
 /// text styles read from `Theme.of(context)` below the card, plain text and
 /// icons take the matching "on" color.
 class AppCard extends StatelessWidget {
@@ -43,13 +50,20 @@ class AppCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final ink = context.ink;
     final (Color, Color)? toneColors = switch (tone) {
-      AppCardTone.surface => null,
+      AppCardTone.surface || AppCardTone.hero => null,
       AppCardTone.primary => (
         colors.primaryContainer,
         colors.onPrimaryContainer,
       ),
       AppCardTone.error => (colors.errorContainer, colors.onErrorContainer),
+    };
+    final border = switch (tone) {
+      AppCardTone.surface => null,
+      AppCardTone.primary ||
+      AppCardTone.hero => ink.accent.withValues(alpha: 0.28),
+      AppCardTone.error => ink.danger.withValues(alpha: 0.28),
     };
 
     Widget content = padded
@@ -76,11 +90,24 @@ class AppCard extends StatelessWidget {
         ),
       );
     }
+    if (onTap != null) content = InkWell(onTap: onTap, child: content);
+    if (tone == AppCardTone.hero) {
+      content = Ink(
+        decoration: BoxDecoration(gradient: ink.heroGradient),
+        child: content,
+      );
+    }
 
     return Card(
       color: toneColors?.$1,
+      shape: border == null
+          ? null
+          : RoundedRectangleBorder(
+              borderRadius: AppRadii.large,
+              side: BorderSide(color: border, width: AppSizeTokens.hairline),
+            ),
       clipBehavior: Clip.antiAlias,
-      child: onTap == null ? content : InkWell(onTap: onTap, child: content),
+      child: content,
     );
   }
 }

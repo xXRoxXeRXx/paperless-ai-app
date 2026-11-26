@@ -538,6 +538,42 @@
   "@themeSampleCardBody": {
     "description": "Theme preview: card body."
   },
+  "themeSampleBrand": "Brand",
+  "@themeSampleBrand": {
+    "description": "Theme preview: heading above the Paperless-AI logo and wordmark."
+  },
+  "themeSampleHeroCardTitle": "Hero card",
+  "@themeSampleHeroCardTitle": {
+    "description": "Theme preview: title of the sample card in the accent hero tone."
+  },
+  "themeSampleHeroCardBody": "Leads a screen with a soft accent glow.",
+  "@themeSampleHeroCardBody": {
+    "description": "Theme preview: body of the sample card in the accent hero tone."
+  },
+  "themeSampleErrorCardTitle": "Something went wrong",
+  "@themeSampleErrorCardTitle": {
+    "description": "Theme preview: title of the sample card in the error tone."
+  },
+  "themeSamplePills": "Pills",
+  "@themeSamplePills": {
+    "description": "Theme preview: heading above the sample pills (small rounded labels)."
+  },
+  "themeSamplePillAccent": "Accent",
+  "@themeSamplePillAccent": {
+    "description": "Theme preview: label of the sample pill in the accent tone."
+  },
+  "themeSamplePillSuccess": "Success",
+  "@themeSamplePillSuccess": {
+    "description": "Theme preview: label of the sample pill in the success tone."
+  },
+  "themeSamplePillWarning": "Warning",
+  "@themeSamplePillWarning": {
+    "description": "Theme preview: label of the sample pill in the warning tone."
+  },
+  "themeSamplePillDanger": "Danger",
+  "@themeSamplePillDanger": {
+    "description": "Theme preview: label of the sample pill in the danger tone."
+  },
   "themeSampleListItems": "List items",
   "@themeSampleListItems": {
     "description": "Theme preview heading: list items."

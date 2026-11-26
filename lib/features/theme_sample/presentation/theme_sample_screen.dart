@@ -1,16 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/theme/accent_picker.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_mode_selector.dart';
+import '../../../core/widgets/app_brand.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_navigation_bar.dart';
+import '../../../core/widgets/app_pill.dart';
 import '../../../core/widgets/app_section_heading.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
-/// Shows the shared widgets (buttons, cards, list items, navigation bar)
-/// in the current theme, so light and dark mode can be checked. Built only
+/// Shows the brand and the shared widgets (accent picker, buttons, cards in
+/// every tone, list items, pills, navigation bar) in the current theme and
+/// accent, so light and dark mode and all accents can be checked. Built only
 /// from the wrappers in `lib/core/widgets/`.
 class ThemeSampleScreen extends StatefulWidget {
   const ThemeSampleScreen({super.key});
@@ -33,7 +37,14 @@ class _ThemeSampleScreenState extends State<ThemeSampleScreen> {
         child: ListView(
           padding: const EdgeInsets.all(AppSpacingTokens.lg),
           children: [
+            const Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AppWordmark(version: _sampleVersion),
+            ),
+            const SizedBox(height: AppSpacingTokens.md),
             const ThemeModeSelector(),
+            const SizedBox(height: AppSpacingTokens.md),
+            const AccentPicker(),
             AppSectionHeading(l10n.themeSampleButtons),
             Wrap(
               spacing: AppSpacingTokens.sm,
@@ -71,6 +82,22 @@ class _ThemeSampleScreenState extends State<ThemeSampleScreen> {
                 ],
               ),
             ),
+            const SizedBox(height: AppSpacingTokens.sm),
+            AppCard(
+              tone: AppCardTone.hero,
+              child: _CardText(
+                title: l10n.themeSampleHeroCardTitle,
+                body: l10n.themeSampleHeroCardBody,
+              ),
+            ),
+            const SizedBox(height: AppSpacingTokens.sm),
+            AppCard(
+              tone: AppCardTone.error,
+              child: _CardText(
+                title: l10n.themeSampleErrorCardTitle,
+                body: l10n.themeSampleCardBody,
+              ),
+            ),
             AppSectionHeading(l10n.themeSampleListItems),
             AppCard(
               padded: false,
@@ -86,6 +113,31 @@ class _ThemeSampleScreenState extends State<ThemeSampleScreen> {
                     ),
                 ],
               ),
+            ),
+            AppSectionHeading(l10n.themeSamplePills),
+            Wrap(
+              spacing: AppSpacingTokens.sm,
+              runSpacing: AppSpacingTokens.sm,
+              children: [
+                const AppPill(label: 'v$_sampleVersion', monospace: true),
+                AppPill(
+                  label: l10n.themeSamplePillAccent,
+                  icon: Icons.auto_awesome,
+                  tone: AppPillTone.accent,
+                ),
+                AppPill(
+                  label: l10n.themeSamplePillSuccess,
+                  tone: AppPillTone.success,
+                ),
+                AppPill(
+                  label: l10n.themeSamplePillWarning,
+                  tone: AppPillTone.warning,
+                ),
+                AppPill(
+                  label: l10n.themeSamplePillDanger,
+                  tone: AppPillTone.danger,
+                ),
+              ],
             ),
           ],
         ),
@@ -112,4 +164,24 @@ class _ThemeSampleScreenState extends State<ThemeSampleScreen> {
       ),
     );
   }
+}
+
+/// A version number to show the wordmark and the monospace pill with.
+const _sampleVersion = '0.1.0';
+
+class _CardText extends StatelessWidget {
+  const _CardText({required this.title, required this.body});
+
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(title, style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: AppSpacingTokens.sm),
+      Text(body),
+    ],
+  );
 }

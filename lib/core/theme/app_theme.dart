@@ -29,9 +29,7 @@ abstract final class AppTheme {
     );
     final text = _typography(base.textTheme);
     final hairline = BorderSide(color: ink.border);
-    const inputRadius = BorderRadius.all(
-      Radius.circular(AppShapeTokens.input),
-    );
+    const inputRadius = BorderRadius.all(Radius.circular(AppShapeTokens.input));
 
     return base.copyWith(
       textTheme: text,

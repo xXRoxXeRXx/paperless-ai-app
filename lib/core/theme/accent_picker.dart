@@ -43,9 +43,8 @@ class AccentPicker extends ConsumerWidget {
             ExcludeSemantics(
               child: Text(
                 selectedName,
-                style: Theme.of(
-                  context,
-                ).textTheme.labelLarge?.copyWith(color: context.ink.muted),
+                style: Theme.of(context).textTheme.labelLarge
+                    ?.copyWith(color: context.ink.muted),
               ),
             ),
           ],
