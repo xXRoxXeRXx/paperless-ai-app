@@ -18,6 +18,7 @@ import '../../documents/presentation/snippet_text.dart';
 import '../data/chat_event.dart';
 import 'chat_answer_text.dart';
 import 'chat_controller.dart';
+import 'chat_message_actions.dart';
 
 /// A whole conversation: the messages, oldest at the top, and the
 /// question field with its send and stop button. Works for any
@@ -311,6 +312,8 @@ class _Answer extends StatelessWidget {
             const SizedBox(height: AppSpacingTokens.xs),
             Text(l10n.chatStopped, style: muted),
           ],
+          if (answer.state case AnswerState.complete || AnswerState.stopped)
+            ChatAnswerActions(text: answer.text),
           if (answer.state == AnswerState.failed) ...[
             const SizedBox(height: AppSpacingTokens.sm),
             _Failure(failure: answer.failure, onRetry: onRetry),

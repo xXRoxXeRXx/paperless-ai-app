@@ -1,0 +1,88 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:paperless_ai/core/credentials/credentials.dart';
+import 'package:paperless_ai/core/instance/instance_url.dart';
+
+import '../../support/fake_chat_history_store.dart';
+import '../../support/fake_credential_store.dart';
+import '../../support/fake_instance.dart';
+import '../../support/fake_share_service.dart';
+import '../../support/test_app.dart';
+
+final _credentials = Credentials(
+  url: InstanceUrl.parse(FakeInstance.baseUrl),
+  apiKey: FakeInstance.validKey,
+);
+
+Future<void> _openChat(
+  WidgetTester tester,
+  FakeInstance instance, {
+  Locale locale = const Locale('en'),
+  FakeShareService? share,
+  FakeChatHistoryStore? history,
+}) async {
+  await pumpTestApp(
+    tester,
+    locale: locale,
+    instance: instance,
+    store: FakeCredentialStore(_credentials),
+    share: share,
+    history: history,
+  );
+  await tester.tap(
+    find.text(locale.languageCode == 'de' ? 'Archiv-Chat' : 'Archive Chat'),
+  );
+  await tester.pumpAndSettle();
+}
+
+/// Asks [question] and lets the scripted answer arrive in full.
+Future<void> _ask(
+  WidgetTester tester,
+  FakeInstance instance,
+  String question,
+  String answer,
+) async {
+  instance.chatChunks = [FakeSse.delta(answer), FakeSse.done()];
+  await tester.enterText(find.byType(TextField), question);
+  await tester.testTextInput.receiveAction(TextInputAction.send);
+  await tester.pumpAndSettle();
+}
+
+/// Records what the app puts on the system clipboard.
+List<String> _recordClipboard(WidgetTester tester) {
+  final copied = <String>[];
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    SystemChannels.platform,
+    (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied.add((call.arguments as Map)['text'] as String);
+      }
+      return null;
+    },
+  );
+  addTearDown(
+    () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      null,
+    ),
+  );
+  return copied;
+}
+
+void main() {
+  testWidgets('a completed answer can be copied', (tester) async {
+    final copied = _recordClipboard(tester);
+    final instance = FakeInstance();
+    await _openChat(tester, instance);
+    await _ask(tester, instance, 'Water costs?', 'You paid 40 EUR.');
+
+    await tester.tap(find.byTooltip('Copy answer'));
+    await tester.pumpAndSettle();
+
+    expect(copied, ['You paid 40 EUR.']);
+    expect(find.text('Answer copied'), findsOneWidget);
+  });
+}

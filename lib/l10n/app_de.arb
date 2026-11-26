@@ -213,6 +213,8 @@
   "chatThinking": "Denkt nach",
   "chatAnswerArriving": "Antwort kommt",
   "chatSources": "Quellen",
+  "chatCopyAnswer": "Antwort kopieren",
+  "chatAnswerCopied": "Antwort kopiert",
   "chatErrorDisabled": "Der Chat ist auf deiner Paperless-AI-Instanz ausgeschaltet.",
   "chatErrorNotConfigured": "Auf deiner Paperless-AI-Instanz ist kein KI-Anbieter eingerichtet. Ein Administrator muss einen konfigurieren.",
   "chatErrorInterrupted": "Die Antwort wurde abgebrochen, bevor sie fertig war.",
