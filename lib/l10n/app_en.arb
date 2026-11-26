@@ -863,5 +863,13 @@
         "type": "String"
       }
     }
+  },
+  "chatFilterOptionsFailed": "Filter choices could not be loaded",
+  "@chatFilterOptionsFailed": {
+    "description": "Archive Chat filter sheet: title when the Instance's list of valid filter values could not be loaded."
+  },
+  "chatFilterNoOptions": "Your Instance offers no values yet.",
+  "@chatFilterNoOptions": {
+    "description": "Archive Chat filter sheet: shown under Correspondent or Document type when the Instance lists no value for it."
   }
 }

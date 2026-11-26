@@ -187,5 +187,7 @@
   "chatErrorNotConfigured": "Auf deiner Paperless-AI-Instanz ist kein KI-Anbieter eingerichtet. Ein Administrator muss einen konfigurieren.",
   "chatErrorInterrupted": "Die Antwort wurde abgebrochen, bevor sie fertig war.",
   "chatErrorAnswer": "Die Instanz konnte nicht antworten: {message}",
-  "chatSourceMarker": "Quelle {number}: {title}"
+  "chatSourceMarker": "Quelle {number}: {title}",
+  "chatFilterOptionsFailed": "Filterauswahl konnte nicht geladen werden",
+  "chatFilterNoOptions": "Deine Instanz bietet noch keine Werte an."
 }
