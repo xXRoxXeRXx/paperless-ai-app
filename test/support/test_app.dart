@@ -2,10 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/app/app.dart';
+import 'package:paperless_ai/core/app_info/app_version.dart';
 import 'package:paperless_ai/core/cache/app_cache.dart';
 import 'package:paperless_ai/core/chat_history/chat_history_store.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
+import 'package:paperless_ai/core/preferences/preference_store.dart';
 import 'package:paperless_ai/core/scan/camera_permission.dart';
 import 'package:paperless_ai/core/scan/document_scanner.dart';
 import 'package:paperless_ai/core/install/install_marker.dart';
@@ -26,6 +28,7 @@ import 'fake_document_scanner.dart';
 import 'fake_install_marker.dart';
 import 'fake_instance.dart';
 import 'fake_pending_upload_store.dart';
+import 'fake_preference_store.dart';
 import 'fake_share_intake.dart';
 import 'fake_share_service.dart';
 
@@ -48,6 +51,8 @@ Future<void> pumpTestApp(
   FakeAppLockSettingsStore? lockSettings,
   FakeClock? clock,
   FakeAppSwitcherPrivacy? switcherPrivacy,
+  FakePreferenceStore? preferences,
+  String appVersion = '0.1.0 (1)',
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -87,6 +92,10 @@ Future<void> pumpTestApp(
         appSwitcherPrivacyProvider.overrideWithValue(
           switcherPrivacy ?? FakeAppSwitcherPrivacy(),
         ),
+        preferenceStoreProvider.overrideWithValue(
+          preferences ?? FakePreferenceStore(),
+        ),
+        appVersionProvider.overrideWithValue(AsyncData(appVersion)),
       ],
       child: PaperlessAiApp(locale: locale),
     ),

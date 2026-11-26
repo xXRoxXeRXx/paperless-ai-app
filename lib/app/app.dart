@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/locale/app_language.dart';
 import '../core/theme/app_theme.dart';
 import '../core/theme/theme_mode_controller.dart';
 import '../features/app_lock/presentation/app_lock_gate.dart';
@@ -14,8 +15,9 @@ import 'router.dart';
 
 /// Root widget. Wires theme, localisation and routing together.
 ///
-/// [locale] forces a language (used by tests). When null the device
-/// language is used, falling back to English.
+/// [locale] forces a language (used by tests). When null the language
+/// picked in Settings applies, else the device language, falling back to
+/// English.
 class PaperlessAiApp extends ConsumerWidget {
   const PaperlessAiApp({super.key, this.locale});
 
@@ -31,8 +33,8 @@ class PaperlessAiApp extends ConsumerWidget {
       scaffoldMessengerKey: ref.watch(appMessengerProvider).key,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
-      themeMode: ref.watch(themeModeControllerProvider),
-      locale: locale,
+      themeMode: ref.watch(themeModeProvider),
+      locale: locale ?? ref.watch(appLocaleProvider),
       // Not AppLocalizations.localizationsDelegates: gen-l10n still lists the
       // deprecated Flutter-SDK Material/Cupertino delegates, which widgets
       // from material_ui and cupertino_ui don't find.

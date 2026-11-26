@@ -21,9 +21,17 @@ enum _DetailView { file, details }
 /// metadata, with share, "open in another app" and, when the Capabilities
 /// allow it, a Document Chat about it.
 class DocumentDetailScreen extends ConsumerStatefulWidget {
-  const DocumentDetailScreen({super.key, required this.documentId});
+  const DocumentDetailScreen({
+    super.key,
+    required this.documentId,
+    this.besideList = false,
+  });
 
   final int documentId;
+
+  /// Shown beside the Document list on a wide screen, where the list's
+  /// own back button leaves both, so this one has none.
+  final bool besideList;
 
   @override
   ConsumerState<DocumentDetailScreen> createState() =>
@@ -78,6 +86,7 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: !widget.besideList,
         title: Text(
           detail.value?.title ?? l10n.documentsTitle,
           overflow: TextOverflow.ellipsis,

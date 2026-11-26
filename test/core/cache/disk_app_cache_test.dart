@@ -110,4 +110,21 @@ void main() {
     expect(await cache.read('thumb/1'), isNull);
     expect(await cache.read('file/1'), isNull);
   });
+
+  test('size counts every entry, also files in sub-folders', () async {
+    File('${root.path}/shared/Invoice.pdf')
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(bytes(8));
+    final cache = cacheWith();
+    await cache.write('thumb/1', bytes(4));
+    await cache.write('file/1', bytes(3));
+
+    expect(await cache.size(), 15);
+  });
+
+  test('size is zero before anything was cached', () async {
+    root.deleteSync(recursive: true);
+
+    expect(await cacheWith().size(), 0);
+  });
 }

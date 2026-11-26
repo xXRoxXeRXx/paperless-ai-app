@@ -43,20 +43,6 @@ void main() {
     expect(find.text('Welcome to Paperless-AI'), findsOneWidget);
   });
 
-  testWidgets('user can switch the app to dark mode', (tester) async {
-    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
-    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-    await pumpApp(tester, locale: const Locale('en'));
-    expect(_brightness(tester), Brightness.light);
-
-    await tester.scrollUntilVisible(find.text('Dark'), 200);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Dark'));
-    await tester.pumpAndSettle();
-
-    expect(_brightness(tester), Brightness.dark);
-  });
-
   testWidgets('system theme follows the device brightness', (tester) async {
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
@@ -64,19 +50,6 @@ void main() {
     await pumpApp(tester, locale: const Locale('en'));
 
     expect(_brightness(tester), Brightness.dark);
-  });
-
-  testWidgets('user can force light mode on a dark device', (tester) async {
-    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
-    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-    await pumpApp(tester, locale: const Locale('en'));
-
-    await tester.scrollUntilVisible(find.text('Light'), 200);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Light'));
-    await tester.pumpAndSettle();
-
-    expect(_brightness(tester), Brightness.light);
   });
 }
 

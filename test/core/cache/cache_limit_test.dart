@@ -1,45 +1,26 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/cache/cache_limit.dart';
 
-class _MemoryCacheLimitStore implements CacheLimitStore {
-  int? stored;
-
-  @override
-  Future<int?> read() async => stored;
-
-  @override
-  Future<void> write(int bytes) async => stored = bytes;
-}
+import '../../support/fake_preference_store.dart';
+import '../../support/test_container.dart';
 
 void main() {
-  late _MemoryCacheLimitStore store;
+  late FakePreferenceStore preferences;
 
-  ProviderContainer container() {
-    final container = ProviderContainer(
-      overrides: [cacheLimitStoreProvider.overrideWithValue(store)],
-    );
-    addTearDown(container.dispose);
-    return container;
-  }
-
-  setUp(() => store = _MemoryCacheLimitStore());
+  setUp(() => preferences = FakePreferenceStore());
 
   test('is 500 MB until the user picks another limit', () async {
-    expect(
-      await container().read(cacheLimitProvider.future),
-      500 * 1024 * 1024,
-    );
+    final container = testContainer(preferences: preferences);
+
+    expect(await container.read(cacheLimitProvider.future), 500 * 1024 * 1024);
   });
 
   test('a picked limit is kept for the next app start', () async {
-    await container()
+    await testContainer(preferences: preferences)
         .read(cacheLimitProvider.notifier)
         .select(100 * 1024 * 1024);
 
-    expect(
-      await container().read(cacheLimitProvider.future),
-      100 * 1024 * 1024,
-    );
+    final restarted = testContainer(preferences: preferences);
+    expect(await restarted.read(cacheLimitProvider.future), 100 * 1024 * 1024);
   });
 }
