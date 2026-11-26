@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -18,10 +19,13 @@ import '../data/chat_event.dart';
 import 'chat_answer_text.dart';
 import 'chat_controller.dart';
 
-/// A whole conversation: the messages, newest at the bottom, and the
+/// A whole conversation: the messages, oldest at the top, and the
 /// question field with its send and stop button. Works for any
 /// [ChatController], so Archive Chat and Document Chat share it.
-class ChatConversationView extends ConsumerWidget {
+///
+/// While the user stays at the bottom, a growing answer is followed. As
+/// soon as they scroll up it is not, and a button leads back down.
+class ChatConversationView extends ConsumerStatefulWidget {
   const ChatConversationView({
     super.key,
     required this.chat,
@@ -37,10 +41,83 @@ class ChatConversationView extends ConsumerWidget {
   final String emptyMessage;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ChatConversationView> createState() =>
+      _ChatConversationViewState();
+}
+
+class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
+  /// How close to the end still counts as being at the bottom.
+  static const _bottomSlack = AppSpacingTokens.xxl;
+
+  final _scroll = ScrollController();
+
+  /// The user is at the bottom, so new text is followed.
+  bool _anchored = true;
+
+  @override
+  void initState() {
+    super.initState();
+    // A conversation opened again starts at its latest message.
+    if (ref.read(widget.chat).messages.isNotEmpty) _followBottom();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _setAnchored(bool anchored) {
+    if (anchored != _anchored) setState(() => _anchored = anchored);
+  }
+
+  /// Keeps the end of the conversation in view after the next layout,
+  /// again as long as the list's length is still settling.
+  void _followBottom([int tries = 5]) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_anchored || !_scroll.hasClients) return;
+      final position = _scroll.position;
+      if (position.pixels >= position.maxScrollExtent) return;
+      _scroll.jumpTo(position.maxScrollExtent);
+      if (tries > 1) _followBottom(tries - 1);
+    });
+  }
+
+  void _onChanged(ChatConversation? before, ChatConversation now) {
+    final previous = before?.messages ?? const <ChatMessage>[];
+    // A question was just asked (or asked again): show its answer.
+    final asked = now.isAnswering && !(before?.isAnswering ?? false);
+    // Another conversation was opened, or a new one started.
+    final replaced =
+        now.messages.length < previous.length ||
+        (previous.isNotEmpty &&
+            now.messages.isNotEmpty &&
+            !identical(previous.first, now.messages.first));
+    if (asked || replaced) _setAnchored(true);
+    if (_anchored) _followBottom();
+  }
+
+  bool _onScroll(ScrollNotification notification) {
+    if (notification.depth != 0) return false;
+    if (notification is UserScrollNotification &&
+        notification.direction == ScrollDirection.forward) {
+      // Scrolling up, towards older messages: stop following.
+      _setAnchored(false);
+    } else if (notification is ScrollUpdateNotification ||
+        notification is ScrollEndNotification) {
+      if (notification.metrics.extentAfter <= _bottomSlack) {
+        _setAnchored(true);
+      }
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final conversation = ref.watch(chat);
-    final controller = ref.read(chat.notifier);
+    ref.listen(widget.chat, _onChanged);
+    final conversation = ref.watch(widget.chat);
+    final controller = ref.read(widget.chat.notifier);
     final messages = conversation.messages;
 
     return Column(
@@ -49,25 +126,29 @@ class ChatConversationView extends ConsumerWidget {
           child: messages.isEmpty
               ? AppStateView(
                   icon: Icons.forum_outlined,
-                  title: emptyTitle,
-                  message: emptyMessage,
+                  title: widget.emptyTitle,
+                  message: widget.emptyMessage,
                 )
-              : ListView.builder(
-                  padding: const EdgeInsets.all(AppSpacingTokens.md),
-                  itemCount: messages.length,
-                  itemBuilder: (context, position) {
-                    final message = messages[position];
-                    return message.role == ChatRole.user
-                        ? _Question(message.text)
-                        : _Answer(
-                            answer: message,
-                            onRetry:
-                                position == messages.length - 1 &&
-                                    conversation.canRetry
-                                ? controller.retry
-                                : null,
-                          );
-                  },
+              : NotificationListener<ScrollNotification>(
+                  onNotification: _onScroll,
+                  child: ListView.builder(
+                    controller: _scroll,
+                    padding: const EdgeInsets.all(AppSpacingTokens.md),
+                    itemCount: messages.length,
+                    itemBuilder: (context, position) {
+                      final message = messages[position];
+                      return message.role == ChatRole.user
+                          ? _Question(message.text)
+                          : _Answer(
+                              answer: message,
+                              onRetry:
+                                  position == messages.length - 1 &&
+                                      conversation.canRetry
+                                  ? controller.retry
+                                  : null,
+                            );
+                    },
+                  ),
                 ),
         ),
         SafeArea(

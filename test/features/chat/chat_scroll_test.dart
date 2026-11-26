@@ -43,6 +43,29 @@ Future<void> _arrive(WidgetTester tester) async {
 double _conversationBottom(WidgetTester tester) =>
     tester.getTopLeft(find.byType(TextField)).dy;
 
+/// Streams paragraphs `Point from.` up to `Point to.` of a long answer.
+Future<void> _streamPoints(
+  WidgetTester tester,
+  StreamController<String> stream,
+  int from,
+  int to,
+) async {
+  for (var i = from; i <= to; i++) {
+    stream.add(FakeSse.delta('Point $i.\n\n'));
+    await _arrive(tester);
+  }
+}
+
+/// The text that holds paragraph `Point n.` of the answer.
+Finder _point(int n) => find.textContaining('Point $n.', findRichText: true);
+
+/// Whether the bottom of [finder] lies inside the conversation, between
+/// the app bar and the message field.
+bool _inView(WidgetTester tester, Finder finder) {
+  final bottom = tester.getBottomLeft(finder.last).dy;
+  return bottom > kToolbarHeight && bottom <= _conversationBottom(tester);
+}
+
 void main() {
   testWidgets('a short conversation starts at the top, not at the bottom', (
     tester,
@@ -62,5 +85,17 @@ void main() {
     expect(question, lessThan(answer));
     // Right under the app bar, far from the message field.
     expect(question, lessThan(_conversationBottom(tester) / 2));
+  });
+
+  testWidgets('a streaming answer is followed while the user stays at the '
+      'bottom', (tester) async {
+    final stream = StreamController<String>();
+    final instance = FakeInstance()..chatStream = stream;
+    await _openChat(tester, instance);
+
+    await _ask(tester, 'Tell me everything');
+    await _streamPoints(tester, stream, 1, 40);
+
+    expect(_inView(tester, _point(40)), isTrue);
   });
 }
