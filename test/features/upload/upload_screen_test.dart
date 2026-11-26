@@ -1,8 +1,12 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_controller.dart';
+import 'package:paperless_ai/features/upload/presentation/upload_entry.dart';
 
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_document_picker.dart';
@@ -91,4 +95,312 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Letter'), findsWidgets);
   });
+
+  testWidgets("shows each file's result: duplicate, rejected and failed", (
+    tester,
+  ) async {
+    final instance = FakeInstance()
+      ..uploadOutcome = (name) => switch (name) {
+        'Copy.pdf' => FakeUploadOutcome.duplicate,
+        'Movie.pdf' => FakeUploadOutcome.rejected,
+        _ => FakeUploadOutcome.failed,
+      };
+    final picker = FakeDocumentPicker([
+      fakeUploadFile('Copy.pdf'),
+      fakeUploadFile('Movie.pdf'),
+      fakeUploadFile('Broken.pdf'),
+    ]);
+    await _openUpload(tester, instance, picker: picker);
+    await _chooseFiles(tester);
+    await _upload(tester);
+
+    expect(find.text('Already in your archive.'), findsOneWidget);
+    expect(
+      find.text('Rejected by the Instance: Unsupported file type'),
+      findsOneWidget,
+    );
+    expect(find.text('The Instance could not store the file.'), findsOneWidget);
+    // Only the failed file can be tried again.
+    expect(find.text('Try again'), findsOneWidget);
+    // The duplicate leads to the Document that already holds it.
+    expect(find.text('Open document'), findsOneWidget);
+  });
+
+  testWidgets('a file whose answer was lost is retried with the same key and '
+      'stored only once', (tester) async {
+    final instance = FakeInstance()..loseNextUploadAnswer = true;
+    await _openUpload(tester, instance);
+    final before = instance.documents.length;
+    await _chooseFiles(tester);
+    await _upload(tester);
+
+    expect(find.text('Try again'), findsOneWidget);
+
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Try again'), findsNothing);
+    expect(find.text('Stored. Processing…'), findsOneWidget);
+    expect(instance.documents.length, before + 1);
+    final keys = instance.uploads.map((u) => u.idempotencyKey).toList();
+    expect(keys, hasLength(2));
+    expect(keys.first, isNotNull);
+    expect(keys.last, keys.first);
+  });
+
+  testWidgets('every file gets its own Idempotency-Key', (tester) async {
+    final instance = FakeInstance();
+    final picker = FakeDocumentPicker([
+      fakeUploadFile('A.pdf'),
+      fakeUploadFile('B.pdf'),
+    ]);
+    await _openUpload(tester, instance, picker: picker);
+    await _chooseFiles(tester);
+    await _upload(tester);
+
+    final keys = instance.uploads.map((u) => u.idempotencyKey).toSet();
+    expect(keys, hasLength(2));
+  });
+
+  testWidgets('shows the progress of a file while it is sent', (tester) async {
+    final gate = Completer<void>();
+    final instance = FakeInstance()..uploadGate = gate;
+    await _openUpload(tester, instance);
+    await _chooseFiles(tester);
+    await tester.tap(find.byKey(const Key('upload-start')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.textContaining('Uploading…'), findsOneWidget);
+
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.text('Stored. Processing…'), findsOneWidget);
+  });
+
+  for (final (status, message) in [
+    ('failed', 'Stored, but processing failed on the Instance.'),
+    ('skipped', 'Stored, but the Instance skipped processing.'),
+  ]) {
+    testWidgets('polling stops when processing is $status', (tester) async {
+      final instance = FakeInstance();
+      await _openUpload(tester, instance);
+      await _chooseFiles(tester);
+      await _upload(tester);
+      await _nextPoll(tester);
+      expect(find.text('Stored. Processing…'), findsOneWidget);
+
+      instance.setStatus(instance.documents.last.id, status);
+      await _nextPoll(tester);
+      expect(find.text(message), findsOneWidget);
+      expect(find.text('Open document'), findsNothing);
+
+      final checks = _statusChecks(instance);
+      await _nextPoll(tester);
+      await _nextPoll(tester);
+      expect(_statusChecks(instance), checks);
+    });
+  }
+
+  testWidgets('polling stops when processed', (tester) async {
+    final instance = FakeInstance()..uploadedStatus = 'processed';
+    await _openUpload(tester, instance);
+    await _chooseFiles(tester);
+    await _upload(tester);
+    await _nextPoll(tester);
+    expect(find.text('Ready.'), findsOneWidget);
+
+    final checks = _statusChecks(instance);
+    await _nextPoll(tester);
+    await _nextPoll(tester);
+    expect(_statusChecks(instance), checks);
+  });
+
+  testWidgets('polling pauses while the app is in the background and checks '
+      'again on return', (tester) async {
+    final instance = FakeInstance();
+    await _openUpload(tester, instance);
+    await _chooseFiles(tester);
+    await _upload(tester);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    final checks = _statusChecks(instance);
+    instance.setStatus(instance.documents.last.id, 'processed');
+    await _nextPoll(tester);
+    await _nextPoll(tester);
+    expect(_statusChecks(instance), checks);
+    expect(find.text('Stored. Processing…'), findsOneWidget);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('Ready.'), findsOneWidget);
+  });
+
+  testWidgets('reopening the form checks a pending status again', (
+    tester,
+  ) async {
+    final instance = FakeInstance();
+    await _openUpload(tester, instance);
+    await _chooseFiles(tester);
+    await _upload(tester);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // Away from the form for less than a polling round.
+    instance.setStatus(instance.documents.last.id, 'processed');
+    final entry = find.text('Upload');
+    await tester.scrollUntilVisible(entry, 100);
+    await tester.tap(entry);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ready.'), findsOneWidget);
+  });
+
+  testWidgets('Companion Mode says processing continues on the server and '
+      'follows nothing', (tester) async {
+    final instance = FakeInstance()..archiveMode = FakeArchiveMode.paperless;
+    await _openUpload(tester, instance);
+    await _chooseFiles(tester);
+
+    expect(find.text('Library'), findsNothing);
+    await _upload(tester);
+    await _nextPoll(tester);
+
+    expect(
+      find.text('Sent to your archive. Processing continues on the server.'),
+      findsOneWidget,
+    );
+    expect(_statusChecks(instance), 0);
+    expect(instance.uploads.single.fields.containsKey('library'), isFalse);
+  });
+
+  testWidgets('the Built-in Archive offers the Libraries the user may add '
+      'to, and sends the chosen one with the metadata', (tester) async {
+    final instance = FakeInstance()
+      ..libraries = const [
+        FakeLibrary(id: 1, name: 'Household', role: 'editor'),
+        FakeLibrary(id: 3, name: 'Family', role: 'viewer'),
+        FakeLibrary(id: 4, name: 'Office', role: 'owner'),
+      ];
+    await _openUpload(tester, instance);
+    await _chooseFiles(tester);
+
+    expect(find.text('Library'), findsOneWidget);
+    await _tapInForm(tester, find.text('Household'));
+    expect(find.text('Office'), findsWidgets);
+    expect(find.text('Family'), findsNothing);
+    await tester.tap(find.text('Office').last);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'Electricity bill');
+    await _tapInForm(tester, find.byTooltip('Correspondent'));
+    await tester.tap(find.text('ACME Corp').last);
+    await tester.pumpAndSettle();
+    await _upload(tester);
+
+    expect(instance.uploads.single.fields, {
+      'title': ['Electricity bill'],
+      'correspondent': ['3'],
+      'library': ['4'],
+    });
+  });
+
+  testWidgets('a key without upload permission gets the form explained '
+      'instead', (tester) async {
+    final instance = FakeInstance();
+    instance.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'read'});
+    await pumpTestApp(
+      tester,
+      instance: instance,
+      store: FakeCredentialStore(_credentials),
+    );
+
+    _entry(tester).open([fakeUploadFile('Shared.pdf')]);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Your API Key lacks the upload permission.'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('upload-start')), findsNothing);
+  });
+
+  testWidgets('files from another source open the same form, once', (
+    tester,
+  ) async {
+    final picker = FakeDocumentPicker();
+    await pumpTestApp(
+      tester,
+      instance: FakeInstance(),
+      store: FakeCredentialStore(_credentials),
+      picker: picker,
+    );
+
+    _entry(tester).open([fakeUploadFile('Shared.pdf')]);
+    await tester.pumpAndSettle();
+    _entry(tester).open([fakeUploadFile('Scan.pdf')]);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Shared.pdf'), findsOneWidget);
+    expect(find.text('Scan.pdf'), findsOneWidget);
+    expect(find.text('Upload 2 files'), findsOneWidget);
+    expect(picker.opened, 0);
+    // One form on top of home, not two.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Upload 2 files'), findsNothing);
+    expect(find.text('Documents'), findsOneWidget);
+  });
+
+  testWidgets('a chosen file can be removed before the upload', (tester) async {
+    final picker = FakeDocumentPicker([
+      fakeUploadFile('A.pdf'),
+      fakeUploadFile('B.pdf'),
+    ]);
+    final instance = FakeInstance();
+    await _openUpload(tester, instance, picker: picker);
+    await _chooseFiles(tester);
+
+    await tester.tap(find.byTooltip('Remove file').first);
+    await tester.pumpAndSettle();
+    await _upload(tester);
+
+    expect(instance.uploads.map((u) => u.fileName), ['B.pdf']);
+  });
+
+  testWidgets('German: the Companion Mode message', (tester) async {
+    final instance = FakeInstance()..archiveMode = FakeArchiveMode.paperless;
+    await _openUpload(tester, instance, locale: const Locale('de'));
+    await tester.tap(find.text('Dateien auswählen'));
+    await tester.pumpAndSettle();
+    await _upload(tester);
+
+    expect(
+      find.text(
+        'An dein Archiv gesendet. Die Verarbeitung läuft auf dem Server '
+        'weiter.',
+      ),
+      findsOneWidget,
+    );
+  });
 }
+
+/// How often the app asked for a Document's Processing Status.
+int _statusChecks(FakeInstance instance) => instance.requests
+    .where(
+      (r) =>
+          r.method == 'GET' &&
+          RegExp(r'/api/documents/\d+$').hasMatch(r.uri.path),
+    )
+    .length;
+
+/// The upload entry point, as the share menu and the camera scan use it.
+UploadEntry _entry(WidgetTester tester) =>
+    ProviderScope.containerOf(tester.element(find.byType(Navigator).first))
+        .read(uploadEntryProvider);
