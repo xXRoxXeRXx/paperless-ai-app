@@ -1181,7 +1181,11 @@
   },
   "chatSourceOpenDocument": "Open document",
   "@chatSourceOpenDocument": {
-    "description": "Chat: button in the preview of a Source that opens its Document."
+    "description": "Chat: button in the preview of a Source that opens its Document; also what screen readers say a tap on a Source card does."
+  },
+  "chatUnavailableBadge": "Not available",
+  "@chatUnavailableBadge": {
+    "description": "Chat: status pill on a chat that cannot be used, above the reason why."
   },
   "chatFilterOptionsFailed": "Filter choices could not be loaded",
   "@chatFilterOptionsFailed": {
