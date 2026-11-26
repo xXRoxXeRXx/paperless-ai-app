@@ -143,4 +143,35 @@ void main() {
     );
     semantics.dispose();
   });
+
+  group('a chat that cannot be used is marked as not available', () {
+    Future<void> loseChatPermission(
+      WidgetTester tester, {
+      Locale locale = const Locale('en'),
+    }) async {
+      final instance = FakeInstance();
+      await openArchiveChat(tester, instance, locale: locale);
+      instance.keys[FakeInstance.validKey] = const FakeApiKey(
+        scopes: {'read'},
+      );
+      await sendChatQuestion(tester, 'q');
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('with the reason below', (tester) async {
+      await loseChatPermission(tester);
+
+      expect(find.text('Not available'), findsOneWidget);
+      expect(
+        find.text('Your API Key lacks the chat permission.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('in German', (tester) async {
+      await loseChatPermission(tester, locale: const Locale('de'));
+
+      expect(find.text('Nicht verfügbar'), findsOneWidget);
+    });
+  });
 }

@@ -264,6 +264,7 @@
   "chatDeleteAllButton": "Alle löschen",
   "chatSourceMarker": "Quelle {number}: {title}",
   "chatSourceOpenDocument": "Dokument öffnen",
+  "chatUnavailableBadge": "Nicht verfügbar",
   "chatFilterOptionsFailed": "Filterauswahl konnte nicht geladen werden",
   "chatFilterNoOptions": "Deine Instanz bietet noch keine Werte an.",
   "uploadTitle": "Hochladen",
