@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_error_text.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_icon_button.dart';
@@ -280,7 +281,7 @@ class _Question extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final ink = context.ink;
     return LayoutBuilder(
       builder: (context, constraints) => Align(
         alignment: AlignmentDirectional.centerEnd,
@@ -293,14 +294,21 @@ class _Question extends StatelessWidget {
               horizontal: AppSpacingTokens.md,
               vertical: AppSpacingTokens.sm,
             ),
+            // The accent fill, with the corner towards the sender tucked
+            // in like a speech bubble.
             decoration: BoxDecoration(
-              color: colors.primaryContainer,
-              borderRadius: AppRadii.large,
+              color: ink.accent,
+              borderRadius: const BorderRadiusDirectional.only(
+                topStart: Radius.circular(AppShapeTokens.large),
+                topEnd: Radius.circular(AppShapeTokens.large),
+                bottomStart: Radius.circular(AppShapeTokens.large),
+                bottomEnd: Radius.circular(AppShapeTokens.extraSmall),
+              ),
             ),
             child: Text(
               text,
               style: Theme.of(context).textTheme.bodyLarge
-                  ?.copyWith(color: colors.onPrimaryContainer),
+                  ?.copyWith(color: ink.onAccent),
             ),
           ),
         ),
