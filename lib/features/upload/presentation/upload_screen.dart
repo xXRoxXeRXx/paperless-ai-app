@@ -318,7 +318,7 @@ class _UploadBodyState extends ConsumerState<_UploadBody> {
               if (_tagIds.contains(tag.id))
                 AppInputChip(
                   label: tag.name,
-                  removeTooltip: l10n.uploadRemoveFile,
+                  removeTooltip: l10n.filterRemove,
                   onRemoved: () => setState(() => _tagIds.remove(tag.id)),
                 ),
           ],

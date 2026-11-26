@@ -126,6 +126,11 @@ class UploadRepository {
   ///
   /// [onProgress] gets the share sent so far, from 0 to 1. Throws an
   /// [InstanceError] when the request fails.
+  ///
+  /// The Instance answers `{"results": [...]}` with one entry per file:
+  /// `status` (`stored`, `duplicate`, `rejected`, `failed`, `forwarded`)
+  /// and, where it applies, `documentId` or `error`. One file per request
+  /// gives each file its own progress, result and retry.
   Future<UploadResult> upload(
     UploadFile file,
     UploadMetadata metadata, {
