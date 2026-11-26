@@ -66,6 +66,9 @@ bool _inView(WidgetTester tester, Finder finder) {
   return bottom > kToolbarHeight && bottom <= _conversationBottom(tester);
 }
 
+double _scrollOffset(WidgetTester tester) =>
+    tester.state<ScrollableState>(find.byType(Scrollable).first).position.pixels;
+
 void main() {
   testWidgets('a short conversation starts at the top, not at the bottom', (
     tester,
@@ -97,5 +100,34 @@ void main() {
     await _streamPoints(tester, stream, 1, 40);
 
     expect(_inView(tester, _point(40)), isTrue);
+  });
+
+  testWidgets('scrolling up stops following the answer, and the jump '
+      'button leads back to it', (tester) async {
+    final stream = StreamController<String>();
+    final instance = FakeInstance()..chatStream = stream;
+    await _openChat(tester, instance);
+    await _ask(tester, 'Tell me everything');
+    await _streamPoints(tester, stream, 1, 40);
+    expect(find.byTooltip('Jump to latest'), findsNothing);
+
+    // The user drags the conversation down to read earlier text.
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 300));
+    await tester.pump();
+    final reading = _scrollOffset(tester);
+
+    await _streamPoints(tester, stream, 41, 60);
+    expect(_scrollOffset(tester), reading);
+    expect(_inView(tester, _point(60)), isFalse);
+    expect(find.byTooltip('Jump to latest'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Jump to latest'));
+    await tester.pumpAndSettle();
+    expect(_inView(tester, _point(60)), isTrue);
+    expect(find.byTooltip('Jump to latest'), findsNothing);
+
+    // At the bottom again, the answer is followed again.
+    await _streamPoints(tester, stream, 61, 80);
+    expect(_inView(tester, _point(80)), isTrue);
   });
 }

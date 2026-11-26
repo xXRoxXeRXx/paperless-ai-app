@@ -1,4 +1,3 @@
-import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +8,7 @@ import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_message_field.dart';
 import '../../../core/widgets/app_state_view.dart';
@@ -98,18 +98,30 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
   }
 
   bool _onScroll(ScrollNotification notification) {
-    if (notification.depth != 0) return false;
-    if (notification is UserScrollNotification &&
-        notification.direction == ScrollDirection.forward) {
-      // Scrolling up, towards older messages: stop following.
+    if (notification.depth != 0 || notification is! ScrollUpdateNotification) {
+      return false;
+    }
+    final delta = notification.scrollDelta ?? 0;
+    if (delta < 0) {
+      // Up, towards older messages: stop following at once.
       _setAnchored(false);
-    } else if (notification is ScrollUpdateNotification ||
-        notification is ScrollEndNotification) {
-      if (notification.metrics.extentAfter <= _bottomSlack) {
-        _setAnchored(true);
-      }
+    } else if (delta > 0 && notification.metrics.extentAfter <= _bottomSlack) {
+      // Back down at the end: follow again.
+      _setAnchored(true);
     }
     return false;
+  }
+
+  /// Scrolls down to the latest message and follows it again.
+  Future<void> _jumpToLatest() async {
+    _setAnchored(true);
+    if (!_scroll.hasClients) return;
+    await _scroll.animateTo(
+      _scroll.position.maxScrollExtent,
+      duration: AppMotionTokens.medium,
+      curve: AppMotionTokens.standard,
+    );
+    _followBottom();
   }
 
   @override
@@ -129,26 +141,46 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
                   title: widget.emptyTitle,
                   message: widget.emptyMessage,
                 )
-              : NotificationListener<ScrollNotification>(
-                  onNotification: _onScroll,
-                  child: ListView.builder(
-                    controller: _scroll,
-                    padding: const EdgeInsets.all(AppSpacingTokens.md),
-                    itemCount: messages.length,
-                    itemBuilder: (context, position) {
-                      final message = messages[position];
-                      return message.role == ChatRole.user
-                          ? _Question(message.text)
-                          : _Answer(
-                              answer: message,
-                              onRetry:
-                                  position == messages.length - 1 &&
-                                      conversation.canRetry
-                                  ? controller.retry
-                                  : null,
-                            );
-                    },
-                  ),
+              : Stack(
+                  children: [
+                    NotificationListener<ScrollNotification>(
+                      onNotification: _onScroll,
+                      child: ListView.builder(
+                        controller: _scroll,
+                        padding: const EdgeInsets.all(AppSpacingTokens.md),
+                        itemCount: messages.length,
+                        itemBuilder: (context, position) {
+                          final message = messages[position];
+                          return message.role == ChatRole.user
+                              ? _Question(message.text)
+                              : _Answer(
+                                  answer: message,
+                                  onRetry:
+                                      position == messages.length - 1 &&
+                                          conversation.canRetry
+                                      ? controller.retry
+                                      : null,
+                                );
+                        },
+                      ),
+                    ),
+                    PositionedDirectional(
+                      end: AppSpacingTokens.md,
+                      bottom: AppSpacingTokens.sm,
+                      child: AnimatedSwitcher(
+                        duration: AppMotionTokens.short,
+                        transitionBuilder: (child, animation) =>
+                            ScaleTransition(scale: animation, child: child),
+                        child: _anchored
+                            ? const SizedBox.shrink()
+                            : AppIconButton.tonal(
+                                icon: Icons.arrow_downward,
+                                tooltip: l10n.chatJumpToLatest,
+                                onPressed: _jumpToLatest,
+                              ),
+                      ),
+                    ),
+                  ],
                 ),
         ),
         SafeArea(

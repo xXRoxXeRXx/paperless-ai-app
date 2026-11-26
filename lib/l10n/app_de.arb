@@ -209,6 +209,7 @@
   "chatSend": "Senden",
   "chatStop": "Antwort stoppen",
   "chatStopped": "Gestoppt",
+  "chatJumpToLatest": "Zur neuesten Nachricht",
   "chatSources": "Quellen",
   "chatErrorDisabled": "Der Chat ist auf deiner Paperless-AI-Instanz ausgeschaltet.",
   "chatErrorNotConfigured": "Auf deiner Paperless-AI-Instanz ist kein KI-Anbieter eingerichtet. Ein Administrator muss einen konfigurieren.",
