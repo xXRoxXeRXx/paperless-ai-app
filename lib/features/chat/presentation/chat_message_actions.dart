@@ -8,7 +8,8 @@ import '../../../core/widgets/app_icon_button.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
 /// The subtle row of actions under an ended answer: copy it and share it
-/// when it has text and, on the latest answer, ask for it again.
+/// when there is [text] to hand on and, on the latest answer, ask for it
+/// again.
 class ChatAnswerActions extends ConsumerWidget {
   const ChatAnswerActions({
     super.key,
@@ -16,8 +17,8 @@ class ChatAnswerActions extends ConsumerWidget {
     required this.onRegenerate,
   });
 
-  /// The answer text, as the Instance sent it.
-  final String text;
+  /// The answer text, as the Instance sent it; null hides Copy and Share.
+  final String? text;
 
   /// Asks the question again in place of this answer; null hides the
   /// action.
@@ -26,10 +27,11 @@ class ChatAnswerActions extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final text = this.text;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (text.isNotEmpty) ...[
+        if (text != null) ...[
           AppIconButton.compact(
             icon: Icons.copy_outlined,
             tooltip: l10n.chatCopyAnswer,

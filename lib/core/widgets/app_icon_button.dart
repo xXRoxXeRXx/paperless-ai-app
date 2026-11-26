@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/app_tokens.dart';
 
 /// The looks an [AppIconButton] can take.
-enum _AppIconButtonVariant { standard, tonal, compact }
+enum _AppIconButtonVariant { standard, filled, tonal, compact }
 
 /// An icon-only button with a tooltip. Feature code uses this wrapper,
 /// never Material's [IconButton] directly.
@@ -14,6 +14,15 @@ class AppIconButton extends StatelessWidget {
     required this.tooltip,
     required this.onPressed,
   }) : _variant = _AppIconButtonVariant.standard;
+
+  /// On a filled circle in the primary colour, for the main action of a
+  /// control, such as sending a message.
+  const AppIconButton.filled({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  }) : _variant = _AppIconButtonVariant.filled;
 
   /// On a tonal filled circle, for a button that floats above content.
   const AppIconButton.tonal({
@@ -39,6 +48,11 @@ class AppIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => switch (_variant) {
     _AppIconButtonVariant.standard => IconButton(
+      icon: Icon(icon),
+      tooltip: tooltip,
+      onPressed: onPressed,
+    ),
+    _AppIconButtonVariant.filled => IconButton.filled(
       icon: Icon(icon),
       tooltip: tooltip,
       onPressed: onPressed,

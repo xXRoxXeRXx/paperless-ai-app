@@ -3,40 +3,11 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:paperless_ai/core/credentials/credentials.dart';
-import 'package:paperless_ai/core/instance/instance_url.dart';
 
+import '../../support/archive_chat.dart';
 import '../../support/fake_chat_history_store.dart';
-import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/fake_share_service.dart';
-import '../../support/test_app.dart';
-
-final _credentials = Credentials(
-  url: InstanceUrl.parse(FakeInstance.baseUrl),
-  apiKey: FakeInstance.validKey,
-);
-
-Future<void> _openChat(
-  WidgetTester tester,
-  FakeInstance instance, {
-  Locale locale = const Locale('en'),
-  FakeShareService? share,
-  FakeChatHistoryStore? history,
-}) async {
-  await pumpTestApp(
-    tester,
-    locale: locale,
-    instance: instance,
-    store: FakeCredentialStore(_credentials),
-    share: share,
-    history: history,
-  );
-  await tester.tap(
-    find.text(locale.languageCode == 'de' ? 'Archiv-Chat' : 'Archive Chat'),
-  );
-  await tester.pumpAndSettle();
-}
 
 /// Asks [question] and lets the scripted answer arrive in full.
 Future<void> _ask(
@@ -72,27 +43,11 @@ List<String> _recordClipboard(WidgetTester tester) {
   return copied;
 }
 
-/// Opens the past Archive Chat that starts with [firstQuestion] after a
-/// restart, to see what the history on the device holds.
-Future<void> _reopenPastChat(
-  WidgetTester tester,
-  FakeInstance instance,
-  FakeChatHistoryStore history,
-  String firstQuestion,
-) async {
-  await tester.pumpWidget(const SizedBox());
-  await _openChat(tester, instance, history: history);
-  await tester.tap(find.byTooltip('Past chats'));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text(firstQuestion));
-  await tester.pumpAndSettle();
-}
-
 void main() {
   testWidgets('a completed answer can be copied', (tester) async {
     final copied = _recordClipboard(tester);
     final instance = FakeInstance();
-    await _openChat(tester, instance);
+    await openArchiveChat(tester, instance);
     await _ask(tester, instance, 'Water costs?', 'You paid 40 EUR.');
 
     await tester.tap(find.byTooltip('Copy answer'));
@@ -105,7 +60,7 @@ void main() {
   testWidgets('a question can be copied with a long press', (tester) async {
     final copied = _recordClipboard(tester);
     final instance = FakeInstance();
-    await _openChat(tester, instance);
+    await openArchiveChat(tester, instance);
     await _ask(tester, instance, 'Water costs?', 'You paid 40 EUR.');
 
     await tester.longPress(find.text('Water costs?'));
@@ -118,7 +73,7 @@ void main() {
   testWidgets('the actions and confirmations are in German', (tester) async {
     _recordClipboard(tester);
     final instance = FakeInstance();
-    await _openChat(tester, instance, locale: const Locale('de'));
+    await openArchiveChat(tester, instance, locale: const Locale('de'));
     await _ask(tester, instance, 'Wasserkosten?', '40 EUR.');
 
     expect(find.byTooltip('Antwort teilen'), findsOneWidget);
@@ -138,13 +93,10 @@ void main() {
     final share = FakeShareService();
     final stream = StreamController<String>();
     final instance = FakeInstance()..chatStream = stream;
-    await _openChat(tester, instance, share: share);
-    await tester.enterText(find.byType(TextField), 'Tell me everything');
-    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await openArchiveChat(tester, instance, share: share);
+    await sendChatQuestion(tester, 'Tell me everything');
     stream.add(FakeSse.delta('Once upon'));
-    for (var i = 0; i < 5; i++) {
-      await tester.pump(const Duration(milliseconds: 10));
-    }
+    await letAnswerArrive(tester);
     expect(find.byTooltip('Share answer'), findsNothing);
 
     await tester.tap(find.byTooltip('Stop answer'));
@@ -159,12 +111,8 @@ void main() {
       'share, only regenerate', (tester) async {
     final stream = StreamController<String>();
     final instance = FakeInstance()..chatStream = stream;
-    await _openChat(tester, instance);
-    await tester.enterText(find.byType(TextField), 'Tell me everything');
-    await tester.testTextInput.receiveAction(TextInputAction.send);
-    for (var i = 0; i < 5; i++) {
-      await tester.pump(const Duration(milliseconds: 10));
-    }
+    await openArchiveChat(tester, instance);
+    await sendChatQuestion(tester, 'Tell me everything');
 
     await tester.tap(find.byTooltip('Stop answer'));
     await tester.pumpAndSettle();
@@ -181,7 +129,7 @@ void main() {
   ) async {
     final instance = FakeInstance();
     final history = FakeChatHistoryStore();
-    await _openChat(tester, instance, history: history);
+    await openArchiveChat(tester, instance, history: history);
     await _ask(tester, instance, 'Water costs?', '40 EUR.');
     await _ask(tester, instance, 'And last year?', '30 EUR.');
     // Only the latest answer can be regenerated.
@@ -202,12 +150,7 @@ void main() {
     expect(find.text('35 EUR.', findRichText: true), findsOneWidget);
 
     // After a restart the past chat holds the new answer only.
-    await tester.pumpWidget(const SizedBox());
-    await _openChat(tester, instance, history: history);
-    await tester.tap(find.byTooltip('Past chats'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Water costs?'));
-    await tester.pumpAndSettle();
+    await reopenPastArchiveChat(tester, instance, history, 'Water costs?');
     expect(find.text('And last year?'), findsOneWidget);
     expect(find.text('30 EUR.', findRichText: true), findsNothing);
     expect(find.text('35 EUR.', findRichText: true), findsOneWidget);
@@ -217,17 +160,14 @@ void main() {
       'replaces it, also in the history on the device', (tester) async {
     final instance = FakeInstance();
     final history = FakeChatHistoryStore();
-    await _openChat(tester, instance, history: history);
+    await openArchiveChat(tester, instance, history: history);
     await _ask(tester, instance, 'Water costs?', '40 EUR.');
 
     final stream = StreamController<String>();
     instance.chatStream = stream;
-    await tester.enterText(find.byType(TextField), 'And last year?');
-    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await sendChatQuestion(tester, 'And last year?');
     stream.add(FakeSse.delta('Last year you'));
-    for (var i = 0; i < 5; i++) {
-      await tester.pump(const Duration(milliseconds: 10));
-    }
+    await letAnswerArrive(tester);
     await tester.tap(find.byTooltip('Stop answer'));
     await tester.pumpAndSettle();
 
@@ -247,7 +187,7 @@ void main() {
     expect(find.text('Stopped'), findsNothing);
     expect(find.text('30 EUR.', findRichText: true), findsOneWidget);
 
-    await _reopenPastChat(tester, instance, history, 'Water costs?');
+    await reopenPastArchiveChat(tester, instance, history, 'Water costs?');
     expect(find.text('And last year?'), findsOneWidget);
     expect(find.text('Last year you', findRichText: true), findsNothing);
     expect(find.text('30 EUR.', findRichText: true), findsOneWidget);
@@ -257,7 +197,7 @@ void main() {
       'replaces it, also in the history on the device', (tester) async {
     final instance = FakeInstance();
     final history = FakeChatHistoryStore();
-    await _openChat(tester, instance, history: history);
+    await openArchiveChat(tester, instance, history: history);
     await _ask(tester, instance, 'Water costs?', '40 EUR.');
     instance.chatChunks = [FakeSse.error('Provider overloaded')];
     await tester.enterText(find.byType(TextField), 'And last year?');
@@ -281,7 +221,7 @@ void main() {
     expect(find.textContaining('could not answer'), findsNothing);
     expect(find.text('30 EUR.', findRichText: true), findsOneWidget);
 
-    await _reopenPastChat(tester, instance, history, 'Water costs?');
+    await reopenPastArchiveChat(tester, instance, history, 'Water costs?');
     expect(find.text('And last year?'), findsOneWidget);
     expect(find.textContaining('could not answer'), findsNothing);
     expect(find.text('30 EUR.', findRichText: true), findsOneWidget);

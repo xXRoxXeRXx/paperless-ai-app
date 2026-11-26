@@ -139,15 +139,21 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
     );
   }
 
-  /// Scrolls down to the latest message and follows it again.
+  /// Scrolls down to the latest message and follows it again; at once
+  /// when the device asks for less motion.
   Future<void> _jumpToLatest() async {
     _setAnchored(true);
     if (!_scroll.hasClients) return;
-    await _scroll.animateTo(
-      _scroll.position.maxScrollExtent,
-      duration: AppMotionTokens.medium,
-      curve: AppMotionTokens.standard,
-    );
+    final end = _scroll.position.maxScrollExtent;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _scroll.jumpTo(end);
+    } else {
+      await _scroll.animateTo(
+        end,
+        duration: AppMotionTokens.medium,
+        curve: AppMotionTokens.standard,
+      );
+    }
     _followBottom();
   }
 
@@ -215,7 +221,9 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
                       end: AppSpacingTokens.md,
                       bottom: AppSpacingTokens.sm,
                       child: AnimatedSwitcher(
-                        duration: AppMotionTokens.short,
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : AppMotionTokens.short,
                         transitionBuilder: (child, animation) =>
                             ScaleTransition(scale: animation, child: child),
                         // Following may pause on a nudge up; the button
@@ -360,7 +368,14 @@ class _Answer extends StatelessWidget {
             ),
           ],
           if (!streaming)
-            ChatAnswerActions(text: answer.text, onRegenerate: onRegenerate),
+            ChatAnswerActions(
+              // Only a completed or stopped answer is handed on; a failed
+              // one, even with text, is only asked again.
+              text: answer.state != AnswerState.failed && answer.text.isNotEmpty
+                  ? answer.text
+                  : null,
+              onRegenerate: onRegenerate,
+            ),
           if (answer.sources.isNotEmpty) ChatSourceStrip(answer.sources),
         ],
       ),
