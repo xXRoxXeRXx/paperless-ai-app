@@ -3,6 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../preferences/preference_store.dart';
 import 'app_cache.dart';
 
+/// The limits the user can pick for the cache.
+const cacheLimitOptions = [
+  100 * 1024 * 1024,
+  250 * 1024 * 1024,
+  500 * 1024 * 1024,
+  1024 * 1024 * 1024,
+  2048 * 1024 * 1024,
+];
+
 /// The most the [AppCache] keeps on disk, in bytes: the user's choice,
 /// or [DiskAppCache.defaultLimitBytes] (500 MB). Settings picks it with
 /// [select]; the cache reads it on every write.

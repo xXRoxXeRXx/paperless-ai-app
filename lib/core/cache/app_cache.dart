@@ -137,6 +137,12 @@ final appCacheProvider = Provider<AppCache>(
   ),
 );
 
+/// How much the cache holds on the device, read afresh each time it is
+/// watched.
+final cacheSizeProvider = FutureProvider.autoDispose<int>(
+  (ref) => ref.watch(appCacheProvider).size(),
+);
+
 /// Where [DiskAppCache] keeps its files. Other device code may keep files
 /// about the Instance in sub-folders here; they count toward the limit
 /// and [AppCache.clear] deletes them too.

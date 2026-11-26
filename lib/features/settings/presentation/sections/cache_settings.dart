@@ -11,21 +11,6 @@ import '../../../../core/widgets/app_menu_button.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../settings_section.dart';
 
-/// How much the cache holds on the device, read afresh each time Settings
-/// shows it.
-final cacheSizeProvider = FutureProvider.autoDispose<int>(
-  (ref) => ref.watch(appCacheProvider).size(),
-);
-
-/// The limits the user can pick for the cache.
-const cacheLimitOptions = [
-  100 * 1024 * 1024,
-  250 * 1024 * 1024,
-  500 * 1024 * 1024,
-  1024 * 1024 * 1024,
-  2048 * 1024 * 1024,
-];
-
 /// The cache: its size, its limit, and a way to clear it now.
 class CacheSettings extends ConsumerWidget {
   const CacheSettings({super.key});
