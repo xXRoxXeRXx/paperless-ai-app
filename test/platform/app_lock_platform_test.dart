@@ -21,7 +21,10 @@ void main() {
       'MainActivity.kt',
     ).readAsStringSync();
 
-    expect(activity, contains('class MainActivity : FlutterFragmentActivity()'));
+    expect(
+      activity,
+      contains('class MainActivity : FlutterFragmentActivity()'),
+    );
     expect(activity, contains('"paperless_ai/app_lock"'));
     expect(activity, contains('setRecentsScreenshotEnabled'));
   });
