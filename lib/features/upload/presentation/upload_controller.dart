@@ -334,11 +334,21 @@ class UploadController extends Notifier<UploadFormState> {
         progress: 0,
         result: null,
         error: null,
-        afterLostAnswer: i.afterLostAnswer || i.error != null,
+        afterLostAnswer: i.afterLostAnswer || _answerMayBeLost(i.error),
       ),
     );
     await _sendWaiting();
   }
+
+  /// The attempt that failed with [error] got no answer, so it may have
+  /// stored the file. An answer from the Instance (any HTTP status) means
+  /// it did not.
+  static bool _answerMayBeLost(Object? error) => switch (error) {
+    null => false,
+    UnreachableError() || TimeoutError() => true,
+    InstanceError() => false,
+    _ => true,
+  };
 
   /// Checks the Processing Status of pending Documents now, for example
   /// when the upload form opens again.

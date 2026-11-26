@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:dio/dio.dart' show RequestOptions;
+import 'package:dio/dio.dart' show FormData, RequestOptions;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -155,6 +155,32 @@ void main() {
     await _nextPoll(tester);
     expect(find.text('Ready.'), findsOneWidget);
     expect(find.text('Open document'), findsOneWidget);
+  });
+
+  testWidgets('a retry after an error answer shows a genuine duplicate as '
+      'a duplicate', (tester) async {
+    // The Instance answered the first attempt with 500: nothing was stored,
+    // so the duplicate on the retry is another Document, not this file.
+    var failFirst = true;
+    final instance = FakeInstance()
+      ..failRequest = (request) {
+        // Only the file upload itself, not the scope probe.
+        if (request.data is! FormData || !failFirst) return null;
+        failFirst = false;
+        return 500;
+      }
+      ..uploadOutcome = (_) => FakeUploadOutcome.duplicate;
+    await _openUpload(tester, instance);
+    await _chooseFiles(tester);
+    await _upload(tester);
+
+    expect(find.text('Try again'), findsOneWidget);
+
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Already in your archive.'), findsOneWidget);
+    expect(find.text('Stored. Processing…'), findsNothing);
   });
 
   testWidgets('every file gets its own Idempotency-Key', (tester) async {
