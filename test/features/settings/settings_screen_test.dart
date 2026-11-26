@@ -255,30 +255,67 @@ void main() {
       history: history,
     );
 
-    testWidgets('shows the Instance, its archive mode and what the key may '
-        'do', (tester) async {
-      await startConnected(tester);
-      await openSettings(tester);
-
-      await scrollTo(tester, find.text('Key permissions'));
-      expect(find.text(FakeInstance.baseUrl), findsOneWidget);
-      expect(find.text('Built-in Archive'), findsOneWidget);
-      expect(find.text('Read, Chat, Upload'), findsOneWidget);
-    });
-
-    testWidgets('a read-only key in Companion Mode', (tester) async {
-      final instance = FakeInstance(
-        archiveMode: FakeArchiveMode.paperless,
-        keys: {
-          FakeInstance.validKey: const FakeApiKey(scopes: {'read'}),
-        },
+    testWidgets('shows the Instance, its archive mode, version, user, what '
+        'the key may do and the Libraries', (tester) async {
+      final instance = FakeInstance();
+      instance.keys[FakeInstance.validKey] = const FakeApiKey(
+        scopes: {'read', 'chat'},
       );
       await startConnected(tester, instance: instance);
       await openSettings(tester);
 
-      await scrollTo(tester, find.text('Key permissions'));
+      await scrollTo(tester, find.text('Instance & Capabilities'));
+      expect(find.text(FakeInstance.baseUrl), findsOneWidget);
+      expect(find.text('Built-in Archive'), findsOneWidget);
+      expect(find.text('4.5.2'), findsOneWidget);
+      expect(find.text('anna'), findsOneWidget);
+      await scrollTo(tester, find.text('Read documents'));
+      expect(find.text('Not allowed by the API Key'), findsOneWidget);
+      await scrollTo(tester, find.text('Family'));
+      expect(find.text('Household'), findsOneWidget);
+      expect(find.text('Viewer'), findsOneWidget);
+    });
+
+    testWidgets('Companion Mode hides the Libraries', (tester) async {
+      final instance = FakeInstance(archiveMode: FakeArchiveMode.paperless);
+      await startConnected(tester, instance: instance);
+      await openSettings(tester);
+
+      await scrollTo(tester, find.text('Check again'));
       expect(find.text('Companion Mode'), findsOneWidget);
-      expect(find.text('Read'), findsOneWidget);
+      expect(find.text('Libraries'), findsNothing);
+      expect(find.text('Household'), findsNothing);
+    });
+
+    testWidgets('checking again picks up a changed key', (tester) async {
+      final instance = FakeInstance();
+      instance.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'read'});
+      await startConnected(tester, instance: instance);
+      await openSettings(tester);
+      await scrollTo(tester, find.text('Check again'));
+      expect(find.text('Not allowed by the API Key'), findsNWidgets(3));
+
+      instance.keys[FakeInstance.validKey] = const FakeApiKey();
+      await tester.tap(find.text('Check again'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Not allowed by the API Key'), findsNothing);
+    });
+
+    testWidgets('is translated to German', (tester) async {
+      final instance = FakeInstance(archiveMode: FakeArchiveMode.paperless);
+      await pumpTestApp(
+        tester,
+        locale: const Locale('de'),
+        instance: instance,
+        store: FakeCredentialStore(fakeInstanceCredentials),
+      );
+      await openTab(tester, 'Einstellungen');
+
+      await scrollTo(tester, find.text('Erneut prüfen'));
+      expect(find.text('Instanz & Funktionen'), findsOneWidget);
+      expect(find.text('Companion-Modus'), findsOneWidget);
+      expect(find.text('Was diese Instanz erlaubt'), findsOneWidget);
     });
 
     testWidgets('is hidden while disconnected', (tester) async {
@@ -286,7 +323,8 @@ void main() {
       await openSettings(tester);
 
       await scrollTo(tester, find.text('Clear cache'));
-      expect(find.text('Key permissions'), findsNothing);
+      expect(find.text('Instance & Capabilities'), findsNothing);
+      expect(find.text('Check again'), findsNothing);
       expect(find.text('Disconnect'), findsNothing);
     });
 

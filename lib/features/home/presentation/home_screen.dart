@@ -36,16 +36,6 @@ class HomeScreen extends ConsumerWidget {
               builder: (context, capabilities) =>
                   _EntryPoints(capabilities: capabilities),
             ),
-            AppCard(
-              padded: false,
-              child: AppListItem(
-                leadingIcon: Icons.info_outline,
-                title: l10n.connectionDetails,
-                subtitle: l10n.connectionDetailsSubtitle,
-                trailingIcon: Icons.chevron_right,
-                onTap: () => context.push(AppRoutes.connection),
-              ),
-            ),
           ],
         ),
       ),

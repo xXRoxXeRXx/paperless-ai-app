@@ -25,14 +25,6 @@ Future<void> _startConnected(
   store: FakeCredentialStore(_credentials),
 );
 
-Future<void> _openConnectionDetails(WidgetTester tester) async {
-  await tester.scrollUntilVisible(find.text('Connection details'), 100);
-  await tester.ensureVisible(find.text('Connection details'));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text('Connection details'));
-  await tester.pumpAndSettle();
-}
-
 void main() {
   testWidgets('Built-in Archive with a full key offers chat, upload and '
       'Libraries', (tester) async {
@@ -83,58 +75,14 @@ void main() {
     expect(scan.enabled, isFalse);
   });
 
-  testWidgets('connection details show mode and Capabilities', (tester) async {
-    final instance = FakeInstance();
-    instance.keys[FakeInstance.validKey] = const FakeApiKey(
-      scopes: {'read', 'chat'},
-    );
-    await _startConnected(tester, instance);
+  testWidgets('connection details live in the Settings tab, not on the '
+      'Overview', (tester) async {
+    await _startConnected(tester, FakeInstance());
 
-    await _openConnectionDetails(tester);
-
-    expect(find.text('Built-in Archive'), findsOneWidget);
-    expect(find.text('4.5.2'), findsOneWidget);
-    expect(find.text('What this Instance allows'), findsOneWidget);
-    expect(find.textContaining('Permission'), findsNothing);
-    expect(find.text('Read documents'), findsOneWidget);
-    expect(find.text('Not allowed by the API Key'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Family'), 100);
-    expect(find.text('Household'), findsOneWidget);
-    expect(find.text('Viewer'), findsOneWidget);
-  });
-
-  testWidgets('connection details in Companion Mode, in German', (
-    tester,
-  ) async {
-    final instance = FakeInstance()..archiveMode = FakeArchiveMode.paperless;
-    await _startConnected(tester, instance, locale: const Locale('de'));
-
-    await tester.scrollUntilVisible(find.text('Verbindungsdetails'), 100);
-    await tester.tap(find.text('Verbindungsdetails'));
+    await tester.scrollUntilVisible(find.text('Scan paper'), 100);
     await tester.pumpAndSettle();
-
-    expect(find.text('Companion-Modus'), findsOneWidget);
-    expect(find.text('Was diese Instanz erlaubt'), findsOneWidget);
-    expect(find.textContaining('Berechtigungen'), findsNothing);
-    await tester.scrollUntilVisible(
-      find.text('Im Companion-Modus gibt es keine Bibliotheken.'),
-      100,
-    );
-  });
-
-  testWidgets('checking again picks up a changed key', (tester) async {
-    final instance = FakeInstance();
-    instance.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'read'});
-    await _startConnected(tester, instance);
-    await _openConnectionDetails(tester);
-    expect(find.text('Not allowed by the API Key'), findsNWidgets(3));
-
-    instance.keys[FakeInstance.validKey] = const FakeApiKey();
-    await tester.scrollUntilVisible(find.text('Check again'), 100);
-    await tester.tap(find.text('Check again'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Not allowed by the API Key'), findsNothing);
+    expect(find.text('Connection details'), findsNothing);
+    expect(find.text('Built-in Archive'), findsNothing);
   });
 
   testWidgets('a rate limit during the check shows the retry delay', (

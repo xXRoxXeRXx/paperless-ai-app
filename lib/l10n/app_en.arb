@@ -60,22 +60,6 @@
   "@cacheClear": {
     "description": "Button that deletes all cached thumbnails and Document files now."
   },
-  "settingsKeyPermissions": "Key permissions",
-  "@settingsKeyPermissions": {
-    "description": "Settings row listing what the API Key may do."
-  },
-  "keyPermissionRead": "Read",
-  "@keyPermissionRead": {
-    "description": "API Key permission to read Documents, in a comma-separated list."
-  },
-  "keyPermissionChat": "Chat",
-  "@keyPermissionChat": {
-    "description": "API Key permission to use the chats, in a comma-separated list."
-  },
-  "keyPermissionUpload": "Upload",
-  "@keyPermissionUpload": {
-    "description": "API Key permission to add Documents, in a comma-separated list."
-  },
   "aboutSectionTitle": "About",
   "@aboutSectionTitle": {
     "description": "Heading above the information about the app in Settings."
@@ -340,6 +324,14 @@
   "@disconnectButton": {
     "description": "Button that disconnects from the Instance."
   },
+  "settingsInstanceSectionTitle": "Instance & Capabilities",
+  "@settingsInstanceSectionTitle": {
+    "description": "Title of the Settings section with the connected Instance, what it allows and disconnecting."
+  },
+  "disconnectSubtitle": "Remove this Instance and its data from the device",
+  "@disconnectSubtitle": {
+    "description": "Subtitle of the Disconnect entry in Settings."
+  },
   "disconnectConfirmTitle": "Disconnect from this Instance?",
   "@disconnectConfirmTitle": {
     "description": "Title of the disconnect confirmation dialog."
@@ -397,14 +389,6 @@
         "type": "int"
       }
     }
-  },
-  "connectionDetails": "Connection details",
-  "@connectionDetails": {
-    "description": "Entry that opens the connection summary."
-  },
-  "connectionDetailsSubtitle": "Archive mode and what your API Key may do",
-  "@connectionDetailsSubtitle": {
-    "description": "Subtitle of the connection details entry."
   },
   "homeComingLater": "This arrives in a later version of the app.",
   "@homeComingLater": {
@@ -493,10 +477,6 @@
   "accessNoWritableLibrary": "No Library you may add to",
   "@accessNoWritableLibrary": {
     "description": "Capability status: no writable Library."
-  },
-  "connectionNoLibraries": "Companion Mode has no Libraries.",
-  "@connectionNoLibraries": {
-    "description": "Shown instead of Libraries in Companion Mode."
   },
   "libraryRoleViewer": "Viewer",
   "@libraryRoleViewer": {
