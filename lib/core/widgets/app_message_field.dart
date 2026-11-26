@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_tokens.dart';
+import 'app_icon_button.dart';
 
 /// A multi-line message box in a pill (Material 3 Expressive), with a
 /// send button inside it that turns into a stop button while [busy].
@@ -86,13 +87,13 @@ class _AppMessageFieldState extends State<AppMessageField> {
           ),
           const SizedBox(width: AppSpacingTokens.sm),
           widget.busy
-              ? IconButton.filledTonal(
-                  icon: const Icon(Icons.stop),
+              ? AppIconButton.tonal(
+                  icon: Icons.stop,
                   tooltip: widget.stopTooltip,
                   onPressed: widget.onStop,
                 )
-              : IconButton.filled(
-                  icon: const Icon(Icons.arrow_upward),
+              : AppIconButton.filled(
+                  icon: Icons.arrow_upward,
                   tooltip: widget.sendTooltip,
                   onPressed: _send,
                 ),
