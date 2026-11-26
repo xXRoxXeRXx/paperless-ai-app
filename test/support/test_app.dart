@@ -11,11 +11,15 @@ import 'package:paperless_ai/core/preferences/preference_store.dart';
 import 'package:paperless_ai/core/scan/camera_permission.dart';
 import 'package:paperless_ai/core/scan/document_scanner.dart';
 import 'package:paperless_ai/core/install/install_marker.dart';
+import 'package:paperless_ai/core/lock/app_switcher_privacy.dart';
+import 'package:paperless_ai/core/lock/device_authenticator.dart';
 import 'package:paperless_ai/core/share/share_service.dart';
 import 'package:paperless_ai/core/upload/document_picker.dart';
 import 'package:paperless_ai/core/upload/pending_upload_store.dart';
 import 'package:paperless_ai/core/upload/share_intake.dart';
+import 'package:paperless_ai/features/app_lock/presentation/app_lock_controller.dart';
 
+import 'fake_app_lock.dart';
 import 'fake_chat_history_store.dart';
 import 'fake_credential_store.dart';
 import 'fake_document_picker.dart';
@@ -42,6 +46,9 @@ Future<void> pumpTestApp(
   FakeDocumentScanner? scanner,
   FakeCameraPermission? camera,
   FakePendingUploadStore? pendingUploads,
+  FakeDeviceAuthenticator? authenticator,
+  FakeClock? clock,
+  FakeAppSwitcherPrivacy? switcherPrivacy,
   FakePreferenceStore? preferences,
   String appVersion = '0.1.0 (1)',
 }) async {
@@ -72,6 +79,13 @@ Future<void> pumpTestApp(
         ),
         pendingUploadStoreProvider.overrideWithValue(
           pendingUploads ?? FakePendingUploadStore(),
+        ),
+        deviceAuthenticatorProvider.overrideWithValue(
+          authenticator ?? FakeDeviceAuthenticator(),
+        ),
+        appLockClockProvider.overrideWithValue((clock ?? FakeClock()).call),
+        appSwitcherPrivacyProvider.overrideWithValue(
+          switcherPrivacy ?? FakeAppSwitcherPrivacy(),
         ),
         preferenceStoreProvider.overrideWithValue(
           preferences ?? FakePreferenceStore(),

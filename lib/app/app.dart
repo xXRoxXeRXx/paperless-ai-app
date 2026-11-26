@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/locale/app_language.dart';
 import '../core/theme/app_theme.dart';
 import '../core/theme/theme_mode_controller.dart';
+import '../features/app_lock/presentation/app_lock_gate.dart';
 import '../features/upload/presentation/shared_files_inbox.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'app_messenger.dart';
@@ -46,6 +47,7 @@ class PaperlessAiApp extends ConsumerWidget {
       supportedLocales: AppLocalizations.supportedLocales,
       localeListResolutionCallback: resolveLocale,
       routerConfig: ref.watch(routerProvider),
+      builder: (context, child) => AppLockGate(child: child!),
     );
   }
 }

@@ -290,5 +290,19 @@
   "cameraDeniedBody": "Erlaube Paperless-AI in den Systemeinstellungen den Zugriff auf die Kamera, um Papier zu scannen.",
   "cameraOpenSettings": "Einstellungen öffnen",
   "shareNothingToUpload": "Nichts zum Hochladen: Nur PDFs und Bilder lassen sich hinzufügen.",
-  "uploadScan": "Papier scannen"
+  "uploadScan": "Papier scannen",
+  "appLockLockedTitle": "Paperless-AI ist gesperrt",
+  "appLockBiometricsHint": "Entsperre mit Face ID, Fingerabdruck oder deiner Geräte-PIN.",
+  "appLockDeviceCredentialHint": "Entsperre mit deiner Geräte-PIN.",
+  "appLockUnlock": "Entsperren",
+  "appLockUnlockReason": "Paperless-AI entsperren",
+  "appLockEnableReason": "App-Sperre einschalten",
+  "appLockSectionTitle": "App-Sperre",
+  "appLockSwitch": "App sperren",
+  "appLockSwitchSubtitle": "Beim Öffnen nach Face ID, Fingerabdruck oder Geräte-PIN fragen.",
+  "appLockTimeoutLabel": "Erneut sperren nach Zeit im Hintergrund",
+  "appLockTimeoutImmediately": "Sofort",
+  "appLockNoScreenLock": "Richte zuerst eine Bildschirmsperre auf diesem Gerät ein.",
+  "appLockTimeoutMinutes": "{minutes} Min.",
+  "appLockTimeoutChange": "Ändern, wann die App wieder sperrt"
 }
