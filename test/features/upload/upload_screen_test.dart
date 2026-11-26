@@ -59,6 +59,18 @@ Future<void> _tapInForm(WidgetTester tester, Finder target) async {
   await tester.pumpAndSettle();
 }
 
+/// Picks [label] in the open menu of a metadata chip. Taps the menu item,
+/// not its text: a checked menu item lets its row take the tap.
+Future<void> _pickInMenu(WidgetTester tester, String label) async {
+  await tester.tap(
+    find.ancestor(
+      of: find.text(label).last,
+      matching: find.byType(CheckedPopupMenuItem<int>),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
 /// Lets one polling round of the Processing Status happen.
 Future<void> _nextPoll(WidgetTester tester) async {
   await tester.pump(UploadController.pollInterval);
@@ -412,13 +424,11 @@ void main() {
     await _tapInForm(tester, find.byTooltip('Library'));
     expect(find.text('Office'), findsWidgets);
     expect(find.text('Family'), findsNothing);
-    await tester.tap(find.text('Office').last);
-    await tester.pumpAndSettle();
+    await _pickInMenu(tester, 'Office');
 
     await tester.enterText(find.byType(TextField), 'Electricity bill');
     await _tapInForm(tester, find.byTooltip('Correspondent'));
-    await tester.tap(find.text('ACME Corp').last);
-    await tester.pumpAndSettle();
+    await _pickInMenu(tester, 'ACME Corp');
     await _upload(tester);
 
     expect(instance.uploads.single.fields, {
