@@ -77,8 +77,8 @@
   "homeUploadFinished": "Uploads abgeschlossen. Öffnen, um die Ergebnisse zu sehen.",
   "homeLibraries": "Bibliotheken",
   "homeLibrariesCount": "{count, plural, =0{Keine lesbare Bibliothek} =1{1 Bibliothek} other{{count} Bibliotheken}}",
-  "homeConnectionDetails": "Verbindungsdetails",
-  "homeConnectionDetailsSubtitle": "Archivmodus und was dein API-Schlüssel darf",
+  "connectionDetails": "Verbindungsdetails",
+  "connectionDetailsSubtitle": "Archivmodus und was dein API-Schlüssel darf",
   "homeComingLater": "Das kommt in einer späteren Version der App.",
   "homeCapabilitiesChecking": "Prüfe, was diese Instanz erlaubt…",
   "capabilitiesCheckFailed": "Konnte nicht prüfen, was diese Instanz erlaubt",
@@ -303,6 +303,7 @@
   "appLockTimeoutLabel": "Erneut sperren nach Zeit im Hintergrund",
   "appLockTimeoutImmediately": "Sofort",
   "appLockNoScreenLock": "Richte zuerst eine Bildschirmsperre auf diesem Gerät ein.",
+  "appLockInactive": "Die App-Sperre ist inaktiv, bis du auf diesem Gerät eine Bildschirmsperre einrichtest.",
   "appLockTimeoutMinutes": "{minutes} Min.",
   "appLockTimeoutChange": "Ändern, wann die App wieder sperrt"
 }

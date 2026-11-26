@@ -54,8 +54,8 @@ class HomeScreen extends ConsumerWidget {
               padded: false,
               child: AppListItem(
                 leadingIcon: Icons.info_outline,
-                title: l10n.homeConnectionDetails,
-                subtitle: l10n.homeConnectionDetailsSubtitle,
+                title: l10n.connectionDetails,
+                subtitle: l10n.connectionDetailsSubtitle,
                 trailingIcon: Icons.chevron_right,
                 onTap: () => context.push(AppRoutes.connection),
               ),

@@ -354,12 +354,12 @@
       }
     }
   },
-  "homeConnectionDetails": "Connection details",
-  "@homeConnectionDetails": {
+  "connectionDetails": "Connection details",
+  "@connectionDetails": {
     "description": "Entry that opens the connection summary."
   },
-  "homeConnectionDetailsSubtitle": "Archive mode and what your API Key may do",
-  "@homeConnectionDetailsSubtitle": {
+  "connectionDetailsSubtitle": "Archive mode and what your API Key may do",
+  "@connectionDetailsSubtitle": {
     "description": "Subtitle of the connection details entry."
   },
   "homeComingLater": "This arrives in a later version of the app.",
@@ -1373,6 +1373,10 @@
   "appLockNoScreenLock": "Set up a screen lock on this device first.",
   "@appLockNoScreenLock": {
     "description": "Shown when the app lock cannot be turned on because the device has no PIN, pattern, passcode or biometrics."
+  },
+  "appLockInactive": "The app lock is inactive until you set up a screen lock on this device.",
+  "@appLockInactive": {
+    "description": "Shown on start and in Settings when the app lock is on but the device has no screen lock, so the app opens unlocked."
   },
   "appLockTimeoutMinutes": "{minutes} min",
   "@appLockTimeoutMinutes": {

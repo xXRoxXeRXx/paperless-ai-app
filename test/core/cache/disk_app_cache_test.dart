@@ -59,6 +59,28 @@ void main() {
     expect(await cache.read('thumb/3'), isNotNull);
   });
 
+  test('trim deletes the least recently used entries down to a lowered '
+      'limit at once', () async {
+    final cache = cacheWith(limitBytes: 12);
+    await cache.write('thumb/1', bytes(4));
+    await cache.write('thumb/2', bytes(4));
+    await cache.write('thumb/3', bytes(4));
+    await cache.read('thumb/1');
+
+    await cache.trim(8);
+
+    expect(await cache.size(), 8);
+    expect(await cache.read('thumb/1'), isNotNull);
+    expect(await cache.read('thumb/2'), isNull);
+    expect(await cache.read('thumb/3'), isNotNull);
+  });
+
+  test('trim on an empty cache does nothing', () async {
+    await cacheWith().trim(8);
+
+    expect(await cacheWith().size(), 0);
+  });
+
   test('an entry larger than the limit is not kept', () async {
     final cache = cacheWith(limitBytes: 10);
 

@@ -1,21 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:paperless_ai/core/credentials/credentials.dart';
-import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/lock/app_lock_settings.dart';
 import 'package:paperless_ai/core/lock/device_authenticator.dart';
 import 'package:paperless_ai/features/settings/presentation/settings_screen.dart';
 
 import '../../support/fake_app_lock.dart';
 import '../../support/fake_credential_store.dart';
-import '../../support/fake_instance.dart';
 import '../../support/fake_preference_store.dart';
 import '../../support/test_app.dart';
-
-final _credentials = Credentials(
-  url: InstanceUrl.parse(FakeInstance.baseUrl),
-  apiKey: FakeInstance.validKey,
-);
 
 const _locked = AppLockSettings(enabled: true);
 
@@ -32,7 +24,7 @@ Future<void> _start(
 }) => pumpTestApp(
   tester,
   locale: const Locale('en'),
-  store: FakeCredentialStore(_credentials),
+  store: FakeCredentialStore(fakeInstanceCredentials),
   authenticator: authenticator,
   preferences: preferences,
   clock: clock,
@@ -121,7 +113,7 @@ void main() {
     await _start(
       tester,
       authenticator: authenticator,
-      preferences: lockedPreferences(),
+      preferences: await lockedPreferences(),
     );
 
     expect(authenticator.prompts, 1);
@@ -145,7 +137,7 @@ void main() {
       tester,
       authenticator: authenticator,
       clock: clock,
-      preferences: lockedPreferences(timeout: const Duration(minutes: 5)),
+      preferences: await lockedPreferences(timeout: const Duration(minutes: 5)),
     );
     expect(_home, findsOneWidget);
     expect(authenticator.prompts, 1);
@@ -181,7 +173,7 @@ void main() {
       tester,
       authenticator: authenticator,
       clock: clock,
-      preferences: lockedPreferences(timeout: Duration.zero),
+      preferences: await lockedPreferences(timeout: Duration.zero),
     );
     await _returnToApp(tester);
 
@@ -277,7 +269,7 @@ void main() {
   testWidgets('the background time is chosen in settings and kept', (
     tester,
   ) async {
-    final preferences = lockedPreferences();
+    final preferences = await lockedPreferences();
     await _start(tester, preferences: preferences);
 
     await _tapInLockSection(
@@ -298,7 +290,7 @@ void main() {
     tester,
   ) async {
     final authenticator = FakeDeviceAuthenticator();
-    final preferences = lockedPreferences();
+    final preferences = await lockedPreferences();
     await _start(
       tester,
       authenticator: authenticator,
@@ -319,7 +311,7 @@ void main() {
 
   testWidgets('with the lock on, the app switcher shows a cover instead of '
       'the content', (tester) async {
-    await _start(tester, preferences: lockedPreferences());
+    await _start(tester, preferences: await lockedPreferences());
     expect(_cover, findsNothing);
 
     // The app switcher opens: the app turns inactive before it hides.
@@ -356,7 +348,7 @@ void main() {
     await pumpTestApp(
       tester,
       locale: const Locale('en'),
-      store: FakeCredentialStore(_credentials),
+      store: FakeCredentialStore(fakeInstanceCredentials),
       preferences: preferences,
       switcherPrivacy: privacy,
     );
@@ -373,7 +365,7 @@ void main() {
     final restarted = FakeAppSwitcherPrivacy();
     await pumpTestApp(
       tester,
-      store: FakeCredentialStore(_credentials),
+      store: FakeCredentialStore(fakeInstanceCredentials),
       preferences: preferences,
       switcherPrivacy: restarted,
     );
@@ -387,10 +379,37 @@ void main() {
     await _start(
       tester,
       authenticator: authenticator,
-      preferences: lockedPreferences(),
+      preferences: await lockedPreferences(),
     );
 
     expect(_home, findsOneWidget);
     expect(authenticator.prompts, 0);
+  });
+
+  testWidgets('a lock whose device screen lock was removed says it is '
+      'inactive, on start and in settings', (tester) async {
+    const notice =
+        'The app lock is inactive until you set up a screen lock on this '
+        'device.';
+    await _start(
+      tester,
+      authenticator: FakeDeviceAuthenticator(method: UnlockMethod.none),
+      preferences: await lockedPreferences(),
+    );
+
+    expect(find.text(notice), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    expect(find.text(notice), findsNothing);
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text(notice),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+
+    expect(find.text(notice), findsOneWidget);
   });
 }

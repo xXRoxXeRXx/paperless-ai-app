@@ -74,9 +74,7 @@ class _SemanticMatchTile extends ConsumerWidget {
         .watch(documentThumbnailProvider(match.documentId))
         .value;
     final line = documentDateLine(context, match.created, match.correspondent);
-    final open = ref.watch(
-      documentSelectionProvider.select((id) => id == match.documentId),
-    );
+    final open = ref.watch(documentIsOpen(match.documentId));
     return AppListItem(
       leading: AppThumbnail(bytes: thumbnail),
       title: match.title,

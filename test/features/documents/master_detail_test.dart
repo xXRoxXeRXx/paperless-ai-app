@@ -1,17 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paperless_ai/core/credentials/credentials.dart';
-import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/test_app.dart';
-
-final _credentials = Credentials(
-  url: InstanceUrl.parse(FakeInstance.baseUrl),
-  apiKey: FakeInstance.validKey,
-);
 
 const _phone = Size(400, 860);
 const _tabletLandscape = Size(1280, 800);
@@ -37,7 +30,7 @@ Future<void> _openDocuments(
     tester,
     locale: const Locale('en'),
     instance: instance,
-    store: FakeCredentialStore(_credentials),
+    store: FakeCredentialStore(fakeInstanceCredentials),
   );
   await tester.tap(find.text('Documents'));
   await tester.pumpAndSettle();
@@ -146,6 +139,45 @@ void main() {
       expect(find.text('Document 1'), findsOneWidget);
       expect(find.text('No document open'), findsNothing);
     });
+
+    testWidgets('the opened Document is pushed as a page of its own, and '
+        'system back closes it', (tester) async {
+      await _openDocuments(tester, _instanceWith(3), size: _phone);
+
+      await tester.tap(find.text('Document 2'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      // Mid-transition the list still shows below the incoming page.
+      expect(find.text('Document 1'), findsOneWidget);
+      expect(find.byType(PdfViewer), findsOneWidget);
+      final detailRoute = ModalRoute.of(tester.element(find.byType(PdfViewer)));
+      expect(detailRoute, isA<PageRoute<void>>());
+      expect(
+        detailRoute,
+        isNot(ModalRoute.of(tester.element(find.text('Document 1')))),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PdfViewer), findsNothing);
+      expect(find.text('Document 1'), findsOneWidget);
+    });
+
+    testWidgets('on iOS a swipe from the left edge closes the opened '
+        'Document', (tester) async {
+      await _openDocuments(tester, _instanceWith(3), size: _phone);
+      await tester.tap(find.text('Document 2'));
+      await tester.pumpAndSettle();
+
+      await tester.dragFrom(const Offset(5, 300), const Offset(300, 0));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PdfViewer), findsNothing);
+      expect(find.text('Document 1'), findsOneWidget);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
     testWidgets('back from the list still leaves it', (tester) async {
       await _openDocuments(tester, _instanceWith(3), size: _phone);

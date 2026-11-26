@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/app_messenger.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'app_lock_controller.dart';
 import 'lock_screen.dart';
@@ -58,11 +59,22 @@ class _AppLockGateState extends ConsumerState<AppLockGate> {
     });
   }
 
+  /// Tells the user the lock they turned on does nothing until the device
+  /// has a screen lock again.
+  void _noticeInactive() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(appMessengerProvider).show((l10n) => l10n.appLockInactive);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(appLockControllerProvider, (previous, next) {
       final wasLocked = previous?.value?.locked ?? false;
       if (next.value?.locked == true && !wasLocked) _promptUnlock();
+      final wasInactive = previous?.value?.inactive ?? false;
+      if (next.value?.inactive == true && !wasInactive) _noticeInactive();
     });
     final lock = ref.watch(appLockControllerProvider);
     // Until the choice is read, nothing shows: the lock may be on.

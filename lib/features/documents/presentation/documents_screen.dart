@@ -16,8 +16,9 @@ import 'semantic_search_controller.dart';
 /// The Document list and the Document opened from it.
 ///
 /// On wide screens ([AppBreakpoints.expanded]) the list and the opened
-/// Document sit side by side; on narrow ones the opened Document takes the
-/// list's place and back returns to the list. The opened Document is the
+/// Document sit side by side; on narrow ones the opened Document is pushed
+/// as a page over the list, with the platform's page transition and back
+/// gesture, and back returns to the list. The opened Document is the
 /// [documentSelectionProvider], and both panes keep their state when a
 /// rotation switches the layout, so the selection and the list's scroll
 /// position survive it.
@@ -32,16 +33,27 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
   // Keep each pane's state while the layout moves it.
   final _listKey = GlobalKey();
   final _detailKey = GlobalKey();
+  final _pagesKey = GlobalKey<NavigatorState>();
+
+  static const _listPage = ValueKey('documents.list');
+  static const _detailPage = ValueKey('documents.detail');
 
   @override
   Widget build(BuildContext context) {
     final selected = ref.watch(documentSelectionProvider);
+    // On a narrow screen the list is the first of its own pages, so its
+    // app bar offers back only when told to leave the Documents route.
+    final canLeave = ModalRoute.of(context)?.impliesAppBarDismissal ?? false;
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= AppBreakpoints.expanded;
         final list = KeyedSubtree(
           key: _listKey,
-          child: const _DocumentListPane(),
+          child: _DocumentListPane(
+            onLeave: !wide && canLeave
+                ? () => Navigator.of(this.context).maybePop()
+                : null,
+          ),
         );
         final detail = selected == null
             ? null
@@ -63,21 +75,25 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
             ],
           );
         }
-        return PopScope(
-          // Back from the opened Document returns to the list.
-          canPop: detail == null,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) ref.read(documentSelectionProvider.notifier).close();
-          },
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Offstage(
-                offstage: detail != null,
-                child: TickerMode(enabled: detail == null, child: list),
-              ),
-              ?detail,
+        return NavigatorPopHandler(
+          // System back closes the opened Document, not the list.
+          enabled: detail != null,
+          onPopWithResult: (_) => _pagesKey.currentState?.maybePop(),
+          child: Navigator(
+            key: _pagesKey,
+            pages: [
+              MaterialPage<void>(key: _listPage, child: list),
+              if (detail != null)
+                MaterialPage<void>(key: _detailPage, child: detail),
             ],
+            onDidRemovePage: (page) {
+              // Back or the swipe closed the Document; once the selection
+              // is already closed there is nothing left to do.
+              if (page.key == _detailPage &&
+                  ref.read(documentSelectionProvider) != null) {
+                ref.read(documentSelectionProvider.notifier).close();
+              }
+            },
           ),
         );
       },
@@ -94,7 +110,11 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
 /// which the semantic search cannot apply, are hidden; a note says the
 /// search covers every Library.
 class _DocumentListPane extends ConsumerWidget {
-  const _DocumentListPane();
+  const _DocumentListPane({this.onLeave});
+
+  /// Leaves the Documents route from a list that is the first of its own
+  /// pages; null where the app bar finds back on its own.
+  final VoidCallback? onLeave;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -103,6 +123,7 @@ class _DocumentListPane extends ConsumerWidget {
     return Scaffold(
       key: const ValueKey('document-list'),
       appBar: AppBar(
+        leading: onLeave == null ? null : BackButton(onPressed: onLeave),
         title: Text(l10n.documentsTitle),
         actions: [if (!semantic) const DocumentSortButton()],
       ),

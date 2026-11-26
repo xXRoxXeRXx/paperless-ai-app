@@ -1,9 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:paperless_ai/core/credentials/credentials.dart';
-import 'package:paperless_ai/core/instance/instance_url.dart';
 
+import '../../support/fake_chat_history_store.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/fake_preference_store.dart';
@@ -154,6 +153,26 @@ void main() {
       expect(find.text('1 GB'), findsOneWidget);
     });
 
+    testWidgets('lowering the limit trims the cache right away', (
+      tester,
+    ) async {
+      final cache = FakeAppCache()
+        ..entries['file/1'] = Uint8List(80 * mb)
+        ..entries['file/2'] = Uint8List(80 * mb);
+      await pumpTestApp(tester, locale: const Locale('en'), cache: cache);
+      await openSettings(tester);
+      await scrollTo(tester, find.text('Cache limit'));
+      expect(find.text('160 MB'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Change cache limit'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('100 MB'));
+      await tester.pumpAndSettle();
+
+      expect(cache.entries.keys, ['file/2']);
+      expect(find.text('80 MB'), findsOneWidget);
+    });
+
     testWidgets('sizes are written the German way', (tester) async {
       final cache = FakeAppCache()..entries['thumb/1'] = Uint8List(mb ~/ 2 * 3);
       await pumpTestApp(tester, locale: const Locale('de'), cache: cache);
@@ -166,22 +185,19 @@ void main() {
   });
 
   group('connection', () {
-    final credentials = Credentials(
-      url: InstanceUrl.parse(FakeInstance.baseUrl),
-      apiKey: FakeInstance.validKey,
-    );
-
     Future<void> startConnected(
       WidgetTester tester, {
       FakeInstance? instance,
       FakeCredentialStore? store,
       FakeAppCache? cache,
+      FakeChatHistoryStore? history,
     }) => pumpTestApp(
       tester,
       locale: const Locale('en'),
       instance: instance,
-      store: store ?? FakeCredentialStore(credentials),
+      store: store ?? FakeCredentialStore(fakeInstanceCredentials),
       cache: cache,
+      history: history,
     );
 
     testWidgets('shows the Instance, its archive mode and what the key may '
@@ -219,11 +235,17 @@ void main() {
       expect(find.text('Disconnect'), findsNothing);
     });
 
-    testWidgets('disconnect wipes credentials and cache and returns to '
-        'start', (tester) async {
-      final store = FakeCredentialStore(credentials);
+    testWidgets('disconnect wipes credentials, cache and chat history and '
+        'returns to start', (tester) async {
+      final store = FakeCredentialStore(fakeInstanceCredentials);
       final cache = FakeAppCache();
-      await startConnected(tester, store: store, cache: cache);
+      final history = FakeChatHistoryStore()..records['c1'] = '{}';
+      await startConnected(
+        tester,
+        store: store,
+        cache: cache,
+        history: history,
+      );
       await openSettings(tester);
 
       await scrollTo(tester, find.text('Disconnect'));
@@ -234,13 +256,14 @@ void main() {
 
       expect(store.stored, isNull);
       expect(cache.clears, 1);
+      expect(history.records, isEmpty);
       expect(find.text('Connect to an Instance'), findsOneWidget);
     });
 
     testWidgets('cancelling the disconnect keeps the connection', (
       tester,
     ) async {
-      final store = FakeCredentialStore(credentials);
+      final store = FakeCredentialStore(fakeInstanceCredentials);
       await startConnected(tester, store: store);
       await openSettings(tester);
 
