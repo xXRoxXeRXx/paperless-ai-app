@@ -3,10 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_messenger.dart';
+import '../../../core/share/share_service.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
-/// The subtle row of actions under an answer: copy it.
+/// The subtle row of actions under an answer: copy it or share it.
 class ChatAnswerActions extends ConsumerWidget {
   const ChatAnswerActions({super.key, required this.text});
 
@@ -24,6 +25,11 @@ class ChatAnswerActions extends ConsumerWidget {
           tooltip: l10n.chatCopyAnswer,
           onPressed: () =>
               copyChatText(ref, text, (l10n) => l10n.chatAnswerCopied),
+        ),
+        AppIconButton(
+          icon: Icons.share_outlined,
+          tooltip: l10n.chatShareAnswer,
+          onPressed: () => ref.read(shareServiceProvider).shareText(text),
         ),
       ],
     );

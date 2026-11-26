@@ -964,6 +964,10 @@
   "@chatAnswerCopied": {
     "description": "Chat: confirmation after an answer was copied to the clipboard."
   },
+  "chatShareAnswer": "Share answer",
+  "@chatShareAnswer": {
+    "description": "Chat: tooltip of the action under an answer that shares its text through the system share sheet."
+  },
   "chatErrorDisabled": "Chat is switched off on your Paperless-AI Instance.",
   "@chatErrorDisabled": {
     "description": "Chat: error when RAG/chat is disabled on the Instance (HTTP 409 without code)."

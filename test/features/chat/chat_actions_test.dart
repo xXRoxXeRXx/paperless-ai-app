@@ -85,4 +85,25 @@ void main() {
     expect(copied, ['You paid 40 EUR.']);
     expect(find.text('Answer copied'), findsOneWidget);
   });
+
+  testWidgets('a stopped answer can be shared as text', (tester) async {
+    final share = FakeShareService();
+    final stream = StreamController<String>();
+    final instance = FakeInstance()..chatStream = stream;
+    await _openChat(tester, instance, share: share);
+    await tester.enterText(find.byType(TextField), 'Tell me everything');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    stream.add(FakeSse.delta('Once upon'));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    expect(find.byTooltip('Share answer'), findsNothing);
+
+    await tester.tap(find.byTooltip('Stop answer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Share answer'));
+    await tester.pumpAndSettle();
+
+    expect(share.sharedTexts, ['Once upon']);
+  });
 }
