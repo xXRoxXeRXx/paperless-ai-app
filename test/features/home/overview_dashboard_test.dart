@@ -203,6 +203,18 @@ void main() {
       expect(find.text('Your chats will show up here.'), findsOneWidget);
     });
   });
+
+  testWidgets('German: quick actions and previews are translated', (
+    tester,
+  ) async {
+    await _startConnected(tester, FakeInstance(), locale: const Locale('de'));
+
+    expect(find.text('Schnellzugriff'), findsOneWidget);
+    expect(find.text('Dokumente ansehen'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Letzte Chats'), 100);
+    expect(find.text('Neueste Dokumente'), findsOneWidget);
+    expect(find.text('Deine Chats erscheinen hier.'), findsOneWidget);
+  });
 }
 
 int _selectedTab(WidgetTester tester) =>
