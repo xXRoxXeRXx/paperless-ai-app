@@ -471,6 +471,14 @@
   "@documentsEntrySubtitle": {
     "description": "Home entry to the Document list: subtitle."
   },
+  "documentsNoneOpenTitle": "No document open",
+  "@documentsNoneOpenTitle": {
+    "description": "Document list on a wide screen: title of the pane beside the list while no Document is open."
+  },
+  "documentsNoneOpenBody": "Pick a document from the list to see it here.",
+  "@documentsNoneOpenBody": {
+    "description": "Document list on a wide screen: explanation under documentsNoneOpenTitle."
+  },
   "documentsSort": "Sort",
   "@documentsSort": {
     "description": "Document list: tooltip of the sort menu."
