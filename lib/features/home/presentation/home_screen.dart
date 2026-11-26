@@ -15,6 +15,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../connection/presentation/capabilities_state_view.dart';
 import '../../scan/presentation/scan_capture.dart';
 import '../../theme_sample/presentation/appearance_section.dart';
+import '../../upload/presentation/upload_controller.dart';
 import '../../upload/presentation/upload_entry.dart';
 
 /// Home screen while connected. Offers the entry points the [Capabilities]
@@ -150,7 +151,7 @@ class _EntryPoints extends ConsumerWidget {
         _EntryTile(
           icon: Icons.upload_file_outlined,
           title: l10n.homeUpload,
-          subtitle: l10n.homeUploadAvailable,
+          subtitle: _uploadSubtitle(l10n, ref.watch(uploadControllerProvider)),
           unavailableReason: uploadUnavailable,
           onTap: () => ref.read(uploadEntryProvider).open(),
         ),
@@ -171,6 +172,15 @@ class _EntryPoints extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// What the upload entry says: how many uploads are still processing,
+/// that earlier uploads ended, or what it is for.
+String _uploadSubtitle(AppLocalizations l10n, UploadFormState upload) {
+  final processing = upload.items.where((i) => i.processing).length;
+  if (processing > 0) return l10n.homeUploadProcessing(processing);
+  if (upload.items.isNotEmpty) return l10n.homeUploadFinished;
+  return l10n.homeUploadAvailable;
 }
 
 class _EntryTile extends StatelessWidget {

@@ -11,6 +11,7 @@ import 'package:paperless_ai/features/upload/presentation/upload_entry.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_document_picker.dart';
 import '../../support/fake_instance.dart';
+import '../../support/fake_pending_upload_store.dart';
 import '../../support/test_app.dart';
 
 final _credentials = Credentials(
@@ -23,6 +24,7 @@ Future<void> _openUpload(
   WidgetTester tester,
   FakeInstance instance, {
   FakeDocumentPicker? picker,
+  FakePendingUploadStore? pendingUploads,
   Locale locale = const Locale('en'),
 }) async {
   await pumpTestApp(
@@ -31,6 +33,7 @@ Future<void> _openUpload(
     instance: instance,
     store: FakeCredentialStore(_credentials),
     picker: picker,
+    pendingUploads: pendingUploads,
   );
   final entry = find.text(locale.languageCode == 'de' ? 'Hochladen' : 'Upload');
   await tester.scrollUntilVisible(entry, 100);
@@ -260,6 +263,58 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Ready.'), findsOneWidget);
+  });
+
+  testWidgets('a Document still processing when the app ended is checked '
+      'on the next start, and Home tells the result', (tester) async {
+    final instance = FakeInstance();
+    final pending = FakePendingUploadStore();
+    await _openUpload(tester, instance, pendingUploads: pending);
+    await _chooseFiles(tester);
+    await _upload(tester);
+    expect(find.text('Stored. Processing…'), findsOneWidget);
+
+    // The system ends the app; meanwhile the Instance finishes.
+    await tester.pumpWidget(const SizedBox());
+    instance.setStatus(instance.documents.last.id, 'processed');
+    await pumpTestApp(
+      tester,
+      instance: instance,
+      store: FakeCredentialStore(_credentials),
+      pendingUploads: pending,
+    );
+
+    await tester.scrollUntilVisible(find.text('Upload'), 100);
+    expect(find.text('Uploads finished. Open to see the results.'), findsOne);
+    await tester.tap(find.text('Upload'));
+    await tester.pumpAndSettle();
+    expect(find.text('Letter.pdf'), findsOneWidget);
+    expect(find.text('Ready.'), findsOneWidget);
+
+    // Nothing is left to check on the start after.
+    await tester.pumpWidget(const SizedBox());
+    await pumpTestApp(
+      tester,
+      instance: instance,
+      store: FakeCredentialStore(_credentials),
+      pendingUploads: pending,
+    );
+    final checks = _statusChecks(instance);
+    await _nextPoll(tester);
+    expect(_statusChecks(instance), checks);
+    expect(find.text('Add documents to your archive.'), findsOne);
+  });
+
+  testWidgets('Home counts the uploads still processing', (tester) async {
+    final instance = FakeInstance();
+    await _openUpload(tester, instance);
+    await _chooseFiles(tester);
+    await _upload(tester);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(find.text('Upload'), 100);
+    expect(find.text('1 upload processing.'), findsOneWidget);
   });
 
   testWidgets('Companion Mode says processing continues in the archive and '

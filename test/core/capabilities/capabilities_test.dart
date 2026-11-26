@@ -11,11 +11,13 @@ import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/instance/session_info.dart';
 import 'package:paperless_ai/core/install/install_marker.dart';
+import 'package:paperless_ai/core/upload/pending_upload_store.dart';
 
 import '../../support/fake_chat_history_store.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_install_marker.dart';
 import '../../support/fake_instance.dart';
+import '../../support/fake_pending_upload_store.dart';
 
 void main() {
   late FakeInstance instance;
@@ -34,6 +36,7 @@ void main() {
         appCacheProvider.overrideWithValue(FakeAppCache()),
         installMarkerProvider.overrideWithValue(FakeInstallMarker()),
         chatHistoryStoreProvider.overrideWithValue(FakeChatHistoryStore()),
+        pendingUploadStoreProvider.overrideWithValue(FakePendingUploadStore()),
       ],
     );
     addTearDown(container.dispose);

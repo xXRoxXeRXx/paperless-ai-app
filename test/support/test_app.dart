@@ -11,6 +11,7 @@ import 'package:paperless_ai/core/scan/document_scanner.dart';
 import 'package:paperless_ai/core/install/install_marker.dart';
 import 'package:paperless_ai/core/share/share_service.dart';
 import 'package:paperless_ai/core/upload/document_picker.dart';
+import 'package:paperless_ai/core/upload/pending_upload_store.dart';
 import 'package:paperless_ai/core/upload/share_intake.dart';
 
 import 'fake_chat_history_store.dart';
@@ -19,6 +20,7 @@ import 'fake_document_picker.dart';
 import 'fake_document_scanner.dart';
 import 'fake_install_marker.dart';
 import 'fake_instance.dart';
+import 'fake_pending_upload_store.dart';
 import 'fake_share_intake.dart';
 import 'fake_share_service.dart';
 
@@ -36,6 +38,7 @@ Future<void> pumpTestApp(
   FakeShareIntake? shareIntake,
   FakeDocumentScanner? scanner,
   FakeCameraPermission? camera,
+  FakePendingUploadStore? pendingUploads,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -61,6 +64,9 @@ Future<void> pumpTestApp(
         ),
         cameraPermissionProvider.overrideWithValue(
           camera ?? FakeCameraPermission(),
+        ),
+        pendingUploadStoreProvider.overrideWithValue(
+          pendingUploads ?? FakePendingUploadStore(),
         ),
       ],
       child: PaperlessAiApp(locale: locale),

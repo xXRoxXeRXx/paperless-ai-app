@@ -13,11 +13,13 @@ import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/instance/session_info.dart';
 import 'package:paperless_ai/core/install/install_marker.dart';
+import 'package:paperless_ai/core/upload/pending_upload_store.dart';
 
 import '../../support/fake_chat_history_store.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_install_marker.dart';
 import '../../support/fake_instance.dart';
+import '../../support/fake_pending_upload_store.dart';
 
 void main() {
   late FakeInstance instance;
@@ -25,6 +27,7 @@ void main() {
   late FakeAppCache cache;
   late FakeInstallMarker marker;
   late FakeChatHistoryStore history;
+  late FakePendingUploadStore pendingUploads;
 
   final credentials = Credentials(
     url: InstanceUrl.parse(FakeInstance.baseUrl),
@@ -39,6 +42,7 @@ void main() {
         appCacheProvider.overrideWithValue(cache),
         installMarkerProvider.overrideWithValue(marker),
         chatHistoryStoreProvider.overrideWithValue(history),
+        pendingUploadStoreProvider.overrideWithValue(pendingUploads),
       ],
     );
     addTearDown(container.dispose);
@@ -51,6 +55,7 @@ void main() {
     cache = FakeAppCache();
     marker = FakeInstallMarker();
     history = FakeChatHistoryStore();
+    pendingUploads = FakePendingUploadStore();
   });
 
   test('starts disconnected when nothing is stored', () async {
@@ -199,26 +204,28 @@ void main() {
     });
   });
 
-  test(
-    'disconnect deletes credentials, cached data and chat history',
-    () async {
-      store.stored = credentials;
-      history.records['archive-1'] = '{}';
-      final container = makeContainer();
-      await container.read(connectionControllerProvider.future);
+  test('disconnect deletes credentials, cached data, chat history and the '
+      'uploads kept for the next start', () async {
+    store.stored = credentials;
+    history.records['archive-1'] = '{}';
+    pendingUploads.uploads = [
+      const PendingUpload(documentId: 1000, fileName: 'Letter.pdf'),
+    ];
+    final container = makeContainer();
+    await container.read(connectionControllerProvider.future);
 
-      await container.read(connectionControllerProvider.notifier).disconnect();
+    await container.read(connectionControllerProvider.notifier).disconnect();
 
-      expect(store.stored, isNull);
-      expect(cache.clears, 1);
-      expect(history.records, isEmpty);
-      expect(
-        container.read(connectionControllerProvider).value,
-        isA<Disconnected>(),
-      );
-      expect(container.read(instanceClientProvider), isNull);
-    },
-  );
+    expect(store.stored, isNull);
+    expect(cache.clears, 1);
+    expect(history.records, isEmpty);
+    expect(pendingUploads.uploads, isEmpty);
+    expect(
+      container.read(connectionControllerProvider).value,
+      isA<Disconnected>(),
+    );
+    expect(container.read(instanceClientProvider), isNull);
+  });
 
   test('credentials never print the API Key', () {
     expect(credentials.toString(), isNot(contains(FakeInstance.validKey)));

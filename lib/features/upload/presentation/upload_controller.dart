@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/session_info.dart';
+import '../../../core/upload/pending_upload_store.dart';
 import '../data/upload_repository.dart';
 
 export '../data/upload_repository.dart';
@@ -25,6 +28,17 @@ class UploadItem {
     this.tracking = false,
     this.status,
   });
+
+  /// A Document stored before the app last ended whose processing had not
+  /// ended then; followed again from its Processing Status.
+  factory UploadItem.restored(int id, PendingUpload pending) => UploadItem(
+    id: id,
+    file: UploadFile.fromBytes(Uint8List(0), name: pending.fileName),
+    metadata: const UploadMetadata(),
+    idempotencyKey: '',
+    result: UploadStored(pending.documentId),
+    tracking: true,
+  );
 
   /// Local id, unique while the app runs.
   final int id;
@@ -61,6 +75,11 @@ class UploadItem {
 
   /// A stored Document whose processing has not ended yet.
   bool get processing => tracking && status == null && result is UploadStored;
+
+  /// Stored on the Instance and followed, but its processing has not ended:
+  /// kept across app starts so it is checked again.
+  bool get pendingOnInstance =>
+      tracking && status == null && result is UploadStored;
 
   /// Nothing more happens to this file.
   bool get finished => !sending && !waiting && !canRetry && !processing;
@@ -118,11 +137,15 @@ class UploadController extends Notifier<UploadFormState> {
   Timer? _pollTimer;
   bool _polling = false;
   bool _sending = false;
+  Future<void>? _restoring;
+
+  /// What the [PendingUploadStore] holds, as last written or read.
+  List<PendingUpload> _kept = const [];
 
   @override
   UploadFormState build() {
     // A new connection starts with an empty form.
-    ref.watch(uploadRepositoryProvider);
+    final repository = ref.watch(uploadRepositoryProvider);
     _foreground = true;
     _pollTimer = null;
     _sending = false;
@@ -141,7 +164,42 @@ class UploadController extends Notifier<UploadFormState> {
       lifecycle.dispose();
       _pollTimer?.cancel();
     });
+    _restoring = repository == null ? null : _restore();
     return const UploadFormState();
+  }
+
+  /// Takes up the Documents still processing when the app last ended and
+  /// checks their Processing Status again.
+  Future<void> _restore() async {
+    final kept = await ref.read(pendingUploadStoreProvider).read();
+    if (!ref.mounted || kept.isEmpty) return;
+    _kept = kept;
+    state = state.copyWith(
+      items: [
+        for (final pending in kept) UploadItem.restored(_nextId++, pending),
+        ...state.items,
+      ],
+    );
+    // Not awaited: the check ends by keeping what is still pending, which
+    // waits for this restore.
+    unawaited(_poll());
+  }
+
+  /// Keeps the Documents still processing for the next app start.
+  Future<void> _keepPending() async {
+    await _restoring;
+    if (!ref.mounted) return;
+    final pending = [
+      for (final item in state.items)
+        if (item.pendingOnInstance)
+          PendingUpload(
+            documentId: (item.result! as UploadStored).documentId,
+            fileName: item.file.name,
+          ),
+    ];
+    if (listEquals(pending, _kept)) return;
+    _kept = pending;
+    await ref.read(pendingUploadStoreProvider).write(pending);
   }
 
   /// Adds [files] to the files waiting to be sent. Every way into the
@@ -241,7 +299,10 @@ class UploadController extends Notifier<UploadFormState> {
           tracking: track,
         ),
       );
-      if (track) _schedulePoll();
+      if (track) {
+        _schedulePoll();
+        unawaited(_keepPending());
+      }
     } on Object catch (error) {
       if (!ref.mounted) return;
       _update(item.id, (i) => i.copyWith(sending: false, error: error));
@@ -297,7 +358,9 @@ class UploadController extends Notifier<UploadFormState> {
     } finally {
       _polling = false;
     }
-    if (ref.mounted) _schedulePoll();
+    if (!ref.mounted) return;
+    _schedulePoll();
+    await _keepPending();
   }
 
   UploadItem? _item(int id) => state.items.where((i) => i.id == id).firstOrNull;

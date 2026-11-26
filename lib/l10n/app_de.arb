@@ -54,6 +54,8 @@
   "homePastChatsSubtitle": "Setze frühere Chats fort oder lösche sie.",
   "homeUpload": "Hochladen",
   "homeUploadAvailable": "Füge deinem Archiv Dokumente hinzu.",
+  "homeUploadProcessing": "{count, plural, =1{1 Upload wird verarbeitet.} other{{count} Uploads werden verarbeitet.}}",
+  "homeUploadFinished": "Uploads abgeschlossen. Öffnen, um die Ergebnisse zu sehen.",
   "homeLibraries": "Bibliotheken",
   "homeLibrariesCount": "{count, plural, =0{Keine lesbare Bibliothek} =1{1 Bibliothek} other{{count} Bibliotheken}}",
   "homeConnectionDetails": "Verbindungsdetails",

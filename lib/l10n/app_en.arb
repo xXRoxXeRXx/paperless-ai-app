@@ -252,6 +252,19 @@
   "@homeUploadAvailable": {
     "description": "Subtitle of the upload entry when it can be used."
   },
+  "homeUploadProcessing": "{count, plural, =1{1 upload processing.} other{{count} uploads processing.}}",
+  "@homeUploadProcessing": {
+    "description": "Subtitle of the upload entry while uploaded Documents are still being processed.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeUploadFinished": "Uploads finished. Open to see the results.",
+  "@homeUploadFinished": {
+    "description": "Subtitle of the upload entry when earlier uploads have ended and their results were not looked at yet."
+  },
   "homeLibraries": "Libraries",
   "@homeLibraries": {
     "description": "Entry point for the Libraries of the Built-in Archive."
