@@ -5,8 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
-import 'package:paperless_ai/core/upload/upload_file.dart';
-import 'package:paperless_ai/features/documents/data/document.dart';
 import 'package:paperless_ai/features/upload/data/upload_repository.dart';
 
 import '../../../support/fake_instance.dart';

@@ -10,8 +10,8 @@ class UploadFile {
     required this.name,
     required this.mimeType,
     required this.length,
-    required Stream<List<int>> Function() openRead,
-  }) : _openRead = openRead;
+    required this._openRead,
+  });
 
   /// A file held in memory, such as a scan assembled into a PDF. The type
   /// follows the extension of [name] unless [mimeType] is given.
