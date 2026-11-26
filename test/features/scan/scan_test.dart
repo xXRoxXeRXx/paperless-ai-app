@@ -25,16 +25,19 @@ Future<void> _scanFromHome(
   FakeDocumentScanner? scanner,
   FakeCameraPermission? camera,
   FakeInstance? instance,
+  Locale locale = const Locale('en'),
 }) async {
   await pumpTestApp(
     tester,
-    locale: const Locale('en'),
+    locale: locale,
     instance: instance,
     store: FakeCredentialStore(_credentials),
     scanner: scanner,
     camera: camera,
   );
-  final entry = find.text('Scan paper');
+  final entry = find.text(
+    locale.languageCode == 'de' ? 'Papier scannen' : 'Scan paper',
+  );
   await tester.scrollUntilVisible(entry, 100);
   await tester.ensureVisible(entry);
   await tester.pumpAndSettle();
@@ -81,6 +84,16 @@ void main() {
     expect(pageCountOf(pdf!), 2);
     expect(fakePagesIn(pdf), [0, 1]);
     expect(find.text(draft.single.name), findsOneWidget);
+  });
+
+  testWidgets('German: the PDF of a scan gets a German name', (tester) async {
+    final scanner = FakeDocumentScanner([
+      [fakePage(0)],
+    ]);
+    await _scanFromHome(tester, scanner: scanner, locale: const Locale('de'));
+    await _continue(tester);
+
+    expect(_draft(tester).single.name, matches(RegExp(r'^Scan vom .+\.pdf$')));
   });
 
   testWidgets('pages can be moved, deleted and retaken before the PDF is '

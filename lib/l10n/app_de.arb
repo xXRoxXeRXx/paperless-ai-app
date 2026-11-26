@@ -251,6 +251,7 @@
   "scanRetake": "Neu aufnehmen",
   "scanDelete": "Löschen",
   "scanAddPages": "Seiten hinzufügen",
+  "scanFileName": "Scan vom {stamp}",
   "scanContinue": "Weiter mit {count, plural, =1{1 Seite} other{{count} Seiten}}",
   "scanNoPages": "Keine Seiten mehr. Füge Seiten hinzu, um fortzufahren.",
   "scanDiscardTitle": "Scan verwerfen?",

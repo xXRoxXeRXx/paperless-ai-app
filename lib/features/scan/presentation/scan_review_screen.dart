@@ -58,7 +58,8 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
     final pdf = await scanPdf([for (final page in pages) page.image]);
     if (!mounted) return;
     final stamp = DateFormat('yyyy-MM-dd HHmm').format(DateTime.now());
-    final file = UploadFile.fromBytes(pdf, name: 'Scan $stamp.pdf');
+    final name = AppLocalizations.of(context).scanFileName(stamp);
+    final file = UploadFile.fromBytes(pdf, name: '$name.pdf');
     final entry = ref.read(uploadEntryProvider);
     _pages.clear();
     context.pop();
