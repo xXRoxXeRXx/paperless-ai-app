@@ -34,9 +34,7 @@ class DocumentRowTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final metadata = ref.watch(documentMetadataProvider).value;
     final thumbnail = ref.watch(documentThumbnailProvider(row.id)).value;
-    final open = ref.watch(
-      documentSelectionProvider.select((id) => id == row.id),
-    );
+    final open = ref.watch(documentIsOpen(row.id));
 
     final correspondent = row.correspondentId == null
         ? null
