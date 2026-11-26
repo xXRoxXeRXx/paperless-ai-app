@@ -126,7 +126,6 @@ void main() {
       );
       expect(find.byTooltip('Regenerate answer'), findsOneWidget);
       expect(find.text('Try again'), findsNothing);
-      // No text to copy or share.
       expect(find.byTooltip('Copy answer'), findsNothing);
       expect(find.byTooltip('Share answer'), findsNothing);
     });
@@ -196,7 +195,9 @@ void main() {
         find.text('The answer was cut off before it was finished.'),
         findsOneWidget,
       );
-      expect(find.byTooltip('Copy answer'), findsOneWidget);
+      // Copy and Share are for completed and stopped answers only.
+      expect(find.byTooltip('Copy answer'), findsNothing);
+      expect(find.byTooltip('Share answer'), findsNothing);
       expect(find.byTooltip('Regenerate answer'), findsOneWidget);
     });
 

@@ -360,7 +360,14 @@ class _Answer extends StatelessWidget {
             ),
           ],
           if (!streaming)
-            ChatAnswerActions(text: answer.text, onRegenerate: onRegenerate),
+            ChatAnswerActions(
+              // Only a completed or stopped answer is handed on; a failed
+              // one, even with text, is only asked again.
+              text: answer.state != AnswerState.failed && answer.text.isNotEmpty
+                  ? answer.text
+                  : null,
+              onRegenerate: onRegenerate,
+            ),
           if (answer.sources.isNotEmpty) ChatSourceStrip(answer.sources),
         ],
       ),
