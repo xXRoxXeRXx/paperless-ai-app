@@ -72,7 +72,7 @@
   "homeConnectedTitle": "Du bist verbunden",
   "homeConnectedTo": "Instanz: {url}",
   "disconnectButton": "Trennen",
-  "settingsInstanceSectionTitle": "Instanz & Funktionen",
+  "settingsInstanceSectionTitle": "Instanz & was sie erlaubt",
   "disconnectSubtitle": "Diese Instanz und ihre Daten vom Gerät entfernen",
   "disconnectConfirmTitle": "Von dieser Instanz trennen?",
   "disconnectConfirmBody": "Adresse, API-Schlüssel und alle zwischengespeicherten Daten werden von diesem Gerät entfernt.",

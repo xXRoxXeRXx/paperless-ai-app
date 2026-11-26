@@ -336,7 +336,8 @@ void main() {
       await openTab(tester, 'Einstellungen');
 
       await scrollTo(tester, find.text('Erneut prüfen'));
-      expect(find.text('Instanz & Funktionen'), findsOneWidget);
+      expect(find.text('Instanz & was sie erlaubt'), findsOneWidget);
+      expect(find.textContaining('Funktionen'), findsNothing);
       expect(find.text('Companion-Modus'), findsOneWidget);
       expect(find.text('Was diese Instanz erlaubt'), findsOneWidget);
     });
