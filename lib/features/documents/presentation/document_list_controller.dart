@@ -32,7 +32,9 @@ final documentQueryProvider =
     );
 
 /// How many Documents one page holds.
-final documentPageSizeProvider = Provider<int>((ref) => 25);
+final documentPageSizeProvider = Provider<int>(
+  (ref) => DocumentsRepository.pageSize,
+);
 
 /// The loaded part of the Document list.
 class DocumentListState {

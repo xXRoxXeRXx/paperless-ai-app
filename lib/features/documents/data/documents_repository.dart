@@ -21,6 +21,10 @@ import 'semantic_hit.dart';
 class DocumentsRepository {
   DocumentsRepository({required this._client, required this._cache});
 
+  /// How many Documents one list page holds, unless a caller asks for
+  /// another number.
+  static const pageSize = 25;
+
   final InstanceClient _client;
   final AppCache _cache;
 
@@ -29,7 +33,7 @@ class DocumentsRepository {
   Future<CursorPage<DocumentRow>> fetchPage(
     DocumentQuery query, {
     String? cursor,
-    int limit = 25,
+    int limit = pageSize,
   }) => _client.getPage(
     '/api/documents',
     parseItem: DocumentRow.tryParse,
@@ -73,23 +77,30 @@ class DocumentsRepository {
   /// otherwise from the Instance (and then cached, so reopening is
   /// instant).
   Future<DocumentFile> file(int id) async {
-    final key = 'file/$id';
-    final cached = await _cache.read(key);
-    if (cached != null) return DocumentFile.fromBytes(cached);
-    final file = await _client.getBinary('/api/documents/$id/file');
-    await _cache.write(key, file.bytes);
-    return DocumentFile.fromBytes(file.bytes, contentType: file.contentType);
+    final (:bytes, :contentType) = await _readThrough(
+      'file/$id',
+      '/api/documents/$id/file',
+    );
+    return DocumentFile.fromBytes(bytes, contentType: contentType);
   }
 
   /// The thumbnail of Document [id], from the [AppCache] when it holds it,
   /// otherwise from the Instance (and then cached).
-  Future<Uint8List> thumbnail(int id) async {
-    final key = 'thumb/$id';
+  Future<Uint8List> thumbnail(int id) async =>
+      (await _readThrough('thumb/$id', '/api/documents/$id/thumb')).bytes;
+
+  /// The bytes cached under [key], or else those at [path] on the
+  /// Instance, which are then cached. The content type is known only for
+  /// bytes that came from the Instance.
+  Future<({Uint8List bytes, String? contentType})> _readThrough(
+    String key,
+    String path,
+  ) async {
     final cached = await _cache.read(key);
-    if (cached != null) return cached;
-    final file = await _client.getBinary('/api/documents/$id/thumb');
+    if (cached != null) return (bytes: cached, contentType: null);
+    final file = await _client.getBinary(path);
     await _cache.write(key, file.bytes);
-    return file.bytes;
+    return (bytes: file.bytes, contentType: file.contentType);
   }
 }
 
