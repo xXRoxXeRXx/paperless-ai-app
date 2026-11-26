@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 
+import '../../support/fake_chat_history_store.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/fake_preference_store.dart';
@@ -176,12 +177,14 @@ void main() {
       FakeInstance? instance,
       FakeCredentialStore? store,
       FakeAppCache? cache,
+      FakeChatHistoryStore? history,
     }) => pumpTestApp(
       tester,
       locale: const Locale('en'),
       instance: instance,
       store: store ?? FakeCredentialStore(credentials),
       cache: cache,
+      history: history,
     );
 
     testWidgets('shows the Instance, its archive mode and what the key may '
@@ -219,11 +222,17 @@ void main() {
       expect(find.text('Disconnect'), findsNothing);
     });
 
-    testWidgets('disconnect wipes credentials and cache and returns to '
-        'start', (tester) async {
+    testWidgets('disconnect wipes credentials, cache and chat history and '
+        'returns to start', (tester) async {
       final store = FakeCredentialStore(credentials);
       final cache = FakeAppCache();
-      await startConnected(tester, store: store, cache: cache);
+      final history = FakeChatHistoryStore()..records['c1'] = '{}';
+      await startConnected(
+        tester,
+        store: store,
+        cache: cache,
+        history: history,
+      );
       await openSettings(tester);
 
       await scrollTo(tester, find.text('Disconnect'));
@@ -234,6 +243,7 @@ void main() {
 
       expect(store.stored, isNull);
       expect(cache.clears, 1);
+      expect(history.records, isEmpty);
       expect(find.text('Connect to an Instance'), findsOneWidget);
     });
 
