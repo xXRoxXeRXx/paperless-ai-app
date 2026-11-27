@@ -346,15 +346,6 @@
       }
     }
   },
-  "homeConnectedTo": "Instance: {url}",
-  "@homeConnectedTo": {
-    "description": "Shows which Instance the app is connected to.",
-    "placeholders": {
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "disconnectButton": "Disconnect",
   "@disconnectButton": {
     "description": "Button that disconnects from the Instance."
@@ -385,24 +376,20 @@
   },
   "homeUpload": "Upload",
   "@homeUpload": {
-    "description": "Entry point for adding documents."
+    "description": "Overview Speed-Dial action that uploads files as Documents; also labels the upload Capability in the Instance details."
   },
   "homeLibraries": "Libraries",
   "@homeLibraries": {
-    "description": "Entry point for the Libraries of the Built-in Archive."
+    "description": "Heading of the Libraries card in the Instance details (Built-in Archive only)."
   },
   "homeLibrariesCount": "{count, plural, =0{No Library you can read} =1{1 Library} other{{count} Libraries}}",
   "@homeLibrariesCount": {
-    "description": "Subtitle of the Libraries entry.",
+    "description": "How many Libraries the API Key can read; the Instance details show it when there is none.",
     "placeholders": {
       "count": {
         "type": "int"
       }
     }
-  },
-  "accessReadMissingPermission": "Your API Key lacks the read permission.",
-  "@accessReadMissingPermission": {
-    "description": "Why browsing Documents is disabled on the Overview."
   },
   "homeRecentDocuments": "Recent documents",
   "@homeRecentDocuments": {
@@ -1382,7 +1369,7 @@
   },
   "homeScan": "Scan paper",
   "@homeScan": {
-    "description": "Home: entry that scans paper with the camera."
+    "description": "Overview Speed-Dial action that scans paper with the camera."
   },
   "homeSpeedDialOpen": "Add a document",
   "@homeSpeedDialOpen": {
