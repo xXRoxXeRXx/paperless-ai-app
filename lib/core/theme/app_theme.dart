@@ -118,9 +118,7 @@ abstract final class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: ink.surface,
         surfaceTintColor: Colors.transparent,
-        shape: const RoundedRectangleBorder(
-          borderRadius: AppRadii.extraLarge,
-        ),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadii.extraLarge),
       ),
       listTileTheme: ListTileThemeData(
         iconColor: ink.muted,
@@ -216,10 +214,10 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
       t < 0.5 ? this : (other ?? this);
 }
 
-/// The Ink colours of the current theme: surfaces, hairline borders, text,
-/// status colours and the chosen accent, including those Material's
-/// [ColorScheme] has no role for (`accent2`, `faint`, `warn`, `info`,
-/// `success`). Widgets read them with `context.ink`, never raw colours.
+/// The Ink colours of the current theme: surfaces, outlines, text, error
+/// colours and the chosen accent, including those Material's
+/// [ColorScheme] has no role for (`accent2`, the [accentGradient]). Widgets read them with
+/// `context.ink`, never raw colours.
 @immutable
 class AppInk extends ThemeExtension<AppInk> {
   const AppInk({required this.palette, required this.accentColors});
@@ -242,15 +240,8 @@ class AppInk extends ThemeExtension<AppInk> {
   Color get borderStrong => palette.borderStrong;
   Color get text => palette.text;
   Color get muted => palette.muted;
-  Color get faint => palette.faint;
   Color get danger => palette.danger;
   Color get dangerSoft => palette.dangerSoft;
-  Color get warn => palette.warn;
-  Color get warnSoft => palette.warnSoft;
-  Color get info => palette.info;
-  Color get infoSoft => palette.infoSoft;
-  Color get success => palette.success;
-  Color get successSoft => palette.successSoft;
 
   Color get accent => accentColors.accent;
   Color get accentStrong => accentColors.accentStrong;
@@ -266,19 +257,6 @@ class AppInk extends ThemeExtension<AppInk> {
     begin: Alignment.centerLeft,
     end: Alignment.centerRight,
     colors: [accent, accent2],
-  );
-
-  /// A soft accent glow over the surface, for hero cards (upstream
-  /// `.aurora`). Text on it uses [text], readable with every accent.
-  LinearGradient get heroGradient => LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [
-      accentSoft,
-      surface,
-      Color.alphaBlend(accent2.withValues(alpha: 0.12), surface),
-    ],
-    stops: const [0, 0.55, 1],
   );
 
   @override

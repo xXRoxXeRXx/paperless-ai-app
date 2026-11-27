@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/theme/accent_controller.dart';
 import 'package:paperless_ai/core/theme/app_tokens.dart';
 import 'package:paperless_ai/core/widgets/app_brand.dart';
-import 'package:paperless_ai/core/widgets/app_frame.dart';
 import 'package:paperless_ai/features/chat/presentation/chat_conversation_view.dart';
 
 import '../../support/archive_chat.dart';
@@ -70,10 +69,6 @@ void main() {
     expect(inChat(find.byType(AppAiMark)), findsOneWidget);
     expect(inChat(find.text('Paperless-AI')), findsNothing);
     final answer = find.text('Yes.', findRichText: true);
-    expect(
-      find.ancestor(of: answer, matching: find.byType(AppFrame)),
-      findsNothing,
-    );
     expect(
       find.ancestor(of: answer, matching: find.byType(Card)),
       findsNothing,

@@ -12,8 +12,6 @@ abstract final class AppShapeTokens {
   static const extraSmall = 4.0;
   static const small = 8.0;
 
-  /// Text fields and search fields.
-  static const input = 10.0;
   static const medium = 16.0;
   static const large = 24.0;
   static const extraLarge = 32.0;
@@ -74,7 +72,7 @@ abstract final class AppSizeTokens {
   /// Diameter of a colour swatch in the accent picker.
   static const swatch = 36.0;
 
-  /// Width of the hairline border around cards, inputs and badges.
+  /// Width of a 1dp divider line, such as the one above the navigation bar.
   static const hairline = 1.0;
 
   /// Widest a compact chip grows before its label ends in an ellipsis,
@@ -115,7 +113,6 @@ abstract final class AppRadii {
   static const medium = BorderRadius.all(
     Radius.circular(AppShapeTokens.medium),
   );
-  static const large = BorderRadius.all(Radius.circular(AppShapeTokens.large));
   static const extraLarge = BorderRadius.all(
     Radius.circular(AppShapeTokens.extraLarge),
   );

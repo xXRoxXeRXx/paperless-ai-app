@@ -5,10 +5,7 @@ import 'package:paperless_ai/app/router.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/widgets/app_button.dart';
-import 'package:paperless_ai/core/widgets/app_card.dart';
-import 'package:paperless_ai/core/widgets/app_frame.dart';
 import 'package:paperless_ai/core/widgets/app_list_item.dart';
-import 'package:paperless_ai/core/widgets/app_pill.dart';
 import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
 import 'package:paperless_ai/core/widgets/app_tag_chip.dart';
 import 'package:paperless_ai/core/widgets/app_tonal_icon.dart';
@@ -166,8 +163,7 @@ void main() {
       );
     }
     expect(find.byType(AppSegmentedList), findsWidgets);
-    expect(find.byType(AppCard), findsNothing);
-    expect(find.byType(AppPill), findsNothing);
+    expect(find.byType(Card), findsNothing);
   });
 
   testWidgets('a missing value shows a dash, and a failed Processing Status '
@@ -319,7 +315,6 @@ void main() {
 
     await _openDocument(tester, instance, title: 'Contract');
 
-    expect(find.byType(AppFrame), findsNothing);
     final surface = tester.widget<Material>(
       find.byKey(const ValueKey('document-file-surface')),
     );

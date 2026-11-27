@@ -40,13 +40,10 @@ void main() {
             c.onErrorContainer,
             c.errorContainer,
           ),
-          'accent text on accent soft (accent pill)': (
+          'accent text on accent soft (selected container)': (
             ink.accentText,
             ink.accentSoft,
           ),
-          'faint on surface': (ink.faint, ink.surface),
-          'success on surface (pill)': (ink.success, ink.surface),
-          'warn on surface (pill)': (ink.warn, ink.surface),
           'danger on surface': (ink.danger, ink.surface),
         };
         for (final MapEntry(key: name, value: (fg, bg)) in pairs.entries) {

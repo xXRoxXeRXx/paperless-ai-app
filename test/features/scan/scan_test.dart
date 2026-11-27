@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/scan/camera_permission.dart';
-import 'package:paperless_ai/core/widgets/app_card.dart';
 import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_controller.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_screen.dart';
@@ -102,7 +101,7 @@ void main() {
         findsOneWidget,
       );
     }
-    expect(find.byType(AppCard), findsNothing);
+    expect(find.byType(Card), findsNothing);
   });
 
   testWidgets('German: the PDF of a scan gets a German name', (tester) async {

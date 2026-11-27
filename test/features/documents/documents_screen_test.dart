@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/widgets/app_thumbnail.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
-import 'package:paperless_ai/core/widgets/app_pill.dart';
 
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
@@ -65,7 +64,6 @@ void main() {
     expect(find.text('Invoice ACME 2026-10'), findsOneWidget);
     expect(find.text('Oct 3'), findsOneWidget);
     expect(find.text('Invoice · Tax'), findsOneWidget);
-    expect(find.byType(AppPill), findsNothing);
     final correspondentTop = tester.getTopLeft(find.text('ACME Corp')).dy;
     final titleTop = tester.getTopLeft(find.text('Invoice ACME 2026-10')).dy;
     final tagsTop = tester.getTopLeft(find.text('Invoice · Tax')).dy;

@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
-import 'app_pill.dart';
 
 /// The Paperless-AI logo mark (bundled `assets/brand/logo.png`, from
 /// `clusterzx/paperless-ai`, MIT). Decorative: screen readers skip it, the
@@ -58,13 +57,11 @@ class AppAiMark extends StatelessWidget {
   }
 }
 
-/// The logo mark with the name "Paperless-AI" and, when given, a version
-/// pill in Roboto Mono (upstream `Wordmark`).
+/// The logo mark with the name "Paperless-AI" beside it, in `titleMedium`
+/// Medium on `onSurface` (upstream `Wordmark`).
 class AppWordmark extends StatelessWidget {
-  const AppWordmark({super.key, this.version, this.size = 32});
+  const AppWordmark({super.key, this.size = 32});
 
-  /// Shown as `v{version}`.
-  final String? version;
   final double size;
 
   /// The product name; a brand, not translated.
@@ -72,7 +69,7 @@ class AppWordmark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.titleMedium;
+    final theme = Theme.of(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -82,17 +79,12 @@ class AppWordmark extends StatelessWidget {
           child: Text(
             name,
             overflow: TextOverflow.ellipsis,
-            style: style?.copyWith(
-              color: context.ink.text,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: theme.colorScheme.onSurface,
               fontWeight: AppTypeTokens.emphasis,
-              letterSpacing: (style.fontSize ?? 16) * -0.02,
             ),
           ),
         ),
-        if (version case final version?) ...[
-          const SizedBox(width: AppSpacingTokens.sm),
-          Flexible(child: AppPill(label: 'v$version', monospace: true)),
-        ],
       ],
     );
   }

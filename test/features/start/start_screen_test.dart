@@ -2,9 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:paperless_ai/core/widgets/app_brand.dart';
-import 'package:paperless_ai/core/widgets/app_card.dart';
 import 'package:paperless_ai/core/widgets/app_list_item.dart';
-import 'package:paperless_ai/core/widgets/app_pill.dart';
 import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
 import 'package:paperless_ai/core/widgets/app_tonal_icon.dart';
 
@@ -34,8 +32,7 @@ void main() {
       'segmented list with tonal icons, no cards or pills', (tester) async {
     await pumpApp(tester, locale: const Locale('en'));
 
-    expect(find.byType(AppCard), findsNothing);
-    expect(find.byType(AppPill), findsNothing);
+    expect(find.byType(Card), findsNothing);
     for (final highlight in [
       'Semantic search',
       'Archive Chat',

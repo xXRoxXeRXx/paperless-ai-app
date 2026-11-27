@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
-import 'package:paperless_ai/core/widgets/app_pill.dart';
 import 'package:paperless_ai/features/documents/presentation/document_detail_screen.dart';
 
 import '../../support/fake_credential_store.dart';
@@ -116,7 +115,6 @@ void main() {
     final chip = find.widgetWithText(FilterChip, 'AI search');
     expect(chip, findsOneWidget);
     expect(tester.widget<FilterChip>(chip).selected, isTrue);
-    expect(find.byType(AppPill), findsNothing);
 
     await tester.tap(find.byTooltip('Search by keywords'));
     await tester.pumpAndSettle();
@@ -158,7 +156,6 @@ void main() {
     expect(find.text('City Power'), findsOneWidget);
     expect(find.text('Oct 3'), findsOneWidget);
     expect(find.text('Your power usage in October'), findsOneWidget);
-    expect(find.widgetWithText(AppPill, 'City Power'), findsNothing);
     final correspondentTop = tester.getTopLeft(find.text('City Power')).dy;
     final titleTop = tester.getTopLeft(find.text('Electricity bill')).dy;
     final passageTop = tester

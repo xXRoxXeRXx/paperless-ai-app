@@ -2,11 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
-import 'package:paperless_ai/core/widgets/app_card.dart';
-import 'package:paperless_ai/core/widgets/app_frame.dart';
 import 'package:paperless_ai/core/widgets/app_list_item.dart';
 import 'package:paperless_ai/core/widgets/app_outlined_text_field.dart';
-import 'package:paperless_ai/core/widgets/app_pill.dart';
 import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
 import 'package:paperless_ai/core/widgets/app_tonal_icon.dart';
 
@@ -42,11 +39,7 @@ String? _fieldFont(WidgetTester tester, Finder field) => tester
     .style
     .fontFamily;
 
-void _expectNoLegacyInk() {
-  expect(find.byType(AppCard), findsNothing);
-  expect(find.byType(AppFrame), findsNothing);
-  expect(find.byType(AppPill), findsNothing);
-}
+void _expectNoCards() => expect(find.byType(Card), findsNothing);
 
 void main() {
   testWidgets('new user connects in three steps and lands on home', (
@@ -244,21 +237,21 @@ void main() {
     await pumpTestApp(tester, locale: const Locale('en'), instance: instance);
 
     await _openConnectFlow(tester);
-    _expectNoLegacyInk();
+    _expectNoCards();
     expect(
       find.ancestor(of: _urlField, matching: find.byType(AppOutlinedTextField)),
       findsOneWidget,
     );
 
     await _enterUrl(tester, FakeInstance.baseUrl);
-    _expectNoLegacyInk();
+    _expectNoCards();
     expect(
       find.ancestor(of: _keyField, matching: find.byType(AppOutlinedTextField)),
       findsOneWidget,
     );
 
     await _enterKeyAndCheck(tester, FakeInstance.validKey);
-    _expectNoLegacyInk();
+    _expectNoCards();
   });
 
   testWidgets('the API Key step shows the Instance URL as a row in Roboto '

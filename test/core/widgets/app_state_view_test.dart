@@ -1,8 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/theme/app_theme.dart';
-import 'package:paperless_ai/core/widgets/app_frame.dart';
-import 'package:paperless_ai/core/widgets/app_pill.dart';
 import 'package:paperless_ai/core/widgets/app_state_view.dart';
 
 Future<ColorScheme> _pump(WidgetTester tester, Widget view) async {
@@ -33,7 +31,6 @@ void main() {
     final textTheme = Theme.of(tester.element(find.byType(AppStateView)))
         .textTheme;
 
-    expect(find.byType(AppFrame), findsNothing);
     final icon = tester.widget<Icon>(find.byIcon(Icons.inbox_outlined));
     expect(icon.color, colors.onSurfaceVariant);
     expect(icon.size, 48);
@@ -64,7 +61,6 @@ void main() {
       ),
     );
 
-    expect(find.byType(AppPill), findsNothing);
     expect(find.text('Not available'), findsOneWidget);
     expect(_style(tester, 'Not available')?.color, colors.onSurfaceVariant);
   });

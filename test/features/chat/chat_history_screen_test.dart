@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/widgets/app_brand.dart';
-import 'package:paperless_ai/core/widgets/app_frame.dart';
 import 'package:paperless_ai/core/widgets/app_state_view.dart';
 
 import '../../support/app_shell.dart';
@@ -227,7 +226,6 @@ void main() {
       findsOneWidget,
       reason: 'the empty history is a whole-area state',
     );
-    expect(find.byType(AppFrame), findsNothing);
     expect(history.records, isEmpty);
 
     await tester.pageBack();

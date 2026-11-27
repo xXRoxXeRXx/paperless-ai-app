@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
-import 'package:paperless_ai/core/widgets/app_card.dart';
 import 'package:paperless_ai/core/widgets/app_list_item.dart';
 import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
 import 'package:paperless_ai/core/widgets/app_tonal_icon.dart';
@@ -64,7 +63,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.byType(AppCard), findsNothing);
+    expect(find.byType(Card), findsNothing);
     final failure = find.widgetWithText(
       AppListItem,
       'Could not check what this Instance allows',
