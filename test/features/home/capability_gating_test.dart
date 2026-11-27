@@ -30,7 +30,11 @@ void main() {
       'Overview', (tester) async {
     await _startConnected(tester, FakeInstance());
 
-    await tester.scrollUntilVisible(find.text('Recent chats'), 100);
+    await tester.scrollUntilVisible(
+      find.text('Recent chats'),
+      100,
+      scrollable: overviewList,
+    );
     await tester.pumpAndSettle();
     expect(find.text('Connection details'), findsNothing);
     expect(find.text('Disconnect'), findsNothing);

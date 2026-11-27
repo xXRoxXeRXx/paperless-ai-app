@@ -57,6 +57,13 @@ class _DocumentsSearchHeaderState extends ConsumerState<DocumentsSearchHeader> {
 
   @override
   Widget build(BuildContext context) {
+    // Words searched from elsewhere, like the Overview, show here too.
+    ref.listen(documentQueryProvider.select((q) => q.text), (_, text) {
+      if (ref.read(searchModeProvider) == SearchMode.keyword &&
+          _text.text.trim() != text) {
+        _text.text = text;
+      }
+    });
     final l10n = AppLocalizations.of(context);
     final semanticAvailable = ref.watch(semanticSearchAvailableProvider);
     final semantic = ref.watch(searchModeProvider) == SearchMode.semantic;

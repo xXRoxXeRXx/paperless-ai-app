@@ -8,6 +8,7 @@ import '../../../core/widgets/app_brand.dart';
 import '../../../core/widgets/app_refresh.dart';
 import '../../connection/presentation/capabilities_state_view.dart';
 import 'overview_greeting.dart';
+import 'overview_search.dart';
 import 'overview_speed_dial.dart';
 import 'recent_chats.dart';
 import 'recent_documents.dart';
@@ -40,6 +41,7 @@ class HomeScreen extends ConsumerWidget {
               vertical: AppSpacingTokens.lg,
             ),
             children: [
+              const OverviewSearch(),
               const OverviewGreeting(),
               CapabilitiesStateView(
                 builder: (context, capabilities) => capabilities.canRead
