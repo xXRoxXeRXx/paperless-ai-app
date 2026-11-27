@@ -6,6 +6,7 @@ import 'package:paperless_ai/app/app.dart';
 import 'package:paperless_ai/core/app_info/app_version.dart';
 import 'package:paperless_ai/core/cache/app_cache.dart';
 import 'package:paperless_ai/core/chat_history/chat_history_store.dart';
+import 'package:paperless_ai/core/clock/now.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/preferences/preference_store.dart';
@@ -33,7 +34,8 @@ import 'fake_share_intake.dart';
 import 'fake_share_service.dart';
 
 /// Pumps the whole app with fakes at both seams (Instance HTTP and device).
-/// [overrides] adds further ones.
+/// [now] pins the current time the screens see. [overrides] adds further
+/// ones.
 Future<void> pumpTestApp(
   WidgetTester tester, {
   Locale? locale,
@@ -52,6 +54,7 @@ Future<void> pumpTestApp(
   FakeClock? clock,
   FakeAppSwitcherPrivacy? switcherPrivacy,
   FakePreferenceStore? preferences,
+  DateTime? now,
   String appVersion = '0.1.0 (1)',
   List<Override> overrides = const [],
 }) async {
@@ -94,6 +97,7 @@ Future<void> pumpTestApp(
           preferences ?? FakePreferenceStore(),
         ),
         appVersionProvider.overrideWithValue(AsyncData(appVersion)),
+        if (now != null) nowProvider.overrideWithValue(() => now),
         ...overrides,
       ],
       child: PaperlessAiApp(locale: locale),

@@ -48,7 +48,7 @@ void main() {
       expect(appShellTab(label), findsOneWidget);
     }
     expect(_selectedTab(tester), 0);
-    expect(find.text('You are connected'), findsOneWidget);
+    expect(overviewScreen, findsOneWidget);
   });
 
   testWidgets('the tabs are labelled in German', (tester) async {
@@ -111,7 +111,7 @@ void main() {
     await tester.pumpAndSettle();
     await openTab(tester, 'Overview');
 
-    await tapOverviewTile(tester, find.text('Past chats'));
+    await openPastChatsFromOverview(tester);
     await tester.tap(find.text('Water costs?'));
     await tester.pumpAndSettle();
 

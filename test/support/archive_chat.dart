@@ -7,8 +7,10 @@ import 'fake_credential_store.dart';
 import 'fake_instance.dart';
 import 'fake_share_service.dart';
 import 'test_app.dart';
+import 'app_shell.dart';
 
-/// Pumps the app, connected to [instance], and opens Archive Chat.
+/// Pumps the app, connected to [instance], and opens Archive Chat in the
+/// Chat tab.
 Future<void> openArchiveChat(
   WidgetTester tester,
   FakeInstance instance, {
@@ -26,10 +28,7 @@ Future<void> openArchiveChat(
     history: history,
     overrides: overrides,
   );
-  await tester.tap(
-    find.text(locale.languageCode == 'de' ? 'Archiv-Chat' : 'Archive Chat'),
-  );
-  await tester.pumpAndSettle();
+  await openTab(tester, 'Chat');
 }
 
 /// Types [question] and sends it, then lets the answer arrive as far as

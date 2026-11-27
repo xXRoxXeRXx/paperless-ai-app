@@ -6,6 +6,7 @@ import 'package:paperless_ai/core/instance/instance_url.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/test_app.dart';
+import '../../support/app_shell.dart';
 
 final _urlField = find.byKey(const Key('connect.url'));
 final _keyField = find.byKey(const Key('connect.apiKey'));
@@ -47,8 +48,7 @@ void main() {
     expect(find.text('Step 2 of 3'), findsOneWidget);
     await _enterKeyAndCheck(tester, FakeInstance.validKey);
 
-    expect(find.text('You are connected'), findsOneWidget);
-    expect(find.textContaining('fake.instance'), findsWidgets);
+    expect(overviewScreen, findsOneWidget);
     expect(store.stored?.apiKey, FakeInstance.validKey);
   });
 
@@ -213,7 +213,7 @@ void main() {
     await tester.pumpAndSettle();
     await _enterKeyAndCheck(tester, FakeInstance.validKey);
 
-    expect(find.text('You are connected'), findsOneWidget);
+    expect(overviewScreen, findsOneWidget);
   });
 
   testWidgets('the API Key field hides what is typed', (tester) async {
@@ -239,7 +239,7 @@ void main() {
         store: FakeCredentialStore(stored),
       );
 
-      expect(find.text('You are connected'), findsOneWidget);
+      expect(overviewScreen, findsOneWidget);
     });
 
     testWidgets('app without credentials opens on the start screen', (

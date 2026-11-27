@@ -1,5 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:paperless_ai/features/home/presentation/home_screen.dart';
+
+/// The Overview, while it is on screen.
+final overviewScreen = find.byType(HomeScreen);
 
 /// The tab labelled [label] in the bottom navigation bar of the App Shell.
 Finder appShellTab(String label) =>
@@ -28,5 +32,20 @@ Future<void> tapOverviewTile(WidgetTester tester, Finder target) async {
   await tester.scrollUntilVisible(target, 100);
   await tester.pumpAndSettle();
   await tester.tap(target);
+  await tester.pumpAndSettle();
+}
+
+/// Scrolls the Overview to "Recent chats" and opens the past chats
+/// through its "See all".
+Future<void> openPastChatsFromOverview(WidgetTester tester) async {
+  final heading = find.text('Recent chats');
+  await tester.scrollUntilVisible(heading, 100);
+  await tester.pumpAndSettle();
+  await tester.tap(
+    find.descendant(
+      of: find.ancestor(of: heading, matching: find.byType(Row)).first,
+      matching: find.text('See all'),
+    ),
+  );
   await tester.pumpAndSettle();
 }

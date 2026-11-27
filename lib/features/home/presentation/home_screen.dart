@@ -1,38 +1,31 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/capabilities/capabilities_text.dart';
-import '../../../core/connection/connection_controller.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_brand.dart';
 import '../../../core/widgets/app_card.dart';
-import '../../../core/widgets/app_pill.dart';
 import '../../../core/widgets/app_refresh.dart';
-import '../../../core/widgets/app_section_heading.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../connection/presentation/capabilities_state_view.dart';
 import '../../scan/presentation/scan_capture.dart';
 import '../../upload/presentation/upload_controller.dart';
 import '../../upload/presentation/upload_entry.dart';
+import 'overview_greeting.dart';
 import 'recent_chats.dart';
 import 'recent_documents.dart';
 
-/// The Overview tab: a Bento dashboard with the connection hero, the
-/// quick actions the [Capabilities] allow, and previews of the latest
-/// Documents and saved chats.
+/// The Overview tab: the user's latest Documents and saved chats, with
+/// the upload and scan entries the [Capabilities] allow.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.appTitle)),
+      appBar: AppBar(centerTitle: false, title: const _BrandTitle()),
       body: SafeArea(
         child: AppRefresh(
           // Saved chats update by themselves; Documents may have been
@@ -45,10 +38,12 @@ class HomeScreen extends ConsumerWidget {
           },
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(AppSpacingTokens.lg),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacingTokens.md,
+              vertical: AppSpacingTokens.lg,
+            ),
             children: [
-              const AppCard(tone: AppCardTone.hero, child: _Connected()),
-              AppSectionHeading(l10n.homeQuickActions),
+              const OverviewGreeting(),
               CapabilitiesStateView(
                 builder: (context, capabilities) => Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -67,58 +62,36 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-/// The hero status card: the connected Instance URL in Geist Mono, the
-/// Paperless-AI version, the archive mode and, when the key has one, the
-/// username. Version, mode and username follow once the Capabilities are
-/// known.
-class _Connected extends ConsumerWidget {
-  const _Connected();
+/// The logo mark with a large "Paperless-AI" beside it.
+class _BrandTitle extends StatelessWidget {
+  const _BrandTitle();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final textTheme = Theme.of(context).textTheme;
-    final url = ref.watch(connectedInstanceUrlProvider) ?? '';
-    final caps = ref.watch(capabilitiesProvider).value;
-    final username = caps?.username;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.headlineSmall;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        AppWordmark(version: caps?.instanceVersion),
-        const SizedBox(height: AppSpacingTokens.lg),
-        Text(l10n.homeConnectedTitle, style: textTheme.headlineSmall),
-        const SizedBox(height: AppSpacingTokens.xs),
-        Text(
-          url,
-          style: textTheme.bodyMedium?.copyWith(
-            fontFamily: AppTypeTokens.monospaceFamily,
-            color: context.ink.muted,
+        const AppBrandMark(),
+        const SizedBox(width: AppSpacingTokens.sm),
+        Flexible(
+          child: Text(
+            AppWordmark.name,
+            overflow: TextOverflow.ellipsis,
+            style: style?.copyWith(
+              color: context.ink.text,
+              fontWeight: AppTypeTokens.emphasis,
+            ),
           ),
         ),
-        if (caps != null) ...[
-          const SizedBox(height: AppSpacingTokens.md),
-          Wrap(
-            spacing: AppSpacingTokens.sm,
-            runSpacing: AppSpacingTokens.sm,
-            children: [
-              AppPill(
-                icon: Icons.inventory_2_outlined,
-                label: archiveModeText(l10n, caps.archiveMode),
-                tone: AppPillTone.accent,
-              ),
-              if (username != null && username.isNotEmpty)
-                AppPill(icon: Icons.person_outline, label: username),
-            ],
-          ),
-        ],
       ],
     );
   }
 }
 
-/// The quick-action Bento tiles, gated by the [Capabilities]: unusable
-/// ones stay visible but disabled with the reason; the Libraries summary
-/// appears only when the Instance has Libraries (Built-in Archive).
+/// The upload and scan tiles, gated by the [Capabilities]: unusable ones
+/// stay visible but disabled with the reason. A stand-in until the
+/// Speed-Dial button takes them over (#52).
 class _QuickActions extends ConsumerWidget {
   const _QuickActions({required this.capabilities});
 
@@ -127,42 +100,13 @@ class _QuickActions extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final caps = capabilities;
     final uploadUnavailable = unavailableReasonText(
       l10n,
-      caps.upload,
+      capabilities.upload,
       missingPermission: l10n.accessUploadMissingPermission,
     );
     return _BentoGrid(
       tiles: [
-        _BentoTile(
-          icon: Icons.description_outlined,
-          title: l10n.homeBrowseDocuments,
-          subtitle: l10n.documentsEntrySubtitle,
-          unavailableReason: caps.canRead
-              ? null
-              : l10n.accessReadMissingPermission,
-          onTap: () => context.go(AppRoutes.documents),
-        ),
-        _BentoTile(
-          icon: Icons.forum_outlined,
-          title: l10n.homeArchiveChat,
-          subtitle: l10n.homeArchiveChatAvailable,
-          unavailableReason: unavailableReasonText(
-            l10n,
-            caps.archiveChat,
-            missingPermission: l10n.accessChatMissingPermission,
-          ),
-          onTap: () => context.go(AppRoutes.archiveChat),
-        ),
-        // Past chats are on the device, so they open whatever the
-        // Capabilities say.
-        _BentoTile(
-          icon: Icons.history,
-          title: l10n.chatHistoryTitle,
-          subtitle: l10n.homePastChatsSubtitle,
-          onTap: () => context.push(AppRoutes.chatHistory),
-        ),
         _BentoTile(
           icon: Icons.upload_file_outlined,
           title: l10n.homeUpload,
@@ -178,13 +122,6 @@ class _QuickActions extends ConsumerWidget {
           enabled: uploadUnavailable == null,
           onTap: () => startScan(context, ref),
         ),
-        // A summary only: the app has no Library browser.
-        if (caps.hasLibraries)
-          _BentoTile(
-            icon: Icons.folder_copy_outlined,
-            title: l10n.homeLibraries,
-            subtitle: l10n.homeLibrariesCount(caps.libraries.length),
-          ),
       ],
     );
   }

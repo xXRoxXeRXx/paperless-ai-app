@@ -31,8 +31,7 @@ Future<void> _openArchiveChat(
     store: FakeCredentialStore(_credentials),
     history: history,
   );
-  await tester.tap(find.text('Archive Chat'));
-  await tester.pumpAndSettle();
+  await openTab(tester, 'Chat');
 }
 
 /// Asks [question] and lets the scripted answer [answer] arrive in full.
@@ -125,50 +124,52 @@ void main() {
     expect(find.text('Until 2027.', findRichText: true), findsOneWidget);
   });
 
-  testWidgets('past chats open from Home and from a Document Chat, also '
-      'while chat across the archive is switched off', (tester) async {
-    instance = FakeInstance(ragEnabled: false)
-      ..documents = const [
-        FakeDocument(4, title: 'Lease', mimeType: 'image/png'),
+  testWidgets(
+    'past chats open from the Overview and from a Document Chat, also '
+    'while chat across the archive is switched off',
+    (tester) async {
+      instance = FakeInstance(ragEnabled: false)
+        ..documents = const [
+          FakeDocument(4, title: 'Lease', mimeType: 'image/png'),
+        ];
+      await pumpTestApp(
+        tester,
+        instance: instance,
+        store: FakeCredentialStore(_credentials),
+        history: history,
+      );
+      await tester.tap(find.text('Documents'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lease'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Ask about this document'));
+      await tester.pumpAndSettle();
+      instance.documentChatChunks = [
+        FakeSse.delta('Until 2027.'),
+        FakeSse.done(),
       ];
-    await pumpTestApp(
-      tester,
-      instance: instance,
-      store: FakeCredentialStore(_credentials),
-      history: history,
-    );
-    await tester.tap(find.text('Documents'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Lease'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Ask about this document'));
-    await tester.pumpAndSettle();
-    instance.documentChatChunks = [
-      FakeSse.delta('Until 2027.'),
-      FakeSse.done(),
-    ];
-    await tester.enterText(find.byType(TextField), 'Until when?');
-    await tester.testTextInput.receiveAction(TextInputAction.send);
-    await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Until when?');
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await tester.pumpAndSettle();
 
-    await _openPastChats(tester);
-    expect(find.text('Until when?'), findsOneWidget);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    for (var i = 0; i < 2; i++) {
+      await _openPastChats(tester);
+      expect(find.text('Until when?'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
-    }
-    await openTab(tester, 'Overview');
+      for (var i = 0; i < 2; i++) {
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+      }
+      await openTab(tester, 'Overview');
 
-    final pastChats = find.text('Past chats');
-    await tapOverviewTile(tester, pastChats);
-    await tester.tap(find.byTooltip('Delete chat'));
-    await tester.pumpAndSettle();
+      await openPastChatsFromOverview(tester);
+      await tester.tap(find.byTooltip('Delete chat'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('No past chats'), findsOneWidget);
-    expect(history.records, isEmpty);
-  });
+      expect(find.text('No past chats'), findsOneWidget);
+      expect(history.records, isEmpty);
+    },
+  );
 
   testWidgets('one past chat can be deleted', (tester) async {
     await _openArchiveChat(tester, instance, history);

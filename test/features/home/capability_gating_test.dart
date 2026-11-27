@@ -28,41 +28,22 @@ Future<void> _startConnected(
 );
 
 void main() {
-  testWidgets('Built-in Archive with a full key offers chat, upload and '
-      'Libraries', (tester) async {
+  testWidgets('a full key offers upload and scan on the Overview', (
+    tester,
+  ) async {
     await _startConnected(tester, FakeInstance());
 
-    expect(find.text('Archive Chat'), findsOneWidget);
-    expect(find.text('Ask questions across your documents.'), findsOneWidget);
     expect(find.text('Upload'), findsOneWidget);
     expect(find.text('Add documents to your archive.'), findsOneWidget);
-    expect(find.text('Libraries'), findsOneWidget);
+    expect(find.text('Scan paper'), findsOneWidget);
   });
 
-  testWidgets('Companion Mode hides Libraries and explains disabled chat', (
-    tester,
-  ) async {
-    final instance = FakeInstance()
-      ..archiveMode = FakeArchiveMode.paperless
-      ..ragEnabled = false;
-    await _startConnected(tester, instance);
-
-    expect(find.text('Chat is switched off on this Instance.'), findsOneWidget);
-    expect(find.text('Libraries'), findsNothing);
-  });
-
-  testWidgets('a read-only key gets chat, upload and scan explained', (
-    tester,
-  ) async {
+  testWidgets('a read-only key gets upload and scan explained', (tester) async {
     final instance = FakeInstance();
     instance.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'read'});
     final scanner = FakeDocumentScanner();
     await _startConnected(tester, instance, scanner: scanner);
 
-    expect(
-      find.text('Your API Key lacks the chat permission.'),
-      findsOneWidget,
-    );
     // Said once: the scan entry below upload is disabled with it.
     expect(
       find.text('Your API Key lacks the upload permission.'),
@@ -74,8 +55,8 @@ void main() {
     expect(scanner.scans, isEmpty, reason: 'the scan tile is disabled');
   });
 
-  testWidgets('full connection details live in the Settings tab; the '
-      'Overview hero only summarises them', (tester) async {
+  testWidgets('connection details live in the Settings tab, not on the '
+      'Overview', (tester) async {
     await _startConnected(tester, FakeInstance());
 
     await tester.scrollUntilVisible(find.text('Scan paper'), 100);
@@ -109,6 +90,6 @@ void main() {
     await tester.tap(find.text('Check again').first);
     await tester.pumpAndSettle();
 
-    expect(find.text('Archive Chat'), findsOneWidget);
+    expect(find.text('Upload'), findsOneWidget);
   });
 }

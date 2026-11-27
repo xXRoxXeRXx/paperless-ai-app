@@ -14,7 +14,7 @@ import '../../support/test_app.dart';
 
 const _locked = AppLockSettings(enabled: true);
 
-final _home = find.text('You are connected');
+final _home = overviewScreen;
 final _lockScreen = find.byKey(const Key('appLock.screen'));
 final _cover = find.byKey(const Key('appLock.cover'));
 

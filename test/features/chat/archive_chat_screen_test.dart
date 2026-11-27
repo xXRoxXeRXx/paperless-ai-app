@@ -7,6 +7,7 @@ import '../../support/archive_chat.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/test_app.dart';
+import '../../support/app_shell.dart';
 
 /// Lets the end of a response stream arrive. dio delivers it outside the
 /// fake test clock, so it needs a moment of real time.
@@ -240,9 +241,7 @@ void main() {
     expect(find.byType(TextField), findsNothing);
   });
 
-  testWidgets('the home entry is disabled with the reason when chat is off', (
-    tester,
-  ) async {
+  testWidgets('the Chat tab gives the reason when chat is off', (tester) async {
     await pumpTestApp(
       tester,
       locale: const Locale('en'),
@@ -250,8 +249,7 @@ void main() {
       store: FakeCredentialStore(fakeInstanceCredentials),
     );
 
-    await tester.tap(find.text('Archive Chat'));
-    await tester.pumpAndSettle();
+    await openTab(tester, 'Chat');
 
     expect(find.byType(TextField), findsNothing);
     expect(find.text('Chat is switched off on this Instance.'), findsOneWidget);
