@@ -358,7 +358,11 @@ void main() {
       pendingUploads: pending,
     );
 
-    await tester.scrollUntilVisible(find.text('Upload'), 100);
+    await tester.scrollUntilVisible(
+      find.text('Upload'),
+      100,
+      scrollable: overviewList,
+    );
     expect(find.text('Uploads finished. Open to see the results.'), findsOne);
     await tapOverviewTile(tester, find.text('Upload'));
     expect(find.text('Letter.pdf'), findsOneWidget);
@@ -386,7 +390,11 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(find.text('Upload'), 100);
+    await tester.scrollUntilVisible(
+      find.text('Upload'),
+      100,
+      scrollable: overviewList,
+    );
     expect(find.text('1 upload processing.'), findsOneWidget);
   });
 

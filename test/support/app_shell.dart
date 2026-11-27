@@ -5,6 +5,13 @@ import 'package:paperless_ai/features/home/presentation/home_screen.dart';
 /// The Overview, while it is on screen.
 final overviewScreen = find.byType(HomeScreen);
 
+/// The scrolling list of the Overview, for `scrollUntilVisible`: the
+/// search field at its top scrolls too, so the Overview has more than one
+/// [Scrollable].
+final overviewList = find
+    .descendant(of: overviewScreen, matching: find.byType(Scrollable))
+    .first;
+
 /// The tab labelled [label] in the bottom navigation bar of the App Shell.
 Finder appShellTab(String label) =>
     find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
@@ -29,7 +36,7 @@ Future<void> openSettings(WidgetTester tester) async {
 /// Scrolls the Overview until the quick-action tile showing [target] is on
 /// screen, then taps it.
 Future<void> tapOverviewTile(WidgetTester tester, Finder target) async {
-  await tester.scrollUntilVisible(target, 100);
+  await tester.scrollUntilVisible(target, 100, scrollable: overviewList);
   await tester.pumpAndSettle();
   await tester.tap(target);
   await tester.pumpAndSettle();
@@ -39,7 +46,7 @@ Future<void> tapOverviewTile(WidgetTester tester, Finder target) async {
 /// through its "See all".
 Future<void> openPastChatsFromOverview(WidgetTester tester) async {
   final heading = find.text('Recent chats');
-  await tester.scrollUntilVisible(heading, 100);
+  await tester.scrollUntilVisible(heading, 100, scrollable: overviewList);
   await tester.pumpAndSettle();
   await tester.tap(
     find.descendant(

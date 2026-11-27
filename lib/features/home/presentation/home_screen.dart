@@ -14,6 +14,7 @@ import '../../scan/presentation/scan_capture.dart';
 import '../../upload/presentation/upload_controller.dart';
 import '../../upload/presentation/upload_entry.dart';
 import 'overview_greeting.dart';
+import 'overview_search.dart';
 import 'recent_chats.dart';
 import 'recent_documents.dart';
 
@@ -43,6 +44,7 @@ class HomeScreen extends ConsumerWidget {
               vertical: AppSpacingTokens.lg,
             ),
             children: [
+              const OverviewSearch(),
               const OverviewGreeting(),
               CapabilitiesStateView(
                 builder: (context, capabilities) => Column(

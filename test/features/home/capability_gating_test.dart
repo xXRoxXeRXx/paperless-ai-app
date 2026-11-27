@@ -7,6 +7,7 @@ import '../../support/fake_credential_store.dart';
 import '../../support/fake_document_scanner.dart';
 import '../../support/fake_instance.dart';
 import '../../support/test_app.dart';
+import '../../support/app_shell.dart';
 
 final _credentials = Credentials(
   url: InstanceUrl.parse(FakeInstance.baseUrl),
@@ -49,7 +50,11 @@ void main() {
       find.text('Your API Key lacks the upload permission.'),
       findsOneWidget,
     );
-    await tester.scrollUntilVisible(find.text('Scan paper'), 100);
+    await tester.scrollUntilVisible(
+      find.text('Scan paper'),
+      100,
+      scrollable: overviewList,
+    );
     await tester.tap(find.text('Scan paper'));
     await tester.pumpAndSettle();
     expect(scanner.scans, isEmpty, reason: 'the scan tile is disabled');
@@ -59,7 +64,11 @@ void main() {
       'Overview', (tester) async {
     await _startConnected(tester, FakeInstance());
 
-    await tester.scrollUntilVisible(find.text('Scan paper'), 100);
+    await tester.scrollUntilVisible(
+      find.text('Scan paper'),
+      100,
+      scrollable: overviewList,
+    );
     await tester.pumpAndSettle();
     expect(find.text('Connection details'), findsNothing);
     expect(find.text('Disconnect'), findsNothing);

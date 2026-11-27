@@ -4,6 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/theme/app_theme.dart';
 import 'package:paperless_ai/core/widgets/app_brand.dart';
+import 'package:paperless_ai/features/documents/presentation/documents_search_header.dart';
+
+import '../../support/app_shell.dart';
 
 import '../../support/fake_chat_history_store.dart';
 import '../../support/fake_credential_store.dart';
@@ -117,6 +120,113 @@ void main() {
     });
   });
 
+  group('search', () {
+    testWidgets('sits above the date and greeting, without filter or '
+        'semantic toggle', (tester) async {
+      final instance = FakeInstance()
+        ..semanticSources = const [
+          FakeSemanticSource(9, title: 'Electricity bill', score: 0.9),
+        ];
+      await _startConnected(tester, instance, now: _morning);
+
+      final field = _overviewSearchField();
+      expect(field, findsOneWidget);
+      expect(
+        tester.getTopLeft(field).dy,
+        lessThan(tester.getTopLeft(find.text('Friday, November 27')).dy),
+      );
+      expect(find.byTooltip('Search by meaning'), findsNothing);
+      expect(find.byTooltip('Filters'), findsNothing);
+    });
+
+    testWidgets('submitting a query shows the matching Documents in the '
+        'Documents tab and clears the Overview field', (tester) async {
+      final instance = FakeInstance()
+        ..documents = const [
+          FakeDocument(1, title: 'Gas bill'),
+          FakeDocument(2, title: 'Water bill'),
+        ];
+      await _startConnected(tester, instance);
+
+      await tester.enterText(_overviewSearchField(), '  gas ');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(_selectedTab(tester), 1);
+      expect(find.text('Gas bill'), findsOneWidget);
+      expect(find.text('Water bill'), findsNothing);
+      expect(
+        instance.requests.where(
+          (r) =>
+              r.uri.path == '/api/documents' &&
+              r.uri.queryParameters['q'] == 'gas',
+        ),
+        isNotEmpty,
+      );
+      expect(_searchText(tester, find.byType(DocumentsSearchHeader)), 'gas');
+
+      await openTab(tester, 'Overview');
+      expect(_searchText(tester, overviewScreen), isEmpty);
+    });
+
+    testWidgets('shows the words in the Documents search field also when '
+        'the Documents tab was open before', (tester) async {
+      final instance = FakeInstance()
+        ..documents = const [
+          FakeDocument(1, title: 'Gas bill'),
+          FakeDocument(2, title: 'Water bill'),
+        ];
+      await _startConnected(tester, instance);
+      await openTab(tester, 'Documents');
+      await openTab(tester, 'Overview');
+
+      await tester.enterText(_overviewSearchField(), 'water');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(_selectedTab(tester), 1);
+      expect(find.text('Water bill'), findsOneWidget);
+      expect(find.text('Gas bill'), findsNothing);
+      expect(_searchText(tester, find.byType(DocumentsSearchHeader)), 'water');
+    });
+
+    testWidgets('searches by keywords even when the Documents tab was left '
+        'in semantic search', (tester) async {
+      final instance = FakeInstance()
+        ..documents = const [FakeDocument(1, title: 'Gas bill')]
+        ..semanticSources = const [
+          FakeSemanticSource(9, title: 'Electricity bill', score: 0.9),
+        ];
+      await _startConnected(tester, instance);
+      await openTab(tester, 'Documents');
+      await tester.tap(find.byTooltip('Search by meaning'));
+      await tester.pumpAndSettle();
+      await openTab(tester, 'Overview');
+
+      await tester.enterText(_overviewSearchField(), 'gas');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Search by meaning'), findsOneWidget);
+      expect(find.text('Gas bill'), findsOneWidget);
+      expect(_searchText(tester, find.byType(DocumentsSearchHeader)), 'gas');
+    });
+
+    testWidgets('a blank query stays on the Overview and searches nothing', (
+      tester,
+    ) async {
+      final instance = FakeInstance();
+      await _startConnected(tester, instance);
+
+      await tester.enterText(_overviewSearchField(), '   ');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(_selectedTab(tester), 0);
+      expect(find.byType(DocumentsSearchHeader), findsNothing);
+    });
+  });
+
   group('recent documents', () {
     testWidgets('shows the three most recently added Documents, and opens '
         'one in Document Detail', (tester) async {
@@ -129,10 +239,18 @@ void main() {
         ];
       await _startConnected(tester, instance);
 
-      await tester.scrollUntilVisible(find.text('Recent documents'), 100);
+      await tester.scrollUntilVisible(
+        find.text('Recent documents'),
+        100,
+        scrollable: overviewList,
+      );
       await tester.pumpAndSettle();
       final newest = find.text('Newest');
-      await tester.scrollUntilVisible(find.text('Middle'), 100);
+      await tester.scrollUntilVisible(
+        find.text('Middle'),
+        100,
+        scrollable: overviewList,
+      );
       await tester.pumpAndSettle();
       expect(newest, findsOneWidget);
       expect(find.text('Newer'), findsOneWidget);
@@ -168,7 +286,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.scrollUntilVisible(find.text('New letter'), 100);
+      await tester.scrollUntilVisible(
+        find.text('New letter'),
+        100,
+        scrollable: overviewList,
+      );
       expect(find.text('New letter'), findsOneWidget);
     });
 
@@ -185,7 +307,7 @@ void main() {
       await _startConnected(tester, instance);
 
       final failed = find.text('Could not load the latest documents.');
-      await tester.scrollUntilVisible(failed, 100);
+      await tester.scrollUntilVisible(failed, 100, scrollable: overviewList);
       expect(find.text('Gas bill'), findsNothing);
 
       instance.failRequest = null;
@@ -206,7 +328,11 @@ void main() {
       instance.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'chat'});
       await _startConnected(tester, instance);
 
-      await tester.scrollUntilVisible(find.text('Recent chats'), 100);
+      await tester.scrollUntilVisible(
+        find.text('Recent chats'),
+        100,
+        scrollable: overviewList,
+      );
       expect(find.text('Recent documents'), findsNothing);
     });
   });
@@ -222,7 +348,11 @@ void main() {
       _saveChat(history, 'archive-4', 'Fourth question', day: 4);
       await _startConnected(tester, FakeInstance(), history: history);
 
-      await tester.scrollUntilVisible(find.text('Second question'), 100);
+      await tester.scrollUntilVisible(
+        find.text('Second question'),
+        100,
+        scrollable: overviewList,
+      );
       await tester.pumpAndSettle();
       expect(find.text('First question'), findsNothing);
       final fourth = tester.getTopLeft(find.text('Fourth question')).dy;
@@ -269,6 +399,7 @@ void main() {
       await tester.scrollUntilVisible(
         find.text('Your chats will show up here.'),
         100,
+        scrollable: overviewList,
       );
       expect(find.text('Your chats will show up here.'), findsOneWidget);
     });
@@ -277,11 +408,30 @@ void main() {
   testWidgets('German: previews are translated', (tester) async {
     await _startConnected(tester, FakeInstance(), locale: const Locale('de'));
 
-    await tester.scrollUntilVisible(find.text('Letzte Chats'), 100);
+    await tester.scrollUntilVisible(
+      find.text('Letzte Chats'),
+      100,
+      scrollable: overviewList,
+    );
     expect(find.text('Neueste Dokumente'), findsOneWidget);
     expect(find.text('Deine Chats erscheinen hier.'), findsOneWidget);
   });
 }
+
+/// Friday, 27 November 2026, in the morning.
+final _morning = DateTime(2026, 11, 27, 8, 30);
+
+/// The search field on the Overview.
+Finder _overviewSearchField() =>
+    find.descendant(of: overviewScreen, matching: find.byType(TextField));
+
+/// The text in the search field inside [area].
+String _searchText(WidgetTester tester, Finder area) => tester
+    .widget<TextField>(
+      find.descendant(of: area, matching: find.byType(TextField)),
+    )
+    .controller!
+    .text;
 
 AppInk _ink(WidgetTester tester, Finder finder) =>
     Theme.of(tester.element(finder)).extension<AppInk>()!;
@@ -308,7 +458,7 @@ void _saveChat(
 
 /// Scrolls the Overview to the recent item [target] and taps it.
 Future<void> _tapRecent(WidgetTester tester, Finder target) async {
-  await tester.scrollUntilVisible(target, 100);
+  await tester.scrollUntilVisible(target, 100, scrollable: overviewList);
   await tester.pumpAndSettle();
   await tester.tap(target);
   await tester.pumpAndSettle();

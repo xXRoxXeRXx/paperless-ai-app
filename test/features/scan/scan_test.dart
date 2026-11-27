@@ -39,7 +39,7 @@ Future<void> _scanFromHome(
   final entry = find.text(
     locale.languageCode == 'de' ? 'Papier scannen' : 'Scan paper',
   );
-  await tester.scrollUntilVisible(entry, 100);
+  await tester.scrollUntilVisible(entry, 100, scrollable: overviewList);
   await tester.ensureVisible(entry);
   await tester.pumpAndSettle();
   await tester.tap(entry);
