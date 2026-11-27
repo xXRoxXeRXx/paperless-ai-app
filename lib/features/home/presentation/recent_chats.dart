@@ -51,6 +51,7 @@ class _RecentChat extends StatelessWidget {
       leadingIcon: icon,
       title: chat.title,
       subtitle: label,
+      singleLine: true,
       trailingIcon: Icons.chevron_right,
       onTap: onOpen,
     );

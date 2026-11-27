@@ -21,6 +21,7 @@ class AppListItem extends StatelessWidget {
     this.selected = false,
     this.inset = true,
     this.monospaceSubtitle = false,
+    this.singleLine = false,
   });
 
   final String title;
@@ -57,12 +58,19 @@ class AppListItem extends StatelessWidget {
   /// Instance URL or a version number.
   final bool monospaceSubtitle;
 
+  /// Keeps the [title] and the [subtitle] to one line each, ending in an
+  /// ellipsis where they do not fit, as in a Material 3 two-line list
+  /// item.
+  final bool singleLine;
+
   @override
   Widget build(BuildContext context) {
     final subtitleText = subtitle == null
         ? null
         : Text(
             subtitle!,
+            maxLines: singleLine ? 1 : null,
+            overflow: singleLine ? TextOverflow.ellipsis : null,
             style: monospaceSubtitle
                 ? const TextStyle(fontFamily: AppTypeTokens.monospaceFamily)
                 : null,
@@ -77,7 +85,11 @@ class AppListItem extends StatelessWidget {
           (leadingIcon == null
               ? null
               : Icon(leadingIcon, color: leadingIconColor)),
-      title: Text(title),
+      title: Text(
+        title,
+        maxLines: singleLine ? 1 : null,
+        overflow: singleLine ? TextOverflow.ellipsis : null,
+      ),
       subtitle: below == null
           ? subtitleText
           : Column(

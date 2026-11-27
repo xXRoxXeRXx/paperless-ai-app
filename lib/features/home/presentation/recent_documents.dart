@@ -68,6 +68,7 @@ class _RecentDocument extends StatelessWidget {
       subtitle: date == null
           ? null
           : DateFormat.yMMMd(locale).format(date.toLocal()),
+      singleLine: true,
       trailingIcon: Icons.chevron_right,
       onTap: () => context.push(AppRoutes.documentDetail(row.id)),
     );

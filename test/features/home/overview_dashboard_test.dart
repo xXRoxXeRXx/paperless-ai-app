@@ -320,6 +320,35 @@ void main() {
       _expectSeparateCards(tester, find.text('Gas bill'), find.text('Rent'));
     });
 
+    testWidgets('stay two lines: a long title ends in an ellipsis, the date '
+        'below it', (tester) async {
+      const long =
+          'Annual statement of the municipal utilities for electricity, '
+          'gas and water, including the meter readings of every quarter';
+      final instance = FakeInstance()
+        ..documents = const [
+          FakeDocument(1, title: long, added: '2026-11-20T08:00:00Z'),
+        ];
+      await _startConnected(tester, instance);
+
+      await tester.scrollUntilVisible(
+        find.text(long),
+        100,
+        scrollable: overviewList,
+      );
+      await tester.pumpAndSettle();
+
+      final title = tester.widget<Text>(find.text(long));
+      expect(title.maxLines, 1);
+      expect(title.overflow, TextOverflow.ellipsis);
+      expect(find.text('Nov 20, 2026'), findsOneWidget);
+      final row = find.ancestor(
+        of: find.text(long),
+        matching: find.byType(ListTile),
+      );
+      expect(tester.getSize(row).height, lessThanOrEqualTo(72));
+    });
+
     testWidgets('pull to refresh brings in a newly added Document', (
       tester,
     ) async {
