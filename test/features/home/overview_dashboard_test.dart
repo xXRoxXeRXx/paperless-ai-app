@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/theme/app_theme.dart';
 import 'package:paperless_ai/core/widgets/app_brand.dart';
+import 'package:paperless_ai/core/widgets/app_card.dart';
 
 import '../../support/fake_chat_history_store.dart';
 import '../../support/fake_credential_store.dart';
@@ -150,6 +151,49 @@ void main() {
       );
     });
 
+    testWidgets('show the thumbnail of each Document beside its title, but '
+        'no correspondent or tags', (tester) async {
+      final instance = FakeInstance()
+        ..documents = const [
+          FakeDocument(1, title: 'Gas bill', added: '2026-11-20T08:00:00Z'),
+          FakeDocument(2, title: 'Rent', added: '2026-11-10T08:00:00Z'),
+        ];
+      await _startConnected(tester, instance);
+
+      await tester.scrollUntilVisible(find.text('Rent'), 100);
+      await tester.pumpAndSettle();
+
+      for (final title in ['Gas bill', 'Rent']) {
+        final row = find.ancestor(
+          of: find.text(title),
+          matching: find.byType(ListTile),
+        );
+        expect(
+          find.descendant(of: row, matching: find.byType(Image)),
+          findsOneWidget,
+          reason: '$title shows its thumbnail',
+        );
+      }
+      expect(find.text('ACME Corp'), findsNothing);
+      expect(find.text('Tax'), findsNothing);
+    });
+
+    testWidgets('sit each in a card of its own, apart from the next', (
+      tester,
+    ) async {
+      final instance = FakeInstance()
+        ..documents = const [
+          FakeDocument(1, title: 'Gas bill', added: '2026-11-20T08:00:00Z'),
+          FakeDocument(2, title: 'Rent', added: '2026-11-10T08:00:00Z'),
+        ];
+      await _startConnected(tester, instance);
+
+      await tester.scrollUntilVisible(find.text('Rent'), 100);
+      await tester.pumpAndSettle();
+
+      _expectSeparateCards(tester, find.text('Gas bill'), find.text('Rent'));
+    });
+
     testWidgets('pull to refresh brings in a newly added Document', (
       tester,
     ) async {
@@ -231,6 +275,24 @@ void main() {
       expect(fourth < third && third < second, isTrue);
     });
 
+    testWidgets('sit each in a card of its own, apart from the next', (
+      tester,
+    ) async {
+      final history = FakeChatHistoryStore();
+      _saveChat(history, 'archive-1', 'First question', day: 1);
+      _saveChat(history, 'archive-2', 'Second question', day: 2);
+      await _startConnected(tester, FakeInstance(), history: history);
+
+      await tester.scrollUntilVisible(find.text('First question'), 100);
+      await tester.pumpAndSettle();
+
+      _expectSeparateCards(
+        tester,
+        find.text('Second question'),
+        find.text('First question'),
+      );
+    });
+
     testWidgets('tapping a past Archive Chat resumes it in the Chat tab', (
       tester,
     ) async {
@@ -305,6 +367,18 @@ void _saveChat(
     {'role': 'assistant', 'text': answer, 'state': 'complete'},
   ],
 });
+
+/// Expects the recent items [upper] and [lower] each in a card of its own,
+/// with a gap between the two cards.
+void _expectSeparateCards(WidgetTester tester, Finder upper, Finder lower) {
+  Finder card(Finder item) =>
+      find.ancestor(of: item, matching: find.byType(AppCard));
+  expect(card(upper), findsOneWidget);
+  expect(card(lower), findsOneWidget);
+  final upperCard = tester.getRect(card(upper));
+  final lowerCard = tester.getRect(card(lower));
+  expect(lowerCard.top, greaterThan(upperCard.bottom));
+}
 
 /// Scrolls the Overview to the recent item [target] and taps it.
 Future<void> _tapRecent(WidgetTester tester, Finder target) async {
