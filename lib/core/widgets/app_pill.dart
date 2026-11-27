@@ -34,7 +34,7 @@ class AppPill extends StatelessWidget {
   final IconData? icon;
   final AppPillTone tone;
 
-  /// Sets the label in Geist Mono, for technical values such as versions.
+  /// Sets the label in Roboto Mono, for technical values such as versions.
   final bool monospace;
 
   /// A small dot before the label in a colour of the data, such as a

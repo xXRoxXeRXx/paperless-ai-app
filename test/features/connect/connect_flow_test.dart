@@ -79,15 +79,15 @@ void main() {
     expect(find.text('Verbindungsprüfung'), findsOneWidget);
   });
 
-  testWidgets('Instance URL and API Key are typed in Geist Mono', (
+  testWidgets('Instance URL and API Key are typed in Roboto Mono', (
     tester,
   ) async {
     await pumpTestApp(tester, locale: const Locale('en'));
 
     await _openConnectFlow(tester);
-    expect(_fieldFont(tester, _urlField), 'Geist Mono');
+    expect(_fieldFont(tester, _urlField), 'Roboto Mono');
     await _enterUrl(tester, FakeInstance.baseUrl);
-    expect(_fieldFont(tester, _keyField), 'Geist Mono');
+    expect(_fieldFont(tester, _keyField), 'Roboto Mono');
   });
 
   testWidgets('plain http is refused before anything is sent', (tester) async {

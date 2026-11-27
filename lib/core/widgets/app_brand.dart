@@ -59,7 +59,7 @@ class AppAiMark extends StatelessWidget {
 }
 
 /// The logo mark with the name "Paperless-AI" and, when given, a version
-/// pill in Geist Mono (upstream `Wordmark`).
+/// pill in Roboto Mono (upstream `Wordmark`).
 class AppWordmark extends StatelessWidget {
   const AppWordmark({super.key, this.version, this.size = 32});
 

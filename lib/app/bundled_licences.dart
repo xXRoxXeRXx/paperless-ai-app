@@ -7,8 +7,8 @@ import 'package:flutter/services.dart';
 void registerBundledLicences() {
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(const [
-      'Geist',
-      'Geist Mono',
+      'Roboto',
+      'Roboto Mono',
     ], await rootBundle.loadString('assets/fonts/OFL.txt'));
     yield LicenseEntryWithLineBreaks(const [
       'Paperless-AI logo',

@@ -85,10 +85,21 @@ void main() {
     }
   });
 
-  test('text is set in the bundled Geist font', () {
+  test('text is set in the bundled Roboto, on the Material 3 type scale '
+      'without changes to tracking or weight', () {
     final text = AppTheme.light().textTheme;
+    final material = ThemeData(useMaterial3: true).textTheme;
 
-    expect(text.bodyMedium?.fontFamily, 'Geist');
-    expect(text.titleLarge?.fontFamily, 'Geist');
+    expect(text.bodyMedium?.fontFamily, 'Roboto');
+    expect(text.titleLarge?.fontFamily, 'Roboto');
+    for (final (ours, theirs) in [
+      (text.headlineSmall, material.headlineSmall),
+      (text.titleLarge, material.titleLarge),
+      (text.titleMedium, material.titleMedium),
+      (text.labelLarge, material.labelLarge),
+    ]) {
+      expect(ours?.letterSpacing, theirs?.letterSpacing);
+      expect(ours?.fontWeight, theirs?.fontWeight);
+    }
   });
 }
