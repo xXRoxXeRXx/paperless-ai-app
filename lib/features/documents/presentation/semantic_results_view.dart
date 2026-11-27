@@ -12,7 +12,6 @@ import 'document_list_controller.dart';
 import 'document_row.dart';
 import 'document_selection.dart';
 import 'semantic_search_controller.dart';
-import 'snippet_text.dart';
 
 /// The semantic search results, most relevant first, with the prompt,
 /// loading, empty and error states. Results open the Document on tap.
@@ -73,13 +72,16 @@ class _SemanticMatchTile extends ConsumerWidget {
     final thumbnail = ref
         .watch(documentThumbnailProvider(match.documentId))
         .value;
-    final line = documentDateLine(context, match.created, match.correspondent);
+    final date = documentDateLine(context, match.created, null);
     final open = ref.watch(documentIsOpen(match.documentId));
     return AppListItem(
       leading: AppThumbnail(bytes: thumbnail),
       title: match.title,
-      subtitle: line.isEmpty ? null : line,
-      below: match.snippet.isEmpty ? null : SnippetText(match.snippet),
+      subtitle: date.isEmpty ? null : date,
+      below: documentRowBelow(
+        correspondent: match.correspondent,
+        snippet: match.snippet,
+      ),
       selected: open,
       onTap: () =>
           ref.read(documentSelectionProvider.notifier).open(match.documentId),

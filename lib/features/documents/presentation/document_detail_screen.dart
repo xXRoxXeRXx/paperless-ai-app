@@ -7,6 +7,7 @@ import '../../../core/capabilities/capabilities.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/share/share_service.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_frame.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_segmented_choice.dart';
 import '../../../core/widgets/app_state_view.dart';
@@ -73,6 +74,8 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
     }
   }
 
+  void _openChat() => context.push(AppRoutes.documentChat(_id));
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -96,7 +99,7 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
             AppIconButton(
               tooltip: l10n.chatAskAboutDocument,
               icon: Icons.forum_outlined,
-              onPressed: () => context.push(AppRoutes.documentChat(_id)),
+              onPressed: _openChat,
             ),
           AppIconButton(
             tooltip: l10n.detailShare,
@@ -146,16 +149,25 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
                   ),
                   Expanded(
                     child: switch (_view) {
-                      _DetailView.file => DocumentFileView(
-                        documentId: _id,
-                        file: file,
-                        onOpenInOtherApp: canHandOver
-                            ? () => _handOver(share: false)
-                            : null,
+                      _DetailView.file => _FileFrame(
+                        child: DocumentFileView(
+                          documentId: _id,
+                          file: file,
+                          onOpenInOtherApp: canHandOver
+                              ? () => _handOver(share: false)
+                              : null,
+                        ),
                       ),
                       _DetailView.details => DocumentDetailsView(
                         documentId: _id,
                         detail: detail,
+                        onAskAboutDocument: canChat ? _openChat : null,
+                        onShare: canHandOver
+                            ? () => _handOver(share: true)
+                            : null,
+                        onOpenInOtherApp: canHandOver
+                            ? () => _handOver(share: false)
+                            : null,
                       ),
                     },
                   ),
@@ -170,4 +182,25 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
   /// help, unlike a network failure.
   static bool _isGone(Object? error) =>
       error is NotFoundError || error is ForbiddenError;
+}
+
+/// The file preview framed as an Ink card: surface, hairline border and
+/// rounded corners, inset from the screen edges.
+class _FileFrame extends StatelessWidget {
+  const _FileFrame({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacingTokens.md,
+        0,
+        AppSpacingTokens.md,
+        AppSpacingTokens.md,
+      ),
+      child: AppFrame(child: child),
+    );
+  }
 }

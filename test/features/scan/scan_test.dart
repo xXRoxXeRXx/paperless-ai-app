@@ -13,6 +13,7 @@ import '../../support/fake_credential_store.dart';
 import '../../support/fake_document_scanner.dart';
 import '../../support/fake_instance.dart';
 import '../../support/test_app.dart';
+import '../../support/app_shell.dart';
 
 final _credentials = Credentials(
   url: InstanceUrl.parse(FakeInstance.baseUrl),
@@ -187,9 +188,7 @@ void main() {
       store: FakeCredentialStore(_credentials),
     );
     final upload = find.text('Upload');
-    await tester.scrollUntilVisible(upload, 100);
-    await tester.tap(upload);
-    await tester.pumpAndSettle();
+    await tapOverviewTile(tester, upload);
 
     await tester.tap(find.text('Scan paper'));
     await tester.pumpAndSettle();

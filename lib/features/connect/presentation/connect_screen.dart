@@ -6,9 +6,13 @@ import '../../../core/credentials/credentials.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/instance/instance_url.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_brand.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_frame.dart';
+import '../../../core/widgets/app_pill.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
 enum _Step { url, apiKey, check }
@@ -95,82 +99,117 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.connectTitle)),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(AppSpacingTokens.lg),
+      appBar: AppBar(
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              l10n.connectStep(_step.index + 1, _Step.values.length),
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: theme.colorScheme.primary,
-              ),
-            ),
-            const SizedBox(height: AppSpacingTokens.sm),
-            LinearProgressIndicator(
-              value: (_step.index + 1) / _Step.values.length,
-              borderRadius: AppRadii.full,
-            ),
-            const SizedBox(height: AppSpacingTokens.lg),
-            ...switch (_step) {
-              _Step.url => _urlStep(l10n, theme),
-              _Step.apiKey => _keyStep(l10n, theme),
-              _Step.check => _checkStep(l10n, theme),
-            },
+            const AppBrandMark(size: 24),
+            const SizedBox(width: AppSpacingTokens.sm),
+            Text(l10n.connectTitle),
           ],
+        ),
+      ),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppBreakpoints.readingWidth,
+            ),
+            child: ListView(
+              padding: const EdgeInsets.all(AppSpacingTokens.lg),
+              children: [
+                Text(
+                  l10n.connectStep(_step.index + 1, _Step.values.length),
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: context.ink.accentText,
+                  ),
+                ),
+                const SizedBox(height: AppSpacingTokens.sm),
+                _StepIndicator(current: _step),
+                const SizedBox(height: AppSpacingTokens.lg),
+                ...switch (_step) {
+                  _Step.url => _urlStep(l10n, theme),
+                  _Step.apiKey => _keyStep(l10n, theme),
+                  _Step.check => _checkStep(l10n, theme),
+                },
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 
+  /// Technical values (URL, key) are typed in Geist Mono.
+  TextStyle? _mono(ThemeData theme) => theme.textTheme.bodyLarge?.copyWith(
+    fontFamily: AppTypeTokens.monospaceFamily,
+  );
+
   List<Widget> _urlStep(AppLocalizations l10n, ThemeData theme) => [
-    Text(l10n.connectUrlTitle, style: theme.textTheme.headlineMedium),
-    const SizedBox(height: AppSpacingTokens.md),
-    TextField(
-      key: const Key('connect.url'),
-      controller: _urlController,
-      autofocus: true,
-      autocorrect: false,
-      enableSuggestions: false,
-      keyboardType: TextInputType.url,
-      textInputAction: TextInputAction.next,
-      onSubmitted: (_) => _submitUrl(),
-      decoration: InputDecoration(
-        labelText: l10n.connectUrlLabel,
-        hintText: 'https://paperless-ai.example.com',
-        helperText: l10n.connectUrlHelp,
-        helperMaxLines: 3,
-        errorText: _urlError,
-        errorMaxLines: 4,
-        border: const OutlineInputBorder(),
-      ),
+    _StepCard(
+      children: [
+        Text(l10n.connectUrlTitle, style: theme.textTheme.headlineSmall),
+        const SizedBox(height: AppSpacingTokens.md),
+        TextField(
+          key: const Key('connect.url'),
+          controller: _urlController,
+          style: _mono(theme),
+          autofocus: true,
+          autocorrect: false,
+          enableSuggestions: false,
+          keyboardType: TextInputType.url,
+          textInputAction: TextInputAction.next,
+          onSubmitted: (_) => _submitUrl(),
+          decoration: InputDecoration(
+            labelText: l10n.connectUrlLabel,
+            hintText: 'https://paperless-ai.example.com',
+            helperText: l10n.connectUrlHelp,
+            helperMaxLines: 3,
+            errorText: _urlError,
+            errorMaxLines: 4,
+            border: const OutlineInputBorder(),
+          ),
+        ),
+      ],
     ),
     const SizedBox(height: AppSpacingTokens.lg),
     AppButton(label: l10n.connectNext, onPressed: _submitUrl),
   ];
 
   List<Widget> _keyStep(AppLocalizations l10n, ThemeData theme) => [
-    Text(l10n.connectKeyTitle, style: theme.textTheme.headlineMedium),
-    const SizedBox(height: AppSpacingTokens.sm),
-    Text(_url.toString(), style: theme.textTheme.bodyMedium),
-    const SizedBox(height: AppSpacingTokens.md),
-    TextField(
-      key: const Key('connect.apiKey'),
-      controller: _keyController,
-      autofocus: true,
-      obscureText: true,
-      autocorrect: false,
-      enableSuggestions: false,
-      enableIMEPersonalizedLearning: false,
-      keyboardType: TextInputType.visiblePassword,
-      onSubmitted: (_) => _submitKey(),
-      decoration: InputDecoration(
-        labelText: l10n.connectKeyLabel,
-        helperText: l10n.connectKeyHelp,
-        helperMaxLines: 4,
-        errorText: _keyError,
-        border: const OutlineInputBorder(),
-      ),
+    _StepCard(
+      children: [
+        Text(l10n.connectKeyTitle, style: theme.textTheme.headlineSmall),
+        const SizedBox(height: AppSpacingTokens.sm),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AppPill(
+            label: _url.toString(),
+            icon: Icons.dns_outlined,
+            monospace: true,
+          ),
+        ),
+        const SizedBox(height: AppSpacingTokens.md),
+        TextField(
+          key: const Key('connect.apiKey'),
+          controller: _keyController,
+          style: _mono(theme),
+          autofocus: true,
+          obscureText: true,
+          autocorrect: false,
+          enableSuggestions: false,
+          enableIMEPersonalizedLearning: false,
+          keyboardType: TextInputType.visiblePassword,
+          onSubmitted: (_) => _submitKey(),
+          decoration: InputDecoration(
+            labelText: l10n.connectKeyLabel,
+            helperText: l10n.connectKeyHelp,
+            helperMaxLines: 4,
+            errorText: _keyError,
+            border: const OutlineInputBorder(),
+          ),
+        ),
+      ],
     ),
     const SizedBox(height: AppSpacingTokens.lg),
     AppButton(label: l10n.connectCheckButton, onPressed: _submitKey),
@@ -186,10 +225,15 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     final error = _checkError;
     if (_checking || error == null) {
       return [
-        const SizedBox(height: AppSpacingTokens.xl),
-        const Center(child: CircularProgressIndicator()),
-        const SizedBox(height: AppSpacingTokens.md),
-        Center(child: Text(l10n.connectChecking)),
+        _StepCard(
+          children: [
+            const SizedBox(height: AppSpacingTokens.md),
+            const Center(child: CircularProgressIndicator()),
+            const SizedBox(height: AppSpacingTokens.md),
+            Center(child: Text(l10n.connectChecking)),
+            const SizedBox(height: AppSpacingTokens.md),
+          ],
+        ),
       ];
     }
     return [
@@ -230,5 +274,124 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
         onPressed: () => _goTo(_Step.url),
       ),
     ];
+  }
+}
+
+/// A connect step's content, framed as an Ink card.
+class _StepCard extends StatelessWidget {
+  const _StepCard({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    ),
+  );
+}
+
+/// Three numbered dots joined by bars, with the step names below:
+/// finished steps carry a check, the current one is filled with the
+/// accent. A finished step is announced as done.
+class _StepIndicator extends StatelessWidget {
+  const _StepIndicator({required this.current});
+
+  final _Step current;
+
+  static String _name(AppLocalizations l10n, _Step step) => switch (step) {
+    _Step.url => l10n.connectUrlLabel,
+    _Step.apiKey => l10n.connectKeyLabel,
+    _Step.check => l10n.connectStepCheck,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final ink = context.ink;
+    final duration = context.tokens.motionMedium;
+    final labelStyle = Theme.of(context).textTheme.labelMedium;
+
+    bool done(_Step step) => step.index < current.index;
+
+    Widget dot(_Step step) {
+      final filled = done(step) || step == current;
+      return AppFrame.circle(
+        duration: duration,
+        size: AppSizeTokens.stepDot,
+        color: filled ? ink.accent : ink.surface,
+        borderColor: filled ? ink.accent : ink.borderStrong,
+        child: done(step)
+            ? Icon(
+                Icons.check,
+                size: AppSizeTokens.iconSmall,
+                color: ink.onAccent,
+              )
+            : Text(
+                '${step.index + 1}',
+                style: labelStyle?.copyWith(
+                  color: filled ? ink.onAccent : ink.muted,
+                  fontWeight: AppTypeTokens.emphasis,
+                ),
+              ),
+      );
+    }
+
+    Widget bar({required bool reached}) => Expanded(
+      child: AnimatedContainer(
+        duration: duration,
+        height: AppSizeTokens.stepBar,
+        margin: const EdgeInsets.symmetric(horizontal: AppSpacingTokens.xs),
+        decoration: BoxDecoration(
+          color: reached ? ink.accent : ink.border,
+          borderRadius: AppRadii.full,
+        ),
+      ),
+    );
+
+    return AppCard(
+      child: Column(
+        children: [
+          Row(
+            children: [
+              for (final step in _Step.values) ...[
+                if (step.index > 0) bar(reached: step.index <= current.index),
+                dot(step),
+              ],
+            ],
+          ),
+          const SizedBox(height: AppSpacingTokens.sm),
+          Row(
+            children: [
+              for (final step in _Step.values)
+                Expanded(
+                  child: Semantics(
+                    label: done(step)
+                        ? l10n.connectStepDone(_name(l10n, step))
+                        : _name(l10n, step),
+                    selected: step == current,
+                    excludeSemantics: true,
+                    child: Text(
+                      _name(l10n, step),
+                      textAlign: switch (step) {
+                        _Step.url => TextAlign.start,
+                        _Step.apiKey => TextAlign.center,
+                        _Step.check => TextAlign.end,
+                      },
+                      style: labelStyle?.copyWith(
+                        color: step == current ? ink.text : ink.muted,
+                        fontWeight: step == current
+                            ? AppTypeTokens.emphasis
+                            : null,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 }

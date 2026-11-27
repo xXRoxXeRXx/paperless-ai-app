@@ -4,6 +4,22 @@
   "@appTitle": {
     "description": "Application name shown in the app bar and task switcher."
   },
+  "navOverview": "Overview",
+  "@navOverview": {
+    "description": "Label of the bottom navigation tab with the connection overview and quick actions."
+  },
+  "navDocuments": "Documents",
+  "@navDocuments": {
+    "description": "Label of the bottom navigation tab with the Document list."
+  },
+  "navChat": "Chat",
+  "@navChat": {
+    "description": "Label of the bottom navigation tab with the Archive Chat."
+  },
+  "navSettings": "Settings",
+  "@navSettings": {
+    "description": "Label of the bottom navigation tab with the Settings."
+  },
   "startWelcome": "Welcome to Paperless-AI",
   "@startWelcome": {
     "description": "Headline on the start screen."
@@ -44,22 +60,6 @@
   "@cacheClear": {
     "description": "Button that deletes all cached thumbnails and Document files now."
   },
-  "settingsKeyPermissions": "Key permissions",
-  "@settingsKeyPermissions": {
-    "description": "Settings row listing what the API Key may do."
-  },
-  "keyPermissionRead": "Read",
-  "@keyPermissionRead": {
-    "description": "API Key permission to read Documents, in a comma-separated list."
-  },
-  "keyPermissionChat": "Chat",
-  "@keyPermissionChat": {
-    "description": "API Key permission to use the chats, in a comma-separated list."
-  },
-  "keyPermissionUpload": "Upload",
-  "@keyPermissionUpload": {
-    "description": "API Key permission to add Documents, in a comma-separated list."
-  },
   "aboutSectionTitle": "About",
   "@aboutSectionTitle": {
     "description": "Heading above the information about the app in Settings."
@@ -94,7 +94,7 @@
   },
   "themeSectionTitle": "Appearance",
   "@themeSectionTitle": {
-    "description": "Heading above the theme mode choice."
+    "description": "Heading above the theme mode choice, title of the appearance sheet and tooltip of the app bar button that opens it."
   },
   "themeModeSystem": "System",
   "@themeModeSystem": {
@@ -107,6 +107,30 @@
   "themeModeDark": "Dark",
   "@themeModeDark": {
     "description": "Theme option for the dark theme."
+  },
+  "accentLabel": "Accent colour",
+  "@accentLabel": {
+    "description": "Label above the accent colour swatches."
+  },
+  "accentIris": "Iris",
+  "@accentIris": {
+    "description": "Name of the violet accent colour preset (the default)."
+  },
+  "accentOcean": "Ocean",
+  "@accentOcean": {
+    "description": "Name of the blue accent colour preset."
+  },
+  "accentEmerald": "Emerald",
+  "@accentEmerald": {
+    "description": "Name of the green accent colour preset."
+  },
+  "accentAmber": "Amber",
+  "@accentAmber": {
+    "description": "Name of the orange accent colour preset."
+  },
+  "accentRose": "Rose",
+  "@accentRose": {
+    "description": "Name of the pink-red accent colour preset."
   },
   "startIntro": "Connect your own Paperless-AI Instance to browse, search and chat with your documents.",
   "@startIntro": {
@@ -300,6 +324,14 @@
   "@disconnectButton": {
     "description": "Button that disconnects from the Instance."
   },
+  "settingsInstanceSectionTitle": "Instance & Capabilities",
+  "@settingsInstanceSectionTitle": {
+    "description": "Title of the Settings section with the connected Instance, what it allows and disconnecting."
+  },
+  "disconnectSubtitle": "Remove this Instance and its data from the device",
+  "@disconnectSubtitle": {
+    "description": "Subtitle of the Disconnect entry in Settings."
+  },
   "disconnectConfirmTitle": "Disconnect from this Instance?",
   "@disconnectConfirmTitle": {
     "description": "Title of the disconnect confirmation dialog."
@@ -358,17 +390,45 @@
       }
     }
   },
-  "connectionDetails": "Connection details",
-  "@connectionDetails": {
-    "description": "Entry that opens the connection summary."
+  "homeQuickActions": "Quick actions",
+  "@homeQuickActions": {
+    "description": "Heading above the quick-action tiles on the Overview."
   },
-  "connectionDetailsSubtitle": "Archive mode and what your API Key may do",
-  "@connectionDetailsSubtitle": {
-    "description": "Subtitle of the connection details entry."
+  "homeBrowseDocuments": "Browse documents",
+  "@homeBrowseDocuments": {
+    "description": "Overview tile that opens the Documents tab."
   },
-  "homeComingLater": "This arrives in a later version of the app.",
-  "@homeComingLater": {
-    "description": "Snackbar for features not built yet."
+  "accessReadMissingPermission": "Your API Key lacks the read permission.",
+  "@accessReadMissingPermission": {
+    "description": "Why browsing Documents is disabled on the Overview."
+  },
+  "homeRecentDocuments": "Recent documents",
+  "@homeRecentDocuments": {
+    "description": "Heading of the latest Documents on the Overview."
+  },
+  "homeRecentDocumentsEmpty": "No documents in your archive yet.",
+  "@homeRecentDocumentsEmpty": {
+    "description": "Shown on the Overview when the archive has no Documents."
+  },
+  "homeRecentDocumentsFailed": "Could not load the latest documents.",
+  "@homeRecentDocumentsFailed": {
+    "description": "Shown on the Overview when the latest Documents failed to load."
+  },
+  "homeRecentChats": "Recent chats",
+  "@homeRecentChats": {
+    "description": "Heading of the latest saved chats on the Overview."
+  },
+  "homeRecentChatsEmpty": "Your chats will show up here.",
+  "@homeRecentChatsEmpty": {
+    "description": "Shown on the Overview while no chat is saved on the device."
+  },
+  "homeRecentChatsFailed": "Could not load your past chats.",
+  "@homeRecentChatsFailed": {
+    "description": "Shown on the Overview when the saved chats failed to load."
+  },
+  "homeSeeAll": "See all",
+  "@homeSeeAll": {
+    "description": "Button next to an Overview preview that opens the full list."
   },
   "homeCapabilitiesChecking": "Checking what this Instance allows…",
   "@homeCapabilitiesChecking": {
@@ -454,10 +514,6 @@
   "@accessNoWritableLibrary": {
     "description": "Capability status: no writable Library."
   },
-  "connectionNoLibraries": "Companion Mode has no Libraries.",
-  "@connectionNoLibraries": {
-    "description": "Shown instead of Libraries in Companion Mode."
-  },
   "libraryRoleViewer": "Viewer",
   "@libraryRoleViewer": {
     "description": "Library role: may read."
@@ -513,6 +569,42 @@
   "themeSampleCardBody": "Cards group related content.",
   "@themeSampleCardBody": {
     "description": "Theme preview: card body."
+  },
+  "themeSampleBrand": "Brand",
+  "@themeSampleBrand": {
+    "description": "Theme preview: heading above the Paperless-AI logo and wordmark."
+  },
+  "themeSampleHeroCardTitle": "Hero card",
+  "@themeSampleHeroCardTitle": {
+    "description": "Theme preview: title of the sample card in the accent hero tone."
+  },
+  "themeSampleHeroCardBody": "Leads a screen with a soft accent glow.",
+  "@themeSampleHeroCardBody": {
+    "description": "Theme preview: body of the sample card in the accent hero tone."
+  },
+  "themeSampleErrorCardTitle": "Something went wrong",
+  "@themeSampleErrorCardTitle": {
+    "description": "Theme preview: title of the sample card in the error tone."
+  },
+  "themeSamplePills": "Pills",
+  "@themeSamplePills": {
+    "description": "Theme preview: heading above the sample pills (small rounded labels)."
+  },
+  "themeSamplePillAccent": "Accent",
+  "@themeSamplePillAccent": {
+    "description": "Theme preview: label of the sample pill in the accent tone."
+  },
+  "themeSamplePillSuccess": "Success",
+  "@themeSamplePillSuccess": {
+    "description": "Theme preview: label of the sample pill in the success tone."
+  },
+  "themeSamplePillWarning": "Warning",
+  "@themeSamplePillWarning": {
+    "description": "Theme preview: label of the sample pill in the warning tone."
+  },
+  "themeSamplePillDanger": "Danger",
+  "@themeSamplePillDanger": {
+    "description": "Theme preview: label of the sample pill in the danger tone."
   },
   "themeSampleListItems": "List items",
   "@themeSampleListItems": {
@@ -888,6 +980,10 @@
   "@semanticToggleOff": {
     "description": "Document list: tooltip of the toggle that switches the search field back to keyword search."
   },
+  "semanticModeIndicator": "AI search",
+  "@semanticModeIndicator": {
+    "description": "Document list: pill under the search field while the semantic search (by meaning, through the Instance's AI) is active."
+  },
   "semanticHint": "Describe what you are looking for",
   "@semanticHint": {
     "description": "Document list: hint in the search field in semantic mode."
@@ -1121,7 +1217,11 @@
   },
   "chatSourceOpenDocument": "Open document",
   "@chatSourceOpenDocument": {
-    "description": "Chat: button in the preview of a Source that opens its Document."
+    "description": "Chat: button in the preview of a Source that opens its Document; also what screen readers say a tap on a Source card does."
+  },
+  "chatUnavailableBadge": "Not available",
+  "@chatUnavailableBadge": {
+    "description": "Chat: status pill on a chat that cannot be used, above the reason why."
   },
   "chatFilterOptionsFailed": "Filter choices could not be loaded",
   "@chatFilterOptionsFailed": {
@@ -1466,5 +1566,30 @@
   "appLockTimeoutChange": "Change when the app locks again",
   "@appLockTimeoutChange": {
     "description": "Tooltip of the menu that picks the background time before the app locks again."
+  },
+  "startHighlightSearch": "Semantic search",
+  "@startHighlightSearch": {
+    "description": "Start screen highlight pill: the app can search documents by meaning."
+  },
+  "startHighlightChat": "Archive Chat",
+  "@startHighlightChat": {
+    "description": "Start screen highlight pill: the app can chat with the whole archive."
+  },
+  "startHighlightOwnInstance": "Your own Instance",
+  "@startHighlightOwnInstance": {
+    "description": "Start screen highlight pill: the app talks only to the user's own Paperless-AI Instance."
+  },
+  "connectStepCheck": "Connection check",
+  "@connectStepCheck": {
+    "description": "Name of the third connect step in the step indicator."
+  },
+  "connectStepDone": "{step}, done",
+  "@connectStepDone": {
+    "description": "Screen reader label of a finished step in the connect step indicator.",
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
   }
 }

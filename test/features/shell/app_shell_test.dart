@@ -1,0 +1,156 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../support/app_shell.dart';
+import '../../support/fake_chat_history_store.dart';
+import '../../support/fake_credential_store.dart';
+import '../../support/fake_instance.dart';
+import '../../support/test_app.dart';
+
+Future<void> _startConnected(
+  WidgetTester tester,
+  FakeInstance instance, {
+  Locale locale = const Locale('en'),
+  FakeChatHistoryStore? history,
+}) => pumpTestApp(
+  tester,
+  locale: locale,
+  instance: instance,
+  history: history,
+  store: FakeCredentialStore(fakeInstanceCredentials),
+);
+
+/// The index of the tab the navigation bar shows as selected.
+int _selectedTab(WidgetTester tester) =>
+    tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex;
+
+/// Asks [question] in the open chat and lets [answer] arrive in full.
+Future<void> _ask(
+  WidgetTester tester,
+  FakeInstance instance,
+  String question,
+  String answer,
+) async {
+  instance.chatChunks = [FakeSse.delta(answer), FakeSse.done()];
+  instance.documentChatChunks = [FakeSse.delta(answer), FakeSse.done()];
+  await tester.enterText(find.byType(TextField), question);
+  await tester.testTextInput.receiveAction(TextInputAction.send);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('connected users land on Overview with four tabs', (
+    tester,
+  ) async {
+    await _startConnected(tester, FakeInstance());
+
+    for (final label in ['Overview', 'Documents', 'Chat', 'Settings']) {
+      expect(appShellTab(label), findsOneWidget);
+    }
+    expect(_selectedTab(tester), 0);
+    expect(find.text('You are connected'), findsOneWidget);
+  });
+
+  testWidgets('the tabs are labelled in German', (tester) async {
+    await _startConnected(tester, FakeInstance(), locale: const Locale('de'));
+
+    for (final label in ['Übersicht', 'Dokumente', 'Chat', 'Einstellungen']) {
+      expect(appShellTab(label), findsOneWidget);
+    }
+  });
+
+  testWidgets('each tab shows its area', (tester) async {
+    final instance = FakeInstance()
+      ..documents = const [FakeDocument(4, title: 'Lease')];
+    await _startConnected(tester, instance);
+
+    await openTab(tester, 'Documents');
+    expect(find.text('Lease'), findsOneWidget);
+    expect(_selectedTab(tester), 1);
+
+    await openTab(tester, 'Chat');
+    expect(find.text('Ask your archive'), findsOneWidget);
+    expect(_selectedTab(tester), 2);
+
+    await openTab(tester, 'Settings');
+    expect(find.text('Appearance'), findsOneWidget);
+    expect(_selectedTab(tester), 3);
+  });
+
+  testWidgets('switching tabs keeps each tab where it was', (tester) async {
+    final instance = FakeInstance()
+      ..documents = [
+        for (var i = 1; i <= 30; i++) FakeDocument(i, title: 'Document $i'),
+      ];
+    await _startConnected(tester, instance);
+    await openTab(tester, 'Documents');
+    await tester.drag(find.text('Document 3'), const Offset(0, -1200));
+    await tester.pumpAndSettle();
+    expect(find.text('Document 1'), findsNothing);
+    final shown = find.textContaining(RegExp(r'^Document \d+$'));
+    final firstShown = tester.widget<Text>(shown.first).data;
+    await openTab(tester, 'Chat');
+    await _ask(tester, instance, 'Water costs?', '40 EUR.');
+
+    await openTab(tester, 'Overview');
+    await openTab(tester, 'Documents');
+    expect(tester.widget<Text>(shown.first).data, firstShown);
+    expect(find.text('Document 1'), findsNothing);
+
+    await openTab(tester, 'Chat');
+    expect(find.text('Water costs?'), findsOneWidget);
+  });
+
+  testWidgets('a past Archive Chat opens in the Chat tab', (tester) async {
+    final instance = FakeInstance();
+    final history = FakeChatHistoryStore();
+    await _startConnected(tester, instance, history: history);
+    await openTab(tester, 'Chat');
+    await _ask(tester, instance, 'Water costs?', '40 EUR.');
+    await tester.tap(find.byTooltip('New chat'));
+    await tester.pumpAndSettle();
+    await openTab(tester, 'Overview');
+
+    await tapOverviewTile(tester, find.text('Past chats'));
+    await tester.tap(find.text('Water costs?'));
+    await tester.pumpAndSettle();
+
+    expect(_selectedTab(tester), 2);
+    expect(find.text('40 EUR.', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('a past Document Chat opens on top of its Document, and back '
+      'leads to the Documents tab', (tester) async {
+    final instance = FakeInstance()
+      ..documents = const [
+        FakeDocument(4, title: 'Lease', mimeType: 'image/png'),
+      ];
+    final history = FakeChatHistoryStore();
+    await _startConnected(tester, instance, history: history);
+    await openTab(tester, 'Documents');
+    await tester.tap(find.text('Lease'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Ask about this document'));
+    await tester.pumpAndSettle();
+    await _ask(tester, instance, 'Until when?', 'Until 2027.');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await openTab(tester, 'Chat');
+
+    await tester.tap(find.byTooltip('Past chats'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Until when?'));
+    await tester.pumpAndSettle();
+    expect(find.text('Document Chat'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Lease'), findsWidgets);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(_selectedTab(tester), 1);
+  });
+}

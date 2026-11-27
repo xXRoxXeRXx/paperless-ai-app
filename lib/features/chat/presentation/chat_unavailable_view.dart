@@ -29,6 +29,10 @@ class ChatUnavailableView extends StatelessWidget {
   final String reason;
 
   @override
-  Widget build(BuildContext context) =>
-      AppStateView(icon: Icons.block, title: title, message: reason);
+  Widget build(BuildContext context) => AppStateView(
+    icon: Icons.forum_outlined,
+    title: title,
+    badge: AppLocalizations.of(context).chatUnavailableBadge,
+    message: reason,
+  );
 }

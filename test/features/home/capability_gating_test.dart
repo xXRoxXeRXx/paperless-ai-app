@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
-import 'package:paperless_ai/core/widgets/app_list_item.dart';
 
 import '../../support/fake_credential_store.dart';
+import '../../support/fake_document_scanner.dart';
 import '../../support/fake_instance.dart';
 import '../../support/test_app.dart';
 
@@ -18,20 +18,14 @@ Future<void> _startConnected(
   WidgetTester tester,
   FakeInstance instance, {
   Locale locale = const Locale('en'),
+  FakeDocumentScanner? scanner,
 }) => pumpTestApp(
   tester,
   locale: locale,
+  scanner: scanner,
   instance: instance,
   store: FakeCredentialStore(_credentials),
 );
-
-Future<void> _openConnectionDetails(WidgetTester tester) async {
-  await tester.scrollUntilVisible(find.text('Connection details'), 100);
-  await tester.ensureVisible(find.text('Connection details'));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text('Connection details'));
-  await tester.pumpAndSettle();
-}
 
 void main() {
   testWidgets('Built-in Archive with a full key offers chat, upload and '
@@ -62,7 +56,8 @@ void main() {
   ) async {
     final instance = FakeInstance();
     instance.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'read'});
-    await _startConnected(tester, instance);
+    final scanner = FakeDocumentScanner();
+    await _startConnected(tester, instance, scanner: scanner);
 
     expect(
       find.text('Your API Key lacks the chat permission.'),
@@ -74,67 +69,19 @@ void main() {
       findsOneWidget,
     );
     await tester.scrollUntilVisible(find.text('Scan paper'), 100);
-    final scan = tester.widget<AppListItem>(
-      find.ancestor(
-        of: find.text('Scan paper'),
-        matching: find.byType(AppListItem),
-      ),
-    );
-    expect(scan.enabled, isFalse);
-  });
-
-  testWidgets('connection details show mode and Capabilities', (tester) async {
-    final instance = FakeInstance();
-    instance.keys[FakeInstance.validKey] = const FakeApiKey(
-      scopes: {'read', 'chat'},
-    );
-    await _startConnected(tester, instance);
-
-    await _openConnectionDetails(tester);
-
-    expect(find.text('Built-in Archive'), findsOneWidget);
-    expect(find.text('4.5.2'), findsOneWidget);
-    expect(find.text('What this Instance allows'), findsOneWidget);
-    expect(find.textContaining('Permission'), findsNothing);
-    expect(find.text('Read documents'), findsOneWidget);
-    expect(find.text('Not allowed by the API Key'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Family'), 100);
-    expect(find.text('Household'), findsOneWidget);
-    expect(find.text('Viewer'), findsOneWidget);
-  });
-
-  testWidgets('connection details in Companion Mode, in German', (
-    tester,
-  ) async {
-    final instance = FakeInstance()..archiveMode = FakeArchiveMode.paperless;
-    await _startConnected(tester, instance, locale: const Locale('de'));
-
-    await tester.scrollUntilVisible(find.text('Verbindungsdetails'), 100);
-    await tester.tap(find.text('Verbindungsdetails'));
+    await tester.tap(find.text('Scan paper'));
     await tester.pumpAndSettle();
-
-    expect(find.text('Companion-Modus'), findsOneWidget);
-    expect(find.text('Was diese Instanz erlaubt'), findsOneWidget);
-    expect(find.textContaining('Berechtigungen'), findsNothing);
-    await tester.scrollUntilVisible(
-      find.text('Im Companion-Modus gibt es keine Bibliotheken.'),
-      100,
-    );
+    expect(scanner.scans, isEmpty, reason: 'the scan tile is disabled');
   });
 
-  testWidgets('checking again picks up a changed key', (tester) async {
-    final instance = FakeInstance();
-    instance.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'read'});
-    await _startConnected(tester, instance);
-    await _openConnectionDetails(tester);
-    expect(find.text('Not allowed by the API Key'), findsNWidgets(3));
+  testWidgets('full connection details live in the Settings tab; the '
+      'Overview hero only summarises them', (tester) async {
+    await _startConnected(tester, FakeInstance());
 
-    instance.keys[FakeInstance.validKey] = const FakeApiKey();
-    await tester.scrollUntilVisible(find.text('Check again'), 100);
-    await tester.tap(find.text('Check again'));
+    await tester.scrollUntilVisible(find.text('Scan paper'), 100);
     await tester.pumpAndSettle();
-
-    expect(find.text('Not allowed by the API Key'), findsNothing);
+    expect(find.text('Connection details'), findsNothing);
+    expect(find.text('Disconnect'), findsNothing);
   });
 
   testWidgets('a rate limit during the check shows the retry delay', (

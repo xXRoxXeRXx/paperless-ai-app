@@ -14,6 +14,7 @@ import '../../support/fake_document_picker.dart';
 import '../../support/fake_instance.dart';
 import '../../support/fake_pending_upload_store.dart';
 import '../../support/test_app.dart';
+import '../../support/app_shell.dart';
 
 final _credentials = Credentials(
   url: InstanceUrl.parse(FakeInstance.baseUrl),
@@ -37,9 +38,7 @@ Future<void> _openUpload(
     pendingUploads: pendingUploads,
   );
   final entry = find.text(locale.languageCode == 'de' ? 'Hochladen' : 'Upload');
-  await tester.scrollUntilVisible(entry, 100);
-  await tester.tap(entry);
-  await tester.pumpAndSettle();
+  await tapOverviewTile(tester, entry);
 }
 
 Future<void> _chooseFiles(WidgetTester tester) async {
@@ -57,6 +56,18 @@ Future<void> _tapInForm(WidgetTester tester, Finder target) async {
   await tester.ensureVisible(target);
   await tester.pumpAndSettle();
   await tester.tap(target);
+  await tester.pumpAndSettle();
+}
+
+/// Picks [label] in the open menu of a metadata chip. Taps the menu item,
+/// not its text: a checked menu item lets its row take the tap.
+Future<void> _pickInMenu(WidgetTester tester, String label) async {
+  await tester.tap(
+    find.ancestor(
+      of: find.text(label).last,
+      matching: find.byType(CheckedPopupMenuItem<int>),
+    ),
+  );
   await tester.pumpAndSettle();
 }
 
@@ -323,9 +334,7 @@ void main() {
     // Away from the form for less than a polling round.
     instance.setStatus(instance.documents.last.id, 'processed');
     final entry = find.text('Upload');
-    await tester.scrollUntilVisible(entry, 100);
-    await tester.tap(entry);
-    await tester.pumpAndSettle();
+    await tapOverviewTile(tester, entry);
 
     expect(find.text('Ready.'), findsOneWidget);
   });
@@ -351,8 +360,7 @@ void main() {
 
     await tester.scrollUntilVisible(find.text('Upload'), 100);
     expect(find.text('Uploads finished. Open to see the results.'), findsOne);
-    await tester.tap(find.text('Upload'));
-    await tester.pumpAndSettle();
+    await tapOverviewTile(tester, find.text('Upload'));
     expect(find.text('Letter.pdf'), findsOneWidget);
     expect(find.text('Ready.'), findsOneWidget);
 
@@ -416,13 +424,11 @@ void main() {
     await _tapInForm(tester, find.byTooltip('Library'));
     expect(find.text('Office'), findsWidgets);
     expect(find.text('Family'), findsNothing);
-    await tester.tap(find.text('Office').last);
-    await tester.pumpAndSettle();
+    await _pickInMenu(tester, 'Office');
 
     await tester.enterText(find.byType(TextField), 'Electricity bill');
     await _tapInForm(tester, find.byTooltip('Correspondent'));
-    await tester.tap(find.text('ACME Corp').last);
-    await tester.pumpAndSettle();
+    await _pickInMenu(tester, 'ACME Corp');
     await _upload(tester);
 
     expect(instance.uploads.single.fields, {

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 import 'app_icon_button.dart';
 
@@ -53,7 +54,7 @@ class _AppMessageFieldState extends State<AppMessageField> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final ink = context.ink;
     return Container(
       padding: const EdgeInsetsDirectional.fromSTEB(
         AppSpacingTokens.lg,
@@ -62,8 +63,12 @@ class _AppMessageFieldState extends State<AppMessageField> {
         AppSpacingTokens.xs,
       ),
       decoration: BoxDecoration(
-        color: colors.surfaceContainerHigh,
+        color: ink.surface,
         borderRadius: AppRadii.full,
+        border: Border.all(
+          color: ink.borderStrong,
+          width: AppSizeTokens.hairline,
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,

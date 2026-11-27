@@ -1,17 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
-import '../../../app/router.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import 'chat_controller.dart';
 import 'chat_history_controller.dart';
+import 'open_saved_chat.dart';
+import 'saved_chat_kind.dart';
 
 /// The past Archive Chats and Document Chats kept on this device, most
 /// recent first. Tapping one continues it; each can be deleted, or all at
@@ -29,20 +27,6 @@ class ChatHistoryScreen extends ConsumerWidget {
     );
     if (confirmed) {
       await ref.read(chatHistoryProvider.notifier).deleteAll();
-    }
-  }
-
-  Future<void> _open(
-    BuildContext context,
-    WidgetRef ref,
-    SavedChat chat,
-  ) async {
-    switch (chat.key) {
-      case DocumentChatKey(:final documentId):
-        context.go(AppRoutes.documentChat(documentId));
-      case final ArchiveChatKey key:
-        await ref.read(archiveChatProvider.notifier).open(key);
-        if (context.mounted) context.go(AppRoutes.archiveChat);
     }
   }
 
@@ -74,7 +58,7 @@ class ChatHistoryScreen extends ConsumerWidget {
           itemCount: chats.length,
           itemBuilder: (context, index) => _PastChat(
             chat: chats[index],
-            onOpen: () => _open(context, ref, chats[index]),
+            onOpen: () => openSavedChat(context, ref, chats[index]),
             onDelete: () =>
                 ref.read(chatHistoryProvider.notifier).delete(chats[index].key),
           ),
@@ -106,19 +90,11 @@ class _PastChat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final locale = Localizations.localeOf(context).toLanguageTag();
-    final date = DateFormat.yMMMd(locale).format(chat.updatedAt);
-    final (icon, kind) = switch (chat.key) {
-      DocumentChatKey() => (
-        Icons.description_outlined,
-        l10n.chatHistoryDocument(date),
-      ),
-      ArchiveChatKey() => (Icons.forum_outlined, l10n.chatHistoryArchive(date)),
-    };
+    final (:icon, :label) = savedChatKind(context, chat);
     return AppListItem(
       leadingIcon: icon,
       title: chat.title,
-      subtitle: kind,
+      subtitle: label,
       onTap: onOpen,
       trailing: AppIconButton(
         icon: Icons.delete_outline,

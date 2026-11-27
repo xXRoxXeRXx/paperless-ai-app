@@ -2,17 +2,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/app_shell.dart';
 import '../../support/fake_chat_history_store.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/fake_preference_store.dart';
 import '../../support/test_app.dart';
-
-/// Opens Settings from the app bar of the current screen.
-Future<void> openSettings(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Settings'));
-  await tester.pumpAndSettle();
-}
 
 /// Scrolls Settings until [finder] is fully on screen.
 Future<void> scrollTo(WidgetTester tester, Finder finder) async {
@@ -64,6 +59,89 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(_brightness(tester), Brightness.light);
+    });
+  });
+
+  group('accent', () {
+    ColorScheme colors(WidgetTester tester) =>
+        Theme.of(tester.element(find.byType(Scaffold).first)).colorScheme;
+
+    testWidgets('the app starts in the Iris accent', (tester) async {
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      await pumpTestApp(tester, locale: const Locale('en'));
+
+      expect(colors(tester).primary, const Color(0xFF5B3FF3));
+    });
+
+    testWidgets('user can pick the Ocean accent, and it stays after a '
+        'restart', (tester) async {
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      final preferences = FakePreferenceStore();
+      Future<void> pump() => pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        preferences: preferences,
+      );
+      await pump();
+      await openSettings(tester);
+
+      await scrollTo(tester, find.bySemanticsLabel('Ocean'));
+      await tester.tap(find.bySemanticsLabel('Ocean'));
+      await tester.pumpAndSettle();
+      expect(colors(tester).primary, const Color(0xFF1D5FE0));
+      expect(colors(tester).secondary, const Color(0xFF06B6D4));
+
+      await restart(tester, pump);
+      expect(colors(tester).primary, const Color(0xFF1D5FE0));
+    });
+
+    testWidgets('the picked accent has its own dark colors', (tester) async {
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      await pumpTestApp(tester, locale: const Locale('en'));
+      await openSettings(tester);
+
+      await scrollTo(tester, find.bySemanticsLabel('Rose'));
+      await tester.tap(find.bySemanticsLabel('Rose'));
+      await tester.pumpAndSettle();
+
+      expect(colors(tester).primary, const Color(0xFFFF6B8E));
+      expect(colors(tester).secondary, const Color(0xFFFB923C));
+    });
+
+    testWidgets('accent names are translated to German', (tester) async {
+      await pumpTestApp(tester, locale: const Locale('de'));
+      await tester.tap(find.byTooltip('Einstellungen'));
+      await tester.pumpAndSettle();
+
+      await scrollTo(tester, find.bySemanticsLabel('Smaragd'));
+      expect(find.bySemanticsLabel('Ozean'), findsOneWidget);
+      expect(find.text('Akzentfarbe'), findsOneWidget);
+    });
+  });
+
+  group('appearance', () {
+    testWidgets('the Settings tab offers theme mode, all five accents and '
+        'the theme preview', (tester) async {
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        store: FakeCredentialStore(fakeInstanceCredentials),
+      );
+      await openSettings(tester);
+
+      expect(find.text('Appearance'), findsOneWidget);
+      expect(find.text('System'), findsOneWidget);
+      for (final name in ['Iris', 'Ocean', 'Emerald', 'Amber', 'Rose']) {
+        expect(find.bySemanticsLabel(name), findsOneWidget);
+      }
+      await scrollTo(tester, find.text('Preview theme'));
+      await tester.tap(find.text('Preview theme'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Theme preview'), findsOneWidget);
     });
   });
 
@@ -200,30 +278,68 @@ void main() {
       history: history,
     );
 
-    testWidgets('shows the Instance, its archive mode and what the key may '
-        'do', (tester) async {
-      await startConnected(tester);
-      await openSettings(tester);
-
-      await scrollTo(tester, find.text('Key permissions'));
-      expect(find.text(FakeInstance.baseUrl), findsOneWidget);
-      expect(find.text('Built-in Archive'), findsOneWidget);
-      expect(find.text('Read, Chat, Upload'), findsOneWidget);
-    });
-
-    testWidgets('a read-only key in Companion Mode', (tester) async {
-      final instance = FakeInstance(
-        archiveMode: FakeArchiveMode.paperless,
-        keys: {
-          FakeInstance.validKey: const FakeApiKey(scopes: {'read'}),
-        },
+    testWidgets('shows the Instance, its archive mode, version, user, what '
+        'the key may do and the Libraries', (tester) async {
+      final instance = FakeInstance();
+      instance.keys[FakeInstance.validKey] = const FakeApiKey(
+        scopes: {'read', 'chat'},
       );
       await startConnected(tester, instance: instance);
       await openSettings(tester);
 
-      await scrollTo(tester, find.text('Key permissions'));
+      await scrollTo(tester, find.text('Instance & Capabilities'));
+      expect(find.text(FakeInstance.baseUrl), findsOneWidget);
+      expect(find.text('Built-in Archive'), findsOneWidget);
+      expect(find.text('4.5.2'), findsOneWidget);
+      expect(find.text('anna'), findsOneWidget);
+      await scrollTo(tester, find.text('Read documents'));
+      expect(find.text('Not allowed by the API Key'), findsOneWidget);
+      await scrollTo(tester, find.text('Family'));
+      expect(find.text('Household'), findsOneWidget);
+      expect(find.text('Viewer'), findsOneWidget);
+    });
+
+    testWidgets('Companion Mode hides the Libraries', (tester) async {
+      final instance = FakeInstance(archiveMode: FakeArchiveMode.paperless);
+      await startConnected(tester, instance: instance);
+      await openSettings(tester);
+
+      await scrollTo(tester, find.text('Check again'));
       expect(find.text('Companion Mode'), findsOneWidget);
-      expect(find.text('Read'), findsOneWidget);
+      expect(find.text('Libraries'), findsNothing);
+      expect(find.text('Household'), findsNothing);
+    });
+
+    testWidgets('checking again picks up a changed key', (tester) async {
+      final instance = FakeInstance();
+      instance.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'read'});
+      await startConnected(tester, instance: instance);
+      await openSettings(tester);
+      await scrollTo(tester, find.text('Check again'));
+      expect(find.text('Not allowed by the API Key'), findsNWidgets(3));
+
+      instance.keys[FakeInstance.validKey] = const FakeApiKey();
+      await tester.tap(find.text('Check again'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Not allowed by the API Key'), findsNothing);
+    });
+
+    testWidgets('is translated to German', (tester) async {
+      final instance = FakeInstance(archiveMode: FakeArchiveMode.paperless);
+      await pumpTestApp(
+        tester,
+        locale: const Locale('de'),
+        instance: instance,
+        store: FakeCredentialStore(fakeInstanceCredentials),
+      );
+      await openTab(tester, 'Einstellungen');
+
+      await scrollTo(tester, find.text('Erneut prüfen'));
+      expect(find.text('Instanz & was sie erlaubt'), findsOneWidget);
+      expect(find.textContaining('Funktionen'), findsNothing);
+      expect(find.text('Companion-Modus'), findsOneWidget);
+      expect(find.text('Was diese Instanz erlaubt'), findsOneWidget);
     });
 
     testWidgets('is hidden while disconnected', (tester) async {
@@ -231,7 +347,8 @@ void main() {
       await openSettings(tester);
 
       await scrollTo(tester, find.text('Clear cache'));
-      expect(find.text('Key permissions'), findsNothing);
+      expect(find.text('Instance & Capabilities'), findsNothing);
+      expect(find.text('Check again'), findsNothing);
       expect(find.text('Disconnect'), findsNothing);
     });
 

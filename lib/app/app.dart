@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/locale/app_language.dart';
+import '../core/theme/accent_controller.dart';
 import '../core/theme/app_theme.dart';
 import '../core/theme/theme_mode_controller.dart';
 import '../features/app_lock/presentation/app_lock_gate.dart';
@@ -27,12 +28,13 @@ class PaperlessAiApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Files shared from other apps open the upload form.
     ref.watch(sharedFilesInboxProvider);
+    final accent = ref.watch(accentProvider);
     return MaterialApp.router(
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: ref.watch(appMessengerProvider).key,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
+      theme: AppTheme.light(accent),
+      darkTheme: AppTheme.dark(accent),
       themeMode: ref.watch(themeModeProvider),
       locale: locale ?? ref.watch(appLocaleProvider),
       // Not AppLocalizations.localizationsDelegates: gen-l10n still lists the
