@@ -6,7 +6,7 @@ import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_brand.dart';
-import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_frame.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_message_field.dart';
@@ -330,6 +330,7 @@ class _Answer extends StatelessWidget {
     final progress = answer.progress;
     final streaming = answer.state == AnswerState.streaming;
     final waiting = streaming && answer.text.isEmpty;
+    final failed = answer.state == AnswerState.failed;
 
     final body = [
       if (waiting)
@@ -366,23 +367,65 @@ class _Answer extends StatelessWidget {
           const _AnswerHeader(),
           const SizedBox(height: AppSpacingTokens.xs),
           if (body.isNotEmpty) _AnswerFrame(children: body),
-          if (answer.state == AnswerState.failed) ...[
-            const SizedBox(height: AppSpacingTokens.sm),
-            AppCard(
-              tone: AppCardTone.error,
-              child: Text(chatFailureText(l10n, answer.failure)),
+          if (failed)
+            _AnswerFailure(
+              text: chatFailureText(l10n, answer.failure),
+              onTryAgain: onRegenerate,
             ),
-          ],
-          if (!streaming)
+          // A failed answer is only asked again, by its Try again.
+          if (!streaming && !failed)
             ChatAnswerActions(
-              // Only a completed or stopped answer is handed on; a failed
-              // one, even with text, is only asked again.
-              text: answer.state != AnswerState.failed && answer.text.isNotEmpty
-                  ? answer.text
-                  : null,
+              text: answer.text.isNotEmpty ? answer.text : null,
               onRegenerate: onRegenerate,
             ),
           if (answer.sources.isNotEmpty) ChatSourceChips(answer.sources),
+        ],
+      ),
+    );
+  }
+}
+
+/// Why an answer failed, in one compact row under it: an error icon, the
+/// reason and, while it can be asked again, a Try again action.
+class _AnswerFailure extends StatelessWidget {
+  const _AnswerFailure({required this.text, required this.onTryAgain});
+
+  final String text;
+
+  /// Asks the question again; null hides the action.
+  final VoidCallback? onTryAgain;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacingTokens.sm),
+      child: Row(
+        children: [
+          Icon(
+            Icons.error_outline,
+            size: AppSizeTokens.iconSmall,
+            color: colors.error,
+          ),
+          const SizedBox(width: AppSpacingTokens.sm),
+          Expanded(
+            child: Text(
+              text,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ),
+          if (onTryAgain case final onTryAgain?) ...[
+            const SizedBox(width: AppSpacingTokens.sm),
+            AppButton(
+              label: AppLocalizations.of(context).tryAgain,
+              icon: Icons.refresh,
+              style: AppButtonStyle.text,
+              onPressed: onTryAgain,
+            ),
+          ],
         ],
       ),
     );

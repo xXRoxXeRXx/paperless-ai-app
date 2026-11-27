@@ -131,7 +131,7 @@ void main() {
     expect(find.text('Until 2027.', findRichText: true), findsOneWidget);
   });
 
-  testWidgets('an error while answering can be regenerated', (tester) async {
+  testWidgets('an error while answering can be tried again', (tester) async {
     final instance = FakeInstance()
       ..documents = const [_lease]
       ..aiConfigured = false;
@@ -147,7 +147,7 @@ void main() {
     );
 
     instance.aiConfigured = true;
-    await tester.tap(find.byTooltip('Regenerate answer'));
+    await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
     expect(
       find.text('The Document does not say.', findRichText: true),

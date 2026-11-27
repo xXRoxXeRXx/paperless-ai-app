@@ -30,6 +30,27 @@ const _waterBill = FakeSemanticSource(
   snippet: 'Annual water <mark>consumption</mark> 40 EUR',
 );
 
+/// The failure [text] sits in a compact row with an error icon in the
+/// error colour and a Try again action, not in a card.
+void _expectInlineFailure(WidgetTester tester, Finder text) {
+  expect(text, findsOneWidget);
+  final row = find.ancestor(of: text, matching: find.byType(Row)).first;
+  final icon = find.descendant(
+    of: row,
+    matching: find.byIcon(Icons.error_outline),
+  );
+  expect(icon, findsOneWidget);
+  expect(
+    tester.widget<Icon>(icon).color,
+    Theme.of(tester.element(text)).colorScheme.error,
+  );
+  expect(
+    find.descendant(of: row, matching: find.text('Try again')),
+    findsOneWidget,
+  );
+  expect(find.ancestor(of: text, matching: find.byType(Card)), findsNothing);
+}
+
 void main() {
   testWidgets('the answer streams in, with a progress line until text starts', (
     tester,
@@ -106,7 +127,7 @@ void main() {
     );
   });
 
-  group('errors show in the conversation with a Regenerate action', () {
+  group('errors show inline in the conversation with a Try again action', () {
     testWidgets('chat switched off on the Instance', (tester) async {
       final instance = FakeInstance();
       await openArchiveChat(tester, instance);
@@ -119,10 +140,11 @@ void main() {
         find.text('Chat is switched off on your Paperless-AI Instance.'),
         findsOneWidget,
       );
-      expect(find.byTooltip('Regenerate answer'), findsOneWidget);
-      expect(find.text('Try again'), findsNothing);
+      _expectInlineFailure(tester, find.textContaining('Paperless-AI Instance'));
       expect(find.byTooltip('Copy answer'), findsNothing);
       expect(find.byTooltip('Share answer'), findsNothing);
+      // One way to ask again: the inline action, not a second button.
+      expect(find.byTooltip('Regenerate answer'), findsNothing);
     });
 
     testWidgets('no AI provider configured', (tester) async {
@@ -139,8 +161,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.byTooltip('Regenerate answer'), findsOneWidget);
-      expect(find.text('Try again'), findsNothing);
+      _expectInlineFailure(tester, find.textContaining('Paperless-AI Instance'));
     });
 
     testWidgets('rate limited', (tester) async {
@@ -159,8 +180,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.byTooltip('Regenerate answer'), findsOneWidget);
-      expect(find.text('Try again'), findsNothing);
+      _expectInlineFailure(tester, find.textContaining('Too many requests'));
     });
 
     testWidgets('an error while answering', (tester) async {
@@ -193,10 +213,10 @@ void main() {
       // Copy and Share are for completed and stopped answers only.
       expect(find.byTooltip('Copy answer'), findsNothing);
       expect(find.byTooltip('Share answer'), findsNothing);
-      expect(find.byTooltip('Regenerate answer'), findsOneWidget);
+      _expectInlineFailure(tester, find.textContaining('cut off'));
     });
 
-    testWidgets('network failure, then regenerate', (tester) async {
+    testWidgets('network failure, then Try again', (tester) async {
       final instance = FakeInstance();
       await openArchiveChat(tester, instance);
       instance.networkFailure = FakeNetworkFailure.unreachable;
@@ -206,7 +226,7 @@ void main() {
       expect(find.textContaining('cannot be reached'), findsOneWidget);
 
       instance.networkFailure = null;
-      await tester.tap(find.byTooltip('Regenerate answer'));
+      await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
 
       expect(find.textContaining('cannot be reached'), findsNothing);
@@ -216,6 +236,24 @@ void main() {
         findsOneWidget,
       );
     });
+  });
+
+  testWidgets('an earlier failure keeps its reason but no Try again once '
+      'another question was asked', (tester) async {
+    final instance = FakeInstance();
+    await openArchiveChat(tester, instance);
+    instance.networkFailure = FakeNetworkFailure.unreachable;
+    await sendChatQuestion(tester, 'Where is my lease?');
+    await tester.pumpAndSettle();
+    expect(find.text('Try again'), findsOneWidget);
+
+    instance.networkFailure = null;
+    await sendChatQuestion(tester, 'Any bills?');
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('cannot be reached'), findsOneWidget);
+    expect(find.byIcon(Icons.error_outline), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
   });
 
   testWidgets('a key that loses the chat permission gets it explained', (
@@ -257,6 +295,6 @@ void main() {
     await sendChatQuestion(tester, 'Was habe ich bezahlt?');
     await tester.pumpAndSettle();
 
-    expect(find.byTooltip('Antwort neu erzeugen'), findsOneWidget);
+    expect(find.text('Erneut versuchen'), findsOneWidget);
   });
 }
