@@ -35,37 +35,48 @@ Future<void> showSourcePreview(BuildContext context, ChatSource source) =>
       ),
     );
 
-/// The Sources under an answer: a wrapping row of small chips, each with
-/// its number and title. Tapping one previews it (see
-/// [showSourcePreview]).
+/// The Sources under an answer: one line of small chips, each with its
+/// number and title, that scrolls sideways across the whole width. Tapping
+/// one previews it (see [showSourcePreview]).
 class ChatSourceChips extends StatelessWidget {
-  const ChatSourceChips(this.sources, {super.key});
+  const ChatSourceChips(
+    this.sources, {
+    super.key,
+    this.padding = EdgeInsets.zero,
+  });
 
   final List<ChatSource> sources;
+
+  /// Inside the scrolling line, so the first chip starts in line with the
+  /// text around it: the conversation's side gutter.
+  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
     final hint = AppLocalizations.of(context).chatSourcePreview;
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacingTokens.sm),
-      child: Wrap(
-        spacing: AppSpacingTokens.sm,
-        runSpacing: AppSpacingTokens.sm,
-        children: [
-          for (final source in sources)
-            // One button for screen readers, saying what a tap does.
-            MergeSemantics(
-              child: Semantics(
-                button: true,
-                onTapHint: hint,
-                child: AppActionChip(
-                  leading: SourceNumberBadge(source.number),
-                  label: source.title,
-                  onPressed: () => showSourcePreview(context, source),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: padding,
+        child: Row(
+          spacing: AppSpacingTokens.sm,
+          children: [
+            for (final source in sources)
+              // One button for screen readers, saying what a tap does.
+              MergeSemantics(
+                child: Semantics(
+                  button: true,
+                  onTapHint: hint,
+                  child: AppActionChip(
+                    leading: SourceNumberBadge(source.number),
+                    label: source.title,
+                    onPressed: () => showSourcePreview(context, source),
+                  ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

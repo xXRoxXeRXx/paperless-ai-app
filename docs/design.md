@@ -76,7 +76,7 @@ Short messages (a failed refresh, "Chat deleted" with Undo) are plain `SnackBar(
 
 ### Chat
 
-Questions are `primaryContainer` bubbles; answers are plain full-width text under a small AI mark, with no frame. Sources are `AppActionChip`s that open the source preview. A failure is an inline row with "Try again". The message field (`AppMessageField`) is the same flat pill as the search bar. An empty chat shows a greeting-style header and its starter prompts as a segmented list.
+Questions are `primaryContainer` bubbles; answers are plain full-width text under a small AI mark, with no frame. Sources are `AppActionChip`s that open the source preview, in one line under the answer that swipes sideways across the whole width, starting in line with the answer text (the conversation's side gutter as its padding). A failure is an inline row with "Try again". The message field (`AppMessageField`) is the same flat pill as the search bar. An empty chat shows a greeting-style header and its starter prompts as a segmented list.
 
 ### Whole-area states
 

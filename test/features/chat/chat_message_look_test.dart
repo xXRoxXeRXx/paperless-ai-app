@@ -148,6 +148,54 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('the Sources under an answer are one line of chips that '
+      'swipes sideways, the first in line with the answer text', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 800);
+    addTearDown(tester.view.reset);
+    const titles = [
+      'Water bill for the second quarter of the year',
+      'Electricity contract with the municipal utility',
+      'Insurance policy renewal notice',
+    ];
+    final instance = FakeInstance()
+      ..chatChunks = [
+        FakeSse.sources([
+          for (final (index, title) in titles.indexed)
+            FakeSemanticSource(index + 1, title: title, score: 0.8),
+        ]),
+        FakeSse.delta('You paid 40 EUR [1].'),
+        FakeSse.done(),
+      ];
+    await openArchiveChat(tester, instance);
+    await sendChatQuestion(tester, 'What did I pay?');
+    await tester.pumpAndSettle();
+
+    Finder chip(String title) =>
+        find.ancestor(of: find.text(title), matching: find.byType(ActionChip));
+    final first = tester.getRect(chip(titles.first));
+    for (final title in titles) {
+      final rect = tester.getRect(chip(title));
+      expect(rect.top, first.top, reason: '$title on the first line');
+      expect(rect.width, lessThanOrEqualTo(AppSizeTokens.chipMaxWidth));
+    }
+    // The answer starts at its AI mark.
+    final answer = find.descendant(
+      of: find.byType(ChatConversationView),
+      matching: find.byType(AppAiMark),
+    );
+    expect(first.left, tester.getTopLeft(answer).dx);
+    final last = chip(titles.last);
+    expect(tester.getRect(last).left, greaterThan(400));
+
+    await tester.drag(chip(titles.first), const Offset(-600, 0));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(chip(titles.first)).left, lessThan(first.left));
+    expect(tester.getRect(last).right, lessThanOrEqualTo(400));
+  });
+
   group('a chat that cannot be used is marked as not available', () {
     Future<void> loseChatPermission(
       WidgetTester tester, {
