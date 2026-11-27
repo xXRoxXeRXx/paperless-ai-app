@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/theme/app_theme.dart';
 import 'package:paperless_ai/core/theme/app_tokens.dart';
-import 'package:paperless_ai/core/widgets/app_brand.dart';
 import 'package:paperless_ai/core/widgets/app_frame.dart';
 import 'package:paperless_ai/core/widgets/app_pill.dart';
 import 'package:paperless_ai/core/widgets/app_state_view.dart';
@@ -56,16 +55,6 @@ void main() {
     final pill = tester.widget<AppPill>(find.byType(AppPill));
     expect(pill.label, 'Not available');
     expect(pill.tone, AppPillTone.warning);
-  });
-
-  testWidgets('an AI greeting wears the AI mark', (tester) async {
-    await _pump(
-      tester,
-      const AppStateView.ai(title: 'Ask your archive', message: 'Go ahead.'),
-    );
-
-    expect(find.byType(AppAiMark), findsOneWidget);
-    expect(find.byType(AppFrame), findsNothing);
   });
 
   testWidgets('a failure frames a danger icon and offers a retry', (

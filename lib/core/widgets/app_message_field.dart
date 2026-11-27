@@ -67,9 +67,7 @@ class _AppMessageFieldState extends State<AppMessageField> {
         elevation: 0,
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minHeight: AppSizeTokens.searchBar,
-          ),
+          constraints: const BoxConstraints(minHeight: AppSizeTokens.searchBar),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [

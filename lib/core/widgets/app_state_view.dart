@@ -2,20 +2,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
-import 'app_brand.dart';
 import 'app_button.dart';
 import 'app_frame.dart';
 import 'app_pill.dart';
 
 /// A centered full-area state in the Ink style: empty, not available,
 /// failed or loading. A round mark, a [title], an optional status
-/// [badge], the [message] in muted text, an optional retry and an
-/// optional [footer]. Feature code uses this for every whole-area state
+/// [badge], the [message] in muted text and an optional retry. Feature code uses this for every whole-area state
 /// instead of building its own.
 class AppStateView extends StatelessWidget {
   /// Nothing to show (yet), or not available: the [icon] framed in a
   /// hairline circle, the explanation in [message], a [badge] such as
-  /// "Not available", and optionally a [footer] below.
+  /// "Not available".
   const AppStateView({
     super.key,
     required String this.title,
@@ -24,22 +22,7 @@ class AppStateView extends StatelessWidget {
     this.badge,
     this.actionLabel,
     this.onAction,
-    this.footer,
   }) : _kind = _Kind.plain;
-
-  /// A conversation with the Instance's AI waiting to start: the AI mark
-  /// in the accent gradient, and optionally a [footer], such as questions
-  /// to start with.
-  const AppStateView.ai({
-    super.key,
-    required String this.title,
-    this.message,
-    this.footer,
-  }) : icon = null,
-       badge = null,
-       actionLabel = null,
-       onAction = null,
-       _kind = _Kind.ai;
 
   /// Something failed: [title], the reason in [message], and a retry.
   const AppStateView.error({
@@ -50,7 +33,6 @@ class AppStateView extends StatelessWidget {
     this.onAction,
   }) : icon = Icons.error_outline,
        badge = null,
-       footer = null,
        _kind = _Kind.error;
 
   /// Loading for the first time.
@@ -61,7 +43,6 @@ class AppStateView extends StatelessWidget {
       badge = null,
       actionLabel = null,
       onAction = null,
-      footer = null,
       _kind = _Kind.loading;
 
   final String? title;
@@ -70,7 +51,6 @@ class AppStateView extends StatelessWidget {
   final String? badge;
   final String? actionLabel;
   final VoidCallback? onAction;
-  final Widget? footer;
   final _Kind _kind;
 
   static const _mark = AppSpacingTokens.xxl + AppSpacingTokens.md;
@@ -86,9 +66,7 @@ class AppStateView extends StatelessWidget {
     final badge = this.badge;
     final message = this.message;
     final actionLabel = this.actionLabel;
-    final footer = this.footer;
     final Widget? mark = switch (_kind) {
-      _Kind.ai => const AppAiMark(size: _mark),
       _ when icon != null => AppFrame.circle(
         size: _mark,
         borderColor: ink.borderStrong,
@@ -144,10 +122,6 @@ class AppStateView extends StatelessWidget {
                   onPressed: onAction,
                 ),
               ],
-              if (footer != null) ...[
-                const SizedBox(height: AppSpacingTokens.lg),
-                footer,
-              ],
             ],
           ),
         ),
@@ -156,4 +130,4 @@ class AppStateView extends StatelessWidget {
   }
 }
 
-enum _Kind { plain, ai, error, loading }
+enum _Kind { plain, error, loading }
