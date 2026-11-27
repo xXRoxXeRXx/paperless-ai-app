@@ -140,6 +140,23 @@ abstract final class AppTheme {
           base.typography.englishLike.labelLarge!.merge(text.labelLarge),
         ),
       ),
+      // Material 3 snackbars (AppSnackBarTokens; docs/design.md,
+      // Snackbars): every SnackBar in the app takes its look from here.
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: colors.inverseSurface,
+        contentTextStyle: base.typography.englishLike.bodyMedium!
+            .merge(text.bodyMedium)
+            .copyWith(color: colors.onInverseSurface),
+        actionTextColor: colors.inversePrimary,
+        elevation: AppSnackBarTokens.elevation,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(
+            Radius.circular(AppSnackBarTokens.containerRadius),
+          ),
+        ),
+        insetPadding: const EdgeInsets.all(AppSnackBarTokens.margin),
+      ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: ink.sheet,
         modalBackgroundColor: ink.sheet,

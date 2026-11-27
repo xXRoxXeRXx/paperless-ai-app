@@ -70,6 +70,10 @@ The Document detail always shows the file: no File/Details switch. The file fill
 
 The Overview's Speed-Dial is a Material 3 FAB menu: the theme FAB morphs into a round `primary` close button, items are flat `primaryContainer` pills (icon and label in one container) above it. No scrim; a tap outside closes it.
 
+### Snackbars
+
+Short messages (a failed refresh, "Chat deleted" with Undo) are plain `SnackBar(content:, action:)`s; their look comes only from the snack bar theme (`AppSnackBarTokens`, after Compose `SnackbarTokens`, `Snackbar.kt` and `SnackbarHost.kt`): floating, 12dp from the screen edges, an `inverseSurface` container with 4dp corners at elevation level 3 (6dp), the message in `bodyMedium` `onInverseSurface`, the action in `labelLarge` `inversePrimary`. One line is 48dp high, two lines 68dp (16dp start padding, 14dp above and below the text). No colours, shapes or margins on a single snackbar.
+
 ### Chat
 
 Questions are `primaryContainer` bubbles; answers are plain full-width text under a small AI mark, with no frame. Sources are `AppActionChip`s that open the source preview. A failure is an inline row with "Try again". The message field (`AppMessageField`) is the same flat pill as the search bar. An empty chat shows a greeting-style header and its starter prompts as a segmented list.

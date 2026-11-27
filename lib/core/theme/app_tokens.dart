@@ -138,6 +138,27 @@ abstract final class AppBreakpoints {
   static const readingWidth = 720.0;
 }
 
+/// The Material 3 snackbar, as the Jetpack Compose Material 3 sources
+/// give it (`SnackbarTokens`, `Snackbar.kt`, `SnackbarHost.kt`;
+/// `docs/design.md`, Snackbars). Colours are the colour roles set in the
+/// theme: the container on `inverseSurface`, the message in
+/// `onInverseSurface` (`bodyMedium`), the action in `inversePrimary`
+/// (`labelLarge`). Flutter's floating snack bar already pads its message
+/// 16dp at the start and 14dp above and below, which gives the spec's
+/// 48dp single-line and 68dp two-line heights.
+abstract final class AppSnackBarTokens {
+  /// Corner radius of the container (`ContainerShape`, `CornerExtraSmall`).
+  static const containerRadius = AppShapeTokens.extraSmall;
+
+  /// Shadow elevation of the container (`ContainerElevation`, elevation
+  /// level 3).
+  static const elevation = 6.0;
+
+  /// Space between the floating snack bar and the screen edges (the 12dp
+  /// padding `SnackbarHost` puts around each snackbar).
+  static const margin = AppSpacingTokens.smd;
+}
+
 /// The Material 3 Expressive menu, as the Jetpack Compose Material 3
 /// tokens give it (`StandardMenuTokens`, `SegmentedMenuTokens` 24.1.2 and
 /// `MenuDefaults`; `docs/design.md`, Menus). Colours are the colour roles
