@@ -1,19 +1,23 @@
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/instance/instance_error_text.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../documents/presentation/document_list_segment.dart';
 import 'chat_history_controller.dart';
 import 'open_saved_chat.dart';
 import 'saved_chat_kind.dart';
 
 /// The past Archive Chats and Document Chats kept on this device, most
-/// recent first. Tapping one continues it; each can be deleted, or all at
-/// once after confirming.
+/// recent first, as a Material 3 segmented list. Tapping one continues
+/// it; swiping one away deletes it, with a moment to undo; all go at once
+/// after confirming.
 class ChatHistoryScreen extends ConsumerWidget {
   const ChatHistoryScreen({super.key});
 
@@ -28,6 +32,24 @@ class ChatHistoryScreen extends ConsumerWidget {
     if (confirmed) {
       await ref.read(chatHistoryProvider.notifier).deleteAll();
     }
+  }
+
+  /// Deletes [chat] and offers to bring it back.
+  void _delete(BuildContext context, WidgetRef ref, SavedChat chat) {
+    final l10n = AppLocalizations.of(context);
+    final history = ref.read(chatHistoryProvider.notifier);
+    history.delete(chat.key);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(l10n.chatDeleted),
+          action: SnackBarAction(
+            label: l10n.chatUndoDelete,
+            onPressed: () => history.save(chat),
+          ),
+        ),
+      );
   }
 
   @override
@@ -55,12 +77,20 @@ class ChatHistoryScreen extends ConsumerWidget {
           message: l10n.chatHistoryEmptyBody,
         ),
         AsyncValue(value: final chats?) => ListView.builder(
+          padding: documentListPadding.copyWith(
+            top: AppSpacingTokens.sm,
+            bottom: AppSpacingTokens.md,
+          ),
           itemCount: chats.length,
-          itemBuilder: (context, index) => _PastChat(
-            chat: chats[index],
-            onOpen: () => openSavedChat(context, ref, chats[index]),
-            onDelete: () =>
-                ref.read(chatHistoryProvider.notifier).delete(chats[index].key),
+          itemBuilder: (context, index) => documentListSegment(
+            index: index,
+            count: chats.length,
+            child: _PastChat(
+              key: ValueKey(chats[index].key),
+              chat: chats[index],
+              onOpen: () => openSavedChat(context, ref, chats[index]),
+              onDelete: () => _delete(context, ref, chats[index]),
+            ),
           ),
         ),
         AsyncValue(:final error?) => AppStateView.error(
@@ -75,9 +105,12 @@ class ChatHistoryScreen extends ConsumerWidget {
   }
 }
 
-/// One past chat: its first question, its kind and when it last changed.
+/// One past chat: a tonal icon for its kind, its first question, its kind
+/// and when it last changed. Swiped towards the start, it is deleted;
+/// screen readers offer the same as an action.
 class _PastChat extends StatelessWidget {
   const _PastChat({
+    super.key,
     required this.chat,
     required this.onOpen,
     required this.onDelete,
@@ -90,16 +123,37 @@ class _PastChat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final (:icon, :label) = savedChatKind(context, chat);
-    return AppListItem(
-      leadingIcon: icon,
-      title: chat.title,
-      subtitle: label,
-      onTap: onOpen,
-      trailing: AppIconButton(
-        icon: Icons.delete_outline,
-        tooltip: l10n.chatDelete,
-        onPressed: onDelete,
+    final colors = Theme.of(context).colorScheme;
+    final (:icon, :tone, :label) = savedChatKind(context, chat);
+    return Semantics(
+      customSemanticsActions: {
+        CustomSemanticsAction(label: l10n.chatDelete): onDelete,
+      },
+      child: Dismissible(
+        key: ValueKey(chat.key),
+        direction: DismissDirection.endToStart,
+        onDismissed: (_) => onDelete(),
+        background: ColoredBox(
+          color: colors.error,
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(
+                end: AppSpacingTokens.lg,
+              ),
+              child: Icon(Icons.delete_outline, color: colors.onError),
+            ),
+          ),
+        ),
+        child: AppListItem(
+          leadingIcon: icon,
+          leadingIconTone: tone,
+          title: chat.title,
+          subtitle: label,
+          singleLine: true,
+          trailingIcon: Icons.chevron_right,
+          onTap: onOpen,
+        ),
       ),
     );
   }

@@ -52,6 +52,12 @@ Future<void> _openPastChats(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Swipes the past chat titled [title] off towards the start.
+Future<void> _swipeAway(WidgetTester tester, String title) async {
+  await tester.drag(find.text(title), const Offset(-600, 0));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   late FakeInstance instance;
   late FakeChatHistoryStore history;
@@ -161,27 +167,37 @@ void main() {
     await openTab(tester, 'Overview');
 
     await openPastChatsFromOverview(tester);
-    await tester.tap(find.byTooltip('Delete chat'));
-    await tester.pumpAndSettle();
+    await _swipeAway(tester, 'Until when?');
 
     expect(find.text('No past chats'), findsOneWidget);
     expect(history.records, isEmpty);
   });
 
-  testWidgets('one past chat can be deleted', (tester) async {
+  testWidgets('a past chat is deleted by swiping it away and comes back '
+      'with Undo', (tester) async {
     await _openArchiveChat(tester, instance, history);
     await _ask(tester, instance, 'Water costs?', '40 EUR.');
     await tester.tap(find.byTooltip('New chat'));
     await tester.pumpAndSettle();
     await _ask(tester, instance, 'When does the lease end?', 'In 2027.');
     await _openPastChats(tester);
+    expect(find.byTooltip('Delete chat'), findsNothing);
 
-    await tester.tap(find.byTooltip('Delete chat').last);
-    await tester.pumpAndSettle();
+    await _swipeAway(tester, 'Water costs?');
 
     expect(find.text('Water costs?'), findsNothing);
     expect(find.text('When does the lease end?'), findsOneWidget);
+    expect(find.text('Chat deleted'), findsOneWidget);
     expect(history.records, hasLength(1));
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Water costs?'), findsOneWidget);
+    expect(history.records, hasLength(2));
+    await tester.tap(find.text('Water costs?'));
+    await tester.pumpAndSettle();
+    expect(find.text('40 EUR.', findRichText: true), findsOneWidget);
   });
 
   testWidgets('all past chats can be deleted after confirming', (tester) async {

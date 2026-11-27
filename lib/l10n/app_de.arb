@@ -217,6 +217,8 @@
   "chatHistoryArchive": "Archiv-Chat · {date}",
   "chatHistoryDocument": "Dokument-Chat · {date}",
   "chatDelete": "Chat löschen",
+  "chatDeleted": "Chat gelöscht",
+  "chatUndoDelete": "Rückgängig",
   "chatDeleteAll": "Alle Chats löschen",
   "chatDeleteAllConfirmTitle": "Alle Chats löschen?",
   "chatDeleteAllConfirmBody": "Alle früheren Archiv-Chats und Dokument-Chats werden von diesem Gerät entfernt.",

@@ -996,7 +996,15 @@
   },
   "chatDelete": "Delete chat",
   "@chatDelete": {
-    "description": "Chat history: tooltip of the action that deletes one past chat."
+    "description": "Chat history: screen reader action that deletes one past chat (sighted users swipe it away)."
+  },
+  "chatDeleted": "Chat deleted",
+  "@chatDeleted": {
+    "description": "Chat history: message after one past chat was swiped away."
+  },
+  "chatUndoDelete": "Undo",
+  "@chatUndoDelete": {
+    "description": "Chat history: action in the message after deleting a past chat that brings it back."
   },
   "chatDeleteAll": "Delete all chats",
   "@chatDeleteAll": {
