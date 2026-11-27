@@ -6,6 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/widgets/app_card.dart';
+import 'package:paperless_ai/core/widgets/app_list_item.dart';
+import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_controller.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_entry.dart';
 
@@ -522,7 +525,98 @@ void main() {
       findsOneWidget,
     );
   });
+
+  group('Material 3 form', () {
+    testWidgets('the chosen files and the ways to add more are rows of one '
+        'segmented list, without cards', (tester) async {
+      final picker = FakeDocumentPicker([
+        fakeUploadFile('Letter.pdf'),
+        fakeUploadFile('Receipt.jpg'),
+      ]);
+      await _openUpload(tester, FakeInstance(), picker: picker);
+      await _chooseFiles(tester);
+
+      final files = _segmentedListOf(find.text('Letter.pdf'));
+      for (final row in ['Receipt.jpg', 'Choose files', 'Scan paper']) {
+        expect(
+          find.descendant(of: files, matching: find.text(row)),
+          findsOneWidget,
+        );
+      }
+      expect(find.byType(AppCard), findsNothing);
+      expect(find.byType(OutlinedButton), findsNothing);
+    });
+
+    testWidgets('the details are rows showing their value, the Library '
+        'among them', (tester) async {
+      final instance = FakeInstance()
+        ..libraries = const [FakeLibrary(id: 4, name: 'Office', role: 'owner')];
+      await _openUpload(tester, instance);
+      await _chooseFiles(tester);
+
+      final details = _segmentedListOf(find.text('Date'));
+      for (final (title, value) in [
+        ('Library', 'Default'),
+        ('Tags', 'Not set'),
+        ('Correspondent', 'None'),
+        ('Document type', 'None'),
+      ]) {
+        final row = find.ancestor(
+          of: find.text(title),
+          matching: find.byType(AppListItem),
+        );
+        expect(find.descendant(of: details, matching: row), findsOneWidget);
+        expect(find.descendant(of: row, matching: find.text(value)), findsOne);
+      }
+      expect(find.byType(Chip), findsNothing);
+    });
+
+    testWidgets('chosen tags are named in the Tags row and sent with the '
+        'file', (tester) async {
+      final instance = FakeInstance();
+      await _openUpload(tester, instance);
+      await _chooseFiles(tester);
+
+      await _tapInForm(tester, find.text('Tags'));
+      await tester.tap(find.text('Invoice'));
+      await tester.tap(find.text('Tax'));
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+
+      final row = find.ancestor(
+        of: find.text('Tags'),
+        matching: find.byType(AppListItem),
+      );
+      expect(
+        find.descendant(of: row, matching: find.text('Invoice, Tax')),
+        findsOneWidget,
+      );
+      await _upload(tester);
+      expect(instance.uploads.single.fields['tags'], ['5', '7']);
+    });
+
+    testWidgets('each sent file is a row of a segmented list', (tester) async {
+      final picker = FakeDocumentPicker([fakeUploadFile('Letter.pdf')]);
+      await _openUpload(tester, FakeInstance(), picker: picker);
+      await _chooseFiles(tester);
+      await _upload(tester);
+
+      expect(
+        find.descendant(
+          of: _segmentedListOf(find.text('Stored. Processing…')),
+          matching: find.text('Letter.pdf'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(AppCard), findsNothing);
+    });
+  });
 }
+
+/// The segmented list that holds [row].
+Finder _segmentedListOf(Finder row) =>
+    find.ancestor(of: row, matching: find.byType(AppSegmentedList));
 
 /// How often the app asked for a Document's Processing Status.
 int _statusChecks(FakeInstance instance) =>
