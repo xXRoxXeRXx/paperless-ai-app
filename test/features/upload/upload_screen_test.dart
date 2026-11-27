@@ -37,8 +37,10 @@ Future<void> _openUpload(
     picker: picker,
     pendingUploads: pendingUploads,
   );
-  final entry = find.text(locale.languageCode == 'de' ? 'Hochladen' : 'Upload');
-  await tapOverviewTile(tester, entry);
+  await openFromSpeedDial(
+    tester,
+    locale.languageCode == 'de' ? 'Hochladen' : 'Upload',
+  );
 }
 
 Future<void> _chooseFiles(WidgetTester tester) async {
@@ -333,14 +335,13 @@ void main() {
 
     // Away from the form for less than a polling round.
     instance.setStatus(instance.documents.last.id, 'processed');
-    final entry = find.text('Upload');
-    await tapOverviewTile(tester, entry);
+    await openFromSpeedDial(tester, 'Upload');
 
     expect(find.text('Ready.'), findsOneWidget);
   });
 
   testWidgets('a Document still processing when the app ended is checked '
-      'on the next start, and Home tells the result', (tester) async {
+      'on the next start, and the form tells the result', (tester) async {
     final instance = FakeInstance();
     final pending = FakePendingUploadStore();
     await _openUpload(tester, instance, pendingUploads: pending);
@@ -358,13 +359,7 @@ void main() {
       pendingUploads: pending,
     );
 
-    await tester.scrollUntilVisible(
-      find.text('Upload'),
-      100,
-      scrollable: overviewList,
-    );
-    expect(find.text('Uploads finished. Open to see the results.'), findsOne);
-    await tapOverviewTile(tester, find.text('Upload'));
+    await openFromSpeedDial(tester, 'Upload');
     expect(find.text('Letter.pdf'), findsOneWidget);
     expect(find.text('Ready.'), findsOneWidget);
 
@@ -379,23 +374,6 @@ void main() {
     final checks = _statusChecks(instance);
     await _nextPoll(tester);
     expect(_statusChecks(instance), checks);
-    expect(find.text('Add documents to your archive.'), findsOne);
-  });
-
-  testWidgets('Home counts the uploads still processing', (tester) async {
-    final instance = FakeInstance();
-    await _openUpload(tester, instance);
-    await _chooseFiles(tester);
-    await _upload(tester);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-
-    await tester.scrollUntilVisible(
-      find.text('Upload'),
-      100,
-      scrollable: overviewList,
-    );
-    expect(find.text('1 upload processing.'), findsOneWidget);
   });
 
   testWidgets('Companion Mode says processing continues in the archive and '
