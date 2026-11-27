@@ -307,7 +307,7 @@
   "@homeGreetingMorning": {
     "description": "Overview greeting before noon, when the API Key has no username."
   },
-  "homeGreetingMorningName": "Good morning, {name}",
+  "homeGreetingMorningName": "Good morning {name}",
   "@homeGreetingMorningName": {
     "description": "Overview greeting before noon, addressing the username of the API Key.",
     "placeholders": {
@@ -320,7 +320,7 @@
   "@homeGreetingAfternoon": {
     "description": "Overview greeting from noon until 6 pm, when the API Key has no username."
   },
-  "homeGreetingAfternoonName": "Good afternoon, {name}",
+  "homeGreetingAfternoonName": "Good afternoon {name}",
   "@homeGreetingAfternoonName": {
     "description": "Overview greeting from noon until 6 pm, addressing the username of the API Key.",
     "placeholders": {
@@ -333,7 +333,7 @@
   "@homeGreetingEvening": {
     "description": "Overview greeting from 6 pm until 5 am, when the API Key has no username."
   },
-  "homeGreetingEveningName": "Good evening, {name}",
+  "homeGreetingEveningName": "Good evening {name}",
   "@homeGreetingEveningName": {
     "description": "Overview greeting from 6 pm until 5 am, addressing the username of the API Key.",
     "placeholders": {

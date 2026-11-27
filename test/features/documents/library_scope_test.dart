@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/widgets/app_menu_chip.dart';
+import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
 import 'package:paperless_ai/features/documents/presentation/document_list_controller.dart';
 import 'package:paperless_ai/features/documents/presentation/documents_screen.dart';
 
@@ -51,6 +53,17 @@ void main() {
     expect(find.text('School report'), findsOneWidget);
     final page = instance.requests.where(_isPage).last;
     expect(page.uri.queryParameters.containsKey('library'), isFalse);
+  });
+
+  testWidgets('the Library chip has as much room below it as above it', (
+    tester,
+  ) async {
+    await _openDocuments(tester, _withTwoLibraries());
+
+    final search = tester.getRect(find.byType(SearchBar));
+    final chip = tester.getRect(find.byType(AppMenuChip<int?>));
+    final firstRow = tester.getRect(find.byType(AppListSegment).first);
+    expect(firstRow.top - chip.bottom, closeTo(chip.top - search.bottom, 1));
   });
 
   testWidgets('choosing a Library limits the list to it', (tester) async {

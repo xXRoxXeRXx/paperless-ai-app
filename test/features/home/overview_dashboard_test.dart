@@ -102,7 +102,7 @@ void main() {
       await _startConnected(tester, FakeInstance(), now: at(8));
 
       final date = find.text('Friday, November 27');
-      final greeting = find.text('Good morning, anna');
+      final greeting = find.text('Good morning anna');
       expect(date, findsOneWidget);
       expect(greeting, findsOneWidget);
       expect(
@@ -112,12 +112,24 @@ void main() {
       expect(tester.widget<Text>(date).style?.color, _ink(tester, date).muted);
     });
 
+    testWidgets('sets the date at the right edge, centred between the app '
+        'bar and the greeting', (tester) async {
+      await _startConnected(tester, FakeInstance(), now: at(8));
+
+      final date = tester.getRect(find.text('Friday, November 27'));
+      final greeting = tester.getRect(find.text('Good morning anna'));
+      final bar = tester.getRect(find.byType(AppBar));
+      final screen = tester.getSize(find.byType(Scaffold).first);
+      expect(date.right, closeTo(screen.width - 16, 1));
+      expect(date.top - bar.bottom, closeTo(greeting.top - date.bottom, 1));
+    });
+
     testWidgets('greets in the afternoon and in the evening', (tester) async {
       await _startConnected(tester, FakeInstance(), now: at(14));
-      expect(find.text('Good afternoon, anna'), findsOneWidget);
+      expect(find.text('Good afternoon anna'), findsOneWidget);
 
       await _startConnected(tester, FakeInstance(), now: at(20));
-      expect(find.text('Good evening, anna'), findsOneWidget);
+      expect(find.text('Good evening anna'), findsOneWidget);
     });
 
     testWidgets('leaves out the comma and name for a key without a '
@@ -134,10 +146,10 @@ void main() {
       const de = Locale('de');
       await _startConnected(tester, FakeInstance(), now: at(8), locale: de);
       expect(find.text('Freitag, 27. November'), findsOneWidget);
-      expect(find.text('Guten Morgen, anna'), findsOneWidget);
+      expect(find.text('Guten Morgen anna'), findsOneWidget);
 
       await _startConnected(tester, FakeInstance(), now: at(14), locale: de);
-      expect(find.text('Guten Tag, anna'), findsOneWidget);
+      expect(find.text('Guten Tag anna'), findsOneWidget);
 
       final legacy = FakeInstance();
       legacy.keys[FakeInstance.validKey] = const FakeApiKey.legacy();
@@ -392,7 +404,7 @@ void main() {
       ];
 
       await tester.fling(
-        find.text('Good morning, anna'),
+        find.text('Good morning anna'),
         const Offset(0, 400),
         1000,
       );

@@ -21,14 +21,17 @@ class OverviewGreeting extends ConsumerWidget {
     final now = ref.watch(nowProvider)();
     final username = ref.watch(capabilitiesProvider).value?.username;
     final locale = Localizations.localeOf(context).toLanguageTag();
+    // The date sits at the right edge, centred between the app bar and the
+    // greeting: the list's top padding above it, the same space below.
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
           DateFormat.MMMMEEEEd(locale).format(now),
+          textAlign: TextAlign.end,
           style: textTheme.bodyMedium?.copyWith(color: context.ink.muted),
         ),
-        const SizedBox(height: AppSpacingTokens.xxs),
+        const SizedBox(height: AppSpacingTokens.lg),
         Text(
           _greeting(l10n, now.hour, username),
           style: textTheme.headlineSmall?.copyWith(
@@ -41,7 +44,7 @@ class OverviewGreeting extends ConsumerWidget {
 }
 
 /// Good morning from 5 am, good afternoon from noon, good evening from
-/// 6 pm; with ", [username]" when there is one.
+/// 6 pm; followed by the [username] when there is one.
 String _greeting(AppLocalizations l10n, int hour, String? username) {
   final (plain, named) = switch (hour) {
     >= 5 && < 12 => (l10n.homeGreetingMorning, l10n.homeGreetingMorningName),

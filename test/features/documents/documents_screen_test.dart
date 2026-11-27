@@ -226,6 +226,24 @@ void main() {
     expect(find.textContaining('Could not refresh documents.'), findsOneWidget);
   });
 
+  testWidgets('the sort menu keeps a little room to the screen edge', (
+    tester,
+  ) async {
+    await _openDocuments(
+      tester,
+      FakeInstance()..documents = const [FakeDocument(1, title: 'Banana')],
+    );
+
+    await tester.tap(find.byTooltip('Sort'));
+    await tester.pumpAndSettle();
+
+    final screen = tester.getSize(find.byType(Scaffold).first);
+    for (final item in tester.widgetList(find.byType(MenuItemButton))) {
+      final rect = tester.getRect(find.byWidget(item));
+      expect(rect.right, lessThanOrEqualTo(screen.width - 8));
+    }
+  });
+
   testWidgets('sorting by title reorders the list', (tester) async {
     final instance = FakeInstance()
       ..documents = const [
