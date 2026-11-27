@@ -22,7 +22,11 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      appBar: AppBar(centerTitle: false, title: const _BrandTitle()),
+      appBar: AppBar(
+        centerTitle: false,
+        title: const _BrandTitle(),
+        bottom: const OverviewSearch(),
+      ),
       floatingActionButton: const OverviewSpeedDial(),
       body: SafeArea(
         child: AppRefresh(
@@ -41,7 +45,6 @@ class HomeScreen extends ConsumerWidget {
               vertical: AppSpacingTokens.lg,
             ),
             children: [
-              const OverviewSearch(),
               const OverviewGreeting(),
               CapabilitiesStateView(
                 builder: (context, capabilities) => capabilities.canRead

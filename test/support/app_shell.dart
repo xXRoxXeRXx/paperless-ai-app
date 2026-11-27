@@ -6,10 +6,13 @@ import 'package:paperless_ai/features/home/presentation/home_screen.dart';
 final overviewScreen = find.byType(HomeScreen);
 
 /// The scrolling list of the Overview, for `scrollUntilVisible`: the
-/// search field at its top scrolls too, so the Overview has more than one
-/// [Scrollable].
+/// search field in its app bar brings a [Scrollable] of its own, so the
+/// Overview has more than one.
 final overviewList = find
-    .descendant(of: overviewScreen, matching: find.byType(Scrollable))
+    .descendant(
+      of: find.descendant(of: overviewScreen, matching: find.byType(ListView)),
+      matching: find.byType(Scrollable),
+    )
     .first;
 
 /// The tab labelled [label] in the bottom navigation bar of the App Shell.

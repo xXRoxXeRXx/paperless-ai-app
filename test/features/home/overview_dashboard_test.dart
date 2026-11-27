@@ -122,8 +122,8 @@ void main() {
   });
 
   group('search', () {
-    testWidgets('sits above the date and greeting, without filter or '
-        'semantic toggle', (tester) async {
+    testWidgets('sits flat in the app bar, above the date and greeting, '
+        'without filter or semantic toggle', (tester) async {
       final instance = FakeInstance()
         ..semanticSources = const [
           FakeSemanticSource(9, title: 'Electricity bill', score: 0.9),
@@ -132,6 +132,12 @@ void main() {
 
       final field = _overviewSearchField();
       expect(field, findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(AppBar), matching: field),
+        findsOneWidget,
+      );
+      final bar = tester.widget<SearchBar>(find.byType(SearchBar));
+      expect(bar.elevation?.resolve({}), 0);
       expect(
         tester.getTopLeft(field).dy,
         lessThan(tester.getTopLeft(find.text('Friday, November 27')).dy),

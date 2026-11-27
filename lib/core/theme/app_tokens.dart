@@ -95,6 +95,10 @@ abstract final class AppSizeTokens {
   /// Speed-Dial.
   static const fab = 56.0;
 
+  /// Height of a Material 3 search bar, such as the one in the Overview's
+  /// app bar.
+  static const searchBar = 56.0;
+
   /// Minimum height of a Material 3 three-line list item.
   static const threeLineListItem = 88.0;
 }

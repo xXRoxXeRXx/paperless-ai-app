@@ -40,6 +40,9 @@ class AppSearchField extends StatelessWidget {
         hintText: hint,
         textInputAction: TextInputAction.search,
         onSubmitted: onSubmitted,
+        // Flat, as in a Material 3 search app bar: no shadow lifting it
+        // off the page.
+        elevation: const WidgetStatePropertyAll(0),
         padding: const WidgetStatePropertyAll(
           EdgeInsets.symmetric(horizontal: AppSpacingTokens.md),
         ),
