@@ -242,7 +242,7 @@ void main() {
     await tester.tap(
       find.ancestor(
         of: find.text('Title A–Z'),
-        matching: find.byWidgetPredicate((w) => w is CheckedPopupMenuItem),
+        matching: find.byType(MenuItemButton),
       ),
     );
     await tester.pumpAndSettle();

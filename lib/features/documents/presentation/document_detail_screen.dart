@@ -117,10 +117,15 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
             tooltip: l10n.detailMoreActions,
             enabled: canHandOver,
             options: [
-              AppMenuOption(value: _MenuAction.share, label: l10n.detailShare),
+              AppMenuOption(
+                value: _MenuAction.share,
+                label: l10n.detailShare,
+                icon: Icons.share_outlined,
+              ),
               AppMenuOption(
                 value: _MenuAction.openInOtherApp,
                 label: l10n.detailOpenInOtherApp,
+                icon: Icons.open_in_new,
               ),
             ],
             onSelected: (action) =>

@@ -174,14 +174,27 @@ class _PageRow extends StatelessWidget {
           onSelected: onAction,
           options: [
             if (index > 0)
-              AppMenuOption(value: _PageAction.moveUp, label: l10n.scanMoveUp),
+              AppMenuOption(
+                value: _PageAction.moveUp,
+                label: l10n.scanMoveUp,
+                icon: Icons.arrow_upward,
+              ),
             if (!isLast)
               AppMenuOption(
                 value: _PageAction.moveDown,
                 label: l10n.scanMoveDown,
+                icon: Icons.arrow_downward,
               ),
-            AppMenuOption(value: _PageAction.retake, label: l10n.scanRetake),
-            AppMenuOption(value: _PageAction.delete, label: l10n.scanDelete),
+            AppMenuOption(
+              value: _PageAction.retake,
+              label: l10n.scanRetake,
+              icon: Icons.photo_camera_outlined,
+            ),
+            AppMenuOption(
+              value: _PageAction.delete,
+              label: l10n.scanDelete,
+              icon: Icons.delete_outline,
+            ),
           ],
         ),
       ),

@@ -110,6 +110,36 @@ abstract final class AppTheme {
               : text.labelMedium?.copyWith(color: ink.muted),
         ),
       ),
+      // Material 3 Expressive menus (AppMenuTokens; docs/design.md, Menus).
+      menuTheme: MenuThemeData(
+        style: MenuStyle(
+          backgroundColor: WidgetStatePropertyAll(colors.surfaceContainerLow),
+          surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+          shadowColor: WidgetStatePropertyAll(colors.shadow),
+          elevation: const WidgetStatePropertyAll(AppMenuTokens.elevation),
+          shape: const WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(
+                Radius.circular(AppMenuTokens.containerRadius),
+              ),
+            ),
+          ),
+          padding: const WidgetStatePropertyAll(
+            EdgeInsets.symmetric(
+              horizontal: AppMenuTokens.itemInset,
+              vertical: AppMenuTokens.verticalPadding,
+            ),
+          ),
+        ),
+      ),
+      menuButtonTheme: MenuButtonThemeData(
+        style: _menuItemStyle(
+          colors,
+          // The button style replaces the ambient text style, so it carries
+          // the size from the typography's geometry (as the app bar title).
+          base.typography.englishLike.labelLarge!.merge(text.labelLarge),
+        ),
+      ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: ink.sheet,
         modalBackgroundColor: ink.sheet,
@@ -130,6 +160,71 @@ abstract final class AppTheme {
         selectionHandleColor: ink.accent,
       ),
       extensions: [AppThemeTokens.standard, ink],
+    );
+  }
+
+  /// A menu item: `onSurface` label and `onSurfaceVariant` icon, or on
+  /// `tertiaryContainer` with rounder corners while [WidgetState.selected]
+  /// (the chosen option of a choice menu), both at 38% when disabled.
+  static ButtonStyle _menuItemStyle(ColorScheme colors, TextStyle label) {
+    bool selected(Set<WidgetState> s) => s.contains(WidgetState.selected);
+    bool disabled(Set<WidgetState> s) => s.contains(WidgetState.disabled);
+    Color dim(Color c, Set<WidgetState> s) =>
+        disabled(s) ? c.withValues(alpha: 0.38) : c;
+    RoundedRectangleBorder corners(double radius) => RoundedRectangleBorder(
+      borderRadius: BorderRadius.all(Radius.circular(radius)),
+    );
+    return ButtonStyle(
+      textStyle: WidgetStatePropertyAll(label),
+      backgroundColor: WidgetStateProperty.resolveWith(
+        (s) =>
+            selected(s) ? dim(colors.tertiaryContainer, s) : Colors.transparent,
+      ),
+      foregroundColor: WidgetStateProperty.resolveWith(
+        (s) => selected(s)
+            ? dim(colors.onTertiaryContainer, s)
+            : dim(colors.onSurface, s),
+      ),
+      iconColor: WidgetStateProperty.resolveWith(
+        (s) => selected(s)
+            ? dim(colors.onTertiaryContainer, s)
+            : disabled(s)
+            ? dim(colors.onSurface, s)
+            : colors.onSurfaceVariant,
+      ),
+      overlayColor: WidgetStateProperty.resolveWith((s) {
+        final base = selected(s)
+            ? colors.onTertiaryContainer
+            : colors.onSurface;
+        if (s.contains(WidgetState.pressed) ||
+            s.contains(WidgetState.focused)) {
+          return base.withValues(alpha: 0.1);
+        }
+        if (s.contains(WidgetState.hovered)) {
+          return base.withValues(alpha: 0.08);
+        }
+        return Colors.transparent;
+      }),
+      iconSize: const WidgetStatePropertyAll(AppMenuTokens.iconSize),
+      minimumSize: const WidgetStatePropertyAll(
+        Size(AppMenuTokens.itemMinWidth, AppMenuTokens.itemHeight),
+      ),
+      maximumSize: const WidgetStatePropertyAll(
+        Size(AppMenuTokens.itemMaxWidth, double.infinity),
+      ),
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(
+          horizontal: AppMenuTokens.itemHorizontalPadding,
+          vertical: AppMenuTokens.itemVerticalPadding,
+        ),
+      ),
+      shape: WidgetStateProperty.resolveWith(
+        (s) => corners(
+          selected(s)
+              ? AppMenuTokens.selectedItemRadius
+              : AppMenuTokens.itemRadius,
+        ),
+      ),
     );
   }
 

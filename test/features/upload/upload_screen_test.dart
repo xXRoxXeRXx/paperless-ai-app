@@ -69,7 +69,7 @@ Future<void> _pickInMenu(WidgetTester tester, String label) async {
   await tester.tap(
     find.ancestor(
       of: find.text(label).last,
-      matching: find.byType(CheckedPopupMenuItem<int>),
+      matching: find.byType(MenuItemButton),
     ),
   );
   await tester.pumpAndSettle();

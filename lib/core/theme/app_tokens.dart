@@ -133,3 +133,46 @@ abstract final class AppBreakpoints {
   /// wider windows centre it.
   static const readingWidth = 720.0;
 }
+
+/// The Material 3 Expressive menu, as the Jetpack Compose Material 3
+/// tokens give it (`StandardMenuTokens`, `SegmentedMenuTokens` 24.1.2 and
+/// `MenuDefaults`; `docs/design.md`, Menus). Colours are the colour roles
+/// set in the theme: the container on `surfaceContainerLow`, labels in
+/// `onSurface`, leading icons in `onSurfaceVariant`, the selected item on
+/// `tertiaryContainer` with `onTertiaryContainer` content.
+abstract final class AppMenuTokens {
+  /// Corner radius of the menu container (`CornerLarge`).
+  static const containerRadius = 16.0;
+
+  /// Shadow elevation of the menu container (elevation level 2).
+  static const elevation = 3.0;
+
+  /// Space above the first and below the last item.
+  static const verticalPadding = 2.0;
+
+  /// Space between the container's sides and its items, which are
+  /// shaped surfaces of their own.
+  static const itemInset = 4.0;
+
+  /// Minimum height of an item.
+  static const itemHeight = 44.0;
+
+  /// Narrowest and widest an item gets; longer labels end in an
+  /// ellipsis.
+  static const itemMinWidth = 112.0;
+  static const itemMaxWidth = 280.0;
+
+  /// Padding inside an item, at its start and end and above and below
+  /// the label.
+  static const itemHorizontalPadding = 12.0;
+  static const itemVerticalPadding = 12.0;
+
+  /// Corner radius of an item, and of the selected item of a choice menu.
+  static const itemRadius = 4.0;
+  static const selectedItemRadius = 12.0;
+
+  /// Size of an item's leading icon, and the space between it and the
+  /// label.
+  static const iconSize = 20.0;
+  static const iconGap = 8.0;
+}

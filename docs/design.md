@@ -4,7 +4,7 @@ The app follows **native Material 3** (see [ADR 0002](adr/0002-native-material-3
 
 ## Where Material 3 values come from
 
-m3.material.io renders with JavaScript and cannot be read by a fetch. Take values from the Jetpack Compose Material 3 sources, which implement the same spec as generated tokens: `androidx/androidx`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/*.kt` (for example `ListTokens.kt`, `SearchBarTokens.kt`, `FabMenuBaselineTokens.kt`; `MeasurementTokens.kt` resolves `Space*` names to dp). Put a value into a token in `app_tokens.dart` with a doc comment naming its use, then use the token.
+m3.material.io renders with JavaScript and cannot be read by a fetch. Take values from the Jetpack Compose Material 3 sources, which implement the same spec as generated tokens: `androidx/androidx`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/*.kt` (for example `ListTokens.kt`, `SearchBarTokens.kt`, `FabMenuBaselineTokens.kt`, `StandardMenuTokens.kt`; `MeasurementTokens.kt` resolves `Space*` names to dp). Put a value into a token in `app_tokens.dart` with a doc comment naming its use, then use the token.
 
 ## Foundations
 
@@ -40,6 +40,13 @@ Groups of rows, no section headings, one `AppSegmentedList` per group with verti
 ### Search
 
 `AppSearchField` is Material's `SearchBar`: a 56dp pill on `surfaceContainerHigh`, flat (elevation 0). On the Overview it sits in the app bar's `bottom`, below the brand. A search mode (AI search) is shown by a selected `AppFilterChip` with the mode's icon in place of the check; deselecting it leaves the mode. It replaces the active-filter `AppInputChip`s, which that mode hides.
+
+### Menus
+
+Every menu is a Material 3 (Expressive) menu built on `MenuAnchor` and `MenuItemButton`, through the wrappers: `AppActionMenuButton` for actions (the Document detail's overflow, a scanned page's options), `AppMenuButton` for a choice behind an icon (sort order, and `AppChoiceListItem`'s rows), `AppMenuChip` for a choice shown as a chip (Library). The look is set once in the theme (`menuTheme`, `menuButtonTheme`) from `AppMenuTokens`, taken from Compose's `StandardMenuTokens` and `SegmentedMenuTokens` (24.1.2) and `MenuDefaults`: a 16dp container on `surfaceContainerLow` at elevation 3dp, no outline, 2dp above and below the items; items 44dp high (in a 48dp touch target), inset 4dp, 12dp padding, 4dp corners, 112–280dp wide with long labels ending in an ellipsis; labels in `labelLarge` `onSurface`, leading icons 20dp in `onSurfaceVariant`, 8dp before the label; disabled at 38%.
+
+- Action items each lead with an icon.
+- In a choice menu the chosen option is the selected item: a check in place of the icon, on `tertiaryContainer` with `onTertiaryContainer` content and 12dp corners; screen readers hear the options as checked or not. Other options carry no icon.
 
 ### Forms
 
