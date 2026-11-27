@@ -387,23 +387,6 @@
   "@homeUpload": {
     "description": "Entry point for adding documents."
   },
-  "homeUploadAvailable": "Add documents to your archive.",
-  "@homeUploadAvailable": {
-    "description": "Subtitle of the upload entry when it can be used."
-  },
-  "homeUploadProcessing": "{count, plural, =1{1 upload processing.} other{{count} uploads processing.}}",
-  "@homeUploadProcessing": {
-    "description": "Subtitle of the upload entry while uploaded Documents are still being processed.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "homeUploadFinished": "Uploads finished. Open to see the results.",
-  "@homeUploadFinished": {
-    "description": "Subtitle of the upload entry when earlier uploads have ended and their results were not looked at yet."
-  },
   "homeLibraries": "Libraries",
   "@homeLibraries": {
     "description": "Entry point for the Libraries of the Built-in Archive."
@@ -1401,9 +1384,13 @@
   "@homeScan": {
     "description": "Home: entry that scans paper with the camera."
   },
-  "homeScanAvailable": "Capture pages with the camera and upload them as one PDF.",
-  "@homeScanAvailable": {
-    "description": "Subtitle of the scan entry when it can be used."
+  "homeSpeedDialOpen": "Add a document",
+  "@homeSpeedDialOpen": {
+    "description": "Overview: tooltip of the Speed-Dial button while closed; opening it offers scanning paper and uploading."
+  },
+  "homeSpeedDialClose": "Close",
+  "@homeSpeedDialClose": {
+    "description": "Overview: tooltip of the open Speed-Dial button, which closes it."
   },
   "scanReviewTitle": "Review scan",
   "@scanReviewTitle": {
