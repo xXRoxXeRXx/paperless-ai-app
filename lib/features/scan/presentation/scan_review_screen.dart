@@ -9,7 +9,7 @@ import '../../../core/upload/upload_file.dart';
 import '../../../core/widgets/app_bottom_actions.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
-import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_menu_button.dart';
 import '../../../core/widgets/app_state_view.dart';
@@ -103,14 +103,16 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
                         title: l10n.scanNoPages,
                       )
                     : ReorderableListView.builder(
-                        padding: const EdgeInsets.all(AppSpacingTokens.lg),
+                        padding: listPagePadding.copyWith(
+                          top: AppSpacingTokens.sm,
+                        ),
                         itemCount: pages.length,
                         onReorderItem: _pages.move,
-                        itemBuilder: (context, index) => _PageCard(
+                        itemBuilder: (context, index) => _PageRow(
                           key: ValueKey(pages[index].id),
                           page: pages[index],
                           index: index,
-                          isLast: index == pages.length - 1,
+                          count: pages.length,
                           onAction: (action) => _onAction(index, action),
                         ),
                       ),
@@ -120,7 +122,7 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
                   AppButton(
                     label: l10n.scanAddPages,
                     icon: Icons.add_a_photo_outlined,
-                    style: AppButtonStyle.outlined,
+                    style: AppButtonStyle.tonal,
                     onPressed: _building ? null : _addPages,
                   ),
                   if (pages.isNotEmpty)
@@ -140,27 +142,30 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
   }
 }
 
-/// One page: its image, its number and what can be done with it.
-class _PageCard extends StatelessWidget {
-  const _PageCard({
+/// One page, on its own segment of the list: its image, its number and
+/// what can be done with it.
+class _PageRow extends StatelessWidget {
+  const _PageRow({
     super.key,
     required this.page,
     required this.index,
-    required this.isLast,
+    required this.count,
     required this.onAction,
   });
 
   final ScanPage page;
   final int index;
-  final bool isLast;
+  final int count;
   final ValueChanged<_PageAction> onAction;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final number = index + 1;
-    return AppCard(
-      padded: false,
+    final isLast = index == count - 1;
+    return appListSegment(
+      index: index,
+      count: count,
       child: AppListItem(
         leading: AppThumbnail.large(bytes: page.image),
         title: l10n.scanPage(number),
