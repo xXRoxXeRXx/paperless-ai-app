@@ -293,7 +293,7 @@ void main() {
       await tester.tap(newest);
       await tester.pumpAndSettle();
 
-      expect(find.text('Details'), findsOneWidget);
+      expect(find.byTooltip('Details'), findsOneWidget);
       expect(
         instance.requests.where((r) => r.uri.path == '/api/documents/2'),
         isNotEmpty,

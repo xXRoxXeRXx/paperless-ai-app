@@ -21,7 +21,7 @@ m3.material.io renders with JavaScript and cannot be read by a fetch. Take value
 ### Lists
 
 - Short lists are an `AppSegmentedList`: every row on its own surface, 2dp apart, 16dp corners at the group's outer ends and 4dp between rows. Lazy, paged lists wrap each built row the same way with `appListSegment(index:, count:, child:)`; a short group inside a scrolling list or sheet uses `appListSegments(rows)`.
-- A long but fixed set of rows (a detail screen, a form) is a `SingleChildScrollView` with a `Column`, not a `ListView`.
+- A long but fixed set of rows on a page (a form) is a `SingleChildScrollView` with a `Column`, not a `ListView`; in a sheet the rows go into `AppSheetLayout` as `appListSegments` groups.
 - Pages with lists have 16dp side padding (`listPagePadding`, `AppSpacingTokens.md`).
 - Rows are `AppListItem`s on the Material 3 row sizes:
   - **Two-line** (recent items, past chats): `singleLine: true`, title then date or kind, each ending in an ellipsis.
@@ -55,9 +55,9 @@ As in Connect: the step label in `labelLarge` `primary`, a step indicator on col
 
 ### Detail screens
 
-Grouped `AppSegmentedList`s of `AppListItem`s with tonal icons: the field name as title, the value as subtitle, "–" when empty, technical values as a Roboto Mono subtitle. A status row (Processing Status) sits in its own group, `error`-toned when failed. Tags are `AppTagChip`s with a dot in the tag's colour in the Tags row, the only place tag colours appear. Actions are app bar icons plus buttons at the top of the details: Ask filled, the others tonal.
+Grouped `AppSegmentedList`s of `AppListItem`s with tonal icons: the field name as title, the value as subtitle, "–" when empty, technical values as a Roboto Mono subtitle. A status row (Processing Status) sits in its own group, `error`-toned when failed. Tags are `AppTagChip`s with a dot in the tag's colour in the Tags row, the only place tag colours appear.
 
-The file preview sits on a plain `surfaceContainer` with `AppRadii.medium` corners and no outline; floating controls over it (the PDF page bar) are flat pills on `surfaceContainerHigh`. Thumbnails (`AppThumbnail`) have rounded corners and no frame, a document icon in `onSurfaceVariant` on `surfaceContainerHigh` while there is no image; `AppThumbnail.large` where the image itself matters (Scan review).
+The Document detail always shows the file: no File/Details switch. The file fills the body below the app bar edge to edge (inside the safe area, without a frame or rounded surface); the PDF pages lie on `surfaceContainer`, images are fitted whole (contain). Floating controls over it (the PDF page bar) are flat pills on `surfaceContainerHigh`. The metadata opens from a Details icon (`info_outline`) in the app bar as a sheet (`showAppBottomSheet` at 0.6, draggable to full height, `AppSheetLayout` titled Details) holding only the field groups. The actions are app bar actions only, never buttons in the sheet: Ask as an icon, then Details, and the secondary hand-overs (Share, Open in another app) in the overflow menu (`AppActionMenuButton`). Beside the list on a wide screen the detail behaves the same. Thumbnails (`AppThumbnail`) have rounded corners and no frame, a document icon in `onSurfaceVariant` on `surfaceContainerHigh` while there is no image; `AppThumbnail.large` where the image itself matters (Scan review).
 
 ### Primary create action
 

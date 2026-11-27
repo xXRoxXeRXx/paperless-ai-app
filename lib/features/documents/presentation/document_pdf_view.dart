@@ -42,6 +42,9 @@ class _DocumentPdfViewState extends State<DocumentPdfView> {
           sourceName: widget.sourceName,
           controller: _controller,
           params: PdfViewerParams(
+            // The pages fill the body edge to edge on this role, not the
+            // engine's grey.
+            backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
             onViewerReady: (document, controller) {
               if (!mounted) return;
               setState(() {

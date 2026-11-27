@@ -320,6 +320,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.widgetWithText(AppBar, 'Document 42'), findsOneWidget);
-    expect(find.byTooltip('Share'), findsOneWidget);
+    expect(find.byTooltip('Details'), findsOneWidget);
   });
 }

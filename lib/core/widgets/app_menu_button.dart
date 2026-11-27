@@ -53,6 +53,7 @@ class AppActionMenuButton<T> extends StatelessWidget {
     required this.tooltip,
     required this.options,
     required this.onSelected,
+    this.enabled = true,
   });
 
   final IconData icon;
@@ -60,10 +61,15 @@ class AppActionMenuButton<T> extends StatelessWidget {
   final List<AppMenuOption<T>> options;
   final ValueChanged<T> onSelected;
 
+  /// False shows the button disabled, such as while what the actions
+  /// need is still loading.
+  final bool enabled;
+
   @override
   Widget build(BuildContext context) => PopupMenuButton<T>(
     icon: Icon(icon),
     tooltip: tooltip,
+    enabled: enabled,
     onSelected: onSelected,
     itemBuilder: (context) => [
       for (final option in options)

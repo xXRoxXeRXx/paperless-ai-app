@@ -528,13 +528,13 @@
       }
     }
   },
-  "detailViewFile": "File",
-  "@detailViewFile": {
-    "description": "Document detail: switch to the file viewer."
+  "detailDetails": "Details",
+  "@detailDetails": {
+    "description": "Document detail: app bar action that opens the sheet with the metadata, and that sheet's title."
   },
-  "detailViewDetails": "Details",
-  "@detailViewDetails": {
-    "description": "Document detail: switch to the metadata."
+  "detailMoreActions": "More actions",
+  "@detailMoreActions": {
+    "description": "Document detail: tooltip of the app bar's overflow menu with Share and Open in another app."
   },
   "detailCreated": "Created",
   "@detailCreated": {

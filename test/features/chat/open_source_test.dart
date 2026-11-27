@@ -141,13 +141,13 @@ void main() {
       find.descendant(of: sheet, matching: find.text('City Water')),
       findsOneWidget,
     );
-    expect(find.text('Details'), findsNothing);
+    expect(find.byTooltip('Details'), findsNothing);
 
     await tester.tap(find.text('Open document'));
     await tester.pumpAndSettle();
 
     expect(find.text('Water bill 2026'), findsOneWidget);
-    expect(find.text('Details'), findsOneWidget);
+    expect(find.byTooltip('Details'), findsOneWidget);
     expect(
       instance.requests.where((r) => r.uri.path == '/api/documents/8'),
       isNotEmpty,
@@ -174,7 +174,7 @@ void main() {
       findsOneWidget,
     );
     // Still in the conversation: nothing was fetched yet.
-    expect(find.text('Details'), findsNothing);
+    expect(find.byTooltip('Details'), findsNothing);
     expect(
       instance.requests.where((r) => r.uri.path == '/api/documents/8'),
       isEmpty,
@@ -185,7 +185,7 @@ void main() {
 
     expect(find.byType(BottomSheet), findsNothing);
     expect(find.text('Water bill 2026'), findsOneWidget);
-    expect(find.text('Details'), findsOneWidget);
+    expect(find.byTooltip('Details'), findsOneWidget);
 
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -273,7 +273,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Try again'), findsNothing);
-      expect(find.text('Details'), findsNothing);
+      expect(find.byTooltip('Details'), findsNothing);
     });
 
     testWidgets('in a Library the key may no longer read', (tester) async {

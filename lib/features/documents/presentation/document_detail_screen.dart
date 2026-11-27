@@ -6,19 +6,20 @@ import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/share/share_service.dart';
-import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_icon_button.dart';
-import '../../../core/widgets/app_segmented_choice.dart';
+import '../../../core/widgets/app_menu_button.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'document_detail_controller.dart';
 import 'document_details_view.dart';
 import 'document_file_view.dart';
 
-enum _DetailView { file, details }
+enum _MenuAction { share, openInOtherApp }
 
-/// One Document, read-only: the file in an in-app viewer and its
-/// metadata, with share, "open in another app" and, when the Capabilities
+/// One Document, read-only: the file edge to edge in an in-app viewer,
+/// its metadata in a sheet from the app bar, with share and "open in
+/// another app" in the app bar's overflow menu and, when the Capabilities
 /// allow it, a Document Chat about it.
 class DocumentDetailScreen extends ConsumerStatefulWidget {
   const DocumentDetailScreen({
@@ -39,7 +40,6 @@ class DocumentDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
-  _DetailView _view = _DetailView.file;
   bool _handingOver = false;
 
   int get _id => widget.documentId;
@@ -75,12 +75,19 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
 
   void _openChat() => context.push(AppRoutes.documentChat(_id));
 
+  void _showDetails() => showAppBottomSheet(
+    context,
+    initialSize: 0.6,
+    builder: (context, scroll) =>
+        DocumentDetailsView(documentId: _id, scroll: scroll),
+  );
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final detail = ref.watch(documentDetailProvider(_id));
-    // Watched here so the file loads while the details are shown.
     final file = ref.watch(documentFileProvider(_id));
+    final gone = _isGone(detail.error);
     final canHandOver = file.hasValue && !_handingOver;
     final canChat =
         ref.watch(capabilitiesProvider).value?.documentChat.isAvailable ??
@@ -100,77 +107,41 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
               icon: Icons.forum_outlined,
               onPressed: _openChat,
             ),
-          AppIconButton(
-            tooltip: l10n.detailShare,
-            icon: Icons.share_outlined,
-            onPressed: canHandOver ? () => _handOver(share: true) : null,
-          ),
-          AppIconButton(
-            tooltip: l10n.detailOpenInOtherApp,
-            icon: Icons.open_in_new,
-            onPressed: canHandOver ? () => _handOver(share: false) : null,
+          if (!gone)
+            AppIconButton(
+              tooltip: l10n.detailDetails,
+              icon: Icons.info_outline,
+              onPressed: _showDetails,
+            ),
+          AppActionMenuButton<_MenuAction>(
+            tooltip: l10n.detailMoreActions,
+            enabled: canHandOver,
+            options: [
+              AppMenuOption(value: _MenuAction.share, label: l10n.detailShare),
+              AppMenuOption(
+                value: _MenuAction.openInOtherApp,
+                label: l10n.detailOpenInOtherApp,
+              ),
+            ],
+            onSelected: (action) =>
+                _handOver(share: action == _MenuAction.share),
           ),
         ],
       ),
+      // Edge to edge below the app bar, clear of the system bars.
       body: SafeArea(
-        child: _isGone(detail.error)
+        child: gone
             ? AppStateView(
                 icon: Icons.visibility_off_outlined,
                 title: l10n.detailNotAvailableTitle,
                 message: l10n.detailNotAvailableBody,
               )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacingTokens.md,
-                      AppSpacingTokens.sm,
-                      AppSpacingTokens.md,
-                      AppSpacingTokens.sm,
-                    ),
-                    child: AppSegmentedChoice<_DetailView>(
-                      options: [
-                        AppChoiceOption(
-                          value: _DetailView.file,
-                          label: l10n.detailViewFile,
-                          icon: Icons.description_outlined,
-                        ),
-                        AppChoiceOption(
-                          value: _DetailView.details,
-                          label: l10n.detailViewDetails,
-                          icon: Icons.info_outline,
-                        ),
-                      ],
-                      selected: _view,
-                      onChanged: (view) => setState(() => _view = view),
-                    ),
-                  ),
-                  Expanded(
-                    child: switch (_view) {
-                      _DetailView.file => _FileSurface(
-                        child: DocumentFileView(
-                          documentId: _id,
-                          file: file,
-                          onOpenInOtherApp: canHandOver
-                              ? () => _handOver(share: false)
-                              : null,
-                        ),
-                      ),
-                      _DetailView.details => DocumentDetailsView(
-                        documentId: _id,
-                        detail: detail,
-                        onAskAboutDocument: canChat ? _openChat : null,
-                        onShare: canHandOver
-                            ? () => _handOver(share: true)
-                            : null,
-                        onOpenInOtherApp: canHandOver
-                            ? () => _handOver(share: false)
-                            : null,
-                      ),
-                    },
-                  ),
-                ],
+            : DocumentFileView(
+                documentId: _id,
+                file: file,
+                onOpenInOtherApp: canHandOver
+                    ? () => _handOver(share: false)
+                    : null,
               ),
       ),
     );
@@ -181,31 +152,4 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
   /// help, unlike a network failure.
   static bool _isGone(Object? error) =>
       error is NotFoundError || error is ForbiddenError;
-}
-
-/// The file preview on a plain Material 3 surface: `surfaceContainer`
-/// with rounded corners and no outline, inset from the screen edges.
-class _FileSurface extends StatelessWidget {
-  const _FileSurface({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacingTokens.md,
-        0,
-        AppSpacingTokens.md,
-        AppSpacingTokens.md,
-      ),
-      child: Material(
-        key: const ValueKey('document-file-surface'),
-        color: Theme.of(context).colorScheme.surfaceContainer,
-        shape: const RoundedRectangleBorder(borderRadius: AppRadii.medium),
-        clipBehavior: Clip.antiAlias,
-        child: child,
-      ),
-    );
-  }
 }
