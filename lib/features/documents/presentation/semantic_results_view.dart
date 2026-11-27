@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_error_text.dart';
-import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../core/widgets/app_thumbnail.dart';
@@ -13,7 +12,6 @@ import 'document_list_controller.dart';
 import 'document_row.dart';
 import 'document_selection.dart';
 import 'semantic_search_controller.dart';
-import 'snippet_text.dart';
 
 /// The semantic search results, most relevant first, with the prompt,
 /// loading, empty and error states. Results open the Document on tap.
@@ -75,26 +73,15 @@ class _SemanticMatchTile extends ConsumerWidget {
         .watch(documentThumbnailProvider(match.documentId))
         .value;
     final date = documentDateLine(context, match.created, null);
-    final correspondent = match.correspondent;
     final open = ref.watch(documentIsOpen(match.documentId));
     return AppListItem(
       leading: AppThumbnail(bytes: thumbnail),
       title: match.title,
       subtitle: date.isEmpty ? null : date,
-      below: correspondent == null && match.snippet.isEmpty
-          ? null
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (correspondent != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: AppSpacingTokens.xs),
-                    child: DocumentMetadataPills(correspondent: correspondent),
-                  ),
-                if (match.snippet.isNotEmpty) SnippetText(match.snippet),
-              ],
-            ),
+      below: documentRowBelow(
+        correspondent: match.correspondent,
+        snippet: match.snippet,
+      ),
       selected: open,
       onTap: () =>
           ref.read(documentSelectionProvider.notifier).open(match.documentId),

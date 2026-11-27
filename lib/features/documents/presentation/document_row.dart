@@ -53,6 +53,33 @@ class DocumentMetadataPills extends StatelessWidget {
   );
 }
 
+/// What sits below a Document row's title: the correspondent and tag
+/// pills, then the search snippet; null when there is neither.
+Widget? documentRowBelow({
+  String? correspondent,
+  List<(String, Color?)> tags = const [],
+  String? snippet,
+}) {
+  final hasPills = correspondent != null || tags.isNotEmpty;
+  final hasSnippet = snippet != null && snippet.isNotEmpty;
+  if (!hasPills && !hasSnippet) return null;
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      if (hasPills)
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpacingTokens.xs),
+          child: DocumentMetadataPills(
+            correspondent: correspondent,
+            tags: tags,
+          ),
+        ),
+      if (hasSnippet) SnippetText(snippet),
+    ],
+  );
+}
+
 /// One Document in the list: thumbnail, title, date, correspondent and
 /// tags. Opens the Document on tap, beside or in place of the list.
 class DocumentRowTile extends ConsumerWidget {
@@ -76,29 +103,16 @@ class DocumentRowTile extends ConsumerWidget {
       for (final id in row.tagIds) ?metadata?.tag(id, libraryId: row.libraryId),
     ];
     final date = documentDateLine(context, row.created, null);
-    final hasPills = correspondent != null || tags.isNotEmpty;
 
     return AppListItem(
       leading: AppThumbnail(bytes: thumbnail),
       title: row.title,
       subtitle: date.isEmpty ? null : date,
-      below: !hasPills && row.snippet == null
-          ? null
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (hasPills)
-                  Padding(
-                    padding: const EdgeInsets.only(top: AppSpacingTokens.xs),
-                    child: DocumentMetadataPills(
-                      correspondent: correspondent,
-                      tags: [for (final tag in tags) (tag.name, tag.color)],
-                    ),
-                  ),
-                if (row.snippet != null) SnippetText(row.snippet!),
-              ],
-            ),
+      below: documentRowBelow(
+        correspondent: correspondent,
+        tags: [for (final tag in tags) (tag.name, tag.color)],
+        snippet: row.snippet,
+      ),
       selected: open,
       onTap: () => ref.read(documentSelectionProvider.notifier).open(row.id),
     );
