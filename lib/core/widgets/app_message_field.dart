@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 import 'app_icon_button.dart';
 
-/// A multi-line message box in a pill (Material 3 Expressive), with a
-/// send button inside it that turns into a stop button while [busy].
+/// A multi-line message box in a flat pill on the high surface container,
+/// shaped like the search bar, with a filled send button inside it that
+/// turns into a tonal stop button while [busy]. Grows up to five lines.
 /// Feature code uses this wrapper, never a raw [TextField], for writing
 /// messages.
 class AppMessageField extends StatefulWidget {
@@ -54,55 +54,66 @@ class _AppMessageFieldState extends State<AppMessageField> {
 
   @override
   Widget build(BuildContext context) {
-    final ink = context.ink;
-    return Container(
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        AppSpacingTokens.lg,
-        AppSpacingTokens.xs,
-        AppSpacingTokens.xs,
-        AppSpacingTokens.xs,
+    final theme = Theme.of(context);
+    // The app's input theme fills and frames text fields; inside the pill
+    // the field must stay plain, as in the search bar.
+    return Theme(
+      data: theme.copyWith(
+        inputDecorationTheme: const InputDecorationThemeData(),
       ),
-      decoration: BoxDecoration(
-        color: ink.surface,
-        borderRadius: AppRadii.full,
-        border: Border.all(
-          color: ink.borderStrong,
-          width: AppSizeTokens.hairline,
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                vertical: AppSpacingTokens.sm,
-              ),
-              child: TextField(
-                controller: _controller,
-                minLines: 1,
-                maxLines: 5,
-                textInputAction: TextInputAction.send,
-                textCapitalization: TextCapitalization.sentences,
-                onSubmitted: (_) => _send(),
-                decoration: InputDecoration.collapsed(hintText: widget.hint)
-                    .copyWith(isDense: true),
-              ),
-            ),
+      child: Material(
+        color: theme.colorScheme.surfaceContainerHigh,
+        shape: const StadiumBorder(),
+        elevation: 0,
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: AppSizeTokens.searchBar,
           ),
-          const SizedBox(width: AppSpacingTokens.sm),
-          widget.busy
-              ? AppIconButton.tonal(
-                  icon: Icons.stop,
-                  tooltip: widget.stopTooltip,
-                  onPressed: widget.onStop,
-                )
-              : AppIconButton.filled(
-                  icon: Icons.arrow_upward,
-                  tooltip: widget.sendTooltip,
-                  onPressed: _send,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    start: AppSpacingTokens.md,
+                    top: AppSpacingTokens.md,
+                    bottom: AppSpacingTokens.md,
+                  ),
+                  child: TextField(
+                    controller: _controller,
+                    minLines: 1,
+                    maxLines: 5,
+                    style: theme.textTheme.bodyLarge,
+                    textInputAction: TextInputAction.send,
+                    textCapitalization: TextCapitalization.sentences,
+                    onSubmitted: (_) => _send(),
+                    decoration: InputDecoration.collapsed(
+                      hintText: widget.hint,
+                      hintStyle: theme.textTheme.bodyLarge?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ).copyWith(isDense: true),
+                  ),
                 ),
-        ],
+              ),
+              Padding(
+                padding: const EdgeInsets.all(AppSpacingTokens.xs),
+                child: widget.busy
+                    ? AppIconButton.tonal(
+                        icon: Icons.stop,
+                        tooltip: widget.stopTooltip,
+                        onPressed: widget.onStop,
+                      )
+                    : AppIconButton.filled(
+                        icon: Icons.arrow_upward,
+                        tooltip: widget.sendTooltip,
+                        onPressed: _send,
+                      ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
