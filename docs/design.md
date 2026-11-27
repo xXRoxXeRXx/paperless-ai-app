@@ -68,7 +68,7 @@ The Document detail always shows the file: no File/Details switch. The file fill
 
 ### Primary create action
 
-The Overview's Speed-Dial is a Material 3 FAB menu: the theme FAB morphs into a round `primary` close button, items are flat `primaryContainer` pills (icon and label in one container) above it. No scrim; a tap outside closes it.
+Adding Documents is a Material 3 FAB menu (`AddDocumentFab`, "Scan document" and "Upload file"), the same on the Overview and the Documents tab, hidden when the Capabilities exclude uploading: the theme FAB morphs into a round `primary` close button, items are flat `primaryContainer` pills (icon and label in one container) above it. No scrim; a tap outside closes it. On Documents it belongs to the list pane, so beside an opened Document on a wide screen it sits at the end of the list, not over the Document. Lists under it keep `AppSizeTokens.fabClearance` (88dp) free at their end. The open menu is laid out on whole physical pixels and drawn without its entrance fade and clip once open: text in an opacity layer or between pixels renders soft.
 
 ### Snackbars
 

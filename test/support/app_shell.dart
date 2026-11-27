@@ -36,18 +36,20 @@ Future<void> openSettings(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// The Speed-Dial button of the Overview, open or closed.
-final overviewSpeedDial = find.byKey(const Key('overview-speed-dial'));
+/// The FAB menu button for adding Documents (on the Overview and the
+/// Documents tab), open or closed.
+final addDocumentFab = find.byKey(const Key('add-document-fab'));
 
-/// The area around the open Speed-Dial menu that closes it on a tap.
-final overviewSpeedDialBackdrop = find.byKey(
-  const Key('overview-speed-dial-backdrop'),
+/// The area around the open FAB menu that closes it on a tap.
+final addDocumentFabBackdrop = find.byKey(
+  const Key('add-document-fab-backdrop'),
 );
 
-/// Opens the Speed-Dial button of the Overview and taps its action
-/// labelled [label] ("Scan paper" or "Upload", or their German labels).
-Future<void> openFromSpeedDial(WidgetTester tester, String label) async {
-  await tester.tap(overviewSpeedDial);
+/// Opens the FAB menu for adding Documents on the current screen and taps
+/// its action labelled [label] ("Scan document" or "Upload file", or
+/// their German labels).
+Future<void> openFromAddDocumentFab(WidgetTester tester, String label) async {
+  await tester.tap(addDocumentFab);
   await tester.pumpAndSettle();
   await tester.tap(find.text(label));
   await tester.pumpAndSettle();

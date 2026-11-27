@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/instance/instance_error_text.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_list_footer.dart';
 import '../../../core/widgets/app_refresh.dart';
 import '../../../core/widgets/app_state_view.dart';
@@ -76,7 +77,8 @@ class DocumentListView extends ConsumerWidget {
       onRefresh: list.refresh,
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: listPagePadding,
+        // The add-Document button floats over the list's end.
+        padding: listPagePadding.copyWith(bottom: AppSizeTokens.fabClearance),
         itemCount: loaded.items.length + (loaded.hasMore ? 1 : 0),
         itemBuilder: (context, index) {
           if (index < loaded.items.length) {

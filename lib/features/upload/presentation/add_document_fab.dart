@@ -1,5 +1,6 @@
 import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,31 +10,34 @@ import '../../../core/capabilities/capabilities.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../scan/presentation/scan_capture.dart';
-import '../../upload/presentation/upload_entry.dart';
+import 'upload_entry.dart';
 
-/// The Overview's floating button for adding Documents, built as a
-/// Material 3 FAB menu: tapping it opens "Scan paper" and "Upload" above
-/// it. Shows nothing unless the [Capabilities] allow uploading, which a
-/// scan needs too.
-class OverviewSpeedDial extends ConsumerWidget {
-  const OverviewSpeedDial({super.key});
+/// The floating button for adding Documents, on the Overview and the
+/// Documents tab, built as a Material 3 FAB menu: tapping it opens "Scan
+/// document" and "Upload file" above it. Shows nothing unless the
+/// [Capabilities] allow uploading, which a scan needs too.
+///
+/// Lists under it keep [AppSizeTokens.fabClearance] free at their end, so
+/// the button never covers their last row.
+class AddDocumentFab extends ConsumerWidget {
+  const AddDocumentFab({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final upload = ref.watch(capabilitiesProvider).value?.upload;
     if (upload == null || !upload.isAvailable) return const SizedBox.shrink();
-    return const _SpeedDial();
+    return const _FabMenu();
   }
 }
 
-class _SpeedDial extends ConsumerStatefulWidget {
-  const _SpeedDial();
+class _FabMenu extends ConsumerStatefulWidget {
+  const _FabMenu();
 
   @override
-  ConsumerState<_SpeedDial> createState() => _SpeedDialState();
+  ConsumerState<_FabMenu> createState() => _FabMenuState();
 }
 
-class _SpeedDialState extends ConsumerState<_SpeedDial>
+class _FabMenuState extends ConsumerState<_FabMenu>
     with SingleTickerProviderStateMixin {
   final _portal = OverlayPortalController();
   final _link = LayerLink();
@@ -45,7 +49,7 @@ class _SpeedDialState extends ConsumerState<_SpeedDial>
     vsync: this,
     duration: AppMotionTokens.medium,
     reverseDuration: AppMotionTokens.short,
-  );
+  )..addStatusListener(_settle);
 
   @override
   void initState() {
@@ -60,6 +64,12 @@ class _SpeedDialState extends ConsumerState<_SpeedDial>
     _router.routerDelegate.removeListener(_close);
     _progress.dispose();
     super.dispose();
+  }
+
+  /// Rebuilds the menu when it has fully opened (or starts closing), so
+  /// the open menu is drawn without its entrance transitions.
+  void _settle(AnimationStatus status) {
+    if (mounted && _portal.isShowing) setState(() {});
   }
 
   void _open() {
@@ -108,16 +118,17 @@ class _SpeedDialState extends ConsumerState<_SpeedDial>
   Widget _buildOpen(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final items = [
-      (Icons.document_scanner_outlined, l10n.homeScan, _scan),
-      (Icons.upload_file_outlined, l10n.homeUpload, _upload),
+      (Icons.document_scanner_outlined, l10n.addDocumentScan, _scan),
+      (Icons.upload_file_outlined, l10n.addDocumentUpload, _upload),
     ];
+    final settled = _progress.isCompleted;
     return Stack(
       children: [
         // Material 3 draws no scrim behind a FAB menu; a tap anywhere
         // outside it still closes it.
         Positioned.fill(
           child: GestureDetector(
-            key: const Key('overview-speed-dial-backdrop'),
+            key: const Key('add-document-fab-backdrop'),
             behavior: HitTestBehavior.opaque,
             onTap: _close,
             child: const SizedBox.expand(),
@@ -127,6 +138,8 @@ class _SpeedDialState extends ConsumerState<_SpeedDial>
           link: _link,
           targetAnchor: Alignment.bottomRight,
           followerAnchor: Alignment.bottomRight,
+          // Every part is sized to whole physical pixels, so laid out
+          // from the button's edge each one starts on a whole pixel.
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -137,15 +150,23 @@ class _SpeedDialState extends ConsumerState<_SpeedDial>
                   icon: icon,
                   label: label,
                   onPressed: onPressed,
-                  animation: _entrance(index, items.length),
+                  animation: settled ? null : _entrance(index, items.length),
                 ),
-                SizedBox(
-                  height: index < items.length - 1
-                      ? AppSpacingTokens.xs
-                      : AppSpacingTokens.sm,
+                _PixelSnapped(
+                  child: SizedBox(
+                    height: index < items.length - 1
+                        ? AppSpacingTokens.xs
+                        : AppSpacingTokens.sm,
+                  ),
                 ),
               ],
-              _ToggleButton(open: true, progress: _progress, onPressed: _close),
+              _PixelSnapped(
+                child: _ToggleButton(
+                  open: true,
+                  progress: _progress,
+                  onPressed: _close,
+                ),
+              ),
             ],
           ),
         ),
@@ -190,7 +211,7 @@ class _ToggleButton extends StatelessWidget {
       builder: (context, _) {
         final t = AppMotionTokens.standard.transform(progress.value);
         return FloatingActionButton(
-          key: const Key('overview-speed-dial'),
+          key: const Key('add-document-fab'),
           heroTag: null,
           backgroundColor: Color.lerp(
             colors.primaryContainer,
@@ -207,7 +228,7 @@ class _ToggleButton extends StatelessWidget {
               lerpDouble(AppShapeTokens.medium, AppSizeTokens.fab / 2, t)!,
             ),
           ),
-          tooltip: open ? l10n.homeSpeedDialClose : l10n.homeSpeedDialOpen,
+          tooltip: open ? l10n.addDocumentClose : l10n.addDocumentOpen,
           onPressed: onPressed,
           child: Icon(t < 0.5 ? Icons.add : Icons.close),
         );
@@ -218,6 +239,10 @@ class _ToggleButton extends StatelessWidget {
 
 /// One item of the open menu: a Material 3 FAB menu item, icon and label
 /// in one flat pill that grows out from the button's edge.
+///
+/// While [animation] runs the item fades and grows in; once the menu is
+/// open (no [animation]) it is drawn plainly, without the opacity layer
+/// and clip of the entrance, whose offscreen rendering blurred the label.
 class _MenuItem extends StatelessWidget {
   const _MenuItem({
     required this.icon,
@@ -229,33 +254,100 @@ class _MenuItem extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback onPressed;
-  final Animation<double> animation;
+  final Animation<double>? animation;
 
   @override
   Widget build(BuildContext context) {
+    // Snapped on its own, so its left edge, and the label after it, lands
+    // on a whole physical pixel although the label's width does not.
+    final item = _PixelSnapped(
+      child: FloatingActionButton.extended(
+        heroTag: null,
+        elevation: 0,
+        focusElevation: 0,
+        hoverElevation: 0,
+        highlightElevation: 0,
+        shape: const StadiumBorder(),
+        extendedPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacingTokens.lg,
+        ),
+        extendedIconLabelSpacing: AppSpacingTokens.sm,
+        extendedTextStyle: Theme.of(context).textTheme.titleMedium,
+        onPressed: onPressed,
+        icon: Icon(icon),
+        label: Text(label),
+      ),
+    );
+    final entrance = animation;
+    if (entrance == null) return item;
     return FadeTransition(
-      opacity: animation,
+      opacity: entrance,
       child: SizeTransition(
-        sizeFactor: animation,
+        sizeFactor: entrance,
         axis: Axis.horizontal,
         alignment: Alignment.centerRight,
-        child: FloatingActionButton.extended(
-          heroTag: null,
-          elevation: 0,
-          focusElevation: 0,
-          hoverElevation: 0,
-          highlightElevation: 0,
-          shape: const StadiumBorder(),
-          extendedPadding: const EdgeInsets.symmetric(
-            horizontal: AppSpacingTokens.lg,
-          ),
-          extendedIconLabelSpacing: AppSpacingTokens.sm,
-          extendedTextStyle: Theme.of(context).textTheme.titleMedium,
-          onPressed: onPressed,
-          icon: Icon(icon),
-          label: Text(label),
-        ),
+        child: item,
       ),
+    );
+  }
+}
+
+/// Sizes [child] up to whole physical pixels, child at the top left.
+///
+/// Text has fractional widths, so a menu aligned to the button's right
+/// edge would start its items, and draw their labels, between physical
+/// pixels, which renders them soft. Rounded up, every edge that is placed
+/// from the button's (whole-pixel) edge stays on whole pixels.
+class _PixelSnapped extends SingleChildRenderObjectWidget {
+  const _PixelSnapped({required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderPixelSnapped(MediaQuery.devicePixelRatioOf(context));
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderPixelSnapped renderObject,
+  ) {
+    renderObject.devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
+  }
+}
+
+class _RenderPixelSnapped extends RenderShiftedBox {
+  _RenderPixelSnapped(this._devicePixelRatio) : super(null);
+
+  double _devicePixelRatio;
+  set devicePixelRatio(double value) {
+    if (value == _devicePixelRatio) return;
+    _devicePixelRatio = value;
+    markNeedsLayout();
+  }
+
+  double _snap(double logical) =>
+      (logical * _devicePixelRatio - 1e-6).ceilToDouble() / _devicePixelRatio;
+
+  @override
+  void performLayout() {
+    final child = this.child;
+    if (child == null) {
+      size = constraints.smallest;
+      return;
+    }
+    child.layout(constraints.loosen(), parentUsesSize: true);
+    size = constraints.constrain(
+      Size(_snap(child.size.width), _snap(child.size.height)),
+    );
+    (child.parentData! as BoxParentData).offset = Offset.zero;
+  }
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) {
+    final child = this.child;
+    if (child == null) return constraints.smallest;
+    final childSize = child.getDryLayout(constraints.loosen());
+    return constraints.constrain(
+      Size(_snap(childSize.width), _snap(childSize.height)),
     );
   }
 }

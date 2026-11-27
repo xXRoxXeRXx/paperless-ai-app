@@ -71,7 +71,10 @@ void main() {
 
       final text = tester.widget<DefaultTextStyle>(
         find
-            .ancestor(of: find.text('Saved'), matching: find.byType(DefaultTextStyle))
+            .ancestor(
+              of: find.text('Saved'),
+              matching: find.byType(DefaultTextStyle),
+            )
             .first,
       );
       expect(text.style.color, colors.onInverseSurface);
@@ -106,10 +109,7 @@ void main() {
   });
 
   testWidgets('two lines are 68dp high', (tester) async {
-    await _show(
-      tester,
-      'The documents could not be refreshed.',
-    );
+    await _show(tester, 'The documents could not be refreshed.');
     expect(_containerRect(tester).height, 68);
   });
 }

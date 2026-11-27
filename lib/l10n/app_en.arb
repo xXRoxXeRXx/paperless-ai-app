@@ -366,10 +366,6 @@
   "@homeArchiveChat": {
     "description": "Entry point for chatting across all documents."
   },
-  "homeUpload": "Upload",
-  "@homeUpload": {
-    "description": "Overview Speed-Dial action that uploads files as Documents; also labels the upload Capability in the Instance details."
-  },
   "homeRecentDocuments": "Recent documents",
   "@homeRecentDocuments": {
     "description": "Heading of the latest Documents on the Overview."
@@ -1213,17 +1209,21 @@
   "@uploadDone": {
     "description": "Upload form: closes the form and forgets finished results."
   },
-  "homeScan": "Scan paper",
-  "@homeScan": {
-    "description": "Overview Speed-Dial action that scans paper with the camera."
+  "addDocumentScan": "Scan document",
+  "@addDocumentScan": {
+    "description": "FAB menu for adding Documents (Overview, Documents tab): scans paper with the camera."
   },
-  "homeSpeedDialOpen": "Add a document",
-  "@homeSpeedDialOpen": {
-    "description": "Overview: tooltip of the Speed-Dial button while closed; opening it offers scanning paper and uploading."
+  "addDocumentUpload": "Upload file",
+  "@addDocumentUpload": {
+    "description": "FAB menu for adding Documents (Overview, Documents tab): uploads files as Documents."
   },
-  "homeSpeedDialClose": "Close",
-  "@homeSpeedDialClose": {
-    "description": "Overview: tooltip of the open Speed-Dial button, which closes it."
+  "addDocumentOpen": "Add a document",
+  "@addDocumentOpen": {
+    "description": "Tooltip of the FAB menu button for adding Documents while closed; opening it offers scanning and uploading."
+  },
+  "addDocumentClose": "Close",
+  "@addDocumentClose": {
+    "description": "Tooltip of the open FAB menu button for adding Documents, which closes it."
   },
   "scanReviewTitle": "Review scan",
   "@scanReviewTitle": {

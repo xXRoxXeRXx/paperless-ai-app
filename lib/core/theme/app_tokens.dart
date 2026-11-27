@@ -90,9 +90,14 @@ abstract final class AppSizeTokens {
   /// Thickness of the bar joining the dots of a step indicator.
   static const stepBar = 2.0;
 
-  /// Diameter of a floating action button, such as the Overview's
-  /// Speed-Dial.
+  /// Diameter of a floating action button, such as the one adding
+  /// Documents (`AddDocumentFab`).
   static const fab = 56.0;
+
+  /// Space a list under a floating action button keeps free at its end,
+  /// so the button never covers the last row: the button, its 16dp
+  /// margin and 16dp more.
+  static const fabClearance = fab + 2 * AppSpacingTokens.md;
 
   /// Height of a Material 3 search bar, such as the one in the Overview's
   /// app bar.

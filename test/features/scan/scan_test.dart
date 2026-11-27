@@ -21,7 +21,7 @@ final _credentials = Credentials(
   apiKey: FakeInstance.validKey,
 );
 
-/// Starts connected and taps "Scan paper" in the Speed-Dial button on
+/// Starts connected and taps "Scan document" in the FAB menu on
 /// home.
 Future<void> _scanFromHome(
   WidgetTester tester, {
@@ -38,9 +38,9 @@ Future<void> _scanFromHome(
     scanner: scanner,
     camera: camera,
   );
-  await openFromSpeedDial(
+  await openFromAddDocumentFab(
     tester,
-    locale.languageCode == 'de' ? 'Papier scannen' : 'Scan paper',
+    locale.languageCode == 'de' ? 'Dokument scannen' : 'Scan document',
   );
 }
 
@@ -200,7 +200,7 @@ void main() {
 
     expect(scanner.scans, [false]);
     expect(find.text('Review scan'), findsNothing);
-    expect(overviewSpeedDial, findsOneWidget);
+    expect(addDocumentFab, findsOneWidget);
   });
 
   testWidgets('leaving the review with pages asks before discarding them', (
@@ -221,7 +221,7 @@ void main() {
     await tester.tap(find.text('Discard'));
     await tester.pumpAndSettle();
     expect(find.text('Review scan'), findsNothing);
-    expect(overviewSpeedDial, findsOneWidget);
+    expect(addDocumentFab, findsOneWidget);
   });
 
   testWidgets('a scan started in the upload form adds its PDF to that form', (
@@ -232,7 +232,7 @@ void main() {
       locale: const Locale('en'),
       store: FakeCredentialStore(_credentials),
     );
-    await openFromSpeedDial(tester, 'Upload');
+    await openFromAddDocumentFab(tester, 'Upload file');
 
     await tester.tap(find.text('Scan paper'));
     await tester.pumpAndSettle();
@@ -279,7 +279,7 @@ void main() {
 
       expect(camera.requests, 0);
       expect(scanner.scans, isEmpty);
-      expect(overviewSpeedDial, findsOneWidget);
+      expect(addDocumentFab, findsOneWidget);
     });
 
     testWidgets('denied earlier leads to the system settings', (tester) async {

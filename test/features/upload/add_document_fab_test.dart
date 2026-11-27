@@ -1,0 +1,218 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../support/app_shell.dart';
+import '../../support/fake_credential_store.dart';
+import '../../support/fake_document_scanner.dart';
+import '../../support/fake_instance.dart';
+import '../../support/test_app.dart';
+
+/// Starts the app already connected to [instance], on the Overview.
+Future<void> _startConnected(
+  WidgetTester tester,
+  FakeInstance instance, {
+  FakeDocumentScanner? scanner,
+  Locale locale = const Locale('en'),
+}) => pumpTestApp(
+  tester,
+  locale: locale,
+  scanner: scanner,
+  instance: instance,
+  store: FakeCredentialStore(fakeInstanceCredentials),
+);
+
+/// Sets the screen to [size] logical pixels.
+void _screen(WidgetTester tester, Size size) {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = size;
+  addTearDown(tester.view.reset);
+}
+
+FakeInstance _instanceWith(int count) =>
+    FakeInstance()
+      ..documents = [for (var id = 1; id <= count; id++) FakeDocument(id)];
+
+void main() {
+  testWidgets('Capabilities that allow uploading show the FAB menu button, '
+      'closed', (tester) async {
+    await _startConnected(tester, FakeInstance());
+
+    expect(addDocumentFab, findsOneWidget);
+    expect(find.byTooltip('Add a document'), findsOneWidget);
+    expect(find.text('Scan document'), findsNothing);
+    expect(find.text('Upload file'), findsNothing);
+  });
+
+  testWidgets('tapping it shows "Scan document" and "Upload file" above it; '
+      'tapping again closes it', (tester) async {
+    await _startConnected(tester, FakeInstance());
+
+    await tester.tap(addDocumentFab);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Scan document'), findsOneWidget);
+    expect(find.text('Upload file'), findsOneWidget);
+    expect(addDocumentFabBackdrop, findsOneWidget);
+    expect(find.byTooltip('Close'), findsOneWidget);
+
+    await tester.tap(addDocumentFab);
+    await tester.pumpAndSettle();
+    expect(find.text('Scan document'), findsNothing);
+    expect(addDocumentFabBackdrop, findsNothing);
+  });
+
+  testWidgets('tapping outside the menu closes it', (tester) async {
+    await _startConnected(tester, FakeInstance());
+
+    await tester.tap(addDocumentFab);
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(20, 200));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Upload file'), findsNothing);
+    expect(addDocumentFabBackdrop, findsNothing);
+  });
+
+  testWidgets('"Upload file" closes it and opens the upload form', (
+    tester,
+  ) async {
+    await _startConnected(tester, FakeInstance());
+
+    await openFromAddDocumentFab(tester, 'Upload file');
+
+    expect(find.text('Choose files'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Upload file'), findsNothing, reason: 'closed again');
+    expect(addDocumentFabBackdrop, findsNothing);
+  });
+
+  testWidgets('"Scan document" closes it and starts a scan', (tester) async {
+    final scanner = FakeDocumentScanner([]);
+    await _startConnected(tester, FakeInstance(), scanner: scanner);
+
+    await openFromAddDocumentFab(tester, 'Scan document');
+
+    expect(scanner.scans, [false]);
+    expect(find.text('Scan document'), findsNothing);
+    expect(addDocumentFabBackdrop, findsNothing);
+  });
+
+  testWidgets('the settled open menu draws its items without opacity or '
+      'fractional transforms, so their text stays sharp', (tester) async {
+    tester.view.devicePixelRatio = 2.625;
+    tester.view.physicalSize = const Size(1080, 2400);
+    addTearDown(tester.view.reset);
+    await _startConnected(tester, FakeInstance());
+
+    await tester.tap(addDocumentFab);
+    await tester.pumpAndSettle();
+
+    // The menu lies in the overlay, under the follower of the button.
+    Finder inMenu(Type type) => find.descendant(
+      of: find.byType(CompositedTransformFollower),
+      matching: find.byType(type),
+    );
+    for (final label in ['Scan document', 'Upload file']) {
+      final item = find.text(label);
+      for (final layer in [FadeTransition, Opacity, SizeTransition]) {
+        expect(
+          find.ancestor(of: item, matching: inMenu(layer)),
+          findsNothing,
+          reason: '$label: no $layer once open',
+        );
+      }
+      // The label lands on whole physical pixels.
+      final topLeft = tester.getTopLeft(item) * 2.625;
+      expect(topLeft.dx, closeTo(topLeft.dx.roundToDouble(), 0.001));
+      expect(topLeft.dy, closeTo(topLeft.dy.roundToDouble(), 0.001));
+    }
+  });
+
+  testWidgets('an API Key whose Capabilities exclude uploading gets no FAB '
+      'menu, on the Overview nor on Documents', (tester) async {
+    final instance = _instanceWith(3);
+    instance.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'read'});
+    await _startConnected(tester, instance);
+
+    expect(addDocumentFab, findsNothing);
+    await openTab(tester, 'Documents');
+    expect(addDocumentFab, findsNothing);
+  });
+
+  testWidgets('a Built-in Archive without a writable Library gets no FAB '
+      'menu', (tester) async {
+    final instance = FakeInstance()
+      ..libraries = const [FakeLibrary(id: 3, name: 'Family', role: 'viewer')];
+    await _startConnected(tester, instance);
+
+    expect(addDocumentFab, findsNothing);
+  });
+
+  group('on the Documents tab', () {
+    testWidgets('the same FAB menu offers scanning and uploading', (
+      tester,
+    ) async {
+      final scanner = FakeDocumentScanner([]);
+      await _startConnected(tester, _instanceWith(3), scanner: scanner);
+      await openTab(tester, 'Documents');
+
+      expect(addDocumentFab, findsOneWidget);
+      await openFromAddDocumentFab(tester, 'Scan document');
+      expect(scanner.scans, [false]);
+
+      await openFromAddDocumentFab(tester, 'Upload file');
+      expect(find.text('Choose files'), findsOneWidget);
+    });
+
+    testWidgets('the end of the list scrolls clear of the button', (
+      tester,
+    ) async {
+      _screen(tester, const Size(400, 860));
+      await _startConnected(tester, _instanceWith(40));
+      await openTab(tester, 'Documents');
+
+      final list = find.descendant(
+        of: find.byKey(const ValueKey('document-list')),
+        matching: find.byType(Scrollable),
+      );
+      await tester.drag(list.last, const Offset(0, -100000));
+      await tester.pumpAndSettle();
+      await tester.drag(list.last, const Offset(0, -100000));
+      await tester.pumpAndSettle();
+
+      final lastRow = find.text('Document 40');
+      expect(lastRow, findsOneWidget);
+      final fab = tester.getRect(addDocumentFab);
+      final row = tester.getRect(
+        find.ancestor(of: lastRow, matching: find.byType(Material)).first,
+      );
+      expect(row.bottom, lessThanOrEqualTo(fab.top));
+    });
+
+    testWidgets('beside an opened Document on a wide screen it sits at the '
+        'end of the list pane, not over the Document', (tester) async {
+      _screen(tester, const Size(1280, 800));
+      await _startConnected(tester, _instanceWith(3));
+      await openTab(tester, 'Documents');
+
+      final fab = tester.getRect(addDocumentFab);
+      final listPane = tester.getRect(
+        find.byKey(const ValueKey('document-list')),
+      );
+      expect(fab.right, lessThanOrEqualTo(listPane.right));
+      expect(fab.right, greaterThan(listPane.right - 32));
+    });
+  });
+
+  testWidgets('German: the actions are translated', (tester) async {
+    await _startConnected(tester, FakeInstance(), locale: const Locale('de'));
+
+    expect(find.byTooltip('Dokument hinzufügen'), findsOneWidget);
+    await tester.tap(addDocumentFab);
+    await tester.pumpAndSettle();
+    expect(find.text('Dokument scannen'), findsOneWidget);
+    expect(find.text('Datei hochladen'), findsOneWidget);
+    expect(find.byTooltip('Schließen'), findsOneWidget);
+  });
+}

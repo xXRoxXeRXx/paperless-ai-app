@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_error_text.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/semantic_match.dart';
@@ -45,7 +46,8 @@ class SemanticResultsView extends ConsumerWidget {
       );
     }
     return ListView.builder(
-      padding: listPagePadding,
+      // The add-Document button floats over the list's end.
+      padding: listPagePadding.copyWith(bottom: AppSizeTokens.fabClearance),
       itemCount: matches.length,
       itemBuilder: (context, index) => appListSegment(
         index: index,

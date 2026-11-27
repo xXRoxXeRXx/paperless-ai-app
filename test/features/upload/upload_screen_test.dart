@@ -39,9 +39,9 @@ Future<void> _openUpload(
     picker: picker,
     pendingUploads: pendingUploads,
   );
-  await openFromSpeedDial(
+  await openFromAddDocumentFab(
     tester,
-    locale.languageCode == 'de' ? 'Hochladen' : 'Upload',
+    locale.languageCode == 'de' ? 'Datei hochladen' : 'Upload file',
   );
 }
 
@@ -337,7 +337,7 @@ void main() {
 
     // Away from the form for less than a polling round.
     instance.setStatus(instance.documents.last.id, 'processed');
-    await openFromSpeedDial(tester, 'Upload');
+    await openFromAddDocumentFab(tester, 'Upload file');
 
     expect(find.text('Ready.'), findsOneWidget);
   });
@@ -361,7 +361,7 @@ void main() {
       pendingUploads: pending,
     );
 
-    await openFromSpeedDial(tester, 'Upload');
+    await openFromAddDocumentFab(tester, 'Upload file');
     expect(find.text('Letter.pdf'), findsOneWidget);
     expect(find.text('Ready.'), findsOneWidget);
 

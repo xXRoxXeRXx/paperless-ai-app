@@ -7,14 +7,14 @@ import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_brand.dart';
 import '../../../core/widgets/app_refresh.dart';
 import '../../connection/presentation/capabilities_state_view.dart';
+import '../../upload/presentation/add_document_fab.dart';
 import 'overview_greeting.dart';
 import 'overview_search.dart';
-import 'overview_speed_dial.dart';
 import 'recent_chats.dart';
 import 'recent_documents.dart';
 
 /// The Overview tab: the user's latest Documents and saved chats, with
-/// a Speed-Dial button for scanning and uploading when the
+/// the FAB menu for scanning and uploading ([AddDocumentFab]) when the
 /// [Capabilities] allow it.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -27,7 +27,7 @@ class HomeScreen extends ConsumerWidget {
         title: const _BrandTitle(),
         bottom: const OverviewSearch(),
       ),
-      floatingActionButton: const OverviewSpeedDial(),
+      floatingActionButton: const AddDocumentFab(),
       body: SafeArea(
         child: AppRefresh(
           // Saved chats update by themselves; Documents may have been
@@ -42,7 +42,7 @@ class HomeScreen extends ConsumerWidget {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: listPagePadding.copyWith(
               top: AppSpacingTokens.lg,
-              bottom: AppSpacingTokens.lg,
+              bottom: AppSizeTokens.fabClearance,
             ),
             children: [
               const OverviewGreeting(),

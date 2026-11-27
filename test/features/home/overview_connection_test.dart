@@ -83,6 +83,6 @@ void main() {
     await tester.tap(find.text('Check again').first);
     await tester.pumpAndSettle();
 
-    expect(overviewSpeedDial, findsOneWidget);
+    expect(addDocumentFab, findsOneWidget);
   });
 }
