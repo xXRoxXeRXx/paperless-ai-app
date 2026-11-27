@@ -382,7 +382,7 @@ class _Answer extends StatelessWidget {
                   : null,
               onRegenerate: onRegenerate,
             ),
-          if (answer.sources.isNotEmpty) ChatSourceStrip(answer.sources),
+          if (answer.sources.isNotEmpty) ChatSourceChips(answer.sources),
         ],
       ),
     );

@@ -96,13 +96,7 @@ void main() {
     await sendChatQuestion(tester, 'What did I pay for water?');
     await tester.pumpAndSettle();
 
-    expect(find.text('Sources'), findsOneWidget);
     expect(find.text('Water bill'), findsOneWidget);
-    expect(find.text('Mar 14, 2026 · City Water'), findsOneWidget);
-    expect(
-      find.text('Annual water consumption 40 EUR', findRichText: true),
-      findsOneWidget,
-    );
     // Marker 1 is linked to its Source; 7 is no Source and stays text.
     expect(find.byTooltip('Source 1: Water bill'), findsOneWidget);
     expect(find.byTooltip(RegExp('Source 7')), findsNothing);

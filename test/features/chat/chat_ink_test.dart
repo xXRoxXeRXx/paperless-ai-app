@@ -113,8 +113,9 @@ void main() {
     });
   });
 
-  testWidgets('a cited Source is a framed card that says it opens its '
-      'Document', (tester) async {
+  testWidgets('a cited Source is a chip that says it shows the Source', (
+    tester,
+  ) async {
     final semantics = tester.ensureSemantics();
     final instance = FakeInstance()
       ..chatChunks = [
@@ -128,17 +129,17 @@ void main() {
     await sendChatQuestion(tester, 'What did I pay?');
     await tester.pumpAndSettle();
 
-    final card = find.ancestor(
+    final chip = find.ancestor(
       of: find.text('Water bill'),
-      matching: find.byType(Card),
+      matching: find.byType(ActionChip),
     );
-    expect(card, findsOneWidget);
+    expect(chip, findsOneWidget);
     expect(
       tester.getSemantics(find.text('Water bill')),
       isSemantics(
         isButton: true,
         hasTapAction: true,
-        onTapHint: 'Open document',
+        onTapHint: 'Show source',
       ),
     );
     semantics.dispose();

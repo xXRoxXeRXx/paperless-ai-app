@@ -80,9 +80,9 @@ abstract final class AppSizeTokens {
   /// Width of the hairline border around cards, inputs and badges.
   static const hairline = 1.0;
 
-  /// Width of a compact card in a horizontally scrolling strip, such as a
-  /// chat answer's Sources.
-  static const stripCardWidth = 240.0;
+  /// Widest a compact chip grows before its label ends in an ellipsis,
+  /// such as a chat answer's Source.
+  static const chipMaxWidth = 240.0;
 
   /// Diameter of a numbered step dot in a step indicator, such as the
   /// one guiding through connecting.

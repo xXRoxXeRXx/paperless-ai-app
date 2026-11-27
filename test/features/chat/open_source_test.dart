@@ -63,9 +63,8 @@ FakeInstance _instanceAnswering({
   ];
 
 void main() {
-  testWidgets('Sources sit in a compact row of cards that scrolls sideways', (
-    tester,
-  ) async {
+  testWidgets('Sources sit in a wrapping row of chips with their number and '
+      'title', (tester) async {
     final instance = FakeInstance()
       ..chatChunks = [
         FakeSse.sources(const [_waterBill, _powerBill]),
@@ -74,32 +73,77 @@ void main() {
       ];
     await _askArchive(tester, instance);
 
-    final row = find.byWidgetPredicate(
-      (w) => w is Scrollable && w.axisDirection == AxisDirection.right,
-    );
-    expect(row, findsOneWidget);
-    Finder inRow(Finder f) => find.descendant(of: row, matching: f);
-    expect(inRow(find.text('Water bill')), findsOneWidget);
-    expect(inRow(find.text('Power bill')), findsOneWidget);
-    expect(inRow(find.text('1')), findsOneWidget);
-    expect(inRow(find.text('2')), findsOneWidget);
-    expect(inRow(find.text('Mar 14, 2026 · City Water')), findsOneWidget);
+    Finder chip(String title) =>
+        find.ancestor(of: find.text(title), matching: find.byType(ActionChip));
+    expect(chip('Water bill'), findsOneWidget);
+    expect(chip('Power bill'), findsOneWidget);
     expect(
-      inRow(find.text('Annual water consumption 40 EUR', findRichText: true)),
+      find.descendant(of: chip('Water bill'), matching: find.text('1')),
       findsOneWidget,
     );
-    // Compact: the cards share one line instead of stacking.
     expect(
-      tester.getTopLeft(inRow(find.text('Power bill'))).dy,
-      tester.getTopLeft(inRow(find.text('Water bill'))).dy,
+      find.descendant(of: chip('Power bill'), matching: find.text('2')),
+      findsOneWidget,
+    );
+    // Compact: no heading, no sideways scrolling, no passage under them.
+    expect(find.text('Sources'), findsNothing);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Scrollable && w.axisDirection == AxisDirection.right,
+      ),
+      findsNothing,
+    );
+    expect(find.text('Mar 14, 2026 · City Water'), findsNothing);
+    expect(
+      tester.getTopLeft(chip('Power bill')).dy,
+      tester.getTopLeft(chip('Water bill')).dy,
     );
   });
 
-  testWidgets('tapping a listed Source opens its Document', (tester) async {
+  testWidgets('a long Source title ends in an ellipsis on one line', (
+    tester,
+  ) async {
+    const long = FakeSemanticSource(
+      8,
+      title:
+          'Annual statement of the municipal water works for the whole '
+          'calendar year including all meter readings',
+      score: 0.8,
+    );
+    final instance = FakeInstance()
+      ..chatChunks = [
+        FakeSse.sources(const [long]),
+        FakeSse.delta('See [1].'),
+        FakeSse.done(),
+      ];
+    await _askArchive(tester, instance);
+
+    final title = tester.widget<Text>(find.text(long.title));
+    expect(title.maxLines, 1);
+    expect(title.overflow, TextOverflow.ellipsis);
+    expect(
+      tester.getSize(find.byType(ActionChip)).width,
+      lessThan(tester.getSize(find.byType(Scaffold).first).width),
+    );
+  });
+
+  testWidgets('tapping a Source chip previews it, and the preview opens its '
+      'Document', (tester) async {
     final instance = _instanceAnswering();
     await _askArchive(tester, instance);
 
     await tester.tap(find.text('Water bill'));
+    await tester.pumpAndSettle();
+
+    final sheet = find.byType(BottomSheet);
+    expect(sheet, findsOneWidget);
+    expect(
+      find.descendant(of: sheet, matching: find.text('City Water')),
+      findsOneWidget,
+    );
+    expect(find.text('Details'), findsNothing);
+
+    await tester.tap(find.text('Open document'));
     await tester.pumpAndSettle();
 
     expect(find.text('Water bill 2026'), findsOneWidget);
@@ -189,6 +233,8 @@ void main() {
     final firstSource = find.text('Water bill').first;
     await tester.tap(firstSource);
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Open document'));
+    await tester.pumpAndSettle();
     expect(find.text('Water bill 2026'), findsOneWidget);
 
     await tester.pageBack();
@@ -215,6 +261,8 @@ void main() {
       await _askArchive(tester, instance);
 
       await tester.tap(find.text('Water bill'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open document'));
       await tester.pumpAndSettle();
 
       expect(find.text('Document not available'), findsOneWidget);
@@ -254,6 +302,8 @@ void main() {
       await _askArchive(tester, instance, locale: const Locale('de'));
 
       await tester.tap(find.text('Water bill'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Dokument öffnen'));
       await tester.pumpAndSettle();
 
       expect(find.text('Dokument nicht verfügbar'), findsOneWidget);

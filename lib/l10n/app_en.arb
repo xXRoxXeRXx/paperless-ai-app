@@ -859,10 +859,6 @@
   "@chatAnswerArriving": {
     "description": "Chat: screen reader label of the indicator shown while the text of an answer is still arriving."
   },
-  "chatSources": "Sources",
-  "@chatSources": {
-    "description": "Chat: heading above the Sources of an answer."
-  },
   "chatCopyAnswer": "Copy answer",
   "@chatCopyAnswer": {
     "description": "Chat: tooltip of the action under an answer that copies its text to the clipboard."
@@ -1036,7 +1032,11 @@
   },
   "chatSourceOpenDocument": "Open document",
   "@chatSourceOpenDocument": {
-    "description": "Chat: button in the preview of a Source that opens its Document; also what screen readers say a tap on a Source card does."
+    "description": "Chat: button in the preview of a Source that opens its Document."
+  },
+  "chatSourcePreview": "Show source",
+  "@chatSourcePreview": {
+    "description": "Chat: what screen readers say a tap on a Source chip under an answer does (it opens the Source preview)."
   },
   "chatUnavailableBadge": "Not available",
   "@chatUnavailableBadge": {
