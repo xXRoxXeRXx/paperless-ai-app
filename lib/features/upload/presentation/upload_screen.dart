@@ -14,16 +14,16 @@ import '../../../core/upload/document_picker.dart';
 import '../../../core/widgets/app_bottom_actions.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_button.dart';
-import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_check_list_item.dart';
+import '../../../core/widgets/app_choice_list_item.dart';
 import '../../../core/widgets/app_date_range_picker.dart';
 import '../../../core/widgets/app_icon_button.dart';
-import '../../../core/widgets/app_input_chip.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_menu_button.dart';
-import '../../../core/widgets/app_menu_chip.dart';
 import '../../../core/widgets/app_section_heading.dart';
+import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_state_view.dart';
+import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../connection/presentation/capabilities_state_view.dart';
 import '../../documents/data/document_metadata.dart';
@@ -163,48 +163,66 @@ class _UploadBodyState extends ConsumerState<_UploadBody> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
     final form = ref.watch(uploadControllerProvider);
     final showForm = form.draft.isNotEmpty || form.items.isEmpty;
 
     final list = ListView(
-      padding: const EdgeInsets.all(AppSpacingTokens.lg),
+      padding: listPagePadding.copyWith(bottom: AppSpacingTokens.md),
       children: [
         if (form.items.isNotEmpty) ...[
           AppSectionHeading(l10n.uploadResultsHeading),
-          for (final item in form.items) _UploadItemCard(item: item),
+          AppSegmentedList(
+            children: [
+              for (final item in form.items) _UploadItemRow(item: item),
+            ],
+          ),
         ],
         if (showForm) ...[
           AppSectionHeading(l10n.uploadFilesHeading),
           if (form.draft.isEmpty)
             Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacingTokens.md),
-              child: Text(l10n.uploadNoFiles),
-            ),
-          for (final file in form.draft)
-            AppCard(
-              padded: false,
-              child: AppListItem(
-                leadingIcon: _fileIcon(file),
-                title: file.name,
-                trailing: AppIconButton(
-                  icon: Icons.close,
-                  tooltip: l10n.uploadRemoveFile,
-                  onPressed: () => _controller.removeFile(file),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacingTokens.md,
+                0,
+                AppSpacingTokens.md,
+                AppSpacingTokens.md,
+              ),
+              child: Text(
+                l10n.uploadNoFiles,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
             ),
-          AppButton(
-            label: l10n.uploadChooseFiles,
-            icon: Icons.attach_file,
-            style: AppButtonStyle.outlined,
-            onPressed: _pickFiles,
-          ),
-          const SizedBox(height: AppSpacingTokens.sm),
-          AppButton(
-            label: l10n.uploadScan,
-            icon: Icons.document_scanner_outlined,
-            style: AppButtonStyle.outlined,
-            onPressed: () => startScan(context, ref),
+          // The chosen files, then the ways to add more, in one group.
+          AppSegmentedList(
+            children: [
+              for (final file in form.draft)
+                AppListItem(
+                  leadingIcon: _fileIcon(file),
+                  leadingIconTone: AppIconTone.primary,
+                  title: file.name,
+                  singleLine: true,
+                  trailing: AppIconButton(
+                    icon: Icons.close,
+                    tooltip: l10n.uploadRemoveFile,
+                    onPressed: () => _controller.removeFile(file),
+                  ),
+                ),
+              AppListItem(
+                leadingIcon: Icons.attach_file,
+                leadingIconTone: AppIconTone.primary,
+                title: l10n.uploadChooseFiles,
+                onTap: _pickFiles,
+              ),
+              AppListItem(
+                leadingIcon: Icons.document_scanner_outlined,
+                leadingIconTone: AppIconTone.primary,
+                title: l10n.uploadScan,
+                onTap: () => startScan(context, ref),
+              ),
+            ],
           ),
           if (form.draft.isNotEmpty) ..._details(l10n),
         ],
@@ -227,7 +245,7 @@ class _UploadBodyState extends ConsumerState<_UploadBody> {
         AppButton(
           label: l10n.uploadMore,
           icon: Icons.attach_file,
-          style: AppButtonStyle.outlined,
+          style: AppButtonStyle.tonal,
           onPressed: _pickFiles,
         ),
         AppButton(label: l10n.uploadDone, onPressed: _done),
@@ -243,8 +261,9 @@ class _UploadBodyState extends ConsumerState<_UploadBody> {
     );
   }
 
-  /// Title, date, Library, tags, correspondent and document type. The
-  /// metadata choices appear only when the key may read them.
+  /// Title, then the date, Library, tags, correspondent and document type
+  /// as rows showing their value. The metadata choices appear only when
+  /// the key may read them.
   List<Widget> _details(AppLocalizations l10n) {
     final caps = widget.capabilities;
     final locale = Localizations.localeOf(context).toLanguageTag();
@@ -253,6 +272,10 @@ class _UploadBodyState extends ConsumerState<_UploadBody> {
               .inLibrary(_metadata.libraryId)
         : DocumentMetadata.empty;
     final created = _metadata.created;
+    final chosenTags = [
+      for (final tag in metadata.tags)
+        if (_metadata.tagIds.contains(tag.id)) tag.name,
+    ];
     return [
       AppSectionHeading(l10n.uploadDetailsHeading),
       TextField(
@@ -260,87 +283,74 @@ class _UploadBodyState extends ConsumerState<_UploadBody> {
         textInputAction: TextInputAction.done,
         decoration: InputDecoration(labelText: l10n.uploadTitleLabel),
       ),
-      AppListItem(
-        inset: false,
-        leadingIcon: Icons.event_outlined,
-        title: l10n.uploadDateLabel,
-        subtitle: created == null
-            ? l10n.uploadNotSet
-            : DateFormat.yMMMd(locale).format(created),
-        trailing: created == null
-            ? null
-            : AppIconButton(
-                icon: Icons.close,
-                tooltip: l10n.uploadClearDate,
-                onPressed: () => setState(
-                  () => _metadata = _metadata.copyWith(created: null),
-                ),
+      const SizedBox(height: AppSpacingTokens.md),
+      AppSegmentedList(
+        children: [
+          AppListItem(
+            leadingIcon: Icons.event_outlined,
+            leadingIconTone: AppIconTone.primary,
+            title: l10n.uploadDateLabel,
+            subtitle: created == null
+                ? l10n.uploadNotSet
+                : DateFormat.yMMMd(locale).format(created),
+            trailing: created == null
+                ? null
+                : AppIconButton(
+                    icon: Icons.close,
+                    tooltip: l10n.uploadClearDate,
+                    onPressed: () => setState(
+                      () => _metadata = _metadata.copyWith(created: null),
+                    ),
+                  ),
+            onTap: _pickDate,
+          ),
+          if (caps.hasLibraries && caps.uploadLibraries.isNotEmpty)
+            _MetadataChoice(
+              icon: Icons.folder_copy_outlined,
+              label: l10n.uploadLibraryLabel,
+              options: [
+                AppMenuOption(value: null, label: l10n.uploadLibraryDefault),
+                for (final library in caps.uploadLibraries)
+                  AppMenuOption(value: library.id, label: library.name),
+              ],
+              selected: _metadata.libraryId,
+              onSelected: _selectLibrary,
+            ),
+          if (metadata.tags.isNotEmpty)
+            AppListItem(
+              leadingIcon: Icons.sell_outlined,
+              leadingIconTone: AppIconTone.primary,
+              title: l10n.uploadTagsLabel,
+              subtitle: chosenTags.isEmpty
+                  ? l10n.uploadNotSet
+                  : chosenTags.join(', '),
+              trailingIcon: Icons.chevron_right,
+              onTap: () => _pickTags(metadata.tags),
+            ),
+          if (metadata.correspondents.isNotEmpty)
+            _MetadataChoice.orNone(
+              l10n,
+              icon: Icons.person_outline,
+              label: l10n.uploadCorrespondentLabel,
+              items: metadata.correspondents,
+              selected: _metadata.correspondentId,
+              onSelected: (id) => setState(
+                () => _metadata = _metadata.copyWith(correspondentId: id),
               ),
-        onTap: _pickDate,
+            ),
+          if (metadata.documentTypes.isNotEmpty)
+            _MetadataChoice.orNone(
+              l10n,
+              icon: Icons.category_outlined,
+              label: l10n.uploadDocumentTypeLabel,
+              items: metadata.documentTypes,
+              selected: _metadata.documentTypeId,
+              onSelected: (id) => setState(
+                () => _metadata = _metadata.copyWith(documentTypeId: id),
+              ),
+            ),
+        ],
       ),
-      if (caps.hasLibraries && caps.uploadLibraries.isNotEmpty)
-        _ChoiceRow(
-          label: l10n.uploadLibraryLabel,
-          child: AppMenuChip<int?>(
-            icon: Icons.folder_copy_outlined,
-            tooltip: l10n.uploadLibraryLabel,
-            options: [
-              AppMenuOption(value: null, label: l10n.uploadLibraryDefault),
-              for (final library in caps.uploadLibraries)
-                AppMenuOption(value: library.id, label: library.name),
-            ],
-            selected: _metadata.libraryId,
-            onSelected: _selectLibrary,
-          ),
-        ),
-      if (metadata.tags.isNotEmpty) ...[
-        AppListItem(
-          inset: false,
-          leadingIcon: Icons.sell_outlined,
-          title: l10n.uploadTagsLabel,
-          subtitle: _metadata.tagIds.isEmpty ? l10n.uploadNotSet : null,
-          trailingIcon: Icons.chevron_right,
-          onTap: () => _pickTags(metadata.tags),
-        ),
-        Wrap(
-          spacing: AppSpacingTokens.sm,
-          children: [
-            for (final tag in metadata.tags)
-              if (_metadata.tagIds.contains(tag.id))
-                AppInputChip(
-                  label: tag.name,
-                  removeTooltip: l10n.filterRemove,
-                  onRemoved: () => _removeTag(tag.id),
-                ),
-          ],
-        ),
-      ],
-      if (metadata.correspondents.isNotEmpty)
-        _ChoiceRow(
-          label: l10n.uploadCorrespondentLabel,
-          child: _MetadataChip(
-            icon: Icons.person_outline,
-            label: l10n.uploadCorrespondentLabel,
-            items: metadata.correspondents,
-            selected: _metadata.correspondentId,
-            onSelected: (id) => setState(
-              () => _metadata = _metadata.copyWith(correspondentId: id),
-            ),
-          ),
-        ),
-      if (metadata.documentTypes.isNotEmpty)
-        _ChoiceRow(
-          label: l10n.uploadDocumentTypeLabel,
-          child: _MetadataChip(
-            icon: Icons.category_outlined,
-            label: l10n.uploadDocumentTypeLabel,
-            items: metadata.documentTypes,
-            selected: _metadata.documentTypeId,
-            onSelected: (id) => setState(
-              () => _metadata = _metadata.copyWith(documentTypeId: id),
-            ),
-          ),
-        ),
     ];
   }
 }
@@ -348,62 +358,60 @@ class _UploadBodyState extends ConsumerState<_UploadBody> {
 IconData _fileIcon(UploadFile file) =>
     file.isPdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined;
 
-/// A label with a choice next to it.
-class _ChoiceRow extends StatelessWidget {
-  const _ChoiceRow({required this.label, required this.child});
-
-  final String label;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: AppSpacingTokens.xs),
-    child: Row(
-      children: [
-        Expanded(child: Text(label)),
-        Flexible(child: child),
-      ],
-    ),
-  );
-}
-
-/// A single choice of a correspondent or document type, or none.
-class _MetadataChip extends StatelessWidget {
-  const _MetadataChip({
+/// A detail row showing the [selected] option, with a menu to pick
+/// another of [options], such as the Library or the correspondent.
+class _MetadataChoice extends StatelessWidget {
+  const _MetadataChoice({
     required this.icon,
     required this.label,
-    required this.items,
+    required this.options,
     required this.selected,
     required this.onSelected,
   });
 
+  /// A single choice of [items], or none.
+  _MetadataChoice.orNone(
+    AppLocalizations l10n, {
+    required this.icon,
+    required this.label,
+    required List<MetadataItem> items,
+    required this.selected,
+    required this.onSelected,
+  }) : options = [
+         AppMenuOption(value: null, label: l10n.uploadNone),
+         for (final item in items)
+           AppMenuOption(value: item.id, label: item.name),
+       ];
+
   final IconData icon;
   final String label;
-  final List<MetadataItem> items;
+  final List<AppMenuOption<int?>> options;
   final int? selected;
   final ValueChanged<int?> onSelected;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return AppMenuChip<int?>(
-      icon: icon,
+    // The row picks by index, because its menu treats a null value as
+    // "closed without choosing", and null ("none", "default") is a valid
+    // option here.
+    final index = options.indexWhere((o) => o.value == selected);
+    return AppChoiceListItem<int>(
+      leadingIcon: icon,
+      leadingIconTone: AppIconTone.primary,
+      title: label,
       tooltip: label,
-      options: [
-        AppMenuOption(value: null, label: l10n.uploadNone),
-        for (final item in items)
-          AppMenuOption(value: item.id, label: item.name),
-      ],
-      selected: selected,
-      onSelected: onSelected,
+      choices: [for (var i = 0; i < options.length; i++) i],
+      label: (i) => options[i].label,
+      value: index < 0 ? 0 : index,
+      onSelected: (i) => onSelected(options[i].value),
     );
   }
 }
 
 /// One sent file: progress while sending, then its result, a retry when
 /// it failed, and the way to the Document once it is ready.
-class _UploadItemCard extends ConsumerWidget {
-  const _UploadItemCard({required this.item});
+class _UploadItemRow extends ConsumerWidget {
+  const _UploadItemRow({required this.item});
 
   final UploadItem item;
 
@@ -456,39 +464,37 @@ class _UploadItemCard extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final controller = ref.read(uploadControllerProvider.notifier);
     final openable = _openableId;
-    final colors = Theme.of(context).colorScheme;
-    return AppCard(
-      padded: false,
-      child: AppListItem(
-        leadingIcon: _icon,
-        leadingIconColor: item.stage.isProblem ? colors.error : null,
-        title: item.fileName,
-        subtitle: _statusText(l10n),
-        isThreeLine: true,
-        below: item.sending
-            ? Padding(
-                padding: const EdgeInsets.only(top: AppSpacingTokens.sm),
-                child: LinearProgressIndicator(value: item.progress),
-              )
-            : openable == null
-            ? null
-            : Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: AppButton(
-                  label: l10n.uploadOpenDocument,
-                  style: AppButtonStyle.text,
-                  onPressed: () =>
-                      context.push(AppRoutes.documentDetail(openable)),
-                ),
-              ),
-        trailing: item.canRetry
-            ? AppButton(
-                label: l10n.tryAgain,
+    return AppListItem(
+      leadingIcon: _icon,
+      leadingIconTone: item.stage.isProblem
+          ? AppIconTone.error
+          : AppIconTone.primary,
+      title: item.fileName,
+      subtitle: _statusText(l10n),
+      isThreeLine: true,
+      below: item.sending
+          ? Padding(
+              padding: const EdgeInsets.only(top: AppSpacingTokens.sm),
+              child: LinearProgressIndicator(value: item.progress),
+            )
+          : openable == null
+          ? null
+          : Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AppButton(
+                label: l10n.uploadOpenDocument,
                 style: AppButtonStyle.text,
-                onPressed: () => controller.retry(item.id),
-              )
-            : null,
-      ),
+                onPressed: () =>
+                    context.push(AppRoutes.documentDetail(openable)),
+              ),
+            ),
+      trailing: item.canRetry
+          ? AppButton(
+              label: l10n.tryAgain,
+              style: AppButtonStyle.text,
+              onPressed: () => controller.retry(item.id),
+            )
+          : null,
     );
   }
 }
