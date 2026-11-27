@@ -22,9 +22,8 @@ Future<void> _startConnected(
 );
 
 void main() {
-  testWidgets('a key that may upload gets the Speed-Dial button, closed', (
-    tester,
-  ) async {
+  testWidgets('Capabilities that allow uploading show the Speed-Dial '
+      'button, closed', (tester) async {
     await _startConnected(tester, FakeInstance());
 
     expect(overviewSpeedDial, findsOneWidget);
@@ -87,8 +86,8 @@ void main() {
     expect(overviewSpeedDialBackdrop, findsNothing);
   });
 
-  testWidgets('a key without the upload permission gets no Speed-Dial '
-      'button', (tester) async {
+  testWidgets('an API Key whose Capabilities exclude uploading gets no '
+      'Speed-Dial button', (tester) async {
     final instance = FakeInstance();
     instance.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'read'});
     await _startConnected(tester, instance);
