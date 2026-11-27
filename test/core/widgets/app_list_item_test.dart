@@ -159,4 +159,39 @@ void main() {
       expect(circle(tester, Icons.data_usage).$2, scheme.secondaryContainer);
     });
   });
+
+  testWidgets('a choice row opens a menu with its value selected and a '
+      'value from an earlier version still pickable', (tester) async {
+    int? chosen;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Material(
+          child: AppChoiceListItem<int>(
+            title: 'Limit',
+            tooltip: 'Change',
+            choices: const [1, 2],
+            label: (n) => '$n MB',
+            value: 3,
+            onSelected: (n) => chosen = n,
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byTooltip('Change'));
+    await tester.pumpAndSettle();
+
+    Finder item(String label) => find.ancestor(
+      of: find.text(label),
+      matching: find.byType(MenuItemButton),
+    );
+    expect(item('1 MB'), findsOneWidget);
+    expect(item('2 MB'), findsOneWidget);
+    expect(
+      find.descendant(of: item('3 MB'), matching: find.byIcon(Icons.check)),
+      findsOneWidget,
+    );
+    await tester.tap(item('2 MB'));
+    await tester.pumpAndSettle();
+    expect(chosen, 2);
+  });
 }

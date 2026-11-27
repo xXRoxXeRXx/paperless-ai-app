@@ -431,10 +431,7 @@ Future<void> _chooseLibrary(
   await tester.tap(find.text(from));
   await tester.pumpAndSettle();
   await tester.tap(
-    find.ancestor(
-      of: find.text(to),
-      matching: find.byWidgetPredicate((w) => w is CheckedPopupMenuItem),
-    ),
+    find.ancestor(of: find.text(to), matching: find.byType(MenuItemButton)),
   );
   await tester.pumpAndSettle();
 }

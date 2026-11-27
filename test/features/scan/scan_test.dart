@@ -133,6 +133,34 @@ void main() {
     expect(fakePagesIn(pdf!), [2, 3]);
   });
 
+  testWidgets('the page menu items lead with their icons', (tester) async {
+    final scanner = FakeDocumentScanner([
+      [fakePage(0), fakePage(1), fakePage(2)],
+    ]);
+    await _scanFromHome(tester, scanner: scanner);
+    await tester.tap(find.byTooltip('Options for page 2'));
+    await tester.pumpAndSettle();
+
+    for (final (label, icon) in [
+      ('Move up', Icons.arrow_upward),
+      ('Move down', Icons.arrow_downward),
+      ('Retake', Icons.photo_camera_outlined),
+      ('Delete', Icons.delete_outline),
+    ]) {
+      expect(
+        find.descendant(
+          of: find.ancestor(
+            of: find.text(label),
+            matching: find.byType(MenuItemButton),
+          ),
+          matching: find.byIcon(icon),
+        ),
+        findsOneWidget,
+        reason: label,
+      );
+    }
+  });
+
   testWidgets('more pages can be added after the last one', (tester) async {
     final scanner = FakeDocumentScanner([
       [fakePage(0)],

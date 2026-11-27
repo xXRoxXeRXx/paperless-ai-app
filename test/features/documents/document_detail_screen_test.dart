@@ -324,6 +324,33 @@ void main() {
       expect(share.opened, hasLength(1));
     });
 
+    testWidgets('the overflow menu items lead with their icons', (
+      tester,
+    ) async {
+      await _openDocument(tester, contract(), title: 'Contract');
+      await tester.tap(find.byTooltip('More actions'));
+      await tester.pumpAndSettle();
+
+      Finder item(String label) => find.ancestor(
+        of: find.text(label),
+        matching: find.byType(MenuItemButton),
+      );
+      expect(
+        find.descendant(
+          of: item('Share'),
+          matching: find.byIcon(Icons.share_outlined),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: item('Open in another app'),
+          matching: find.byIcon(Icons.open_in_new),
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('offer no Document Chat to a key without the chat '
         'permission', (tester) async {
       final instance = contract()
