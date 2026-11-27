@@ -20,7 +20,7 @@ m3.material.io renders with JavaScript and cannot be read by a fetch. Take value
 
 ### Lists
 
-- Short lists are an `AppSegmentedList`: every row on its own surface, 2dp apart, 16dp corners at the group's outer ends and 4dp between rows. Lazy, paged lists wrap each built row the same way with `appListSegment(index:, count:, child:)`; a short group inside a scrolling list or sheet uses `appListSegments(rows)`.
+- Short lists are an `AppSegmentedList`: every row on its own surface, 2dp apart, 16dp corners at the group's outer ends and 4dp between rows. Lazy, paged lists wrap each built row the same way with `appListSegment(index:, count:, child:)`; a short group inside a scrolling list or sheet uses `appListSegments(rows)`. Segments lie on whole physical pixels: each `AppListSegment` is laid out on whole pixels and moved onto the screen's pixel grid (`PixelSnapped`), and the 2dp gap is rounded to whole pixels; at a fractional pixel ratio (2.625) the 12dp gutter and 2dp gaps would otherwise put segment edges and row text between pixels, where they render soft.
 - A long but fixed set of rows on a page (a form) is a `SingleChildScrollView` with a `Column`, not a `ListView`; in a sheet the rows go into `AppSheetLayout` as `appListSegments` groups.
 - Pages with lists, the Overview and Settings included, have a 12dp side gutter (`listPagePadding`, `AppSpacingTokens.smd`); headers above a list (search bar, chips) keep 16dp.
 - Rows are `AppListItem`s on the Material 3 row sizes:
@@ -68,7 +68,7 @@ The Document detail always shows the file: no File/Details switch. The file fill
 
 ### Primary create action
 
-Adding Documents is a Material 3 FAB menu (`AddDocumentFab`, "Scan document" and "Upload file"), the same on the Overview and the Documents tab, hidden when the Capabilities exclude uploading: the theme FAB morphs into a round `primary` close button, items are flat `primaryContainer` pills (icon and label in one container) above it. No scrim; a tap outside closes it. On Documents it belongs to the list pane, so beside an opened Document on a wide screen it sits at the end of the list, not over the Document. Lists under it keep `AppSizeTokens.fabClearance` (88dp) free at their end. The open menu is laid out on whole physical pixels and drawn without its entrance fade and clip once open: text in an opacity layer or between pixels renders soft.
+Adding Documents is a Material 3 FAB menu (`AddDocumentFab`, "Scan document" and "Upload file"), the same on the Overview and the Documents tab, hidden when the Capabilities exclude uploading: the theme FAB morphs into a round `primary` close button, items are flat `primaryContainer` pills (icon and label in one container) above it. No scrim; a tap outside closes it. On Documents it belongs to the list pane, so beside an opened Document on a wide screen it sits at the end of the list, not over the Document. Lists under it keep `AppSizeTokens.fabClearance` (88dp) free at their end. The open menu is laid out on whole physical pixels (`PixelSnapped`) and drawn without its entrance fade and clip once open: text in an opacity layer or between pixels renders soft.
 
 ### Snackbars
 
