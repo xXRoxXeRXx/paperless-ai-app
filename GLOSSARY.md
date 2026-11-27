@@ -40,6 +40,10 @@ _Avoid_: Reference, citation, hit
 What a given Instance allows the app to do, derived from its archive mode and the permissions of the API Key in use. The app hides functions the Capabilities do not cover.
 _Avoid_: Features, permissions, feature flags
 
+**Calendar**:
+The appointments, due dates and deadlines the Instance found in Documents, each tied to the Document it comes from. Available only when the Instance has date recognition switched on.
+_Avoid_: Events, reminders, agenda
+
 **Processing Status**:
 Whether an uploaded Document is still pending, processed, failed or skipped on the Instance.
 _Avoid_: Upload state, OCR state

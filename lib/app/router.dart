@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/connection/connection_controller.dart';
+import '../features/calendar/presentation/calendar_screen.dart';
 import '../features/chat/presentation/archive_chat_screen.dart';
 import '../features/chat/presentation/chat_history_screen.dart';
 import '../features/chat/presentation/document_chat_screen.dart';
@@ -44,6 +45,9 @@ abstract final class AppRoutes {
   /// The past Archive Chats and Document Chats kept on the device. Not
   /// below the Archive Chat, so it opens also while that is unavailable.
   static const chatHistory = '/home/chats';
+
+  /// The Calendar: dates found in Documents. Opened from the Overview.
+  static const calendar = '/home/calendar';
 
   /// The upload form. Open it through `uploadEntryProvider`, which also
   /// hands it the files.
@@ -138,6 +142,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: 'chats',
                     parentNavigatorKey: rootKey,
                     builder: (context, state) => const ChatHistoryScreen(),
+                  ),
+                  GoRoute(
+                    path: 'calendar',
+                    parentNavigatorKey: rootKey,
+                    builder: (context, state) => const CalendarScreen(),
                   ),
                   GoRoute(
                     path: 'upload',

@@ -97,6 +97,33 @@ class FakeApiKey {
   );
 }
 
+/// One date `GET /api/calendar` of a [FakeInstance] lists.
+class FakeCalendarEvent {
+  const FakeCalendarEvent(
+    this.id, {
+    required this.title,
+    required this.date,
+    this.documentId = 42,
+    this.documentTitle = 'Invoice ACME 2026-10',
+    this.time,
+    this.kind = 'due',
+  });
+
+  final int id;
+  final String title;
+
+  /// `YYYY-MM-DD`.
+  final String date;
+  final int documentId;
+  final String? documentTitle;
+
+  /// `HH:MM` or null for all day.
+  final String? time;
+
+  /// `appointment`, `due`, `deadline`, `expiry` or `other`.
+  final String kind;
+}
+
 /// One Library of a [FakeInstance] in the Built-in Archive. [role] is the
 /// caller's role (`viewer`, `editor`, `owner`, or null for a non-member
 /// administrator).
@@ -241,6 +268,7 @@ class FakeInstance implements HttpClientAdapter {
     this.version = '4.5.2',
     this.archiveMode = FakeArchiveMode.builtin,
     this.ragEnabled = true,
+    this.calendarEnabled = false,
     this.setupRequired = false,
     Map<String, FakeApiKey>? keys,
   }) : keys = keys ?? {validKey: const FakeApiKey()};
@@ -327,6 +355,13 @@ class FakeInstance implements HttpClientAdapter {
   String version;
   FakeArchiveMode archiveMode;
   bool ragEnabled;
+
+  /// `features.calendar`: the Instance looks for dates in Documents.
+  bool calendarEnabled;
+
+  /// The dates `GET /api/calendar` lists, filtered by `from` and `to`
+  /// and sorted by day like the real Instance.
+  List<FakeCalendarEvent> calendarEvents = const [];
   bool setupRequired;
   final Map<String, FakeApiKey> keys;
 
@@ -570,7 +605,7 @@ class FakeInstance implements HttpClientAdapter {
           if (is45) 'role': account.role,
         },
       'version': version,
-      'features': {'rag': ragEnabled, 'calendar': false},
+      'features': {'rag': ragEnabled, 'calendar': calendarEnabled},
       if (is45) 'archive': setupRequired ? null : _archive(),
       'login': {'password': true, 'sso': null},
     };
@@ -674,6 +709,46 @@ class FakeInstance implements HttpClientAdapter {
           'cache-control': ['private, max-age=300'],
         },
       );
+    }),
+    _Route('GET', r'/api/calendar', 'read', (fake, options, _) {
+      final query = options.uri.queryParameters;
+      final from = query['from'];
+      final to = query['to'];
+      final events =
+          fake.calendarEvents
+              .where(
+                (e) =>
+                    (from == null || e.date.compareTo(from) >= 0) &&
+                    (to == null || e.date.compareTo(to) <= 0),
+              )
+              .toList()
+            ..sort((a, b) => a.date.compareTo(b.date));
+      return _json(200, {
+        'enabled': fake.calendarEnabled,
+        'events': [
+          for (final e in events)
+            {
+              'id': e.id,
+              'documentId': e.documentId,
+              'documentTitle': e.documentTitle,
+              'url': 'https://paperless.example/documents/${e.documentId}',
+              'title': e.title,
+              'date': e.date,
+              'time': e.time,
+              'kind': e.kind,
+              'dismissed': false,
+            },
+        ],
+        'scannedDocuments': 0,
+        'scan': {
+          'running': false,
+          'done': 0,
+          'total': 0,
+          'found': 0,
+          'failed': 0,
+          'error': null,
+        },
+      });
     }),
     _Route('GET', r'/api/metadata', 'read', (fake, options, _) {
       final builtin = fake.archiveMode == FakeArchiveMode.builtin;

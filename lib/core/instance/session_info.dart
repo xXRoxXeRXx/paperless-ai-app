@@ -60,6 +60,7 @@ class SessionInfo {
     required this.authenticated,
     required this.setupRequired,
     required this.ragEnabled,
+    this.calendarEnabled = false,
     this.archive,
     this.user,
   });
@@ -95,6 +96,7 @@ class SessionInfo {
       authenticated: json['authenticated'] == true,
       setupRequired: json['setupRequired'] == true,
       ragEnabled: features is Map && features['rag'] == true,
+      calendarEnabled: features is Map && features['calendar'] == true,
       archive: archive,
       user: userJson is Map && userJson['username'] is String
           ? SessionUser(
@@ -123,6 +125,10 @@ class SessionInfo {
 
   /// `features.rag`: Archive Chat is switched on.
   final bool ragEnabled;
+
+  /// `features.calendar`: the Instance looks for dates (appointments, due
+  /// dates, deadlines) in Documents.
+  final bool calendarEnabled;
 
   /// Null on versions before 4.5 or while the archive is not configured.
   final ArchiveInfo? archive;

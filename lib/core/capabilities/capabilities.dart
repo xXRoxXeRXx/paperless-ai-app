@@ -14,7 +14,8 @@ enum Access {
   /// The API Key lacks the permission (scope) for it.
   missingPermission,
 
-  /// The Instance has the function switched off (chat without RAG).
+  /// The Instance has the function switched off (chat without RAG, no
+  /// date recognition).
   disabledOnInstance,
 
   /// Built-in Archive only: the key may upload, but there is no Library the
@@ -38,6 +39,7 @@ class Capabilities {
     required this.documentChat,
     required this.upload,
     required this.hasLibraries,
+    this.calendar = Access.disabledOnInstance,
     this.libraries = const [],
     this.uploadLibraries = const [],
     this.username,
@@ -86,6 +88,11 @@ class Capabilities {
           : Access.disabledOnInstance,
       documentChat: documentChat,
       upload: upload,
+      calendar: !scopes.read
+          ? Access.missingPermission
+          : session.calendarEnabled
+          ? Access.available
+          : Access.disabledOnInstance,
       hasLibraries: archive.hasLibraries,
       libraries: archive.hasLibraries ? libraries : const [],
       uploadLibraries: archive.hasLibraries
@@ -124,6 +131,9 @@ class Capabilities {
 
   /// Adding Documents.
   final Access upload;
+
+  /// The Calendar: needs the `read` scope and date recognition switched on.
+  final Access calendar;
 
   /// The Instance has Libraries (Built-in Archive). Library controls appear
   /// only when this is true.

@@ -27,6 +27,7 @@ m3.material.io renders with JavaScript and cannot be read by a fetch. Take value
 - Rows are `AppListItem`s on the Material 3 row sizes:
   - **Two-line** (recent chats, past chats): `singleLine: true`, title then kind and day, each ending in an ellipsis.
   - **Three-line** (every Document row: Documents, semantic results and the Overview's recent Documents, via `DocumentListRow`): correspondent as `overline`, one-line title, tag names or the search snippet as supporting text (two lines), date as `trailingText` at the end of the first line so the lines below run to the edge.
+  - **Calendar dates** (`CalendarEventItem`, Overview and Calendar): two-line, a 48dp `CalendarDayBadge` (month and day on `surfaceContainerHighest`, today on `primaryContainer`) leading, how far away it is (and its time) as `trailingText`, kind and Document below. The Calendar groups dates under `AppSectionHeading` month names.
 - Leading Document thumbnails are 56dp squares (`DocumentThumbnail.listImage`), vertically centred.
 - Leading icons in settings-like lists sit in a tonal circle (`leadingIconTone`, `AppTonalIcon`), like Android's Settings app. One tone per group; `error` for destructive rows.
 - Lists carry no pills or chips inside rows; details such as tag colours belong on the detail screen.

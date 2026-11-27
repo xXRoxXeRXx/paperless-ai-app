@@ -394,6 +394,104 @@
   "@homeSeeAll": {
     "description": "Button next to an Overview preview that opens the full list."
   },
+  "homeUpcoming": "Upcoming",
+  "@homeUpcoming": {
+    "description": "Heading of the next dates found in Documents on the Overview, above the latest Documents."
+  },
+  "homeUpcomingEmpty": "No upcoming dates.",
+  "@homeUpcomingEmpty": {
+    "description": "Shown on the Overview when no date lies ahead."
+  },
+  "homeUpcomingFailed": "Could not load the upcoming dates.",
+  "@homeUpcomingFailed": {
+    "description": "Shown on the Overview when the upcoming dates failed to load."
+  },
+  "calendarTitle": "Calendar",
+  "@calendarTitle": {
+    "description": "Title of the Calendar page."
+  },
+  "calendarDescription": "Appointments, due dates and deadlines found in your documents.",
+  "@calendarDescription": {
+    "description": "Intro at the top of the Calendar page."
+  },
+  "calendarUpcoming": "Upcoming",
+  "@calendarUpcoming": {
+    "description": "Calendar choice: dates from today on."
+  },
+  "calendarPast": "Past",
+  "@calendarPast": {
+    "description": "Calendar choice: dates before today."
+  },
+  "calendarUpcomingEmptyTitle": "No upcoming dates",
+  "@calendarUpcomingEmptyTitle": {
+    "description": "Calendar empty state when no date lies ahead."
+  },
+  "calendarUpcomingEmptyBody": "Dates appear here when your Instance finds them in processed documents.",
+  "@calendarUpcomingEmptyBody": {
+    "description": "Calendar empty state explanation."
+  },
+  "calendarPastEmptyTitle": "No past dates",
+  "@calendarPastEmptyTitle": {
+    "description": "Calendar empty state when no date lies in the past."
+  },
+  "calendarFailed": "Could not load the calendar",
+  "@calendarFailed": {
+    "description": "Title of the Calendar error state."
+  },
+  "calendarUntitledDocument": "Untitled document",
+  "@calendarUntitledDocument": {
+    "description": "Stands in for the title of a Document without one, under a calendar date."
+  },
+  "calendarKindAppointment": "Appointment",
+  "@calendarKindAppointment": {
+    "description": "Kind of a calendar date."
+  },
+  "calendarKindDue": "Payment",
+  "@calendarKindDue": {
+    "description": "Kind of a calendar date: a payment is due."
+  },
+  "calendarKindDeadline": "Deadline",
+  "@calendarKindDeadline": {
+    "description": "Kind of a calendar date."
+  },
+  "calendarKindExpiry": "Expiry",
+  "@calendarKindExpiry": {
+    "description": "Kind of a calendar date: something runs out."
+  },
+  "calendarKindOther": "Date",
+  "@calendarKindOther": {
+    "description": "Kind of a calendar date that fits no other kind."
+  },
+  "calendarToday": "Today",
+  "@calendarToday": {
+    "description": "A calendar date that is today."
+  },
+  "calendarTomorrow": "Tomorrow",
+  "@calendarTomorrow": {
+    "description": "A calendar date that is tomorrow."
+  },
+  "calendarYesterday": "Yesterday",
+  "@calendarYesterday": {
+    "description": "A calendar date that was yesterday."
+  },
+  "calendarInDays": "in {count, plural, =1{1 day} other{{count} days}}",
+  "@calendarInDays": {
+    "description": "How far ahead a calendar date lies.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "calendarDaysAgo": "{count, plural, =1{1 day ago} other{{count} days ago}}",
+  "@calendarDaysAgo": {
+    "description": "How long ago a calendar date was.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "homeCapabilitiesChecking": "Checking what this Instance allows…",
   "@homeCapabilitiesChecking": {
     "description": "Shown while the Capabilities are detected."

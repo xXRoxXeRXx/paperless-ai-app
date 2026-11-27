@@ -1,0 +1,108 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../app/router.dart';
+import '../../../core/clock/now.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_list_item.dart';
+import '../../../l10n/generated/app_localizations.dart';
+import '../data/calendar_event.dart';
+
+/// One date found in a Document, kept to two lines: a badge with its
+/// month and day, its title with how far away it is (and its time), and
+/// its kind with the Document it comes from. Tapping it opens that
+/// Document.
+class CalendarEventItem extends ConsumerWidget {
+  const CalendarEventItem({super.key, required this.event});
+
+  final CalendarEvent event;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final now = ref.watch(nowProvider)();
+    final today = DateTime(now.year, now.month, now.day);
+    final days = event.day.difference(today).inDays;
+    final when = calendarRelativeDayText(l10n, days);
+    final document = event.documentTitle ?? l10n.calendarUntitledDocument;
+    return AppListItem(
+      leading: CalendarDayBadge(day: event.day, isToday: days == 0),
+      title: event.title,
+      trailingText: event.time == null ? when : '$when · ${event.time}',
+      subtitle: '${calendarKindText(l10n, event.kind)} · $document',
+      singleLine: true,
+      onTap: () => context.push(AppRoutes.documentDetail(event.documentId)),
+    );
+  }
+}
+
+/// The month and day of a date, stacked in a small rounded box; today's
+/// box is filled in the primary container colour.
+class CalendarDayBadge extends StatelessWidget {
+  const CalendarDayBadge({super.key, required this.day, this.isToday = false});
+
+  final DateTime day;
+  final bool isToday;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final foreground = isToday ? colors.onPrimaryContainer : colors.onSurface;
+    return Container(
+      width: 48,
+      height: 48,
+      decoration: BoxDecoration(
+        color: isToday
+            ? colors.primaryContainer
+            : colors.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(AppShapeTokens.small),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            DateFormat.MMM(locale).format(day).replaceAll('.', ''),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: isToday
+                  ? colors.onPrimaryContainer
+                  : colors.onSurfaceVariant,
+              height: 1.1,
+            ),
+          ),
+          Text(
+            '${day.day}',
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: foreground,
+              height: 1.1,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Translated name of a [CalendarEventKind].
+String calendarKindText(AppLocalizations l10n, CalendarEventKind kind) =>
+    switch (kind) {
+      CalendarEventKind.appointment => l10n.calendarKindAppointment,
+      CalendarEventKind.due => l10n.calendarKindDue,
+      CalendarEventKind.deadline => l10n.calendarKindDeadline,
+      CalendarEventKind.expiry => l10n.calendarKindExpiry,
+      CalendarEventKind.other => l10n.calendarKindOther,
+    };
+
+/// How far a date [days] away from today is: today, tomorrow, in 5 days,
+/// yesterday, 5 days ago.
+String calendarRelativeDayText(AppLocalizations l10n, int days) =>
+    switch (days) {
+      0 => l10n.calendarToday,
+      1 => l10n.calendarTomorrow,
+      -1 => l10n.calendarYesterday,
+      > 1 => l10n.calendarInDays(days),
+      _ => l10n.calendarDaysAgo(-days),
+    };
