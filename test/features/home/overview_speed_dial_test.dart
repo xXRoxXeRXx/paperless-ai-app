@@ -33,8 +33,8 @@ void main() {
     expect(find.text('Quick actions'), findsNothing);
   });
 
-  testWidgets('tapping it shows "Scan paper" and "Upload" over a dimmed '
-      'backdrop; tapping again closes it', (tester) async {
+  testWidgets('tapping it shows "Scan paper" and "Upload" above it; tapping '
+      'again closes it', (tester) async {
     await _startConnected(tester, FakeInstance());
 
     await tester.tap(overviewSpeedDial);
@@ -51,7 +51,7 @@ void main() {
     expect(overviewSpeedDialBackdrop, findsNothing);
   });
 
-  testWidgets('tapping the backdrop closes it', (tester) async {
+  testWidgets('tapping outside the menu closes it', (tester) async {
     await _startConnected(tester, FakeInstance());
 
     await tester.tap(overviewSpeedDial);

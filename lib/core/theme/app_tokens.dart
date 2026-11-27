@@ -93,20 +93,6 @@ abstract final class AppSizeTokens {
   /// Diameter of a floating action button, such as the Overview's
   /// Speed-Dial.
   static const fab = 56.0;
-
-  /// Diameter of a small floating action button, such as an action of the
-  /// open Speed-Dial.
-  static const fabSmall = 40.0;
-}
-
-/// Depth: how far an element floats above the page, and how much the
-/// page dims beneath an overlay.
-abstract final class AppElevationTokens {
-  /// A small element floating over the page, such as a Speed-Dial label.
-  static const raised = 2.0;
-
-  /// Opacity of the scrim that dims the app beneath an open overlay.
-  static const scrimOpacity = 0.4;
 }
 
 /// Ready-made radii built from [AppShapeTokens].

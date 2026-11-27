@@ -1,18 +1,20 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../scan/presentation/scan_capture.dart';
 import '../../upload/presentation/upload_entry.dart';
 
-/// The Overview's floating button for adding Documents: tapping it opens
-/// "Scan paper" and "Upload" over a dimmed backdrop. Shows nothing unless
-/// the [Capabilities] allow uploading, which a scan needs too.
+/// The Overview's floating button for adding Documents, built as a
+/// Material 3 FAB menu: tapping it opens "Scan paper" and "Upload" above
+/// it. Shows nothing unless the [Capabilities] allow uploading, which a
+/// scan needs too.
 class OverviewSpeedDial extends ConsumerWidget {
   const OverviewSpeedDial({super.key});
 
@@ -31,15 +33,24 @@ class _SpeedDial extends ConsumerStatefulWidget {
   ConsumerState<_SpeedDial> createState() => _SpeedDialState();
 }
 
-class _SpeedDialState extends ConsumerState<_SpeedDial> {
+class _SpeedDialState extends ConsumerState<_SpeedDial>
+    with SingleTickerProviderStateMixin {
   final _portal = OverlayPortalController();
   final _link = LayerLink();
   late final GoRouter _router;
 
+  /// 0 while closed, 1 while open; drives the button's morph and the
+  /// staggered entrance of the menu items.
+  late final AnimationController _progress = AnimationController(
+    vsync: this,
+    duration: AppMotionTokens.medium,
+    reverseDuration: AppMotionTokens.short,
+  );
+
   @override
   void initState() {
     super.initState();
-    // The backdrop lies over the whole app: it goes with any navigation,
+    // The open menu lies over the whole app: it goes with any navigation,
     // also one the user did not start here, such as a share.
     _router = ref.read(routerProvider)..routerDelegate.addListener(_close);
   }
@@ -47,13 +58,24 @@ class _SpeedDialState extends ConsumerState<_SpeedDial> {
   @override
   void dispose() {
     _router.routerDelegate.removeListener(_close);
+    _progress.dispose();
     super.dispose();
   }
 
-  void _open() => setState(_portal.show);
+  void _open() {
+    setState(_portal.show);
+    _progress.forward();
+  }
 
   void _close() {
-    if (mounted && _portal.isShowing) setState(_portal.hide);
+    if (!mounted ||
+        !_portal.isShowing ||
+        _progress.status == AnimationStatus.reverse) {
+      return;
+    }
+    _progress.reverse().whenComplete(() {
+      if (mounted && _progress.isDismissed) setState(_portal.hide);
+    });
   }
 
   void _upload() {
@@ -68,155 +90,171 @@ class _SpeedDialState extends ConsumerState<_SpeedDial> {
 
   @override
   Widget build(BuildContext context) {
-    final open = _portal.isShowing;
-    // Over the whole app, so the backdrop dims the navigation bar too. The
-    // open button sits in that overlay, above the backdrop, where the
-    // closed one was.
+    // The open menu sits in the root overlay so it floats above the
+    // navigation bar; its button takes the place of the closed one.
     return OverlayPortal(
       overlayLocation: OverlayChildLocation.rootOverlay,
       controller: _portal,
       overlayChildBuilder: _buildOpen,
       child: CompositedTransformTarget(
         link: _link,
-        child: open
+        child: _portal.isShowing
             ? const SizedBox.square(dimension: AppSizeTokens.fab)
-            : _MainButton(open: false, onPressed: _open),
+            : _ToggleButton(open: false, progress: _progress, onPressed: _open),
       ),
     );
   }
 
   Widget _buildOpen(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: AppMotionTokens.short,
-      builder: (context, t, child) => Opacity(opacity: t, child: child),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: GestureDetector(
-              key: const Key('overview-speed-dial-backdrop'),
-              behavior: HitTestBehavior.opaque,
-              onTap: _close,
-              child: ColoredBox(
-                color: Theme.of(context).colorScheme.scrim
-                    .withValues(alpha: AppElevationTokens.scrimOpacity),
-              ),
-            ),
+    final items = [
+      (Icons.document_scanner_outlined, l10n.homeScan, _scan),
+      (Icons.upload_file_outlined, l10n.homeUpload, _upload),
+    ];
+    return Stack(
+      children: [
+        // Material 3 draws no scrim behind a FAB menu; a tap anywhere
+        // outside it still closes it.
+        Positioned.fill(
+          child: GestureDetector(
+            key: const Key('overview-speed-dial-backdrop'),
+            behavior: HitTestBehavior.opaque,
+            onTap: _close,
+            child: const SizedBox.expand(),
           ),
-          CompositedTransformFollower(
-            link: _link,
-            targetAnchor: Alignment.bottomRight,
-            followerAnchor: Alignment.bottomRight,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                _Action(
-                  icon: Icons.document_scanner_outlined,
-                  label: l10n.homeScan,
-                  onPressed: _scan,
+        ),
+        CompositedTransformFollower(
+          link: _link,
+          targetAnchor: Alignment.bottomRight,
+          followerAnchor: Alignment.bottomRight,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (final (index, (icon, label, onPressed))
+                  in items.indexed) ...[
+                _MenuItem(
+                  icon: icon,
+                  label: label,
+                  onPressed: onPressed,
+                  animation: _entrance(index, items.length),
                 ),
-                const SizedBox(height: AppSpacingTokens.md),
-                _Action(
-                  icon: Icons.upload_file_outlined,
-                  label: l10n.homeUpload,
-                  onPressed: _upload,
+                SizedBox(
+                  height: index < items.length - 1
+                      ? AppSpacingTokens.xs
+                      : AppSpacingTokens.sm,
                 ),
-                const SizedBox(height: AppSpacingTokens.lg),
-                _MainButton(open: true, onPressed: _close),
               ],
-            ),
+              _ToggleButton(open: true, progress: _progress, onPressed: _close),
+            ],
           ),
-        ],
+        ),
+      ],
+    );
+  }
+
+  /// The item nearest the button comes in first, the top one last.
+  Animation<double> _entrance(int index, int count) {
+    const stagger = 0.2;
+    final start = (count - 1 - index) * stagger;
+    return CurvedAnimation(
+      parent: _progress,
+      curve: Interval(
+        start,
+        start + 1 - (count - 1) * stagger,
+        curve: AppMotionTokens.standard,
       ),
     );
   }
 }
 
-/// The large accent button: a plus while closed, a cross while open.
-class _MainButton extends StatelessWidget {
-  const _MainButton({required this.open, required this.onPressed});
+/// The FAB that opens and closes the menu. Closed it is the theme's plain
+/// Material 3 FAB; opening morphs it into a round, primary close button.
+class _ToggleButton extends StatelessWidget {
+  const _ToggleButton({
+    required this.open,
+    required this.progress,
+    required this.onPressed,
+  });
 
   final bool open;
+  final Animation<double> progress;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final ink = context.ink;
-    return FloatingActionButton(
-      key: const Key('overview-speed-dial'),
-      heroTag: null,
-      backgroundColor: ink.accent,
-      foregroundColor: ink.onAccent,
-      tooltip: open ? l10n.homeSpeedDialClose : l10n.homeSpeedDialOpen,
-      onPressed: onPressed,
-      child: Icon(open ? Icons.close : Icons.add),
+    final colors = Theme.of(context).colorScheme;
+    return AnimatedBuilder(
+      animation: progress,
+      builder: (context, _) {
+        final t = AppMotionTokens.standard.transform(progress.value);
+        return FloatingActionButton(
+          key: const Key('overview-speed-dial'),
+          heroTag: null,
+          backgroundColor: Color.lerp(
+            colors.primaryContainer,
+            colors.primary,
+            t,
+          ),
+          foregroundColor: Color.lerp(
+            colors.onPrimaryContainer,
+            colors.onPrimary,
+            t,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(
+              lerpDouble(AppShapeTokens.medium, AppSizeTokens.fab / 2, t)!,
+            ),
+          ),
+          tooltip: open ? l10n.homeSpeedDialClose : l10n.homeSpeedDialOpen,
+          onPressed: onPressed,
+          child: Icon(t < 0.5 ? Icons.add : Icons.close),
+        );
+      },
     );
   }
 }
 
-/// One action of the open Speed-Dial: its label beside a small button,
-/// both tappable.
-class _Action extends StatelessWidget {
-  const _Action({
+/// One item of the open menu: a Material 3 FAB menu item, icon and label
+/// in one flat pill that grows out from the button's edge.
+class _MenuItem extends StatelessWidget {
+  const _MenuItem({
     required this.icon,
     required this.label,
     required this.onPressed,
+    required this.animation,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onPressed;
+  final Animation<double> animation;
 
   @override
   Widget build(BuildContext context) {
-    final ink = context.ink;
-    final textTheme = Theme.of(context).textTheme;
-    return Padding(
-      // Centres the small button above the large one.
-      padding: const EdgeInsets.only(
-        right: (AppSizeTokens.fab - AppSizeTokens.fabSmall) / 2,
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Material(
-            color: ink.surface,
-            shape: const StadiumBorder(),
-            elevation: AppElevationTokens.raised,
-            child: InkWell(
-              customBorder: const StadiumBorder(),
-              onTap: onPressed,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacingTokens.md,
-                  vertical: AppSpacingTokens.xs,
-                ),
-                child: Text(
-                  label,
-                  style: textTheme.labelLarge?.copyWith(
-                    color: ink.text,
-                    fontWeight: AppTypeTokens.emphasis,
-                  ),
-                ),
-              ),
-            ),
+    return FadeTransition(
+      opacity: animation,
+      child: SizeTransition(
+        sizeFactor: animation,
+        axis: Axis.horizontal,
+        alignment: Alignment.centerRight,
+        child: FloatingActionButton.extended(
+          heroTag: null,
+          elevation: 0,
+          focusElevation: 0,
+          hoverElevation: 0,
+          highlightElevation: 0,
+          shape: const StadiumBorder(),
+          extendedPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpacingTokens.lg,
           ),
-          const SizedBox(width: AppSpacingTokens.md),
-          // The label says what it does; the button stays out of the
-          // semantics tree so it is announced once.
-          ExcludeSemantics(
-            child: FloatingActionButton.small(
-              heroTag: null,
-              backgroundColor: ink.accentSoft,
-              foregroundColor: ink.accentText,
-              onPressed: onPressed,
-              child: Icon(icon),
-            ),
-          ),
-        ],
+          extendedIconLabelSpacing: AppSpacingTokens.sm,
+          extendedTextStyle: Theme.of(context).textTheme.titleMedium,
+          onPressed: onPressed,
+          icon: Icon(icon),
+          label: Text(label),
+        ),
       ),
     );
   }

@@ -36,7 +36,7 @@ Future<void> openSettings(WidgetTester tester) async {
 /// The Speed-Dial button of the Overview, open or closed.
 final overviewSpeedDial = find.byKey(const Key('overview-speed-dial'));
 
-/// The dimmed backdrop behind the open Speed-Dial button.
+/// The area around the open Speed-Dial menu that closes it on a tap.
 final overviewSpeedDialBackdrop = find.byKey(
   const Key('overview-speed-dial-backdrop'),
 );
