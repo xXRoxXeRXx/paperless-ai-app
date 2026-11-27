@@ -8,8 +8,6 @@
   "startWelcome": "Willkommen bei Paperless-AI",
   "startUnofficialBadge": "Inoffizieller Community-Client",
   "settingsTitle": "Einstellungen",
-  "languageSectionTitle": "Sprache",
-  "languageSystem": "Systemsprache",
   "cacheSectionTitle": "Speicher",
   "cacheSize": "Cache-Größe",
   "cacheLimit": "Cache-Grenze",

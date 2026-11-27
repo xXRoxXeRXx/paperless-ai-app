@@ -32,14 +32,6 @@
   "@settingsTitle": {
     "description": "Title of the Settings screen and tooltip of the button that opens it."
   },
-  "languageSectionTitle": "Language",
-  "@languageSectionTitle": {
-    "description": "Heading above the language choice in Settings."
-  },
-  "languageSystem": "System language",
-  "@languageSystem": {
-    "description": "Language option that follows the device language."
-  },
   "cacheSectionTitle": "Storage",
   "@cacheSectionTitle": {
     "description": "Heading above the cache settings."

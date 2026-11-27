@@ -142,35 +142,33 @@ void main() {
   });
 
   group('language', () {
-    testWidgets('user can switch the app to German, and it stays German '
-        'after a restart', (tester) async {
-      final preferences = FakePreferenceStore();
-      Future<void> pump() => pumpTestApp(tester, preferences: preferences);
-      await pump();
-      await openSettings(tester);
-
-      await tester.tap(find.text('Deutsch'));
-      await tester.pumpAndSettle();
-      expect(find.text('Einstellungen'), findsOneWidget);
-
-      await restart(tester, pump);
-      expect(find.text('Willkommen bei Paperless-AI'), findsOneWidget);
-    });
-
-    testWidgets('system language follows the device again', (tester) async {
+    testWidgets('the app follows the system language and Settings offers '
+        'no language choice', (tester) async {
       tester.platformDispatcher.localesTestValue = const [Locale('de', 'DE')];
       addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+      // Tall enough to build every row of Settings at once.
+      tester.view.physicalSize = const Size(1200, 6000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       await pumpTestApp(tester);
       await tester.tap(find.byTooltip('Einstellungen'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('English'));
-      await tester.pumpAndSettle();
-      expect(find.text('Settings'), findsOneWidget);
+      expect(find.text('Lizenz'), findsOneWidget);
+      for (final option in ['Sprache', 'Systemsprache', 'Deutsch', 'English']) {
+        expect(find.text(option), findsNothing);
+      }
+    });
 
-      await tester.tap(find.text('System language'));
-      await tester.pumpAndSettle();
-      expect(find.text('Einstellungen'), findsOneWidget);
+    testWidgets('a language picked in an earlier version is ignored', (
+      tester,
+    ) async {
+      tester.platformDispatcher.localesTestValue = const [Locale('de', 'DE')];
+      addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+      final preferences = FakePreferenceStore()..values['language'] = 'english';
+      await pumpTestApp(tester, preferences: preferences);
+
+      expect(find.text('Willkommen bei Paperless-AI'), findsOneWidget);
     });
   });
 
