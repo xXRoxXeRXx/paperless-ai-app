@@ -7,7 +7,7 @@ import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/semantic_match.dart';
 import 'document_row.dart';
-import 'document_list_segment.dart';
+import '../../../core/widgets/app_segmented_list.dart';
 import 'semantic_search_controller.dart';
 
 /// The semantic search results, most relevant first, with the prompt,
@@ -45,9 +45,9 @@ class SemanticResultsView extends ConsumerWidget {
       );
     }
     return ListView.builder(
-      padding: documentListPadding,
+      padding: listPagePadding,
       itemCount: matches.length,
-      itemBuilder: (context, index) => documentListSegment(
+      itemBuilder: (context, index) => appListSegment(
         index: index,
         count: matches.length,
         child: _SemanticMatchTile(match: matches[index]),

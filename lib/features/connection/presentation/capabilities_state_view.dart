@@ -4,18 +4,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../core/widgets/app_button.dart';
-import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_list_item.dart';
+import '../../../core/widgets/app_segmented_list.dart';
+import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
-/// Shows [builder] with the current [Capabilities], a progress note while
-/// they are detected for the first time, or the failure with a "check
-/// again" action. Shows nothing while disconnected.
+/// Shows [builder] with the current [Capabilities]; while they are
+/// detected for the first time, or when that failed, a group of rows says
+/// so the way the Instance page does: a "checking" row, or the failure
+/// and a "check again" row. Shows nothing while disconnected.
 class CapabilitiesStateView extends ConsumerWidget {
-  const CapabilitiesStateView({super.key, required this.builder});
+  const CapabilitiesStateView({
+    super.key,
+    required this.builder,
+    this.padding = const EdgeInsets.only(top: AppSpacingTokens.lg),
+  });
 
   final Widget Function(BuildContext context, Capabilities capabilities)
   builder;
+
+  /// Space around the "checking" and failure rows; a screen without a
+  /// side gutter of its own passes [listPagePadding] in here.
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -23,61 +33,44 @@ class CapabilitiesStateView extends ConsumerWidget {
     final state = ref.watch(capabilitiesProvider);
 
     if (state.hasError && !state.isLoading) {
-      return _Failure(
-        message: errorText(l10n, state.error),
-        onRetry: () => ref.read(capabilitiesProvider.notifier).recheck(),
+      return Padding(
+        padding: padding,
+        child: AppSegmentedList(
+          children: [
+            AppListItem(
+              leadingIcon: Icons.error_outline,
+              leadingIconTone: AppIconTone.error,
+              title: l10n.capabilitiesCheckFailed,
+              subtitle: errorText(l10n, state.error),
+            ),
+            AppListItem(
+              leadingIcon: Icons.refresh,
+              leadingIconTone: AppIconTone.secondary,
+              title: l10n.capabilitiesCheckAgain,
+              onTap: () => ref.read(capabilitiesProvider.notifier).recheck(),
+            ),
+          ],
+        ),
       );
     }
     final capabilities = state.value;
     if (capabilities != null) return builder(context, capabilities);
     if (!state.isLoading) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacingTokens.lg),
-      child: Row(
+      padding: padding,
+      child: AppSegmentedList(
         children: [
-          const SizedBox.square(
-            dimension: AppSpacingTokens.lg,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-          const SizedBox(width: AppSpacingTokens.md),
-          Expanded(child: Text(l10n.homeCapabilitiesChecking)),
-        ],
-      ),
-    );
-  }
-}
-
-class _Failure extends StatelessWidget {
-  const _Failure({required this.message, required this.onRetry});
-
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return AppCard(
-      tone: AppCardTone.error,
-      // Builder: the text styles come from the card's recolored theme.
-      child: Builder(
-        builder: (context) {
-          final textTheme = Theme.of(context).textTheme;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(l10n.capabilitiesCheckFailed, style: textTheme.titleMedium),
-              const SizedBox(height: AppSpacingTokens.sm),
-              Text(message, style: textTheme.bodyMedium),
-              const SizedBox(height: AppSpacingTokens.md),
-              AppButton(
-                label: l10n.capabilitiesCheckAgain,
-                icon: Icons.refresh,
-                style: AppButtonStyle.tonal,
-                onPressed: onRetry,
+          AppListItem(
+            leading: const SizedBox.square(
+              dimension: AppSizeTokens.tonalIcon,
+              child: Padding(
+                padding: EdgeInsets.all(AppSpacingTokens.sm),
+                child: CircularProgressIndicator(),
               ),
-            ],
-          );
-        },
+            ),
+            title: l10n.homeCapabilitiesChecking,
+          ),
+        ],
       ),
     );
   }

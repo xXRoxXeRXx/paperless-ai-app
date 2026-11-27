@@ -58,6 +58,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
       appBar: AppBar(title: Text(l10n.uploadTitle)),
       body: SafeArea(
         child: CapabilitiesStateView(
+          padding: const EdgeInsets.all(AppSpacingTokens.md),
           builder: (context, caps) {
             final reason = unavailableReasonText(
               l10n,
