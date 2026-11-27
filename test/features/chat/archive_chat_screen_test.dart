@@ -83,6 +83,23 @@ void main() {
     expect(find.byTooltip('Send'), findsOneWidget);
   });
 
+  testWidgets('New chat appears once the conversation has started and '
+      'goes again when it starts a new one', (tester) async {
+    final instance = FakeInstance()
+      ..chatChunks = [FakeSse.delta('Yes.'), FakeSse.done()];
+    await openArchiveChat(tester, instance);
+    expect(find.byTooltip('New chat'), findsNothing);
+
+    await sendChatQuestion(tester, 'Is it paid?');
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('New chat'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('New chat'));
+    await tester.pumpAndSettle();
+    expect(find.text('Is it paid?'), findsNothing);
+    expect(find.byTooltip('New chat'), findsNothing);
+  });
+
   testWidgets('the stop button ends the answer and keeps its text', (
     tester,
   ) async {
