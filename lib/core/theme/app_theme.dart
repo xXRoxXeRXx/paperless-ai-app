@@ -7,9 +7,8 @@ import 'app_tokens.dart';
 ///
 /// This is the single theme layer: Material 3 as the base, coloured with
 /// the neutral Ink palette and the chosen [AppAccent] (no seed tinting),
-/// with Expressive-style tokens (Roboto type, rounder shapes, 1px hairline
-/// borders, springy motion) on top. Change the look here, not in feature
-/// widgets.
+/// and the Material 3 component defaults wherever the app has no reason to
+/// differ (`docs/design.md`). Change the look here, not in feature widgets.
 abstract final class AppTheme {
   static ThemeData light([AppAccent accent = AppAccent.iris]) =>
       build(Brightness.light, accent);
@@ -29,8 +28,13 @@ abstract final class AppTheme {
     );
     // Material 3's type scale as it is, in the bundled Roboto.
     final text = base.textTheme;
-    final hairline = BorderSide(color: ink.border);
-    const inputRadius = BorderRadius.all(Radius.circular(AppShapeTokens.input));
+    OutlineInputBorder inputBorder(Color color, [double width = 1]) =>
+        OutlineInputBorder(
+          borderRadius: const BorderRadius.all(
+            Radius.circular(AppShapeTokens.extraSmall),
+          ),
+          borderSide: BorderSide(color: color, width: width),
+        );
 
     return base.copyWith(
       textTheme: text,
@@ -51,27 +55,10 @@ abstract final class AppTheme {
             ?.merge(text.headlineSmall)
             .copyWith(color: ink.text),
       ),
-      cardTheme: CardThemeData(
-        elevation: 0,
-        color: ink.surface,
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadii.large,
-          side: hairline,
-        ),
-      ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           shape: const StadiumBorder(),
           minimumSize: const Size(64, 52),
-          textStyle: text.labelLarge,
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          shape: const StadiumBorder(),
-          minimumSize: const Size(64, 52),
-          side: BorderSide(color: ink.borderStrong),
           textStyle: text.labelLarge,
         ),
       ),
@@ -89,25 +76,17 @@ abstract final class AppTheme {
           selectedForegroundColor: ink.accentText,
         ),
       ),
-      chipTheme: ChipThemeData(
-        shape: const RoundedRectangleBorder(borderRadius: AppRadii.full),
-        side: hairline,
-      ),
+      // Material 3 outlined text fields (Compose OutlinedTextField
+      // tokens): no fill, a 1dp outline, 2dp primary when focused, 4dp
+      // corners. Chips keep the Material 3 defaults, so no chip theme.
       inputDecorationTheme: InputDecorationThemeData(
-        filled: true,
-        fillColor: ink.surface,
-        border: OutlineInputBorder(
-          borderRadius: inputRadius,
-          borderSide: hairline,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: inputRadius,
-          borderSide: hairline,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: inputRadius,
-          borderSide: BorderSide(color: ink.accent, width: 1.5),
-        ),
+        filled: false,
+        border: inputBorder(colors.outline),
+        enabledBorder: inputBorder(colors.outline),
+        focusedBorder: inputBorder(colors.primary, 2),
+        errorBorder: inputBorder(colors.error),
+        focusedErrorBorder: inputBorder(colors.error, 2),
+        disabledBorder: inputBorder(colors.onSurface.withValues(alpha: 0.12)),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: ink.surface,
@@ -139,9 +118,8 @@ abstract final class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: ink.surface,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
+        shape: const RoundedRectangleBorder(
           borderRadius: AppRadii.extraLarge,
-          side: hairline,
         ),
       ),
       listTileTheme: ListTileThemeData(

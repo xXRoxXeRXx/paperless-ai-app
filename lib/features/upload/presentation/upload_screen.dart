@@ -20,6 +20,7 @@ import '../../../core/widgets/app_date_range_picker.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_menu_button.dart';
+import '../../../core/widgets/app_outlined_text_field.dart';
 import '../../../core/widgets/app_section_heading.dart';
 import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_state_view.dart';
@@ -278,10 +279,10 @@ class _UploadBodyState extends ConsumerState<_UploadBody> {
     ];
     return [
       AppSectionHeading(l10n.uploadDetailsHeading),
-      TextField(
+      AppOutlinedTextField(
         controller: _title,
+        label: l10n.uploadTitleLabel,
         textInputAction: TextInputAction.done,
-        decoration: InputDecoration(labelText: l10n.uploadTitleLabel),
       ),
       const SizedBox(height: AppSpacingTokens.md),
       AppSegmentedList(

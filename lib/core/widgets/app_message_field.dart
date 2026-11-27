@@ -55,7 +55,7 @@ class _AppMessageFieldState extends State<AppMessageField> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    // The app's input theme fills and frames text fields; inside the pill
+    // The app's input theme outlines text fields; inside the pill
     // the field must stay plain, as in the search bar.
     return Theme(
       data: theme.copyWith(

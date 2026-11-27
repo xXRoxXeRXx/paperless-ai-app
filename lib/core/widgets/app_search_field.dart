@@ -29,7 +29,7 @@ class AppSearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    // The app's input theme fills and frames text fields; a search bar is
+    // The app's input theme outlines text fields; a search bar is
     // a plain pill, so its inner field must not inherit that.
     return Theme(
       data: theme.copyWith(
