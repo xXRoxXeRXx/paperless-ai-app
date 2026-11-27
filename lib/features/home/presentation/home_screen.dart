@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/capabilities/capabilities.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_brand.dart';
 import '../../../core/widgets/app_refresh.dart';
@@ -60,27 +59,20 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-/// The logo mark with a large "Paperless-AI" beside it.
+/// The logo mark with "Paperless-AI" beside it, in the app bar's title
+/// style.
 class _BrandTitle extends StatelessWidget {
   const _BrandTitle();
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.headlineSmall;
-    return Row(
+    return const Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const AppBrandMark(),
-        const SizedBox(width: AppSpacingTokens.sm),
+        AppBrandMark(),
+        SizedBox(width: AppSpacingTokens.sm),
         Flexible(
-          child: Text(
-            AppWordmark.name,
-            overflow: TextOverflow.ellipsis,
-            style: style?.copyWith(
-              color: context.ink.text,
-              fontWeight: AppTypeTokens.emphasis,
-            ),
-          ),
+          child: Text(AppWordmark.name, overflow: TextOverflow.ellipsis),
         ),
       ],
     );

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/theme/app_theme.dart';
@@ -47,10 +48,34 @@ void main() {
       );
       expect(title, findsOneWidget);
       expect(
-        tester.widget<Text>(title).style?.fontSize,
+        _shownStyle(tester, title).fontSize,
         Theme.of(tester.element(title)).textTheme.headlineSmall?.fontSize,
       );
       expect(find.text('v4.6.1'), findsNothing);
+    });
+
+    testWidgets('the other tabs title their app bars in the same size and '
+        'weight', (tester) async {
+      await _startConnected(tester, FakeInstance());
+      final brand = _shownStyle(
+        tester,
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('Paperless-AI'),
+        ),
+      );
+
+      await openTab(tester, 'Documents');
+      final documents = _shownStyle(
+        tester,
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('Documents'),
+        ),
+      );
+
+      expect(documents.fontSize, brand.fontSize);
+      expect(documents.fontWeight, brand.fontWeight);
     });
 
     testWidgets('leaves out the connection card and the quick actions', (
@@ -584,3 +609,8 @@ Future<void> _tapRecent(WidgetTester tester, Finder target) async {
   await tester.tap(target);
   await tester.pumpAndSettle();
 }
+
+/// The style [text] is painted in, after the app bar's and the theme's
+/// defaults are applied.
+TextStyle _shownStyle(WidgetTester tester, Finder text) =>
+    tester.renderObject<RenderParagraph>(text).text.style!;

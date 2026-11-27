@@ -43,7 +43,12 @@ abstract final class AppTheme {
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: text.titleLarge?.copyWith(color: ink.text),
+        // Every app bar titles in the Overview's large headline. The text
+        // theme carries no sizes until Theme.of merges them in, so the
+        // style takes its size from the typography's geometry here.
+        titleTextStyle: base.typography.englishLike.headlineSmall
+            ?.merge(text.headlineSmall)
+            .copyWith(color: ink.text),
       ),
       cardTheme: CardThemeData(
         elevation: 0,
