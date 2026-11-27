@@ -50,21 +50,18 @@ abstract final class AppMotionTokens {
 
 /// Type adjustments on top of the Material type scale.
 abstract final class AppTypeTokens {
-  /// The bundled sans family of all text (`assets/fonts`, SIL OFL 1.1).
-  static const family = 'Geist';
+  /// The bundled sans family of all text, Material 3's Roboto
+  /// (`assets/fonts`, SIL OFL 1.1).
+  static const family = 'Roboto';
 
-  /// Tight tracking of display, headline and title styles, as a share of
-  /// the font size (-0.018em).
-  static const tightTracking = -0.018;
-
-  /// Weight of emphasised text: Expressive headings, titles and labels,
-  /// and the header row of a table.
-  static const emphasis = FontWeight.w600;
+  /// Weight of emphasised text, such as the header row of a table:
+  /// Roboto Medium, the weight Material 3 emphasises with.
+  static const emphasis = FontWeight.w500;
 
   /// Code and technical values (Document IDs, Instance URLs, versions) are
   /// set in this bundled font family, at this share of the size of the
   /// text around it, so its wider letters do not look larger.
-  static const monospaceFamily = 'Geist Mono';
+  static const monospaceFamily = 'Roboto Mono';
   static const monospaceScale = 0.875;
 }
 

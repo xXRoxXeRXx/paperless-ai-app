@@ -140,7 +140,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     );
   }
 
-  /// Technical values (URL, key) are typed in Geist Mono.
+  /// Technical values (URL, key) are typed in Roboto Mono.
   TextStyle? _mono(ThemeData theme) => theme.textTheme.bodyLarge?.copyWith(
     fontFamily: AppTypeTokens.monospaceFamily,
   );

@@ -65,7 +65,7 @@ class AppListItem extends StatelessWidget {
   /// content of the screen instead of the edges of a card.
   final bool inset;
 
-  /// Sets the [subtitle] in Geist Mono, for technical values such as an
+  /// Sets the [subtitle] in Roboto Mono, for technical values such as an
   /// Instance URL or a version number.
   final bool monospaceSubtitle;
 

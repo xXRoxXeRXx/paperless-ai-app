@@ -49,24 +49,23 @@ flutter:
     - assets/fonts/OFL.txt
 
   fonts:
-    # Geist and Geist Mono (vercel/geist-font, SIL OFL 1.1).
-    - family: Geist
+    # Roboto and Roboto Mono, the Material 3 type faces
+    # (googlefonts/roboto-3-classic v3.016, googlefonts/RobotoMono;
+    # SIL OFL 1.1). Bundled so text looks the same on devices whose
+    # maker replaces the system font.
+    - family: Roboto
       fonts:
-        - asset: assets/fonts/Geist-Regular.ttf
+        - asset: assets/fonts/Roboto-Regular.ttf
           weight: 400
-        - asset: assets/fonts/Geist-Medium.ttf
+        - asset: assets/fonts/Roboto-Medium.ttf
           weight: 500
-        - asset: assets/fonts/Geist-SemiBold.ttf
-          weight: 600
-        - asset: assets/fonts/Geist-Bold.ttf
+        - asset: assets/fonts/Roboto-Bold.ttf
           weight: 700
-    - family: Geist Mono
+    - family: Roboto Mono
       fonts:
-        - asset: assets/fonts/GeistMono-Regular.ttf
+        - asset: assets/fonts/RobotoMono-Regular.ttf
           weight: 400
-        - asset: assets/fonts/GeistMono-Medium.ttf
+        - asset: assets/fonts/RobotoMono-Medium.ttf
           weight: 500
-        - asset: assets/fonts/GeistMono-SemiBold.ttf
-          weight: 600
-        - asset: assets/fonts/GeistMono-Bold.ttf
+        - asset: assets/fonts/RobotoMono-Bold.ttf
           weight: 700

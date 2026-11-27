@@ -7,7 +7,7 @@ import 'app_tokens.dart';
 ///
 /// This is the single theme layer: Material 3 as the base, coloured with
 /// the neutral Ink palette and the chosen [AppAccent] (no seed tinting),
-/// with Expressive-style tokens (Geist type, rounder shapes, 1px hairline
+/// with Expressive-style tokens (Roboto type, rounder shapes, 1px hairline
 /// borders, springy motion) on top. Change the look here, not in feature
 /// widgets.
 abstract final class AppTheme {
@@ -27,7 +27,8 @@ abstract final class AppTheme {
       useMaterial3: true,
       fontFamily: AppTypeTokens.family,
     );
-    final text = _typography(base.textTheme);
+    // Material 3's type scale as it is, in the bundled Roboto.
+    final text = base.textTheme;
     final hairline = BorderSide(color: ink.border);
     const inputRadius = BorderRadius.all(Radius.circular(AppShapeTokens.input));
 
@@ -197,28 +198,6 @@ abstract final class AppTheme {
       inverseSurface: ink.text,
       onInverseSurface: ink.surface,
       inversePrimary: ink.accentSoft,
-    );
-  }
-
-  /// Expressive typography in Geist: emphasised display, headline, title
-  /// and label weights, and tight tracking on display, headline and title.
-  static TextTheme _typography(TextTheme base) {
-    TextStyle? tight(TextStyle? style, {bool emphasis = false}) =>
-        style?.copyWith(
-          letterSpacing: (style.fontSize ?? 14) * AppTypeTokens.tightTracking,
-          fontWeight: emphasis ? AppTypeTokens.emphasis : null,
-        );
-    return base.copyWith(
-      displayLarge: tight(base.displayLarge),
-      displayMedium: tight(base.displayMedium),
-      displaySmall: tight(base.displaySmall, emphasis: true),
-      headlineLarge: tight(base.headlineLarge, emphasis: true),
-      headlineMedium: tight(base.headlineMedium, emphasis: true),
-      headlineSmall: tight(base.headlineSmall, emphasis: true),
-      titleLarge: tight(base.titleLarge, emphasis: true),
-      titleMedium: tight(base.titleMedium, emphasis: true),
-      titleSmall: tight(base.titleSmall),
-      labelLarge: base.labelLarge?.copyWith(fontWeight: AppTypeTokens.emphasis),
     );
   }
 }
