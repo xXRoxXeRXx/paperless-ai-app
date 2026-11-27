@@ -31,8 +31,7 @@ Future<void> _openArchiveChat(
     store: FakeCredentialStore(_credentials),
     history: history,
   );
-  await tester.tap(find.text('Archive Chat'));
-  await tester.pumpAndSettle();
+  await openTab(tester, 'Chat');
 }
 
 /// Asks [question] and lets the scripted answer [answer] arrive in full.
@@ -125,7 +124,7 @@ void main() {
     expect(find.text('Until 2027.', findRichText: true), findsOneWidget);
   });
 
-  testWidgets('past chats open from Home and from a Document Chat, also '
+  testWidgets('past chats open from Overview and from a Document Chat, also '
       'while chat across the archive is switched off', (tester) async {
     instance = FakeInstance(ragEnabled: false)
       ..documents = const [
@@ -161,8 +160,7 @@ void main() {
     }
     await openTab(tester, 'Overview');
 
-    final pastChats = find.text('Past chats');
-    await tapOverviewTile(tester, pastChats);
+    await openPastChatsFromOverview(tester);
     await tester.tap(find.byTooltip('Delete chat'));
     await tester.pumpAndSettle();
 

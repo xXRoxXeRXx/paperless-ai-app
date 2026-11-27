@@ -6,6 +6,7 @@ import 'package:paperless_ai/core/instance/instance_url.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/test_app.dart';
+import '../../support/app_shell.dart';
 
 final _credentials = Credentials(
   url: InstanceUrl.parse(FakeInstance.baseUrl),
@@ -43,10 +44,7 @@ Future<void> _askArchive(
     instance: instance,
     store: FakeCredentialStore(_credentials),
   );
-  await tester.tap(
-    find.text(locale.languageCode == 'de' ? 'Archiv-Chat' : 'Archive Chat'),
-  );
-  await tester.pumpAndSettle();
+  await openTab(tester, 'Chat');
   await tester.enterText(find.byType(TextField), question);
   await tester.testTextInput.receiveAction(TextInputAction.send);
   await tester.pumpAndSettle();

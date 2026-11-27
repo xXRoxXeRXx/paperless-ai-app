@@ -2,7 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:paperless_ai/core/theme/app_tokens.dart';
+import 'package:paperless_ai/core/theme/app_theme.dart';
+import 'package:paperless_ai/core/widgets/app_brand.dart';
 
 import '../../support/fake_chat_history_store.dart';
 import '../../support/fake_credential_store.dart';
@@ -15,62 +16,104 @@ Future<void> _startConnected(
   FakeInstance instance, {
   FakeChatHistoryStore? history,
   Locale locale = const Locale('en'),
+  DateTime? now,
 }) => pumpTestApp(
   tester,
   locale: locale,
+  now: now,
   instance: instance,
   store: FakeCredentialStore(fakeInstanceCredentials),
   history: history,
 );
 
 void main() {
-  group('hero', () {
-    testWidgets('shows the Instance URL in Geist Mono, the version, the '
-        'archive mode and the username', (tester) async {
+  group('header', () {
+    testWidgets('the app bar shows the logo mark and a large '
+        '"Paperless-AI" title, without a version', (tester) async {
       await _startConnected(tester, FakeInstance(version: '4.6.1'));
 
-      final url = tester.widget<Text>(find.text('https://fake.instance'));
-      expect(url.style?.fontFamily, AppTypeTokens.monospaceFamily);
-      expect(find.text('v4.6.1'), findsOneWidget);
-      expect(find.text('Built-in Archive'), findsOneWidget);
-      expect(find.text('anna'), findsOneWidget);
+      final appBar = find.byType(AppBar);
+      expect(
+        find.descendant(of: appBar, matching: find.byType(AppBrandMark)),
+        findsOneWidget,
+      );
+      final title = find.descendant(
+        of: appBar,
+        matching: find.text('Paperless-AI'),
+      );
+      expect(title, findsOneWidget);
+      expect(
+        tester.widget<Text>(title).style?.fontSize,
+        Theme.of(tester.element(title)).textTheme.headlineSmall?.fontSize,
+      );
+      expect(find.text('v4.6.1'), findsNothing);
     });
 
-    testWidgets('shows Companion Mode, and no username for a legacy key', (
+    testWidgets('leaves out the connection card and the quick actions', (
       tester,
     ) async {
-      final instance = FakeInstance()..archiveMode = FakeArchiveMode.paperless;
-      instance.keys[FakeInstance.validKey] = const FakeApiKey.legacy();
-      await _startConnected(tester, instance);
+      await _startConnected(tester, FakeInstance());
 
-      expect(find.text('Companion Mode'), findsOneWidget);
-      expect(find.text('anna'), findsNothing);
+      expect(find.text('You are connected'), findsNothing);
+      expect(find.text('https://fake.instance'), findsNothing);
+      expect(find.text('Quick actions'), findsNothing);
+      expect(find.text('Browse documents'), findsNothing);
+      expect(find.text('Archive Chat'), findsNothing);
+      expect(find.text('Past chats'), findsNothing);
+      expect(find.text('Libraries'), findsNothing);
     });
   });
 
-  group('quick actions', () {
-    testWidgets('browse Documents opens the Documents tab', (tester) async {
-      await _startConnected(tester, FakeInstance());
+  group('greeting', () {
+    // Friday, 27 November 2026.
+    DateTime at(int hour) => DateTime(2026, 11, 27, hour, 30);
 
-      await tester.tap(find.text('Browse documents'));
-      await tester.pumpAndSettle();
+    testWidgets('shows the date above a morning greeting with the '
+        'username', (tester) async {
+      await _startConnected(tester, FakeInstance(), now: at(8));
 
-      expect(_selectedTab(tester), 1);
+      final date = find.text('Friday, November 27');
+      final greeting = find.text('Good morning, anna');
+      expect(date, findsOneWidget);
+      expect(greeting, findsOneWidget);
+      expect(
+        tester.getTopLeft(date).dy,
+        lessThan(tester.getTopLeft(greeting).dy),
+      );
+      expect(tester.widget<Text>(date).style?.color, _ink(tester, date).muted);
     });
 
-    testWidgets('a key without read permission gets browsing explained and '
-        'disabled', (tester) async {
-      final instance = FakeInstance();
-      instance.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'chat'});
-      await _startConnected(tester, instance);
+    testWidgets('greets in the afternoon and in the evening', (tester) async {
+      await _startConnected(tester, FakeInstance(), now: at(14));
+      expect(find.text('Good afternoon, anna'), findsOneWidget);
 
-      expect(
-        find.text('Your API Key lacks the read permission.'),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('Browse documents'));
-      await tester.pumpAndSettle();
-      expect(_selectedTab(tester), 0);
+      await _startConnected(tester, FakeInstance(), now: at(20));
+      expect(find.text('Good evening, anna'), findsOneWidget);
+    });
+
+    testWidgets('leaves out the comma and name for a key without a '
+        'username', (tester) async {
+      final instance = FakeInstance();
+      instance.keys[FakeInstance.validKey] = const FakeApiKey.legacy();
+      await _startConnected(tester, instance, now: at(8));
+
+      expect(find.text('Good morning'), findsOneWidget);
+      expect(find.textContaining('Good morning,'), findsNothing);
+    });
+
+    testWidgets('German: date and greetings are translated', (tester) async {
+      const de = Locale('de');
+      await _startConnected(tester, FakeInstance(), now: at(8), locale: de);
+      expect(find.text('Freitag, 27. November'), findsOneWidget);
+      expect(find.text('Guten Morgen, anna'), findsOneWidget);
+
+      await _startConnected(tester, FakeInstance(), now: at(14), locale: de);
+      expect(find.text('Guten Tag, anna'), findsOneWidget);
+
+      final legacy = FakeInstance();
+      legacy.keys[FakeInstance.validKey] = const FakeApiKey.legacy();
+      await _startConnected(tester, legacy, now: at(20), locale: de);
+      expect(find.text('Guten Abend'), findsOneWidget);
     });
   });
 
@@ -112,14 +155,14 @@ void main() {
     ) async {
       final instance = FakeInstance()
         ..documents = const [FakeDocument(1, title: 'Old letter')];
-      await _startConnected(tester, instance);
+      await _startConnected(tester, instance, now: DateTime(2026, 11, 27, 8));
       instance.documents = const [
         FakeDocument(2, title: 'New letter', added: '2026-11-25T08:00:00Z'),
         FakeDocument(1, title: 'Old letter'),
       ];
 
       await tester.fling(
-        find.text('You are connected'),
+        find.text('Good morning, anna'),
         const Offset(0, 400),
         1000,
       );
@@ -231,18 +274,17 @@ void main() {
     });
   });
 
-  testWidgets('German: quick actions and previews are translated', (
-    tester,
-  ) async {
+  testWidgets('German: previews are translated', (tester) async {
     await _startConnected(tester, FakeInstance(), locale: const Locale('de'));
 
-    expect(find.text('Schnellzugriff'), findsOneWidget);
-    expect(find.text('Dokumente ansehen'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Letzte Chats'), 100);
     expect(find.text('Neueste Dokumente'), findsOneWidget);
     expect(find.text('Deine Chats erscheinen hier.'), findsOneWidget);
   });
 }
+
+AppInk _ink(WidgetTester tester, Finder finder) =>
+    Theme.of(tester.element(finder)).extension<AppInk>()!;
 
 int _selectedTab(WidgetTester tester) =>
     tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex;

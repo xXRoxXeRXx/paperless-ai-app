@@ -307,9 +307,44 @@
   "@errorUnexpected": {
     "description": "Error: any other failure."
   },
-  "homeConnectedTitle": "You are connected",
-  "@homeConnectedTitle": {
-    "description": "Headline on the connected home screen."
+  "homeGreetingMorning": "Good morning",
+  "@homeGreetingMorning": {
+    "description": "Overview greeting before noon, when the API Key has no username."
+  },
+  "homeGreetingMorningName": "Good morning, {name}",
+  "@homeGreetingMorningName": {
+    "description": "Overview greeting before noon, addressing the username of the API Key.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeGreetingAfternoon": "Good afternoon",
+  "@homeGreetingAfternoon": {
+    "description": "Overview greeting from noon until 6 pm, when the API Key has no username."
+  },
+  "homeGreetingAfternoonName": "Good afternoon, {name}",
+  "@homeGreetingAfternoonName": {
+    "description": "Overview greeting from noon until 6 pm, addressing the username of the API Key.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeGreetingEvening": "Good evening",
+  "@homeGreetingEvening": {
+    "description": "Overview greeting from 6 pm until 5 am, when the API Key has no username."
+  },
+  "homeGreetingEveningName": "Good evening, {name}",
+  "@homeGreetingEveningName": {
+    "description": "Overview greeting from 6 pm until 5 am, addressing the username of the API Key.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "homeConnectedTo": "Instance: {url}",
   "@homeConnectedTo": {
@@ -348,14 +383,6 @@
   "@homeArchiveChat": {
     "description": "Entry point for chatting across all documents."
   },
-  "homeArchiveChatAvailable": "Ask questions across your documents.",
-  "@homeArchiveChatAvailable": {
-    "description": "Subtitle of the Archive Chat entry when it can be used."
-  },
-  "homePastChatsSubtitle": "Continue or delete your earlier chats.",
-  "@homePastChatsSubtitle": {
-    "description": "Subtitle of the past chats entry on Home; its title is chatHistoryTitle."
-  },
   "homeUpload": "Upload",
   "@homeUpload": {
     "description": "Entry point for adding documents."
@@ -389,14 +416,6 @@
         "type": "int"
       }
     }
-  },
-  "homeQuickActions": "Quick actions",
-  "@homeQuickActions": {
-    "description": "Heading above the quick-action tiles on the Overview."
-  },
-  "homeBrowseDocuments": "Browse documents",
-  "@homeBrowseDocuments": {
-    "description": "Overview tile that opens the Documents tab."
   },
   "accessReadMissingPermission": "Your API Key lacks the read permission.",
   "@accessReadMissingPermission": {
@@ -638,10 +657,6 @@
   "documentsTitle": "Documents",
   "@documentsTitle": {
     "description": "Document list: screen title and home entry."
-  },
-  "documentsEntrySubtitle": "Browse everything in your archive.",
-  "@documentsEntrySubtitle": {
-    "description": "Home entry to the Document list: subtitle."
   },
   "documentsNoneOpenTitle": "No document open",
   "@documentsNoneOpenTitle": {
