@@ -2,6 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/widgets/app_card.dart';
+import 'package:paperless_ai/core/widgets/app_frame.dart';
+import 'package:paperless_ai/core/widgets/app_list_item.dart';
+import 'package:paperless_ai/core/widgets/app_outlined_text_field.dart';
+import 'package:paperless_ai/core/widgets/app_pill.dart';
+import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
+import 'package:paperless_ai/core/widgets/app_tonal_icon.dart';
 
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
@@ -34,6 +41,12 @@ String? _fieldFont(WidgetTester tester, Finder field) => tester
     )
     .style
     .fontFamily;
+
+void _expectNoLegacyInk() {
+  expect(find.byType(AppCard), findsNothing);
+  expect(find.byType(AppFrame), findsNothing);
+  expect(find.byType(AppPill), findsNothing);
+}
 
 void main() {
   testWidgets('new user connects in three steps and lands on home', (
@@ -222,8 +235,73 @@ void main() {
     await _openConnectFlow(tester);
     await _enterUrl(tester, FakeInstance.baseUrl);
 
-    final field = tester.widget<TextField>(_keyField);
-    expect(field.obscureText, isTrue);
+    expect(tester.widget<TextField>(_keyField).obscureText, isTrue);
+  });
+
+  testWidgets('every step is native Material 3: outlined text fields, '
+      'no cards, frames or pills', (tester) async {
+    final instance = FakeInstance()..keys.clear();
+    await pumpTestApp(tester, locale: const Locale('en'), instance: instance);
+
+    await _openConnectFlow(tester);
+    _expectNoLegacyInk();
+    expect(
+      find.ancestor(of: _urlField, matching: find.byType(AppOutlinedTextField)),
+      findsOneWidget,
+    );
+
+    await _enterUrl(tester, FakeInstance.baseUrl);
+    _expectNoLegacyInk();
+    expect(
+      find.ancestor(of: _keyField, matching: find.byType(AppOutlinedTextField)),
+      findsOneWidget,
+    );
+
+    await _enterKeyAndCheck(tester, FakeInstance.validKey);
+    _expectNoLegacyInk();
+  });
+
+  testWidgets('the API Key step shows the Instance URL as a row in Roboto '
+      'Mono', (tester) async {
+    await pumpTestApp(tester, locale: const Locale('en'));
+
+    await _openConnectFlow(tester);
+    await _enterUrl(tester, FakeInstance.baseUrl);
+
+    final row = find.ancestor(
+      of: find.text(InstanceUrl.parse(FakeInstance.baseUrl).toString()),
+      matching: find.byType(AppListItem),
+    );
+    expect(row, findsOneWidget);
+    expect(tester.widget<AppListItem>(row).monospaceSubtitle, isTrue);
+  });
+
+  testWidgets('a failed check is an error row followed by rows to try '
+      'again or change the key or URL', (tester) async {
+    final instance = FakeInstance()..keys.clear();
+    await pumpTestApp(tester, locale: const Locale('en'), instance: instance);
+
+    await _openConnectFlow(tester);
+    await _enterUrl(tester, FakeInstance.baseUrl);
+    await _enterKeyAndCheck(tester, FakeInstance.validKey);
+
+    final failure = find.widgetWithText(AppListItem, 'Could not connect');
+    expect(
+      tester.widget<AppListItem>(failure).leadingIconTone,
+      AppIconTone.error,
+    );
+    for (final action in ['Try again', 'Change API Key', 'Change URL']) {
+      final row = find.widgetWithText(AppListItem, action);
+      expect(row, findsOneWidget, reason: action);
+      expect(
+        find.ancestor(of: row, matching: find.byType(AppListSegment)),
+        findsOneWidget,
+      );
+    }
+
+    await tester.tap(find.text('Change URL'));
+    await tester.pumpAndSettle();
+    expect(find.text('Step 1 of 3'), findsOneWidget);
   });
 
   group('app start', () {

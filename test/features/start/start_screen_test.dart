@@ -43,7 +43,10 @@ void main() {
     ]) {
       final row = find.widgetWithText(AppListItem, highlight);
       expect(row, findsOneWidget, reason: highlight);
-      expect(tester.widget<AppListItem>(row).leadingIconTone, isNotNull);
+      expect(
+        tester.widget<AppListItem>(row).leadingIconTone,
+        AppIconTone.secondary,
+      );
       expect(
         find.ancestor(of: row, matching: find.byType(AppListSegment)),
         findsOneWidget,
