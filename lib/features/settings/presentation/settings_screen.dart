@@ -9,16 +9,15 @@ import 'sections/connection_settings.dart';
 import 'sections/lock_settings.dart';
 
 /// Settings: the user's choices for the app and its connection, one
-/// [SettingsSection] per concern. Reachable with and without a
-/// connection; sections about the connection hide themselves while
+/// group of rows per concern, without headings. Reachable with and
+/// without a connection; the connection's group hides itself while
 /// disconnected.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
-  /// The sections, top to bottom, each a heading over Ink cards: the look
-  /// of the app, the connected Instance (with disconnecting), then the
-  /// app's own preferences and what it is. A new section is one widget
-  /// here.
+  /// The groups, top to bottom: the look of the app, the connected
+  /// Instance (with disconnecting), then the app's own preferences and
+  /// what it is. A new group is one widget here.
   static const sections = <Widget>[
     AppearanceSettings(),
     ConnectionSettings(),
@@ -35,10 +34,10 @@ class SettingsScreen extends StatelessWidget {
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
-            AppSpacingTokens.lg,
+            AppSpacingTokens.md,
+            AppSpacingTokens.sm,
+            AppSpacingTokens.md,
             0,
-            AppSpacingTokens.lg,
-            AppSpacingTokens.lg,
           ),
           children: sections,
         ),

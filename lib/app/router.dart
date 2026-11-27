@@ -7,7 +7,7 @@ import '../features/chat/presentation/archive_chat_screen.dart';
 import '../features/chat/presentation/chat_history_screen.dart';
 import '../features/chat/presentation/document_chat_screen.dart';
 import '../features/connect/presentation/connect_screen.dart';
-import '../features/connection/presentation/connection_summary_screen.dart';
+import '../features/connection/presentation/instance_screen.dart';
 import '../features/documents/presentation/document_detail_screen.dart';
 import '../features/documents/presentation/documents_screen.dart';
 import '../features/home/presentation/home_screen.dart';
@@ -25,8 +25,9 @@ abstract final class AppRoutes {
   static const connect = '/connect';
   static const home = '/home';
 
-  /// Connection summary: archive mode and Capabilities.
-  static const connection = '/home/connection';
+  /// The connected Instance: address, archive mode, version, user.
+  /// Opened from Settings.
+  static const instance = '/home/instance';
 
   /// The Document list.
   static const documents = '/home/documents';
@@ -129,10 +130,9 @@ final routerProvider = Provider<GoRouter>((ref) {
                 builder: (context, state) => const HomeScreen(),
                 routes: [
                   GoRoute(
-                    path: 'connection',
+                    path: 'instance',
                     parentNavigatorKey: rootKey,
-                    builder: (context, state) =>
-                        const ConnectionSummaryScreen(),
+                    builder: (context, state) => const InstanceScreen(),
                   ),
                   GoRoute(
                     path: 'chats',

@@ -32,14 +32,6 @@
   "@settingsTitle": {
     "description": "Title of the Settings screen and tooltip of the button that opens it."
   },
-  "cacheSectionTitle": "Storage",
-  "@cacheSectionTitle": {
-    "description": "Heading above the cache settings."
-  },
-  "cacheSize": "Cache size",
-  "@cacheSize": {
-    "description": "How much thumbnails and Document files take on the device."
-  },
   "cacheLimit": "Cache limit",
   "@cacheLimit": {
     "description": "The most the cache may keep on the device."
@@ -50,19 +42,21 @@
   },
   "cacheClear": "Clear cache",
   "@cacheClear": {
-    "description": "Button that deletes all cached thumbnails and Document files now."
+    "description": "Settings row that deletes all cached thumbnails and Document files now."
   },
-  "aboutSectionTitle": "About",
-  "@aboutSectionTitle": {
-    "description": "Heading above the information about the app in Settings."
-  },
-  "aboutUnofficialTitle": "Unofficial community client",
-  "@aboutUnofficialTitle": {
-    "description": "Title of the notice that the app is not official."
+  "cacheUsed": "{size} used",
+  "@cacheUsed": {
+    "description": "How much the cache holds, under the Clear cache row.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "42 MB"
+      }
+    }
   },
   "aboutUnofficialBody": "This app is not made by the Paperless-AI project. Report problems with the app to its source repository.",
   "@aboutUnofficialBody": {
-    "description": "Notice that the app is not made by the Paperless-AI project."
+    "description": "Notice that the app is not made by the Paperless-AI project, shown on the licence page."
   },
   "aboutVersion": "Version",
   "@aboutVersion": {
@@ -70,11 +64,7 @@
   },
   "aboutSourceCode": "Source code",
   "@aboutSourceCode": {
-    "description": "Settings row with the link to the app's source repository; tapping copies it."
-  },
-  "aboutLinkCopied": "Link copied",
-  "@aboutLinkCopied": {
-    "description": "Shown after the source repository link was copied."
+    "description": "Settings row with the link to the app's source repository; tapping opens it in the browser."
   },
   "aboutLicence": "Licence",
   "@aboutLicence": {
@@ -87,6 +77,20 @@
   "themeSectionTitle": "Appearance",
   "@themeSectionTitle": {
     "description": "Heading above the theme mode choice, title of the appearance sheet and tooltip of the app bar button that opens it."
+  },
+  "appearanceSummary": "{themeMode} · {accent}",
+  "@appearanceSummary": {
+    "description": "Subtitle of the Appearance row in Settings: the theme mode and the accent in use.",
+    "placeholders": {
+      "themeMode": {
+        "type": "String",
+        "example": "System"
+      },
+      "accent": {
+        "type": "String",
+        "example": "Iris"
+      }
+    }
   },
   "themeModeSystem": "System",
   "@themeModeSystem": {
@@ -342,10 +346,6 @@
   "@disconnectButton": {
     "description": "Button that disconnects from the Instance."
   },
-  "settingsInstanceSectionTitle": "Instance & Capabilities",
-  "@settingsInstanceSectionTitle": {
-    "description": "Title of the Settings section with the connected Instance, what it allows and disconnecting."
-  },
   "disconnectSubtitle": "Remove this Instance and its data from the device",
   "@disconnectSubtitle": {
     "description": "Subtitle of the Disconnect entry in Settings."
@@ -369,19 +369,6 @@
   "homeUpload": "Upload",
   "@homeUpload": {
     "description": "Overview Speed-Dial action that uploads files as Documents; also labels the upload Capability in the Instance details."
-  },
-  "homeLibraries": "Libraries",
-  "@homeLibraries": {
-    "description": "Heading of the Libraries card in the Instance details (Built-in Archive only)."
-  },
-  "homeLibrariesCount": "{count, plural, =0{No Library you can read} =1{1 Library} other{{count} Libraries}}",
-  "@homeLibrariesCount": {
-    "description": "How many Libraries the API Key can read; the Instance details show it when there is none.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
   },
   "homeRecentDocuments": "Recent documents",
   "@homeRecentDocuments": {
@@ -439,13 +426,9 @@
   "@accessUploadNoLibrary": {
     "description": "Upload is unavailable because the user is no editor of any Library."
   },
-  "connectionTitle": "Connection",
-  "@connectionTitle": {
-    "description": "App bar title of the connection summary."
-  },
   "connectionInstance": "Instance",
   "@connectionInstance": {
-    "description": "Label of the Instance URL row."
+    "description": "Label of the Instance URL row, the Instance row in Settings and the title of the Instance page."
   },
   "connectionArchiveMode": "Archive mode",
   "@connectionArchiveMode": {
@@ -466,50 +449,6 @@
   "connectionUser": "User",
   "@connectionUser": {
     "description": "Label of the user row."
-  },
-  "connectionCapabilities": "What this Instance allows",
-  "@connectionCapabilities": {
-    "description": "Heading of the Capabilities section: what the Instance and the API Key allow the app to do."
-  },
-  "capabilityRead": "Read documents",
-  "@capabilityRead": {
-    "description": "Capability row: reading documents."
-  },
-  "capabilityDocumentChat": "Document Chat",
-  "@capabilityDocumentChat": {
-    "description": "Capability row: chatting about one document."
-  },
-  "accessAllowed": "Allowed",
-  "@accessAllowed": {
-    "description": "Capability status: available."
-  },
-  "accessNotAllowed": "Not allowed by the API Key",
-  "@accessNotAllowed": {
-    "description": "Capability status: the key lacks the scope."
-  },
-  "accessDisabledOnInstance": "Switched off on the Instance",
-  "@accessDisabledOnInstance": {
-    "description": "Capability status: disabled on the Instance."
-  },
-  "accessNoWritableLibrary": "No Library you may add to",
-  "@accessNoWritableLibrary": {
-    "description": "Capability status: no writable Library."
-  },
-  "libraryRoleViewer": "Viewer",
-  "@libraryRoleViewer": {
-    "description": "Library role: may read."
-  },
-  "libraryRoleEditor": "Editor",
-  "@libraryRoleEditor": {
-    "description": "Library role: may change and add."
-  },
-  "libraryRoleOwner": "Owner",
-  "@libraryRoleOwner": {
-    "description": "Library role: owns the Library."
-  },
-  "libraryRoleAdmin": "Administrator",
-  "@libraryRoleAdmin": {
-    "description": "Library role: administrator who is not a member."
   },
   "documentsTitle": "Documents",
   "@documentsTitle": {
@@ -1401,10 +1340,6 @@
   "appLockEnableReason": "Turn on the app lock",
   "@appLockEnableReason": {
     "description": "Reason shown in the system prompt when the user turns the app lock on."
-  },
-  "appLockSectionTitle": "App lock",
-  "@appLockSectionTitle": {
-    "description": "Settings heading above the app lock choices."
   },
   "appLockSwitch": "Lock the app",
   "@appLockSwitch": {

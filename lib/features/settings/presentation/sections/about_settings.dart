@@ -1,18 +1,17 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../app/app_messenger.dart';
 import '../../../../core/app_info/app_version.dart';
 import '../../../../core/app_info/source_repository.dart';
-import '../../../../core/widgets/app_card.dart';
+import '../../../../core/links/link_opener.dart';
 import '../../../../core/widgets/app_licence_page.dart';
 import '../../../../core/widgets/app_list_item.dart';
+import '../../../../core/widgets/app_tonal_icon.dart';
 import '../../../../l10n/generated/app_localizations.dart';
-import '../settings_section.dart';
+import '../settings_group.dart';
 
-/// About the app: that it is unofficial, its version, its source code and
-/// its licence.
+/// About the app: its version, its source code and its licence. The
+/// licence page also says that the app is unofficial.
 class AboutSettings extends ConsumerWidget {
   const AboutSettings({super.key});
 
@@ -21,51 +20,35 @@ class AboutSettings extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final version = ref.watch(appVersionProvider).value;
 
-    return SettingsSection(
-      title: l10n.aboutSectionTitle,
+    return SettingsGroup(
       children: [
-        AppCard(
-          padded: false,
-          child: Column(
-            children: [
-              AppListItem(
-                leadingIcon: Icons.info_outline,
-                title: l10n.aboutUnofficialTitle,
-                subtitle: l10n.aboutUnofficialBody,
-                isThreeLine: true,
-              ),
-              AppListItem(
-                leadingIcon: Icons.tag,
-                title: l10n.aboutVersion,
-                subtitle: version,
-              ),
-              AppListItem(
-                leadingIcon: Icons.code,
-                title: l10n.aboutSourceCode,
-                subtitle: sourceRepositoryUrl,
-                trailingIcon: Icons.copy,
-                onTap: () async {
-                  await Clipboard.setData(
-                    const ClipboardData(text: sourceRepositoryUrl),
-                  );
-                  ref
-                      .read(appMessengerProvider)
-                      .show((l10n) => l10n.aboutLinkCopied);
-                },
-              ),
-              AppListItem(
-                leadingIcon: Icons.gavel_outlined,
-                title: l10n.aboutLicence,
-                subtitle: l10n.aboutLicenceName,
-                trailingIcon: Icons.chevron_right,
-                // Also lists the licences of the packages the app uses.
-                onTap: () => showAppLicencePage(
-                  context,
-                  applicationName: l10n.appTitle,
-                  applicationVersion: version,
-                ),
-              ),
-            ],
+        AppListItem(
+          leadingIcon: Icons.tag,
+          leadingIconTone: AppIconTone.secondary,
+          title: l10n.aboutVersion,
+          subtitle: version,
+        ),
+        AppListItem(
+          leadingIcon: Icons.code,
+          leadingIconTone: AppIconTone.secondary,
+          title: l10n.aboutSourceCode,
+          subtitle: sourceRepositoryUrl,
+          trailingIcon: Icons.open_in_new,
+          onTap: () =>
+              ref.read(linkOpenerProvider).open(Uri.parse(sourceRepositoryUrl)),
+        ),
+        AppListItem(
+          leadingIcon: Icons.gavel_outlined,
+          leadingIconTone: AppIconTone.secondary,
+          title: l10n.aboutLicence,
+          subtitle: l10n.aboutLicenceName,
+          trailingIcon: Icons.chevron_right,
+          // Also lists the licences of the packages the app uses.
+          onTap: () => showAppLicencePage(
+            context,
+            applicationName: l10n.appTitle,
+            applicationVersion: version,
+            applicationLegalese: l10n.aboutUnofficialBody,
           ),
         ),
       ],
