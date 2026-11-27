@@ -72,8 +72,9 @@ class AppListItem extends StatelessWidget {
   /// item, such as a Document's correspondent.
   final String? overline;
 
-  /// Short supporting text at the trailing edge, such as a date; replaces
-  /// [trailingIcon] and [trailing].
+  /// Short supporting text at the end of the first line (the [overline],
+  /// or else the [title]), such as a date. The lines below keep the full
+  /// width.
   final String? trailingText;
 
   /// Cuts the [title] off after this many lines with an ellipsis; null
@@ -108,11 +109,35 @@ class AppListItem extends StatelessWidget {
       overflow: titleLines == null ? null : TextOverflow.ellipsis,
     );
     final threeLine = (isThreeLine && subtitle != null) || below != null;
+    final overlineText = overline == null
+        ? null
+        : Text(
+            overline!,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: labelStyle,
+          );
+    // The trailing text sits at the end of the first line only, like the
+    // date in a mail inbox, so the lines below run to the edge.
+    Widget firstLine = overlineText ?? titleText;
+    if (trailingText case final text?) {
+      firstLine = Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          Expanded(child: firstLine),
+          const SizedBox(width: AppSpacingTokens.sm),
+          Text(text, style: labelStyle),
+        ],
+      );
+    }
     return ListTile(
       enabled: enabled,
       selected: selected,
       contentPadding: inset ? null : EdgeInsets.zero,
       isThreeLine: threeLine,
+      // Leading and trailing elements sit centred, also beside three lines.
+      titleAlignment: ListTileTitleAlignment.center,
       // A three-line item keeps its height when a row lacks the third
       // line.
       minTileHeight: isThreeLine ? AppSizeTokens.threeLineListItem : null,
@@ -121,20 +146,12 @@ class AppListItem extends StatelessWidget {
           (leadingIcon == null
               ? null
               : Icon(leadingIcon, color: leadingIconColor)),
-      title: overline == null
-          ? titleText
+      title: overlineText == null
+          ? firstLine
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  overline!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: labelStyle,
-                ),
-                titleText,
-              ],
+              children: [firstLine, titleText],
             ),
       subtitle: below == null
           ? subtitleText
@@ -143,9 +160,7 @@ class AppListItem extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [?subtitleText, below!],
             ),
-      trailing: trailingText != null
-          ? Text(trailingText!, style: labelStyle)
-          : trailing ?? (trailingIcon == null ? null : Icon(trailingIcon)),
+      trailing: trailing ?? (trailingIcon == null ? null : Icon(trailingIcon)),
       onTap: onTap,
     );
   }

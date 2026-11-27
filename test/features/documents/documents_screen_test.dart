@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/widgets/app_thumbnail.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/widgets/app_pill.dart';
@@ -86,6 +87,55 @@ void main() {
     final text = tester.widget<Text>(find.text(title));
     expect(text.maxLines, 1);
     expect(text.overflow, TextOverflow.ellipsis);
+  });
+
+  testWidgets('the date sits beside the correspondent, so a long title '
+      'uses the room under it up to the edge', (tester) async {
+    const title =
+        'A very long Document title that cannot possibly fit on a single '
+        'line of a phone screen, not even close';
+    final instance = FakeInstance()
+      ..documents = const [
+        FakeDocument(42, title: title, created: '2026-10-03', correspondent: 3),
+      ];
+
+    await _openDocuments(tester, instance);
+
+    final date = tester.getRect(find.text('Oct 3'));
+    final correspondent = tester.getRect(find.text('ACME Corp'));
+    final titleRect = tester.getRect(find.text(title));
+    expect(date.center.dy, closeTo(correspondent.center.dy, 2));
+    expect(titleRect.right, greaterThan(date.left));
+  });
+
+  testWidgets('the thumbnail sits vertically centred in its row', (
+    tester,
+  ) async {
+    final instance = FakeInstance()
+      ..documents = const [
+        FakeDocument(
+          42,
+          title: 'Invoice ACME 2026-10',
+          created: '2026-10-03',
+          correspondent: 3,
+          tags: [5, 7],
+        ),
+      ];
+
+    await _openDocuments(tester, instance);
+
+    final row = find.ancestor(
+      of: find.text('Invoice ACME 2026-10'),
+      matching: find.byType(ListTile),
+    );
+    final thumbnail = find.descendant(
+      of: row,
+      matching: find.byType(AppThumbnail),
+    );
+    expect(
+      tester.getCenter(thumbnail).dy,
+      closeTo(tester.getCenter(row).dy, 1),
+    );
   });
 
   testWidgets('a Document without correspondent or tags shows just its '
