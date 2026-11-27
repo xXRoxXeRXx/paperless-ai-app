@@ -13,8 +13,9 @@ m3.material.io renders with JavaScript and cannot be read by a fetch. Take value
 - **App bars.** Every app bar titles in `headlineSmall` (set once in the app bar theme).
 - **Buttons.** The main action is filled, secondary actions tonal (`AppButton`, `AppBottomActions`), dismissive ones (Back, Cancel) text buttons. No outlined buttons.
 - **Text fields.** The input theme is the Material 3 outlined text field (no fill, 1dp `outline`, 2dp `primary` focused, 4dp corners); forms use `AppOutlinedTextField`, technical values with `monospace: true`.
+- **Button groups.** A single choice among a few views of the same content (a filter sheet's categories) is a Material 3 Expressive connected button group (`AppButtonGroup`); Flutter has none, so the wrapper builds it from filled buttons in the selected state. Values from Compose `ConnectedButtonGroupSmallTokens`, `ButtonSmallTokens`, `ButtonGroupDefaults` and `ToggleButtonDefaults` (`AppButtonGroupTokens`): 40dp buttons (48dp touch target) 2dp apart, the group's outer corners full, 8dp corners where buttons meet (4dp while pressed), the selected button fully round; unselected on `surfaceContainer` with `onSurfaceVariant` labels, selected on `primary` with `onPrimary`, labels `labelLarge` with 16dp on either side. The buttons share the width by the length of their labels. Screen readers hear each button as a checked or unchecked choice of a group. The theme mode choice in Settings is still a `SegmentedButton` (`AppSegmentedChoice`).
 - **Chips** keep the Material 3 defaults. `AppFilterChip` for an on/off choice, `AppInputChip` for an active filter, `AppActionChip` for an action such as a Source, `AppTagChip` for a tag (only on detail screens).
-- **Wrappers.** Feature code uses the wrappers in `lib/core/widgets/` (`AppListItem`, `AppSearchField`, `AppOutlinedTextField`, `AppFilterChip`, `AppTagChip`, `AppSheetLayout`, …), never the Material widget directly; extend the wrapper when a screen needs more.
+- **Wrappers.** Feature code uses the wrappers in `lib/core/widgets/` (`AppListItem`, `AppSearchField`, `AppOutlinedTextField`, `AppFilterChip`, `AppTagChip`, `AppSheetLayout`, `AppButtonGroup`, `AppFilterSheet`, …), never the Material widget directly; extend the wrapper when a screen needs more.
 
 ## Patterns
 
@@ -59,6 +60,10 @@ As in Connect: the step label in `labelLarge` `primary`, a step indicator on col
 ### Sheets
 
 `AppSheetLayout` under the drag handle: the title in `headlineSmall` (a heading for screen readers), groups as `AppSectionHeading` plus `appListSegments`, `AppCheckListItem` for picking several, actions full width at the bottom (`AppBottomActions`). Filter sheets apply each change at once and close with Done.
+
+### Filter sheets
+
+Every filter sheet (Documents, Archive Chat) is an `AppFilterSheet`, so they are built the same way, top to bottom: the title Filters; a connected button group choosing the category whose options are listed (Tags | Correspondent | Document type, the first selected when the sheet opens); an `AppSearchField` ("Search tags", …) that narrows the listed options by name as the user types (case-insensitive, over the loaded options; clearing lists all again, no match shows a "No matching entries." row; switching category clears it); the options as one `appListSegments` group of `AppCheckListItem`s (tags pick several, an Archive Chat correspondent or document type one); then the date rows (Created, and Added for Documents) under a Dates `AppSectionHeading`; Done full width at the bottom. While options load or fail to, a state view stands in for the option rows. The Archive Chat sheet has no Tags button: the Instance cannot narrow a question by tags (`POST /api/rag/chat` takes only dates, correspondent and document type). Tags match any of the picked ones; the sheet offers no any/all/none choice.
 
 ### Detail screens
 

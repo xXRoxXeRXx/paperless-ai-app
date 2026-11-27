@@ -67,7 +67,7 @@ enum TagMatch {
 }
 
 /// The tag filter: the picked tag ids and how they match. One match for
-/// all of them, as the filter sheet offers it.
+/// all of them; the filter sheet picks tags with [TagMatch.any].
 @immutable
 class TagFilter {
   const TagFilter(this.ids, {this.match = TagMatch.any});

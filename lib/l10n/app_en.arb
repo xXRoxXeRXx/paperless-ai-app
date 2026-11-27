@@ -682,19 +682,23 @@
   },
   "filterTags": "Tags",
   "@filterTags": {
-    "description": "Filter sheet: tags section heading."
+    "description": "Filter sheet: button of the category button group that lists the tags."
   },
-  "filterTagMatchAny": "Any",
-  "@filterTagMatchAny": {
-    "description": "Filter sheet: tag match option, Documents with any of the picked tags."
+  "filterSearchTags": "Search tags",
+  "@filterSearchTags": {
+    "description": "Filter sheet: hint of the search field above the tag options."
   },
-  "filterTagMatchAll": "All",
-  "@filterTagMatchAll": {
-    "description": "Filter sheet: tag match option, Documents with all picked tags."
+  "filterSearchCorrespondents": "Search correspondents",
+  "@filterSearchCorrespondents": {
+    "description": "Filter sheet: hint of the search field above the correspondent options."
   },
-  "filterTagMatchNone": "None",
-  "@filterTagMatchNone": {
-    "description": "Filter sheet: tag match option, Documents with none of the picked tags."
+  "filterSearchDocumentTypes": "Search document types",
+  "@filterSearchDocumentTypes": {
+    "description": "Filter sheet: hint of the search field above the document type options."
+  },
+  "filterNoMatches": "No matching entries.",
+  "@filterNoMatches": {
+    "description": "Filter sheet: shown in place of the options when none matches the search."
   },
   "filterDone": "Done",
   "@filterDone": {
@@ -733,11 +737,11 @@
   },
   "filterCorrespondent": "Correspondent",
   "@filterCorrespondent": {
-    "description": "Filter sheet: correspondent section heading."
+    "description": "Filter sheet: button of the category button group that lists the correspondents."
   },
   "filterDocumentType": "Document type",
   "@filterDocumentType": {
-    "description": "Filter sheet: document type section heading."
+    "description": "Filter sheet: button of the category button group that lists the document types."
   },
   "filterChipCorrespondent": "From: {name}",
   "@filterChipCorrespondent": {

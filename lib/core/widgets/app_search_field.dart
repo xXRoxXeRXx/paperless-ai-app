@@ -11,7 +11,7 @@ class AppSearchField extends StatelessWidget {
     required this.controller,
     required this.hint,
     required this.clearTooltip,
-    required this.onSubmitted,
+    this.onSubmitted,
     this.onCleared,
   });
 
@@ -19,8 +19,9 @@ class AppSearchField extends StatelessWidget {
   final String hint;
   final String clearTooltip;
 
-  /// The user pressed search on the keyboard.
-  final ValueChanged<String> onSubmitted;
+  /// The user pressed search on the keyboard. Null for a field that
+  /// filters as the user types, by listening to the [controller].
+  final ValueChanged<String>? onSubmitted;
 
   /// The user tapped the clear button; the text is already empty. Null
   /// when clearing only empties the field.

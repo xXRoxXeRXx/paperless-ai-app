@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/widgets/app_button_group.dart';
+import 'package:paperless_ai/core/widgets/app_filter_sheet.dart';
+import 'package:paperless_ai/core/widgets/app_search_field.dart';
 import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
 
 import '../../support/fake_credential_store.dart';
@@ -43,6 +46,17 @@ Future<void> _reveal(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
+/// Shows the options of [category] through the sheet's button group.
+Future<void> _category(WidgetTester tester, String category) async {
+  await tester.tap(
+    find.descendant(
+      of: find.byType(AppButtonGroup<FilterCategory>),
+      matching: find.text(category),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
 Future<void> _closeFilters(WidgetTester tester) async {
   await tester.tap(find.text('Done'));
   await tester.pumpAndSettle();
@@ -79,12 +93,11 @@ Object? _lastFilters(FakeInstance instance) {
 }
 
 void main() {
-  testWidgets('the sheet is titled and each group is a segmented list', (
-    tester,
-  ) async {
+  testWidgets('the sheet is titled, a button group picks whose values are '
+      'listed and each group is a segmented list', (tester) async {
     final instance = FakeInstance()
       ..chatFilterCorrespondents = ['Allianz', 'City Power', 'Telekom']
-      ..chatFilterDocumentTypes = ['Contract'];
+      ..chatFilterDocumentTypes = ['Contract', 'Invoice'];
     await _openChat(tester, instance);
 
     await _openFilters(tester);
@@ -98,32 +111,64 @@ void main() {
       ),
       isSemantics(isHeader: true, label: 'Filters'),
     );
+    // The Instance cannot narrow a question by tags, so there is no Tags
+    // button.
+    final group = tester.widget<AppButtonGroup<FilterCategory>>(
+      find.byType(AppButtonGroup<FilterCategory>),
+    );
+    expect(
+      [for (final o in group.options) o.label],
+      ['Correspondent', 'Document type'],
+    );
+    expect(group.selected, FilterCategory.correspondent);
     expect(_ends(tester, 'Allianz'), (true, false));
     expect(_ends(tester, 'City Power'), (false, false));
     expect(_ends(tester, 'Telekom'), (false, true));
-    expect(_ends(tester, 'Contract'), (true, true));
+    expect(find.text('Contract'), findsNothing);
+
+    await _category(tester, 'Document type');
+    expect(find.text('Allianz'), findsNothing);
+    expect(_ends(tester, 'Contract'), (true, false));
+    expect(_ends(tester, 'Invoice'), (false, true));
     await _reveal(tester, 'Created');
     expect(_ends(tester, 'Created'), (true, true));
   });
 
-  testWidgets('the filter choices are the Instance\'s valid values', (
+  testWidgets('the search field narrows the listed values by name', (
     tester,
   ) async {
     final instance = FakeInstance()
-      ..chatFilterCorrespondents = ['Allianz', 'City Power']
-      ..chatFilterDocumentTypes = ['Contract', 'Invoice'];
+      ..chatFilterCorrespondents = ['Allianz', 'City Power', 'City Water'];
     await _openChat(tester, instance);
-
     await _openFilters(tester);
 
-    expect(find.text('Correspondent'), findsOneWidget);
+    expect(find.text('Search correspondents'), findsOneWidget);
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AppSearchField),
+        matching: find.byType(TextField),
+      ),
+      'CITY',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Allianz'), findsNothing);
+    expect(_ends(tester, 'City Power'), (true, false));
+    expect(_ends(tester, 'City Water'), (false, true));
+
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AppSearchField),
+        matching: find.byType(TextField),
+      ),
+      'zzz',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('No matching entries.'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pumpAndSettle();
     expect(find.text('Allianz'), findsOneWidget);
-    expect(find.text('City Power'), findsOneWidget);
-    expect(find.text('Document type'), findsOneWidget);
-    expect(find.text('Contract'), findsOneWidget);
-    expect(find.text('Invoice'), findsOneWidget);
-    await _reveal(tester, 'Created');
-    expect(find.text('Created'), findsOneWidget);
+    expect(find.text('City Water'), findsOneWidget);
   });
 
   testWidgets(
@@ -135,6 +180,7 @@ void main() {
       await _openFilters(tester);
       await tester.tap(find.text('City Water'));
       await tester.pumpAndSettle();
+      await _category(tester, 'Document type');
       await tester.tap(find.text('Bill'));
       await tester.pumpAndSettle();
       await _closeFilters(tester);
@@ -201,6 +247,7 @@ void main() {
     await _openFilters(tester);
     await tester.tap(find.text('City Water'));
     await tester.pumpAndSettle();
+    await _category(tester, 'Document type');
     await tester.tap(find.text('Bill'));
     await tester.pumpAndSettle();
     await _closeFilters(tester);
@@ -233,6 +280,8 @@ void main() {
     expect(find.text('Try again'), findsOneWidget);
 
     fail = false;
+    await tester.ensureVisible(find.text('Try again'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
     expect(find.text('City Water'), findsOneWidget);
