@@ -1,6 +1,5 @@
 import 'dart:ui' show lerpDouble;
 
-import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/pixel_snapped.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../scan/presentation/scan_capture.dart';
 import 'upload_entry.dart';
@@ -152,7 +152,7 @@ class _FabMenuState extends ConsumerState<_FabMenu>
                   onPressed: onPressed,
                   animation: settled ? null : _entrance(index, items.length),
                 ),
-                _PixelSnapped(
+                PixelSnapped(
                   child: SizedBox(
                     height: index < items.length - 1
                         ? AppSpacingTokens.xs
@@ -160,7 +160,7 @@ class _FabMenuState extends ConsumerState<_FabMenu>
                   ),
                 ),
               ],
-              _PixelSnapped(
+              PixelSnapped(
                 child: _ToggleButton(
                   open: true,
                   progress: _progress,
@@ -260,7 +260,7 @@ class _MenuItem extends StatelessWidget {
   Widget build(BuildContext context) {
     // Snapped on its own, so its left edge, and the label after it, lands
     // on a whole physical pixel although the label's width does not.
-    final item = _PixelSnapped(
+    final item = PixelSnapped(
       child: FloatingActionButton.extended(
         heroTag: null,
         elevation: 0,
@@ -288,66 +288,6 @@ class _MenuItem extends StatelessWidget {
         alignment: Alignment.centerRight,
         child: item,
       ),
-    );
-  }
-}
-
-/// Sizes [child] up to whole physical pixels, child at the top left.
-///
-/// Text has fractional widths, so a menu aligned to the button's right
-/// edge would start its items, and draw their labels, between physical
-/// pixels, which renders them soft. Rounded up, every edge that is placed
-/// from the button's (whole-pixel) edge stays on whole pixels.
-class _PixelSnapped extends SingleChildRenderObjectWidget {
-  const _PixelSnapped({required super.child});
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderPixelSnapped(MediaQuery.devicePixelRatioOf(context));
-
-  @override
-  void updateRenderObject(
-    BuildContext context,
-    _RenderPixelSnapped renderObject,
-  ) {
-    renderObject.devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
-  }
-}
-
-class _RenderPixelSnapped extends RenderShiftedBox {
-  _RenderPixelSnapped(this._devicePixelRatio) : super(null);
-
-  double _devicePixelRatio;
-  set devicePixelRatio(double value) {
-    if (value == _devicePixelRatio) return;
-    _devicePixelRatio = value;
-    markNeedsLayout();
-  }
-
-  double _snap(double logical) =>
-      (logical * _devicePixelRatio - 1e-6).ceilToDouble() / _devicePixelRatio;
-
-  @override
-  void performLayout() {
-    final child = this.child;
-    if (child == null) {
-      size = constraints.smallest;
-      return;
-    }
-    child.layout(constraints.loosen(), parentUsesSize: true);
-    size = constraints.constrain(
-      Size(_snap(child.size.width), _snap(child.size.height)),
-    );
-    (child.parentData! as BoxParentData).offset = Offset.zero;
-  }
-
-  @override
-  Size computeDryLayout(BoxConstraints constraints) {
-    final child = this.child;
-    if (child == null) return constraints.smallest;
-    final childSize = child.getDryLayout(constraints.loosen());
-    return constraints.constrain(
-      Size(_snap(childSize.width), _snap(childSize.height)),
     );
   }
 }

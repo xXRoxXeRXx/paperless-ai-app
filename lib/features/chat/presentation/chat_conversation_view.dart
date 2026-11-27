@@ -134,13 +134,14 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
     return false;
   }
 
-  /// Padding that keeps the messages within the reading width, centred
-  /// on wide screens, while the whole width still scrolls.
+  /// The side padding that keeps the messages within the reading width,
+  /// centred on wide screens, while the whole width still scrolls. Each
+  /// message applies it itself, so a row such as the Sources can scroll
+  /// sideways across the whole width.
   static EdgeInsets _readingPadding(double width) {
     final side = (width - AppBreakpoints.readingWidth) / 2;
     return EdgeInsets.symmetric(
       horizontal: side > _sideGutter ? side : _sideGutter,
-      vertical: AppSpacingTokens.md,
     );
   }
 
@@ -190,13 +191,22 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
                               onNotification: _onScroll,
                               child: ListView.builder(
                                 controller: _scroll,
-                                padding: _readingPadding(constraints.maxWidth),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: AppSpacingTokens.md,
+                                ),
                                 itemCount: messages.length,
                                 itemBuilder: (context, position) {
                                   final message = messages[position];
+                                  final sides = _readingPadding(
+                                    constraints.maxWidth,
+                                  );
                                   return message.role == ChatRole.user
-                                      ? _Question(message.text)
+                                      ? Padding(
+                                          padding: sides,
+                                          child: _Question(message.text),
+                                        )
                                       : _Answer(
+                                          sides: sides,
                                           answer: message,
                                           onRegenerate:
                                               position == messages.length - 1 &&
@@ -312,7 +322,15 @@ class _Question extends StatelessWidget {
 /// reading width under a small AI mark: progress line, text with markers,
 /// its state, its actions and the Sources it cites.
 class _Answer extends StatelessWidget {
-  const _Answer({required this.answer, required this.onRegenerate});
+  const _Answer({
+    required this.sides,
+    required this.answer,
+    required this.onRegenerate,
+  });
+
+  /// The conversation's side padding: around the answer, and inside the
+  /// Sources row, which scrolls across the whole width.
+  final EdgeInsets sides;
 
   final ChatMessage answer;
 
@@ -364,22 +382,31 @@ class _Answer extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // The only mark of an answer: no frame, no name.
-          const AppAiMark(size: AppSizeTokens.icon),
-          const SizedBox(height: AppSpacingTokens.sm),
-          ...body,
-          if (failed)
-            _AnswerFailure(
-              text: chatFailureText(l10n, answer.failure),
-              onTryAgain: onRegenerate,
+          Padding(
+            padding: sides,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // The only mark of an answer: no frame, no name.
+                const AppAiMark(size: AppSizeTokens.icon),
+                const SizedBox(height: AppSpacingTokens.sm),
+                ...body,
+                if (failed)
+                  _AnswerFailure(
+                    text: chatFailureText(l10n, answer.failure),
+                    onTryAgain: onRegenerate,
+                  ),
+                // A failed answer is only asked again, by its Try again.
+                if (!streaming && !failed)
+                  ChatAnswerActions(
+                    text: answer.text.isNotEmpty ? answer.text : null,
+                    onRegenerate: onRegenerate,
+                  ),
+              ],
             ),
-          // A failed answer is only asked again, by its Try again.
-          if (!streaming && !failed)
-            ChatAnswerActions(
-              text: answer.text.isNotEmpty ? answer.text : null,
-              onRegenerate: onRegenerate,
-            ),
-          if (answer.sources.isNotEmpty) ChatSourceChips(answer.sources),
+          ),
+          if (answer.sources.isNotEmpty)
+            ChatSourceChips(answer.sources, padding: sides),
         ],
       ),
     );

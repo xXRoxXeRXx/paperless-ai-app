@@ -63,8 +63,9 @@ FakeInstance _instanceAnswering({
   ];
 
 void main() {
-  testWidgets('Sources sit in a wrapping row of chips with their number and '
-      'title', (tester) async {
+  testWidgets('Sources sit in a row of chips with their number and title', (
+    tester,
+  ) async {
     final instance = FakeInstance()
       ..chatChunks = [
         FakeSse.sources(const [_waterBill, _powerBill]),
@@ -85,14 +86,8 @@ void main() {
       find.descendant(of: chip('Power bill'), matching: find.text('2')),
       findsOneWidget,
     );
-    // Compact: no heading, no sideways scrolling, no passage under them.
+    // Compact: no heading, no passage under them.
     expect(find.text('Sources'), findsNothing);
-    expect(
-      find.byWidgetPredicate(
-        (w) => w is Scrollable && w.axisDirection == AxisDirection.right,
-      ),
-      findsNothing,
-    );
     expect(find.text('Mar 14, 2026 · City Water'), findsNothing);
     expect(
       tester.getTopLeft(chip('Power bill')).dy,
