@@ -7,7 +7,6 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_brand.dart';
 import '../../../core/widgets/app_button.dart';
-import '../../../core/widgets/app_frame.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_message_field.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -53,9 +52,9 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
   /// How close to the end still counts as being at the bottom.
   static const _bottomSlack = AppSpacingTokens.xxl;
 
-  /// Room at the sides of the messages on a phone; a little less than
-  /// elsewhere, as answers bring their own frame.
-  static const _sideGutter = AppSpacingTokens.sm + AppSpacingTokens.xs;
+  /// Room at the sides of the messages on a phone, as on the other
+  /// screens.
+  static const _sideGutter = AppSpacingTokens.md;
 
   final _scroll = ScrollController();
 
@@ -273,7 +272,7 @@ class _Question extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = context.ink;
+    final colors = Theme.of(context).colorScheme;
     return LayoutBuilder(
       builder: (context, constraints) => Align(
         alignment: AlignmentDirectional.centerEnd,
@@ -286,10 +285,10 @@ class _Question extends StatelessWidget {
               horizontal: AppSpacingTokens.md,
               vertical: AppSpacingTokens.sm,
             ),
-            // The accent fill, with the corner towards the sender tucked
-            // in like a speech bubble.
+            // The primary container, with the corner towards the sender
+            // tucked in like a speech bubble.
             decoration: BoxDecoration(
-              color: ink.accent,
+              color: colors.primaryContainer,
               borderRadius: const BorderRadiusDirectional.only(
                 topStart: Radius.circular(AppShapeTokens.large),
                 topEnd: Radius.circular(AppShapeTokens.large),
@@ -300,7 +299,7 @@ class _Question extends StatelessWidget {
             child: Text(
               text,
               style: Theme.of(context).textTheme.bodyLarge
-                  ?.copyWith(color: ink.onAccent),
+                  ?.copyWith(color: colors.onPrimaryContainer),
             ),
           ),
         ),
@@ -309,8 +308,9 @@ class _Question extends StatelessWidget {
   }
 }
 
-/// An answer of the Instance: progress line, text with markers, its state
-/// and the Sources it cites.
+/// An answer of the Instance, as plain text on the surface across the
+/// reading width under a small AI mark: progress line, text with markers,
+/// its state, its actions and the Sources it cites.
 class _Answer extends StatelessWidget {
   const _Answer({required this.answer, required this.onRegenerate});
 
@@ -364,9 +364,10 @@ class _Answer extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _AnswerHeader(),
-          const SizedBox(height: AppSpacingTokens.xs),
-          if (body.isNotEmpty) _AnswerFrame(children: body),
+          // The only mark of an answer: no frame, no name.
+          const AppAiMark(size: AppSizeTokens.icon),
+          const SizedBox(height: AppSpacingTokens.sm),
+          ...body,
           if (failed)
             _AnswerFailure(
               text: chatFailureText(l10n, answer.failure),
@@ -427,65 +428,6 @@ class _AnswerFailure extends StatelessWidget {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-/// The badge over every answer: the Paperless-AI mark in the accent
-/// gradient and the name, so answers read apart from questions at a
-/// glance.
-class _AnswerHeader extends StatelessWidget {
-  const _AnswerHeader();
-
-  static const _mark = AppSizeTokens.iconSmall + AppSpacingTokens.xs;
-
-  @override
-  Widget build(BuildContext context) {
-    final ink = context.ink;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const AppAiMark(
-          size: _mark,
-          iconSize: AppSizeTokens.iconSmall - AppSpacingTokens.xs,
-        ),
-        const SizedBox(width: AppSpacingTokens.sm),
-        Text(
-          AppWordmark.name,
-          style: Theme.of(context).textTheme.labelLarge
-              ?.copyWith(color: ink.text, fontWeight: AppTypeTokens.emphasis),
-        ),
-      ],
-    );
-  }
-}
-
-/// The Ink frame around the text of an answer: the surface with a
-/// hairline, its corner towards the badge tucked in. Kept snug, so the
-/// answer still spans the width of a phone.
-class _AnswerFrame extends StatelessWidget {
-  const _AnswerFrame({required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return AppFrame(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacingTokens.sm + AppSpacingTokens.xxs,
-        vertical: AppSpacingTokens.sm,
-      ),
-      borderRadius: const BorderRadiusDirectional.only(
-        topStart: Radius.circular(AppShapeTokens.extraSmall),
-        topEnd: Radius.circular(AppShapeTokens.medium),
-        bottomStart: Radius.circular(AppShapeTokens.medium),
-        bottomEnd: Radius.circular(AppShapeTokens.medium),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: children,
       ),
     );
   }

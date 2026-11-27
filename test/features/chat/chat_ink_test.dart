@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/theme/accent_controller.dart';
 import 'package:paperless_ai/core/theme/app_tokens.dart';
+import 'package:paperless_ai/core/widgets/app_brand.dart';
+import 'package:paperless_ai/core/widgets/app_frame.dart';
 import 'package:paperless_ai/features/chat/presentation/chat_conversation_view.dart';
 
 import '../../support/archive_chat.dart';
@@ -25,9 +27,8 @@ void _useLightMode(WidgetTester tester) {
 }
 
 void main() {
-  testWidgets('a question sits in a bubble of the picked accent', (
-    tester,
-  ) async {
+  testWidgets('a question sits in a primary container bubble of the picked '
+      'accent', (tester) async {
     _useLightMode(tester);
     final instance = FakeInstance()
       ..chatChunks = [FakeSse.delta('Yes.'), FakeSse.done()];
@@ -37,35 +38,46 @@ void main() {
     await sendChatQuestion(tester, 'Is it paid?');
     await tester.pumpAndSettle();
 
-    final ocean = AppAccent.ocean.light;
     final question = find.text('Is it paid?');
-    expect(tester.widget<Text>(question).style?.color, ocean.onAccent);
+    final colors = Theme.of(tester.element(question)).colorScheme;
+    expect(
+      tester.widget<Text>(question).style?.color,
+      colors.onPrimaryContainer,
+    );
     final bubble = tester.widget<DecoratedBox>(
       find.ancestor(of: question, matching: find.byType(DecoratedBox)).first,
     );
-    expect((bubble.decoration as BoxDecoration).color, ocean.accent);
+    expect((bubble.decoration as BoxDecoration).color, colors.primaryContainer);
+    expect(colors.primaryContainer, isNot(AppAccent.ocean.light.accent));
   });
 
-  testWidgets('every answer is headed by the Paperless-AI badge, already '
-      'while it is being thought about', (tester) async {
+  testWidgets('an answer is plain text on the surface, started by the AI '
+      'mark, already while it is being thought about', (tester) async {
     final stream = StreamController<String>();
     final instance = FakeInstance()..chatStream = stream;
     await openArchiveChat(tester, instance);
-    final badge = find.descendant(
-      of: find.byType(ChatConversationView),
-      matching: find.text('Paperless-AI'),
-    );
-    expect(badge, findsNothing);
-
+    Finder inChat(Finder f) =>
+        find.descendant(of: find.byType(ChatConversationView), matching: f);
     await sendChatQuestion(tester, 'Is it paid?');
-    expect(badge, findsOneWidget);
+    expect(inChat(find.byType(AppAiMark)), findsOneWidget);
+    expect(find.bySemanticsLabel('Thinking'), findsOneWidget);
 
     stream
       ..add(FakeSse.delta('Yes.'))
       ..add(FakeSse.done())
       ..close();
     await tester.pumpAndSettle();
-    expect(badge, findsOneWidget);
+    expect(inChat(find.byType(AppAiMark)), findsOneWidget);
+    expect(inChat(find.text('Paperless-AI')), findsNothing);
+    final answer = find.text('Yes.', findRichText: true);
+    expect(
+      find.ancestor(of: answer, matching: find.byType(AppFrame)),
+      findsNothing,
+    );
+    expect(
+      find.ancestor(of: answer, matching: find.byType(Card)),
+      findsNothing,
+    );
   });
 
   group('while the Instance thinks', () {
@@ -136,11 +148,7 @@ void main() {
     expect(chip, findsOneWidget);
     expect(
       tester.getSemantics(find.text('Water bill')),
-      isSemantics(
-        isButton: true,
-        hasTapAction: true,
-        onTapHint: 'Show source',
-      ),
+      isSemantics(isButton: true, hasTapAction: true, onTapHint: 'Show source'),
     );
     semantics.dispose();
   });

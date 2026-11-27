@@ -140,7 +140,10 @@ void main() {
         find.text('Chat is switched off on your Paperless-AI Instance.'),
         findsOneWidget,
       );
-      _expectInlineFailure(tester, find.textContaining('Paperless-AI Instance'));
+      _expectInlineFailure(
+        tester,
+        find.textContaining('Paperless-AI Instance'),
+      );
       expect(find.byTooltip('Copy answer'), findsNothing);
       expect(find.byTooltip('Share answer'), findsNothing);
       // One way to ask again: the inline action, not a second button.
@@ -161,7 +164,10 @@ void main() {
         ),
         findsOneWidget,
       );
-      _expectInlineFailure(tester, find.textContaining('Paperless-AI Instance'));
+      _expectInlineFailure(
+        tester,
+        find.textContaining('Paperless-AI Instance'),
+      );
     });
 
     testWidgets('rate limited', (tester) async {
