@@ -22,6 +22,11 @@ class AppThumbnail extends StatelessWidget {
   /// page under review.
   const AppThumbnail.large({super.key, this.bytes}) : width = 72, height = 96;
 
+  /// The square leading image of a Material 3 list item.
+  const AppThumbnail.listImage({super.key, this.bytes})
+    : width = 56,
+      height = 56;
+
   final Uint8List? bytes;
   final double width;
   final double height;

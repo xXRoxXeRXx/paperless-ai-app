@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/theme/app_theme.dart';
 import 'package:paperless_ai/core/widgets/app_brand.dart';
-import 'package:paperless_ai/core/widgets/app_card.dart';
+import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
 import 'package:paperless_ai/features/documents/presentation/documents_search_header.dart';
 
 import '../../support/app_shell.dart';
@@ -530,16 +530,16 @@ void _saveChat(
   ],
 });
 
-/// Expects the recent items [upper] and [lower] each in a card of its own,
-/// with a gap between the two cards.
+/// Expects the recent items [upper] and [lower] each on a surface of its
+/// own, the Material 3 segmented-list hairline (2dp) apart.
 void _expectSeparateCards(WidgetTester tester, Finder upper, Finder lower) {
-  Finder card(Finder item) =>
-      find.ancestor(of: item, matching: find.byType(AppCard));
-  expect(card(upper), findsOneWidget);
-  expect(card(lower), findsOneWidget);
-  final upperCard = tester.getRect(card(upper));
-  final lowerCard = tester.getRect(card(lower));
-  expect(lowerCard.top, greaterThan(upperCard.bottom));
+  Finder segment(Finder item) =>
+      find.ancestor(of: item, matching: find.byType(AppListSegment));
+  expect(segment(upper), findsOneWidget);
+  expect(segment(lower), findsOneWidget);
+  final upperRect = tester.getRect(segment(upper));
+  final lowerRect = tester.getRect(segment(lower));
+  expect(lowerRect.top - upperRect.bottom, 2);
 }
 
 /// Scrolls the Overview to the recent item [target] and taps it.

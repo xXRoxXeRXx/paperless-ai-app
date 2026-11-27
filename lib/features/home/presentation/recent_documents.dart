@@ -63,7 +63,7 @@ class _RecentDocument extends StatelessWidget {
     final locale = Localizations.localeOf(context).toLanguageTag();
     final date = row.added ?? row.created;
     return AppListItem(
-      leading: DocumentThumbnail(row.id),
+      leading: DocumentThumbnail.listImage(row.id),
       title: row.title,
       subtitle: date == null
           ? null
