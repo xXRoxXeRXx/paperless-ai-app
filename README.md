@@ -31,7 +31,7 @@ Project layout:
 - `lib/core/connection/`, `lib/core/capabilities/` - connection state and Capability detection
 - `lib/core/upload/` - files on their way to the upload form, the file picker and the share intake (device seams)
 - `lib/core/scan/` - the document scanner and camera permission (device seams) and the assembly of scanned pages into one PDF
-- `lib/core/theme/` - the single theme layer (design tokens, light/dark themes, theme mode)
+- `lib/core/theme/` - the single theme layer (design tokens, light/dark themes, theme mode); design rules in `docs/design.md`
 - `lib/core/widgets/` - our own wrappers around UI components; features use these
 - `lib/features/<feature>/` - one folder per feature
 - `lib/l10n/` - translations (`app_en.arb`, `app_de.arb`); no user-visible text is hard-coded
