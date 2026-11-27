@@ -9,6 +9,7 @@ import '../../../core/widgets/app_check_list_item.dart';
 import '../../../core/widgets/app_date_range_picker.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_section_heading.dart';
+import '../../../core/widgets/app_sheet_layout.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../documents/data/document_query.dart';
@@ -58,15 +59,14 @@ class ArchiveChatFilterSheet extends ConsumerWidget {
       );
     }
 
-    // One row per value; picking one replaces the previous choice, because
-    // the Instance filters by a single value.
+    // One row per value, as a segmented group; picking one replaces the
+    // previous choice, because the Instance filters by a single value.
     List<Widget> choices(
       List<String> values,
       String? picked,
       ChatFilters Function(ChatFilters f, String? value) apply,
-    ) => [
-      if (values.isEmpty)
-        AppListItem(title: l10n.chatFilterNoOptions, inset: false),
+    ) => appListSegments([
+      if (values.isEmpty) AppListItem(title: l10n.chatFilterNoOptions),
       for (final value in values)
         AppCheckListItem(
           title: value,
@@ -74,75 +74,59 @@ class ArchiveChatFilterSheet extends ConsumerWidget {
           onChanged: (checked) =>
               update((f) => apply(f, checked ? value : null)),
         ),
-    ];
+    ]);
 
-    return Column(
+    return AppSheetLayout(
+      title: l10n.filterTitle,
+      scroll: scroll,
+      actions: [
+        AppButton(
+          label: l10n.filterDone,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
       children: [
-        Expanded(
-          child: ListView(
-            controller: scroll,
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacingTokens.md,
+        ...switch (options) {
+          AsyncData(:final value) => [
+            AppSectionHeading(l10n.filterCorrespondent),
+            ...choices(
+              value.correspondents,
+              filters.correspondent,
+              (f, v) => f.copyWith(correspondent: v),
             ),
-            children: [
-              Text(
-                l10n.filterTitle,
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              ...switch (options) {
-                AsyncData(:final value) => [
-                  AppSectionHeading(l10n.filterCorrespondent),
-                  ...choices(
-                    value.correspondents,
-                    filters.correspondent,
-                    (f, v) => f.copyWith(correspondent: v),
-                  ),
-                  AppSectionHeading(l10n.filterDocumentType),
-                  ...choices(
-                    value.documentTypes,
-                    filters.documentType,
-                    (f, v) => f.copyWith(documentType: v),
-                  ),
-                ],
-                AsyncError(:final error) => [
-                  AppStateView.error(
-                    title: l10n.chatFilterOptionsFailed,
-                    message: errorText(l10n, error),
-                    actionLabel: l10n.tryAgain,
-                    onAction: () =>
-                        ref.invalidate(archiveChatFilterOptionsProvider),
-                  ),
-                ],
-                _ => [
-                  const Padding(
-                    padding: EdgeInsets.all(AppSpacingTokens.lg),
-                    child: AppStateView.loading(),
-                  ),
-                ],
-              },
-              AppSectionHeading(l10n.filterDates),
-              AppListItem(
-                title: l10n.filterCreated,
-                subtitle: filters.created.isAny
-                    ? l10n.filterAnyTime
-                    : formatDayRange(context, filters.created),
-                leadingIcon: Icons.event,
-                inset: false,
-                onTap: pickRange,
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(AppSpacingTokens.md),
-          child: SizedBox(
-            width: double.infinity,
-            child: AppButton(
-              label: l10n.filterDone,
-              onPressed: () => Navigator.of(context).pop(),
+            AppSectionHeading(l10n.filterDocumentType),
+            ...choices(
+              value.documentTypes,
+              filters.documentType,
+              (f, v) => f.copyWith(documentType: v),
             ),
+          ],
+          AsyncError(:final error) => [
+            AppStateView.error(
+              title: l10n.chatFilterOptionsFailed,
+              message: errorText(l10n, error),
+              actionLabel: l10n.tryAgain,
+              onAction: () => ref.invalidate(archiveChatFilterOptionsProvider),
+            ),
+          ],
+          _ => [
+            const Padding(
+              padding: EdgeInsets.all(AppSpacingTokens.lg),
+              child: AppStateView.loading(),
+            ),
+          ],
+        },
+        AppSectionHeading(l10n.filterDates),
+        ...appListSegments([
+          AppListItem(
+            title: l10n.filterCreated,
+            subtitle: filters.created.isAny
+                ? l10n.filterAnyTime
+                : formatDayRange(context, filters.created),
+            leadingIcon: Icons.event,
+            onTap: pickRange,
           ),
-        ),
+        ]),
       ],
     );
   }

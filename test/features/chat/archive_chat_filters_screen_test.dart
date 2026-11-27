@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
 
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
@@ -68,7 +69,43 @@ Object? _lastFilters(FakeInstance instance) {
   return body['filters'];
 }
 
+/// Whether the segment holding [label] ends its group at the top and at
+/// the bottom, where it gets the large corners.
+(bool, bool) _ends(WidgetTester tester, String label) {
+  final segment = tester.widget<AppListSegment>(
+    find.ancestor(of: find.text(label), matching: find.byType(AppListSegment)),
+  );
+  return (segment.first, segment.last);
+}
+
 void main() {
+  testWidgets('the sheet is titled and each group is a segmented list', (
+    tester,
+  ) async {
+    final instance = FakeInstance()
+      ..chatFilterCorrespondents = ['Allianz', 'City Power', 'Telekom']
+      ..chatFilterDocumentTypes = ['Contract'];
+    await _openChat(tester, instance);
+
+    await _openFilters(tester);
+
+    expect(
+      tester.getSemantics(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('Filters'),
+        ),
+      ),
+      isSemantics(isHeader: true, label: 'Filters'),
+    );
+    expect(_ends(tester, 'Allianz'), (true, false));
+    expect(_ends(tester, 'City Power'), (false, false));
+    expect(_ends(tester, 'Telekom'), (false, true));
+    expect(_ends(tester, 'Contract'), (true, true));
+    await _reveal(tester, 'Created');
+    expect(_ends(tester, 'Created'), (true, true));
+  });
+
   testWidgets('the filter choices are the Instance\'s valid values', (
     tester,
   ) async {

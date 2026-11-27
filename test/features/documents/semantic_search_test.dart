@@ -107,18 +107,34 @@ void main() {
     },
   );
 
-  testWidgets('semantic mode is marked as AI search until switched back', (
-    tester,
-  ) async {
+  testWidgets('semantic mode is marked by a selected "AI search" filter chip '
+      'until switched back', (tester) async {
     await _openDocuments(tester, _withSources());
-    expect(find.widgetWithText(AppPill, 'AI search'), findsNothing);
+    expect(find.text('AI search'), findsNothing);
 
     await _switchToSemantic(tester);
-    expect(find.widgetWithText(AppPill, 'AI search'), findsOneWidget);
+    final chip = find.widgetWithText(FilterChip, 'AI search');
+    expect(chip, findsOneWidget);
+    expect(tester.widget<FilterChip>(chip).selected, isTrue);
+    expect(find.byType(AppPill), findsNothing);
 
     await tester.tap(find.byTooltip('Search by keywords'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(AppPill, 'AI search'), findsNothing);
+    expect(find.text('AI search'), findsNothing);
+  });
+
+  testWidgets('deselecting the "AI search" chip switches back to keywords', (
+    tester,
+  ) async {
+    await _openDocuments(tester, _withSources());
+    await _switchToSemantic(tester);
+
+    await tester.tap(find.widgetWithText(FilterChip, 'AI search'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('AI search'), findsNothing);
+    expect(find.byTooltip('Search by meaning'), findsOneWidget);
+    expect(find.byTooltip('Filters'), findsOneWidget);
   });
 
   testWidgets('a result looks like a Document row: correspondent above the '
