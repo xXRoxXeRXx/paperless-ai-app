@@ -11,13 +11,17 @@ m3.material.io renders with JavaScript and cannot be read by a fetch. Take value
 - **Colour.** The neutral Ink palette plus five accents (iris, ocean, emerald, amber, rose) are mapped onto `ColorScheme` roles: the accent is `primary`, its soft tint `primaryContainer`. New code reads `Theme.of(context).colorScheme` roles; `context.ink` covers what the roles lack.
 - **Type.** Bundled Roboto and Roboto Mono (`assets/fonts`, OFL), bundled so devices whose maker swaps the system font still show Roboto. The Material 3 type scale is used unchanged; emphasis is Roboto Medium (`AppTypeTokens.emphasis`). Technical values (URLs, versions, keys) are set in Roboto Mono.
 - **App bars.** Every app bar titles in `headlineSmall` (set once in the app bar theme).
-- **Wrappers.** Feature code uses the wrappers in `lib/core/widgets/` (`AppListItem`, `AppSearchField`, `AppActionChip`, …), never the Material widget directly; extend the wrapper when a screen needs more.
+- **Buttons.** The main action is filled, secondary actions tonal (`AppButton`, `AppBottomActions`), dismissive ones (Back, Cancel) text buttons. No outlined buttons.
+- **Text fields.** The input theme is the Material 3 outlined text field (no fill, 1dp `outline`, 2dp `primary` focused, 4dp corners); forms use `AppOutlinedTextField`, technical values with `monospace: true`.
+- **Chips** keep the Material 3 defaults. `AppFilterChip` for an on/off choice, `AppInputChip` for an active filter, `AppActionChip` for an action such as a Source, `AppTagChip` for a tag (only on detail screens).
+- **Wrappers.** Feature code uses the wrappers in `lib/core/widgets/` (`AppListItem`, `AppSearchField`, `AppOutlinedTextField`, `AppFilterChip`, `AppTagChip`, `AppSheetLayout`, …), never the Material widget directly; extend the wrapper when a screen needs more.
 
 ## Patterns
 
 ### Lists
 
-- Short lists are an `AppSegmentedList`: every row on its own surface, 2dp apart, 16dp corners at the group's outer ends and 4dp between rows. Lazy, paged lists wrap each built row the same way with `appListSegment(index:, count:, child:)`.
+- Short lists are an `AppSegmentedList`: every row on its own surface, 2dp apart, 16dp corners at the group's outer ends and 4dp between rows. Lazy, paged lists wrap each built row the same way with `appListSegment(index:, count:, child:)`; a short group inside a scrolling list or sheet uses `appListSegments(rows)`.
+- A long but fixed set of rows (a detail screen, a form) is a `SingleChildScrollView` with a `Column`, not a `ListView`.
 - Pages with lists have 16dp side padding (`listPagePadding`, `AppSpacingTokens.md`).
 - Rows are `AppListItem`s on the Material 3 row sizes:
   - **Two-line** (recent items, past chats): `singleLine: true`, title then date or kind, each ending in an ellipsis.
@@ -25,6 +29,8 @@ m3.material.io renders with JavaScript and cannot be read by a fetch. Take value
 - Leading Document thumbnails are 56dp squares (`DocumentThumbnail.listImage`), vertically centred.
 - Leading icons in settings-like lists sit in a tonal circle (`leadingIconTone`, `AppTonalIcon`), like Android's Settings app. One tone per group; `error` for destructive rows.
 - Lists carry no pills or chips inside rows; details such as tag colours belong on the detail screen.
+- Actions that add to a list (choose files, scan) are rows at the end of that list's group.
+- A row that reports a failed outcome takes the `error` tone; actions that recover from it (Try again, change the URL) follow as rows.
 - Where a group of rows needs a title (filter sheets, forms), it is an `AppSectionHeading`: the Material 3 list subheader, `titleSmall` in `primary`, inset 16dp. Settings-like screens use none.
 
 ### Settings-like screens
@@ -33,7 +39,25 @@ Groups of rows, no section headings, one `AppSegmentedList` per group with verti
 
 ### Search
 
-`AppSearchField` is Material's `SearchBar`: a 56dp pill on `surfaceContainerHigh`, flat (elevation 0). On the Overview it sits in the app bar's `bottom`, below the brand.
+`AppSearchField` is Material's `SearchBar`: a 56dp pill on `surfaceContainerHigh`, flat (elevation 0). On the Overview it sits in the app bar's `bottom`, below the brand. A search mode (AI search) is shown by a selected `AppFilterChip` with the mode's icon in place of the check; deselecting it leaves the mode. It replaces the active-filter `AppInputChip`s, which that mode hides.
+
+### Forms
+
+Text fields first, then the choices as rows in an `AppSegmentedList` under an `AppSectionHeading`. A single choice is an `AppChoiceListItem` showing the current value as supporting text; a choice of several is a row that opens a check-list sheet and names the chosen ones. The main action is filled, at the bottom (`AppBottomActions`).
+
+### Multi-step flows
+
+As in Connect: the step label in `labelLarge` `primary`, a step indicator on colour roles without a frame, the step title in `headlineSmall`, the main action filled and Back a text button.
+
+### Sheets
+
+`AppSheetLayout` under the drag handle: the title in `headlineSmall` (a heading for screen readers), groups as `AppSectionHeading` plus `appListSegments`, `AppCheckListItem` for picking several, actions full width at the bottom (`AppBottomActions`). Filter sheets apply each change at once and close with Done.
+
+### Detail screens
+
+Grouped `AppSegmentedList`s of `AppListItem`s with tonal icons: the field name as title, the value as subtitle, "–" when empty, technical values as a Roboto Mono subtitle. A status row (Processing Status) sits in its own group, `error`-toned when failed. Tags are `AppTagChip`s with a dot in the tag's colour in the Tags row, the only place tag colours appear. Actions are app bar icons plus buttons at the top of the details: Ask filled, the others tonal.
+
+The file preview sits on a plain `surfaceContainer` with `AppRadii.medium` corners and no outline; floating controls over it (the PDF page bar) are flat pills on `surfaceContainerHigh`. Thumbnails (`AppThumbnail`) have rounded corners and no frame, a document icon in `onSurfaceVariant` on `surfaceContainerHigh` while there is no image; `AppThumbnail.large` where the image itself matters (Scan review).
 
 ### Primary create action
 
@@ -53,10 +77,9 @@ States inside a page of other content are rows instead, as on the Instance page:
 
 Swipe the row away, then offer Undo in a SnackBar. Add a screen-reader action too, since swiping is not accessible.
 
-## Not yet migrated
+## Remaining Ink traces
 
-These still carry the older Ink look (hairline cards and frames, pills) and move to the patterns above when the screen is next touched:
+Every screen follows the patterns above. What still carries the older Ink look, to move to Material 3 when next touched:
 
-- `AppCard`, `AppFrame`, `AppPill`: legacy wrappers, kept only for the screens below; new code does not use them.
-- Screens: Start, Connect, Upload, Scan review, Document detail, the filter sheets.
-- The "AI search" pill in the Documents search header (`documents_search_header.dart`).
+- `AppNavigationBar` draws a 1dp hairline above the Material `NavigationBar`.
+- A few widgets read `context.ink.muted` or `.accent` where the `onSurfaceVariant` or `primary` role would do (chat empty view, Sources, thinking dots, Overview greeting and preview, accent picker).
