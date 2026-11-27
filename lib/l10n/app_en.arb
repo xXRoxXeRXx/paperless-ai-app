@@ -793,7 +793,7 @@
   },
   "semanticModeIndicator": "AI search",
   "@semanticModeIndicator": {
-    "description": "Document list: pill under the search field while the semantic search (by meaning, through the Instance's AI) is active."
+    "description": "Document list: selected filter chip under the search field while the semantic search (by meaning, through the Instance's AI) is active; deselecting it switches back to keyword search."
   },
   "semanticHint": "Describe what you are looking for",
   "@semanticHint": {

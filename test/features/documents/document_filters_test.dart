@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
 
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
@@ -131,7 +132,45 @@ bool _isPage(RequestOptions request) =>
 Map<String, String> _lastPageQuery(FakeInstance instance) =>
     instance.requests.where(_isPage).last.uri.queryParameters;
 
+/// The segment surface of the filter option [label].
+Finder _segmentOf(String label) =>
+    find.ancestor(of: _option(label), matching: find.byType(AppListSegment));
+
+/// Whether the segment holding [label] ends its group at the top and at
+/// the bottom, where it gets the large corners.
+(bool, bool) _ends(WidgetTester tester, String label) {
+  final segment = tester.widget<AppListSegment>(_segmentOf(label));
+  return (segment.first, segment.last);
+}
+
 void main() {
+  testWidgets('the sheet is titled and its groups are segmented lists under '
+      'subheaders', (tester) async {
+    await _openDocuments(tester, _instance());
+
+    await _openFilters(tester);
+
+    expect(
+      tester.getSemantics(_option('Filters')),
+      isSemantics(isHeader: true, label: 'Filters'),
+    );
+    expect(
+      tester.getSemantics(_option('Tags')),
+      isSemantics(isHeader: true, label: 'Tags'),
+    );
+    // Each group is one segmented list: rounded at its ends only.
+    await _reveal(tester, 'Invoice');
+    expect(_ends(tester, 'Invoice'), (true, false));
+    expect(_ends(tester, 'Tax'), (false, false));
+    expect(_ends(tester, 'Private'), (false, true));
+    await _reveal(tester, 'ACME Corp');
+    expect(_ends(tester, 'ACME Corp'), (true, false));
+    expect(_ends(tester, 'City Council'), (false, true));
+    await _reveal(tester, 'Added');
+    expect(_ends(tester, 'Created'), (true, false));
+    expect(_ends(tester, 'Added'), (false, true));
+  });
+
   testWidgets('tag options show counts and picking one narrows the list', (
     tester,
   ) async {
