@@ -43,18 +43,13 @@ class OverviewGreeting extends ConsumerWidget {
 /// Good morning from 5 am, good afternoon from noon, good evening from
 /// 6 pm; with ", [username]" when there is one.
 String _greeting(AppLocalizations l10n, int hour, String? username) {
-  final name = (username != null && username.isNotEmpty) ? username : null;
-  if (hour >= 5 && hour < 12) {
-    return name == null
-        ? l10n.homeGreetingMorning
-        : l10n.homeGreetingMorningName(name);
-  }
-  if (hour >= 12 && hour < 18) {
-    return name == null
-        ? l10n.homeGreetingAfternoon
-        : l10n.homeGreetingAfternoonName(name);
-  }
-  return name == null
-      ? l10n.homeGreetingEvening
-      : l10n.homeGreetingEveningName(name);
+  final (plain, named) = switch (hour) {
+    >= 5 && < 12 => (l10n.homeGreetingMorning, l10n.homeGreetingMorningName),
+    >= 12 && < 18 => (
+      l10n.homeGreetingAfternoon,
+      l10n.homeGreetingAfternoonName,
+    ),
+    _ => (l10n.homeGreetingEvening, l10n.homeGreetingEveningName),
+  };
+  return (username == null || username.isEmpty) ? plain : named(username);
 }
