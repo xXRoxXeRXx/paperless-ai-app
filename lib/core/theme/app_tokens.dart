@@ -25,6 +25,10 @@ abstract final class AppSpacingTokens {
   static const xxs = 2.0;
   static const xs = 4.0;
   static const sm = 8.0;
+
+  /// A step and a half (Compose `MeasurementTokens.Space150`, 12dp): the
+  /// side gutter of list pages and the margin around a snackbar.
+  static const smd = 12.0;
   static const md = 16.0;
   static const lg = 24.0;
   static const xl = 32.0;

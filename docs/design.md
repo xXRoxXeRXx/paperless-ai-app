@@ -22,7 +22,7 @@ m3.material.io renders with JavaScript and cannot be read by a fetch. Take value
 
 - Short lists are an `AppSegmentedList`: every row on its own surface, 2dp apart, 16dp corners at the group's outer ends and 4dp between rows. Lazy, paged lists wrap each built row the same way with `appListSegment(index:, count:, child:)`; a short group inside a scrolling list or sheet uses `appListSegments(rows)`.
 - A long but fixed set of rows on a page (a form) is a `SingleChildScrollView` with a `Column`, not a `ListView`; in a sheet the rows go into `AppSheetLayout` as `appListSegments` groups.
-- Pages with lists, the Overview and Settings included, have an 8dp side gutter (`listPagePadding`); headers above a list (search bar, chips) keep 16dp.
+- Pages with lists, the Overview and Settings included, have a 12dp side gutter (`listPagePadding`, `AppSpacingTokens.smd`); headers above a list (search bar, chips) keep 16dp.
 - Rows are `AppListItem`s on the Material 3 row sizes:
   - **Two-line** (recent items, past chats): `singleLine: true`, title then date or kind, each ending in an ellipsis.
   - **Three-line** (Documents, semantic results, via `DocumentListRow`): correspondent as `overline`, one-line title, tag names or the search snippet as supporting text (two lines), date as `trailingText` at the end of the first line so the lines below run to the edge.

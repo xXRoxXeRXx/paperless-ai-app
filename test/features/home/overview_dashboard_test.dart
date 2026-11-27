@@ -120,7 +120,7 @@ void main() {
       final greeting = tester.getRect(find.text('Good morning anna'));
       final bar = tester.getRect(find.byType(AppBar));
       final screen = tester.getSize(find.byType(Scaffold).first);
-      expect(date.right, closeTo(screen.width - 8, 1));
+      expect(date.right, closeTo(screen.width - 12, 1));
       expect(date.top - bar.bottom, closeTo(greeting.top - date.bottom, 1));
     });
 

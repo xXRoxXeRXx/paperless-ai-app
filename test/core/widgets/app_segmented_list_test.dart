@@ -42,6 +42,6 @@ void main() {
           tester.getBottomLeft(find.text('A')).dy,
       2,
     );
-    expect(tester.getTopLeft(find.text('A')).dx, 8);
+    expect(tester.getTopLeft(find.text('A')).dx, 12);
   });
 }
