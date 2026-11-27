@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_brand.dart';
 import '../../../core/widgets/app_refresh.dart';
 import '../../connection/presentation/capabilities_state_view.dart';
@@ -39,9 +40,9 @@ class HomeScreen extends ConsumerWidget {
           },
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacingTokens.md,
-              vertical: AppSpacingTokens.lg,
+            padding: listPagePadding.copyWith(
+              top: AppSpacingTokens.lg,
+              bottom: AppSpacingTokens.lg,
             ),
             children: [
               const OverviewGreeting(),

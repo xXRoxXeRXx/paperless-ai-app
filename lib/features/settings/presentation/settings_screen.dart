@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_segmented_list.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'sections/about_settings.dart';
 import 'sections/appearance_settings.dart';
@@ -33,12 +34,7 @@ class SettingsScreen extends StatelessWidget {
       appBar: AppBar(title: Text(l10n.settingsTitle)),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacingTokens.md,
-            AppSpacingTokens.sm,
-            AppSpacingTokens.md,
-            0,
-          ),
+          padding: listPagePadding.copyWith(top: AppSpacingTokens.sm),
           children: sections,
         ),
       ),

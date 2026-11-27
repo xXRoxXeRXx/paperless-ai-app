@@ -73,5 +73,6 @@ Widget appListSegment({
 );
 
 /// The side gutter of a page whose content is a list, such as Documents,
-/// past chats or the Overview.
-const listPagePadding = EdgeInsets.symmetric(horizontal: AppSpacingTokens.md);
+/// past chats, Settings or the Overview: narrow, so the segments use most
+/// of the width.
+const listPagePadding = EdgeInsets.symmetric(horizontal: AppSpacingTokens.sm);
