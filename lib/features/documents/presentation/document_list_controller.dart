@@ -7,6 +7,7 @@ import '../data/document.dart';
 import '../data/document_metadata.dart';
 import '../data/document_query.dart';
 import '../data/documents_repository.dart';
+import 'semantic_search_controller.dart';
 
 /// Holds the [DocumentQuery] the list shows. Sort, search, filters and
 /// Library selection change it here; the list reloads on every change.
@@ -30,6 +31,18 @@ final documentQueryProvider =
     NotifierProvider<DocumentQueryController, DocumentQuery>(
       DocumentQueryController.new,
     );
+
+/// Searches the Document list for [text] by keywords, from wherever the
+/// words were typed: switches a semantic search back to keywords and keeps
+/// the filters and Library. The Documents search field shows the words.
+void searchDocumentsFor(WidgetRef ref, String text) {
+  if (ref.read(searchModeProvider) == SearchMode.semantic) {
+    toggleSearchMode(ref);
+  }
+  ref
+      .read(documentQueryProvider.notifier)
+      .update((q) => q.copyWith(text: text.trim()));
+}
 
 /// How many Documents one page holds.
 final documentPageSizeProvider = Provider<int>(

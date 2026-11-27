@@ -1,14 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/clock/now.dart';
 import '../../../core/lock/app_lock_settings.dart';
 import '../../../core/lock/app_switcher_privacy.dart';
 import '../../../core/lock/device_authenticator.dart';
 import '../../../core/preferences/preference_store.dart';
-
-/// The time as the app lock sees it. Tests override it to move time on.
-final appLockClockProvider = Provider<DateTime Function()>(
-  (ref) => DateTime.now,
-);
 
 /// The app lock: the user's choice, whether the app is locked now, and how
 /// the device can unlock it.
@@ -174,7 +170,7 @@ class AppLockController extends AsyncNotifier<AppLockState> {
   Future<void> _hidePreview(bool hidden) =>
       ref.read(appSwitcherPrivacyProvider).hidePreview(hidden);
 
-  DateTime _now() => ref.read(appLockClockProvider)();
+  DateTime _now() => ref.read(nowProvider)();
 
   Future<bool> _authenticate(String reason) async {
     _authenticating = true;

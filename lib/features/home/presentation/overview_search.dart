@@ -7,7 +7,6 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_search_field.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../documents/presentation/document_list_controller.dart';
-import '../../documents/presentation/semantic_search_controller.dart';
 
 /// The search field at the top of the Overview. Submitting words searches
 /// the Documents with them in the Documents tab and empties the field
@@ -32,13 +31,7 @@ class _OverviewSearchState extends ConsumerState<OverviewSearch> {
   void _search(String input) {
     final text = input.trim();
     if (text.isEmpty) return;
-    // The words are a keyword search, so the list must show it.
-    if (ref.read(searchModeProvider) == SearchMode.semantic) {
-      toggleSearchMode(ref);
-    }
-    ref
-        .read(documentQueryProvider.notifier)
-        .update((q) => q.copyWith(text: text));
+    searchDocumentsFor(ref, text);
     _text.clear();
     context.go(AppRoutes.documents);
   }
@@ -53,7 +46,6 @@ class _OverviewSearchState extends ConsumerState<OverviewSearch> {
         hint: l10n.searchHint,
         clearTooltip: l10n.searchClear,
         onSubmitted: _search,
-        onCleared: () {},
       ),
     );
   }

@@ -5,12 +5,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
 import '../../../core/widgets/app_list_item.dart';
-import '../../../core/widgets/app_thumbnail.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../documents/data/document.dart';
 import '../../documents/data/document_query.dart';
 import '../../documents/data/documents_repository.dart';
-import '../../documents/presentation/document_list_controller.dart';
+import '../../documents/presentation/document_thumbnail.dart';
 import 'overview_preview.dart';
 
 /// How many Documents the Overview previews.
@@ -54,18 +53,17 @@ class RecentDocuments extends ConsumerWidget {
 
 /// One recent Document, kept compact: its thumbnail, title and the day it
 /// was added.
-class _RecentDocument extends ConsumerWidget {
+class _RecentDocument extends StatelessWidget {
   const _RecentDocument({required this.row});
 
   final DocumentRow row;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final thumbnail = ref.watch(documentThumbnailProvider(row.id)).value;
+  Widget build(BuildContext context) {
     final locale = Localizations.localeOf(context).toLanguageTag();
     final date = row.added ?? row.created;
     return AppListItem(
-      leading: AppThumbnail(bytes: thumbnail),
+      leading: DocumentThumbnail(row.id),
       title: row.title,
       subtitle: date == null
           ? null
