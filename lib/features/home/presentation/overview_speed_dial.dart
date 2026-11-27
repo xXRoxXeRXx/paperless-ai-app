@@ -79,7 +79,7 @@ class _SpeedDialState extends ConsumerState<_SpeedDial> {
       child: CompositedTransformTarget(
         link: _link,
         child: open
-            ? const SizedBox.square(dimension: _buttonSize)
+            ? const SizedBox.square(dimension: AppSizeTokens.fab)
             : _MainButton(open: false, onPressed: _open),
       ),
     );
@@ -100,7 +100,7 @@ class _SpeedDialState extends ConsumerState<_SpeedDial> {
               onTap: _close,
               child: ColoredBox(
                 color: Theme.of(context).colorScheme.scrim
-                    .withValues(alpha: 0.4),
+                    .withValues(alpha: AppElevationTokens.scrimOpacity),
               ),
             ),
           ),
@@ -133,8 +133,6 @@ class _SpeedDialState extends ConsumerState<_SpeedDial> {
     );
   }
 }
-
-const double _buttonSize = 56;
 
 /// The large accent button: a plus while closed, a cross while open.
 class _MainButton extends StatelessWidget {
@@ -178,14 +176,16 @@ class _Action extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     return Padding(
       // Centres the small button above the large one.
-      padding: const EdgeInsets.only(right: (_buttonSize - 40) / 2),
+      padding: const EdgeInsets.only(
+        right: (AppSizeTokens.fab - AppSizeTokens.fabSmall) / 2,
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Material(
             color: ink.surface,
             shape: const StadiumBorder(),
-            elevation: 2,
+            elevation: AppElevationTokens.raised,
             child: InkWell(
               customBorder: const StadiumBorder(),
               onTap: onPressed,
