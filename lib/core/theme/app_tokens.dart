@@ -206,3 +206,34 @@ abstract final class AppMenuTokens {
   static const iconSize = 20.0;
   static const iconGap = 8.0;
 }
+
+/// The Material 3 (Expressive) connected button group, small size, as the
+/// Jetpack Compose Material 3 sources give it
+/// (`ConnectedButtonGroupSmallTokens`, `ButtonSmallTokens`,
+/// `ButtonGroupDefaults` and `ToggleButtonDefaults`; `docs/design.md`,
+/// Button groups). Colours are the colour roles of a filled toggle button
+/// (`FilledButtonTokens`): unselected buttons on `surfaceContainer` with
+/// `onSurfaceVariant` labels, the selected one on `primary` with
+/// `onPrimary`. Labels are `labelLarge`.
+abstract final class AppButtonGroupTokens {
+  /// Height of a button (`ContainerHeight`); its touch target is 48dp.
+  static const height = 40.0;
+
+  /// Space between the buttons (`BetweenSpace`, `Space25`).
+  static const gap = AppSpacingTokens.xxs;
+
+  /// Radius of the group's outer corners (`ContainerShape`,
+  /// `CornerFull`): half the height.
+  static const outerRadius = height / 2;
+
+  /// Radius of the corners where two buttons meet
+  /// (`InnerCornerCornerSize`, `CornerValueSmall`), and while one is
+  /// pressed (`PressedInnerCornerCornerSize`, `CornerValueExtraSmall`).
+  /// The selected button is fully round (`connectedButtonCheckedShape`).
+  static const innerRadius = AppShapeTokens.small;
+  static const pressedInnerRadius = AppShapeTokens.extraSmall;
+
+  /// Space before and after a label (`LeadingSpace`, `TrailingSpace`,
+  /// `Space200`).
+  static const horizontalPadding = AppSpacingTokens.md;
+}

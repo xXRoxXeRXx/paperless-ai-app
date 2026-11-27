@@ -1,15 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
-import '../../../core/widgets/app_button.dart';
-import '../../../core/widgets/app_check_list_item.dart';
 import '../../../core/widgets/app_date_range_picker.dart';
+import '../../../core/widgets/app_filter_sheet.dart';
 import '../../../core/widgets/app_list_item.dart';
-import '../../../core/widgets/app_section_heading.dart';
-import '../../../core/widgets/app_segmented_choice.dart';
-import '../../../core/widgets/app_sheet_layout.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/document_query.dart';
 import 'document_filters.dart';
@@ -22,10 +17,12 @@ Future<void> showDocumentFilterSheet(BuildContext context) =>
       builder: (context, scroll) => DocumentFilterSheet(scroll: scroll),
     );
 
-/// Filters for the Document list: tags (any, all, none), correspondent,
-/// document type and date ranges. Options come from the metadata of the
-/// chosen Library (with every Library, each names its own), their counts
-/// from the facets of the current query.
+/// Filters for the Document list (an [AppFilterSheet]): tags,
+/// correspondent and document type, then the Created and Added date
+/// ranges. Options come from the metadata of the chosen Library (with
+/// every Library, each names its own), their counts from the facets of the
+/// current query. Picked tags keep the query's tag match (any, unless set
+/// otherwise).
 class DocumentFilterSheet extends ConsumerStatefulWidget {
   const DocumentFilterSheet({super.key, this.scroll});
 
@@ -37,9 +34,6 @@ class DocumentFilterSheet extends ConsumerStatefulWidget {
 }
 
 class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
-  /// The tag match while no tag is picked yet.
-  TagMatch _tagMatch = TagMatch.any;
-
   void _update(DocumentQuery Function(DocumentQuery q) change) =>
       ref.read(documentQueryProvider.notifier).update(change);
 
@@ -62,18 +56,18 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
   String _rangeText(AppLocalizations l10n, DayRange range) =>
       range.isAny ? l10n.filterAnyTime : formatDayRange(context, range);
 
-  /// One checkable row per option, as a segmented group: its name, its
-  /// Library when several are shown, and its count from [facetCount].
-  List<Widget> _optionItems(
+  /// One option per item: its name, its Library when several are shown,
+  /// and its count from [facetCount].
+  List<AppFilterOption> _options(
     FilterOptions options, {
     required List<int> picked,
     required int? Function(int id)? facetCount,
     required DocumentQuery Function(DocumentQuery q, int id, bool checked)
     toggle,
-  }) => appListSegments([
+  }) => [
     for (final item in options.items)
-      AppCheckListItem(
-        title: item.name,
+      AppFilterOption(
+        name: item.name,
         subtitle: options.libraryOf(item),
         trailingText: options
             .countFor(item, facetCount?.call(item.id))
@@ -81,7 +75,7 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
         checked: picked.contains(item.id),
         onChanged: (checked) => _update((q) => toggle(q, item.id, checked)),
       ),
-  ]);
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -91,45 +85,23 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
       documentFilterOptionsProvider,
     );
     final facets = ref.watch(documentFacetsProvider).value;
-    final tagMatch = query.tags.isEmpty ? _tagMatch : query.tags.match;
 
-    return AppSheetLayout(
-      title: l10n.filterTitle,
+    return AppFilterSheet(
       scroll: widget.scroll,
-      actions: [
-        AppButton(
-          label: l10n.filterDone,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+      categories: const [
+        FilterCategory.tags,
+        FilterCategory.correspondent,
+        FilterCategory.documentType,
       ],
-      children: [
-        AppSectionHeading(l10n.filterTags),
-        AppSegmentedChoice<TagMatch>(
-          options: [
-            AppChoiceOption(value: TagMatch.any, label: l10n.filterTagMatchAny),
-            AppChoiceOption(value: TagMatch.all, label: l10n.filterTagMatchAll),
-            AppChoiceOption(
-              value: TagMatch.none,
-              label: l10n.filterTagMatchNone,
-            ),
-          ],
-          selected: tagMatch,
-          onChanged: (match) {
-            setState(() => _tagMatch = match);
-            _update((q) => q.copyWith(tags: q.tags.matching(match)));
-          },
-        ),
-        const SizedBox(height: AppSpacingTokens.sm),
-        ..._optionItems(
+      optionsOf: (category) => switch (category) {
+        FilterCategory.tags => _options(
           tags,
           picked: query.tags.ids,
           facetCount: facets?.tagCount,
-          toggle: (q, id, checked) => q.copyWith(
-            tags: q.tags.matching(tagMatch).toggled(id, picked: checked),
-          ),
+          toggle: (q, id, checked) =>
+              q.copyWith(tags: q.tags.toggled(id, picked: checked)),
         ),
-        AppSectionHeading(l10n.filterCorrespondent),
-        ..._optionItems(
+        FilterCategory.correspondent => _options(
           correspondents,
           picked: query.correspondentIds,
           facetCount: facets?.correspondentCount,
@@ -137,8 +109,7 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
             correspondentIds: toggleId(q.correspondentIds, id, picked: checked),
           ),
         ),
-        AppSectionHeading(l10n.filterDocumentType),
-        ..._optionItems(
+        FilterCategory.documentType => _options(
           documentTypes,
           picked: query.documentTypeIds,
           facetCount: facets?.documentTypeCount,
@@ -146,25 +117,24 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
             documentTypeIds: toggleId(q.documentTypeIds, id, picked: checked),
           ),
         ),
-        AppSectionHeading(l10n.filterDates),
-        ...appListSegments([
-          AppListItem(
-            title: l10n.filterCreated,
-            subtitle: _rangeText(l10n, query.created),
-            leadingIcon: Icons.event,
-            onTap: () => _pickRange(
-              query.created,
-              (q, range) => q.copyWith(created: range),
-            ),
+      },
+      dateRows: [
+        AppListItem(
+          title: l10n.filterCreated,
+          subtitle: _rangeText(l10n, query.created),
+          leadingIcon: Icons.event,
+          onTap: () => _pickRange(
+            query.created,
+            (q, range) => q.copyWith(created: range),
           ),
-          AppListItem(
-            title: l10n.filterAdded,
-            subtitle: _rangeText(l10n, query.added),
-            leadingIcon: Icons.add_circle_outline,
-            onTap: () =>
-                _pickRange(query.added, (q, range) => q.copyWith(added: range)),
-          ),
-        ]),
+        ),
+        AppListItem(
+          title: l10n.filterAdded,
+          subtitle: _rangeText(l10n, query.added),
+          leadingIcon: Icons.add_circle_outline,
+          onTap: () =>
+              _pickRange(query.added, (q, range) => q.copyWith(added: range)),
+        ),
       ],
     );
   }
