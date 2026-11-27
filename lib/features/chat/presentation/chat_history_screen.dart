@@ -9,7 +9,7 @@ import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../../documents/presentation/document_list_segment.dart';
+import '../../../core/widgets/app_segmented_list.dart';
 import 'chat_history_controller.dart';
 import 'open_saved_chat.dart';
 import 'saved_chat_kind.dart';
@@ -77,12 +77,12 @@ class ChatHistoryScreen extends ConsumerWidget {
           message: l10n.chatHistoryEmptyBody,
         ),
         AsyncValue(value: final chats?) => ListView.builder(
-          padding: documentListPadding.copyWith(
+          padding: listPagePadding.copyWith(
             top: AppSpacingTokens.sm,
             bottom: AppSpacingTokens.md,
           ),
           itemCount: chats.length,
-          itemBuilder: (context, index) => documentListSegment(
+          itemBuilder: (context, index) => appListSegment(
             index: index,
             count: chats.length,
             child: _PastChat(

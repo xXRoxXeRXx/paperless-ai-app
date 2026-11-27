@@ -104,6 +104,10 @@ abstract final class AppSizeTokens {
 
   /// Diameter of the tonal circle behind a list row's leading icon.
   static const tonalIcon = 40.0;
+
+  /// A large icon heading a whole-area state, such as an empty list or a
+  /// failure (`AppStateView`).
+  static const stateIcon = 48.0;
 }
 
 /// Ready-made radii built from [AppShapeTokens].

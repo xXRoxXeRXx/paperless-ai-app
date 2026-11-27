@@ -10,6 +10,10 @@ import '../theme/app_tokens.dart';
 /// hand-built decoration.
 ///
 /// With a [duration], changes of size and colours animate.
+///
+/// Legacy: the older Ink look, kept only for screens not yet migrated
+/// (`docs/design.md`, "Not yet migrated"). New code uses the Material 3
+/// surfaces and patterns there instead of a hairline frame.
 class AppFrame extends StatelessWidget {
   /// A rounded rectangle with [borderRadius], [AppRadii.large] by default.
   const AppFrame({

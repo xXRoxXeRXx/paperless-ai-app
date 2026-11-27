@@ -2,6 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/widgets/app_card.dart';
+import 'package:paperless_ai/core/widgets/app_list_item.dart';
+import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
+import 'package:paperless_ai/core/widgets/app_tonal_icon.dart';
 
 import '../../support/app_shell.dart';
 import '../../support/fake_credential_store.dart';
@@ -60,6 +64,21 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(find.byType(AppCard), findsNothing);
+    final failure = find.widgetWithText(
+      AppListItem,
+      'Could not check what this Instance allows',
+    );
+    expect(
+      tester.widget<AppListItem>(failure).leadingIconTone,
+      AppIconTone.error,
+      reason: 'the failure is a row like on the Instance page',
+    );
+    expect(
+      find.ancestor(of: failure, matching: find.byType(AppListSegment)),
+      findsOneWidget,
+    );
+    expect(find.widgetWithText(AppListItem, 'Check again'), findsOneWidget);
 
     instance.keys[FakeInstance.validKey] = const FakeApiKey();
     await tester.tap(find.text('Check again').first);

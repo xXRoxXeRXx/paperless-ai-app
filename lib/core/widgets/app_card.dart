@@ -24,6 +24,10 @@ enum AppCardTone {
 /// Surface that groups related content. Feature code uses this wrapper,
 /// never Material's [Card] directly.
 ///
+/// Legacy: the older Ink look, kept only for screens not yet migrated
+/// (`docs/design.md`, "Not yet migrated"). New code groups rows in an
+/// `AppSegmentedList` instead.
+///
 /// [AppCardTone.primary] and [AppCardTone.error] also recolor the content:
 /// text styles read from `Theme.of(context)` below the card, plain text and
 /// icons take the matching "on" color.

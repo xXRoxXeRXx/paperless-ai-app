@@ -55,3 +55,23 @@ class AppListSegment extends StatelessWidget {
     );
   }
 }
+
+/// Row [index] of a lazily built segmented list of [count] rows, such as
+/// a paged list in a `ListView.builder`: the row on its own
+/// [AppListSegment], rounded at the list's ends, a hairline gap below.
+Widget appListSegment({
+  required int index,
+  required int count,
+  required Widget child,
+}) => Padding(
+  padding: const EdgeInsets.only(bottom: AppSpacingTokens.xxs),
+  child: AppListSegment(
+    first: index == 0,
+    last: index == count - 1,
+    child: child,
+  ),
+);
+
+/// The side gutter of a page whose content is a list, such as Documents,
+/// past chats or the Overview.
+const listPagePadding = EdgeInsets.symmetric(horizontal: AppSpacingTokens.md);

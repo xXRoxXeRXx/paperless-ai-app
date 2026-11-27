@@ -20,6 +20,10 @@ enum AppPillTone {
 /// A small, fully rounded label, such as a tag, a version or a status.
 /// Feature code uses this wrapper, never Material's [Chip] for static
 /// labels.
+///
+/// Legacy: the older Ink look, kept only for screens not yet migrated
+/// (`docs/design.md`, "Not yet migrated"). Material 3 has no static
+/// pills; new code shows such details as text or chips on detail screens.
 class AppPill extends StatelessWidget {
   const AppPill({
     super.key,
