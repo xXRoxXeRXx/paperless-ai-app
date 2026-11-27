@@ -8,8 +8,9 @@ import '../../../core/widgets/app_card.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
 /// A recent-activity section of the Overview: a heading with a "See all"
-/// button that opens the full list, above the [items] in a card, each
-/// built by [itemBuilder]. While they load a spinner stands in their
+/// button that opens the full list, above the [items], each built by
+/// [itemBuilder] in a card of its own, a small gap apart, like a mail
+/// inbox. While they load a spinner stands in their
 /// place; when there are none, a note with [emptyText]; when loading
 /// them failed, a note with [failedText] and an action to try again
 /// through [onRetry].
@@ -58,11 +59,13 @@ class OverviewPreview<T> extends StatelessWidget {
         ),
         switch (items) {
           AsyncValue(value: final list?) when list.isEmpty => _Note(emptyText),
-          AsyncValue(value: final list?) => AppCard(
-            padded: false,
-            child: Column(
-              children: [for (final item in list) itemBuilder(context, item)],
-            ),
+          AsyncValue(value: final list?) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpacingTokens.sm,
+            children: [
+              for (final item in list)
+                AppCard(padded: false, child: itemBuilder(context, item)),
+            ],
           ),
           AsyncValue(hasError: true) => _Note(
             failedText,
