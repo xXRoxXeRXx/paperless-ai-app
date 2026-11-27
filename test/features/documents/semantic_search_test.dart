@@ -121,7 +121,8 @@ void main() {
     expect(find.widgetWithText(AppPill, 'AI search'), findsNothing);
   });
 
-  testWidgets('a result shows its correspondent as a pill', (tester) async {
+  testWidgets('a result looks like a Document row: correspondent above the '
+      'title, the date beside it, the passage below, no pills', (tester) async {
     await _openDocuments(
       tester,
       FakeInstance()
@@ -131,14 +132,24 @@ void main() {
             title: 'Electricity bill',
             score: 0.87,
             correspondent: 'City Power',
+            snippet: 'Your power usage in October',
           ),
         ],
     );
     await _switchToSemantic(tester);
     await _search(tester, 'energy');
 
-    expect(find.text('Oct 3, 2026'), findsOneWidget);
-    expect(find.widgetWithText(AppPill, 'City Power'), findsOneWidget);
+    expect(find.text('City Power'), findsOneWidget);
+    expect(find.text('Oct 3'), findsOneWidget);
+    expect(find.text('Your power usage in October'), findsOneWidget);
+    expect(find.widgetWithText(AppPill, 'City Power'), findsNothing);
+    final correspondentTop = tester.getTopLeft(find.text('City Power')).dy;
+    final titleTop = tester.getTopLeft(find.text('Electricity bill')).dy;
+    final passageTop = tester
+        .getTopLeft(find.text('Your power usage in October'))
+        .dy;
+    expect(correspondentTop, lessThan(titleTop));
+    expect(titleTop, lessThan(passageTop));
   });
 
   testWidgets('tapping a result opens its Document', (tester) async {

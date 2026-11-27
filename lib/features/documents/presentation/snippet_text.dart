@@ -53,15 +53,24 @@ String _decodeEntities(String text) => text.replaceAllMapped(
 /// A search snippet with its highlights in bold, cut off after [maxLines]
 /// lines; a null [maxLines] shows all of it.
 class SnippetText extends StatelessWidget {
-  const SnippetText(this.snippet, {super.key, this.maxLines = 3});
+  const SnippetText(
+    this.snippet, {
+    super.key,
+    this.maxLines = 3,
+    this.textStyle,
+  });
 
   final String snippet;
   final int? maxLines;
 
+  /// The style of the plain runs; null uses bodySmall. The colour is
+  /// always onSurfaceVariant.
+  final TextStyle? textStyle;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final style = theme.textTheme.bodySmall?.copyWith(
+    final style = (textStyle ?? theme.textTheme.bodySmall)?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
     return Text.rich(

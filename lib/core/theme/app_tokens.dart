@@ -94,6 +94,9 @@ abstract final class AppSizeTokens {
   /// Diameter of a floating action button, such as the Overview's
   /// Speed-Dial.
   static const fab = 56.0;
+
+  /// Minimum height of a Material 3 three-line list item.
+  static const threeLineListItem = 88.0;
 }
 
 /// Ready-made radii built from [AppShapeTokens].

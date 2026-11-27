@@ -93,6 +93,30 @@ void main() {
     expect(emphasised.map((s) => s.text), ['invoice']);
   });
 
+  testWidgets('a search snippet takes the place of the tag names, cut to '
+      'two lines', (tester) async {
+    final instance = FakeInstance()
+      ..documents = const [
+        FakeDocument(
+          1,
+          title: 'Invoice ACME',
+          tags: [5, 7],
+          snippet: 'Total of the <mark>invoice</mark> for October',
+        ),
+      ];
+    await _openDocuments(tester, instance);
+    expect(find.text('Invoice · Tax'), findsOneWidget);
+
+    await _search(tester, 'invoice');
+
+    expect(find.text('Invoice · Tax'), findsNothing);
+    final snippet = _richText('Total of the invoice for October');
+    expect(snippet, findsOneWidget);
+    final text = tester.widget<RichText>(snippet);
+    expect(text.maxLines, 2);
+    expect(text.overflow, TextOverflow.ellipsis);
+  });
+
   testWidgets('clearing the search shows every Document again', (tester) async {
     final instance = FakeInstance()
       ..documents = const [

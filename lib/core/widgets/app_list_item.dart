@@ -22,6 +22,10 @@ class AppListItem extends StatelessWidget {
     this.inset = true,
     this.monospaceSubtitle = false,
     this.singleLine = false,
+    this.overline,
+    this.trailingText,
+    this.titleMaxLines,
+    this.subtitleMaxLines,
   });
 
   final String title;
@@ -34,7 +38,8 @@ class AppListItem extends StatelessWidget {
   /// A leading widget such as a thumbnail; replaces [leadingIcon].
   final Widget? leading;
 
-  /// Gives a two-line [subtitle] room.
+  /// Makes this a Material 3 three-line item: a two-line [subtitle] gets
+  /// room, and the item is at least the three-line height.
   final bool isThreeLine;
 
   /// Extra content under the [subtitle], such as a search snippet.
@@ -63,33 +68,74 @@ class AppListItem extends StatelessWidget {
   /// item.
   final bool singleLine;
 
+  /// A short label above the [title], as in a Material 3 three-line list
+  /// item, such as a Document's correspondent.
+  final String? overline;
+
+  /// Short supporting text at the trailing edge, such as a date; replaces
+  /// [trailingIcon] and [trailing].
+  final String? trailingText;
+
+  /// Cuts the [title] off after this many lines with an ellipsis; null
+  /// follows [singleLine].
+  final int? titleMaxLines;
+
+  /// Cuts the [subtitle] off after this many lines with an ellipsis; null
+  /// follows [singleLine].
+  final int? subtitleMaxLines;
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final labelStyle = theme.textTheme.labelSmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final titleLines = titleMaxLines ?? (singleLine ? 1 : null);
+    final subtitleLines = subtitleMaxLines ?? (singleLine ? 1 : null);
     final subtitleText = subtitle == null
         ? null
         : Text(
             subtitle!,
-            maxLines: singleLine ? 1 : null,
-            overflow: singleLine ? TextOverflow.ellipsis : null,
+            maxLines: subtitleLines,
+            overflow: subtitleLines == null ? null : TextOverflow.ellipsis,
             style: monospaceSubtitle
                 ? const TextStyle(fontFamily: AppTypeTokens.monospaceFamily)
                 : null,
           );
+    final titleText = Text(
+      title,
+      maxLines: titleLines,
+      overflow: titleLines == null ? null : TextOverflow.ellipsis,
+    );
+    final threeLine = (isThreeLine && subtitle != null) || below != null;
     return ListTile(
       enabled: enabled,
       selected: selected,
       contentPadding: inset ? null : EdgeInsets.zero,
-      isThreeLine: isThreeLine || below != null,
+      isThreeLine: threeLine,
+      // A three-line item keeps its height when a row lacks the third
+      // line.
+      minTileHeight: isThreeLine ? AppSizeTokens.threeLineListItem : null,
       leading:
           leading ??
           (leadingIcon == null
               ? null
               : Icon(leadingIcon, color: leadingIconColor)),
-      title: Text(
-        title,
-        maxLines: singleLine ? 1 : null,
-        overflow: singleLine ? TextOverflow.ellipsis : null,
-      ),
+      title: overline == null
+          ? titleText
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  overline!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: labelStyle,
+                ),
+                titleText,
+              ],
+            ),
       subtitle: below == null
           ? subtitleText
           : Column(
@@ -97,7 +143,9 @@ class AppListItem extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [?subtitleText, below!],
             ),
-      trailing: trailing ?? (trailingIcon == null ? null : Icon(trailingIcon)),
+      trailing: trailingText != null
+          ? Text(trailingText!, style: labelStyle)
+          : trailing ?? (trailingIcon == null ? null : Icon(trailingIcon)),
       onTap: onTap,
     );
   }

@@ -44,8 +44,9 @@ bool _isPage(RequestOptions request) =>
     request.uri.queryParameters['sort'] != '-added';
 
 void main() {
-  testWidgets('shows each Document with title, date, and the correspondent '
-      'and tags as pills', (tester) async {
+  testWidgets('shows each Document as a three-line row: the correspondent '
+      'above the title, the date beside it and the tag names below, '
+      'without pills', (tester) async {
     final instance = FakeInstance()
       ..documents = const [
         FakeDocument(
@@ -59,11 +60,55 @@ void main() {
 
     await _openDocuments(tester, instance);
 
+    expect(find.text('ACME Corp'), findsOneWidget);
     expect(find.text('Invoice ACME 2026-10'), findsOneWidget);
-    expect(find.text('Oct 3, 2026'), findsOneWidget);
-    expect(find.widgetWithText(AppPill, 'ACME Corp'), findsOneWidget);
-    expect(find.widgetWithText(AppPill, 'Invoice'), findsOneWidget);
-    expect(find.widgetWithText(AppPill, 'Tax'), findsOneWidget);
+    expect(find.text('Oct 3'), findsOneWidget);
+    expect(find.text('Invoice · Tax'), findsOneWidget);
+    expect(find.byType(AppPill), findsNothing);
+    final correspondentTop = tester.getTopLeft(find.text('ACME Corp')).dy;
+    final titleTop = tester.getTopLeft(find.text('Invoice ACME 2026-10')).dy;
+    final tagsTop = tester.getTopLeft(find.text('Invoice · Tax')).dy;
+    expect(correspondentTop, lessThan(titleTop));
+    expect(titleTop, lessThan(tagsTop));
+  });
+
+  testWidgets('a long title stays on one line, ending in an ellipsis', (
+    tester,
+  ) async {
+    const title =
+        'A very long Document title that cannot possibly fit on a single '
+        'line of a phone screen, not even close';
+    final instance = FakeInstance()
+      ..documents = const [FakeDocument(42, title: title)];
+
+    await _openDocuments(tester, instance);
+
+    final text = tester.widget<Text>(find.text(title));
+    expect(text.maxLines, 1);
+    expect(text.overflow, TextOverflow.ellipsis);
+  });
+
+  testWidgets('a Document without correspondent or tags shows just its '
+      'title and date', (tester) async {
+    final instance = FakeInstance()
+      ..documents = const [
+        FakeDocument(42, title: 'Loose note', correspondent: null, tags: []),
+      ];
+
+    await _openDocuments(tester, instance);
+
+    expect(find.text('Loose note'), findsOneWidget);
+    expect(find.text('Oct 3'), findsOneWidget);
+    expect(find.text('ACME Corp'), findsNothing);
+  });
+
+  testWidgets('a date of an earlier year shows the year too', (tester) async {
+    final instance = FakeInstance()
+      ..documents = const [FakeDocument(42, created: '2025-10-03')];
+
+    await _openDocuments(tester, instance);
+
+    expect(find.text('Oct 3, 2025'), findsOneWidget);
   });
 
   testWidgets('dates follow the language', (tester) async {
@@ -72,7 +117,7 @@ void main() {
 
     await _openDocuments(tester, instance, locale: const Locale('de'));
 
-    expect(find.textContaining('3. Okt. 2026'), findsOneWidget);
+    expect(find.text('3. Okt.'), findsOneWidget);
   });
 
   testWidgets('thumbnails load with the key only in the header and are '
@@ -208,6 +253,8 @@ void main() {
     expect(find.text('Document 25'), findsOneWidget);
 
     instance.failRequest = null;
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, -300));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
