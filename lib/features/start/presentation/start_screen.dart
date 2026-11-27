@@ -2,19 +2,19 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_brand.dart';
 import '../../../core/widgets/app_button.dart';
-import '../../../core/widgets/app_card.dart';
-import '../../../core/widgets/app_pill.dart';
+import '../../../core/widgets/app_list_item.dart';
+import '../../../core/widgets/app_segmented_list.dart';
+import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../settings/presentation/appearance_sheet.dart';
 import '../../settings/presentation/settings_button.dart';
 
 /// First screen while not connected: a focused welcome with the brand,
-/// what the app offers and the way into the connect flow. The app bar
-/// holds the appearance sheet and Settings.
+/// what the app offers as a segmented list, and the way into the connect
+/// flow. The app bar holds the appearance sheet and Settings.
 class StartScreen extends StatelessWidget {
   const StartScreen({super.key});
 
@@ -32,9 +32,29 @@ class StartScreen extends StatelessWidget {
             ),
             child: ListView(
               shrinkWrap: true,
-              padding: const EdgeInsets.all(AppSpacingTokens.lg),
+              padding: const EdgeInsets.all(AppSpacingTokens.md),
               children: [
-                const AppCard(tone: AppCardTone.hero, child: _Welcome()),
+                const _Welcome(),
+                const SizedBox(height: AppSpacingTokens.lg),
+                AppSegmentedList(
+                  children: [
+                    AppListItem(
+                      leadingIcon: Icons.auto_awesome_outlined,
+                      leadingIconTone: AppIconTone.secondary,
+                      title: l10n.startHighlightSearch,
+                    ),
+                    AppListItem(
+                      leadingIcon: Icons.forum_outlined,
+                      leadingIconTone: AppIconTone.secondary,
+                      title: l10n.startHighlightChat,
+                    ),
+                    AppListItem(
+                      leadingIcon: Icons.dns_outlined,
+                      leadingIconTone: AppIconTone.secondary,
+                      title: l10n.startHighlightOwnInstance,
+                    ),
+                  ],
+                ),
                 const SizedBox(height: AppSpacingTokens.lg),
                 AppButton(
                   label: l10n.startConnectButton,
@@ -50,46 +70,42 @@ class StartScreen extends StatelessWidget {
   }
 }
 
-/// What the hero card says before connecting.
+/// The head of the Start screen: the wordmark, the welcome, what the app
+/// is for and the note that it is an unofficial client.
 class _Welcome extends StatelessWidget {
   const _Welcome();
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final textTheme = Theme.of(context).textTheme;
+    final theme = Theme.of(context);
+    final textTheme = theme.textTheme;
+    final muted = theme.colorScheme.onSurfaceVariant;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const AppWordmark(size: 48),
-        const SizedBox(height: AppSpacingTokens.md),
-        AppPill(label: l10n.startUnofficialBadge, icon: Icons.groups_outlined),
         const SizedBox(height: AppSpacingTokens.lg),
-        Text(l10n.startWelcome, style: textTheme.displaySmall),
+        Text(l10n.startWelcome, style: textTheme.headlineMedium),
         const SizedBox(height: AppSpacingTokens.sm),
         Text(
           l10n.startIntro,
-          style: textTheme.bodyLarge?.copyWith(color: context.ink.muted),
+          style: textTheme.bodyLarge?.copyWith(color: muted),
         ),
-        const SizedBox(height: AppSpacingTokens.lg),
-        Wrap(
-          spacing: AppSpacingTokens.sm,
-          runSpacing: AppSpacingTokens.sm,
+        const SizedBox(height: AppSpacingTokens.md),
+        Row(
           children: [
-            AppPill(
-              label: l10n.startHighlightSearch,
-              icon: Icons.auto_awesome_outlined,
-              tone: AppPillTone.accent,
+            Icon(
+              Icons.groups_outlined,
+              size: AppSizeTokens.iconSmall,
+              color: muted,
             ),
-            AppPill(
-              label: l10n.startHighlightChat,
-              icon: Icons.forum_outlined,
-              tone: AppPillTone.accent,
-            ),
-            AppPill(
-              label: l10n.startHighlightOwnInstance,
-              icon: Icons.dns_outlined,
-              tone: AppPillTone.accent,
+            const SizedBox(width: AppSpacingTokens.sm),
+            Expanded(
+              child: Text(
+                l10n.startUnofficialBadge,
+                style: textTheme.labelLarge?.copyWith(color: muted),
+              ),
             ),
           ],
         ),
