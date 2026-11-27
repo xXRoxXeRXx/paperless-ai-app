@@ -10,12 +10,11 @@ import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_frame.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_message_field.dart';
-import '../../../core/widgets/app_state_view.dart';
-import '../../../core/widgets/app_suggestion_chip.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/chat_event.dart';
 import 'chat_answer_text.dart';
 import 'chat_controller.dart';
+import 'chat_empty_view.dart';
 import 'chat_message_actions.dart';
 import 'chat_sources.dart';
 
@@ -43,7 +42,7 @@ class ChatConversationView extends ConsumerStatefulWidget {
   final String emptyMessage;
 
   /// Questions offered before the first one; tapping one asks it.
-  final List<String> starterPrompts;
+  final List<ChatStarterPrompt> starterPrompts;
 
   @override
   ConsumerState<ChatConversationView> createState() =>
@@ -176,23 +175,11 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
       children: [
         Expanded(
           child: messages.isEmpty
-              ? AppStateView.ai(
+              ? ChatEmptyView(
                   title: widget.emptyTitle,
                   message: widget.emptyMessage,
-                  footer: widget.starterPrompts.isEmpty
-                      ? null
-                      : Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: AppSpacingTokens.sm,
-                          runSpacing: AppSpacingTokens.sm,
-                          children: [
-                            for (final prompt in widget.starterPrompts)
-                              AppSuggestionChip(
-                                label: prompt,
-                                onPressed: () => controller.ask(prompt),
-                              ),
-                          ],
-                        ),
+                  prompts: widget.starterPrompts,
+                  onAsk: controller.ask,
                 )
               : Stack(
                   children: [

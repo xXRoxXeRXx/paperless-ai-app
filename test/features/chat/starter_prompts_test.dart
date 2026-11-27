@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
+import 'package:paperless_ai/core/widgets/app_tonal_icon.dart';
 
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
@@ -60,6 +62,24 @@ List<Object?> _asked(FakeInstance instance, String path, String field) => [
     (r.data as Map)[field],
 ];
 
+/// The starter prompt [prompt] is a row of a segmented list, led by a
+/// tonal icon.
+void _expectPromptRow(WidgetTester tester, String prompt) {
+  final row = find.ancestor(
+    of: find.text(prompt),
+    matching: find.byType(ListTile),
+  );
+  expect(row, findsOneWidget);
+  expect(
+    find.descendant(of: row, matching: find.byType(AppTonalIcon)),
+    findsOneWidget,
+  );
+  expect(
+    find.ancestor(of: row, matching: find.byType(AppSegmentedList)),
+    findsOneWidget,
+  );
+}
+
 void main() {
   testWidgets('an empty Archive Chat offers starter prompts about the '
       'archive, and tapping one asks it at once', (tester) async {
@@ -73,6 +93,16 @@ void main() {
     );
     expect(find.text('Which contracts can I cancel soon?'), findsOneWidget);
     expect(find.text('Find my insurance policies'), findsOneWidget);
+    _expectPromptRow(tester, 'Which bills are still open?');
+    _expectPromptRow(tester, 'Find my insurance policies');
+    // Headed like the Overview's greeting.
+    expect(
+      tester.widget<Text>(find.text('Ask your archive')).style?.fontSize,
+      Theme.of(tester.element(find.text('Ask your archive')))
+          .textTheme
+          .headlineSmall
+          ?.fontSize,
+    );
 
     await tester.tap(find.text('Which contracts can I cancel soon?'));
     await tester.pumpAndSettle();
@@ -99,6 +129,8 @@ void main() {
     expect(find.text('Who sent it, and what do they want?'), findsOneWidget);
     // Not the ones for the whole archive.
     expect(find.text('Which bills are still open?'), findsNothing);
+    _expectPromptRow(tester, 'Summarize this document');
+    _expectPromptRow(tester, 'Who sent it, and what do they want?');
 
     await tester.tap(find.text('Summarize this document'));
     await tester.pumpAndSettle();

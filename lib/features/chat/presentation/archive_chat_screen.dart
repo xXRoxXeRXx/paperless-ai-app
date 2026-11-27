@@ -66,10 +66,22 @@ class ArchiveChatScreen extends ConsumerWidget {
                     emptyTitle: l10n.chatEmptyTitle,
                     emptyMessage: l10n.chatEmptyBody,
                     starterPrompts: [
-                      l10n.chatStarterArchiveOpenBills,
-                      l10n.chatStarterArchiveElectricity,
-                      l10n.chatStarterArchiveContracts,
-                      l10n.chatStarterArchiveInsurance,
+                      (
+                        icon: Icons.receipt_long_outlined,
+                        text: l10n.chatStarterArchiveOpenBills,
+                      ),
+                      (
+                        icon: Icons.bolt_outlined,
+                        text: l10n.chatStarterArchiveElectricity,
+                      ),
+                      (
+                        icon: Icons.event_busy_outlined,
+                        text: l10n.chatStarterArchiveContracts,
+                      ),
+                      (
+                        icon: Icons.shield_outlined,
+                        text: l10n.chatStarterArchiveInsurance,
+                      ),
                     ],
                   ),
                 ),
