@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_tokens.dart';
+import 'app_tonal_icon.dart';
 
 /// One row of a list. Feature code uses this wrapper, never Material's
 /// [ListTile] directly.
@@ -11,6 +12,7 @@ class AppListItem extends StatelessWidget {
     this.subtitle,
     this.leadingIcon,
     this.leadingIconColor,
+    this.leadingIconTone,
     this.leading,
     this.isThreeLine = false,
     this.below,
@@ -34,6 +36,10 @@ class AppListItem extends StatelessWidget {
 
   /// Null uses the theme's icon color.
   final Color? leadingIconColor;
+
+  /// Sets the [leadingIcon] in a filled circle of this tone, as in
+  /// Android's Settings app; replaces [leadingIconColor].
+  final AppIconTone? leadingIconTone;
 
   /// A leading widget such as a thumbnail; replaces [leadingIcon].
   final Widget? leading;
@@ -143,9 +149,7 @@ class AppListItem extends StatelessWidget {
       minTileHeight: isThreeLine ? AppSizeTokens.threeLineListItem : null,
       leading:
           leading ??
-          (leadingIcon == null
-              ? null
-              : Icon(leadingIcon, color: leadingIconColor)),
+          leadingIconWidget(leadingIcon, leadingIconTone, leadingIconColor),
       title: overlineText == null
           ? firstLine
           : Column(
@@ -164,4 +168,12 @@ class AppListItem extends StatelessWidget {
       onTap: onTap,
     );
   }
+}
+
+/// The leading element for a row's [icon]: in a tonal circle when [tone]
+/// is set, else a plain icon in [color]. Shared by the list row wrappers.
+Widget? leadingIconWidget(IconData? icon, AppIconTone? tone, [Color? color]) {
+  if (icon == null) return null;
+  if (tone != null) return AppTonalIcon(icon, tone: tone);
+  return Icon(icon, color: color);
 }

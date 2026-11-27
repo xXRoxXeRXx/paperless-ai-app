@@ -101,6 +101,12 @@ abstract final class AppSizeTokens {
 
   /// Minimum height of a Material 3 three-line list item.
   static const threeLineListItem = 88.0;
+
+  /// A standard icon, such as the one in a list row's tonal circle.
+  static const icon = 24.0;
+
+  /// Diameter of the tonal circle behind a list row's leading icon.
+  static const tonalIcon = 40.0;
 }
 
 /// Ready-made radii built from [AppShapeTokens].

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_list_item.dart';
 import 'app_menu_button.dart';
+import 'app_tonal_icon.dart';
 
 /// A list row showing the current [value] of a setting, with a menu to
 /// pick another of [choices]. A value that is not among the choices, such
@@ -16,6 +17,7 @@ class AppChoiceListItem<T> extends StatelessWidget {
     required this.value,
     required this.onSelected,
     this.leadingIcon,
+    this.leadingIconTone,
   });
 
   final String title;
@@ -33,11 +35,15 @@ class AppChoiceListItem<T> extends StatelessWidget {
   final ValueChanged<T> onSelected;
   final IconData? leadingIcon;
 
+  /// Sets the [leadingIcon] in a filled circle of this tone.
+  final AppIconTone? leadingIconTone;
+
   @override
   Widget build(BuildContext context) {
     final value = this.value;
     return AppListItem(
       leadingIcon: leadingIcon,
+      leadingIconTone: leadingIconTone,
       title: title,
       subtitle: value == null ? null : label(value),
       trailing: value == null
