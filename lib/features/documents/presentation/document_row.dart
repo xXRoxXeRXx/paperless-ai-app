@@ -3,9 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/clock/now.dart';
-import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_list_item.dart';
-import '../../../core/widgets/app_pill.dart';
 import '../data/document.dart';
 import 'document_list_controller.dart';
 import 'document_selection.dart';
@@ -24,34 +22,6 @@ String documentDateLine(
     if (created != null) DateFormat.yMMMd(locale).format(created),
     ?correspondent,
   ].join(' · ');
-}
-
-/// A Document's correspondent and tags as pills: the correspondent
-/// neutral with a person icon, each tag tinted in the accent with a dot
-/// in its own colour.
-class DocumentMetadataPills extends StatelessWidget {
-  const DocumentMetadataPills({
-    super.key,
-    this.correspondent,
-    this.tags = const [],
-  });
-
-  final String? correspondent;
-
-  /// Each tag's name and, when known, its colour.
-  final List<(String, Color?)> tags;
-
-  @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: AppSpacingTokens.xs,
-    runSpacing: AppSpacingTokens.xs,
-    children: [
-      if (correspondent != null)
-        AppPill(label: correspondent!, icon: Icons.person_outline),
-      for (final (name, color) in tags)
-        AppPill(label: name, tone: AppPillTone.accent, dotColor: color),
-    ],
-  );
 }
 
 /// A Document's created date in short form for a list row: day and month

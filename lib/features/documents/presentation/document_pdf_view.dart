@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../../../core/theme/app_tokens.dart';
-import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
@@ -61,8 +60,11 @@ class _DocumentPdfViewState extends State<DocumentPdfView> {
             right: 0,
             bottom: AppSpacingTokens.md,
             child: Center(
-              child: AppCard(
-                padded: false,
+              // A flat pill on its own surface, like the search bar.
+              child: Material(
+                key: const ValueKey('pdf-page-bar'),
+                color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                shape: const StadiumBorder(),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [

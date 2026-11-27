@@ -5,7 +5,13 @@ import 'package:paperless_ai/app/router.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/widgets/app_button.dart';
+import 'package:paperless_ai/core/widgets/app_card.dart';
+import 'package:paperless_ai/core/widgets/app_frame.dart';
+import 'package:paperless_ai/core/widgets/app_list_item.dart';
 import 'package:paperless_ai/core/widgets/app_pill.dart';
+import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
+import 'package:paperless_ai/core/widgets/app_tag_chip.dart';
+import 'package:paperless_ai/core/widgets/app_tonal_icon.dart';
 import 'package:paperless_ai/features/chat/presentation/document_chat_screen.dart';
 import 'package:pdfrx/pdfrx.dart';
 
@@ -108,15 +114,30 @@ void main() {
     expect(find.text('Processing failed'), findsOneWidget);
   });
 
-  testWidgets('the details show the id, correspondent, tags and Processing '
-      'Status as pills', (tester) async {
+  /// The row of the details labelled [label], found by its label.
+  Finder detailRow(String label) =>
+      find.ancestor(of: find.text(label), matching: find.byType(AppListItem));
+
+  /// Whether the details row labelled [label] shows [value] under it.
+  void expectRow(String label, String value) => expect(
+    find.descendant(of: detailRow(label), matching: find.text(value)),
+    findsOneWidget,
+    reason: '$label row shows $value',
+  );
+
+  testWidgets('the details are segmented list rows: each label with its '
+      'value below, in a tonal icon', (tester) async {
     final instance = FakeInstance()
       ..documents = const [
         FakeDocument(
           42,
           title: 'Invoice ACME 2026-10',
+          created: '2026-10-03',
+          added: '2026-10-04T08:12:00.000Z',
           correspondent: 3,
+          documentType: 1,
           tags: [5, 7],
+          pageCount: 4,
           status: 'processed',
         ),
       ];
@@ -125,11 +146,100 @@ void main() {
     await tester.tap(find.text('Details'));
     await tester.pumpAndSettle();
 
-    expect(find.widgetWithText(AppPill, '#42'), findsOneWidget);
-    expect(find.widgetWithText(AppPill, 'ACME Corp'), findsOneWidget);
-    expect(find.widgetWithText(AppPill, 'Invoice'), findsOneWidget);
-    expect(find.widgetWithText(AppPill, 'Tax'), findsOneWidget);
-    expect(find.widgetWithText(AppPill, 'Processed'), findsOneWidget);
+    expectRow('Title', 'Invoice ACME 2026-10');
+    expectRow('Document ID', '#42');
+    expectRow('Correspondent', 'ACME Corp');
+    expectRow('Document type', 'Bill');
+    expectRow('Library', 'Household');
+    expectRow('Created', 'Oct 3, 2026');
+    expectRow('Added', 'Oct 4, 2026');
+    expectRow('Pages', '4');
+    expectRow('Processing Status', 'Processed');
+    for (final label in ['Title', 'Correspondent', 'Created', 'Tags']) {
+      expect(
+        find.descendant(
+          of: detailRow(label),
+          matching: find.byType(AppTonalIcon),
+        ),
+        findsOneWidget,
+        reason: '$label row has a tonal icon',
+      );
+    }
+    expect(find.byType(AppSegmentedList), findsWidgets);
+    expect(find.byType(AppCard), findsNothing);
+    expect(find.byType(AppPill), findsNothing);
+  });
+
+  testWidgets('a missing value shows a dash, and a failed Processing Status '
+      'is marked as an error', (tester) async {
+    final instance = FakeInstance()
+      ..documents = const [
+        FakeDocument(
+          42,
+          title: 'Contract',
+          correspondent: null,
+          tags: [],
+          status: 'failed',
+        ),
+      ];
+
+    await _openDocument(tester, instance, title: 'Contract');
+    await tester.tap(find.text('Details'));
+    await tester.pumpAndSettle();
+
+    expectRow('Correspondent', '–');
+    expectRow('Tags', '–');
+    final status = tester.widget<AppTonalIcon>(
+      find.descendant(
+        of: detailRow('Processing Status'),
+        matching: find.byType(AppTonalIcon),
+      ),
+    );
+    expect(status.tone, AppIconTone.error);
+  });
+
+  testWidgets('without Libraries the details show no Library row', (
+    tester,
+  ) async {
+    final instance = FakeInstance()
+      ..builtinHasLibraries = false
+      ..documents = const [FakeDocument(42, title: 'Contract')];
+
+    await _openDocument(tester, instance, title: 'Contract');
+    await tester.tap(find.text('Details'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Library'), findsNothing);
+  });
+
+  testWidgets('tags are chips, each with a dot in its own colour', (
+    tester,
+  ) async {
+    final instance = FakeInstance()
+      ..documents = const [
+        FakeDocument(42, title: 'Contract', tags: [5, 7]),
+      ];
+
+    await _openDocument(tester, instance, title: 'Contract');
+    await tester.tap(find.text('Details'));
+    await tester.pumpAndSettle();
+
+    final tags = detailRow('Tags');
+    final invoice = tester.widget<AppTagChip>(
+      find.descendant(
+        of: tags,
+        matching: find.widgetWithText(AppTagChip, 'Invoice'),
+      ),
+    );
+    final tax = tester.widget<AppTagChip>(
+      find.descendant(
+        of: tags,
+        matching: find.widgetWithText(AppTagChip, 'Tax'),
+      ),
+    );
+    expect(invoice.color, const Color(0xFFA6CEE3));
+    expect(tax.color, const Color(0xFF1F78B4));
+    expect(find.byType(Chip), findsNWidgets(2));
   });
 
   group('the details card actions', () {
@@ -199,6 +309,31 @@ void main() {
 
     expect(find.byType(PdfViewer), findsOneWidget);
     expect(find.byKey(const ValueKey('document-image-viewer')), findsNothing);
+  });
+
+  testWidgets('the file sits on a plain rounded surface, not a frame', (
+    tester,
+  ) async {
+    final instance = FakeInstance()
+      ..documents = const [FakeDocument(42, title: 'Contract')];
+
+    await _openDocument(tester, instance, title: 'Contract');
+
+    expect(find.byType(AppFrame), findsNothing);
+    final surface = tester.widget<Material>(
+      find.byKey(const ValueKey('document-file-surface')),
+    );
+    final colors = Theme.of(tester.element(find.byType(PdfViewer))).colorScheme;
+    expect(surface.color, colors.surfaceContainer);
+    expect(surface.shape, isA<RoundedRectangleBorder>());
+    expect((surface.shape! as RoundedRectangleBorder).side, BorderSide.none);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('document-file-surface')),
+        matching: find.byType(PdfViewer),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('an image opens in the image viewer', (tester) async {

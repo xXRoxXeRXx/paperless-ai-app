@@ -556,6 +556,18 @@
   "@detailTags": {
     "description": "Document detail: label of the tags."
   },
+  "detailTitle": "Title",
+  "@detailTitle": {
+    "description": "Document detail: label of the title."
+  },
+  "detailDocumentId": "Document ID",
+  "@detailDocumentId": {
+    "description": "Document detail: label of the Document's number, shown as #42."
+  },
+  "detailLibrary": "Library",
+  "@detailLibrary": {
+    "description": "Document detail: label of the Library the Document belongs to (Built-in Archive only)."
+  },
   "detailPages": "Pages",
   "@detailPages": {
     "description": "Document detail: label of the page count."

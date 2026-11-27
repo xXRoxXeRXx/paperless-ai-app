@@ -7,7 +7,6 @@ import '../../../core/capabilities/capabilities.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/share/share_service.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../core/widgets/app_frame.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_segmented_choice.dart';
 import '../../../core/widgets/app_state_view.dart';
@@ -149,7 +148,7 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
                   ),
                   Expanded(
                     child: switch (_view) {
-                      _DetailView.file => _FileFrame(
+                      _DetailView.file => _FileSurface(
                         child: DocumentFileView(
                           documentId: _id,
                           file: file,
@@ -184,10 +183,10 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
       error is NotFoundError || error is ForbiddenError;
 }
 
-/// The file preview framed as an Ink card: surface, hairline border and
-/// rounded corners, inset from the screen edges.
-class _FileFrame extends StatelessWidget {
-  const _FileFrame({required this.child});
+/// The file preview on a plain Material 3 surface: `surfaceContainer`
+/// with rounded corners and no outline, inset from the screen edges.
+class _FileSurface extends StatelessWidget {
+  const _FileSurface({required this.child});
 
   final Widget child;
 
@@ -200,7 +199,13 @@ class _FileFrame extends StatelessWidget {
         AppSpacingTokens.md,
         AppSpacingTokens.md,
       ),
-      child: AppFrame(child: child),
+      child: Material(
+        key: const ValueKey('document-file-surface'),
+        color: Theme.of(context).colorScheme.surfaceContainer,
+        shape: const RoundedRectangleBorder(borderRadius: AppRadii.medium),
+        clipBehavior: Clip.antiAlias,
+        child: child,
+      ),
     );
   }
 }
