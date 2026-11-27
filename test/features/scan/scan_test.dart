@@ -20,7 +20,8 @@ final _credentials = Credentials(
   apiKey: FakeInstance.validKey,
 );
 
-/// Starts connected and taps the scan entry on home.
+/// Starts connected and taps "Scan paper" in the Speed-Dial button on
+/// home.
 Future<void> _scanFromHome(
   WidgetTester tester, {
   FakeDocumentScanner? scanner,
@@ -36,14 +37,10 @@ Future<void> _scanFromHome(
     scanner: scanner,
     camera: camera,
   );
-  final entry = find.text(
+  await openFromSpeedDial(
+    tester,
     locale.languageCode == 'de' ? 'Papier scannen' : 'Scan paper',
   );
-  await tester.scrollUntilVisible(entry, 100);
-  await tester.ensureVisible(entry);
-  await tester.pumpAndSettle();
-  await tester.tap(entry);
-  await tester.pumpAndSettle();
 }
 
 /// Taps the continue button of the review and waits for the upload form.
@@ -155,7 +152,7 @@ void main() {
 
     expect(scanner.scans, [false]);
     expect(find.text('Review scan'), findsNothing);
-    expect(find.text('Scan paper'), findsOneWidget);
+    expect(overviewSpeedDial, findsOneWidget);
   });
 
   testWidgets('leaving the review with pages asks before discarding them', (
@@ -176,7 +173,7 @@ void main() {
     await tester.tap(find.text('Discard'));
     await tester.pumpAndSettle();
     expect(find.text('Review scan'), findsNothing);
-    expect(find.text('Scan paper'), findsOneWidget);
+    expect(overviewSpeedDial, findsOneWidget);
   });
 
   testWidgets('a scan started in the upload form adds its PDF to that form', (
@@ -187,8 +184,7 @@ void main() {
       locale: const Locale('en'),
       store: FakeCredentialStore(_credentials),
     );
-    final upload = find.text('Upload');
-    await tapOverviewTile(tester, upload);
+    await openFromSpeedDial(tester, 'Upload');
 
     await tester.tap(find.text('Scan paper'));
     await tester.pumpAndSettle();
@@ -235,7 +231,7 @@ void main() {
 
       expect(camera.requests, 0);
       expect(scanner.scans, isEmpty);
-      expect(find.text('Scan paper'), findsOneWidget);
+      expect(overviewSpeedDial, findsOneWidget);
     });
 
     testWidgets('denied earlier leads to the system settings', (tester) async {

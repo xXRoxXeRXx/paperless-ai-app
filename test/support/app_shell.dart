@@ -26,12 +26,20 @@ Future<void> openSettings(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// Scrolls the Overview until the quick-action tile showing [target] is on
-/// screen, then taps it.
-Future<void> tapOverviewTile(WidgetTester tester, Finder target) async {
-  await tester.scrollUntilVisible(target, 100);
+/// The Speed-Dial button of the Overview, open or closed.
+final overviewSpeedDial = find.byKey(const Key('overview-speed-dial'));
+
+/// The dimmed backdrop behind the open Speed-Dial button.
+final overviewSpeedDialBackdrop = find.byKey(
+  const Key('overview-speed-dial-backdrop'),
+);
+
+/// Opens the Speed-Dial button of the Overview and taps its action
+/// labelled [label] ("Scan paper" or "Upload", or their German labels).
+Future<void> openFromSpeedDial(WidgetTester tester, String label) async {
+  await tester.tap(overviewSpeedDial);
   await tester.pumpAndSettle();
-  await tester.tap(target);
+  await tester.tap(find.text(label));
   await tester.pumpAndSettle();
 }
 
