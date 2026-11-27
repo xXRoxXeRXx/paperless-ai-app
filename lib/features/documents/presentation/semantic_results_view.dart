@@ -5,10 +5,9 @@ import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_state_view.dart';
-import '../../../core/widgets/app_thumbnail.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/semantic_match.dart';
-import 'document_list_controller.dart';
+import 'document_thumbnail.dart';
 import 'document_row.dart';
 import 'document_selection.dart';
 import 'semantic_search_controller.dart';
@@ -69,13 +68,10 @@ class _SemanticMatchTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final thumbnail = ref
-        .watch(documentThumbnailProvider(match.documentId))
-        .value;
     final date = documentDateLine(context, match.created, null);
     final open = ref.watch(documentIsOpen(match.documentId));
     return AppListItem(
-      leading: AppThumbnail(bytes: thumbnail),
+      leading: DocumentThumbnail(match.documentId),
       title: match.title,
       subtitle: date.isEmpty ? null : date,
       below: documentRowBelow(

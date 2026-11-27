@@ -5,10 +5,10 @@ import 'package:intl/intl.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_pill.dart';
-import '../../../core/widgets/app_thumbnail.dart';
 import '../data/document.dart';
 import 'document_list_controller.dart';
 import 'document_selection.dart';
+import 'document_thumbnail.dart';
 import 'snippet_text.dart';
 
 /// A Document's created date (in the app's language) and correspondent,
@@ -90,7 +90,6 @@ class DocumentRowTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final metadata = ref.watch(documentMetadataProvider).value;
-    final thumbnail = ref.watch(documentThumbnailProvider(row.id)).value;
     final open = ref.watch(documentIsOpen(row.id));
 
     final correspondent = row.correspondentId == null
@@ -105,7 +104,7 @@ class DocumentRowTile extends ConsumerWidget {
     final date = documentDateLine(context, row.created, null);
 
     return AppListItem(
-      leading: AppThumbnail(bytes: thumbnail),
+      leading: DocumentThumbnail(row.id),
       title: row.title,
       subtitle: date.isEmpty ? null : date,
       below: documentRowBelow(
