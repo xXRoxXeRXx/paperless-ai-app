@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/scan/camera_permission.dart';
+import 'package:paperless_ai/core/widgets/app_card.dart';
+import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_controller.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_screen.dart';
 
@@ -82,6 +84,25 @@ void main() {
     expect(pageCountOf(pdf!), 2);
     expect(fakePagesIn(pdf), [0, 1]);
     expect(find.text(draft.single.name), findsOneWidget);
+  });
+
+  testWidgets('each scanned page is a row on its own list segment, without '
+      'cards', (tester) async {
+    final scanner = FakeDocumentScanner([
+      [fakePage(0), fakePage(1)],
+    ]);
+    await _scanFromHome(tester, scanner: scanner);
+
+    for (final page in ['Page 1', 'Page 2']) {
+      expect(
+        find.ancestor(
+          of: find.text(page),
+          matching: find.byType(AppListSegment),
+        ),
+        findsOneWidget,
+      );
+    }
+    expect(find.byType(AppCard), findsNothing);
   });
 
   testWidgets('German: the PDF of a scan gets a German name', (tester) async {
