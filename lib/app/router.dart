@@ -15,7 +15,6 @@ import '../features/scan/presentation/scan_review_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
 import '../features/shell/presentation/app_shell.dart';
 import '../features/start/presentation/start_screen.dart';
-import '../features/theme_sample/presentation/theme_sample_screen.dart';
 import '../features/upload/presentation/upload_screen.dart';
 
 /// Route paths, kept in one place so features never hard-code locations.
@@ -53,10 +52,6 @@ abstract final class AppRoutes {
   /// scans the pages first.
   static const scan = '/home/scan';
 
-  /// Theme preview: the shared widgets in light and dark mode. Reachable
-  /// with and without a connection.
-  static const themeSample = '/theme-sample';
-
   /// Settings. Reachable with and without a connection; while connected
   /// the Settings tab ([settingsTab]) shows the same screen.
   static const settings = '/settings';
@@ -65,7 +60,7 @@ abstract final class AppRoutes {
   static const settingsTab = '/home/settings';
 
   /// Routes reachable with and without a connection.
-  static const anyConnection = {themeSample, settings};
+  static const anyConnection = {settings};
 
   /// Routes reachable without a connection.
   static const disconnected = {start, connect};
@@ -115,10 +110,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.connect,
         builder: (context, state) => const ConnectScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.themeSample,
-        builder: (context, state) => const ThemeSampleScreen(),
       ),
       GoRoute(
         path: AppRoutes.settings,

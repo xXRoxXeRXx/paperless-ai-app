@@ -123,8 +123,8 @@ void main() {
   });
 
   group('appearance', () {
-    testWidgets('the Settings tab offers theme mode, all five accents and '
-        'the theme preview', (tester) async {
+    testWidgets('the Settings tab offers theme mode and all five accents, '
+        'no theme preview', (tester) async {
       await pumpTestApp(
         tester,
         locale: const Locale('en'),
@@ -137,11 +137,7 @@ void main() {
       for (final name in ['Iris', 'Ocean', 'Emerald', 'Amber', 'Rose']) {
         expect(find.bySemanticsLabel(name), findsOneWidget);
       }
-      await scrollTo(tester, find.text('Preview theme'));
-      await tester.tap(find.text('Preview theme'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Theme preview'), findsOneWidget);
+      expect(find.text('Preview theme'), findsNothing);
     });
   });
 
