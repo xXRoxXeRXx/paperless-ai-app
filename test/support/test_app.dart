@@ -19,7 +19,6 @@ import 'package:paperless_ai/core/share/share_service.dart';
 import 'package:paperless_ai/core/upload/document_picker.dart';
 import 'package:paperless_ai/core/upload/pending_upload_store.dart';
 import 'package:paperless_ai/core/upload/share_intake.dart';
-import 'package:paperless_ai/features/app_lock/presentation/app_lock_controller.dart';
 
 import 'fake_app_lock.dart';
 import 'fake_chat_history_store.dart';
@@ -34,8 +33,8 @@ import 'fake_share_intake.dart';
 import 'fake_share_service.dart';
 
 /// Pumps the whole app with fakes at both seams (Instance HTTP and device).
-/// [now] pins the current time the screens see. [overrides] adds further
-/// ones.
+/// [clock] is the current time the app sees, which a test can move on;
+/// [now] sets where it starts. [overrides] adds further ones.
 Future<void> pumpTestApp(
   WidgetTester tester, {
   Locale? locale,
@@ -58,6 +57,8 @@ Future<void> pumpTestApp(
   String appVersion = '0.1.0 (1)',
   List<Override> overrides = const [],
 }) async {
+  final time = clock ?? FakeClock();
+  if (now != null) time.now = now;
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -89,7 +90,7 @@ Future<void> pumpTestApp(
         deviceAuthenticatorProvider.overrideWithValue(
           authenticator ?? FakeDeviceAuthenticator(),
         ),
-        appLockClockProvider.overrideWithValue((clock ?? FakeClock()).call),
+        nowProvider.overrideWithValue(time.call),
         appSwitcherPrivacyProvider.overrideWithValue(
           switcherPrivacy ?? FakeAppSwitcherPrivacy(),
         ),
@@ -97,7 +98,6 @@ Future<void> pumpTestApp(
           preferences ?? FakePreferenceStore(),
         ),
         appVersionProvider.overrideWithValue(AsyncData(appVersion)),
-        if (now != null) nowProvider.overrideWithValue(() => now),
         ...overrides,
       ],
       child: PaperlessAiApp(locale: locale),
