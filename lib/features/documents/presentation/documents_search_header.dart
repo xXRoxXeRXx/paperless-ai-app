@@ -43,9 +43,7 @@ class _DocumentsSearchHeaderState extends ConsumerState<DocumentsSearchHeader> {
     if (ref.read(searchModeProvider) == SearchMode.semantic) {
       ref.read(semanticQueryProvider.notifier).set(text);
     } else {
-      ref
-          .read(documentQueryProvider.notifier)
-          .update((q) => q.copyWith(text: text.trim()));
+      searchDocumentsFor(ref, text);
     }
   }
 
@@ -57,7 +55,8 @@ class _DocumentsSearchHeaderState extends ConsumerState<DocumentsSearchHeader> {
 
   @override
   Widget build(BuildContext context) {
-    // Words searched from elsewhere, like the Overview, show here too.
+    // Words searched from elsewhere (searchDocumentsFor, e.g. from the
+    // Overview) show here too.
     ref.listen(documentQueryProvider.select((q) => q.text), (_, text) {
       if (ref.read(searchModeProvider) == SearchMode.keyword &&
           _text.text.trim() != text) {

@@ -9,7 +9,7 @@ class AppSearchField extends StatelessWidget {
     required this.hint,
     required this.clearTooltip,
     required this.onSubmitted,
-    required this.onCleared,
+    this.onCleared,
   });
 
   final TextEditingController controller;
@@ -19,8 +19,9 @@ class AppSearchField extends StatelessWidget {
   /// The user pressed search on the keyboard.
   final ValueChanged<String> onSubmitted;
 
-  /// The user tapped the clear button; the text is already empty.
-  final VoidCallback onCleared;
+  /// The user tapped the clear button; the text is already empty. Null
+  /// when clearing only empties the field.
+  final VoidCallback? onCleared;
 
   @override
   Widget build(BuildContext context) => TextField(
@@ -39,7 +40,7 @@ class AppSearchField extends StatelessWidget {
                 tooltip: clearTooltip,
                 onPressed: () {
                   controller.clear();
-                  onCleared();
+                  onCleared?.call();
                 },
               ),
       ),
