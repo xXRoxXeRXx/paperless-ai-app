@@ -362,6 +362,16 @@ void main() {
     expect(file.bottom, screen.height);
   });
 
+  testWidgets('PDF pages lie flat, without a drop shadow', (tester) async {
+    final instance = FakeInstance()
+      ..documents = const [FakeDocument(42, title: 'Contract')];
+
+    await _openDocument(tester, instance, title: 'Contract');
+
+    final viewer = tester.widget<PdfViewer>(find.byType(PdfViewer));
+    expect(viewer.params.pageDropShadow, isNull);
+  });
+
   testWidgets('an image opens in the image viewer', (tester) async {
     final instance = FakeInstance()
       ..documents = const [

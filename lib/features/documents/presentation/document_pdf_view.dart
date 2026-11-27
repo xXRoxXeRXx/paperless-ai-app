@@ -45,6 +45,8 @@ class _DocumentPdfViewState extends State<DocumentPdfView> {
             // The pages fill the body edge to edge on this role, not the
             // engine's grey.
             backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
+            // Flat, as Material 3 surfaces are: no shadow around a page.
+            pageDropShadow: null,
             onViewerReady: (document, controller) {
               if (!mounted) return;
               setState(() {
