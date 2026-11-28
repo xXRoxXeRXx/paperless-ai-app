@@ -18,7 +18,6 @@ void main() {
           '(at least 4.5:1)', () {
         final theme = AppTheme.build(brightness, accent);
         final c = theme.colorScheme;
-        final ink = theme.extension<AppInk>()!;
         final pairs = {
           'onPrimary on primary': (c.onPrimary, c.primary),
           'onPrimaryContainer on primaryContainer': (
@@ -31,20 +30,20 @@ void main() {
             c.secondaryContainer,
           ),
           'onSurface on surface': (c.onSurface, c.surface),
-          'onSurfaceVariant on surface': (c.onSurfaceVariant, c.surface),
+          'onSurface on cardSurface': (c.onSurface, c.cardSurface),
+          'onSurfaceVariant on cardSurface': (
+            c.onSurfaceVariant,
+            c.cardSurface,
+          ),
           'onSurface on canvas': (c.onSurface, theme.scaffoldBackgroundColor),
-          'accent text on surface': (ink.accentText, ink.surface),
-          'accent text on canvas': (ink.accentText, ink.canvas),
+          'primary on cardSurface': (c.primary, c.cardSurface),
+          'primary on canvas': (c.primary, theme.scaffoldBackgroundColor),
           'onError on error': (c.onError, c.error),
           'onErrorContainer on errorContainer': (
             c.onErrorContainer,
             c.errorContainer,
           ),
-          'accent text on accent soft (selected container)': (
-            ink.accentText,
-            ink.accentSoft,
-          ),
-          'danger on surface': (ink.danger, ink.surface),
+          'error on cardSurface': (c.error, c.cardSurface),
         };
         for (final MapEntry(key: name, value: (fg, bg)) in pairs.entries) {
           expect(
@@ -57,18 +56,59 @@ void main() {
     }
   }
 
-  test('light mode sits on the neutral Ink canvas with white cards', () {
+  test('light mode sets off cards on surfaceContainerLowest against '
+      'surfaceContainer canvas', () {
     final theme = AppTheme.light();
+    final c = theme.colorScheme;
 
-    expect(theme.scaffoldBackgroundColor, const Color(0xFFF1F1F4));
-    expect(theme.colorScheme.surface, const Color(0xFFFFFFFF));
+    expect(theme.scaffoldBackgroundColor, c.surfaceContainer);
+    expect(c.cardSurface, c.surfaceContainerLowest);
+    expect(c.cardSurface, isNot(theme.scaffoldBackgroundColor));
   });
 
-  test('dark mode sits on the near-black Ink canvas', () {
+  test('dark mode sets off cards on surfaceContainer against surface canvas', () {
     final theme = AppTheme.dark();
+    final c = theme.colorScheme;
 
-    expect(theme.scaffoldBackgroundColor, const Color(0xFF08080B));
-    expect(theme.colorScheme.surface, const Color(0xFF141419));
+    expect(theme.scaffoldBackgroundColor, c.surface);
+    expect(c.cardSurface, c.surfaceContainer);
+    expect(c.cardSurface, isNot(theme.scaffoldBackgroundColor));
+  });
+
+  test('switching accent tints the entire theme including surfaces', () {
+    final ocean = AppTheme.light(AppAccent.ocean);
+    final rose = AppTheme.light(AppAccent.rose);
+
+    expect(ocean.colorScheme.primary, isNot(rose.colorScheme.primary));
+    expect(ocean.colorScheme.secondary, isNot(rose.colorScheme.secondary));
+    expect(ocean.colorScheme.tertiary, isNot(rose.colorScheme.tertiary));
+    expect(
+      ocean.scaffoldBackgroundColor,
+      isNot(rose.scaffoldBackgroundColor),
+    );
+    expect(
+      ocean.colorScheme.surfaceContainerHigh,
+      isNot(rose.colorScheme.surfaceContainerHigh),
+    );
+  });
+
+  test('System accent uses the OS dynamic seed and falls back to Iris when '
+      'unavailable', () {
+    const dynamicSeed = Color(0xFF007A5E);
+    final withSeed = AppTheme.light(AppAccent.system, dynamicSeed);
+    final fallback = AppTheme.light(AppAccent.system);
+    final iris = AppTheme.light(AppAccent.iris);
+
+    expect(fallback.colorScheme.primary, iris.colorScheme.primary);
+    expect(
+      fallback.scaffoldBackgroundColor,
+      iris.scaffoldBackgroundColor,
+    );
+    expect(withSeed.colorScheme.primary, isNot(iris.colorScheme.primary));
+    expect(
+      withSeed.scaffoldBackgroundColor,
+      isNot(iris.scaffoldBackgroundColor),
+    );
   });
 
   testWidgets('text fields are Material 3 outlined text fields: unfilled, '

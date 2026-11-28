@@ -1,6 +1,6 @@
 # Design
 
-The app follows **native Material 3** (see [ADR 0002](adr/0002-native-material-3.md)): start from the Material 3 component and its theme defaults, and add only what the spec leaves to the app (brand, accent, wording). The values live in `lib/core/theme/app_tokens.dart` and `ink_tokens.dart`; the theme is built once in `app_theme.dart`. This page holds the rules and patterns those files cannot show.
+The app follows **native Material 3** (see [ADR 0002](adr/0002-native-material-3.md)): start from the Material 3 component and its theme defaults, and add only what the spec leaves to the app (brand, accent, wording). The values live in `lib/core/theme/app_tokens.dart` and `accent_tokens.dart`; the theme is built once in `app_theme.dart`. This page holds the rules and patterns those files cannot show.
 
 ## Where Material 3 values come from
 
@@ -8,7 +8,7 @@ m3.material.io renders with JavaScript and cannot be read by a fetch. Take value
 
 ## Foundations
 
-- **Colour.** The neutral Ink palette plus five accents (iris, ocean, emerald, amber, rose) are mapped onto `ColorScheme` roles: the accent is `primary`, its soft tint `primaryContainer`. New code reads `Theme.of(context).colorScheme` roles; `context.ink` covers what the roles lack.
+- **Colour.** Full Material 3 tonal colour system (`ColorScheme.fromSeed` with `DynamicSchemeVariant.tonalSpot`). The default accent is **System** (`AppAccent.system`), which extracts the device's dynamic seed colour via `dynamic_color` on Android 12+ (and desktop OS accent colours) and falls back to Iris (`#5B3FF3`) where the platform has none (iOS, Android < 12). Five fixed seed presets (iris, ocean, emerald, amber, rose) tint the entire theme the same way. Pages sit on `pageCanvas` (`surfaceContainer` in light mode, `surface` in dark mode) while segmented lists, cards and the navigation bar sit on `cardSurface` (`surfaceContainerLowest` in light mode, `surfaceContainer` in dark mode); bottom sheets use `surfaceContainerLow` and dialogs `surfaceContainerHigh`. All widgets read `Theme.of(context).colorScheme` roles; the AI mark gradient derives from `primary` → `tertiary`.
 - **Type.** Bundled Roboto and Roboto Mono (`assets/fonts`, OFL), bundled so devices whose maker swaps the system font still show Roboto. The Material 3 type scale is used unchanged; emphasis is Roboto Medium (`AppTypeTokens.emphasis`). Technical values (URLs, versions, keys) are set in Roboto Mono.
 - **App bars.** Every titled app bar titles in `headlineSmall` (set once in the app bar theme). The Overview's is a floating `SliverAppBar` that scrolls away behind a semi-transparent status bar scrim: the logo mark (`AppBrandMark`) on the left, the search bar (`OverviewSearch`) beside it, and the user's profile picture as a 32dp circle (`UserAvatar`) on the right, or else the initials of the display name (or username) — or a person icon when the key has no user — on `primaryContainer`; its bytes come through the Instance client, never as an image URL, and tapping it opens Settings.
 - **Buttons.** The main action is filled, secondary actions tonal (`AppButton`, `AppBottomActions`), dismissive ones (Back, Cancel) text buttons. No outlined buttons.
@@ -37,7 +37,7 @@ m3.material.io renders with JavaScript and cannot be read by a fetch. Take value
 
 ### Cards and grids
 
-- Cards are Material 3 filled cards (`AppCard`, `AppCardTokens`): flat (elevation 0), 12dp corners (`CornerMedium`), `surface` on `ink.canvas` (matching `AppSegmentedList`), or `primaryContainer` with `onPrimaryContainer` text when selected (for example the open Document beside the list on a wide screen).
+- Cards are Material 3 filled cards (`AppCard`, `AppCardTokens`): flat (elevation 0), 12dp corners (`CornerMedium`), `cardSurface` on `pageCanvas` (matching `AppSegmentedList`), or `primaryContainer` with `onPrimaryContainer` text when selected (for example the open Document beside the list on a wide screen).
 - The Documents tab can switch between list and grid via an icon toggle in its app bar beside the sort menu (persisted locally; hidden in semantic search, whose snippet results stay a list). The grid adapts its column count to the available width (`AppCardTokens.gridMaxCrossAxisExtent`: 2 columns on phones and in the 360dp split pane, 3–4 on wider single-pane screens) with an 8dp gap (`AppCardTokens.gridSpacing`) and `listPagePadding` on the sides.
 - Each `DocumentCard` puts a full-bleed 4:3 thumbnail (`DocumentThumbnail.cardMedia`, `BoxFit.cover` aligned to the top so the letterhead stays visible) over a 12dp-padded text area: up to two lines of title (`titleSmall`) and one metadata line (`correspondent · short date`, `bodySmall` in `onSurfaceVariant`), with no tags, snippets or extra card actions.
 
@@ -99,10 +99,3 @@ States inside a page of other content are rows instead, as on the Instance page:
 ### Deleting from a list
 
 Swipe the row away, then offer Undo in a SnackBar. Add a screen-reader action too, since swiping is not accessible.
-
-## Remaining Ink traces
-
-Every screen follows the patterns above. What still carries the older Ink look, to move to Material 3 when next touched:
-
-- `AppNavigationBar` draws a 1dp hairline above the Material `NavigationBar`.
-- A few widgets read `context.ink.muted` or `.accent` where the `onSurfaceVariant` or `primary` role would do (chat empty view, Sources, thinking dots, Overview greeting and preview, accent picker).

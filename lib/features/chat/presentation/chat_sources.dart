@@ -2,7 +2,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_action_chip.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
@@ -100,7 +99,7 @@ class SourcePreview extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodyMedium?.copyWith(
-      color: context.ink.muted,
+      color: theme.colorScheme.onSurfaceVariant,
     );
     final correspondent = source.correspondent;
     final created = source.created;

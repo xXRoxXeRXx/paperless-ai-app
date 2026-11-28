@@ -6,8 +6,9 @@ import 'accent_controller.dart';
 import 'app_theme.dart';
 import 'app_tokens.dart';
 
-/// The localised name of an accent preset.
+/// The localised name of an accent choice.
 String accentName(AppLocalizations l10n, AppAccent accent) => switch (accent) {
+  AppAccent.system => l10n.accentSystem,
   AppAccent.iris => l10n.accentIris,
   AppAccent.ocean => l10n.accentOcean,
   AppAccent.emerald => l10n.accentEmerald,
@@ -15,10 +16,10 @@ String accentName(AppLocalizations l10n, AppAccent accent) => switch (accent) {
   AppAccent.rose => l10n.accentRose,
 };
 
-/// Lets the user pick one of the five accent presets, as a row of colour
-/// swatches under an "Accent colour" label. Each swatch is announced by
-/// the preset's name, so tests and screen readers find it with
-/// `find.bySemanticsLabel('Ocean')`.
+/// Lets the user pick System (dynamic colour) or one of the five fixed seed
+/// presets, as a row of colour swatches under an "Accent colour" label. Each
+/// swatch is announced by the choice's name, so tests and screen readers find
+/// it with `find.bySemanticsLabel('Ocean')`.
 class AccentPicker extends ConsumerWidget {
   const AccentPicker({super.key});
 
@@ -28,6 +29,7 @@ class AccentPicker extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final selected = ref.watch(accentProvider);
+    final systemSeed = ref.watch(resolvedSystemSeedProvider);
     final select = ref.read(accentControllerProvider.notifier).select;
     final selectedName = accentName(l10n, selected);
 
@@ -57,6 +59,7 @@ class AccentPicker extends ConsumerWidget {
             for (final accent in AppAccent.values)
               _Swatch(
                 accent: accent,
+                systemSeed: systemSeed,
                 label: accentName(l10n, accent),
                 selected: accent == selected,
                 onTap: () => select(accent),
@@ -71,12 +74,14 @@ class AccentPicker extends ConsumerWidget {
 class _Swatch extends StatelessWidget {
   const _Swatch({
     required this.accent,
+    required this.systemSeed,
     required this.label,
     required this.selected,
     required this.onTap,
   });
 
   final AppAccent accent;
+  final Color? systemSeed;
   final String label;
   final bool selected;
   final VoidCallback onTap;
@@ -85,7 +90,12 @@ class _Swatch extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final tokens = context.tokens;
-    final colors = accent.of(Theme.of(context).brightness);
+    final preview = AppTheme.colorScheme(
+      Theme.of(context).brightness,
+      accent,
+      systemSeed: systemSeed,
+    );
+    final showSystemGlyph = accent == AppAccent.system && !selected;
 
     return Semantics(
       label: label,
@@ -108,28 +118,35 @@ class _Swatch extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               border: Border.all(
-                color: selected ? colors.accent : scheme.outlineVariant,
+                color: selected ? preview.primary : scheme.outlineVariant,
                 width: selected ? 2 : 1,
               ),
             ),
             child: DecoratedBox(
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [colors.accent, colors.accent2],
-                ),
+                color: preview.primary,
               ),
-              child: AnimatedScale(
-                duration: tokens.motionMedium,
-                curve: tokens.springCurve,
-                scale: selected ? 1 : 0,
-                child: Icon(
-                  Icons.check,
-                  size: AppSizeTokens.iconSmall,
-                  color: colors.onAccent,
-                ),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  if (showSystemGlyph)
+                    Icon(
+                      Icons.auto_awesome,
+                      size: AppSizeTokens.iconSmall,
+                      color: preview.onPrimary,
+                    ),
+                  AnimatedScale(
+                    duration: tokens.motionMedium,
+                    curve: tokens.springCurve,
+                    scale: selected ? 1 : 0,
+                    child: Icon(
+                      Icons.check,
+                      size: AppSizeTokens.iconSmall,
+                      color: preview.onPrimary,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

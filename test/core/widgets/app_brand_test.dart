@@ -8,16 +8,17 @@ void main() {
   testWidgets('the AI mark is a sparkle in the accent gradient that screen '
       'readers skip', (tester) async {
     final semantics = tester.ensureSemantics();
+    final theme = AppTheme.light(AppAccent.ocean);
     await tester.pumpWidget(
       MaterialApp(
-        theme: AppTheme.light(AppAccent.ocean),
+        theme: theme,
         home: const Scaffold(body: Center(child: AppAiMark(size: 40))),
       ),
     );
 
     expect(tester.getSize(find.byType(AppAiMark)), const Size.square(40));
     final sparkle = tester.widget<Icon>(find.byIcon(Icons.auto_awesome));
-    expect(sparkle.color, AppAccent.ocean.light.onAccent);
+    expect(sparkle.color, theme.colorScheme.onPrimary);
     final circle = tester.widget<DecoratedBox>(
       find.descendant(
         of: find.byType(AppAiMark),
@@ -29,8 +30,8 @@ void main() {
     expect(
       decoration.gradient?.colors,
       containsAllInOrder([
-        AppAccent.ocean.light.accent,
-        AppAccent.ocean.light.accent2,
+        theme.colorScheme.primary,
+        theme.colorScheme.tertiary,
       ]),
     );
     expect(

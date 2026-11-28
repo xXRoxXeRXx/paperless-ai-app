@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/clock/now.dart';
 import '../../../core/instance/instance_error_text.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_button_group.dart';
 import '../../../core/widgets/app_refresh.dart';
@@ -146,7 +145,9 @@ class _CalendarList extends StatelessWidget {
           ),
           child: Text(
             l10n.calendarDescription,
-            style: textTheme.bodyMedium?.copyWith(color: context.ink.muted),
+            style: textTheme.bodyMedium?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
         Padding(

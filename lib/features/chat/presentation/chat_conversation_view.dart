@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_error_text.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_brand.dart';
 import '../../../core/widgets/app_button.dart';
@@ -522,7 +521,7 @@ class _PulsingDotsState extends State<_PulsingDots>
 
   @override
   Widget build(BuildContext context) {
-    final color = context.ink.accent;
+    final color = Theme.of(context).colorScheme.primary;
     return Semantics(
       container: true,
       label: widget.label,

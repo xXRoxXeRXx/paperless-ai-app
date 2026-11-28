@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 import 'pixel_snapped.dart';
 
@@ -54,7 +55,7 @@ class AppListSegment extends StatelessWidget {
     return PixelSnapped(
       alignToPixels: true,
       child: Material(
-        color: Theme.of(context).colorScheme.surface,
+        color: Theme.of(context).colorScheme.cardSurface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
             top: first ? outer : inner,

@@ -5,8 +5,8 @@ import 'package:paperless_ai/core/theme/app_tokens.dart';
 import 'package:paperless_ai/core/widgets/app_card.dart';
 
 void main() {
-  testWidgets('renders as a flat Material 3 filled card on surface with 12dp '
-      'corners', (tester) async {
+  testWidgets('renders as a flat Material 3 filled card on cardSurface with '
+      '12dp corners', (tester) async {
     final theme = AppTheme.light();
     await tester.pumpWidget(
       MaterialApp(
@@ -18,7 +18,7 @@ void main() {
     );
 
     final card = tester.widget<Card>(find.byType(Card));
-    expect(card.color, theme.colorScheme.surface);
+    expect(card.color, theme.colorScheme.cardSurface);
     expect(card.elevation, AppCardTokens.elevation);
     expect(card.margin, EdgeInsets.zero);
     expect(card.clipBehavior, Clip.antiAlias);

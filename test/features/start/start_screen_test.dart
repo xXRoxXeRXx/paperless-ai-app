@@ -1,6 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:paperless_ai/core/theme/accent_picker.dart';
+import 'package:paperless_ai/core/theme/app_theme.dart';
+import 'package:paperless_ai/core/theme/app_tokens.dart';
+import 'package:paperless_ai/core/theme/theme_mode_selector.dart';
 import 'package:paperless_ai/core/widgets/app_brand.dart';
 import 'package:paperless_ai/core/widgets/app_list_item.dart';
 import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
@@ -97,17 +101,36 @@ void main() {
   });
 
   group('appearance sheet', () {
-    testWidgets('offers theme mode and all five accents, no theme preview', (
+    testWidgets('offers theme mode and all six accents, no theme preview', (
       tester,
     ) async {
       await pumpApp(tester, locale: const Locale('en'));
       await _openAppearanceSheet(tester);
 
-      expect(find.text('System'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ThemeModeSelector),
+          matching: find.text('System'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Light'), findsOneWidget);
       expect(find.text('Dark'), findsOneWidget);
-      for (final name in ['Iris', 'Ocean', 'Emerald', 'Amber', 'Rose']) {
-        expect(find.bySemanticsLabel(name), findsOneWidget);
+      for (final name in [
+        'System',
+        'Iris',
+        'Ocean',
+        'Emerald',
+        'Amber',
+        'Rose',
+      ]) {
+        expect(
+          find.descendant(
+            of: find.byType(AccentPicker),
+            matching: find.bySemanticsLabel(name),
+          ),
+          findsOneWidget,
+        );
       }
       expect(find.text('Preview theme'), findsNothing);
     });
@@ -134,7 +157,9 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await pump();
       expect(_brightness(tester), Brightness.dark);
-      expect(_colors(tester).primary, const Color(0xFF5E9BFF));
+      final expected = AppTheme.dark(AppAccent.ocean).colorScheme;
+      expect(_colors(tester).primary, expected.primary);
+      expect(_colors(tester).surface, expected.surface);
     });
 
     testWidgets('Settings stay reachable from Start', (tester) async {

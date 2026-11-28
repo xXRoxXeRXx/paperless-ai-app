@@ -108,9 +108,13 @@
   "@accentLabel": {
     "description": "Label above the accent colour swatches."
   },
+  "accentSystem": "System",
+  "@accentSystem": {
+    "description": "Accent colour option that follows the device's dynamic colour (the default)."
+  },
   "accentIris": "Iris",
   "@accentIris": {
-    "description": "Name of the violet accent colour preset (the default)."
+    "description": "Name of the violet accent colour preset."
   },
   "accentOcean": "Ocean",
   "@accentOcean": {

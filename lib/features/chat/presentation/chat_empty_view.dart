@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_brand.dart';
 import '../../../core/widgets/app_list_item.dart';
@@ -54,7 +53,9 @@ class ChatEmptyView extends StatelessWidget {
             const SizedBox(height: AppSpacingTokens.xs),
             Text(
               message,
-              style: textTheme.bodyMedium?.copyWith(color: context.ink.muted),
+              style: textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
             if (prompts.isNotEmpty) ...[
               const SizedBox(height: AppSpacingTokens.lg),

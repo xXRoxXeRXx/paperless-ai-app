@@ -1,11 +1,11 @@
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 
-export 'ink_tokens.dart';
+export 'accent_tokens.dart';
 
 // Design tokens: the only place raw colours, radii, spacing and motion
 // values live. Feature widgets use these (or the theme built from them)
-// instead of hard-coding values. Colours are in `ink_tokens.dart`.
+// instead of hard-coding values. Accent seeds are in `accent_tokens.dart`.
 
 /// Expressive shape scale (corner radii).
 abstract final class AppShapeTokens {

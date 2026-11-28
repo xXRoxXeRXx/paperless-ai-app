@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 
 /// The Paperless-AI logo mark (bundled `assets/brand/logo.png`, from
@@ -37,19 +36,23 @@ class AppAiMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = context.ink;
+    final colors = Theme.of(context).colorScheme;
     return ExcludeSemantics(
       child: SizedBox.square(
         dimension: size,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            gradient: ink.accentGradient,
+            gradient: LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: [colors.primary, colors.tertiary],
+            ),
             shape: BoxShape.circle,
           ),
           child: Icon(
             Icons.auto_awesome,
             size: iconSize ?? size / 2,
-            color: ink.onAccent,
+            color: colors.onPrimary,
           ),
         ),
       ),

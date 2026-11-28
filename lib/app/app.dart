@@ -28,12 +28,13 @@ class PaperlessAiApp extends ConsumerWidget {
     // Files shared from other apps open the upload form.
     ref.watch(sharedFilesInboxProvider);
     final accent = ref.watch(accentProvider);
+    final systemSeed = ref.watch(resolvedSystemSeedProvider);
     return MaterialApp.router(
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: ref.watch(appMessengerProvider).key,
-      theme: AppTheme.light(accent),
-      darkTheme: AppTheme.dark(accent),
+      theme: AppTheme.light(accent, systemSeed),
+      darkTheme: AppTheme.dark(accent, systemSeed),
       themeMode: ref.watch(themeModeProvider),
       locale: locale,
       // Not AppLocalizations.localizationsDelegates: gen-l10n still lists the

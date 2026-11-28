@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/logging/app_log.dart';
+import 'package:paperless_ai/core/theme/accent_picker.dart';
+import 'package:paperless_ai/core/theme/app_theme.dart';
+import 'package:paperless_ai/core/theme/app_tokens.dart';
 
 import '../../support/app_shell.dart';
 import '../../support/fake_app_log_store.dart';
@@ -98,16 +101,43 @@ void main() {
     ColorScheme colors(WidgetTester tester) =>
         Theme.of(tester.element(find.byType(Scaffold).first)).colorScheme;
 
-    testWidgets('the app starts in the Iris accent', (tester) async {
+    testWidgets('the app starts in the System accent, falling back to Iris '
+        'when no OS dynamic seed is available', (tester) async {
       tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
       addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
       await pumpTestApp(tester, locale: const Locale('en'));
 
-      expect(colors(tester).primary, const Color(0xFF5B3FF3));
+      final expected = AppTheme.light(AppAccent.iris).colorScheme;
+      expect(colors(tester).primary, expected.primary);
+      expect(colors(tester).surfaceContainer, expected.surfaceContainer);
     });
 
-    testWidgets('user can pick the Ocean accent, and it stays after a '
-        'restart', (tester) async {
+    testWidgets('System accent tints the entire theme from the device '
+        'dynamic seed colour', (tester) async {
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      const seed = Color(0xFF007A5E);
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        systemSeedColor: seed,
+      );
+
+      final expected = AppTheme.light(AppAccent.system, seed);
+      expect(colors(tester).primary, expected.colorScheme.primary);
+      expect(
+        colors(tester).surfaceContainer,
+        expected.colorScheme.surfaceContainer,
+      );
+      expect(
+        Theme.of(tester.element(find.byType(Scaffold).first))
+            .scaffoldBackgroundColor,
+        expected.scaffoldBackgroundColor,
+      );
+    });
+
+    testWidgets('user can pick the Ocean accent, tinting the whole theme, '
+        'and it stays after a restart', (tester) async {
       tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
       addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
       final preferences = FakePreferenceStore();
@@ -122,11 +152,14 @@ void main() {
 
       await tester.tap(find.bySemanticsLabel('Ocean'));
       await tester.pumpAndSettle();
-      expect(colors(tester).primary, const Color(0xFF1D5FE0));
-      expect(colors(tester).secondary, const Color(0xFF06B6D4));
+      final ocean = AppTheme.light(AppAccent.ocean).colorScheme;
+      expect(colors(tester).primary, ocean.primary);
+      expect(colors(tester).secondary, ocean.secondary);
+      expect(colors(tester).surfaceContainer, ocean.surfaceContainer);
 
       await restart(tester, pump);
-      expect(colors(tester).primary, const Color(0xFF1D5FE0));
+      expect(colors(tester).primary, ocean.primary);
+      expect(colors(tester).surfaceContainer, ocean.surfaceContainer);
     });
 
     testWidgets('the picked accent has its own dark colors', (tester) async {
@@ -139,8 +172,10 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Rose'));
       await tester.pumpAndSettle();
 
-      expect(colors(tester).primary, const Color(0xFFFF6B8E));
-      expect(colors(tester).secondary, const Color(0xFFFB923C));
+      final roseDark = AppTheme.dark(AppAccent.rose).colorScheme;
+      expect(colors(tester).primary, roseDark.primary);
+      expect(colors(tester).secondary, roseDark.secondary);
+      expect(colors(tester).surface, roseDark.surface);
     });
 
     testWidgets('accent names are translated to German', (tester) async {
@@ -148,8 +183,15 @@ void main() {
       await tester.tap(find.byTooltip('Einstellungen'));
       await tester.pumpAndSettle();
 
-      expect(find.text('System · Iris'), findsOneWidget);
+      expect(find.text('System · System'), findsOneWidget);
       await openAppearance(tester, row: 'Darstellung');
+      expect(
+        find.descendant(
+          of: find.byType(AccentPicker),
+          matching: find.bySemanticsLabel('System'),
+        ),
+        findsOneWidget,
+      );
       expect(find.bySemanticsLabel('Ozean'), findsOneWidget);
       expect(find.bySemanticsLabel('Smaragd'), findsOneWidget);
       expect(find.text('Akzentfarbe'), findsOneWidget);
@@ -163,22 +205,34 @@ void main() {
       await openSettings(tester);
 
       expect(find.text('Appearance'), findsOneWidget);
-      expect(find.text('System · Iris'), findsOneWidget);
+      expect(find.text('System · System'), findsOneWidget);
       expect(find.text('Dark'), findsNothing);
       expect(find.bySemanticsLabel('Ocean'), findsNothing);
     });
 
     testWidgets('the Appearance row opens the sheet with theme mode and all '
-        'five accents, no theme preview, and its summary follows the '
+        'six accents, no theme preview, and its summary follows the '
         'choice', (tester) async {
       await pumpTestApp(tester, locale: const Locale('en'));
       await openSettings(tester);
       await openAppearance(tester);
 
       expect(find.byType(BottomSheet), findsOneWidget);
-      expect(find.text('System'), findsOneWidget);
-      for (final name in ['Iris', 'Ocean', 'Emerald', 'Amber', 'Rose']) {
-        expect(find.bySemanticsLabel(name), findsOneWidget);
+      for (final name in [
+        'System',
+        'Iris',
+        'Ocean',
+        'Emerald',
+        'Amber',
+        'Rose',
+      ]) {
+        expect(
+          find.descendant(
+            of: find.byType(AccentPicker),
+            matching: find.bySemanticsLabel(name),
+          ),
+          findsOneWidget,
+        );
       }
       expect(find.text('Preview theme'), findsNothing);
 

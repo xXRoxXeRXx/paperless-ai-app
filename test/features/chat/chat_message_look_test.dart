@@ -47,7 +47,7 @@ void main() {
       find.ancestor(of: question, matching: find.byType(DecoratedBox)).first,
     );
     expect((bubble.decoration as BoxDecoration).color, colors.primaryContainer);
-    expect(colors.primaryContainer, isNot(AppAccent.ocean.light.accent));
+    expect(colors.primaryContainer, isNot(colors.primary));
   });
 
   testWidgets('an answer is plain text on the surface, started by the AI '

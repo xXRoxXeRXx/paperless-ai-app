@@ -19,6 +19,7 @@ import 'package:paperless_ai/core/links/link_opener.dart';
 import 'package:paperless_ai/core/lock/device_authenticator.dart';
 import 'package:paperless_ai/core/logging/app_log.dart';
 import 'package:paperless_ai/core/share/share_service.dart';
+import 'package:paperless_ai/core/theme/accent_controller.dart';
 import 'package:paperless_ai/core/upload/document_picker.dart';
 import 'package:paperless_ai/core/upload/pending_upload_store.dart';
 import 'package:paperless_ai/core/upload/share_intake.dart';
@@ -63,6 +64,7 @@ Future<void> pumpTestApp(
   DateTime? now,
   String appVersion = '0.1.0 (1)',
   String deviceName = 'Pixel 8',
+  Color? systemSeedColor,
   List<Override> overrides = const [],
 }) async {
   final time = clock ?? FakeClock();
@@ -109,6 +111,7 @@ Future<void> pumpTestApp(
         appLogStoreProvider.overrideWithValue(logs ?? FakeAppLogStore()),
         appVersionProvider.overrideWithValue(AsyncData(appVersion)),
         deviceNameProvider.overrideWithValue(AsyncData(deviceName)),
+        systemSeedColorProvider.overrideWithValue(AsyncData(systemSeedColor)),
         ...overrides,
       ],
       child: PaperlessAiApp(locale: locale),

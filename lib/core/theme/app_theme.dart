@@ -2,25 +2,44 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_tokens.dart';
 
-/// Builds the app's light and dark [ThemeData] from the tokens in
-/// `app_tokens.dart` and `ink_tokens.dart`.
+/// Builds the app's light and dark [ThemeData] from Material 3's seed-based
+/// colour system and the tokens in `app_tokens.dart` and `accent_tokens.dart`.
 ///
-/// This is the single theme layer: Material 3 as the base, coloured with
-/// the neutral Ink palette and the chosen [AppAccent] (no seed tinting),
-/// and the Material 3 component defaults wherever the app has no reason to
-/// differ (`docs/design.md`). Change the look here, not in feature widgets.
+/// This is the single theme layer: Material 3 as the base, tinted end-to-end
+/// from the chosen [AppAccent] (or the device's dynamic seed colour when
+/// [AppAccent.system] is active), and the Material 3 component defaults
+/// wherever the app has no reason to differ (`docs/design.md`). Change the
+/// look here, not in feature widgets.
 abstract final class AppTheme {
-  static ThemeData light([AppAccent accent = AppAccent.iris]) =>
-      build(Brightness.light, accent);
-  static ThemeData dark([AppAccent accent = AppAccent.iris]) =>
-      build(Brightness.dark, accent);
+  static ThemeData light([
+    AppAccent accent = AppAccent.system,
+    Color? systemSeed,
+  ]) => build(Brightness.light, accent, systemSeed: systemSeed);
 
-  static ThemeData build(Brightness brightness, AppAccent accent) {
-    final ink = AppInk(
-      palette: InkPalette.of(brightness),
-      accentColors: accent.of(brightness),
-    );
-    final colors = _colorScheme(brightness, ink);
+  static ThemeData dark([
+    AppAccent accent = AppAccent.system,
+    Color? systemSeed,
+  ]) => build(Brightness.dark, accent, systemSeed: systemSeed);
+
+  /// Generates the Material 3 tonal [ColorScheme] for [brightness] and
+  /// [accent] using `DynamicSchemeVariant.tonalSpot`.
+  static ColorScheme colorScheme(
+    Brightness brightness,
+    AppAccent accent, {
+    Color? systemSeed,
+  }) => ColorScheme.fromSeed(
+    seedColor: accent.resolveSeed(systemSeed),
+    brightness: brightness,
+    dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot,
+  );
+
+  static ThemeData build(
+    Brightness brightness,
+    AppAccent accent, {
+    Color? systemSeed,
+  }) {
+    final colors = colorScheme(brightness, accent, systemSeed: systemSeed);
+    final canvas = colors.pageCanvas;
     final base = ThemeData(
       colorScheme: colors,
       useMaterial3: true,
@@ -38,13 +57,13 @@ abstract final class AppTheme {
 
     return base.copyWith(
       textTheme: text,
-      scaffoldBackgroundColor: ink.canvas,
-      canvasColor: ink.canvas,
-      dividerColor: ink.border,
-      dividerTheme: DividerThemeData(color: ink.border, thickness: 1),
+      scaffoldBackgroundColor: canvas,
+      canvasColor: canvas,
+      dividerColor: colors.outlineVariant,
+      dividerTheme: DividerThemeData(color: colors.outlineVariant, thickness: 1),
       appBarTheme: AppBarTheme(
-        backgroundColor: ink.canvas,
-        foregroundColor: ink.text,
+        backgroundColor: canvas,
+        foregroundColor: colors.onSurface,
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
         centerTitle: false,
@@ -53,7 +72,7 @@ abstract final class AppTheme {
         // style takes its size from the typography's geometry here.
         titleTextStyle: base.typography.englishLike.headlineSmall
             ?.merge(text.headlineSmall)
-            .copyWith(color: ink.text),
+            .copyWith(color: colors.onSurface),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
@@ -65,15 +84,15 @@ abstract final class AppTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           shape: const StadiumBorder(),
-          foregroundColor: ink.accentText,
+          foregroundColor: colors.primary,
           textStyle: text.labelLarge,
         ),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: SegmentedButton.styleFrom(
-          side: BorderSide(color: ink.borderStrong),
-          selectedBackgroundColor: ink.accentSoft,
-          selectedForegroundColor: ink.accentText,
+          side: BorderSide(color: colors.outline),
+          selectedBackgroundColor: colors.primaryContainer,
+          selectedForegroundColor: colors.onPrimaryContainer,
         ),
       ),
       // Material 3 outlined text fields (Compose OutlinedTextField
@@ -89,25 +108,25 @@ abstract final class AppTheme {
         disabledBorder: inputBorder(colors.onSurface.withValues(alpha: 0.12)),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: ink.surface,
+        backgroundColor: colors.cardSurface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        indicatorColor: ink.accentSoft,
+        indicatorColor: colors.primaryContainer,
         indicatorShape: const StadiumBorder(),
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
             color: states.contains(WidgetState.selected)
-                ? ink.accentText
-                : ink.muted,
+                ? colors.onPrimaryContainer
+                : colors.onSurfaceVariant,
           ),
         ),
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? text.labelMedium?.copyWith(
-                  color: ink.text,
+                  color: colors.onSurface,
                   fontWeight: AppTypeTokens.emphasis,
                 )
-              : text.labelMedium?.copyWith(color: ink.muted),
+              : text.labelMedium?.copyWith(color: colors.onSurfaceVariant),
         ),
       ),
       // Material 3 Expressive menus (AppMenuTokens; docs/design.md, Menus).
@@ -158,25 +177,25 @@ abstract final class AppTheme {
         insetPadding: const EdgeInsets.all(AppSnackBarTokens.margin),
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: ink.sheet,
-        modalBackgroundColor: ink.sheet,
+        backgroundColor: colors.surfaceContainerLow,
+        modalBackgroundColor: colors.surfaceContainerLow,
         surfaceTintColor: Colors.transparent,
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: ink.surface,
+        backgroundColor: colors.surfaceContainerHigh,
         surfaceTintColor: Colors.transparent,
         shape: const RoundedRectangleBorder(borderRadius: AppRadii.extraLarge),
       ),
       listTileTheme: ListTileThemeData(
-        iconColor: ink.muted,
-        selectedColor: ink.accentText,
+        iconColor: colors.onSurfaceVariant,
+        selectedColor: colors.primary,
       ),
       textSelectionTheme: TextSelectionThemeData(
-        cursorColor: ink.accent,
-        selectionColor: ink.accent.withValues(alpha: 0.22),
-        selectionHandleColor: ink.accent,
+        cursorColor: colors.primary,
+        selectionColor: colors.primary.withValues(alpha: 0.22),
+        selectionHandleColor: colors.primary,
       ),
-      extensions: [AppThemeTokens.standard, ink],
+      extensions: const [AppThemeTokens.standard],
     );
   }
 
@@ -244,50 +263,20 @@ abstract final class AppTheme {
       ),
     );
   }
+}
 
-  /// Maps Ink and the accent onto Material's colour roles, explicitly, so
-  /// no tonal palette tints the surfaces.
-  static ColorScheme _colorScheme(Brightness brightness, AppInk ink) {
-    final light = brightness == Brightness.light;
-    return ColorScheme(
-      brightness: brightness,
-      primary: ink.accent,
-      onPrimary: ink.onAccent,
-      primaryContainer: ink.accentSoft,
-      onPrimaryContainer: ink.accentText,
-      secondary: ink.accent2,
-      // accent-2 is bright in both modes: only dark text reads on it.
-      onSecondary: light ? ink.text : ink.canvas,
-      secondaryContainer: ink.accentSoft,
-      onSecondaryContainer: ink.accentText,
-      tertiary: ink.accentStrong,
-      onTertiary: ink.onAccent,
-      tertiaryContainer: ink.accentSoft,
-      onTertiaryContainer: ink.accentText,
-      error: ink.danger,
-      onError: light ? ink.surface : ink.canvas,
-      errorContainer: ink.dangerSoft,
-      onErrorContainer: light ? ink.text : ink.danger,
-      surface: ink.surface,
-      onSurface: ink.text,
-      onSurfaceVariant: ink.muted,
-      surfaceDim: light ? ink.surface3 : ink.canvas,
-      surfaceBright: light ? ink.surface : ink.surface3,
-      surfaceContainerLowest: light ? ink.surface : ink.canvas,
-      surfaceContainerLow: ink.sheet,
-      surfaceContainer: ink.surface2,
-      surfaceContainerHigh: ink.surface3,
-      surfaceContainerHighest: ink.border,
-      outline: ink.borderStrong,
-      outlineVariant: ink.border,
-      shadow: Colors.black,
-      scrim: Colors.black,
-      surfaceTint: Colors.transparent,
-      inverseSurface: ink.text,
-      onInverseSurface: ink.surface,
-      inversePrimary: ink.accentSoft,
-    );
-  }
+/// App-level semantic surface helpers derived from Material 3's [ColorScheme].
+extension AppColorScheme on ColorScheme {
+  /// Page background behind segmented lists and cards: `surfaceContainer` in
+  /// light mode and `surface` in dark mode so cards stand out clearly.
+  Color get pageCanvas =>
+      brightness == Brightness.light ? surfaceContainer : surface;
+
+  /// Surface colour for list segments, cards and the navigation bar, set off
+  /// from [pageCanvas] while keeping the seed's tonal tint.
+  Color get cardSurface => brightness == Brightness.light
+      ? surfaceContainerLowest
+      : surfaceContainer;
 }
 
 /// Tokens Material's [ThemeData] has no slot for (motion), exposed through
@@ -326,65 +315,7 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
       t < 0.5 ? this : (other ?? this);
 }
 
-/// The Ink colours of the current theme: surfaces, outlines, text, error
-/// colours and the chosen accent, including those Material's
-/// [ColorScheme] has no role for (`accent2`, the [accentGradient]). Widgets read them with
-/// `context.ink`, never raw colours.
-@immutable
-class AppInk extends ThemeExtension<AppInk> {
-  const AppInk({required this.palette, required this.accentColors});
-
-  /// The light Ink palette with the default accent.
-  static final fallback = AppInk(
-    palette: InkPalette.light,
-    accentColors: AppAccent.iris.light,
-  );
-
-  final InkPalette palette;
-  final AccentColors accentColors;
-
-  Color get canvas => palette.canvas;
-  Color get sheet => palette.sheet;
-  Color get surface => palette.surface;
-  Color get surface2 => palette.surface2;
-  Color get surface3 => palette.surface3;
-  Color get border => palette.border;
-  Color get borderStrong => palette.borderStrong;
-  Color get text => palette.text;
-  Color get muted => palette.muted;
-  Color get danger => palette.danger;
-  Color get dangerSoft => palette.dangerSoft;
-
-  Color get accent => accentColors.accent;
-  Color get accentStrong => accentColors.accentStrong;
-  Color get accentSoft => accentColors.accentSoft;
-  Color get accentText => accentColors.accentText;
-  Color get accent2 => accentColors.accent2;
-  Color get onAccent => accentColors.onAccent;
-
-  /// The brand gradient from the accent to the secondary accent, for brand
-  /// marks and AI highlights (upstream `.text-gradient`). Not a background
-  /// for text.
-  LinearGradient get accentGradient => LinearGradient(
-    begin: Alignment.centerLeft,
-    end: Alignment.centerRight,
-    colors: [accent, accent2],
-  );
-
-  @override
-  AppInk copyWith({InkPalette? palette, AccentColors? accentColors}) => AppInk(
-    palette: palette ?? this.palette,
-    accentColors: accentColors ?? this.accentColors,
-  );
-
-  @override
-  AppInk lerp(AppInk? other, double t) => t < 0.5 ? this : (other ?? this);
-}
-
 extension AppThemeContext on BuildContext {
   AppThemeTokens get tokens =>
       Theme.of(this).extension<AppThemeTokens>() ?? AppThemeTokens.standard;
-
-  /// The Ink colours and accent of the current theme.
-  AppInk get ink => Theme.of(this).extension<AppInk>() ?? AppInk.fallback;
 }
