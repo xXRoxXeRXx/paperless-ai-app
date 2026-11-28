@@ -7,9 +7,9 @@ import '../../../core/clock/now.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_button_group.dart';
 import '../../../core/widgets/app_refresh.dart';
 import '../../../core/widgets/app_section_heading.dart';
-import '../../../core/widgets/app_segmented_choice.dart';
 import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -151,13 +151,13 @@ class _CalendarList extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: AppSpacingTokens.sm),
-          child: AppSegmentedChoice<CalendarRange>(
+          child: AppButtonGroup<CalendarRange>(
             options: [
-              AppChoiceOption(
+              AppButtonGroupOption(
                 value: CalendarRange.upcoming,
                 label: l10n.calendarUpcoming,
               ),
-              AppChoiceOption(
+              AppButtonGroupOption(
                 value: CalendarRange.past,
                 label: l10n.calendarPast,
               ),

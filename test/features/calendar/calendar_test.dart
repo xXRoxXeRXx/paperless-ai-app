@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:paperless_ai/core/widgets/app_button_group.dart';
 import 'package:paperless_ai/features/calendar/data/calendar_event.dart';
 import 'package:paperless_ai/features/calendar/presentation/calendar_screen.dart';
 
@@ -224,6 +225,7 @@ void main() {
       await _openCalendar(tester);
 
       expect(find.byType(CalendarScreen), findsOneWidget);
+      expect(find.byType(AppButtonGroup<CalendarRange>), findsOneWidget);
       expect(
         find.text(
           'Appointments, due dates and deadlines found in your documents.',
