@@ -69,10 +69,52 @@ void main() {
       expect(size.width, size.height);
     });
 
-    testWidgets('shows no profile picture when the user has none', (
+    testWidgets('without a profile picture shows the initials of the '
+        'display name in a coloured circle instead', (tester) async {
+      final instance = FakeInstance();
+      instance.keys[FakeInstance.validKey] = const FakeApiKey(
+        displayName: 'Anna Schmidt',
+      );
+      await _startConnected(tester, instance);
+
+      final avatar = find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(CircleAvatar),
+      );
+      expect(avatar, findsOneWidget);
+      expect(
+        find.descendant(of: avatar, matching: find.text('AS')),
+        findsOneWidget,
+      );
+      final circle = tester.widget<CircleAvatar>(avatar);
+      final colors = Theme.of(tester.element(avatar)).colorScheme;
+      expect(circle.backgroundColor, colors.primaryContainer);
+      expect(circle.foregroundColor, colors.onPrimaryContainer);
+      expect(
+        _shownStyle(tester, find.text('AS')).color,
+        colors.onPrimaryContainer,
+      );
+    });
+
+    testWidgets('without a display name takes the initial of the username', (
       tester,
     ) async {
       await _startConnected(tester, FakeInstance());
+
+      final avatar = find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(CircleAvatar),
+      );
+      expect(
+        find.descendant(of: avatar, matching: find.text('A')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a key without a user shows no avatar at all', (tester) async {
+      final instance = FakeInstance();
+      instance.keys[FakeInstance.validKey] = const FakeApiKey.legacy();
+      await _startConnected(tester, instance);
 
       expect(
         find.descendant(
