@@ -203,7 +203,11 @@ final instanceClientProvider = Provider<InstanceClient?>((ref) {
         TimeoutError() => AppLogLevel.error,
         _ => AppLogLevel.warning,
       };
-      logger.log(level, 'instance', '$method $path failed (${error.runtimeType})');
+      logger.log(
+        level,
+        'instance',
+        '$method $path failed (${error.runtimeType})',
+      );
     },
   );
   ref.onDispose(client.close);

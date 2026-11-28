@@ -311,10 +311,7 @@ void main() {
       expect(find.text('Doc B'), findsOneWidget);
       expect(find.text('Doc C'), findsOneWidget);
       expect(find.text('1 selected'), findsOneWidget);
-      expect(
-        find.text('1 of 2 documents deleted, 1 failed.'),
-        findsOneWidget,
-      );
+      expect(find.text('1 of 2 documents deleted, 1 failed.'), findsOneWidget);
     });
 
     testWidgets('multiselect works in Grid view without swipe', (tester) async {
@@ -374,11 +371,7 @@ void main() {
           FakeDocument(2, title: 'Other Doc'),
         ];
 
-      await _openDocuments(
-        tester,
-        instance,
-        screenSize: const Size(1000, 800),
-      );
+      await _openDocuments(tester, instance, screenSize: const Size(1000, 800));
 
       // Open Doc 1 in the detail pane.
       await tester.tap(find.text('Open Doc'));

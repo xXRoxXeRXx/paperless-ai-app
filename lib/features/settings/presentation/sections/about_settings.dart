@@ -22,7 +22,10 @@ class AboutSettings extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final version = ref.watch(appVersionProvider).value;
-    final instanceVersion = ref.watch(capabilitiesProvider).value?.instanceVersion;
+    final instanceVersion = ref
+        .watch(capabilitiesProvider)
+        .value
+        ?.instanceVersion;
 
     return SettingsGroup(
       children: [

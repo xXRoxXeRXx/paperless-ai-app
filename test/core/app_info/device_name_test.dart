@@ -12,7 +12,10 @@ void main() {
 
   test('falls back to the OS name when the model name is blank', () {
     expect(formatDeviceName('', platform: TargetPlatform.iOS), 'iOS');
-    expect(formatDeviceName('   ', platform: TargetPlatform.android), 'Android');
+    expect(
+      formatDeviceName('   ', platform: TargetPlatform.android),
+      'Android',
+    );
     expect(formatDeviceName(null, platform: TargetPlatform.macOS), 'macOS');
     expect(formatDeviceName(null, platform: TargetPlatform.windows), 'Windows');
     expect(formatDeviceName(null, platform: TargetPlatform.linux), 'Linux');

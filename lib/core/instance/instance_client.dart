@@ -419,25 +419,29 @@ class InstanceClient {
   /// JSON requests; an HTML page instead of a file is
   /// [NotPaperlessAiError].
   Future<InstanceBinary> getBinary(String path, {Map<String, String>? query}) =>
-      _guard(() async {
-        final response = await _call<List<int>>(
-          'GET',
-          path,
-          query: query,
-          responseType: ResponseType.bytes,
-          headers: {'accept': '*/*'},
-        );
-        final data = response.data ?? const <int>[];
-        _expectSuccess(response, utf8.decode(data, allowMalformed: true));
-        final contentType = response.headers.value(Headers.contentTypeHeader);
-        if (contentType?.contains('text/html') ?? false) {
-          throw const NotPaperlessAiError();
-        }
-        return InstanceBinary(
-          bytes: data is Uint8List ? data : Uint8List.fromList(data),
-          contentType: contentType?.split(';').first.trim(),
-        );
-      }, method: 'GET', path: path);
+      _guard(
+        () async {
+          final response = await _call<List<int>>(
+            'GET',
+            path,
+            query: query,
+            responseType: ResponseType.bytes,
+            headers: {'accept': '*/*'},
+          );
+          final data = response.data ?? const <int>[];
+          _expectSuccess(response, utf8.decode(data, allowMalformed: true));
+          final contentType = response.headers.value(Headers.contentTypeHeader);
+          if (contentType?.contains('text/html') ?? false) {
+            throw const NotPaperlessAiError();
+          }
+          return InstanceBinary(
+            bytes: data is Uint8List ? data : Uint8List.fromList(data),
+            contentType: contentType?.split(';').first.trim(),
+          );
+        },
+        method: 'GET',
+        path: path,
+      );
 
   /// `POST` a JSON body. Returns the decoded body. See [getJson] for
   /// [quiet].
@@ -457,35 +461,39 @@ class InstanceClient {
     required List<(String field, UploadFile file)> files,
     Map<String, String> headers = const {},
     void Function(int sent, int total)? onSendProgress,
-  }) => _guard(() async {
-    final form = FormData();
-    for (final MapEntry(:key, :value) in fields.entries) {
-      for (final v in value) {
-        form.fields.add(MapEntry(key, v));
+  }) => _guard(
+    () async {
+      final form = FormData();
+      for (final MapEntry(:key, :value) in fields.entries) {
+        for (final v in value) {
+          form.fields.add(MapEntry(key, v));
+        }
       }
-    }
-    for (final (field, file) in files) {
-      form.files.add(
-        MapEntry(
-          field,
-          MultipartFile.fromStream(
-            file.openRead,
-            file.length,
-            filename: file.name,
-            contentType: DioMediaType.parse(file.mimeType),
+      for (final (field, file) in files) {
+        form.files.add(
+          MapEntry(
+            field,
+            MultipartFile.fromStream(
+              file.openRead,
+              file.length,
+              filename: file.name,
+              contentType: DioMediaType.parse(file.mimeType),
+            ),
           ),
-        ),
+        );
+      }
+      final response = await _call<String>(
+        'POST',
+        path,
+        body: form,
+        headers: headers,
+        onSendProgress: onSendProgress,
       );
-    }
-    final response = await _call<String>(
-      'POST',
-      path,
-      body: form,
-      headers: headers,
-      onSendProgress: onSendProgress,
-    );
-    return _checkedJson(response);
-  }, method: 'POST', path: path);
+      return _checkedJson(response);
+    },
+    method: 'POST',
+    path: path,
+  );
 
   /// How long a streamed answer may stay silent before it counts as
   /// timed out. The Instance sends a keep-alive comment every 15 seconds,
@@ -508,26 +516,32 @@ class InstanceClient {
 
     Future<void> start() async {
       try {
-        final response = await _guard(() async {
-          final response = await _call<ResponseBody>(
-            'POST',
-            path,
-            body: body,
-            responseType: ResponseType.stream,
-            headers: {'accept': 'text/event-stream'},
-            receiveTimeout: eventStreamIdleTimeout,
-            cancelToken: cancel,
-          );
-          final status = response.statusCode ?? 0;
-          if (status < 200 || status >= 300) {
-            _expectSuccess(response, await _readText(response.data));
-          }
-          final contentType = response.headers.value(Headers.contentTypeHeader);
-          if (!(contentType?.contains('text/event-stream') ?? false)) {
-            throw const NotPaperlessAiError();
-          }
-          return response;
-        }, method: 'POST', path: path);
+        final response = await _guard(
+          () async {
+            final response = await _call<ResponseBody>(
+              'POST',
+              path,
+              body: body,
+              responseType: ResponseType.stream,
+              headers: {'accept': 'text/event-stream'},
+              receiveTimeout: eventStreamIdleTimeout,
+              cancelToken: cancel,
+            );
+            final status = response.statusCode ?? 0;
+            if (status < 200 || status >= 300) {
+              _expectSuccess(response, await _readText(response.data));
+            }
+            final contentType = response.headers.value(
+              Headers.contentTypeHeader,
+            );
+            if (!(contentType?.contains('text/event-stream') ?? false)) {
+              throw const NotPaperlessAiError();
+            }
+            return response;
+          },
+          method: 'POST',
+          path: path,
+        );
         if (cancel.isCancelled) {
           // Stopped while waiting for the answer: close it unread.
           await response.data?.stream.listen(null).cancel();

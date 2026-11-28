@@ -781,12 +781,8 @@ class FakeInstance implements HttpClientAdapter {
     required String username,
     required String deviceName,
   }) {
-    final issuedKey =
-        'pai_app${_nextIssuedKey++}_S3cretS3cretS3cretS3cret';
-    keys[issuedKey] = FakeApiKey(
-      scopes: issuedKeyScopes,
-      username: username,
-    );
+    final issuedKey = 'pai_app${_nextIssuedKey++}_S3cretS3cretS3cretS3cret';
+    keys[issuedKey] = FakeApiKey(scopes: issuedKeyScopes, username: username);
     return _json(201, {
       'token': issuedKey,
       'name': 'App: $deviceName',

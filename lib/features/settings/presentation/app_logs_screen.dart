@@ -35,7 +35,10 @@ class _AppLogsScreenState extends ConsumerState<AppLogsScreen> {
 
   String _buildExport(List<AppLogEntry> entries) {
     final appVersion = ref.read(appVersionProvider).value;
-    final instanceVersion = ref.read(capabilitiesProvider).value?.instanceVersion;
+    final instanceVersion = ref
+        .read(capabilitiesProvider)
+        .value
+        ?.instanceVersion;
     return formatAppLogsExport(
       entries: entries,
       appVersion: appVersion,
@@ -183,7 +186,10 @@ class _LogEntryRow extends StatelessWidget {
     final time = DateFormat.Hms(locale).format(entry.timestamp.toLocal());
     final (icon, tone) = switch (entry.level) {
       AppLogLevel.error => (Icons.error_outline, AppIconTone.error),
-      AppLogLevel.warning => (Icons.warning_amber_outlined, AppIconTone.tertiary),
+      AppLogLevel.warning => (
+        Icons.warning_amber_outlined,
+        AppIconTone.tertiary,
+      ),
       AppLogLevel.info => (Icons.info_outline, AppIconTone.secondary),
     };
     return AppListItem(

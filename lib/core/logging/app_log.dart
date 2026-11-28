@@ -92,10 +92,7 @@ abstract interface class AppLogStore {
 /// [AppLogStore] backed by a rotating JSONL file on disk, keeping at most
 /// [maxEntries] entries so it survives restarts without growing unboundedly.
 class FileAppLogStore implements AppLogStore {
-  FileAppLogStore({
-    required this._file,
-    this.maxEntries = defaultMaxEntries,
-  });
+  FileAppLogStore({required this._file, this.maxEntries = defaultMaxEntries});
 
   static const defaultMaxEntries = 500;
 

@@ -21,9 +21,7 @@ Uri issueReportUri({
     '### Description',
     '',
   ];
-  return Uri.https(
-    'github.com',
-    '/xXRoxXeRXx/paperless-ai-app/issues/new',
-    {'body': lines.join('\n')},
-  );
+  return Uri.https('github.com', '/xXRoxXeRXx/paperless-ai-app/issues/new', {
+    'body': lines.join('\n'),
+  });
 }

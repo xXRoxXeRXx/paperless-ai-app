@@ -24,10 +24,7 @@ class ThemeModeSelector extends ConsumerWidget {
           value: ThemeMode.light,
           label: l10n.themeModeLight,
         ),
-        AppButtonGroupOption(
-          value: ThemeMode.dark,
-          label: l10n.themeModeDark,
-        ),
+        AppButtonGroupOption(value: ThemeMode.dark, label: l10n.themeModeDark),
       ],
       selected: ref.watch(themeModeProvider),
       onChanged: ref.read(themeModeControllerProvider.notifier).select,

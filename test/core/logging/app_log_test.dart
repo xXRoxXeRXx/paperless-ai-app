@@ -17,30 +17,36 @@ void main() {
       if (await tempDir.exists()) await tempDir.delete(recursive: true);
     });
 
-    test('persists entries across store instances and rotates at maxEntries', () async {
-      final store = FileAppLogStore(file: () async => logFile, maxEntries: 3);
-      for (var i = 0; i < 5; i++) {
-        await store.append(
-          AppLogEntry(
-            timestamp: DateTime.utc(2026, 11, 28, 12, 0, i),
-            level: i.isEven ? AppLogLevel.info : AppLogLevel.error,
-            tag: 'test',
-            message: 'entry $i',
-          ),
+    test(
+      'persists entries across store instances and rotates at maxEntries',
+      () async {
+        final store = FileAppLogStore(file: () async => logFile, maxEntries: 3);
+        for (var i = 0; i < 5; i++) {
+          await store.append(
+            AppLogEntry(
+              timestamp: DateTime.utc(2026, 11, 28, 12, 0, i),
+              level: i.isEven ? AppLogLevel.info : AppLogLevel.error,
+              tag: 'test',
+              message: 'entry $i',
+            ),
+          );
+        }
+
+        final reloaded = FileAppLogStore(
+          file: () async => logFile,
+          maxEntries: 3,
         );
-      }
+        final entries = await reloaded.readAll();
+        expect(entries.map((e) => e.message).toList(), [
+          'entry 2',
+          'entry 3',
+          'entry 4',
+        ]);
 
-      final reloaded = FileAppLogStore(file: () async => logFile, maxEntries: 3);
-      final entries = await reloaded.readAll();
-      expect(entries.map((e) => e.message).toList(), [
-        'entry 2',
-        'entry 3',
-        'entry 4',
-      ]);
-
-      await reloaded.clear();
-      expect(await reloaded.readAll(), isEmpty);
-    });
+        await reloaded.clear();
+        expect(await reloaded.readAll(), isEmpty);
+      },
+    );
   });
 
   test('formatAppLogsExport includes diagnostic header and entries', () {
