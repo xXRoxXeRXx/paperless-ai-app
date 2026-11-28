@@ -7,7 +7,6 @@ import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_list_footer.dart';
-import '../../../core/widgets/app_refresh.dart';
 import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -21,10 +20,10 @@ import 'document_multiselect.dart';
 import 'document_row.dart';
 import 'document_view_mode.dart';
 
-/// The scrolling Document list with its loading, empty and error states.
-/// Loads the next page when its end comes into view; pull to refresh.
-class DocumentListView extends ConsumerWidget {
-  const DocumentListView({super.key});
+/// The scrolling Document list or grid as a sliver, with its loading, empty
+/// and error states. Loads the next page when its end comes into view.
+class DocumentListSliver extends ConsumerWidget {
+  const DocumentListSliver({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -49,9 +48,9 @@ class DocumentListView extends ConsumerWidget {
     });
 
     if (state.hasError && !state.isLoading) {
-      return _scrollableState(
-        list.refresh,
-        AppStateView.error(
+      return SliverFillRemaining(
+        hasScrollBody: false,
+        child: AppStateView.error(
           title: l10n.documentsLoadFailed,
           message: errorText(l10n, state.error),
           actionLabel: l10n.tryAgain,
@@ -60,7 +59,10 @@ class DocumentListView extends ConsumerWidget {
       );
     }
     if (loaded == null || (state.isLoading && !state.isRefreshing)) {
-      return const AppStateView.loading();
+      return const SliverFillRemaining(
+        hasScrollBody: false,
+        child: AppStateView.loading(),
+      );
     }
     if (loaded.items.isEmpty) {
       final narrowed = ref.watch(
@@ -68,9 +70,9 @@ class DocumentListView extends ConsumerWidget {
           (q) => q.copyWith(sort: DocumentSort.newestCreated) != _unnarrowed,
         ),
       );
-      return _scrollableState(
-        list.refresh,
-        narrowed
+      return SliverFillRemaining(
+        hasScrollBody: false,
+        child: narrowed
             ? AppStateView(
                 icon: Icons.search_off,
                 title: l10n.searchNoResultsTitle,
@@ -86,29 +88,22 @@ class DocumentListView extends ConsumerWidget {
 
     final viewMode = ref.watch(documentViewModeProvider);
     if (viewMode == DocumentViewMode.grid) {
-      return AppRefresh(
-        onRefresh: list.refresh,
-        enabled: !isMultiselect,
-        child: _DocumentGrid(
-          loaded: loaded,
-          onLoadMore: list.loadMore,
-          isMultiselect: isMultiselect,
-          caps: caps,
-        ),
+      return _DocumentGridSliver(
+        loaded: loaded,
+        onLoadMore: list.loadMore,
+        isMultiselect: isMultiselect,
+        caps: caps,
       );
     }
 
-    return AppRefresh(
-      onRefresh: list.refresh,
-      enabled: !isMultiselect,
-      child: ListView.builder(
-        physics: const AlwaysScrollableScrollPhysics(),
-        // The add-Document button floats over the list's end.
-        padding: listPagePadding.copyWith(
-          bottom: isMultiselect
-              ? AppSpacingTokens.md
-              : AppSizeTokens.fabClearance,
-        ),
+    return SliverPadding(
+      // The add-Document button floats over the list's end.
+      padding: listPagePadding.copyWith(
+        bottom: isMultiselect
+            ? AppSpacingTokens.md
+            : AppSizeTokens.fabClearance,
+      ),
+      sliver: SliverList.builder(
         itemCount: loaded.items.length + (loaded.hasMore ? 1 : 0),
         itemBuilder: (context, index) {
           if (index < loaded.items.length) {
@@ -134,18 +129,6 @@ class DocumentListView extends ConsumerWidget {
 
   /// The query without search or filters; anything else narrows the list.
   static const _unnarrowed = DocumentQuery();
-
-  /// A state that can still be pulled to refresh.
-  static Widget _scrollableState(
-    Future<void> Function() onRefresh,
-    Widget child,
-  ) => AppRefresh(
-    onRefresh: onRefresh,
-    child: CustomScrollView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      slivers: [SliverFillRemaining(hasScrollBody: false, child: child)],
-    ),
-  );
 }
 
 class _DocumentListRowItem extends ConsumerWidget {
@@ -261,8 +244,8 @@ class _DocumentListRowItem extends ConsumerWidget {
   }
 }
 
-class _DocumentGrid extends StatelessWidget {
-  const _DocumentGrid({
+class _DocumentGridSliver extends StatelessWidget {
+  const _DocumentGridSliver({
     required this.loaded,
     required this.onLoadMore,
     required this.isMultiselect,
@@ -287,10 +270,10 @@ class _DocumentGrid extends StatelessWidget {
         ? AppSpacingTokens.md
         : AppSizeTokens.fabClearance;
 
-    return LayoutBuilder(
+    return SliverLayoutBuilder(
       builder: (context, constraints) {
         final availableWidth =
-            (constraints.maxWidth - listPagePadding.horizontal).clamp(
+            (constraints.crossAxisExtent - listPagePadding.horizontal).clamp(
               0.0,
               double.infinity,
             );
@@ -305,8 +288,7 @@ class _DocumentGrid extends StatelessWidget {
         final mainAxisExtent =
             (cardWidth / AppCardTokens.mediaAspectRatio) + textAreaHeight;
 
-        return CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
+        return SliverMainAxisGroup(
           slivers: [
             SliverPadding(
               padding: listPagePadding.copyWith(

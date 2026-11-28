@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 
 import '../../../core/connection/connection_controller.dart';
 import 'document_list_controller.dart';
-import 'semantic_search_controller.dart';
 
 /// State of multiselect mode in the Document list and grid.
 class DocumentMultiselectState {
@@ -21,13 +20,12 @@ class DocumentMultiselectState {
 }
 
 /// Manages multiselect mode in the Document overview. Resets automatically
-/// when the connection, query or search mode changes.
+/// when the connection or query changes.
 class DocumentMultiselectController extends Notifier<DocumentMultiselectState> {
   @override
   DocumentMultiselectState build() {
     ref.watch(instanceClientProvider);
     ref.watch(documentQueryProvider);
-    ref.watch(searchModeProvider);
     return const DocumentMultiselectState();
   }
 

@@ -42,15 +42,17 @@ FakeInstance _instanceWith(int count) =>
       ..documents = [for (var id = 1; id <= count; id++) FakeDocument(id)];
 
 /// The Document list's scrollable, also while it is hidden offstage.
-Finder get _list => find.descendant(
-  of: find.descendant(
-    of: find.byKey(const ValueKey('document-list'), skipOffstage: false),
-    matching: find.byType(ListView, skipOffstage: false),
-    skipOffstage: false,
-  ),
-  matching: find.byType(Scrollable, skipOffstage: false),
-  skipOffstage: false,
-);
+Finder get _list => find
+    .descendant(
+      of: find.descendant(
+        of: find.byKey(const ValueKey('document-list'), skipOffstage: false),
+        matching: find.byType(CustomScrollView, skipOffstage: false),
+        skipOffstage: false,
+      ),
+      matching: find.byType(Scrollable, skipOffstage: false),
+      skipOffstage: false,
+    )
+    .first;
 
 double _listOffset(WidgetTester tester) =>
     tester.state<ScrollableState>(_list).position.pixels;

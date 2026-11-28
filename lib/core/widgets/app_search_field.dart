@@ -14,6 +14,8 @@ class AppSearchField extends StatelessWidget {
     this.onSubmitted,
     this.onCleared,
     this.backgroundColor,
+    this.trailing = const [],
+    this.autoFocus = false,
   });
 
   final TextEditingController controller;
@@ -32,6 +34,12 @@ class AppSearchField extends StatelessWidget {
   /// (`surfaceContainerHigh`) is used.
   final Color? backgroundColor;
 
+  /// Optional trailing actions shown after the clear button.
+  final List<Widget> trailing;
+
+  /// Whether the field requests keyboard focus when first built.
+  final bool autoFocus;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -44,6 +52,7 @@ class AppSearchField extends StatelessWidget {
       child: SearchBar(
         controller: controller,
         hintText: hint,
+        autoFocus: autoFocus,
         textInputAction: TextInputAction.search,
         onSubmitted: onSubmitted,
         backgroundColor: backgroundColor == null
@@ -70,6 +79,7 @@ class AppSearchField extends StatelessWidget {
                     },
                   ),
           ),
+          ...trailing,
         ],
       ),
     );

@@ -7,7 +7,6 @@ import '../data/document.dart';
 import '../data/document_metadata.dart';
 import '../data/document_query.dart';
 import '../data/documents_repository.dart';
-import 'semantic_search_controller.dart';
 
 /// Holds the [DocumentQuery] the list shows. Sort, search, filters and
 /// Library selection change it here; the list reloads on every change.
@@ -33,26 +32,19 @@ final documentQueryProvider =
     );
 
 /// Searches the Document list for [text] by keywords, from wherever the
-/// words were typed: switches a semantic search back to keywords and keeps
-/// the filters and Library. The Documents search field shows the words.
+/// words were typed, keeping the filters and Library. The Documents search
+/// field shows the words.
 void searchDocumentsFor(WidgetRef ref, String text) {
-  if (ref.read(searchModeProvider) == SearchMode.semantic) {
-    toggleSearchMode(ref);
-  }
   ref
       .read(documentQueryProvider.notifier)
       .update((q) => q.copyWith(text: text.trim()));
 }
 
 /// Shows the Documents with tag [tagId] in the Document list, such as from
-/// a tag on the Document details: switches a semantic search back to
-/// keywords and replaces search and filters with that one tag, in Library
-/// [libraryId] (tag ids are namespaced per Library; null for an Instance
-/// without Libraries). The sort order stays.
+/// a tag on the Document details, replacing search and filters with that one
+/// tag, in Library [libraryId] (tag ids are namespaced per Library; null for
+/// an Instance without Libraries). The sort order stays.
 void showDocumentsWithTag(WidgetRef ref, int tagId, {int? libraryId}) {
-  if (ref.read(searchModeProvider) == SearchMode.semantic) {
-    toggleSearchMode(ref);
-  }
   ref
       .read(documentQueryProvider.notifier)
       .update(

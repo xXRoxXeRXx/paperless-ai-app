@@ -173,18 +173,18 @@ void main() {
     ) async {
       await _startConnected(tester, FakeInstance());
 
-      await openTab(tester, 'Documents');
-      final documentsTitle = find.descendant(
+      await openTab(tester, 'Calendar');
+      final calendarTitle = find.descendant(
         of: find.byType(AppBar),
-        matching: find.text('Documents'),
+        matching: find.text('Calendar'),
       );
-      final documents = _shownStyle(tester, documentsTitle);
-      final expected = Theme.of(tester.element(documentsTitle))
+      final calendar = _shownStyle(tester, calendarTitle);
+      final expected = Theme.of(tester.element(calendarTitle))
           .textTheme
           .titleLarge!;
 
-      expect(documents.fontSize, expected.fontSize);
-      expect(documents.fontWeight, expected.fontWeight);
+      expect(calendar.fontSize, expected.fontSize);
+      expect(calendar.fontWeight, expected.fontWeight);
     });
 
     testWidgets('the floating app bar scrolls away on scroll down and returns '
@@ -422,28 +422,6 @@ void main() {
       expect(find.text('Water bill'), findsOneWidget);
       expect(find.text('Gas bill'), findsNothing);
       expect(_searchText(tester, find.byType(DocumentsSearchHeader)), 'water');
-    });
-
-    testWidgets('searches by keywords even when the Documents tab was left '
-        'in semantic search', (tester) async {
-      final instance = FakeInstance()
-        ..documents = const [FakeDocument(1, title: 'Gas bill')]
-        ..semanticSources = const [
-          FakeSemanticSource(9, title: 'Electricity bill', score: 0.9),
-        ];
-      await _startConnected(tester, instance);
-      await openTab(tester, 'Documents');
-      await tester.tap(find.byTooltip('Search by meaning'));
-      await tester.pumpAndSettle();
-      await openTab(tester, 'Overview');
-
-      await tester.enterText(_overviewSearchField(), 'gas');
-      await tester.testTextInput.receiveAction(TextInputAction.search);
-      await tester.pumpAndSettle();
-
-      expect(find.byTooltip('Search by meaning'), findsOneWidget);
-      expect(find.text('Gas bill'), findsOneWidget);
-      expect(_searchText(tester, find.byType(DocumentsSearchHeader)), 'gas');
     });
 
     testWidgets('a blank query stays on the Overview and searches nothing', (

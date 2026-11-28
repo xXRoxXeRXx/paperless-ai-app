@@ -83,8 +83,7 @@ void main() {
     expect(find.byTooltip('Details'), findsOneWidget);
   });
 
-  testWidgets('restores grid view on next start and hides the toggle in '
-      'semantic search', (tester) async {
+  testWidgets('restores grid view on next start', (tester) async {
     final preferences = FakePreferenceStore()
       ..values['documents_view_mode'] = 'grid';
     final instance = FakeInstance()
@@ -97,13 +96,6 @@ void main() {
 
     expect(find.byType(DocumentCard), findsNWidgets(2));
     expect(find.byTooltip('List view'), findsOneWidget);
-
-    // Switching to semantic search hides the view toggle.
-    await tester.tap(find.byTooltip('Search by meaning'));
-    await tester.pumpAndSettle();
-
-    expect(find.byTooltip('List view'), findsNothing);
-    expect(find.byTooltip('Grid view'), findsNothing);
   });
 
   testWidgets('uses 2 columns on a phone and highlights the selected card '
@@ -166,7 +158,12 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('Document 30'),
       300,
-      scrollable: find.byType(Scrollable).last,
+      scrollable: find
+          .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
     );
     await tester.pumpAndSettle();
 

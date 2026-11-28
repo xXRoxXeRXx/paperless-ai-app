@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,11 +8,14 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_back_button.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_icon_button.dart';
+import '../../../core/widgets/app_refresh.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../upload/presentation/add_document_fab.dart';
+import 'active_filter_chips.dart';
 import 'document_delete.dart';
 import 'document_detail_screen.dart';
+import 'document_filter_sheet.dart';
 import 'document_list_controller.dart';
 import 'document_list_view.dart';
 import 'document_multiselect.dart';
@@ -20,8 +24,6 @@ import 'document_sort_button.dart';
 import 'document_view_mode.dart';
 import 'documents_search_header.dart';
 import 'library_scope_bar.dart';
-import 'semantic_results_view.dart';
-import 'semantic_search_controller.dart';
 
 /// The Document list and the Document opened from it.
 ///
@@ -201,7 +203,16 @@ class _DocumentListPane extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final semantic = ref.watch(searchModeProvider) == SearchMode.semantic;
+    final theme = Theme.of(context);
+    final statusBarHeight = MediaQuery.paddingOf(context).top;
+    final brightness = theme.brightness;
+    final overlayStyle = SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: brightness == Brightness.dark
+          ? Brightness.light
+          : Brightness.dark,
+      statusBarBrightness: brightness,
+    );
     final multiselect = ref.watch(documentMultiselectProvider);
     final caps = ref.watch(capabilitiesProvider).value;
     final loadedItems = ref.watch(
@@ -217,8 +228,10 @@ class _DocumentListPane extends ConsumerWidget {
     final allSelected =
         deletableIds.isNotEmpty && deletableIds.every(multiselect.isSelected);
 
-    final appBar = multiselect.isActive
-        ? AppBar(
+    final appBarSliver = multiselect.isActive
+        ? SliverAppBar(
+            pinned: true,
+            systemOverlayStyle: overlayStyle,
             leading: AppIconButton(
               icon: Icons.close,
               tooltip: l10n.documentsSelectionClose,
@@ -262,16 +275,26 @@ class _DocumentListPane extends ConsumerWidget {
                   )
                 : null,
           )
-        : AppBar(
-            leading: switch (onLeave) {
-              null => null,
-              final leave => AppBackButton(onPressed: leave),
-            },
-            title: Text(l10n.documentsTitle),
-            actions: [
-              if (!semantic) const DocumentViewToggleButton(),
-              if (!semantic) const DocumentSortButton(),
-            ],
+        : SliverAppBar(
+            floating: true,
+            automaticallyImplyLeading: false,
+            titleSpacing: 0,
+            toolbarHeight: AppSizeTokens.searchBar + AppSpacingTokens.sm,
+            systemOverlayStyle: overlayStyle,
+            title: Padding(
+              padding: EdgeInsets.fromLTRB(
+                onLeave != null ? AppSpacingTokens.xs : AppSpacingTokens.md,
+                AppSpacingTokens.sm,
+                AppSpacingTokens.md,
+                0,
+              ),
+              child: Row(
+                children: [
+                  if (onLeave != null) AppBackButton(onPressed: onLeave!),
+                  const Expanded(child: DocumentsSearchHeader()),
+                ],
+              ),
+            ),
           );
 
     return PopScope(
@@ -281,42 +304,92 @@ class _DocumentListPane extends ConsumerWidget {
           ref.read(documentMultiselectProvider.notifier).clear();
         }
       },
-      child: Scaffold(
-        key: const ValueKey('document-list'),
-        appBar: appBar,
-        // On the list pane, so beside an opened Document it sits at the
-        // list's end rather than over the Document.
-        floatingActionButton: multiselect.isActive
-            ? null
-            : const AddDocumentFab(),
-        body: SafeArea(
-          child: Column(
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: overlayStyle,
+        child: Scaffold(
+          key: const ValueKey('document-list'),
+          // On the list pane, so beside an opened Document it sits at the
+          // list's end rather than over the Document.
+          floatingActionButton: multiselect.isActive
+              ? null
+              : const AddDocumentFab(),
+          body: Stack(
             children: [
-              IgnorePointer(
-                ignoring: multiselect.isActive,
-                child: Opacity(
-                  opacity: multiselect.isActive
-                      ? AppOpacityTokens.disabledContent
-                      : 1.0,
-                  child: Column(
-                    children: [
-                      const DocumentsSearchHeader(),
-                      if (semantic)
-                        const SemanticLibraryNote()
-                      else
-                        const LibraryScopeBar(),
+              SafeArea(
+                top: false,
+                child: AppRefresh(
+                  edgeOffset: statusBarHeight,
+                  enabled: !multiselect.isActive,
+                  onRefresh: () =>
+                      ref.read(documentListProvider.notifier).refresh(),
+                  child: CustomScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    slivers: [
+                      appBarSliver,
+                      SliverToBoxAdapter(
+                        child: IgnorePointer(
+                          ignoring: multiselect.isActive,
+                          child: Opacity(
+                            opacity: multiselect.isActive
+                                ? AppOpacityTokens.disabledContent
+                                : 1.0,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    AppSpacingTokens.md,
+                                    AppSpacingTokens.xs,
+                                    AppSpacingTokens.sm,
+                                    AppSpacingTokens.xs,
+                                  ),
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.center,
+                                    children: [
+                                      const Expanded(child: LibraryScopeBar()),
+                                      const DocumentViewToggleButton(),
+                                      const DocumentSortButton(),
+                                      AppIconButton(
+                                        icon: Icons.tune,
+                                        tooltip: l10n.filterOpen,
+                                        onPressed: () =>
+                                            showDocumentFilterSheet(context),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const ActiveFilterChips(),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      SliverIgnorePointer(
+                        ignoring: multiselect.isDeleting,
+                        sliver: const DocumentListSliver(),
+                      ),
                     ],
                   ),
                 ),
               ),
-              Expanded(
-                child: AbsorbPointer(
-                  absorbing: multiselect.isDeleting,
-                  child: semantic
-                      ? const SemanticResultsView()
-                      : const DocumentListView(),
+              // Semi-transparent status bar scrim over scrolling content once
+              // the floating app bar slides away, matching the Overview tab.
+              if (statusBarHeight > 0 && !multiselect.isActive)
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: statusBarHeight,
+                  child: IgnorePointer(
+                    child: ColoredBox(
+                      key: const Key('documents-status-bar-scrim'),
+                      color: theme.scaffoldBackgroundColor.withValues(
+                        alpha: AppOpacityTokens.statusBarScrim,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
             ],
           ),
         ),

@@ -29,29 +29,20 @@ class LibraryScopeBar extends ConsumerWidget {
     final selected = ref.watch(
       documentQueryProvider.select((q) => q.libraryId),
     );
-    return Padding(
-      // As much room below the chip as the search header leaves above it.
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacingTokens.md,
-        0,
-        AppSpacingTokens.md,
-        AppSpacingTokens.sm,
-      ),
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: AppMenuChip<int?>(
-          icon: Icons.folder_copy_outlined,
-          tooltip: l10n.libraryFilterTooltip,
-          selected: selected,
-          onSelected: (id) => ref
-              .read(documentQueryProvider.notifier)
-              .update((q) => q.inLibrary(id)),
-          options: [
-            AppMenuOption(value: null, label: l10n.libraryFilterAll),
-            for (final library in caps.libraries)
-              AppMenuOption(value: library.id, label: library.name),
-          ],
-        ),
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: AppMenuChip<int?>(
+        icon: Icons.folder_copy_outlined,
+        tooltip: l10n.libraryFilterTooltip,
+        selected: selected,
+        onSelected: (id) => ref
+            .read(documentQueryProvider.notifier)
+            .update((q) => q.inLibrary(id)),
+        options: [
+          AppMenuOption(value: null, label: l10n.libraryFilterAll),
+          for (final library in caps.libraries)
+            AppMenuOption(value: library.id, label: library.name),
+        ],
       ),
     );
   }

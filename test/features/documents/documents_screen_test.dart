@@ -191,7 +191,12 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('Document 30'),
       300,
-      scrollable: find.byType(Scrollable).last,
+      scrollable: find
+          .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
     );
     await tester.pumpAndSettle();
 
@@ -311,23 +316,97 @@ void main() {
           r.uri.queryParameters.containsKey('cursor') ? 500 : null;
     await _openDocuments(tester, instance);
 
+    final listScrollable = find
+        .descendant(
+          of: find.byType(CustomScrollView),
+          matching: find.byType(Scrollable),
+        )
+        .first;
     await tester.scrollUntilVisible(
       find.text('Could not load more documents.'),
       300,
-      scrollable: find.byType(Scrollable).last,
+      scrollable: listScrollable,
     );
     expect(find.text('Document 25'), findsOneWidget);
 
     instance.failRequest = null;
-    await tester.drag(find.byType(Scrollable).last, const Offset(0, -300));
+    await tester.drag(listScrollable, const Offset(0, -300));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Document 30'),
       300,
-      scrollable: find.byType(Scrollable).last,
+      scrollable: listScrollable,
     );
+  });
+
+  testWidgets('floating search bar has no Documents title, scrolls away on '
+      'scroll down and returns on scroll up with a status bar scrim', (
+    tester,
+  ) async {
+    tester.view.padding = const FakeViewPadding(top: 24);
+    addTearDown(tester.view.resetPadding);
+    final instance = FakeInstance()
+      ..documents = [for (var id = 1; id <= 20; id++) FakeDocument(id)];
+
+    await _openDocuments(tester, instance);
+
+    expect(
+      find.descendant(
+        of: find.byType(SliverAppBar),
+        matching: find.text('Documents'),
+      ),
+      findsNothing,
+    );
+    final searchBar = find.byType(SearchBar);
+    expect(searchBar, findsOneWidget);
+    final initialTop = tester.getTopLeft(searchBar).dy;
+
+    final scrimFinder = find.byKey(const Key('documents-status-bar-scrim'));
+    expect(scrimFinder, findsOneWidget);
+    final scrimColor = tester.widget<ColoredBox>(scrimFinder).color;
+    expect(scrimColor.a, greaterThan(0));
+    expect(scrimColor.a, lessThan(1));
+
+    final listScrollable = find
+        .descendant(
+          of: find.byType(CustomScrollView),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.drag(listScrollable, const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(searchBar, findsNothing);
+
+    await tester.timedDrag(
+      listScrollable,
+      const Offset(0, 120),
+      const Duration(milliseconds: 200),
+    );
+    await tester.pumpAndSettle();
+    expect(searchBar, findsOneWidget);
+    expect(tester.getTopLeft(searchBar).dy, closeTo(initialTop, 1));
+  });
+
+  testWidgets('grid, sort and filter icons sit right-aligned and vertically '
+      'centred with the All libraries chip above the list', (tester) async {
+    final instance = FakeInstance()..documents = const [FakeDocument(1)];
+    await _openDocuments(tester, instance);
+
+    final chip = tester.getRect(find.text('All libraries'));
+    final grid = tester.getRect(find.byTooltip('Grid view'));
+    final sort = tester.getRect(find.byTooltip('Sort'));
+    final filter = tester.getRect(find.byTooltip('Filters'));
+    final firstDoc = tester.getRect(find.text('Document 1'));
+
+    expect(grid.center.dy, closeTo(chip.center.dy, 2));
+    expect(sort.center.dy, closeTo(chip.center.dy, 2));
+    expect(filter.center.dy, closeTo(chip.center.dy, 2));
+    expect(chip.right, lessThan(grid.left));
+    expect(grid.right, lessThanOrEqualTo(sort.left));
+    expect(sort.right, lessThanOrEqualTo(filter.left));
+    expect(filter.bottom, lessThanOrEqualTo(firstDoc.top));
   });
 
   testWidgets('tapping a Document opens it', (tester) async {

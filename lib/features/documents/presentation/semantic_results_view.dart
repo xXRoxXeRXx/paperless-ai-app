@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_error_text.dart';
-import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/semantic_match.dart';
@@ -14,45 +13,68 @@ import 'semantic_search_controller.dart';
 /// The semantic search results, most relevant first, with the prompt,
 /// loading, empty and error states. Results open the Document on tap.
 class SemanticResultsView extends ConsumerWidget {
-  const SemanticResultsView({super.key});
+  const SemanticResultsView({
+    super.key,
+    this.scroll,
+    this.onDocumentTap,
+  });
+
+  final ScrollController? scroll;
+  final ValueChanged<int>? onDocumentTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final state = ref.watch(semanticResultsProvider);
 
-    if (state.isLoading) return const AppStateView.loading();
+    Widget scrollableState(Widget child) => CustomScrollView(
+      controller: scroll,
+      slivers: [SliverFillRemaining(hasScrollBody: false, child: child)],
+    );
+
+    if (state.isLoading) return scrollableState(const AppStateView.loading());
     if (state.hasError) {
-      return AppStateView.error(
-        title: l10n.semanticFailed,
-        message: _errorText(l10n, state.error),
-        actionLabel: l10n.tryAgain,
-        onAction: () => ref.invalidate(semanticResultsProvider),
+      return scrollableState(
+        AppStateView.error(
+          title: l10n.semanticFailed,
+          message: _errorText(l10n, state.error),
+          actionLabel: l10n.tryAgain,
+          onAction: () => ref.invalidate(semanticResultsProvider),
+        ),
       );
     }
     final matches = state.value;
     if (matches == null) {
-      return AppStateView(
-        icon: Icons.auto_awesome_outlined,
-        title: l10n.semanticPromptTitle,
-        message: l10n.semanticPromptBody,
+      return scrollableState(
+        AppStateView(
+          icon: Icons.auto_awesome_outlined,
+          title: l10n.semanticPromptTitle,
+          message: l10n.semanticPromptBody,
+        ),
       );
     }
     if (matches.isEmpty) {
-      return AppStateView(
-        icon: Icons.search_off,
-        title: l10n.searchNoResultsTitle,
-        message: l10n.semanticNoResultsBody,
+      return scrollableState(
+        AppStateView(
+          icon: Icons.search_off,
+          title: l10n.searchNoResultsTitle,
+          message: l10n.semanticNoResultsBody,
+        ),
       );
     }
     return ListView.builder(
-      // The add-Document button floats over the list's end.
-      padding: listPagePadding.copyWith(bottom: AppSizeTokens.fabClearance),
+      controller: scroll,
+      padding: listPagePadding,
       itemCount: matches.length,
       itemBuilder: (context, index) => appListSegment(
         index: index,
         count: matches.length,
-        child: _SemanticMatchTile(match: matches[index]),
+        child: _SemanticMatchTile(
+          match: matches[index],
+          onTap: onDocumentTap == null
+              ? null
+              : () => onDocumentTap!(matches[index].documentId),
+        ),
       ),
     );
   }
@@ -66,9 +88,10 @@ class SemanticResultsView extends ConsumerWidget {
 }
 
 class _SemanticMatchTile extends StatelessWidget {
-  const _SemanticMatchTile({required this.match});
+  const _SemanticMatchTile({required this.match, this.onTap});
 
   final SemanticMatch match;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => DocumentListRow(
@@ -77,5 +100,6 @@ class _SemanticMatchTile extends StatelessWidget {
     created: match.created,
     correspondent: match.correspondent,
     snippet: match.snippet,
+    onTap: onTap,
   );
 }
