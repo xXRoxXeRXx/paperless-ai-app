@@ -172,51 +172,91 @@
   "@connectBack": {
     "description": "Button that goes to the previous step."
   },
-  "connectKeyTitle": "Paste your API Key",
-  "@connectKeyTitle": {
-    "description": "Headline of step 2 (API Key)."
+  "connectSignInTitle": "Sign in to your Instance",
+  "@connectSignInTitle": {
+    "description": "Headline of step 2 (Sign in)."
   },
-  "connectKeyLabel": "API Key",
-  "@connectKeyLabel": {
-    "description": "Label of the API Key field."
+  "connectUsernameLabel": "Username",
+  "@connectUsernameLabel": {
+    "description": "Label of the username field in the sign-in step."
   },
-  "connectKeyHelp": "Create a personal API Key in Paperless-AI under your account and paste it here. It is stored only in this device's secure storage.",
-  "@connectKeyHelp": {
-    "description": "Help text under the API Key field."
+  "connectUsernameEmpty": "Enter your username first.",
+  "@connectUsernameEmpty": {
+    "description": "Validation message when the username field is empty."
   },
-  "connectKeyEmpty": "Paste your API Key first.",
-  "@connectKeyEmpty": {
-    "description": "Validation message when the key field is empty."
+  "connectPasswordLabel": "Password",
+  "@connectPasswordLabel": {
+    "description": "Label of the password field in the sign-in step."
   },
-  "connectCheckButton": "Check connection",
-  "@connectCheckButton": {
-    "description": "Button that starts the connection check."
+  "connectPasswordEmpty": "Enter your password first.",
+  "@connectPasswordEmpty": {
+    "description": "Validation message when the password field is empty."
+  },
+  "connectSignInHelp": "Your password is used once to sign in and is not stored on this device.",
+  "@connectSignInHelp": {
+    "description": "Help text under the password field explaining that the password is not persisted."
+  },
+  "connectSignInButton": "Sign in",
+  "@connectSignInButton": {
+    "description": "Primary button that submits username and password."
   },
   "connectChecking": "Checking the connection…",
   "@connectChecking": {
-    "description": "Shown while the connection check runs."
+    "description": "Shown while the Instance URL is being checked."
+  },
+  "connectSigningIn": "Signing in…",
+  "@connectSigningIn": {
+    "description": "Shown while signing in to the Instance."
   },
   "connectFailedTitle": "Could not connect",
   "@connectFailedTitle": {
-    "description": "Headline when the connection check failed."
+    "description": "Headline when checking the Instance URL failed."
   },
-  "connectTryAgain": "Try again",
-  "@connectTryAgain": {
-    "description": "Button that repeats the connection check."
+  "connectSignInFailedTitle": "Could not sign in",
+  "@connectSignInFailedTitle": {
+    "description": "Headline when signing in to the Instance failed."
   },
-  "connectEditUrl": "Change URL",
-  "@connectEditUrl": {
-    "description": "Button that returns to the URL step."
+  "connectTwoFactorTitle": "Two-factor authentication",
+  "@connectTwoFactorTitle": {
+    "description": "Headline of the inline 2FA verification view in step 2."
   },
-  "connectEditKey": "Change API Key",
-  "@connectEditKey": {
-    "description": "Button that returns to the API Key step."
+  "connectTwoFactorCodeLabel": "Verification code",
+  "@connectTwoFactorCodeLabel": {
+    "description": "Label of the 2FA verification code field."
+  },
+  "connectTwoFactorHelp": "Enter the code from your authenticator app or a recovery code.",
+  "@connectTwoFactorHelp": {
+    "description": "Help text under the 2FA verification code field."
+  },
+  "connectTwoFactorCodeEmpty": "Enter your verification code first.",
+  "@connectTwoFactorCodeEmpty": {
+    "description": "Validation message when the 2FA verification code field is empty."
+  },
+  "connectTwoFactorVerifyButton": "Verify",
+  "@connectTwoFactorVerifyButton": {
+    "description": "Primary button that submits the 2FA verification code."
+  },
+  "connectVerifyingTwoFactor": "Verifying code…",
+  "@connectVerifyingTwoFactor": {
+    "description": "Shown while the 2FA verification code is being checked."
+  },
+  "connectTwoFactorFailedTitle": "Could not verify code",
+  "@connectTwoFactorFailedTitle": {
+    "description": "Headline when 2FA verification failed."
+  },
+  "connectReturnToSignIn": "Sign in again",
+  "@connectReturnToSignIn": {
+    "description": "Action to return from the 2FA view to username and password sign-in."
+  },
+  "connectChangeUrl": "Change Instance URL",
+  "@connectChangeUrl": {
+    "description": "Action to return from the 2FA view to step 1 to edit the Instance URL."
   },
   "errorInvalidUrl": "This is not a valid address.",
   "@errorInvalidUrl": {
     "description": "Error: the URL cannot be parsed."
   },
-  "errorInsecureUrl": "The address must start with https://. Plain http is not supported because it would expose your API Key.",
+  "errorInsecureUrl": "The address must start with https://. Plain http is not supported because it would expose your credentials.",
   "@errorInsecureUrl": {
     "description": "Error: the URL uses plain http."
   },
@@ -235,6 +275,26 @@
   "errorUnauthorized": "The API Key is invalid or has expired.",
   "@errorUnauthorized": {
     "description": "Error: HTTP 401."
+  },
+  "errorInvalidCredentials": "The username or password is incorrect.",
+  "@errorInvalidCredentials": {
+    "description": "Error: wrong username or password when signing in."
+  },
+  "errorPasswordSignInDisabled": "Password sign-in is disabled on this Instance.",
+  "@errorPasswordSignInDisabled": {
+    "description": "Error: the Instance does not allow username/password sign-in (for example SSO-only setups)."
+  },
+  "errorInvalidTwoFactorCode": "That verification code is not valid. Check the code and try again.",
+  "@errorInvalidTwoFactorCode": {
+    "description": "Error: wrong 2FA code submitted during sign-in."
+  },
+  "errorTwoFactorTicketExpired": "Your two-factor verification session has expired. Sign in again to get a new prompt.",
+  "@errorTwoFactorTicketExpired": {
+    "description": "Error: the 2FA ticket expired before a valid code was submitted."
+  },
+  "errorTwoFactorLocked": "Too many failed verification attempts. Sign in again later.",
+  "@errorTwoFactorLocked": {
+    "description": "Error: 2FA verification was locked after too many wrong codes."
   },
   "errorMissingReadPermission": "This API Key is not allowed to read documents. Give it the \"read\" permission in Paperless-AI.",
   "@errorMissingReadPermission": {
@@ -1520,9 +1580,9 @@
   "@startHighlightOwnInstance": {
     "description": "Start screen highlight pill: the app talks only to the user's own Paperless-AI Instance."
   },
-  "connectStepCheck": "Connection check",
-  "@connectStepCheck": {
-    "description": "Name of the third connect step in the step indicator."
+  "connectStepSignIn": "Sign in",
+  "@connectStepSignIn": {
+    "description": "Name of the second connect step in the step indicator."
   },
   "connectStepDone": "{step}, done",
   "@connectStepDone": {

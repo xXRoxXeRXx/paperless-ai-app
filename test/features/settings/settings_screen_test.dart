@@ -405,7 +405,7 @@ void main() {
       expect(find.widgetWithText(AppBar, 'Instance'), findsOneWidget);
       expect(find.text(FakeInstance.baseUrl), findsOneWidget);
       expect(find.text('Built-in Archive'), findsOneWidget);
-      expect(find.text('4.5.2'), findsOneWidget);
+      expect(find.text('4.8.0'), findsOneWidget);
       expect(find.text('anna'), findsOneWidget);
       expect(find.text('Check again'), findsOneWidget);
       expect(_tonalCircles, findsNWidgets(5));
@@ -470,18 +470,57 @@ void main() {
       expect(find.text('Disconnect'), findsNothing);
     });
 
-    testWidgets('disconnect wipes credentials, cache and chat history and '
-        'returns to start', (tester) async {
+    testWidgets('disconnect revokes the API Key on the Instance, wipes '
+        'credentials, cache and chat history and returns to start', (
+      tester,
+    ) async {
+      final instance = FakeInstance();
       final store = FakeCredentialStore(fakeInstanceCredentials);
       final cache = FakeAppCache();
       final history = FakeChatHistoryStore()..records['c1'] = '{}';
       await startConnected(
         tester,
+        instance: instance,
         store: store,
         cache: cache,
         history: history,
       );
       await openSettings(tester);
+
+      await scrollTo(tester, find.text('Disconnect'));
+      await tester.tap(find.text('Disconnect'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Disconnect'));
+      await tester.pumpAndSettle();
+
+      expect(
+        instance.requests.any(
+          (r) => r.method == 'DELETE' && r.uri.path == '/api/auth/token',
+        ),
+        isTrue,
+      );
+      expect(instance.keys.containsKey(FakeInstance.validKey), isFalse);
+      expect(store.stored, isNull);
+      expect(cache.clears, 1);
+      expect(history.records, isEmpty);
+      expect(find.text('Connect to an Instance'), findsOneWidget);
+    });
+
+    testWidgets('disconnect while offline still wipes local state and returns '
+        'to start', (tester) async {
+      final instance = FakeInstance();
+      final store = FakeCredentialStore(fakeInstanceCredentials);
+      final cache = FakeAppCache();
+      final history = FakeChatHistoryStore()..records['c1'] = '{}';
+      await startConnected(
+        tester,
+        instance: instance,
+        store: store,
+        cache: cache,
+        history: history,
+      );
+      await openSettings(tester);
+      instance.networkFailure = FakeNetworkFailure.unreachable;
 
       await scrollTo(tester, find.text('Disconnect'));
       await tester.tap(find.text('Disconnect'));

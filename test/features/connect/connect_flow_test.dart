@@ -4,7 +4,6 @@ import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/widgets/app_list_item.dart';
 import 'package:paperless_ai/core/widgets/app_outlined_text_field.dart';
-import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
 import 'package:paperless_ai/core/widgets/app_tonal_icon.dart';
 
 import '../../support/fake_credential_store.dart';
@@ -13,7 +12,9 @@ import '../../support/test_app.dart';
 import '../../support/app_shell.dart';
 
 final _urlField = find.byKey(const Key('connect.url'));
-final _keyField = find.byKey(const Key('connect.apiKey'));
+final _usernameField = find.byKey(const Key('connect.username'));
+final _passwordField = find.byKey(const Key('connect.password'));
+final _twoFactorField = find.byKey(const Key('connect.twoFactorCode'));
 
 Future<void> _openConnectFlow(WidgetTester tester) async {
   await tester.tap(find.text('Connect to an Instance'));
@@ -26,9 +27,31 @@ Future<void> _enterUrl(WidgetTester tester, String url) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _enterKeyAndCheck(WidgetTester tester, String key) async {
-  await tester.enterText(_keyField, key);
-  await tester.tap(find.text('Check connection'));
+Future<void> _signIn(
+  WidgetTester tester, {
+  String username = FakeInstance.validUsername,
+  String password = FakeInstance.validPassword,
+  String button = 'Sign in',
+}) async {
+  await tester.enterText(_usernameField, username);
+  await tester.enterText(_passwordField, password);
+  final submit = find.widgetWithText(FilledButton, button);
+  await tester.ensureVisible(submit);
+  await tester.pumpAndSettle();
+  await tester.tap(submit);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _submitTwoFactor(
+  WidgetTester tester, {
+  String code = FakeInstance.validTwoFactorCode,
+  String button = 'Verify',
+}) async {
+  await tester.enterText(_twoFactorField, code);
+  final submit = find.widgetWithText(FilledButton, button);
+  await tester.ensureVisible(submit);
+  await tester.pumpAndSettle();
+  await tester.tap(submit);
   await tester.pumpAndSettle();
 }
 
@@ -42,38 +65,57 @@ String? _fieldFont(WidgetTester tester, Finder field) => tester
 void _expectNoCards() => expect(find.byType(Card), findsNothing);
 
 void main() {
-  testWidgets('new user connects in three steps and lands on home', (
+  testWidgets('new user connects in two steps and lands on home', (
     tester,
   ) async {
+    final instance = FakeInstance();
     final store = FakeCredentialStore();
-    await pumpTestApp(tester, locale: const Locale('en'), store: store);
+    await pumpTestApp(
+      tester,
+      locale: const Locale('en'),
+      instance: instance,
+      store: store,
+      deviceName: 'Pixel 8',
+    );
 
     await _openConnectFlow(tester);
-    expect(find.text('Step 1 of 3'), findsOneWidget);
+    expect(find.text('Step 1 of 2'), findsOneWidget);
     await _enterUrl(tester, FakeInstance.baseUrl);
-    expect(find.text('Step 2 of 3'), findsOneWidget);
-    await _enterKeyAndCheck(tester, FakeInstance.validKey);
+    expect(find.text('Step 2 of 2'), findsOneWidget);
+    await _signIn(tester);
 
     expect(overviewScreen, findsOneWidget);
-    expect(store.stored?.apiKey, FakeInstance.validKey);
+    expect(store.stored, isNotNull);
+    expect(store.stored!.url, InstanceUrl.parse(FakeInstance.baseUrl));
+    expect(store.stored!.apiKey, isNotEmpty);
+    expect(store.stored!.apiKey, isNot(FakeInstance.validPassword));
+
+    final tokenRequest = instance.requests.firstWhere(
+      (r) => r.uri.path == '/api/auth/token',
+    );
+    expect(tokenRequest.data, {
+      'username': FakeInstance.validUsername,
+      'password': FakeInstance.validPassword,
+      'deviceName': 'Pixel 8',
+    });
+    expect((tokenRequest.data as Map).containsKey('scopes'), isFalse);
   });
 
-  testWidgets('a step indicator names the three steps and marks the finished '
-      'ones', (tester) async {
-    final instance = FakeInstance()..keys.clear();
-    await pumpTestApp(tester, locale: const Locale('en'), instance: instance);
+  testWidgets('a 2-step indicator names the steps and marks step 1 done', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, locale: const Locale('en'));
 
     await _openConnectFlow(tester);
-    expect(find.text('Connection check'), findsOneWidget);
+    expect(find.text('Instance URL'), findsWidgets);
+    expect(find.text('Sign in'), findsOneWidget);
+    expect(find.text('API Key'), findsNothing);
+    expect(find.text('Connection check'), findsNothing);
     expect(find.bySemanticsLabel('Instance URL, done'), findsNothing);
 
     await _enterUrl(tester, FakeInstance.baseUrl);
     expect(find.bySemanticsLabel('Instance URL, done'), findsOneWidget);
-    expect(find.bySemanticsLabel('API Key, done'), findsNothing);
-
-    await _enterKeyAndCheck(tester, FakeInstance.validKey);
-    expect(find.bySemanticsLabel('API Key, done'), findsOneWidget);
-    expect(find.text('Could not connect'), findsOneWidget);
+    expect(find.byKey(const Key('connect.apiKey')), findsNothing);
   });
 
   testWidgets('step names are translated to German', (tester) async {
@@ -82,18 +124,57 @@ void main() {
     await tester.tap(find.text('Mit einer Instanz verbinden'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Verbindungsprüfung'), findsOneWidget);
+    expect(find.text('Schritt 1 von 2'), findsOneWidget);
+    expect(find.text('Adresse der Instanz'), findsWidgets);
+    expect(find.text('Anmelden'), findsOneWidget);
   });
 
-  testWidgets('Instance URL and API Key are typed in Roboto Mono', (
-    tester,
-  ) async {
+  testWidgets('Instance URL is typed in Roboto Mono', (tester) async {
     await pumpTestApp(tester, locale: const Locale('en'));
 
     await _openConnectFlow(tester);
     expect(_fieldFont(tester, _urlField), 'Roboto Mono');
+  });
+
+  testWidgets('sign-in step shows verified URL, supports autofill, hides '
+      'password, and has no device name field', (tester) async {
+    await pumpTestApp(tester, locale: const Locale('en'));
+
+    await _openConnectFlow(tester);
     await _enterUrl(tester, FakeInstance.baseUrl);
-    expect(_fieldFont(tester, _keyField), 'Roboto Mono');
+
+    final urlRow = find.ancestor(
+      of: find.text(InstanceUrl.parse(FakeInstance.baseUrl).toString()),
+      matching: find.byType(AppListItem),
+    );
+    expect(urlRow, findsOneWidget);
+    expect(tester.widget<AppListItem>(urlRow).monospaceSubtitle, isTrue);
+
+    expect(find.byType(AutofillGroup), findsOneWidget);
+    final usernameTextField = tester.widget<TextField>(_usernameField);
+    final passwordTextField = tester.widget<TextField>(_passwordField);
+    expect(usernameTextField.autofillHints, contains(AutofillHints.username));
+    expect(passwordTextField.autofillHints, contains(AutofillHints.password));
+    expect(passwordTextField.obscureText, isTrue);
+    expect(find.byType(AppOutlinedTextField), findsNWidgets(2));
+  });
+
+  testWidgets('empty username and password are validated before sending', (
+    tester,
+  ) async {
+    final instance = FakeInstance();
+    await pumpTestApp(tester, locale: const Locale('en'), instance: instance);
+
+    await _openConnectFlow(tester);
+    await _enterUrl(tester, FakeInstance.baseUrl);
+    final requestsAfterUrl = instance.requests.length;
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Enter your username first.'), findsOneWidget);
+    expect(find.text('Enter your password first.'), findsOneWidget);
+    expect(instance.requests, hasLength(requestsAfterUrl));
   });
 
   testWidgets('plain http is refused before anything is sent', (tester) async {
@@ -104,7 +185,7 @@ void main() {
     await _enterUrl(tester, 'http://fake.instance');
 
     expect(find.textContaining('must start with https://'), findsOneWidget);
-    expect(find.text('Step 1 of 3'), findsOneWidget);
+    expect(find.text('Step 1 of 2'), findsOneWidget);
     expect(instance.requests, isEmpty);
   });
 
@@ -117,7 +198,7 @@ void main() {
     expect(find.text('This is not a valid address.'), findsOneWidget);
   });
 
-  final outcomes = <String, (void Function(FakeInstance), String)>{
+  final urlStepOutcomes = <String, (void Function(FakeInstance), String)>{
     'unreachable host': (
       (f) => f.networkFailure = FakeNetworkFailure.unreachable,
       'The Instance cannot be reached',
@@ -130,32 +211,11 @@ void main() {
       (f) => f.networkFailure = FakeNetworkFailure.timeout,
       'did not answer in time',
     ),
-    'invalid or expired key': (
-      (f) => f.keys.clear(),
-      'The API Key is invalid or has expired.',
-    ),
-    'missing read permission': (
-      (f) => f.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'chat'}),
-      'not allowed to read documents',
-    ),
-    'missing scope the Instance does not name': (
-      (f) => f
-        ..keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'chat'})
-        ..namesMissingScope = false,
-      'This API Key lacks a permission the app needs.',
-    ),
-    'rate limited': (
-      (f) => f.keys[FakeInstance.validKey] = const FakeApiKey(
-        rateLimited: true,
-        retryAfterSeconds: 42,
-      ),
-      'Try again in 42 seconds.',
-    ),
     'internal error': (
       (f) => f.serverErrorStatus = 500,
       'The Instance reported an internal error (500).',
     ),
-    'Instance too old': ((f) => f.version = '4.4.0', 'Paperless-AI 4.4.0'),
+    'Instance too old': ((f) => f.version = '4.7.0', 'Paperless-AI 4.7.0'),
     'not Paperless-AI': (
       (f) => f.notPaperlessAi = true,
       'does not look like Paperless-AI',
@@ -163,9 +223,11 @@ void main() {
     'not set up': ((f) => f.setupRequired = true, 'not finished its setup'),
   };
 
-  outcomes.forEach((name, spec) {
+  urlStepOutcomes.forEach((name, spec) {
     final (configure, message) = spec;
-    testWidgets('connection check shows a message for $name', (tester) async {
+    testWidgets('URL step stays on step 1 and shows a message for $name', (
+      tester,
+    ) async {
       final instance = FakeInstance();
       configure(instance);
       final store = FakeCredentialStore();
@@ -178,21 +240,110 @@ void main() {
 
       await _openConnectFlow(tester);
       await _enterUrl(tester, FakeInstance.baseUrl);
-      await _enterKeyAndCheck(tester, FakeInstance.validKey);
 
-      expect(find.text('Step 3 of 3'), findsOneWidget);
+      expect(find.text('Step 1 of 2'), findsOneWidget);
+      expect(_usernameField, findsNothing);
+      final failure = find.widgetWithText(AppListItem, 'Could not connect');
+      expect(failure, findsOneWidget);
+      expect(
+        tester.widget<AppListItem>(failure).leadingIconTone,
+        AppIconTone.error,
+      );
+      expect(find.textContaining(message), findsOneWidget);
+      expect(instance.requests, hasLength(1));
+      expect(instance.requests.single.uri.path, '/api/session');
+      expect(
+        instance.requests.single.headers.containsKey('x-api-key'),
+        isFalse,
+      );
+      expect(store.stored, isNull);
+    });
+  });
+
+  testWidgets(
+    'URL step advances after retrying a previously failing Instance',
+    (tester) async {
+      final instance = FakeInstance()
+        ..networkFailure = FakeNetworkFailure.unreachable;
+      await pumpTestApp(tester, locale: const Locale('en'), instance: instance);
+
+      await _openConnectFlow(tester);
+      await _enterUrl(tester, FakeInstance.baseUrl);
+      expect(find.text('Step 1 of 2'), findsOneWidget);
       expect(find.text('Could not connect'), findsOneWidget);
+
+      instance.networkFailure = null;
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Step 2 of 2'), findsOneWidget);
+    },
+  );
+
+  final signInOutcomes =
+      <String, (void Function(FakeInstance), String, String)>{
+        'invalid credentials': (
+          (_) {},
+          'wrong-password',
+          'The username or password is incorrect.',
+        ),
+        'disabled password sign-in': (
+          (f) => f.passwordLoginEnabled = false,
+          FakeInstance.validPassword,
+          'Password sign-in is disabled on this Instance.',
+        ),
+        'rate limited with retry timing': (
+          (f) => f
+            ..signInRateLimited = true
+            ..signInRetryAfterSeconds = 42,
+          FakeInstance.validPassword,
+          'Try again in 42 seconds.',
+        ),
+        'rate limited without retry timing': (
+          (f) => f.signInRateLimited = true,
+          FakeInstance.validPassword,
+          'Try again shortly.',
+        ),
+        'issued key missing read permission': (
+          (f) => f.issuedKeyScopes = const {'chat'},
+          FakeInstance.validPassword,
+          'not allowed to read documents',
+        ),
+      };
+
+  signInOutcomes.forEach((name, spec) {
+    final (configure, password, message) = spec;
+    testWidgets('sign-in step shows a message for $name', (tester) async {
+      final instance = FakeInstance();
+      configure(instance);
+      final store = FakeCredentialStore();
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        instance: instance,
+        store: store,
+      );
+
+      await _openConnectFlow(tester);
+      await _enterUrl(tester, FakeInstance.baseUrl);
+      await _signIn(tester, password: password);
+
+      expect(find.text('Step 2 of 2'), findsOneWidget);
+      final failure = find.widgetWithText(AppListItem, 'Could not sign in');
+      expect(failure, findsOneWidget);
+      expect(
+        tester.widget<AppListItem>(failure).leadingIconTone,
+        AppIconTone.error,
+      );
       expect(find.textContaining(message), findsOneWidget);
       expect(store.stored, isNull);
     });
   });
 
-  testWidgets('messages are translated to German', (tester) async {
-    final instance = FakeInstance()
-      ..keys[FakeInstance.validKey] = const FakeApiKey(
-        rateLimited: true,
-        retryAfterSeconds: 42,
-      );
+  testWidgets('sign-in error messages are translated to German', (
+    tester,
+  ) async {
+    final instance = FakeInstance()..passwordLoginEnabled = false;
     await pumpTestApp(tester, locale: const Locale('de'), instance: instance);
 
     await tester.tap(find.text('Mit einer Instanz verbinden'));
@@ -200,41 +351,78 @@ void main() {
     await tester.enterText(_urlField, FakeInstance.baseUrl);
     await tester.tap(find.text('Weiter'));
     await tester.pumpAndSettle();
-    await tester.enterText(_keyField, FakeInstance.validKey);
-    await tester.tap(find.text('Verbindung prüfen'));
-    await tester.pumpAndSettle();
+    await _signIn(tester, button: 'Anmelden');
 
-    expect(find.text('Verbindung fehlgeschlagen'), findsOneWidget);
+    expect(find.text('Anmeldung fehlgeschlagen'), findsOneWidget);
+    expect(
+      find.text(
+        'Die Anmeldung mit Passwort ist auf dieser Instanz deaktiviert.',
+      ),
+      findsOneWidget,
+    );
+
+    instance.passwordLoginEnabled = true;
+    await _signIn(tester, password: 'wrong', button: 'Anmelden');
+    expect(find.text('Benutzername oder Passwort ist falsch.'), findsOneWidget);
+
+    instance
+      ..signInRateLimited = true
+      ..signInRetryAfterSeconds = 42;
+    await _signIn(tester, button: 'Anmelden');
     expect(find.textContaining('in 42 Sekunden'), findsOneWidget);
   });
 
-  testWidgets('user can fix the key after a failed check', (tester) async {
+  testWidgets('user can fix credentials after a failed sign-in', (
+    tester,
+  ) async {
     final instance = FakeInstance();
     await pumpTestApp(tester, locale: const Locale('en'), instance: instance);
 
     await _openConnectFlow(tester);
     await _enterUrl(tester, FakeInstance.baseUrl);
-    await _enterKeyAndCheck(tester, 'pai_zzzz9999_wrongwrongwrongwrong');
-    await tester.tap(find.text('Change API Key'));
-    await tester.pumpAndSettle();
-    await _enterKeyAndCheck(tester, FakeInstance.validKey);
+    await _signIn(tester, password: 'wrong-password');
+    expect(find.text('The username or password is incorrect.'), findsOneWidget);
 
+    await _signIn(tester, password: FakeInstance.validPassword);
     expect(overviewScreen, findsOneWidget);
   });
 
-  testWidgets('the API Key field hides what is typed', (tester) async {
+  testWidgets('user can go back to step 1 from sign-in step', (tester) async {
     await pumpTestApp(tester, locale: const Locale('en'));
 
     await _openConnectFlow(tester);
     await _enterUrl(tester, FakeInstance.baseUrl);
+    expect(find.text('Step 2 of 2'), findsOneWidget);
 
-    expect(tester.widget<TextField>(_keyField).obscureText, isTrue);
+    final back = find.text('Back');
+    await tester.ensureVisible(back);
+    await tester.pumpAndSettle();
+    await tester.tap(back);
+    await tester.pumpAndSettle();
+    expect(find.text('Step 1 of 2'), findsOneWidget);
+  });
+
+  testWidgets('going back to step 1 clears the password', (tester) async {
+    await pumpTestApp(tester, locale: const Locale('en'));
+
+    await _openConnectFlow(tester);
+    await _enterUrl(tester, FakeInstance.baseUrl);
+    await tester.enterText(_passwordField, FakeInstance.validPassword);
+
+    final back = find.text('Back');
+    await tester.ensureVisible(back);
+    await tester.pumpAndSettle();
+    await tester.tap(back);
+    await tester.pumpAndSettle();
+
+    await _enterUrl(tester, FakeInstance.baseUrl);
+    expect(_passwordField, findsOneWidget);
+    expect(tester.widget<TextField>(_passwordField).controller!.text, isEmpty);
   });
 
   testWidgets('every step is native Material 3: outlined text fields, '
       'no cards, frames or pills', (tester) async {
-    final instance = FakeInstance()..keys.clear();
-    await pumpTestApp(tester, locale: const Locale('en'), instance: instance);
+    await pumpTestApp(tester, locale: const Locale('en'));
 
     await _openConnectFlow(tester);
     _expectNoCards();
@@ -246,55 +434,19 @@ void main() {
     await _enterUrl(tester, FakeInstance.baseUrl);
     _expectNoCards();
     expect(
-      find.ancestor(of: _keyField, matching: find.byType(AppOutlinedTextField)),
+      find.ancestor(
+        of: _usernameField,
+        matching: find.byType(AppOutlinedTextField),
+      ),
       findsOneWidget,
     );
-
-    await _enterKeyAndCheck(tester, FakeInstance.validKey);
-    _expectNoCards();
-  });
-
-  testWidgets('the API Key step shows the Instance URL as a row in Roboto '
-      'Mono', (tester) async {
-    await pumpTestApp(tester, locale: const Locale('en'));
-
-    await _openConnectFlow(tester);
-    await _enterUrl(tester, FakeInstance.baseUrl);
-
-    final row = find.ancestor(
-      of: find.text(InstanceUrl.parse(FakeInstance.baseUrl).toString()),
-      matching: find.byType(AppListItem),
-    );
-    expect(row, findsOneWidget);
-    expect(tester.widget<AppListItem>(row).monospaceSubtitle, isTrue);
-  });
-
-  testWidgets('a failed check is an error row followed by rows to try '
-      'again or change the key or URL', (tester) async {
-    final instance = FakeInstance()..keys.clear();
-    await pumpTestApp(tester, locale: const Locale('en'), instance: instance);
-
-    await _openConnectFlow(tester);
-    await _enterUrl(tester, FakeInstance.baseUrl);
-    await _enterKeyAndCheck(tester, FakeInstance.validKey);
-
-    final failure = find.widgetWithText(AppListItem, 'Could not connect');
     expect(
-      tester.widget<AppListItem>(failure).leadingIconTone,
-      AppIconTone.error,
+      find.ancestor(
+        of: _passwordField,
+        matching: find.byType(AppOutlinedTextField),
+      ),
+      findsOneWidget,
     );
-    for (final action in ['Try again', 'Change API Key', 'Change URL']) {
-      final row = find.widgetWithText(AppListItem, action);
-      expect(row, findsOneWidget, reason: action);
-      expect(
-        find.ancestor(of: row, matching: find.byType(AppListSegment)),
-        findsOneWidget,
-      );
-    }
-
-    await tester.tap(find.text('Change URL'));
-    await tester.pumpAndSettle();
-    expect(find.text('Step 1 of 3'), findsOneWidget);
   });
 
   group('app start', () {
@@ -320,5 +472,379 @@ void main() {
 
       expect(find.text('Connect to an Instance'), findsOneWidget);
     });
+  });
+
+  group('inline 2FA', () {
+    testWidgets(
+      '2FA challenge switches Step 2 inline to code verification, keeps '
+      'verified URL visible, and connects on valid code',
+      (tester) async {
+        final instance = FakeInstance()..twoFactorRequired = true;
+        final store = FakeCredentialStore();
+        await pumpTestApp(
+          tester,
+          locale: const Locale('en'),
+          instance: instance,
+          store: store,
+        );
+
+        await _openConnectFlow(tester);
+        await _enterUrl(tester, FakeInstance.baseUrl);
+        await _signIn(tester);
+
+        expect(find.text('Step 2 of 2'), findsOneWidget);
+        expect(find.text('Two-factor authentication'), findsOneWidget);
+        final urlRow = find.ancestor(
+          of: find.text(InstanceUrl.parse(FakeInstance.baseUrl).toString()),
+          matching: find.byType(AppListItem),
+        );
+        expect(urlRow, findsOneWidget);
+        expect(tester.widget<AppListItem>(urlRow).monospaceSubtitle, isTrue);
+        expect(_usernameField, findsNothing);
+        expect(_passwordField, findsNothing);
+        expect(_twoFactorField, findsOneWidget);
+        expect(_fieldFont(tester, _twoFactorField), 'Roboto Mono');
+        expect(
+          tester.widget<TextField>(_twoFactorField).autofillHints,
+          contains(AutofillHints.oneTimeCode),
+        );
+        _expectNoCards();
+        expect(store.stored, isNull);
+
+        await _submitTwoFactor(tester);
+
+        expect(overviewScreen, findsOneWidget);
+        expect(store.stored, isNotNull);
+        expect(store.stored!.url, InstanceUrl.parse(FakeInstance.baseUrl));
+        expect(store.stored!.apiKey, isNotEmpty);
+        expect(store.stored!.apiKey, isNot(FakeInstance.validPassword));
+        expect(store.stored!.apiKey, isNot(FakeInstance.validTwoFactorCode));
+
+        final verifyRequest = instance.requests.lastWhere(
+          (r) => r.uri.path == '/api/auth/token',
+        );
+        final payload = verifyRequest.data as Map;
+        expect(payload['ticket'], isA<String>());
+        expect((payload['ticket'] as String), isNotEmpty);
+        expect(payload['code'], FakeInstance.validTwoFactorCode);
+        expect(store.stored!.apiKey, isNot(payload['ticket']));
+      },
+    );
+
+    testWidgets('empty 2FA code is validated before sending', (tester) async {
+      final instance = FakeInstance()..twoFactorRequired = true;
+      await pumpTestApp(tester, locale: const Locale('en'), instance: instance);
+
+      await _openConnectFlow(tester);
+      await _enterUrl(tester, FakeInstance.baseUrl);
+      await _signIn(tester);
+      final requestsBefore = instance.requests.length;
+
+      final verify = find.widgetWithText(FilledButton, 'Verify');
+      await tester.ensureVisible(verify);
+      await tester.pumpAndSettle();
+      await tester.tap(verify);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Enter your verification code first.'), findsOneWidget);
+      expect(instance.requests, hasLength(requestsBefore));
+    });
+
+    testWidgets(
+      'invalid 2FA code keeps user on 2FA prompt and allows retrying to succeed',
+      (tester) async {
+        final instance = FakeInstance()..twoFactorRequired = true;
+        final store = FakeCredentialStore();
+        await pumpTestApp(
+          tester,
+          locale: const Locale('en'),
+          instance: instance,
+          store: store,
+        );
+
+        await _openConnectFlow(tester);
+        await _enterUrl(tester, FakeInstance.baseUrl);
+        await _signIn(tester);
+
+        await _submitTwoFactor(tester, code: '000000');
+
+        expect(find.text('Step 2 of 2'), findsOneWidget);
+        expect(_twoFactorField, findsOneWidget);
+        final failure = find.widgetWithText(
+          AppListItem,
+          'Could not verify code',
+        );
+        expect(failure, findsOneWidget);
+        expect(
+          tester.widget<AppListItem>(failure).leadingIconTone,
+          AppIconTone.error,
+        );
+        expect(
+          find.textContaining('verification code is not valid'),
+          findsOneWidget,
+        );
+        expect(store.stored, isNull);
+
+        await _submitTwoFactor(tester, code: FakeInstance.validTwoFactorCode);
+
+        expect(overviewScreen, findsOneWidget);
+        expect(store.stored, isNotNull);
+      },
+    );
+
+    testWidgets(
+      'expired 2FA ticket shows error and lets user return to credentials to restart sign-in',
+      (tester) async {
+        final instance = FakeInstance()..twoFactorRequired = true;
+        final store = FakeCredentialStore();
+        await pumpTestApp(
+          tester,
+          locale: const Locale('en'),
+          instance: instance,
+          store: store,
+        );
+
+        await _openConnectFlow(tester);
+        await _enterUrl(tester, FakeInstance.baseUrl);
+        await _signIn(tester);
+
+        instance.twoFactorTicketExpired = true;
+        await _submitTwoFactor(tester);
+
+        final failure = find.widgetWithText(
+          AppListItem,
+          'Could not verify code',
+        );
+        expect(failure, findsOneWidget);
+        expect(
+          tester.widget<AppListItem>(failure).leadingIconTone,
+          AppIconTone.error,
+        );
+        expect(find.textContaining('session has expired'), findsOneWidget);
+        expect(store.stored, isNull);
+
+        final restart = find.widgetWithText(FilledButton, 'Sign in again');
+        await tester.ensureVisible(restart);
+        await tester.pumpAndSettle();
+        await tester.tap(restart);
+        await tester.pumpAndSettle();
+
+        expect(_usernameField, findsOneWidget);
+        expect(_passwordField, findsOneWidget);
+
+        instance.twoFactorTicketExpired = false;
+        await _signIn(tester);
+        await _submitTwoFactor(tester);
+        expect(overviewScreen, findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      '2FA lockout shows error and allows returning to credentials or URL',
+      (tester) async {
+        final instance = FakeInstance()
+          ..twoFactorRequired = true
+          ..twoFactorMaxAttempts = 1;
+        final store = FakeCredentialStore();
+        await pumpTestApp(
+          tester,
+          locale: const Locale('en'),
+          instance: instance,
+          store: store,
+        );
+
+        await _openConnectFlow(tester);
+        await _enterUrl(tester, FakeInstance.baseUrl);
+        await _signIn(tester);
+
+        await _submitTwoFactor(tester, code: '000000');
+
+        final failure = find.widgetWithText(
+          AppListItem,
+          'Could not verify code',
+        );
+        expect(failure, findsOneWidget);
+        expect(
+          tester.widget<AppListItem>(failure).leadingIconTone,
+          AppIconTone.error,
+        );
+        expect(
+          find.textContaining('Too many failed verification attempts'),
+          findsOneWidget,
+        );
+        expect(store.stored, isNull);
+
+        final changeUrl = find.text('Change Instance URL');
+        await tester.ensureVisible(changeUrl);
+        await tester.pumpAndSettle();
+        await tester.tap(changeUrl);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Step 1 of 2'), findsOneWidget);
+        expect(_urlField, findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'rate limiting during 2FA shows retry delay and allows returning to credentials',
+      (tester) async {
+        final instance = FakeInstance()..twoFactorRequired = true;
+        final store = FakeCredentialStore();
+        await pumpTestApp(
+          tester,
+          locale: const Locale('en'),
+          instance: instance,
+          store: store,
+        );
+
+        await _openConnectFlow(tester);
+        await _enterUrl(tester, FakeInstance.baseUrl);
+        await _signIn(tester);
+
+        instance
+          ..signInRateLimited = true
+          ..signInRetryAfterSeconds = 25;
+        await _submitTwoFactor(tester);
+
+        expect(find.text('Could not verify code'), findsOneWidget);
+        expect(find.textContaining('Try again in 25 seconds.'), findsOneWidget);
+        expect(store.stored, isNull);
+
+        final back = find.text('Back');
+        await tester.ensureVisible(back);
+        await tester.pumpAndSettle();
+        await tester.tap(back);
+        await tester.pumpAndSettle();
+
+        expect(_usernameField, findsOneWidget);
+        expect(_passwordField, findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'user can go back to edit credentials or URL directly from 2FA view',
+      (tester) async {
+        final instance = FakeInstance()..twoFactorRequired = true;
+        await pumpTestApp(
+          tester,
+          locale: const Locale('en'),
+          instance: instance,
+        );
+
+        await _openConnectFlow(tester);
+        await _enterUrl(tester, FakeInstance.baseUrl);
+        await _signIn(tester);
+        expect(_twoFactorField, findsOneWidget);
+
+        final back = find.text('Back');
+        await tester.ensureVisible(back);
+        await tester.pumpAndSettle();
+        await tester.tap(back);
+        await tester.pumpAndSettle();
+        expect(_usernameField, findsOneWidget);
+
+        await _signIn(tester);
+        expect(_twoFactorField, findsOneWidget);
+
+        final changeUrl = find.text('Change Instance URL');
+        await tester.ensureVisible(changeUrl);
+        await tester.pumpAndSettle();
+        await tester.tap(changeUrl);
+        await tester.pumpAndSettle();
+        expect(find.text('Step 1 of 2'), findsOneWidget);
+      },
+    );
+
+    testWidgets('2FA prompt and error messages are translated to German', (
+      tester,
+    ) async {
+      final instance = FakeInstance()..twoFactorRequired = true;
+      await pumpTestApp(tester, locale: const Locale('de'), instance: instance);
+
+      await tester.tap(find.text('Mit einer Instanz verbinden'));
+      await tester.pumpAndSettle();
+      await tester.enterText(_urlField, FakeInstance.baseUrl);
+      await tester.tap(find.text('Weiter'));
+      await tester.pumpAndSettle();
+      await _signIn(tester, button: 'Anmelden');
+
+      expect(find.text('Zwei-Faktor-Authentifizierung'), findsOneWidget);
+      expect(find.text('Bestätigungscode'), findsOneWidget);
+
+      final verify = find.widgetWithText(FilledButton, 'Bestätigen');
+      await tester.ensureVisible(verify);
+      await tester.pumpAndSettle();
+      await tester.tap(verify);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Gib zuerst deinen Bestätigungscode ein.'),
+        findsOneWidget,
+      );
+
+      await _submitTwoFactor(tester, code: '000000', button: 'Bestätigen');
+      expect(find.text('Bestätigung fehlgeschlagen'), findsOneWidget);
+      expect(
+        find.text(
+          'Dieser Bestätigungscode ist ungültig. Prüfe den Code und versuche es erneut.',
+        ),
+        findsOneWidget,
+      );
+
+      instance.twoFactorTicketExpired = true;
+      await _submitTwoFactor(tester, button: 'Bestätigen');
+      expect(
+        find.text(
+          'Deine Zwei-Faktor-Anmeldung ist abgelaufen. Melde dich erneut an.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.widgetWithText(FilledButton, 'Erneut anmelden'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Erneut anmelden'));
+      await tester.pumpAndSettle();
+      instance
+        ..twoFactorTicketExpired = false
+        ..twoFactorLocked = true;
+      await _signIn(tester, button: 'Anmelden');
+      await _submitTwoFactor(tester, button: 'Bestätigen');
+      expect(
+        find.text(
+          'Zu viele fehlgeschlagene Bestätigungsversuche. Melde dich später erneut an.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
+      'entering 2FA clears the password so returning to credentials does not retain it',
+      (tester) async {
+        final instance = FakeInstance()..twoFactorRequired = true;
+        await pumpTestApp(
+          tester,
+          locale: const Locale('en'),
+          instance: instance,
+        );
+
+        await _openConnectFlow(tester);
+        await _enterUrl(tester, FakeInstance.baseUrl);
+        await _signIn(tester);
+        expect(_twoFactorField, findsOneWidget);
+
+        final back = find.text('Back');
+        await tester.ensureVisible(back);
+        await tester.pumpAndSettle();
+        await tester.tap(back);
+        await tester.pumpAndSettle();
+
+        expect(_passwordField, findsOneWidget);
+        expect(
+          tester.widget<TextField>(_passwordField).controller!.text,
+          isEmpty,
+        );
+      },
+    );
   });
 }

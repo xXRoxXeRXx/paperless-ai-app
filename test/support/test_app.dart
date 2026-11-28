@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/app/app.dart';
 import 'package:paperless_ai/core/app_info/app_version.dart';
+import 'package:paperless_ai/core/app_info/device_name.dart';
 import 'package:paperless_ai/core/cache/app_cache.dart';
 import 'package:paperless_ai/core/chat_history/chat_history_store.dart';
 import 'package:paperless_ai/core/clock/now.dart';
@@ -58,6 +59,7 @@ Future<void> pumpTestApp(
   FakeLinkOpener? links,
   DateTime? now,
   String appVersion = '0.1.0 (1)',
+  String deviceName = 'Pixel 8',
   List<Override> overrides = const [],
 }) async {
   final time = clock ?? FakeClock();
@@ -102,6 +104,7 @@ Future<void> pumpTestApp(
         ),
         linkOpenerProvider.overrideWithValue(links ?? FakeLinkOpener()),
         appVersionProvider.overrideWithValue(AsyncData(appVersion)),
+        deviceNameProvider.overrideWithValue(AsyncData(deviceName)),
         ...overrides,
       ],
       child: PaperlessAiApp(locale: locale),

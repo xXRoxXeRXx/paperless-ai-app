@@ -63,7 +63,7 @@ void main() {
       () async {
         final session = await clientFor().fetchSession();
 
-        expect(session.version, '4.5.2');
+        expect(session.version, '4.8.0');
         expect(session.authenticated, isTrue);
         expect(session.archive?.mode, ArchiveMode.builtIn);
         expect(session.archive?.hasLibraries, isTrue);
@@ -119,6 +119,59 @@ void main() {
       );
       expect(instance.requests, hasLength(1));
     });
+
+    test(
+      'fetchReachableSession queries /api/session without an API Key',
+      () async {
+        final client = InstanceClient(
+          url: InstanceUrl.parse(FakeInstance.baseUrl),
+          httpAdapter: instance,
+        );
+
+        final session = await client.fetchReachableSession();
+
+        expect(session.version, '4.8.0');
+        expect(session.authenticated, isFalse);
+        expect(instance.requests.single.uri.path, '/api/session');
+        expect(instance.requests.single.headers.containsKey('x-api-key'), isFalse);
+      },
+    );
+
+    test(
+      'fetchReachableSession rejects Instances older than 4.8.0',
+      () async {
+        instance.version = '4.7.9';
+        final client = InstanceClient(
+          url: InstanceUrl.parse(FakeInstance.baseUrl),
+          httpAdapter: instance,
+        );
+
+        await expectLater(
+          client.fetchReachableSession(),
+          throwsA(
+            isA<UnsupportedVersionError>()
+                .having((e) => e.found, 'found', '4.7.9')
+                .having((e) => e.minimum, 'minimum', '4.8.0'),
+          ),
+        );
+      },
+    );
+
+    test(
+      'fetchReachableSession rejects Instances that have not finished setup',
+      () async {
+        instance.setupRequired = true;
+        final client = InstanceClient(
+          url: InstanceUrl.parse(FakeInstance.baseUrl),
+          httpAdapter: instance,
+        );
+
+        await expectLater(
+          client.fetchReachableSession(),
+          throwsA(isA<InstanceNotSetUpError>()),
+        );
+      },
+    );
   });
 
   group('error mapping', () {
@@ -492,6 +545,302 @@ void main() {
 
       await subscription.cancel();
       await pumpEventQueue();
+    });
+  });
+
+  group('sign in', () {
+    InstanceClient unauthenticatedClient() => InstanceClient(
+      url: InstanceUrl.parse(FakeInstance.baseUrl),
+      httpAdapter: instance,
+    );
+
+    test(
+      'POST /api/auth/token sends username, password and deviceName without scopes',
+      () async {
+        final result = await unauthenticatedClient().signIn(
+          username: FakeInstance.validUsername,
+          password: FakeInstance.validPassword,
+          deviceName: 'Pixel 8',
+        );
+
+        expect(result, isA<SignInSuccess>());
+        final apiKey = (result as SignInSuccess).apiKey;
+        expect(apiKey, isNotEmpty);
+        expect(result.toString(), isNot(contains(apiKey)));
+
+        final request = instance.requests.single;
+        expect(request.method, 'POST');
+        expect(request.uri.path, '/api/auth/token');
+        expect(request.headers.containsKey('x-api-key'), isFalse);
+        expect(request.data, {
+          'username': FakeInstance.validUsername,
+          'password': FakeInstance.validPassword,
+          'deviceName': 'Pixel 8',
+        });
+        expect((request.data as Map).containsKey('scopes'), isFalse);
+      },
+    );
+
+    test('wrong credentials throw InvalidCredentialsError', () async {
+      await expectLater(
+        unauthenticatedClient().signIn(
+          username: FakeInstance.validUsername,
+          password: 'wrong-password',
+          deviceName: 'Pixel 8',
+        ),
+        throwsA(isA<InvalidCredentialsError>()),
+      );
+    });
+
+    test(
+      'disabled password sign-in throws PasswordSignInDisabledError',
+      () async {
+        instance.passwordLoginEnabled = false;
+
+        await expectLater(
+          unauthenticatedClient().signIn(
+            username: FakeInstance.validUsername,
+            password: FakeInstance.validPassword,
+            deviceName: 'Pixel 8',
+          ),
+          throwsA(isA<PasswordSignInDisabledError>()),
+        );
+      },
+    );
+
+    test('rate-limited sign-in throws RateLimitedError with retryAfter', () async {
+      instance
+        ..signInRateLimited = true
+        ..signInRetryAfterSeconds = 45;
+
+      await expectLater(
+        unauthenticatedClient().signIn(
+          username: FakeInstance.validUsername,
+          password: FakeInstance.validPassword,
+          deviceName: 'Pixel 8',
+        ),
+        throwsA(
+          isA<RateLimitedError>().having(
+            (e) => e.retryAfter,
+            'retryAfter',
+            const Duration(seconds: 45),
+          ),
+        ),
+      );
+    });
+
+    test(
+      'returns SignInTwoFactorRequired with redacted ticket when 2FA is enabled',
+      () async {
+        instance.twoFactorRequired = true;
+
+        final result = await unauthenticatedClient().signIn(
+          username: FakeInstance.validUsername,
+          password: FakeInstance.validPassword,
+          deviceName: 'Pixel 8',
+        );
+
+        expect(result, isA<SignInTwoFactorRequired>());
+        final ticket = (result as SignInTwoFactorRequired).ticket;
+        expect(ticket, isNotEmpty);
+        expect(result.toString(), isNot(contains(ticket)));
+      },
+    );
+
+    test(
+      'verifyTwoFactor sends ticket and code to POST /api/auth/token and returns issued API Key',
+      () async {
+        instance.twoFactorRequired = true;
+        final challenge =
+            await unauthenticatedClient().signIn(
+                  username: FakeInstance.validUsername,
+                  password: FakeInstance.validPassword,
+                  deviceName: 'Pixel 8',
+                )
+                as SignInTwoFactorRequired;
+
+        final verified = await unauthenticatedClient().verifyTwoFactor(
+          ticket: challenge.ticket,
+          code: FakeInstance.validTwoFactorCode,
+        );
+
+        expect(verified.apiKey, isNotEmpty);
+        expect(verified.toString(), isNot(contains(verified.apiKey)));
+        final request = instance.requests.last;
+        expect(request.method, 'POST');
+        expect(request.uri.path, '/api/auth/token');
+        expect(request.headers.containsKey('x-api-key'), isFalse);
+        expect(request.data, {
+          'ticket': challenge.ticket,
+          'code': FakeInstance.validTwoFactorCode,
+        });
+      },
+    );
+
+    test(
+      'verifyTwoFactor throws InvalidTwoFactorCodeError on wrong code and allows retry',
+      () async {
+        instance.twoFactorRequired = true;
+        final challenge =
+            await unauthenticatedClient().signIn(
+                  username: FakeInstance.validUsername,
+                  password: FakeInstance.validPassword,
+                  deviceName: 'Pixel 8',
+                )
+                as SignInTwoFactorRequired;
+
+        await expectLater(
+          unauthenticatedClient().verifyTwoFactor(
+            ticket: challenge.ticket,
+            code: '000000',
+          ),
+          throwsA(isA<InvalidTwoFactorCodeError>()),
+        );
+
+        final verified = await unauthenticatedClient().verifyTwoFactor(
+          ticket: challenge.ticket,
+          code: FakeInstance.validTwoFactorCode,
+        );
+        expect(verified.apiKey, isNotEmpty);
+      },
+    );
+
+    test(
+      'verifyTwoFactor throws TwoFactorTicketExpiredError when ticket expired',
+      () async {
+        instance.twoFactorRequired = true;
+        final challenge =
+            await unauthenticatedClient().signIn(
+                  username: FakeInstance.validUsername,
+                  password: FakeInstance.validPassword,
+                  deviceName: 'Pixel 8',
+                )
+                as SignInTwoFactorRequired;
+        instance.twoFactorTicketExpired = true;
+
+        await expectLater(
+          unauthenticatedClient().verifyTwoFactor(
+            ticket: challenge.ticket,
+            code: FakeInstance.validTwoFactorCode,
+          ),
+          throwsA(isA<TwoFactorTicketExpiredError>()),
+        );
+      },
+    );
+
+    test(
+      'verifyTwoFactor throws TwoFactorLockedError on lockout',
+      () async {
+        instance
+          ..twoFactorRequired = true
+          ..twoFactorMaxAttempts = 2;
+        final challenge =
+            await unauthenticatedClient().signIn(
+                  username: FakeInstance.validUsername,
+                  password: FakeInstance.validPassword,
+                  deviceName: 'Pixel 8',
+                )
+                as SignInTwoFactorRequired;
+
+        await expectLater(
+          unauthenticatedClient().verifyTwoFactor(
+            ticket: challenge.ticket,
+            code: '000000',
+          ),
+          throwsA(isA<InvalidTwoFactorCodeError>()),
+        );
+        await expectLater(
+          unauthenticatedClient().verifyTwoFactor(
+            ticket: challenge.ticket,
+            code: '111111',
+          ),
+          throwsA(isA<TwoFactorLockedError>()),
+        );
+      },
+    );
+
+    test(
+      'verifyTwoFactor throws RateLimitedError with retryAfter on HTTP 429',
+      () async {
+        instance.twoFactorRequired = true;
+        final challenge =
+            await unauthenticatedClient().signIn(
+                  username: FakeInstance.validUsername,
+                  password: FakeInstance.validPassword,
+                  deviceName: 'Pixel 8',
+                )
+                as SignInTwoFactorRequired;
+        instance
+          ..signInRateLimited = true
+          ..signInRetryAfterSeconds = 30;
+
+        await expectLater(
+          unauthenticatedClient().verifyTwoFactor(
+            ticket: challenge.ticket,
+            code: FakeInstance.validTwoFactorCode,
+          ),
+          throwsA(
+            isA<RateLimitedError>().having(
+              (e) => e.retryAfter,
+              'retryAfter',
+              const Duration(seconds: 30),
+            ),
+          ),
+        );
+      },
+    );
+  });
+
+  group('sign out', () {
+    test(
+      'DELETE /api/auth/token revokes the active API Key on the Instance',
+      () async {
+        final client = clientFor();
+
+        await client.signOut();
+
+        final request = instance.requests.single;
+        expect(request.method, 'DELETE');
+        expect(request.uri.path, '/api/auth/token');
+        expect(request.headers['x-api-key'], FakeInstance.validKey);
+
+        await expectLater(
+          client.getJson('/api/documents'),
+          throwsA(isA<UnauthorizedError>()),
+        );
+      },
+    );
+
+    test('revokes an API Key even when it has no scopes', () async {
+      instance.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {});
+      final client = clientFor();
+
+      await client.signOut();
+
+      expect(instance.keys.containsKey(FakeInstance.validKey), isFalse);
+    });
+
+    test('unknown or already-revoked API Key throws UnauthorizedError', () async {
+      await expectLater(
+        clientFor(key: 'pai_zzzz9999_wrongwrongwrongwrong').signOut(),
+        throwsA(isA<UnauthorizedError>()),
+      );
+    });
+
+    test('404 from DELETE /api/auth/token throws NotFoundError', () async {
+      instance.failRequest = (r) =>
+          r.method == 'DELETE' && r.uri.path == '/api/auth/token' ? 404 : null;
+
+      await expectLater(clientFor().signOut(), throwsA(isA<NotFoundError>()));
+    });
+
+    test('network failure throws UnreachableError', () async {
+      instance.networkFailure = FakeNetworkFailure.unreachable;
+
+      await expectLater(
+        clientFor().signOut(),
+        throwsA(isA<UnreachableError>()),
+      );
     });
   });
 }

@@ -44,6 +44,32 @@ class InstanceBinary {
   final String? contentType;
 }
 
+/// The outcome of signing in with `POST /api/auth/token`.
+sealed class SignInResult {
+  const SignInResult();
+}
+
+/// Sign-in succeeded and the Instance issued a personal API Key.
+final class SignInSuccess extends SignInResult {
+  const SignInSuccess({required this.apiKey});
+
+  final String apiKey;
+
+  @override
+  String toString() => 'SignInSuccess(apiKey: <redacted>)';
+}
+
+/// Sign-in requires a two-factor verification code before the Instance issues
+/// an API Key. Keep [ticket] only in transient UI state and never persist it.
+final class SignInTwoFactorRequired extends SignInResult {
+  const SignInTwoFactorRequired({required this.ticket});
+
+  final String ticket;
+
+  @override
+  String toString() => 'SignInTwoFactorRequired(ticket: <redacted>)';
+}
+
 /// The HTTP seam under every [InstanceClient]. Null means dio's real
 /// network adapter; tests override it with a fake Instance.
 final instanceHttpAdapterProvider = Provider<HttpClientAdapter?>((ref) => null);
@@ -61,7 +87,7 @@ final instanceHttpAdapterProvider = Provider<HttpClientAdapter?>((ref) => null);
 class InstanceClient {
   InstanceClient({
     required this.url,
-    required String apiKey,
+    String? apiKey,
     HttpClientAdapter? httpAdapter,
     Duration timeout = const Duration(seconds: 15),
   }) : _dio = Dio(
@@ -73,7 +99,7 @@ class InstanceClient {
            maxRedirects: 0,
            responseType: ResponseType.plain,
            validateStatus: (_) => true,
-           headers: {'x-api-key': apiKey, 'accept': 'application/json'},
+           headers: {'x-api-key': ?apiKey, 'accept': 'application/json'},
          ),
        ) {
     if (httpAdapter != null) _dio.httpClientAdapter = httpAdapter;
@@ -117,11 +143,11 @@ class InstanceClient {
     return session;
   }
 
-  /// [fetchSession], then checks the app can work with this Instance and
-  /// key: Paperless-AI [minimumInstanceVersion] or newer
-  /// ([UnsupportedVersionError]), set up ([InstanceNotSetUpError]), and the
-  /// key accepted ([UnauthorizedError]).
-  Future<SessionInfo> fetchUsableSession() async {
+  /// [fetchSession], then checks the app can work with this Instance:
+  /// Paperless-AI [minimumInstanceVersion] or newer
+  /// ([UnsupportedVersionError]) and set up ([InstanceNotSetUpError]).
+  /// Does not require authentication.
+  Future<SessionInfo> fetchReachableSession() async {
     final session = await fetchSession();
     if (!isSupportedVersion(session.version)) {
       throw UnsupportedVersionError(
@@ -132,8 +158,113 @@ class InstanceClient {
     if (session.setupRequired || session.archive == null) {
       throw const InstanceNotSetUpError();
     }
+    return session;
+  }
+
+  /// [fetchReachableSession], then checks the API Key is accepted
+  /// ([UnauthorizedError]).
+  Future<SessionInfo> fetchUsableSession() async {
+    final session = await fetchReachableSession();
     if (!session.authenticated) throw const UnauthorizedError();
     return session;
+  }
+
+  /// `POST /api/auth/token`: signs in with [username], [password] and
+  /// [deviceName], omitting `scopes` so the Instance grants its default app
+  /// scopes.
+  ///
+  /// Throws [InvalidCredentialsError] on HTTP 401,
+  /// [PasswordSignInDisabledError] when password sign-in is disabled,
+  /// [RateLimitedError] on HTTP 429, or [NotPaperlessAiError] if the answer
+  /// does not carry an API Key.
+  Future<SignInResult> signIn({
+    required String username,
+    required String password,
+    required String deviceName,
+  }) async {
+    final Object? json;
+    try {
+      json = await postJson('/api/auth/token', {
+        'username': username,
+        'password': password,
+        'deviceName': deviceName,
+      }, quiet: true);
+    } on UnauthorizedError {
+      throw const InvalidCredentialsError();
+    } on ForbiddenError catch (e) {
+      if (e.code == 'password_login_disabled' ||
+          e.code == 'password_auth_disabled' ||
+          e.code == 'local_login_disabled') {
+        throw const PasswordSignInDisabledError();
+      }
+      rethrow;
+    }
+    if (json is Map) {
+      if (json['twoFactor'] == true) {
+        final ticket = json['ticket'];
+        if (ticket is String && ticket.isNotEmpty) {
+          return SignInTwoFactorRequired(ticket: ticket);
+        }
+      }
+      final token = json['token'];
+      if (token is String && token.isNotEmpty) {
+        return SignInSuccess(apiKey: token);
+      }
+    }
+    throw const NotPaperlessAiError();
+  }
+
+  /// `POST /api/auth/token`: completes a two-factor sign-in challenge by
+  /// exchanging the transient [ticket] and verification [code] for an API Key.
+  ///
+  /// Throws [InvalidTwoFactorCodeError] on a wrong code,
+  /// [TwoFactorTicketExpiredError] when the ticket expired or is invalid,
+  /// [TwoFactorLockedError] on 2FA lockout, [RateLimitedError] on HTTP 429,
+  /// or [NotPaperlessAiError] if the answer does not carry an API Key.
+  Future<SignInSuccess> verifyTwoFactor({
+    required String ticket,
+    required String code,
+  }) async {
+    final Object? json;
+    try {
+      json = await postJson('/api/auth/token', {
+        'ticket': ticket,
+        'code': code,
+      }, quiet: true);
+    } on UnauthorizedError catch (e) {
+      throw _mapTwoFactorErrorCode(e.code) ?? const InvalidTwoFactorCodeError();
+    } on ForbiddenError catch (e) {
+      final mapped = _mapTwoFactorErrorCode(e.code);
+      if (mapped != null) throw mapped;
+      rethrow;
+    } on BadRequestError catch (e) {
+      if (e.statusCode == 423) throw const TwoFactorLockedError();
+      final mapped = _mapTwoFactorErrorCode(e.code);
+      if (mapped != null) throw mapped;
+      rethrow;
+    }
+    if (json is Map) {
+      final token = json['token'];
+      if (token is String && token.isNotEmpty) {
+        return SignInSuccess(apiKey: token);
+      }
+    }
+    throw const NotPaperlessAiError();
+  }
+
+  static InstanceError? _mapTwoFactorErrorCode(String? code) {
+    if (code == null) return null;
+    final lower = code.toLowerCase();
+    if (lower.contains('lock')) return const TwoFactorLockedError();
+    if (lower.contains('ticket') || lower.contains('expired')) {
+      return const TwoFactorTicketExpiredError();
+    }
+    if (lower.contains('2fa') ||
+        lower.contains('totp') ||
+        lower.contains('code')) {
+      return const InvalidTwoFactorCodeError();
+    }
+    return null;
   }
 
   /// `GET /api/libraries`: the Libraries the key may read (Built-in
@@ -147,6 +278,13 @@ class InstanceClient {
         for (final item in json) ?Library.tryParse(item),
     ];
   }
+
+  /// `DELETE /api/auth/token`: revokes the active API Key on the Instance.
+  /// Accepts any 2xx response (including 204 No Content).
+  Future<void> signOut() => _guard(() async {
+    final response = await _call<String>('DELETE', '/api/auth/token');
+    _expectSuccess(response, response.data);
+  }, quiet: true);
 
   /// Probes the `read`, `chat` and `upload` scopes, one after the other so
   /// a failure (429, network) keeps its [InstanceError] type.
@@ -540,7 +678,7 @@ class InstanceClient {
     if (status >= 300 && status < 400) throw const NotPaperlessAiError();
     if (status >= 500) throw InternalError(statusCode: status);
     throw switch (status) {
-      401 => const UnauthorizedError(),
+      401 => UnauthorizedError(code: code),
       403 when code == 'scope_missing' => MissingScopeError(
         scope: _scopeFrom(json),
       ),

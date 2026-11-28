@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
+import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/instance/session_info.dart';
@@ -101,6 +102,43 @@ void main() {
     expect(cache.clears, 1);
   });
 
+  test('checkInstance verifies reachability, version and setup without '
+      'authenticating or storing credentials', () async {
+    final container = makeContainer();
+    await container.read(connectionControllerProvider.future);
+
+    final session = await container
+        .read(connectionControllerProvider.notifier)
+        .checkInstance(credentials.url);
+
+    expect(session.version, '4.8.0');
+    expect(session.authenticated, isFalse);
+    expect(instance.requests.single.uri.path, '/api/session');
+    expect(instance.requests.single.headers.containsKey('x-api-key'), isFalse);
+    expect(store.stored, isNull);
+    expect(
+      container.read(connectionControllerProvider).value,
+      isA<Disconnected>(),
+    );
+  });
+
+  test('checkInstance rejects an Instance older than 4.8.0', () async {
+    instance.version = '4.7.0';
+    final container = makeContainer();
+    await container.read(connectionControllerProvider.future);
+
+    await expectLater(
+      container
+          .read(connectionControllerProvider.notifier)
+          .checkInstance(credentials.url),
+      throwsA(
+        isA<UnsupportedVersionError>()
+            .having((e) => e.found, 'found', '4.7.0')
+            .having((e) => e.minimum, 'minimum', '4.8.0'),
+      ),
+    );
+  });
+
   test('connecting with a valid key stores the credentials', () async {
     final container = makeContainer();
     await container.read(connectionControllerProvider.future);
@@ -151,11 +189,11 @@ void main() {
         const Duration(seconds: 30),
       ),
     ),
-    'Instance older than 4.5.0': (
-      (f) => f.version = '4.4.0',
+    'Instance older than 4.8.0': (
+      (f) => f.version = '4.7.0',
       isA<UnsupportedVersionError>()
-          .having((e) => e.found, 'found', '4.4.0')
-          .having((e) => e.minimum, 'minimum', '4.5.0'),
+          .having((e) => e.found, 'found', '4.7.0')
+          .having((e) => e.minimum, 'minimum', '4.8.0'),
     ),
     'Instance not set up': (
       (f) => f.setupRequired = true,
@@ -217,6 +255,100 @@ void main() {
     expect(container.read(instanceClientProvider), isNull);
   });
 
+  group('disconnect Instance sign-out', () {
+    test(
+      'revokes the active API Key via DELETE /api/auth/token before clearing '
+      'local state',
+      () async {
+        store.stored = credentials;
+        history.records['archive-1'] = '{}';
+        pendingUploads.uploads = [
+          const PendingUpload(documentId: 1000, fileName: 'Letter.pdf'),
+        ];
+
+        var localStateIntactDuringSignOut = false;
+        instance.failRequest = (request) {
+          if (request.method == 'DELETE' &&
+              request.uri.path == '/api/auth/token') {
+            localStateIntactDuringSignOut =
+                store.stored != null &&
+                cache.clears == 0 &&
+                history.records.isNotEmpty &&
+                pendingUploads.uploads.isNotEmpty;
+          }
+          return null;
+        };
+
+        final container = makeContainer();
+        await container.read(connectionControllerProvider.future);
+
+        await container.read(connectionControllerProvider.notifier).disconnect();
+
+        expect(localStateIntactDuringSignOut, isTrue);
+        final signOutRequest = instance.requests.singleWhere(
+          (r) => r.method == 'DELETE' && r.uri.path == '/api/auth/token',
+        );
+        expect(signOutRequest.headers['x-api-key'], FakeInstance.validKey);
+        expect(instance.keys.containsKey(FakeInstance.validKey), isFalse);
+        expect(store.stored, isNull);
+        expect(cache.clears, 1);
+        expect(history.records, isEmpty);
+        expect(pendingUploads.uploads, isEmpty);
+        expect(
+          container.read(connectionControllerProvider).value,
+          isA<Disconnected>(),
+        );
+      },
+    );
+
+    final signOutFailures = <String, void Function(FakeInstance)>{
+      'network unreachable': (f) =>
+          f.networkFailure = FakeNetworkFailure.unreachable,
+      'timeout': (f) => f.networkFailure = FakeNetworkFailure.timeout,
+      '401 already revoked': (f) => f.keys.clear(),
+      '404 not found': (f) => f.failRequest = (r) =>
+          r.method == 'DELETE' && r.uri.path == '/api/auth/token' ? 404 : null,
+      '500 internal error': (f) => f.serverErrorStatus = 500,
+    };
+
+    signOutFailures.forEach((name, configure) {
+      test(
+        'still clears all local state when DELETE /api/auth/token fails with '
+        '$name',
+        () async {
+          store.stored = credentials;
+          history.records['archive-1'] = '{}';
+          pendingUploads.uploads = [
+            const PendingUpload(documentId: 1000, fileName: 'Letter.pdf'),
+          ];
+          configure(instance);
+          final container = makeContainer();
+          await container.read(connectionControllerProvider.future);
+
+          await container
+              .read(connectionControllerProvider.notifier)
+              .disconnect();
+
+          expect(
+            instance.requests.any(
+              (r) => r.method == 'DELETE' && r.uri.path == '/api/auth/token',
+            ),
+            isTrue,
+          );
+          expect(store.stored, isNull);
+          expect(cache.clears, 1);
+          expect(history.records, isEmpty);
+          expect(pendingUploads.uploads, isEmpty);
+          expect(
+            container.read(connectionControllerProvider).value,
+            isA<Disconnected>(),
+          );
+          expect(container.read(instanceClientProvider), isNull);
+        },
+      );
+    });
+  });
+
   test('credentials never print the API Key', () {
     expect(credentials.toString(), isNot(contains(FakeInstance.validKey)));
   });
@@ -261,5 +393,236 @@ void main() {
 
     expect(logs, isNotEmpty);
     expect(logs.join('\n'), isNot(contains(FakeInstance.validKey)));
+  });
+
+  group('signIn', () {
+    test(
+      'sends resolved deviceName, verifies session and read access, and stores '
+      'only URL and issued API Key',
+      () async {
+        final container = testContainer(
+          instance: instance,
+          store: store,
+          deviceName: 'iPhone 15',
+        );
+        await container.read(connectionControllerProvider.future);
+
+        final result = await container
+            .read(connectionControllerProvider.notifier)
+            .signIn(
+              url: credentials.url,
+              username: FakeInstance.validUsername,
+              password: FakeInstance.validPassword,
+            );
+
+        expect(result, isA<SignInSuccess>());
+        final issuedKey = (result as SignInSuccess).apiKey;
+        expect(store.stored?.url, credentials.url);
+        expect(store.stored?.apiKey, issuedKey);
+        expect(store.stored?.apiKey, isNot(FakeInstance.validPassword));
+        expect(
+          container.read(connectionControllerProvider).value,
+          isA<Connected>(),
+        );
+
+        final tokenRequest = instance.requests.firstWhere(
+          (r) => r.uri.path == '/api/auth/token',
+        );
+        expect(tokenRequest.data, {
+          'username': FakeInstance.validUsername,
+          'password': FakeInstance.validPassword,
+          'deviceName': 'iPhone 15',
+        });
+        expect(
+          instance.requests.any(
+            (r) =>
+                r.uri.path == '/api/documents' &&
+                r.headers['x-api-key'] == issuedKey,
+          ),
+          isTrue,
+        );
+      },
+    );
+
+    test('fails with InvalidCredentialsError and stores nothing', () async {
+      final container = makeContainer();
+      await container.read(connectionControllerProvider.future);
+
+      await expectLater(
+        container
+            .read(connectionControllerProvider.notifier)
+            .signIn(
+              url: credentials.url,
+              username: FakeInstance.validUsername,
+              password: 'wrong-password',
+            ),
+        throwsA(isA<InvalidCredentialsError>()),
+      );
+
+      expect(store.stored, isNull);
+      expect(
+        container.read(connectionControllerProvider).value,
+        isA<Disconnected>(),
+      );
+    });
+
+    test(
+      'fails with PasswordSignInDisabledError and stores nothing',
+      () async {
+        instance.passwordLoginEnabled = false;
+        final container = makeContainer();
+        await container.read(connectionControllerProvider.future);
+
+        await expectLater(
+          container
+              .read(connectionControllerProvider.notifier)
+              .signIn(
+                url: credentials.url,
+                username: FakeInstance.validUsername,
+                password: FakeInstance.validPassword,
+              ),
+          throwsA(isA<PasswordSignInDisabledError>()),
+        );
+
+        expect(store.stored, isNull);
+      },
+    );
+
+    test(
+      'fails with MissingScopeError if issued API Key lacks read access and '
+      'stores nothing',
+      () async {
+        instance.issuedKeyScopes = const {'chat'};
+        final container = makeContainer();
+        await container.read(connectionControllerProvider.future);
+
+        await expectLater(
+          container
+              .read(connectionControllerProvider.notifier)
+              .signIn(
+                url: credentials.url,
+                username: FakeInstance.validUsername,
+                password: FakeInstance.validPassword,
+              ),
+          throwsA(
+            isA<MissingScopeError>().having(
+              (e) => e.scope,
+              'scope',
+              ApiKeyScope.read,
+            ),
+          ),
+        );
+
+        expect(store.stored, isNull);
+      },
+    );
+
+    test(
+      'returns SignInTwoFactorRequired without connecting or storing anything',
+      () async {
+        instance.twoFactorRequired = true;
+        final container = makeContainer();
+        await container.read(connectionControllerProvider.future);
+
+        final result = await container
+            .read(connectionControllerProvider.notifier)
+            .signIn(
+              url: credentials.url,
+              username: FakeInstance.validUsername,
+              password: FakeInstance.validPassword,
+            );
+
+        expect(result, isA<SignInTwoFactorRequired>());
+        expect(store.stored, isNull);
+        expect(store.writes, 0);
+        expect(
+          container.read(connectionControllerProvider).value,
+          isA<Disconnected>(),
+        );
+      },
+    );
+
+    test(
+      'verifyTwoFactor exchanges ticket and code, checks read access, and stores '
+      'only URL and issued API Key',
+      () async {
+        instance.twoFactorRequired = true;
+        final container = makeContainer();
+        await container.read(connectionControllerProvider.future);
+
+        final challenge =
+            await container
+                    .read(connectionControllerProvider.notifier)
+                    .signIn(
+                      url: credentials.url,
+                      username: FakeInstance.validUsername,
+                      password: FakeInstance.validPassword,
+                    )
+                as SignInTwoFactorRequired;
+
+        await container
+            .read(connectionControllerProvider.notifier)
+            .verifyTwoFactor(
+              url: credentials.url,
+              ticket: challenge.ticket,
+              code: FakeInstance.validTwoFactorCode,
+            );
+
+        expect(store.stored, isNotNull);
+        expect(store.stored!.url, credentials.url);
+        expect(store.stored!.apiKey, isNotEmpty);
+        expect(store.stored!.apiKey, isNot(challenge.ticket));
+        expect(store.stored!.apiKey, isNot(FakeInstance.validTwoFactorCode));
+        expect(store.stored!.apiKey, isNot(FakeInstance.validPassword));
+        expect(
+          container.read(connectionControllerProvider).value,
+          isA<Connected>(),
+        );
+        expect(
+          instance.requests.any(
+            (r) =>
+                r.uri.path == '/api/documents' &&
+                r.headers['x-api-key'] == store.stored!.apiKey,
+          ),
+          isTrue,
+        );
+      },
+    );
+
+    test(
+      'verifyTwoFactor fails on invalid code without storing credentials',
+      () async {
+        instance.twoFactorRequired = true;
+        final container = makeContainer();
+        await container.read(connectionControllerProvider.future);
+
+        final challenge =
+            await container
+                    .read(connectionControllerProvider.notifier)
+                    .signIn(
+                      url: credentials.url,
+                      username: FakeInstance.validUsername,
+                      password: FakeInstance.validPassword,
+                    )
+                as SignInTwoFactorRequired;
+
+        await expectLater(
+          container
+              .read(connectionControllerProvider.notifier)
+              .verifyTwoFactor(
+                url: credentials.url,
+                ticket: challenge.ticket,
+                code: '000000',
+              ),
+          throwsA(isA<InvalidTwoFactorCodeError>()),
+        );
+
+        expect(store.stored, isNull);
+        expect(
+          container.read(connectionControllerProvider).value,
+          isA<Disconnected>(),
+        );
+      },
+    );
   });
 }

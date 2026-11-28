@@ -1,8 +1,8 @@
-/// Oldest Paperless-AI version the app supports: personal API Keys with
-/// scopes, Libraries and the Built-in Archive first appear in 4.5.0.
-const minimumInstanceVersion = '4.5.0';
+/// Oldest Paperless-AI version the app supports: native app sign-in
+/// (`POST /api/auth/token`, `DELETE /api/auth/token`) first appears in 4.8.0.
+const minimumInstanceVersion = '4.8.0';
 
-/// Whether [version] (for example `4.5.2` or `4.6.0-beta.1`) is at least
+/// Whether [version] (for example `4.8.0` or `4.9.0-beta.1`) is at least
 /// [minimumInstanceVersion]. Unparseable versions are not supported.
 bool isSupportedVersion(String version) {
   final found = _parse(version);

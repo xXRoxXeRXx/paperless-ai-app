@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/app_info/device_name.dart';
 import 'package:paperless_ai/core/cache/app_cache.dart';
 import 'package:paperless_ai/core/chat_history/chat_history_store.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
@@ -27,6 +28,7 @@ ProviderContainer testContainer({
   FakeChatHistoryStore? history,
   FakePendingUploadStore? pendingUploads,
   FakePreferenceStore? preferences,
+  String deviceName = 'Pixel 8',
   List<Override> overrides = const [],
 }) {
   final container = ProviderContainer(
@@ -44,6 +46,7 @@ ProviderContainer testContainer({
       preferenceStoreProvider.overrideWithValue(
         preferences ?? FakePreferenceStore(),
       ),
+      deviceNameProvider.overrideWithValue(AsyncData(deviceName)),
       ...overrides,
     ],
   );

@@ -265,7 +265,7 @@ class FakeMetadataItem {
 /// the app sent.
 class FakeInstance implements HttpClientAdapter {
   FakeInstance({
-    this.version = '4.5.2',
+    this.version = '4.8.0',
     this.archiveMode = FakeArchiveMode.builtin,
     this.ragEnabled = true,
     this.calendarEnabled = false,
@@ -279,6 +279,15 @@ class FakeInstance implements HttpClientAdapter {
   /// A personal key in the real `pai_<prefix>_<secret>` format, known by
   /// default with all scopes.
   static const validKey = 'pai_abcd1234_S3cretS3cretS3cretS3cret';
+
+  /// Default username accepted by `POST /api/auth/token`.
+  static const validUsername = 'alex';
+
+  /// Default password accepted by `POST /api/auth/token`.
+  static const validPassword = 'correct-horse-battery-staple';
+
+  /// Default two-factor verification code accepted by `POST /api/auth/token`.
+  static const validTwoFactorCode = '123456';
 
   /// The Documents `GET /api/documents` lists, in this order, cursor-paged.
   List<FakeDocument> documents = const [
@@ -364,6 +373,52 @@ class FakeInstance implements HttpClientAdapter {
   List<FakeCalendarEvent> calendarEvents = const [];
   bool setupRequired;
   final Map<String, FakeApiKey> keys;
+
+  /// Credentials accepted by `POST /api/auth/token`.
+  String signInUsername = validUsername;
+  String signInPassword = validPassword;
+
+  /// False disables password sign-in (`login.password: false` and 403
+  /// `password_login_disabled` on `POST /api/auth/token`).
+  bool passwordLoginEnabled = true;
+
+  /// When true, `POST /api/auth/token` answers HTTP 429.
+  bool signInRateLimited = false;
+
+  /// Optional `Retry-After` seconds sent when [signInRateLimited] is true.
+  int? signInRetryAfterSeconds;
+
+  /// When true, `POST /api/auth/token` with username/password returns a 2FA
+  /// challenge `{ twoFactor: true, ticket }` instead of issuing an API Key
+  /// immediately.
+  bool twoFactorRequired = false;
+
+  /// Two-factor verification code accepted for pending 2FA tickets.
+  String twoFactorCode = validTwoFactorCode;
+
+  /// When true, submitting a 2FA ticket responds as expired.
+  bool twoFactorTicketExpired = false;
+
+  /// When true, submitting a 2FA ticket responds as locked out.
+  bool twoFactorLocked = false;
+
+  /// Optional maximum failed 2FA attempts before locking the ticket.
+  int? twoFactorMaxAttempts;
+
+  /// Scopes granted to API Keys issued by `POST /api/auth/token` (default app
+  /// scopes in Paperless-AI v4.8.0).
+  Set<String> issuedKeyScopes = const {
+    'read',
+    'write',
+    'delete',
+    'metadata',
+    'upload',
+    'chat',
+  };
+
+  int _nextIssuedKey = 1;
+  int _nextTwoFactorTicket = 1;
+  final Map<String, _PendingTwoFactor> _pendingTwoFactorTickets = {};
 
   /// Simulates a network failure for every request.
   FakeNetworkFailure? networkFailure;
@@ -506,6 +561,9 @@ class FakeInstance implements HttpClientAdapter {
     if (method == 'GET' && path == '/health') {
       return _json(200, {'status': 'healthy', 'version': version});
     }
+    if (method == 'POST' && path == '/api/auth/token') {
+      return _handleAuthToken(options);
+    }
 
     // Auth, then rate limit, then scope (the server's hook order).
     if (account == null) {
@@ -537,7 +595,7 @@ class FakeInstance implements HttpClientAdapter {
         'code': 'admin_required',
       });
     }
-    if (!account.scopes.contains(route.scope)) {
+    if (route.scope != null && !account.scopes.contains(route.scope)) {
       return _json(403, {
         'error': namesMissingScope
             ? 'The API key does not have the "${route.scope}" scope'
@@ -607,8 +665,128 @@ class FakeInstance implements HttpClientAdapter {
       'version': version,
       'features': {'rag': ragEnabled, 'calendar': calendarEnabled},
       if (is45) 'archive': setupRequired ? null : _archive(),
-      'login': {'password': true, 'sso': null},
+      'login': {'password': passwordLoginEnabled, 'sso': null},
     };
+  }
+
+  ResponseBody _handleAuthToken(RequestOptions options) {
+    if (signInRateLimited) {
+      final s = signInRetryAfterSeconds;
+      return _json(
+        429,
+        {
+          'error': s != null
+              ? 'Too many sign-in attempts – try again in $s s'
+              : 'Too many sign-in attempts',
+          'code': 'rate_limited',
+        },
+        headers: {
+          if (s != null) 'retry-after': ['$s'],
+        },
+      );
+    }
+    final body = options.data;
+    if (body is! Map) {
+      return _json(400, {'error': 'Invalid request body'});
+    }
+    if (body.containsKey('ticket')) {
+      return _handleTwoFactorVerification(body);
+    }
+    if (!passwordLoginEnabled) {
+      return _json(403, {
+        'error': 'Password sign-in is disabled on this Instance',
+        'code': 'password_login_disabled',
+      });
+    }
+    final username = body['username'];
+    final password = body['password'];
+    final deviceName = body['deviceName'];
+    if (username is! String ||
+        password is! String ||
+        username != signInUsername ||
+        password != signInPassword) {
+      return _json(401, {
+        'error': 'Invalid username or password',
+        'code': 'invalid_credentials',
+      });
+    }
+    if (twoFactorRequired) {
+      final ticket = '2fa_ticket_${_nextTwoFactorTicket++}_s3cret';
+      _pendingTwoFactorTickets[ticket] = _PendingTwoFactor(
+        username: username,
+        deviceName: deviceName is String && deviceName.isNotEmpty
+            ? deviceName
+            : 'Mobile',
+      );
+      return _json(200, {'twoFactor': true, 'ticket': ticket});
+    }
+    return _issueAppKey(
+      username: username,
+      deviceName: deviceName is String && deviceName.isNotEmpty
+          ? deviceName
+          : 'Mobile',
+    );
+  }
+
+  ResponseBody _handleTwoFactorVerification(Map<Object?, Object?> body) {
+    if (twoFactorLocked) {
+      return _json(423, {
+        'error': 'Too many failed two-factor attempts',
+        'code': 'two_factor_locked',
+      });
+    }
+    if (twoFactorTicketExpired) {
+      return _json(401, {
+        'error': 'Two-factor ticket has expired',
+        'code': 'two_factor_ticket_expired',
+      });
+    }
+    final ticket = body['ticket'];
+    final code = body['code'];
+    final pending = ticket is String ? _pendingTwoFactorTickets[ticket] : null;
+    if (pending == null) {
+      return _json(401, {
+        'error': 'Two-factor ticket has expired',
+        'code': 'two_factor_ticket_expired',
+      });
+    }
+    if (code is! String || code != twoFactorCode) {
+      pending.failedAttempts++;
+      if (twoFactorMaxAttempts != null &&
+          pending.failedAttempts >= twoFactorMaxAttempts!) {
+        _pendingTwoFactorTickets.remove(ticket);
+        return _json(423, {
+          'error': 'Too many failed two-factor attempts',
+          'code': 'two_factor_locked',
+        });
+      }
+      return _json(401, {
+        'error': 'Invalid two-factor code',
+        'code': 'invalid_2fa_code',
+      });
+    }
+    _pendingTwoFactorTickets.remove(ticket);
+    return _issueAppKey(
+      username: pending.username,
+      deviceName: pending.deviceName,
+    );
+  }
+
+  ResponseBody _issueAppKey({
+    required String username,
+    required String deviceName,
+  }) {
+    final issuedKey =
+        'pai_app${_nextIssuedKey++}_S3cretS3cretS3cretS3cret';
+    keys[issuedKey] = FakeApiKey(
+      scopes: issuedKeyScopes,
+      username: username,
+    );
+    return _json(201, {
+      'token': issuedKey,
+      'name': 'App: $deviceName',
+      'scopes': issuedKeyScopes.toList(),
+    });
   }
 
   Map<String, Object?> _archive() => switch (archiveMode) {
@@ -647,6 +825,11 @@ class FakeInstance implements HttpClientAdapter {
   /// Routes by method and path pattern; path parameters are regex groups
   /// handed to the handler.
   static final List<_Route> _routes = [
+    _Route('DELETE', r'/api/auth/token', null, (fake, options, _) {
+      final key = _presentedKey(options);
+      if (key != null) fake.keys.remove(key);
+      return _json(200, {'ok': true});
+    }),
     _Route('GET', r'/api/documents', 'read', (fake, options, _) {
       return fake._listDocuments(options.uri.queryParameters);
     }),
@@ -1291,7 +1474,7 @@ class _Route {
 
   final String method;
   final RegExp pattern;
-  final String scope;
+  final String? scope;
 
   /// Members get 403 `admin_required` (checked before the scope).
   final bool adminOnly;
@@ -1301,4 +1484,12 @@ class _Route {
     RegExpMatch match,
   )
   handle;
+}
+
+class _PendingTwoFactor {
+  _PendingTwoFactor({required this.username, required this.deviceName});
+
+  final String username;
+  final String deviceName;
+  int failedAttempts = 0;
 }

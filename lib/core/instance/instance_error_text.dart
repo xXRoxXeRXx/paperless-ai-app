@@ -10,6 +10,11 @@ String instanceErrorText(AppLocalizations l10n, InstanceError error) =>
       CertificateError() => l10n.errorCertificate,
       TimeoutError() => l10n.errorTimeout,
       UnauthorizedError() => l10n.errorUnauthorized,
+      InvalidCredentialsError() => l10n.errorInvalidCredentials,
+      PasswordSignInDisabledError() => l10n.errorPasswordSignInDisabled,
+      InvalidTwoFactorCodeError() => l10n.errorInvalidTwoFactorCode,
+      TwoFactorTicketExpiredError() => l10n.errorTwoFactorTicketExpired,
+      TwoFactorLockedError() => l10n.errorTwoFactorLocked,
       MissingScopeError(scope: ApiKeyScope.read) =>
         l10n.errorMissingReadPermission,
       MissingScopeError(:final scope?) => l10n.errorMissingScope(scope.name),

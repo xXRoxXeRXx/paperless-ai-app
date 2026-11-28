@@ -1,11 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app_info/device_name.dart';
 import '../cache/app_cache.dart';
 import '../chat_history/chat_history_store.dart';
 import '../credentials/credential_store.dart';
 import '../credentials/credentials.dart';
 import '../instance/instance_client.dart';
 import '../instance/instance_error.dart';
+import '../instance/instance_url.dart';
 import '../instance/session_info.dart';
 import '../install/install_marker.dart';
 import '../upload/pending_upload_store.dart';
@@ -53,6 +55,67 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     await marker.markLaunched();
   }
 
+  Future<T> _withClient<T>(
+    InstanceUrl url,
+    Future<T> Function(InstanceClient client) run,
+  ) async {
+    final client = InstanceClient(
+      url: url,
+      httpAdapter: ref.read(instanceHttpAdapterProvider),
+    );
+    try {
+      return await run(client);
+    } finally {
+      client.close();
+    }
+  }
+
+  /// Checks that [url] reaches a supported, set-up Paperless-AI Instance
+  /// without authenticating. Throws an [InstanceError] otherwise; does not
+  /// change connection state or store credentials.
+  Future<SessionInfo> checkInstance(InstanceUrl url) =>
+      _withClient(url, (client) => client.fetchReachableSession());
+
+  /// Signs in to [url] with [username] and [password] using this device's
+  /// resolved name, then verifies the issued API Key, stores only [url] and
+  /// the issued API Key, and switches to [Connected]. Never persists
+  /// [password].
+  Future<SignInResult> signIn({
+    required InstanceUrl url,
+    required String username,
+    required String password,
+  }) async {
+    final deviceName = await ref.read(deviceNameProvider.future);
+    final result = await _withClient(
+      url,
+      (client) => client.signIn(
+        username: username,
+        password: password,
+        deviceName: deviceName,
+      ),
+    );
+    if (result case SignInSuccess(:final apiKey)) {
+      await connect(Credentials(url: url, apiKey: apiKey));
+    }
+    return result;
+  }
+
+  /// Completes a two-factor sign-in challenge for [url] using the transient
+  /// [ticket] and verification [code], then verifies the issued API Key,
+  /// stores only [url] and the issued API Key, and switches to [Connected].
+  /// Never persists [ticket] or [code].
+  Future<void> verifyTwoFactor({
+    required InstanceUrl url,
+    required String ticket,
+    required String code,
+  }) async {
+    final result = await _withClient(
+      url,
+      (client) => client.verifyTwoFactor(ticket: ticket, code: code),
+    );
+    await connect(Credentials(url: url, apiKey: result.apiKey));
+  }
+
   /// Runs the connection check against the Instance and, when it passes,
   /// stores [credentials] and switches to [Connected].
   ///
@@ -75,9 +138,24 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     }
   }
 
-  /// Deletes the stored credentials, every cached piece of data, all chat
-  /// history and the uploads kept for the next start.
+  /// Best-effort revokes the active API Key on the Instance, then deletes
+  /// the stored credentials, every cached piece of data, all chat history
+  /// and the uploads kept for the next start.
   Future<void> disconnect() async {
+    final status = state.value;
+    if (status is Connected) {
+      final client = InstanceClient.forCredentials(
+        status.credentials,
+        httpAdapter: ref.read(instanceHttpAdapterProvider),
+      );
+      try {
+        await client.signOut();
+      } on Object catch (_) {
+        // Best-effort Instance sign-out: never block local disconnect.
+      } finally {
+        client.close();
+      }
+    }
     await ref.read(credentialStoreProvider).clear();
     await ref.read(appCacheProvider).clear();
     await ref.read(chatHistoryStoreProvider).clear();
