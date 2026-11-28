@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:paperless_ai/core/theme/app_theme.dart';
 import 'package:paperless_ai/core/widgets/app_brand.dart';
 import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
 import 'package:paperless_ai/features/documents/presentation/documents_search_header.dart';
@@ -349,8 +350,19 @@ void main() {
         find.descendant(of: find.byType(SliverAppBar), matching: field),
         findsOneWidget,
       );
-      final bar = tester.widget<SearchBar>(find.byType(SearchBar));
+      final searchBarFinder = find.byType(SearchBar);
+      final bar = tester.widget<SearchBar>(searchBarFinder);
+      final colors = Theme.of(tester.element(searchBarFinder)).colorScheme;
       expect(bar.elevation?.resolve({}), 0);
+      expect(bar.leading, isNull);
+      expect(
+        find.descendant(
+          of: searchBarFinder,
+          matching: find.byIcon(Icons.search),
+        ),
+        findsNothing,
+      );
+      expect(bar.backgroundColor?.resolve({}), colors.cardSurface);
       expect(
         tester.getTopLeft(field).dy,
         lessThan(tester.getTopLeft(find.text('Good morning anna')).dy),

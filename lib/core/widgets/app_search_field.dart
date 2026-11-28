@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_tokens.dart';
 
-/// A one-line Material 3 search bar with a search icon and a clear button.
-/// Feature code uses this wrapper, never a raw [TextField] or [SearchBar],
-/// for searching.
+/// A one-line Material 3 search bar with an optional leading search icon and
+/// a clear button. Feature code uses this wrapper, never a raw [TextField] or
+/// [SearchBar], for searching.
 class AppSearchField extends StatelessWidget {
   const AppSearchField({
     super.key,
@@ -13,6 +13,8 @@ class AppSearchField extends StatelessWidget {
     required this.clearTooltip,
     this.onSubmitted,
     this.onCleared,
+    this.showLeadingIcon = true,
+    this.backgroundColor,
   });
 
   final TextEditingController controller;
@@ -26,6 +28,13 @@ class AppSearchField extends StatelessWidget {
   /// The user tapped the clear button; the text is already empty. Null
   /// when clearing only empties the field.
   final VoidCallback? onCleared;
+
+  /// Whether to show the leading magnifying-glass icon.
+  final bool showLeadingIcon;
+
+  /// Container fill colour. When null, Material 3's `SearchBar` default
+  /// (`surfaceContainerHigh`) is used.
+  final Color? backgroundColor;
 
   @override
   Widget build(BuildContext context) {
@@ -41,13 +50,16 @@ class AppSearchField extends StatelessWidget {
         hintText: hint,
         textInputAction: TextInputAction.search,
         onSubmitted: onSubmitted,
+        backgroundColor: backgroundColor == null
+            ? null
+            : WidgetStatePropertyAll(backgroundColor),
         // Flat, as in a Material 3 search app bar: no shadow lifting it
         // off the page.
         elevation: const WidgetStatePropertyAll(0),
         padding: const WidgetStatePropertyAll(
           EdgeInsets.symmetric(horizontal: AppSpacingTokens.md),
         ),
-        leading: const Icon(Icons.search),
+        leading: showLeadingIcon ? const Icon(Icons.search) : null,
         trailing: [
           ValueListenableBuilder<TextEditingValue>(
             valueListenable: controller,

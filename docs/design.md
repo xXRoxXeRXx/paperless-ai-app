@@ -47,7 +47,7 @@ Groups of rows, no section headings, one `AppSegmentedList` per group with verti
 
 ### Search
 
-`AppSearchField` is Material's `SearchBar`: a 56dp pill on `surfaceContainerHigh`, flat (elevation 0). On the Overview it sits in the floating app bar between the logo mark and the user avatar. A search mode (AI search) is shown by a selected `AppFilterChip` with the mode's icon in place of the check; deselecting it leaves the mode. It replaces the active-filter `AppInputChip`s, which that mode hides.
+`AppSearchField` is Material's `SearchBar`: a 56dp pill on `surfaceContainerHigh`, flat (elevation 0). On the Overview it sits in the floating app bar between the logo mark and the user avatar, on `cardSurface` and without the leading search icon. A search mode (AI search) is shown by a selected `AppFilterChip` with the mode's icon in place of the check; deselecting it leaves the mode. It replaces the active-filter `AppInputChip`s, which that mode hides.
 
 ### Menus
 
