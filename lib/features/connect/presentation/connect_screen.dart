@@ -1,8 +1,9 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/connection/connection_controller.dart';
-import '../../../core/credentials/credentials.dart';
+import '../../../core/instance/instance_client.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/instance/instance_url.dart';
@@ -15,9 +16,9 @@ import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
-enum _Step { url, apiKey, check }
+enum _Step { url, signIn }
 
-/// The three-step connect flow: Instance URL, API Key, connection check.
+/// The two-step connect flow: Instance URL, then username/password sign-in.
 ///
 /// On success the connection controller switches to connected and the
 /// router moves on to the home screen.
@@ -30,21 +31,25 @@ class ConnectScreen extends ConsumerStatefulWidget {
 
 class _ConnectScreenState extends ConsumerState<ConnectScreen> {
   final _urlController = TextEditingController();
-  final _keyController = TextEditingController();
+  final _usernameController = TextEditingController();
+  final _passwordController = TextEditingController();
 
   _Step _step = _Step.url;
   InstanceUrl? _url;
   String? _urlError;
   InstanceError? _urlCheckError;
   bool _checkingUrl = false;
-  String? _keyError;
-  InstanceError? _checkError;
-  bool _checking = false;
+
+  String? _usernameError;
+  String? _passwordError;
+  InstanceError? _signInError;
+  bool _signingIn = false;
 
   @override
   void dispose() {
     _urlController.dispose();
-    _keyController.dispose();
+    _usernameController.dispose();
+    _passwordController.dispose();
     super.dispose();
   }
 
@@ -73,7 +78,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
       if (!mounted) return;
       setState(() {
         _checkingUrl = false;
-        _step = _Step.apiKey;
+        _step = _Step.signIn;
       });
     } on InstanceError catch (e) {
       if (!mounted) return;
@@ -84,38 +89,48 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     }
   }
 
-  void _submitKey() {
-    if (_keyController.text.trim().isEmpty) {
-      setState(() => _keyError = AppLocalizations.of(context).connectKeyEmpty);
+  Future<void> _submitSignIn() async {
+    if (_signingIn) return;
+    final l10n = AppLocalizations.of(context);
+    final username = _usernameController.text.trim();
+    final password = _passwordController.text;
+    final usernameError = username.isEmpty ? l10n.connectUsernameEmpty : null;
+    final passwordError = password.isEmpty ? l10n.connectPasswordEmpty : null;
+    if (usernameError != null || passwordError != null) {
+      setState(() {
+        _usernameError = usernameError;
+        _passwordError = passwordError;
+      });
       return;
     }
-    setState(() {
-      _keyError = null;
-      _step = _Step.check;
-    });
-    _check();
-  }
 
-  Future<void> _check() async {
     setState(() {
-      _checking = true;
-      _checkError = null;
+      _usernameError = null;
+      _passwordError = null;
+      _signInError = null;
+      _signingIn = true;
     });
     try {
-      await ref
+      final result = await ref
           .read(connectionControllerProvider.notifier)
-          .connect(Credentials(url: _url!, apiKey: _keyController.text.trim()));
+          .signIn(url: _url!, username: username, password: password);
+      if (result is SignInSuccess) {
+        TextInput.finishAutofillContext();
+        _passwordController.clear();
+      }
     } on InstanceError catch (e) {
-      if (mounted) setState(() => _checkError = e);
+      if (mounted) setState(() => _signInError = e);
     } finally {
-      if (mounted) setState(() => _checking = false);
+      if (mounted) setState(() => _signingIn = false);
     }
   }
 
   void _goTo(_Step step) => setState(() {
     _step = step;
-    _checkError = null;
     _urlCheckError = null;
+    _signInError = null;
+    _usernameError = null;
+    _passwordError = null;
   });
 
   @override
@@ -131,24 +146,26 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
             constraints: const BoxConstraints(
               maxWidth: AppBreakpoints.readingWidth,
             ),
-            child: ListView(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.all(AppSpacingTokens.md),
-              children: [
-                Text(
-                  l10n.connectStep(_step.index + 1, _Step.values.length),
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: theme.colorScheme.primary,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    l10n.connectStep(_step.index + 1, _Step.values.length),
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: theme.colorScheme.primary,
+                    ),
                   ),
-                ),
-                const SizedBox(height: AppSpacingTokens.md),
-                _StepIndicator(current: _step),
-                const SizedBox(height: AppSpacingTokens.xl),
-                ...switch (_step) {
-                  _Step.url => _urlStep(l10n, theme),
-                  _Step.apiKey => _keyStep(l10n, theme),
-                  _Step.check => _checkStep(l10n),
-                },
-              ],
+                  const SizedBox(height: AppSpacingTokens.md),
+                  _StepIndicator(current: _step),
+                  const SizedBox(height: AppSpacingTokens.xl),
+                  ...switch (_step) {
+                    _Step.url => _urlStep(l10n, theme),
+                    _Step.signIn => _signInStep(l10n, theme),
+                  },
+                ],
+              ),
             ),
           ),
         ),
@@ -168,6 +185,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
       error: _urlError,
       monospace: true,
       autofocus: true,
+      enabled: !_checkingUrl,
       keyboardType: TextInputType.url,
       textInputAction: TextInputAction.next,
       onSubmitted: (_) => _submitUrl(),
@@ -208,8 +226,8 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     ],
   ];
 
-  List<Widget> _keyStep(AppLocalizations l10n, ThemeData theme) => [
-    Text(l10n.connectKeyTitle, style: theme.textTheme.headlineSmall),
+  List<Widget> _signInStep(AppLocalizations l10n, ThemeData theme) => [
+    Text(l10n.connectSignInTitle, style: theme.textTheme.headlineSmall),
     const SizedBox(height: AppSpacingTokens.md),
     AppSegmentedList(
       children: [
@@ -223,85 +241,83 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
       ],
     ),
     const SizedBox(height: AppSpacingTokens.lg),
-    AppOutlinedTextField(
-      fieldKey: const Key('connect.apiKey'),
-      controller: _keyController,
-      label: l10n.connectKeyLabel,
-      helper: l10n.connectKeyHelp,
-      error: _keyError,
-      monospace: true,
-      obscureText: true,
-      autofocus: true,
-      keyboardType: TextInputType.visiblePassword,
-      onSubmitted: (_) => _submitKey(),
+    AutofillGroup(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppOutlinedTextField(
+            fieldKey: const Key('connect.username'),
+            controller: _usernameController,
+            label: l10n.connectUsernameLabel,
+            error: _usernameError,
+            autofocus: true,
+            autocorrect: false,
+            enabled: !_signingIn,
+            autofillHints: const [AutofillHints.username],
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.next,
+          ),
+          const SizedBox(height: AppSpacingTokens.md),
+          AppOutlinedTextField(
+            fieldKey: const Key('connect.password'),
+            controller: _passwordController,
+            label: l10n.connectPasswordLabel,
+            helper: l10n.connectSignInHelp,
+            error: _passwordError,
+            obscureText: true,
+            enabled: !_signingIn,
+            autofillHints: const [AutofillHints.password],
+            keyboardType: TextInputType.visiblePassword,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _submitSignIn(),
+          ),
+        ],
+      ),
     ),
-    const SizedBox(height: AppSpacingTokens.lg),
-    AppButton(label: l10n.connectCheckButton, onPressed: _submitKey),
-    const SizedBox(height: AppSpacingTokens.sm),
-    AppButton(
-      label: l10n.connectBack,
-      style: AppButtonStyle.text,
-      onPressed: () => _goTo(_Step.url),
-    ),
-  ];
-
-  /// The check as rows, the way the Instance page shows a capabilities
-  /// check: a "checking" row, or the failure followed by rows to try
-  /// again or to change the key or the URL.
-  List<Widget> _checkStep(AppLocalizations l10n) {
-    final error = _checkError;
-    if (_checking || error == null) {
-      return [
-        AppSegmentedList(
-          children: [
-            AppListItem(
-              leading: const SizedBox.square(
-                dimension: AppSizeTokens.tonalIcon,
-                child: Padding(
-                  padding: EdgeInsets.all(AppSpacingTokens.sm),
-                  child: CircularProgressIndicator(),
-                ),
+    if (_signingIn) ...[
+      const SizedBox(height: AppSpacingTokens.md),
+      AppSegmentedList(
+        children: [
+          AppListItem(
+            leading: const SizedBox.square(
+              dimension: AppSizeTokens.tonalIcon,
+              child: Padding(
+                padding: EdgeInsets.all(AppSpacingTokens.sm),
+                child: CircularProgressIndicator(),
               ),
-              title: l10n.connectChecking,
             ),
-          ],
-        ),
-      ];
-    }
-    return [
+            title: l10n.connectSigningIn,
+          ),
+        ],
+      ),
+    ] else if (_signInError != null) ...[
+      const SizedBox(height: AppSpacingTokens.md),
       AppSegmentedList(
         children: [
           AppListItem(
             leadingIcon: Icons.error_outline,
             leadingIconTone: AppIconTone.error,
-            title: l10n.connectFailedTitle,
-            subtitle: instanceErrorText(l10n, error),
-          ),
-          AppListItem(
-            leadingIcon: Icons.refresh,
-            leadingIconTone: AppIconTone.secondary,
-            title: l10n.connectTryAgain,
-            onTap: _check,
-          ),
-          AppListItem(
-            leadingIcon: Icons.key_outlined,
-            leadingIconTone: AppIconTone.secondary,
-            title: l10n.connectEditKey,
-            onTap: () => _goTo(_Step.apiKey),
-          ),
-          AppListItem(
-            leadingIcon: Icons.dns_outlined,
-            leadingIconTone: AppIconTone.secondary,
-            title: l10n.connectEditUrl,
-            onTap: () => _goTo(_Step.url),
+            title: l10n.connectSignInFailedTitle,
+            subtitle: instanceErrorText(l10n, _signInError!),
           ),
         ],
       ),
-    ];
-  }
+    ],
+    const SizedBox(height: AppSpacingTokens.lg),
+    AppButton(
+      label: l10n.connectSignInButton,
+      onPressed: _signingIn ? null : _submitSignIn,
+    ),
+    const SizedBox(height: AppSpacingTokens.sm),
+    AppButton(
+      label: l10n.connectBack,
+      style: AppButtonStyle.text,
+      onPressed: _signingIn ? null : () => _goTo(_Step.url),
+    ),
+  ];
 }
 
-/// Three numbered dots joined by bars, with the step names below:
+/// Two numbered dots joined by a bar, with the step names below:
 /// finished steps carry a check, the current one is filled in `primary`.
 /// A finished step is announced as done.
 class _StepIndicator extends StatelessWidget {
@@ -311,8 +327,7 @@ class _StepIndicator extends StatelessWidget {
 
   static String _name(AppLocalizations l10n, _Step step) => switch (step) {
     _Step.url => l10n.connectUrlLabel,
-    _Step.apiKey => l10n.connectKeyLabel,
-    _Step.check => l10n.connectStepCheck,
+    _Step.signIn => l10n.connectStepSignIn,
   };
 
   @override
@@ -388,8 +403,7 @@ class _StepIndicator extends StatelessWidget {
                     _name(l10n, step),
                     textAlign: switch (step) {
                       _Step.url => TextAlign.start,
-                      _Step.apiKey => TextAlign.center,
-                      _Step.check => TextAlign.end,
+                      _Step.signIn => TextAlign.end,
                     },
                     style: labelStyle?.copyWith(
                       color: step == current

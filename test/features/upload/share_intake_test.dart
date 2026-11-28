@@ -74,10 +74,17 @@ void main() {
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.byKey(const Key('connect.apiKey')),
-      FakeInstance.validKey,
+      find.byKey(const Key('connect.username')),
+      FakeInstance.validUsername,
     );
-    await tester.tap(find.text('Check connection'));
+    await tester.enterText(
+      find.byKey(const Key('connect.password')),
+      FakeInstance.validPassword,
+    );
+    final signInButton = find.widgetWithText(FilledButton, 'Sign in');
+    await tester.ensureVisible(signInButton);
+    await tester.pumpAndSettle();
+    await tester.tap(signInButton);
     await tester.pumpAndSettle();
 
     expect(find.text('Choose files'), findsOneWidget);

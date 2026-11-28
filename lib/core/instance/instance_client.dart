@@ -44,6 +44,21 @@ class InstanceBinary {
   final String? contentType;
 }
 
+/// The outcome of signing in with `POST /api/auth/token`.
+sealed class SignInResult {
+  const SignInResult();
+}
+
+/// Sign-in succeeded and the Instance issued a personal API Key.
+final class SignInSuccess extends SignInResult {
+  const SignInSuccess({required this.apiKey});
+
+  final String apiKey;
+
+  @override
+  String toString() => 'SignInSuccess(apiKey: <redacted>)';
+}
+
 /// The HTTP seam under every [InstanceClient]. Null means dio's real
 /// network adapter; tests override it with a fake Instance.
 final instanceHttpAdapterProvider = Provider<HttpClientAdapter?>((ref) => null);
@@ -141,6 +156,45 @@ class InstanceClient {
     final session = await fetchReachableSession();
     if (!session.authenticated) throw const UnauthorizedError();
     return session;
+  }
+
+  /// `POST /api/auth/token`: signs in with [username], [password] and
+  /// [deviceName], omitting `scopes` so the Instance grants its default app
+  /// scopes.
+  ///
+  /// Throws [InvalidCredentialsError] on HTTP 401,
+  /// [PasswordSignInDisabledError] when password sign-in is disabled,
+  /// [RateLimitedError] on HTTP 429, or [NotPaperlessAiError] if the answer
+  /// does not carry an API Key.
+  Future<SignInResult> signIn({
+    required String username,
+    required String password,
+    required String deviceName,
+  }) async {
+    final Object? json;
+    try {
+      json = await postJson('/api/auth/token', {
+        'username': username,
+        'password': password,
+        'deviceName': deviceName,
+      }, quiet: true);
+    } on UnauthorizedError {
+      throw const InvalidCredentialsError();
+    } on ForbiddenError catch (e) {
+      if (e.code == 'password_login_disabled' ||
+          e.code == 'password_auth_disabled' ||
+          e.code == 'local_login_disabled') {
+        throw const PasswordSignInDisabledError();
+      }
+      rethrow;
+    }
+    if (json is Map) {
+      final token = json['token'];
+      if (token is String && token.isNotEmpty) {
+        return SignInSuccess(apiKey: token);
+      }
+    }
+    throw const NotPaperlessAiError();
   }
 
   /// `GET /api/libraries`: the Libraries the key may read (Built-in

@@ -280,6 +280,12 @@ class FakeInstance implements HttpClientAdapter {
   /// default with all scopes.
   static const validKey = 'pai_abcd1234_S3cretS3cretS3cretS3cret';
 
+  /// Default username accepted by `POST /api/auth/token`.
+  static const validUsername = 'alex';
+
+  /// Default password accepted by `POST /api/auth/token`.
+  static const validPassword = 'correct-horse-battery-staple';
+
   /// The Documents `GET /api/documents` lists, in this order, cursor-paged.
   List<FakeDocument> documents = const [
     FakeDocument(42, title: 'Invoice ACME 2026-10'),
@@ -364,6 +370,33 @@ class FakeInstance implements HttpClientAdapter {
   List<FakeCalendarEvent> calendarEvents = const [];
   bool setupRequired;
   final Map<String, FakeApiKey> keys;
+
+  /// Credentials accepted by `POST /api/auth/token`.
+  String signInUsername = validUsername;
+  String signInPassword = validPassword;
+
+  /// False disables password sign-in (`login.password: false` and 403
+  /// `password_login_disabled` on `POST /api/auth/token`).
+  bool passwordLoginEnabled = true;
+
+  /// When true, `POST /api/auth/token` answers HTTP 429.
+  bool signInRateLimited = false;
+
+  /// Optional `Retry-After` seconds sent when [signInRateLimited] is true.
+  int? signInRetryAfterSeconds;
+
+  /// Scopes granted to API Keys issued by `POST /api/auth/token` (default app
+  /// scopes in Paperless-AI v4.8.0).
+  Set<String> issuedKeyScopes = const {
+    'read',
+    'write',
+    'delete',
+    'metadata',
+    'upload',
+    'chat',
+  };
+
+  int _nextIssuedKey = 1;
 
   /// Simulates a network failure for every request.
   FakeNetworkFailure? networkFailure;
@@ -506,6 +539,9 @@ class FakeInstance implements HttpClientAdapter {
     if (method == 'GET' && path == '/health') {
       return _json(200, {'status': 'healthy', 'version': version});
     }
+    if (method == 'POST' && path == '/api/auth/token') {
+      return _handleAuthToken(options);
+    }
 
     // Auth, then rate limit, then scope (the server's hook order).
     if (account == null) {
@@ -607,8 +643,59 @@ class FakeInstance implements HttpClientAdapter {
       'version': version,
       'features': {'rag': ragEnabled, 'calendar': calendarEnabled},
       if (is45) 'archive': setupRequired ? null : _archive(),
-      'login': {'password': true, 'sso': null},
+      'login': {'password': passwordLoginEnabled, 'sso': null},
     };
+  }
+
+  ResponseBody _handleAuthToken(RequestOptions options) {
+    if (signInRateLimited) {
+      final s = signInRetryAfterSeconds;
+      return _json(
+        429,
+        {
+          'error': s != null
+              ? 'Too many sign-in attempts – try again in $s s'
+              : 'Too many sign-in attempts',
+          'code': 'rate_limited',
+        },
+        headers: {
+          if (s != null) 'retry-after': ['$s'],
+        },
+      );
+    }
+    if (!passwordLoginEnabled) {
+      return _json(403, {
+        'error': 'Password sign-in is disabled on this Instance',
+        'code': 'password_login_disabled',
+      });
+    }
+    final body = options.data;
+    if (body is! Map) {
+      return _json(400, {'error': 'Invalid request body'});
+    }
+    final username = body['username'];
+    final password = body['password'];
+    final deviceName = body['deviceName'];
+    if (username is! String ||
+        password is! String ||
+        username != signInUsername ||
+        password != signInPassword) {
+      return _json(401, {
+        'error': 'Invalid username or password',
+        'code': 'invalid_credentials',
+      });
+    }
+    final issuedKey =
+        'pai_app${_nextIssuedKey++}_S3cretS3cretS3cretS3cret';
+    keys[issuedKey] = FakeApiKey(
+      scopes: issuedKeyScopes,
+      username: username,
+    );
+    return _json(201, {
+      'token': issuedKey,
+      'name': 'App: ${deviceName is String && deviceName.isNotEmpty ? deviceName : 'Mobile'}',
+      'scopes': issuedKeyScopes.toList(),
+    });
   }
 
   Map<String, Object?> _archive() => switch (archiveMode) {

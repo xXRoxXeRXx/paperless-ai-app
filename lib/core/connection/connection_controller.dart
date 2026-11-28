@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app_info/device_name.dart';
 import '../cache/app_cache.dart';
 import '../chat_history/chat_history_store.dart';
 import '../credentials/credential_store.dart';
@@ -67,6 +68,36 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     } finally {
       client.close();
     }
+  }
+
+  /// Signs in to [url] with [username] and [password] using this device's
+  /// resolved name, then verifies the issued API Key, stores only [url] and
+  /// the issued API Key, and switches to [Connected]. Never persists
+  /// [password].
+  Future<SignInResult> signIn({
+    required InstanceUrl url,
+    required String username,
+    required String password,
+  }) async {
+    final deviceName = await ref.read(deviceNameProvider.future);
+    final client = InstanceClient(
+      url: url,
+      httpAdapter: ref.read(instanceHttpAdapterProvider),
+    );
+    final SignInResult result;
+    try {
+      result = await client.signIn(
+        username: username,
+        password: password,
+        deviceName: deviceName,
+      );
+    } finally {
+      client.close();
+    }
+    if (result case SignInSuccess(:final apiKey)) {
+      await connect(Credentials(url: url, apiKey: apiKey));
+    }
+    return result;
   }
 
   /// Runs the connection check against the Instance and, when it passes,

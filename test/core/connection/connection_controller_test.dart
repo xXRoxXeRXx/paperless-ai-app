@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
+import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/instance/session_info.dart';
@@ -298,5 +299,128 @@ void main() {
 
     expect(logs, isNotEmpty);
     expect(logs.join('\n'), isNot(contains(FakeInstance.validKey)));
+  });
+
+  group('signIn', () {
+    test(
+      'sends resolved deviceName, verifies session and read access, and stores '
+      'only URL and issued API Key',
+      () async {
+        final container = testContainer(
+          instance: instance,
+          store: store,
+          deviceName: 'iPhone 15',
+        );
+        await container.read(connectionControllerProvider.future);
+
+        final result = await container
+            .read(connectionControllerProvider.notifier)
+            .signIn(
+              url: credentials.url,
+              username: FakeInstance.validUsername,
+              password: FakeInstance.validPassword,
+            );
+
+        expect(result, isA<SignInSuccess>());
+        final issuedKey = (result as SignInSuccess).apiKey;
+        expect(store.stored?.url, credentials.url);
+        expect(store.stored?.apiKey, issuedKey);
+        expect(store.stored?.apiKey, isNot(FakeInstance.validPassword));
+        expect(
+          container.read(connectionControllerProvider).value,
+          isA<Connected>(),
+        );
+
+        final tokenRequest = instance.requests.firstWhere(
+          (r) => r.uri.path == '/api/auth/token',
+        );
+        expect(tokenRequest.data, {
+          'username': FakeInstance.validUsername,
+          'password': FakeInstance.validPassword,
+          'deviceName': 'iPhone 15',
+        });
+        expect(
+          instance.requests.any(
+            (r) =>
+                r.uri.path == '/api/documents' &&
+                r.headers['x-api-key'] == issuedKey,
+          ),
+          isTrue,
+        );
+      },
+    );
+
+    test('fails with InvalidCredentialsError and stores nothing', () async {
+      final container = makeContainer();
+      await container.read(connectionControllerProvider.future);
+
+      await expectLater(
+        container
+            .read(connectionControllerProvider.notifier)
+            .signIn(
+              url: credentials.url,
+              username: FakeInstance.validUsername,
+              password: 'wrong-password',
+            ),
+        throwsA(isA<InvalidCredentialsError>()),
+      );
+
+      expect(store.stored, isNull);
+      expect(
+        container.read(connectionControllerProvider).value,
+        isA<Disconnected>(),
+      );
+    });
+
+    test(
+      'fails with PasswordSignInDisabledError and stores nothing',
+      () async {
+        instance.passwordLoginEnabled = false;
+        final container = makeContainer();
+        await container.read(connectionControllerProvider.future);
+
+        await expectLater(
+          container
+              .read(connectionControllerProvider.notifier)
+              .signIn(
+                url: credentials.url,
+                username: FakeInstance.validUsername,
+                password: FakeInstance.validPassword,
+              ),
+          throwsA(isA<PasswordSignInDisabledError>()),
+        );
+
+        expect(store.stored, isNull);
+      },
+    );
+
+    test(
+      'fails with MissingScopeError if issued API Key lacks read access and '
+      'stores nothing',
+      () async {
+        instance.issuedKeyScopes = const {'chat'};
+        final container = makeContainer();
+        await container.read(connectionControllerProvider.future);
+
+        await expectLater(
+          container
+              .read(connectionControllerProvider.notifier)
+              .signIn(
+                url: credentials.url,
+                username: FakeInstance.validUsername,
+                password: FakeInstance.validPassword,
+              ),
+          throwsA(
+            isA<MissingScopeError>().having(
+              (e) => e.scope,
+              'scope',
+              ApiKeyScope.read,
+            ),
+          ),
+        );
+
+        expect(store.stored, isNull);
+      },
+    );
   });
 }
