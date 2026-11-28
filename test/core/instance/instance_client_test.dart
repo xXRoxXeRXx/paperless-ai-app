@@ -547,4 +547,86 @@ void main() {
       await pumpEventQueue();
     });
   });
+
+  group('sign in', () {
+    InstanceClient unauthenticatedClient() => InstanceClient(
+      url: InstanceUrl.parse(FakeInstance.baseUrl),
+      httpAdapter: instance,
+    );
+
+    test(
+      'POST /api/auth/token sends username, password and deviceName without scopes',
+      () async {
+        final result = await unauthenticatedClient().signIn(
+          username: FakeInstance.validUsername,
+          password: FakeInstance.validPassword,
+          deviceName: 'Pixel 8',
+        );
+
+        expect(result, isA<SignInSuccess>());
+        final apiKey = (result as SignInSuccess).apiKey;
+        expect(apiKey, isNotEmpty);
+        expect(result.toString(), isNot(contains(apiKey)));
+
+        final request = instance.requests.single;
+        expect(request.method, 'POST');
+        expect(request.uri.path, '/api/auth/token');
+        expect(request.headers.containsKey('x-api-key'), isFalse);
+        expect(request.data, {
+          'username': FakeInstance.validUsername,
+          'password': FakeInstance.validPassword,
+          'deviceName': 'Pixel 8',
+        });
+        expect((request.data as Map).containsKey('scopes'), isFalse);
+      },
+    );
+
+    test('wrong credentials throw InvalidCredentialsError', () async {
+      await expectLater(
+        unauthenticatedClient().signIn(
+          username: FakeInstance.validUsername,
+          password: 'wrong-password',
+          deviceName: 'Pixel 8',
+        ),
+        throwsA(isA<InvalidCredentialsError>()),
+      );
+    });
+
+    test(
+      'disabled password sign-in throws PasswordSignInDisabledError',
+      () async {
+        instance.passwordLoginEnabled = false;
+
+        await expectLater(
+          unauthenticatedClient().signIn(
+            username: FakeInstance.validUsername,
+            password: FakeInstance.validPassword,
+            deviceName: 'Pixel 8',
+          ),
+          throwsA(isA<PasswordSignInDisabledError>()),
+        );
+      },
+    );
+
+    test('rate-limited sign-in throws RateLimitedError with retryAfter', () async {
+      instance
+        ..signInRateLimited = true
+        ..signInRetryAfterSeconds = 45;
+
+      await expectLater(
+        unauthenticatedClient().signIn(
+          username: FakeInstance.validUsername,
+          password: FakeInstance.validPassword,
+          deviceName: 'Pixel 8',
+        ),
+        throwsA(
+          isA<RateLimitedError>().having(
+            (e) => e.retryAfter,
+            'retryAfter',
+            const Duration(seconds: 45),
+          ),
+        ),
+      );
+    });
+  });
 }

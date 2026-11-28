@@ -172,51 +172,55 @@
   "@connectBack": {
     "description": "Button that goes to the previous step."
   },
-  "connectKeyTitle": "Paste your API Key",
-  "@connectKeyTitle": {
-    "description": "Headline of step 2 (API Key)."
+  "connectSignInTitle": "Sign in to your Instance",
+  "@connectSignInTitle": {
+    "description": "Headline of step 2 (Sign in)."
   },
-  "connectKeyLabel": "API Key",
-  "@connectKeyLabel": {
-    "description": "Label of the API Key field."
+  "connectUsernameLabel": "Username",
+  "@connectUsernameLabel": {
+    "description": "Label of the username field in the sign-in step."
   },
-  "connectKeyHelp": "Create a personal API Key in Paperless-AI under your account and paste it here. It is stored only in this device's secure storage.",
-  "@connectKeyHelp": {
-    "description": "Help text under the API Key field."
+  "connectUsernameEmpty": "Enter your username first.",
+  "@connectUsernameEmpty": {
+    "description": "Validation message when the username field is empty."
   },
-  "connectKeyEmpty": "Paste your API Key first.",
-  "@connectKeyEmpty": {
-    "description": "Validation message when the key field is empty."
+  "connectPasswordLabel": "Password",
+  "@connectPasswordLabel": {
+    "description": "Label of the password field in the sign-in step."
   },
-  "connectCheckButton": "Check connection",
-  "@connectCheckButton": {
-    "description": "Button that starts the connection check."
+  "connectPasswordEmpty": "Enter your password first.",
+  "@connectPasswordEmpty": {
+    "description": "Validation message when the password field is empty."
+  },
+  "connectSignInHelp": "Your password is used once to sign in and is not stored on this device.",
+  "@connectSignInHelp": {
+    "description": "Help text under the password field explaining that the password is not persisted."
+  },
+  "connectSignInButton": "Sign in",
+  "@connectSignInButton": {
+    "description": "Primary button that submits username and password."
   },
   "connectChecking": "Checking the connection…",
   "@connectChecking": {
-    "description": "Shown while the connection check runs."
+    "description": "Shown while the Instance URL is being checked."
+  },
+  "connectSigningIn": "Signing in…",
+  "@connectSigningIn": {
+    "description": "Shown while signing in to the Instance."
   },
   "connectFailedTitle": "Could not connect",
   "@connectFailedTitle": {
-    "description": "Headline when the connection check failed."
+    "description": "Headline when checking the Instance URL failed."
   },
-  "connectTryAgain": "Try again",
-  "@connectTryAgain": {
-    "description": "Button that repeats the connection check."
-  },
-  "connectEditUrl": "Change URL",
-  "@connectEditUrl": {
-    "description": "Button that returns to the URL step."
-  },
-  "connectEditKey": "Change API Key",
-  "@connectEditKey": {
-    "description": "Button that returns to the API Key step."
+  "connectSignInFailedTitle": "Could not sign in",
+  "@connectSignInFailedTitle": {
+    "description": "Headline when signing in to the Instance failed."
   },
   "errorInvalidUrl": "This is not a valid address.",
   "@errorInvalidUrl": {
     "description": "Error: the URL cannot be parsed."
   },
-  "errorInsecureUrl": "The address must start with https://. Plain http is not supported because it would expose your API Key.",
+  "errorInsecureUrl": "The address must start with https://. Plain http is not supported because it would expose your credentials.",
   "@errorInsecureUrl": {
     "description": "Error: the URL uses plain http."
   },
@@ -235,6 +239,14 @@
   "errorUnauthorized": "The API Key is invalid or has expired.",
   "@errorUnauthorized": {
     "description": "Error: HTTP 401."
+  },
+  "errorInvalidCredentials": "The username or password is incorrect.",
+  "@errorInvalidCredentials": {
+    "description": "Error: wrong username or password when signing in."
+  },
+  "errorPasswordSignInDisabled": "Password sign-in is disabled on this Instance.",
+  "@errorPasswordSignInDisabled": {
+    "description": "Error: the Instance does not allow username/password sign-in (for example SSO-only setups)."
   },
   "errorMissingReadPermission": "This API Key is not allowed to read documents. Give it the \"read\" permission in Paperless-AI.",
   "@errorMissingReadPermission": {
@@ -1520,9 +1532,9 @@
   "@startHighlightOwnInstance": {
     "description": "Start screen highlight pill: the app talks only to the user's own Paperless-AI Instance."
   },
-  "connectStepCheck": "Connection check",
-  "@connectStepCheck": {
-    "description": "Name of the third connect step in the step indicator."
+  "connectStepSignIn": "Sign in",
+  "@connectStepSignIn": {
+    "description": "Name of the second connect step in the step indicator."
   },
   "connectStepDone": "{step}, done",
   "@connectStepDone": {

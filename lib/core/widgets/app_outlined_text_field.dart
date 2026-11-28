@@ -18,6 +18,9 @@ class AppOutlinedTextField extends StatelessWidget {
     this.monospace = false,
     this.obscureText = false,
     this.autofocus = false,
+    this.autocorrect,
+    this.enabled = true,
+    this.autofillHints,
     this.keyboardType,
     this.textInputAction,
     this.onSubmitted,
@@ -42,6 +45,11 @@ class AppOutlinedTextField extends StatelessWidget {
   /// keyboard learning.
   final bool obscureText;
   final bool autofocus;
+
+  /// Overrides autocorrect (defaults to off for [monospace] and [obscureText]).
+  final bool? autocorrect;
+  final bool enabled;
+  final Iterable<String>? autofillHints;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onSubmitted;
@@ -49,9 +57,11 @@ class AppOutlinedTextField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final useAutocorrect = autocorrect ?? (!monospace && !obscureText);
     return TextField(
       key: fieldKey,
       controller: controller,
+      enabled: enabled,
       style: monospace
           ? theme.textTheme.bodyLarge?.copyWith(
               fontFamily: AppTypeTokens.monospaceFamily,
@@ -59,9 +69,10 @@ class AppOutlinedTextField extends StatelessWidget {
           : null,
       autofocus: autofocus,
       obscureText: obscureText,
-      autocorrect: !monospace && !obscureText,
-      enableSuggestions: !monospace && !obscureText,
+      autocorrect: useAutocorrect,
+      enableSuggestions: useAutocorrect,
       enableIMEPersonalizedLearning: !obscureText,
+      autofillHints: autofillHints,
       keyboardType: keyboardType,
       textInputAction: textInputAction,
       onSubmitted: onSubmitted,

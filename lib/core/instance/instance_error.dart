@@ -41,6 +41,17 @@ final class UnauthorizedError extends InstanceError {
   const UnauthorizedError();
 }
 
+/// HTTP 401 on `POST /api/auth/token`: the username or password is wrong.
+final class InvalidCredentialsError extends InstanceError {
+  const InvalidCredentialsError();
+}
+
+/// HTTP 403 on `POST /api/auth/token`: password sign-in is disabled on this
+/// Instance (for example SSO/OIDC-only setups).
+final class PasswordSignInDisabledError extends InstanceError {
+  const PasswordSignInDisabledError();
+}
+
 /// A permission an API Key can be given on the Instance.
 enum ApiKeyScope {
   read,
