@@ -255,6 +255,100 @@ void main() {
     expect(container.read(instanceClientProvider), isNull);
   });
 
+  group('disconnect server sign-out', () {
+    test(
+      'revokes the active API Key via DELETE /api/auth/token before clearing '
+      'local state',
+      () async {
+        store.stored = credentials;
+        history.records['archive-1'] = '{}';
+        pendingUploads.uploads = [
+          const PendingUpload(documentId: 1000, fileName: 'Letter.pdf'),
+        ];
+
+        var localStateIntactDuringSignOut = false;
+        instance.failRequest = (request) {
+          if (request.method == 'DELETE' &&
+              request.uri.path == '/api/auth/token') {
+            localStateIntactDuringSignOut =
+                store.stored != null &&
+                cache.clears == 0 &&
+                history.records.isNotEmpty &&
+                pendingUploads.uploads.isNotEmpty;
+          }
+          return null;
+        };
+
+        final container = makeContainer();
+        await container.read(connectionControllerProvider.future);
+
+        await container.read(connectionControllerProvider.notifier).disconnect();
+
+        expect(localStateIntactDuringSignOut, isTrue);
+        final signOutRequest = instance.requests.singleWhere(
+          (r) => r.method == 'DELETE' && r.uri.path == '/api/auth/token',
+        );
+        expect(signOutRequest.headers['x-api-key'], FakeInstance.validKey);
+        expect(instance.keys.containsKey(FakeInstance.validKey), isFalse);
+        expect(store.stored, isNull);
+        expect(cache.clears, 1);
+        expect(history.records, isEmpty);
+        expect(pendingUploads.uploads, isEmpty);
+        expect(
+          container.read(connectionControllerProvider).value,
+          isA<Disconnected>(),
+        );
+      },
+    );
+
+    final signOutFailures = <String, void Function(FakeInstance)>{
+      'network unreachable': (f) =>
+          f.networkFailure = FakeNetworkFailure.unreachable,
+      'timeout': (f) => f.networkFailure = FakeNetworkFailure.timeout,
+      '401 already revoked': (f) => f.keys.clear(),
+      '404 not found': (f) => f.failRequest = (r) =>
+          r.method == 'DELETE' && r.uri.path == '/api/auth/token' ? 404 : null,
+      '500 internal error': (f) => f.serverErrorStatus = 500,
+    };
+
+    signOutFailures.forEach((name, configure) {
+      test(
+        'still clears all local state when DELETE /api/auth/token fails with '
+        '$name',
+        () async {
+          store.stored = credentials;
+          history.records['archive-1'] = '{}';
+          pendingUploads.uploads = [
+            const PendingUpload(documentId: 1000, fileName: 'Letter.pdf'),
+          ];
+          configure(instance);
+          final container = makeContainer();
+          await container.read(connectionControllerProvider.future);
+
+          await container
+              .read(connectionControllerProvider.notifier)
+              .disconnect();
+
+          expect(
+            instance.requests.any(
+              (r) => r.method == 'DELETE' && r.uri.path == '/api/auth/token',
+            ),
+            isTrue,
+          );
+          expect(store.stored, isNull);
+          expect(cache.clears, 1);
+          expect(history.records, isEmpty);
+          expect(pendingUploads.uploads, isEmpty);
+          expect(
+            container.read(connectionControllerProvider).value,
+            isA<Disconnected>(),
+          );
+          expect(container.read(instanceClientProvider), isNull);
+        },
+      );
+    });
+  });
+
   test('credentials never print the API Key', () {
     expect(credentials.toString(), isNot(contains(FakeInstance.validKey)));
   });

@@ -279,6 +279,13 @@ class InstanceClient {
     ];
   }
 
+  /// `DELETE /api/auth/token`: revokes the active API Key on the Instance.
+  /// Accepts any 2xx response (including 204 No Content).
+  Future<void> signOut() => _guard(() async {
+    final response = await _call<String>('DELETE', '/api/auth/token');
+    _expectSuccess(response, response.data);
+  }, quiet: true);
+
   /// Probes the `read`, `chat` and `upload` scopes, one after the other so
   /// a failure (429, network) keeps its [InstanceError] type.
   Future<KeyScopes> probeScopes() async => KeyScopes(

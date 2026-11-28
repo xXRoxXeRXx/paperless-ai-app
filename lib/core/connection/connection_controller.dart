@@ -144,9 +144,24 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     }
   }
 
-  /// Deletes the stored credentials, every cached piece of data, all chat
-  /// history and the uploads kept for the next start.
+  /// Best-effort revokes the active API Key on the Instance, then deletes
+  /// the stored credentials, every cached piece of data, all chat history
+  /// and the uploads kept for the next start.
   Future<void> disconnect() async {
+    final status = state.value;
+    if (status is Connected) {
+      final client = InstanceClient.forCredentials(
+        status.credentials,
+        httpAdapter: ref.read(instanceHttpAdapterProvider),
+      );
+      try {
+        await client.signOut();
+      } on Object catch (_) {
+        // Best-effort server sign-out: never block local disconnect.
+      } finally {
+        client.close();
+      }
+    }
     await ref.read(credentialStoreProvider).clear();
     await ref.read(appCacheProvider).clear();
     await ref.read(chatHistoryStoreProvider).clear();
