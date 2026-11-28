@@ -6,11 +6,12 @@ import '../../../app/router.dart';
 import '../../../core/widgets/app_search_field.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../documents/presentation/document_list_controller.dart';
+import 'user_avatar.dart';
 
-/// The search bar in the Overview's app bar, between the brand mark and the
-/// user avatar. Submitting words searches the Documents with them in the
-/// Documents tab and empties the field again; blank input does nothing. No
-/// filters or semantic toggle: those live in the Documents tab.
+/// The full-width search bar in the Overview's app bar, with the user avatar
+/// inside its trailing edge. Submitting words searches the Documents with
+/// them in the Documents tab and empties the field again; blank input does
+/// nothing. No filters or semantic toggle: those live in the Documents tab.
 class OverviewSearch extends ConsumerStatefulWidget {
   const OverviewSearch({super.key});
 
@@ -46,6 +47,7 @@ class _OverviewSearchState extends ConsumerState<OverviewSearch> {
       // The search field of a Material 3 search app bar
       // (`AppBarTokens.SearchContainerColor`).
       backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
+      trailing: const [UserAvatar()],
     );
   }
 }

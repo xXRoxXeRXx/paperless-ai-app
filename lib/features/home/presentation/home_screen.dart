@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../core/widgets/app_brand.dart';
 import '../../../core/widgets/app_refresh.dart';
 import '../../../core/widgets/app_segmented_list.dart';
 import '../../calendar/presentation/calendar_providers.dart';
@@ -15,14 +14,13 @@ import 'overview_search.dart';
 import 'recent_chats.dart';
 import 'recent_documents.dart';
 import 'upcoming_events.dart';
-import 'user_avatar.dart';
 
-/// The Overview tab: a floating app bar (logo, search bar and user avatar)
-/// that scrolls away behind a semi-transparent status bar, followed by the
-/// greeting, the next dates found in Documents (when the Calendar is
-/// available), the user's latest Documents and saved chats, with the FAB menu
-/// for scanning and uploading ([AddDocumentFab]) when the [Capabilities]
-/// allow it.
+/// The Overview tab: a floating full-width search bar (with the user avatar
+/// inside its trailing edge) that scrolls away behind a semi-transparent
+/// status bar, followed by the greeting, the next dates found in Documents
+/// (when the Calendar is available), the user's latest Documents and saved
+/// chats, with the FAB menu for scanning and uploading ([AddDocumentFab])
+/// when the [Capabilities] allow it.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -83,20 +81,10 @@ class HomeScreen extends ConsumerWidget {
                         padding: EdgeInsets.fromLTRB(
                           AppSpacingTokens.md,
                           AppSpacingTokens.sm,
-                          AppSpacingTokens.sm,
+                          AppSpacingTokens.md,
                           0,
                         ),
-                        child: Row(
-                          children: [
-                            AppBrandMark(),
-                            SizedBox(width: AppSpacingTokens.smd),
-                            Expanded(child: OverviewSearch()),
-                            SizedBox(width: AppSpacingTokens.xs),
-                            // The user's profile picture, level with the logo
-                            // and search bar; tapping it opens Settings.
-                            UserAvatar(),
-                          ],
-                        ),
+                        child: OverviewSearch(),
                       ),
                     ),
                     SliverPadding(

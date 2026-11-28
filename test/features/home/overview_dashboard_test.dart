@@ -39,36 +39,26 @@ void main() {
       await _startConnected(tester, instance);
 
       final appBar = find.byType(SliverAppBar);
-      final logo = find.descendant(
-        of: appBar,
-        matching: find.byType(AppBrandMark),
-      );
       final search = find.descendant(
         of: appBar,
         matching: find.byType(SearchBar),
       );
       final avatar = find.descendant(
-        of: appBar,
+        of: search,
         matching: find.byType(CircleAvatar),
       );
-      expect(logo, findsOneWidget);
       expect(search, findsOneWidget);
       expect(avatar, findsOneWidget);
+      final appBarRect = tester.getRect(find.byType(AppBar));
+      final searchRect = tester.getRect(search);
+      final avatarRect = tester.getRect(avatar);
+      expect(avatarRect.center.dy, closeTo(searchRect.center.dy, 1));
+      expect(avatarRect.right, lessThanOrEqualTo(searchRect.right));
       expect(
-        tester.getCenter(avatar).dy,
-        closeTo(tester.getCenter(logo).dy, 1),
+        searchRect.left - appBarRect.left,
+        closeTo(appBarRect.right - searchRect.right, 1),
       );
-      expect(
-        tester.getCenter(search).dy,
-        closeTo(tester.getCenter(logo).dy, 1),
-      );
-      expect(tester.getRect(logo).right, lessThan(tester.getRect(search).left));
-      expect(
-        tester.getRect(search).right,
-        lessThan(tester.getRect(avatar).left),
-      );
-      final size = tester.getSize(avatar);
-      expect(size.width, size.height);
+      expect(avatarRect.width, avatarRect.height);
     });
 
     testWidgets('without a profile picture shows the initials of the '
@@ -152,14 +142,25 @@ void main() {
       expect(find.widgetWithText(AppBar, 'Settings'), findsOneWidget);
     });
 
-    testWidgets('the app bar shows the logo mark without "Paperless-AI" text '
-        'or a version', (tester) async {
+    testWidgets('the app bar shows a full-width search bar with the avatar '
+        'inside it and no logo, "Paperless-AI" text or version', (
+      tester,
+    ) async {
       await _startConnected(tester, FakeInstance(version: '4.6.1'));
 
       final appBar = find.byType(SliverAppBar);
+      final searchBar = find.descendant(
+        of: appBar,
+        matching: find.byType(SearchBar),
+      );
+      expect(searchBar, findsOneWidget);
+      expect(
+        find.descendant(of: searchBar, matching: find.byType(CircleAvatar)),
+        findsOneWidget,
+      );
       expect(
         find.descendant(of: appBar, matching: find.byType(AppBrandMark)),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
         find.descendant(of: appBar, matching: find.text('Paperless-AI')),
