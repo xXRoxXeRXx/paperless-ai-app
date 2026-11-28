@@ -42,6 +42,7 @@ class Capabilities {
     this.uploadLibraries = const [],
     this.username,
     this.displayName,
+    this.avatarUrl,
   });
 
   /// Derives the Capabilities from what the Instance reported.
@@ -78,6 +79,7 @@ class Capabilities {
       instanceVersion: session.version,
       username: session.user?.username,
       displayName: session.user?.displayName,
+      avatarUrl: session.user?.avatarUrl,
       canRead: scopes.read,
       archiveChat: session.ragEnabled
           ? documentChat
@@ -103,6 +105,10 @@ class Capabilities {
   /// The user's display name; null when none is set or the Instance is
   /// older than 4.8.
   final String? displayName;
+
+  /// Path of the user's profile picture on the Instance; null when there
+  /// is none or the Instance is older than 4.8.
+  final String? avatarUrl;
 
   /// How to address the user: the display name, or else the username.
   String? get userName => displayName ?? username;

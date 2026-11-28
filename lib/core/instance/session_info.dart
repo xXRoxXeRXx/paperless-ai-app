@@ -31,13 +31,23 @@ enum UserRole {
 
 /// The user behind the API Key. Absent for the pre-4.5 global key.
 class SessionUser {
-  const SessionUser({required this.username, this.displayName, this.role});
+  const SessionUser({
+    required this.username,
+    this.displayName,
+    this.avatarUrl,
+    this.role,
+  });
 
   final String username;
 
   /// The name the user chose to be shown by (Paperless-AI 4.8+); null when
   /// none is set or the Instance is older.
   final String? displayName;
+
+  /// Path of the user's profile picture on the Instance, such as
+  /// `/api/users/2/avatar?v=0123456789ab` (Paperless-AI 4.8+); null when
+  /// the user has none or the Instance is older.
+  final String? avatarUrl;
 
   /// Null when the Instance did not report a known role.
   final UserRole? role;
@@ -91,6 +101,10 @@ class SessionInfo {
               username: userJson['username'] as String,
               displayName: switch (userJson['displayName']) {
                 final String name when name.trim().isNotEmpty => name.trim(),
+                _ => null,
+              },
+              avatarUrl: switch (userJson['avatarUrl']) {
+                final String url when url.isNotEmpty => url,
                 _ => null,
               },
               role: UserRole.tryParse(userJson['role']),

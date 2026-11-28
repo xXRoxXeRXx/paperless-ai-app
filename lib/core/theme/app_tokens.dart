@@ -109,6 +109,9 @@ abstract final class AppSizeTokens {
   /// A standard icon, such as the one in a list row's tonal circle.
   static const icon = 24.0;
 
+  /// Diameter of the user's profile picture in an app bar.
+  static const avatar = 32.0;
+
   /// Diameter of the tonal circle behind a list row's leading icon.
   static const tonalIcon = 40.0;
 

@@ -33,6 +33,56 @@ Future<void> _startConnected(
 
 void main() {
   group('header', () {
+    testWidgets('shows the profile picture as a circle at the end of the app '
+        'bar, centred with the logo and title', (tester) async {
+      final instance = FakeInstance();
+      instance.keys[FakeInstance.validKey] = const FakeApiKey(hasAvatar: true);
+      await _startConnected(tester, instance);
+
+      final appBar = find.byType(AppBar);
+      final avatar = find.descendant(
+        of: appBar,
+        matching: find.byType(CircleAvatar),
+      );
+      expect(avatar, findsOneWidget);
+      final title = find.descendant(
+        of: appBar,
+        matching: find.text('Paperless-AI'),
+      );
+      final logo = find.descendant(
+        of: appBar,
+        matching: find.byType(AppBrandMark),
+      );
+      expect(
+        tester.getCenter(avatar).dy,
+        closeTo(tester.getCenter(title).dy, 1),
+      );
+      expect(
+        tester.getCenter(avatar).dy,
+        closeTo(tester.getCenter(logo).dy, 1),
+      );
+      expect(
+        tester.getCenter(avatar).dx,
+        greaterThan(tester.getCenter(title).dx),
+      );
+      final size = tester.getSize(avatar);
+      expect(size.width, size.height);
+    });
+
+    testWidgets('shows no profile picture when the user has none', (
+      tester,
+    ) async {
+      await _startConnected(tester, FakeInstance());
+
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byType(CircleAvatar),
+        ),
+        findsNothing,
+      );
+    });
+
     testWidgets('the app bar shows the logo mark and a large '
         '"Paperless-AI" title, without a version', (tester) async {
       await _startConnected(tester, FakeInstance(version: '4.6.1'));

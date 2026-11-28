@@ -12,6 +12,7 @@ import 'overview_greeting.dart';
 import 'overview_search.dart';
 import 'recent_chats.dart';
 import 'recent_documents.dart';
+import 'user_avatar.dart';
 
 /// The Overview tab: the user's latest Documents and saved chats, with
 /// the FAB menu for scanning and uploading ([AddDocumentFab]) when the
@@ -25,6 +26,11 @@ class HomeScreen extends ConsumerWidget {
       appBar: AppBar(
         centerTitle: false,
         title: const _BrandTitle(),
+        actions: const [
+          // The user's profile picture, level with the logo and title.
+          UserAvatar(),
+          SizedBox(width: AppSpacingTokens.md),
+        ],
         bottom: const OverviewSearch(),
       ),
       floatingActionButton: const AddDocumentFab(),
