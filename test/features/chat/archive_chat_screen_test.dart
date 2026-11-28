@@ -52,6 +52,44 @@ void _expectInlineFailure(WidgetTester tester, Finder text) {
 }
 
 void main() {
+  testWidgets('hides the Archive Chat title, paints a semi-transparent status '
+      'bar scrim and keeps the top-right action icons sticky while scrolling', (
+    tester,
+  ) async {
+    tester.view.padding = const FakeViewPadding(top: 24);
+    addTearDown(tester.view.resetPadding);
+    final longAnswer = List.generate(30, (i) => 'Line ${i + 1} of the answer.')
+        .join('\n\n');
+    final instance = FakeInstance()
+      ..chatChunks = [FakeSse.delta(longAnswer), FakeSse.done()];
+    await openArchiveChat(tester, instance);
+
+    expect(find.text('Archive Chat'), findsNothing);
+    final scrimFinder = find.byKey(const Key('chat-status-bar-scrim'));
+    expect(scrimFinder, findsOneWidget);
+    final scrimColor = tester.widget<ColoredBox>(scrimFinder).color;
+    expect(scrimColor.a, greaterThan(0));
+    expect(scrimColor.a, lessThan(1));
+
+    await sendChatQuestion(tester, 'Long question?');
+    await tester.pumpAndSettle();
+
+    final filterTopBefore = tester.getTopLeft(find.byTooltip('Filters')).dy;
+    final historyTopBefore = tester.getTopLeft(find.byIcon(Icons.history)).dy;
+
+    await tester.drag(find.byType(ListView).first, const Offset(0, 300));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getTopLeft(find.byTooltip('Filters')).dy,
+      closeTo(filterTopBefore, 0.5),
+    );
+    expect(
+      tester.getTopLeft(find.byIcon(Icons.history)).dy,
+      closeTo(historyTopBefore, 0.5),
+    );
+  });
+
   testWidgets('the answer streams in, with a progress line until text starts', (
     tester,
   ) async {

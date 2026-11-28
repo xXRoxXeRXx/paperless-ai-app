@@ -33,6 +33,8 @@ class ChatConversationView extends ConsumerStatefulWidget {
     required this.emptyTitle,
     required this.emptyMessage,
     this.starterPrompts = const [],
+    this.topPadding = 0,
+    this.header,
   });
 
   /// The conversation to show and drive.
@@ -44,6 +46,14 @@ class ChatConversationView extends ConsumerStatefulWidget {
 
   /// Questions offered before the first one; tapping one asks it.
   final List<ChatStarterPrompt> starterPrompts;
+
+  /// Extra top inset (e.g. status bar + floating top actions) so content
+  /// starts below sticky controls and scrolls behind the status bar.
+  final double topPadding;
+
+  /// Optional widget shown above the messages (e.g. active filter chips)
+  /// that scrolls away with the conversation.
+  final Widget? header;
 
   @override
   ConsumerState<ChatConversationView> createState() =>
@@ -188,15 +198,26 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
     final controller = ref.read(widget.chat.notifier);
     final messages = conversation.messages;
 
+    final hasHeader = widget.header != null;
+
     return Column(
       children: [
         Expanded(
           child: messages.isEmpty
-              ? ChatEmptyView(
-                  title: widget.emptyTitle,
-                  message: widget.emptyMessage,
-                  prompts: widget.starterPrompts,
-                  onAsk: controller.ask,
+              ? Column(
+                  children: [
+                    if (widget.topPadding > 0)
+                      SizedBox(height: widget.topPadding),
+                    if (hasHeader) widget.header!,
+                    Expanded(
+                      child: ChatEmptyView(
+                        title: widget.emptyTitle,
+                        message: widget.emptyMessage,
+                        prompts: widget.starterPrompts,
+                        onAsk: controller.ask,
+                      ),
+                    ),
+                  ],
                 )
               : Stack(
                   children: [
@@ -208,11 +229,26 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
                               onNotification: _onScroll,
                               child: ListView.builder(
                                 controller: _scroll,
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: AppSpacingTokens.md,
+                                padding: EdgeInsets.only(
+                                  top:
+                                      widget.topPadding +
+                                      (hasHeader ? 0 : AppSpacingTokens.md),
+                                  bottom: AppSpacingTokens.md,
                                 ),
-                                itemCount: messages.length,
-                                itemBuilder: (context, position) {
+                                itemCount:
+                                    messages.length + (hasHeader ? 1 : 0),
+                                itemBuilder: (context, index) {
+                                  if (hasHeader && index == 0) {
+                                    return Padding(
+                                      padding: const EdgeInsets.only(
+                                        bottom: AppSpacingTokens.sm,
+                                      ),
+                                      child: widget.header!,
+                                    );
+                                  }
+                                  final position = hasHeader
+                                      ? index - 1
+                                      : index;
                                   final message = messages[position];
                                   final sides = _readingPadding(
                                     constraints.maxWidth,
