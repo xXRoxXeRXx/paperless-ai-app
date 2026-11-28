@@ -32,20 +32,6 @@ Future<void> _openFilters(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// Scrolls the filter sheet until [label] is built and visible.
-Future<void> _reveal(WidgetTester tester, String label) async {
-  final sheet = find
-      .descendant(
-        of: find.byType(BottomSheet),
-        matching: find.byType(Scrollable),
-      )
-      .first;
-  await tester.scrollUntilVisible(find.text(label), 100, scrollable: sheet);
-  // Clear of the Done button below the list.
-  await tester.drag(sheet, const Offset(0, -300));
-  await tester.pumpAndSettle();
-}
-
 /// Shows the options of [category] through the sheet's button group.
 Future<void> _category(WidgetTester tester, String category) async {
   await tester.tap(
@@ -118,19 +104,23 @@ void main() {
     );
     expect(
       [for (final o in group.options) o.label],
-      ['Correspondent', 'Document type'],
+      ['Correspondent', 'Document type', 'Date'],
     );
     expect(group.selected, FilterCategory.correspondent);
     expect(_ends(tester, 'Allianz'), (true, false));
     expect(_ends(tester, 'City Power'), (false, false));
     expect(_ends(tester, 'Telekom'), (false, true));
     expect(find.text('Contract'), findsNothing);
+    expect(find.text('Created'), findsNothing);
 
     await _category(tester, 'Document type');
     expect(find.text('Allianz'), findsNothing);
     expect(_ends(tester, 'Contract'), (true, false));
     expect(_ends(tester, 'Invoice'), (false, true));
-    await _reveal(tester, 'Created');
+
+    await _category(tester, 'Date');
+    expect(find.text('Contract'), findsNothing);
+    expect(find.byType(AppSearchField), findsNothing);
     expect(_ends(tester, 'Created'), (true, true));
   });
 
@@ -217,7 +207,7 @@ void main() {
     await _openChat(tester, instance);
 
     await _openFilters(tester);
-    await _reveal(tester, 'Created');
+    await _category(tester, 'Date');
     await tester.tap(find.text('Created'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Switch to input'));
@@ -279,6 +269,12 @@ void main() {
     expect(find.text('City Water'), findsNothing);
     expect(find.text('Try again'), findsOneWidget);
 
+    // Date does not depend on the loaded filter options.
+    await _category(tester, 'Date');
+    expect(find.text('Created'), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
+
+    await _category(tester, 'Correspondent');
     fail = false;
     await tester.ensureVisible(find.text('Try again'));
     await tester.pumpAndSettle();

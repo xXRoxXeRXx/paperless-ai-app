@@ -92,6 +92,7 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
         FilterCategory.tags,
         FilterCategory.correspondent,
         FilterCategory.documentType,
+        FilterCategory.dates,
       ],
       optionsOf: (category) => switch (category) {
         FilterCategory.tags => _options(
@@ -117,6 +118,7 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
             documentTypeIds: toggleId(q.documentTypeIds, id, picked: checked),
           ),
         ),
+        FilterCategory.dates => const [],
       },
       dateRows: [
         AppListItem(

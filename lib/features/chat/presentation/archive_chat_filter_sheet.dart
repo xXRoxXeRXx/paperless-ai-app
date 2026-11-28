@@ -81,6 +81,7 @@ class ArchiveChatFilterSheet extends ConsumerWidget {
       categories: const [
         FilterCategory.correspondent,
         FilterCategory.documentType,
+        FilterCategory.dates,
       ],
       optionsOf: (category) => switch (category) {
         FilterCategory.correspondent => choices(
@@ -93,7 +94,7 @@ class ArchiveChatFilterSheet extends ConsumerWidget {
           filters.documentType,
           (f, v) => f.copyWith(documentType: v),
         ),
-        FilterCategory.tags => const [],
+        FilterCategory.tags || FilterCategory.dates => const [],
       },
       emptyText: l10n.chatFilterNoOptions,
       placeholder: switch (options) {

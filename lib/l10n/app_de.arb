@@ -186,7 +186,7 @@
   "filterDocumentType": "Dokumenttyp",
   "filterChipCorrespondent": "Von: {name}",
   "filterChipDocumentType": "Typ: {name}",
-  "filterDates": "Zeitraum",
+  "filterDates": "Datum",
   "filterCreated": "Erstellt",
   "filterAdded": "Hinzugefügt",
   "filterAnyTime": "Beliebig",

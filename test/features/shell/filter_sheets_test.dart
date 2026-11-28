@@ -22,16 +22,7 @@ Finder _inSheet(Finder finder) =>
 
 /// The parts of the open filter sheet from top to bottom, by name, as they
 /// are laid out.
-List<String> _layout(WidgetTester tester) {
-  final parts = {
-    'title': _inSheet(find.text('Filters')),
-    'categories': _inSheet(find.byType(AppButtonGroup<FilterCategory>)),
-    'search': _inSheet(find.byType(AppSearchField)),
-    'options': _inSheet(find.byType(AppCheckListItem)).first,
-    'dates': _inSheet(find.text('Dates')),
-    'created': _inSheet(find.text('Created')),
-    'done': _inSheet(find.text('Done')),
-  };
+List<String> _layout(WidgetTester tester, Map<String, Finder> parts) {
   final tops = {
     for (final MapEntry(:key, :value) in parts.entries)
       key: tester.getTopLeft(value).dy,
@@ -39,9 +30,42 @@ List<String> _layout(WidgetTester tester) {
   return parts.keys.toList()..sort((a, b) => tops[a]!.compareTo(tops[b]!));
 }
 
+Future<({List<String> options, List<String> dates})> _inspectSheet(
+  WidgetTester tester,
+) async {
+  expect(_inSheet(find.byType(AppFilterSheet)), findsOneWidget);
+  expect(_inSheet(find.text('Created')), findsNothing);
+  final options = _layout(tester, {
+    'title': _inSheet(find.text('Filters')),
+    'categories': _inSheet(find.byType(AppButtonGroup<FilterCategory>)),
+    'search': _inSheet(find.byType(AppSearchField)),
+    'options': _inSheet(find.byType(AppCheckListItem)).first,
+    'done': _inSheet(find.text('Done')),
+  });
+
+  await tester.tap(
+    find.descendant(
+      of: _inSheet(find.byType(AppButtonGroup<FilterCategory>)),
+      matching: find.text('Date'),
+    ),
+  );
+  await tester.pumpAndSettle();
+  expect(_inSheet(find.byType(AppSearchField)), findsNothing);
+  expect(_inSheet(find.byType(AppCheckListItem)), findsNothing);
+  final dates = _layout(tester, {
+    'title': _inSheet(find.text('Filters')),
+    'categories': _inSheet(find.byType(AppButtonGroup<FilterCategory>)),
+    'created': _inSheet(find.text('Created')),
+    'done': _inSheet(find.text('Done')),
+  });
+  return (options: options, dates: dates);
+}
+
 void main() {
   testWidgets('the Documents and Archive Chat filter sheets are built the '
-      'same way: categories, search, options, dates, Done', (tester) async {
+      'same way: categories, search and options or date rows, Done', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(400, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -55,28 +79,21 @@ void main() {
     await openTab(tester, 'Documents');
     await tester.tap(find.byTooltip('Filters'));
     await tester.pumpAndSettle();
-    expect(_inSheet(find.byType(AppFilterSheet)), findsOneWidget);
-    final documents = _layout(tester);
+    final documents = await _inspectSheet(tester);
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
 
     await openTab(tester, 'Chat');
     await tester.tap(find.byTooltip('Filters'));
     await tester.pumpAndSettle();
-    expect(_inSheet(find.byType(AppFilterSheet)), findsOneWidget);
-    final chat = _layout(tester);
+    final chat = await _inspectSheet(tester);
 
-    const order = [
-      'title',
-      'categories',
-      'search',
-      'options',
-      'dates',
-      'created',
-      'done',
-    ];
-    expect(documents, order);
-    expect(chat, order);
+    const optionsOrder = ['title', 'categories', 'search', 'options', 'done'];
+    const datesOrder = ['title', 'categories', 'created', 'done'];
+    expect(documents.options, optionsOrder);
+    expect(documents.dates, datesOrder);
+    expect(chat.options, optionsOrder);
+    expect(chat.dates, datesOrder);
 
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();

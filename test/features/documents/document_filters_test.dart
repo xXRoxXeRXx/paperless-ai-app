@@ -197,12 +197,13 @@ void main() {
     );
     expect(
       [for (final o in group.options) o.label],
-      ['Tags', 'Correspondent', 'Document type'],
+      ['Tags', 'Correspondent', 'Document type', 'Date'],
     );
     expect(group.selected, FilterCategory.tags);
     // The tag match (any, all, none) is no longer offered.
     expect(_option('Any'), findsNothing);
     expect(_option('None'), findsNothing);
+    expect(_option('Created'), findsNothing);
 
     // Each group is one segmented list: rounded at its ends only.
     await _reveal(tester, 'Invoice');
@@ -221,7 +222,15 @@ void main() {
     expect(_ends(tester, 'Bill'), (true, false));
     expect(_ends(tester, 'Letter'), (false, true));
 
-    await _reveal(tester, 'Added');
+    await _category(tester, 'Date');
+    expect(_option('Bill'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byType(AppSearchField),
+      ),
+      findsNothing,
+    );
     expect(_ends(tester, 'Created'), (true, false));
     expect(_ends(tester, 'Added'), (false, true));
   });
@@ -314,6 +323,7 @@ void main() {
     final instance = _instance();
     await _openDocuments(tester, instance);
     await _openFilters(tester);
+    await _category(tester, 'Date');
 
     await _pickRange(tester, 'Created', '05/01/2026', '09/30/2026');
     await _pickRange(tester, 'Added', '01/01/2026', '07/31/2026');

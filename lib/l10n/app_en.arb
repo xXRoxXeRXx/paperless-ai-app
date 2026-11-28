@@ -859,9 +859,9 @@
       }
     }
   },
-  "filterDates": "Dates",
+  "filterDates": "Date",
   "@filterDates": {
-    "description": "Filter sheet: date ranges section heading."
+    "description": "Filter sheet: button of the category button group that shows the date range filters."
   },
   "filterCreated": "Created",
   "@filterCreated": {

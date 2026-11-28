@@ -7,11 +7,10 @@ import 'app_button_group.dart';
 import 'app_check_list_item.dart';
 import 'app_list_item.dart';
 import 'app_search_field.dart';
-import 'app_section_heading.dart';
 import 'app_sheet_layout.dart';
 
 /// A kind of filter value whose options a filter sheet lists.
-enum FilterCategory { tags, correspondent, documentType }
+enum FilterCategory { tags, correspondent, documentType, dates }
 
 /// One option of a [FilterCategory] in an [AppFilterSheet].
 class AppFilterOption {
@@ -37,10 +36,11 @@ class AppFilterOption {
 
 /// The content of a filter sheet, the same for every list that can be
 /// filtered (Documents, Archive Chat; `docs/design.md`, Filter sheets):
-/// the title, a button group choosing the [categories] whose options are
-/// listed, a search field narrowing those options by name, the options as
-/// check rows of one segmented group, then the [dateRows] under a Dates
-/// heading, and Done at the bottom. Each change applies at once.
+/// the title, a button group choosing the [categories] shown, and Done at
+/// the bottom. For option categories, a search field narrows the options by
+/// name above one segmented group of check rows; for [FilterCategory.dates],
+/// the [dateRows] are shown directly as one segmented group without search.
+/// Each change applies at once.
 class AppFilterSheet extends StatefulWidget {
   const AppFilterSheet({
     super.key,
@@ -95,12 +95,14 @@ class _AppFilterSheetState extends State<AppFilterSheet> {
         FilterCategory.tags => l10n.filterTags,
         FilterCategory.correspondent => l10n.filterCorrespondent,
         FilterCategory.documentType => l10n.filterDocumentType,
+        FilterCategory.dates => l10n.filterDates,
       };
 
   String _hint(AppLocalizations l10n) => switch (_category) {
     FilterCategory.tags => l10n.filterSearchTags,
     FilterCategory.correspondent => l10n.filterSearchCorrespondents,
     FilterCategory.documentType => l10n.filterSearchDocumentTypes,
+    FilterCategory.dates => '',
   };
 
   List<Widget> _optionRows(AppLocalizations l10n) {
@@ -157,18 +159,20 @@ class _AppFilterSheetState extends State<AppFilterSheet> {
           },
         ),
         const SizedBox(height: AppSpacingTokens.md),
-        AppSearchField(
-          controller: _search,
-          hint: _hint(l10n),
-          clearTooltip: l10n.searchClear,
-        ),
-        const SizedBox(height: AppSpacingTokens.sm),
-        if (widget.placeholder case final placeholder?)
-          placeholder
-        else
-          ..._optionRows(l10n),
-        AppSectionHeading(l10n.filterDates),
-        ...appListSegments(widget.dateRows),
+        if (_category == FilterCategory.dates)
+          ...appListSegments(widget.dateRows)
+        else ...[
+          AppSearchField(
+            controller: _search,
+            hint: _hint(l10n),
+            clearTooltip: l10n.searchClear,
+          ),
+          const SizedBox(height: AppSpacingTokens.sm),
+          if (widget.placeholder case final placeholder?)
+            placeholder
+          else
+            ..._optionRows(l10n),
+        ],
       ],
     );
   }
