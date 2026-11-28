@@ -255,7 +255,7 @@ void main() {
     expect(container.read(instanceClientProvider), isNull);
   });
 
-  group('disconnect server sign-out', () {
+  group('disconnect Instance sign-out', () {
     test(
       'revokes the active API Key via DELETE /api/auth/token before clearing '
       'local state',
