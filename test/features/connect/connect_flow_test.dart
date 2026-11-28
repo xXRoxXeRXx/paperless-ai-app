@@ -215,10 +215,7 @@ void main() {
       (f) => f.serverErrorStatus = 500,
       'The Instance reported an internal error (500).',
     ),
-    'Instance too old': (
-      (f) => f.version = '4.7.0',
-      'Paperless-AI 4.7.0',
-    ),
+    'Instance too old': ((f) => f.version = '4.7.0', 'Paperless-AI 4.7.0'),
     'not Paperless-AI': (
       (f) => f.notPaperlessAi = true,
       'does not look like Paperless-AI',
@@ -358,16 +355,15 @@ void main() {
 
     expect(find.text('Anmeldung fehlgeschlagen'), findsOneWidget);
     expect(
-      find.text('Die Anmeldung mit Passwort ist auf dieser Instanz deaktiviert.'),
+      find.text(
+        'Die Anmeldung mit Passwort ist auf dieser Instanz deaktiviert.',
+      ),
       findsOneWidget,
     );
 
     instance.passwordLoginEnabled = true;
     await _signIn(tester, password: 'wrong', button: 'Anmelden');
-    expect(
-      find.text('Benutzername oder Passwort ist falsch.'),
-      findsOneWidget,
-    );
+    expect(find.text('Benutzername oder Passwort ist falsch.'), findsOneWidget);
 
     instance
       ..signInRateLimited = true
@@ -404,6 +400,24 @@ void main() {
     await tester.tap(back);
     await tester.pumpAndSettle();
     expect(find.text('Step 1 of 2'), findsOneWidget);
+  });
+
+  testWidgets('going back to step 1 clears the password', (tester) async {
+    await pumpTestApp(tester, locale: const Locale('en'));
+
+    await _openConnectFlow(tester);
+    await _enterUrl(tester, FakeInstance.baseUrl);
+    await tester.enterText(_passwordField, FakeInstance.validPassword);
+
+    final back = find.text('Back');
+    await tester.ensureVisible(back);
+    await tester.pumpAndSettle();
+    await tester.tap(back);
+    await tester.pumpAndSettle();
+
+    await _enterUrl(tester, FakeInstance.baseUrl);
+    expect(_passwordField, findsOneWidget);
+    expect(tester.widget<TextField>(_passwordField).controller!.text, isEmpty);
   });
 
   testWidgets('every step is native Material 3: outlined text fields, '
@@ -803,5 +817,34 @@ void main() {
         findsOneWidget,
       );
     });
+
+    testWidgets(
+      'entering 2FA clears the password so returning to credentials does not retain it',
+      (tester) async {
+        final instance = FakeInstance()..twoFactorRequired = true;
+        await pumpTestApp(
+          tester,
+          locale: const Locale('en'),
+          instance: instance,
+        );
+
+        await _openConnectFlow(tester);
+        await _enterUrl(tester, FakeInstance.baseUrl);
+        await _signIn(tester);
+        expect(_twoFactorField, findsOneWidget);
+
+        final back = find.text('Back');
+        await tester.ensureVisible(back);
+        await tester.pumpAndSettle();
+        await tester.tap(back);
+        await tester.pumpAndSettle();
+
+        expect(_passwordField, findsOneWidget);
+        expect(
+          tester.widget<TextField>(_passwordField).controller!.text,
+          isEmpty,
+        );
+      },
+    );
   });
 }
