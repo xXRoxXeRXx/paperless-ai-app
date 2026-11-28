@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/xXRoxXeRXx/paperless-ai-app/security/advisories/new
+    about: Privately report a security issue via GitHub Security Advisories.
+  - name: Paperless-AI Server Issues
+    url: https://github.com/clusterzx/paperless-ai/issues
+    about: For issues with the Paperless-AI server itself (not this unofficial mobile client).

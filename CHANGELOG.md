@@ -1,0 +1,20 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - Initial Beta
+
+### Added
+- HTTPS Instance connection with API Key stored in platform Keychain / Keystore and automatic Capability detection.
+- Dashboard with quick search, archive status, and recent chat access.
+- Document browser with sorting, filtering, Library scoping, keyword and semantic search, PDF viewer, external sharing, and configurable local cache (500 MB default).
+- Streaming Archive Chat (with optional date range, correspondent, and document type filters) and per-Document Chat with cited Sources and local-only history.
+- Multi-file PDF and image upload with metadata fields, idempotent retries, share-sheet intake, and foreground Processing Status tracking.
+- Camera document scanner with edge detection, perspective correction, page reordering/retake, and on-device PDF assembly.
+- Biometric app lock, Light/Dark/System themes (Material 3), and English + German localization.
+- GitHub Actions CI (`flutter analyze`, `flutter test`) and tag-triggered Android release workflow.

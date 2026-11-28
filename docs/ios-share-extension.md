@@ -42,5 +42,3 @@ No `AppGroupId` key and no `CUSTOM_GROUP_ID` build setting are needed: the plugi
 ## Open point
 
 `NSPhotoLibraryUsageDescription` is English only. A German text needs an `InfoPlist.strings` variant group (de), which also goes through Xcode.
-
-Other Phase D limits and checks left for a device: [phase-d-known-limits.md](phase-d-known-limits.md).

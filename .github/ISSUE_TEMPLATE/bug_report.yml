@@ -1,0 +1,73 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in the mobile app
+title: "[Bug]: "
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug! Please make sure **not** to include your API Key or sensitive personal documents.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug clearly and concisely.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: How can we reproduce this?
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+        3. Observe ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What did you expect to happen instead?
+    validations:
+      required: true
+
+  - type: input
+    id: app_version
+    attributes:
+      label: App version
+      placeholder: e.g. 0.1.0+1
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Android
+        - iOS
+    validations:
+      required: true
+
+  - type: input
+    id: os_version
+    attributes:
+      label: OS version & device
+      placeholder: e.g. Android 15 (Pixel 8) / iOS 18.2 (iPhone 15)
+
+  - type: input
+    id: server_version
+    attributes:
+      label: Paperless-AI Instance version & mode
+      placeholder: e.g. Paperless-AI 4.5.0 (Built-in Archive / Companion Mode)
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Optional error messages, logs, or screenshots (redact any API keys or private URLs).
