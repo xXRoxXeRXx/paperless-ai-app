@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,9 +10,12 @@ import 'package:paperless_ai/core/widgets/app_list_item.dart';
 import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
 import 'package:paperless_ai/core/widgets/app_tag_chip.dart';
 import 'package:paperless_ai/core/widgets/app_tonal_icon.dart';
+import 'package:paperless_ai/features/chat/data/chat_message.dart';
+import 'package:paperless_ai/features/chat/data/saved_chat.dart';
 import 'package:paperless_ai/features/chat/presentation/document_chat_screen.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../../support/fake_chat_history_store.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/fake_share_service.dart';
@@ -30,6 +34,7 @@ Future<void> _openDocument(
   required String title,
   FakeAppCache? cache,
   FakeShareService? share,
+  FakeChatHistoryStore? history,
   Locale locale = const Locale('en'),
 }) async {
   await pumpTestApp(
@@ -38,6 +43,7 @@ Future<void> _openDocument(
     instance: instance,
     cache: cache,
     share: share,
+    history: history,
     store: FakeCredentialStore(_credentials),
   );
   await tester.tap(
@@ -542,5 +548,253 @@ void main() {
       isEmpty,
     );
     expect(find.byType(PdfViewer), findsOneWidget);
+  });
+
+  group('document text in Details', () {
+    testWidgets('shows a dash and no copy action when there is no text', (
+      tester,
+    ) async {
+      final instance = FakeInstance()
+        ..documents = const [FakeDocument(42, title: 'Blank scan')];
+
+      await _openDocument(tester, instance, title: 'Blank scan');
+      await _openDetails(tester);
+
+      expectRow('Document text', '–');
+      expect(find.byTooltip('Copy text'), findsNothing);
+      expect(find.text('Show more'), findsNothing);
+    });
+
+    testWidgets('shows short text with a copy button and copies it', (
+      tester,
+    ) async {
+      String? copied;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            if (call.method == 'Clipboard.setData') {
+              copied = (call.arguments as Map)['text'] as String?;
+            }
+            return null;
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+
+      final instance = FakeInstance()
+        ..documents = const [
+          FakeDocument(
+            42,
+            title: 'Receipt',
+            content: 'Total amount: 42.00 EUR',
+          ),
+        ];
+
+      await _openDocument(tester, instance, title: 'Receipt');
+      await _openDetails(tester);
+
+      expect(find.text('Total amount: 42.00 EUR'), findsOneWidget);
+      expect(find.text('Show more'), findsNothing);
+      await tester.tap(find.byTooltip('Copy text'));
+      await tester.pumpAndSettle();
+
+      expect(copied, 'Total amount: 42.00 EUR');
+      expect(find.text('Document text copied.'), findsOneWidget);
+    });
+
+    testWidgets('collapses long text to a preview and expands on tap', (
+      tester,
+    ) async {
+      final longText = List.generate(
+        12,
+        (i) => 'Line ${i + 1}: Extracted OCR content from the document.',
+      ).join('\n');
+      final instance = FakeInstance()
+        ..documents = [
+          FakeDocument(42, title: 'Long contract', content: longText),
+        ];
+
+      await _openDocument(tester, instance, title: 'Long contract');
+      await _openDetails(tester);
+
+      expect(find.text('Show more'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.text(longText)).maxLines,
+        5,
+      );
+
+      await tester.tap(find.text('Show more'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Show less'), findsOneWidget);
+      expect(tester.widget<Text>(find.text(longText)).maxLines, isNull);
+    });
+  });
+
+  group('download action', () {
+    testWidgets('saves the file and shows a confirmation snackbar', (
+      tester,
+    ) async {
+      final share = FakeShareService();
+      final instance = FakeInstance()
+        ..documents = const [
+          FakeDocument(42, title: 'Invoice', originalFileName: 'invoice.pdf'),
+        ];
+
+      await _openDocument(tester, instance, title: 'Invoice', share: share);
+      await _runMenuAction(tester, 'Download');
+
+      expect(share.saved, hasLength(1));
+      expect(share.saved.single.name, 'invoice.pdf');
+      expect(share.saved.single.mimeType, 'application/pdf');
+      expect(find.text('Document saved.'), findsOneWidget);
+    });
+
+    testWidgets('shows no snackbar when the user cancels saving', (
+      tester,
+    ) async {
+      final share = FakeShareService()..confirmSave = false;
+      final instance = FakeInstance()
+        ..documents = const [FakeDocument(42, title: 'Invoice')];
+
+      await _openDocument(tester, instance, title: 'Invoice', share: share);
+      await _runMenuAction(tester, 'Download');
+
+      expect(share.saved, isEmpty);
+      expect(find.text('Document saved.'), findsNothing);
+      expect(find.text('Could not save the document.'), findsNothing);
+    });
+
+    testWidgets('shows an error snackbar when saving fails', (tester) async {
+      final share = FakeShareService()..failure = Exception('disk full');
+      final instance = FakeInstance()
+        ..documents = const [FakeDocument(42, title: 'Invoice')];
+
+      await _openDocument(tester, instance, title: 'Invoice', share: share);
+      await _runMenuAction(tester, 'Download');
+
+      expect(find.text('Could not save the document.'), findsOneWidget);
+    });
+  });
+
+  group('delete action', () {
+    testWidgets('hides Delete when the API Key lacks the delete scope', (
+      tester,
+    ) async {
+      final instance = FakeInstance()
+        ..keys[FakeInstance.validKey] = const FakeApiKey(
+          scopes: {'read', 'chat', 'upload'},
+        )
+        ..documents = const [FakeDocument(42, title: 'Contract')];
+
+      await _openDocument(tester, instance, title: 'Contract');
+      await tester.tap(find.byTooltip('More actions'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Download'), findsOneWidget);
+      expect(find.text('Delete'), findsNothing);
+    });
+
+    testWidgets('hides Delete for a Document in a viewer-only Library', (
+      tester,
+    ) async {
+      final instance = FakeInstance()
+        ..documents = const [
+          FakeDocument(42, title: 'Family bill', libraryId: 3),
+        ];
+
+      await _openDocument(tester, instance, title: 'Family bill');
+      await tester.tap(find.byTooltip('More actions'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Delete'), findsNothing);
+    });
+
+    testWidgets('cancelling the confirmation dialog keeps the Document', (
+      tester,
+    ) async {
+      final instance = FakeInstance()
+        ..documents = const [FakeDocument(42, title: 'Contract')];
+
+      await _openDocument(tester, instance, title: 'Contract');
+      await _runMenuAction(tester, 'Delete');
+
+      expect(find.text('Delete document?'), findsOneWidget);
+      expect(find.textContaining('Contract'), findsWidgets);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(
+        instance.requests.where(
+          (r) => r.method == 'DELETE' && r.uri.path == '/api/documents/42',
+        ),
+        isEmpty,
+      );
+      expect(find.byType(PdfViewer), findsOneWidget);
+    });
+
+    testWidgets('confirming Delete deletes the Document, clears cache and '
+        'chat history, removes it from the list and closes the detail view', (
+      tester,
+    ) async {
+      final cache = FakeAppCache();
+      final history = FakeChatHistoryStore();
+      final docChat = SavedChat(
+        key: const DocumentChatKey(42),
+        updatedAt: DateTime(2026, 10, 5),
+        messages: const [ChatMessage.question('What is this?')],
+      );
+      history.records[docChat.key.id] = docChat.encode();
+      final instance = FakeInstance()
+        ..documents = const [
+          FakeDocument(42, title: 'Contract'),
+          FakeDocument(43, title: 'Keep me'),
+        ];
+
+      await _openDocument(
+        tester,
+        instance,
+        title: 'Contract',
+        cache: cache,
+        history: history,
+      );
+      expect(cache.entries.keys, contains('file/42'));
+
+      await _runMenuAction(tester, 'Delete');
+      await tester.tap(find.widgetWithText(AppButton, 'Delete'));
+      await tester.pumpAndSettle();
+
+      expect(
+        instance.requests.where(
+          (r) => r.method == 'DELETE' && r.uri.path == '/api/documents/42',
+        ),
+        hasLength(1),
+      );
+      expect(cache.entries.keys, isNot(contains('file/42')));
+      expect(cache.entries.keys, isNot(contains('thumb/42')));
+      expect(history.records.containsKey('document-42'), isFalse);
+      expect(find.byType(PdfViewer), findsNothing);
+      expect(find.text('Contract'), findsNothing);
+      expect(find.text('Keep me'), findsOneWidget);
+      expect(find.text('Document deleted.'), findsOneWidget);
+    });
+
+    testWidgets('shows an error snackbar and stays on screen when delete '
+        'fails', (tester) async {
+      final instance = FakeInstance()
+        ..documents = const [FakeDocument(42, title: 'Contract')]
+        ..failRequest = (r) =>
+            r.method == 'DELETE' && r.uri.path == '/api/documents/42'
+            ? 500
+            : null;
+
+      await _openDocument(tester, instance, title: 'Contract');
+      await _runMenuAction(tester, 'Delete');
+      await tester.tap(find.widgetWithText(AppButton, 'Delete'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PdfViewer), findsOneWidget);
+      expect(find.textContaining('Could not delete the document.'), findsOneWidget);
+    });
   });
 }

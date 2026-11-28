@@ -746,6 +746,26 @@
   "@detailProcessingStatus": {
     "description": "Document detail: label of the Processing Status."
   },
+  "detailDocumentText": "Document text",
+  "@detailDocumentText": {
+    "description": "Document detail: label of the extracted document text in the Details sheet."
+  },
+  "detailShowMore": "Show more",
+  "@detailShowMore": {
+    "description": "Document detail: expands the collapsed document text preview."
+  },
+  "detailShowLess": "Show less",
+  "@detailShowLess": {
+    "description": "Document detail: collapses the expanded document text preview."
+  },
+  "detailCopyText": "Copy text",
+  "@detailCopyText": {
+    "description": "Document detail: tooltip of the button that copies the extracted document text."
+  },
+  "detailTextCopied": "Document text copied.",
+  "@detailTextCopied": {
+    "description": "Document detail: snackbar shown after copying the extracted document text."
+  },
   "detailStatusProcessed": "Processed",
   "@detailStatusProcessed": {
     "description": "Processing Status: the Instance processed the Document."
@@ -786,6 +806,18 @@
   "@detailCannotShowBody": {
     "description": "Document detail: hint below detailCannotShowTitle."
   },
+  "detailDownload": "Download",
+  "@detailDownload": {
+    "description": "Document detail: save the file to the device."
+  },
+  "detailDownloadSaved": "Document saved.",
+  "@detailDownloadSaved": {
+    "description": "Document detail: snackbar shown after saving the file to the device."
+  },
+  "detailDownloadFailed": "Could not save the document.",
+  "@detailDownloadFailed": {
+    "description": "Document detail: snackbar shown when saving the file failed."
+  },
   "detailShare": "Share",
   "@detailShare": {
     "description": "Document detail: share the file."
@@ -793,6 +825,36 @@
   "detailOpenInOtherApp": "Open in another app",
   "@detailOpenInOtherApp": {
     "description": "Document detail: open the file in another app."
+  },
+  "detailDelete": "Delete",
+  "@detailDelete": {
+    "description": "Document detail: permanently delete the Document from the Instance."
+  },
+  "detailDeleteConfirmTitle": "Delete document?",
+  "@detailDeleteConfirmTitle": {
+    "description": "Document detail: confirmation dialog title before deleting a Document."
+  },
+  "detailDeleteConfirmBody": "“{title}” will be permanently deleted from your Instance. This cannot be undone.",
+  "@detailDeleteConfirmBody": {
+    "description": "Document detail: confirmation dialog body before deleting a Document.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "detailDeleted": "Document deleted.",
+  "@detailDeleted": {
+    "description": "Document detail: snackbar shown after deleting a Document."
+  },
+  "detailDeleteFailed": "Could not delete the document. {reason}",
+  "@detailDeleteFailed": {
+    "description": "Document detail: snackbar shown when deleting a Document failed.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
   },
   "detailNoAppToOpen": "No app on this device can open this file.",
   "@detailNoAppToOpen": {

@@ -11,8 +11,14 @@ class FakeShareService implements ShareService {
   /// Files opened in another app, in order.
   final List<SharedFile> opened = [];
 
+  /// Files saved via the system "Save as" dialog, in order.
+  final List<SharedFile> saved = [];
+
   /// False simulates a device without an app for the file.
   bool hasAppToOpen = true;
+
+  /// False simulates the user cancelling the "Save as" dialog.
+  bool confirmSave = true;
 
   /// When set, every hand-over throws this.
   Object? failure;
@@ -34,6 +40,14 @@ class FakeShareService implements ShareService {
     if (failure != null) throw failure!;
     if (!hasAppToOpen) return false;
     opened.add(file);
+    return true;
+  }
+
+  @override
+  Future<bool> save(SharedFile file) async {
+    if (failure != null) throw failure!;
+    if (!confirmSave) return false;
+    saved.add(file);
     return true;
   }
 }

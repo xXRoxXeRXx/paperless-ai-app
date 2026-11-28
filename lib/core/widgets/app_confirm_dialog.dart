@@ -13,12 +13,18 @@ Future<bool> showAppConfirmDialog(
   required String body,
   required String confirmLabel,
   IconData? icon,
+  bool destructive = false,
 }) async {
   final l10n = AppLocalizations.of(context);
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      icon: icon == null ? null : Icon(icon),
+      icon: icon == null
+          ? null
+          : Icon(
+              icon,
+              color: destructive ? Theme.of(context).colorScheme.error : null,
+            ),
       title: Text(title),
       content: Text(body),
       actions: [
@@ -29,6 +35,7 @@ Future<bool> showAppConfirmDialog(
         ),
         AppButton(
           label: confirmLabel,
+          destructive: destructive,
           onPressed: () => Navigator.of(context).pop(true),
         ),
       ],

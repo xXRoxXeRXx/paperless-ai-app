@@ -16,16 +16,23 @@ class DocumentDetail extends DocumentRow {
     super.status,
     super.libraryId,
     this.originalFileName,
+    this.content,
   });
 
   /// The name of the file as it was uploaded, for example `scan.pdf`.
   final String? originalFileName;
 
+  /// The extracted text of the Document; null when empty or not yet extracted.
+  final String? content;
+
   /// Parses the detail; null when [json] has no id.
   static DocumentDetail? tryParse(Object? json) {
     final row = DocumentRow.tryParse(json);
     if (row == null) return null;
-    final name = (json as Map)['original_file_name'];
+    final map = json as Map;
+    final name = map['original_file_name'];
+    final rawContent = map['content'];
+    final trimmedContent = rawContent is String ? rawContent.trim() : null;
     return DocumentDetail(
       id: row.id,
       title: row.title,
@@ -39,6 +46,9 @@ class DocumentDetail extends DocumentRow {
       status: row.status,
       libraryId: row.libraryId,
       originalFileName: name is String && name.isNotEmpty ? name : null,
+      content: trimmedContent != null && trimmedContent.isNotEmpty
+          ? trimmedContent
+          : null,
     );
   }
 }

@@ -154,6 +154,7 @@ class FakeDocument {
     this.libraryId,
     this.snippet,
     this.hasThumbnail = true,
+    this.content,
     String? originalFileName,
   }) : title = title ?? 'Document $id',
        originalFileName = originalFileName ?? 'scan_$id.pdf';
@@ -185,6 +186,9 @@ class FakeDocument {
   /// False answers `/thumb` with 404.
   final bool hasThumbnail;
 
+  /// Extracted document text returned by `GET /api/documents/<id>`.
+  final String? content;
+
   /// The name of the uploaded file.
   final String originalFileName;
 
@@ -202,6 +206,7 @@ class FakeDocument {
     libraryId: libraryId,
     snippet: snippet,
     hasThumbnail: hasThumbnail,
+    content: content,
     originalFileName: originalFileName,
   );
 }
@@ -843,10 +848,42 @@ class FakeInstance implements HttpClientAdapter {
       }
       return _json(200, {
         ...fake._row(document, searched: false),
-        'content': 'Text of ${document.title}',
+        'content': document.content,
         'url': '/documents/${document.id}',
         'role': null,
       });
+    }),
+    _Route('DELETE', r'/api/documents/(-?\d+)', 'delete', (fake, options, m) {
+      final id = int.parse(m.group(1)!);
+      if (id <= 0) {
+        return _json(400, {'error': 'Invalid document id'});
+      }
+      final document = fake._document(id);
+      if (document == null) {
+        return _json(404, {'error': 'Document not found'});
+      }
+      if (fake.archiveMode == FakeArchiveMode.builtin &&
+          fake.builtinHasLibraries) {
+        final libraryId = fake._libraryOf(document);
+        final library = fake.libraries
+            .where((l) => l.id == libraryId)
+            .firstOrNull;
+        final account = fake.keys[_presentedKey(options)];
+        final isAdmin = account == null || account.role == 'admin';
+        final writable =
+            library != null &&
+            (library.role == 'editor' ||
+                library.role == 'owner' ||
+                (library.role == null && isAdmin));
+        if (!writable) {
+          return _json(403, {'error': 'Forbidden'});
+        }
+      }
+      fake.documents = [
+        for (final d in fake.documents)
+          if (d.id != id) d,
+      ];
+      return ResponseBody.fromString('', 204);
     }),
     _Route('GET', r'/api/users/(\d+)/avatar', 'read', (fake, options, m) {
       final account = fake.keys[_presentedKey(options)];

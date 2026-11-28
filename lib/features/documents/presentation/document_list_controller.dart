@@ -169,6 +169,21 @@ class DocumentListController extends AsyncNotifier<DocumentListState> {
         : result;
   }
 
+  /// Removes Document [id] from the loaded list immediately after it was
+  /// deleted on the Instance.
+  void removeDocument(int id) {
+    final current = state.value;
+    if (current == null) return;
+    state = AsyncData(
+      current.copyWith(
+        items: [
+          for (final item in current.items)
+            if (item.id != id) item,
+        ],
+      ),
+    );
+  }
+
   static List<DocumentRow> _unique(List<DocumentRow> rows) {
     final seen = <int>{};
     return [

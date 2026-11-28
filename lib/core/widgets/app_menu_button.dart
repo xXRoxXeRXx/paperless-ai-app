@@ -5,7 +5,13 @@ import '../theme/app_tokens.dart';
 /// One option of a menu ([AppMenuButton], [AppActionMenuButton],
 /// `AppMenuChip`).
 class AppMenuOption<T> {
-  const AppMenuOption({required this.value, required this.label, this.icon});
+  const AppMenuOption({
+    required this.value,
+    required this.label,
+    this.icon,
+    this.destructive = false,
+    this.enabled = true,
+  });
 
   final T value;
   final String label;
@@ -13,6 +19,13 @@ class AppMenuOption<T> {
   /// The item's leading icon. Action menus give every option one; choice
   /// menus usually none, since the chosen option leads with a check.
   final IconData? icon;
+
+  /// Styles the item in the theme's error color for destructive actions
+  /// such as deleting a Document.
+  final bool destructive;
+
+  /// False disables this single item while keeping other menu items usable.
+  final bool enabled;
 }
 
 /// An icon button that opens a menu of [options] with the [selected] one
@@ -196,10 +209,16 @@ class _AppMenuItemState extends State<_AppMenuItem> {
   @override
   Widget build(BuildContext context) {
     final icon = widget.option.icon ?? (widget.selected ? Icons.check : null);
+    final destructiveColor = widget.option.destructive && widget.option.enabled
+        ? Theme.of(context).colorScheme.error
+        : null;
     Widget label = Text(
       widget.option.label,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
+      style: destructiveColor == null
+          ? null
+          : TextStyle(color: destructiveColor),
     );
     if (widget.choice) {
       label = Semantics(
@@ -210,14 +229,14 @@ class _AppMenuItemState extends State<_AppMenuItem> {
     }
     return MenuItemButton(
       statesController: _states,
-      onPressed: widget.onPressed,
+      onPressed: widget.option.enabled ? widget.onPressed : null,
       // The label is bounded by the item's maximum width and ends in an
       // ellipsis instead of overflowing.
       overflowAxis: Axis.vertical,
       child: Row(
         children: [
           if (icon != null) ...[
-            Icon(icon),
+            Icon(icon, color: destructiveColor),
             const SizedBox(width: AppMenuTokens.iconGap),
           ],
           Flexible(child: label),

@@ -73,6 +73,14 @@ class DocumentsRepository {
     return detail;
   }
 
+  /// `DELETE /api/documents/<id>`: permanently deletes one Document on the
+  /// Instance and removes its cached file and thumbnail from the device.
+  Future<void> deleteDocument(int id) async {
+    await _client.delete('/api/documents/$id');
+    await _cache.remove('file/$id');
+    await _cache.remove('thumb/$id');
+  }
+
   /// The file of Document [id], from the [AppCache] when it holds it,
   /// otherwise from the Instance (and then cached, so reopening is
   /// instant).

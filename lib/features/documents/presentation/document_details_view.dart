@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -5,6 +6,8 @@ import 'package:intl/intl.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_sheet_layout.dart';
 import '../../../core/widgets/app_state_view.dart';
@@ -168,7 +171,103 @@ class DocumentDetailsView extends ConsumerWidget {
             },
           ),
         ]),
+        const SizedBox(height: AppSpacingTokens.lg),
+        ...appListSegments([_DocumentTextField(content: loaded.content)]),
       ],
+    );
+  }
+}
+
+/// The extracted document text row: shows a dash when empty, otherwise a
+/// selectable preview capped at [_previewMaxLines] lines with a show
+/// more/less toggle when longer and a copy button.
+class _DocumentTextField extends StatefulWidget {
+  const _DocumentTextField({required this.content});
+
+  final String? content;
+
+  @override
+  State<_DocumentTextField> createState() => _DocumentTextFieldState();
+}
+
+class _DocumentTextFieldState extends State<_DocumentTextField> {
+  static const _previewMaxLines = 5;
+
+  bool _expanded = false;
+
+  Future<void> _copy(String text) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    await Clipboard.setData(ClipboardData(text: text));
+    messenger.showSnackBar(SnackBar(content: Text(l10n.detailTextCopied)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final content = widget.content;
+    if (content == null) {
+      return _Field(
+        icon: Icons.subject,
+        label: l10n.detailDocumentText,
+        value: null,
+      );
+    }
+
+    final theme = Theme.of(context);
+    final style = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final direction = Directionality.of(context);
+    final textScaler = MediaQuery.textScalerOf(context);
+
+    return AppListItem(
+      leadingIcon: Icons.subject,
+      leadingIconTone: AppIconTone.primary,
+      title: l10n.detailDocumentText,
+      trailing: AppIconButton(
+        tooltip: l10n.detailCopyText,
+        icon: Icons.copy_outlined,
+        onPressed: () => _copy(content),
+      ),
+      below: Padding(
+        padding: const EdgeInsets.only(top: AppSpacingTokens.xs),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final painter = TextPainter(
+              text: TextSpan(text: content, style: style),
+              maxLines: _previewMaxLines,
+              textDirection: direction,
+              textScaler: textScaler,
+            )..layout(maxWidth: constraints.maxWidth);
+            final overflows = painter.didExceedMaxLines;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SelectionArea(
+                  child: Text(
+                    content,
+                    maxLines: _expanded ? null : _previewMaxLines,
+                    overflow: _expanded ? null : TextOverflow.ellipsis,
+                    style: style,
+                  ),
+                ),
+                if (overflows || _expanded) ...[
+                  const SizedBox(height: AppSpacingTokens.xs),
+                  AppButton(
+                    label: _expanded
+                        ? l10n.detailShowLess
+                        : l10n.detailShowMore,
+                    style: AppButtonStyle.text,
+                    onPressed: () => setState(() => _expanded = !_expanded),
+                  ),
+                ],
+              ],
+            );
+          },
+        ),
+      ),
     );
   }
 }

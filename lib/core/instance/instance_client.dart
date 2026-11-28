@@ -21,6 +21,7 @@ class KeyScopes {
     required this.read,
     required this.chat,
     required this.upload,
+    this.delete = false,
   });
 
   /// May read Documents (`read` scope).
@@ -31,6 +32,9 @@ class KeyScopes {
 
   /// May add Documents (`upload` scope).
   final bool upload;
+
+  /// May delete Documents (`delete` scope).
+  final bool delete;
 }
 
 /// A file the Instance sent (a thumbnail or a Document file).
@@ -281,17 +285,24 @@ class InstanceClient {
 
   /// `DELETE /api/auth/token`: revokes the active API Key on the Instance.
   /// Accepts any 2xx response (including 204 No Content).
-  Future<void> signOut() => _guard(() async {
-    final response = await _call<String>('DELETE', '/api/auth/token');
-    _expectSuccess(response, response.data);
-  }, quiet: true);
+  Future<void> signOut() => delete('/api/auth/token', quiet: true);
 
-  /// Probes the `read`, `chat` and `upload` scopes, one after the other so
-  /// a failure (429, network) keeps its [InstanceError] type.
+  /// `DELETE` a resource. Accepts any 2xx response (including 204 No Content).
+  ///
+  /// A [quiet] request does not announce permission errors on
+  /// [permissionErrors].
+  Future<void> delete(String path, {bool quiet = false}) => _guard(() async {
+    final response = await _call<String>('DELETE', path);
+    _expectSuccess(response, response.data);
+  }, quiet: quiet);
+
+  /// Probes the `read`, `chat`, `upload` and `delete` scopes, one after the
+  /// other so a failure (429, network) keeps its [InstanceError] type.
   Future<KeyScopes> probeScopes() async => KeyScopes(
     read: await probeRead(),
     chat: await _probeChat(),
     upload: await _probeUpload(),
+    delete: await _probeDelete(),
   );
 
   /// Checks the key may read Documents (`read` scope), without changing
@@ -316,6 +327,22 @@ class InstanceClient {
   /// JSON body that the Instance rejects before storing anything.
   Future<bool> _probeUpload() =>
       _probe(() => postJson('/api/documents/upload', const {}, quiet: true));
+
+  /// Whether the key may delete Documents (`delete` scope). Targets id `-1`,
+  /// which the Instance rejects as invalid or not found only after checking
+  /// the scope.
+  Future<bool> _probeDelete() async {
+    try {
+      await delete('/api/documents/-1', quiet: true);
+      return true;
+    } on BadRequestError {
+      return true;
+    } on NotFoundError {
+      return true;
+    } on MissingScopeError {
+      return false;
+    }
+  }
 
   /// Runs a side-effect-free scope probe: the Instance checks the scope
   /// before it validates the request, so a 400 (or success) means the key

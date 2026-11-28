@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:share_plus/share_plus.dart';
@@ -34,6 +35,10 @@ abstract interface class ShareService {
   /// Opens [file] in another app. False when no installed app can open
   /// it; throws when handing it over failed otherwise.
   Future<bool> openInOtherApp(SharedFile file);
+
+  /// Saves [file] through the system "Save as" dialog. True when saved,
+  /// false when the user cancelled; throws when saving failed.
+  Future<bool> save(SharedFile file);
 }
 
 /// [ShareService] with the platform share sheet and file opener. The file
@@ -77,6 +82,16 @@ class DeviceShareService implements ShareService {
       ResultType.noAppToOpen => false,
       _ => throw FileSystemException(result.message, written.path),
     };
+  }
+
+  @override
+  Future<bool> save(SharedFile file) async {
+    final uri = await FilePicker.saveFile(
+      fileName: file.name,
+      bytes: file.bytes,
+      mimeType: file.mimeType,
+    );
+    return uri != null;
   }
 }
 

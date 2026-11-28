@@ -39,6 +39,7 @@ class Capabilities {
     required this.documentChat,
     required this.upload,
     required this.hasLibraries,
+    this.canDelete = false,
     this.calendar = Access.disabledOnInstance,
     this.libraries = const [],
     this.uploadLibraries = const [],
@@ -83,6 +84,7 @@ class Capabilities {
       displayName: session.user?.displayName,
       avatarUrl: session.user?.avatarUrl,
       canRead: scopes.read,
+      canDelete: scopes.delete,
       archiveChat: session.ragEnabled
           ? documentChat
           : Access.disabledOnInstance,
@@ -122,6 +124,20 @@ class Capabilities {
 
   /// The key may read Documents (`read` scope).
   final bool canRead;
+
+  /// The key may delete Documents (`delete` scope).
+  final bool canDelete;
+
+  /// Whether the user may delete a Document belonging to [libraryId].
+  /// Needs the `delete` scope; in the Built-in Archive with Libraries,
+  /// the user must also have write access (`editor`, `owner`, or admin)
+  /// to that Library.
+  bool canDeleteDocument({int? libraryId}) {
+    if (!canDelete) return false;
+    if (!hasLibraries) return true;
+    if (libraryId == null) return uploadLibraries.isNotEmpty;
+    return uploadLibraries.any((l) => l.id == libraryId);
+  }
 
   /// Archive Chat needs the `chat` scope and chat switched on.
   final Access archiveChat;

@@ -18,6 +18,9 @@ abstract interface class AppCache {
   /// Stores [bytes] under [key], replacing what was there.
   Future<void> write(String key, Uint8List bytes);
 
+  /// Deletes the entry stored under [key]; nothing happens when there is none.
+  Future<void> remove(String key);
+
   /// Deletes the least recently used entries until at most [limitBytes]
   /// remain, for a limit the user just lowered.
   Future<void> trim(int limitBytes);
@@ -109,6 +112,12 @@ class DiskAppCache implements AppCache {
       total -= stat.size;
     }
   }
+
+  @override
+  Future<void> remove(String key) => _serial(() async {
+    final file = await _fileFor(key);
+    if (await file.exists()) await file.delete();
+  });
 
   @override
   Future<void> trim(int limitBytes) => _serial(() async {
