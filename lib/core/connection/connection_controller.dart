@@ -100,6 +100,28 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     return result;
   }
 
+  /// Completes a two-factor sign-in challenge for [url] using the transient
+  /// [ticket] and verification [code], then verifies the issued API Key,
+  /// stores only [url] and the issued API Key, and switches to [Connected].
+  /// Never persists [ticket] or [code].
+  Future<void> verifyTwoFactor({
+    required InstanceUrl url,
+    required String ticket,
+    required String code,
+  }) async {
+    final client = InstanceClient(
+      url: url,
+      httpAdapter: ref.read(instanceHttpAdapterProvider),
+    );
+    final SignInSuccess result;
+    try {
+      result = await client.verifyTwoFactor(ticket: ticket, code: code);
+    } finally {
+      client.close();
+    }
+    await connect(Credentials(url: url, apiKey: result.apiKey));
+  }
+
   /// Runs the connection check against the Instance and, when it passes,
   /// stores [credentials] and switches to [Connected].
   ///

@@ -59,6 +59,17 @@ final class SignInSuccess extends SignInResult {
   String toString() => 'SignInSuccess(apiKey: <redacted>)';
 }
 
+/// Sign-in requires a two-factor verification code before the Instance issues
+/// an API Key. Keep [ticket] only in transient UI state and never persist it.
+final class SignInTwoFactorRequired extends SignInResult {
+  const SignInTwoFactorRequired({required this.ticket});
+
+  final String ticket;
+
+  @override
+  String toString() => 'SignInTwoFactorRequired(ticket: <redacted>)';
+}
+
 /// The HTTP seam under every [InstanceClient]. Null means dio's real
 /// network adapter; tests override it with a fake Instance.
 final instanceHttpAdapterProvider = Provider<HttpClientAdapter?>((ref) => null);
@@ -189,12 +200,71 @@ class InstanceClient {
       rethrow;
     }
     if (json is Map) {
+      if (json['twoFactor'] == true) {
+        final ticket = json['ticket'];
+        if (ticket is String && ticket.isNotEmpty) {
+          return SignInTwoFactorRequired(ticket: ticket);
+        }
+      }
       final token = json['token'];
       if (token is String && token.isNotEmpty) {
         return SignInSuccess(apiKey: token);
       }
     }
     throw const NotPaperlessAiError();
+  }
+
+  /// `POST /api/auth/token`: completes a two-factor sign-in challenge by
+  /// exchanging the transient [ticket] and verification [code] for an API Key.
+  ///
+  /// Throws [InvalidTwoFactorCodeError] on a wrong code,
+  /// [TwoFactorTicketExpiredError] when the ticket expired or is invalid,
+  /// [TwoFactorLockedError] on 2FA lockout, [RateLimitedError] on HTTP 429,
+  /// or [NotPaperlessAiError] if the answer does not carry an API Key.
+  Future<SignInSuccess> verifyTwoFactor({
+    required String ticket,
+    required String code,
+  }) async {
+    final Object? json;
+    try {
+      json = await postJson('/api/auth/token', {
+        'ticket': ticket,
+        'code': code,
+      }, quiet: true);
+    } on UnauthorizedError catch (e) {
+      throw _mapTwoFactorErrorCode(e.code) ?? const InvalidTwoFactorCodeError();
+    } on ForbiddenError catch (e) {
+      final mapped = _mapTwoFactorErrorCode(e.code);
+      if (mapped != null) throw mapped;
+      rethrow;
+    } on BadRequestError catch (e) {
+      if (e.statusCode == 423) throw const TwoFactorLockedError();
+      final mapped = _mapTwoFactorErrorCode(e.code);
+      if (mapped != null) throw mapped;
+      rethrow;
+    }
+    if (json is Map) {
+      final token = json['token'];
+      if (token is String && token.isNotEmpty) {
+        return SignInSuccess(apiKey: token);
+      }
+    }
+    throw const NotPaperlessAiError();
+  }
+
+  static InstanceError? _mapTwoFactorErrorCode(String? code) {
+    if (code == null) return null;
+    final lower = code.toLowerCase();
+    if (lower.contains('lock')) return const TwoFactorLockedError();
+    if (lower.contains('ticket') || lower.contains('expired')) {
+      return const TwoFactorTicketExpiredError();
+    }
+    if (lower.contains('2fa') ||
+        lower.contains('totp') ||
+        lower.contains('code')) {
+      return const InvalidTwoFactorCodeError();
+    }
+    return null;
   }
 
   /// `GET /api/libraries`: the Libraries the key may read (Built-in
@@ -601,7 +671,7 @@ class InstanceClient {
     if (status >= 300 && status < 400) throw const NotPaperlessAiError();
     if (status >= 500) throw InternalError(statusCode: status);
     throw switch (status) {
-      401 => const UnauthorizedError(),
+      401 => UnauthorizedError(code: code),
       403 when code == 'scope_missing' => MissingScopeError(
         scope: _scopeFrom(json),
       ),
