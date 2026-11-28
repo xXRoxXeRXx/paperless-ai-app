@@ -405,7 +405,7 @@ void main() {
       expect(find.widgetWithText(AppBar, 'Instance'), findsOneWidget);
       expect(find.text(FakeInstance.baseUrl), findsOneWidget);
       expect(find.text('Built-in Archive'), findsOneWidget);
-      expect(find.text('4.5.2'), findsOneWidget);
+      expect(find.text('4.8.0'), findsOneWidget);
       expect(find.text('anna'), findsOneWidget);
       expect(find.text('Check again'), findsOneWidget);
       expect(_tonalCircles, findsNWidgets(5));

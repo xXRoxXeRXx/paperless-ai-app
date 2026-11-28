@@ -265,7 +265,7 @@ class FakeMetadataItem {
 /// the app sent.
 class FakeInstance implements HttpClientAdapter {
   FakeInstance({
-    this.version = '4.5.2',
+    this.version = '4.8.0',
     this.archiveMode = FakeArchiveMode.builtin,
     this.ragEnabled = true,
     this.calendarEnabled = false,

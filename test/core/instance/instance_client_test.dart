@@ -63,7 +63,7 @@ void main() {
       () async {
         final session = await clientFor().fetchSession();
 
-        expect(session.version, '4.5.2');
+        expect(session.version, '4.8.0');
         expect(session.authenticated, isTrue);
         expect(session.archive?.mode, ArchiveMode.builtIn);
         expect(session.archive?.hasLibraries, isTrue);
@@ -119,6 +119,59 @@ void main() {
       );
       expect(instance.requests, hasLength(1));
     });
+
+    test(
+      'fetchReachableSession queries /api/session without an API Key',
+      () async {
+        final client = InstanceClient(
+          url: InstanceUrl.parse(FakeInstance.baseUrl),
+          httpAdapter: instance,
+        );
+
+        final session = await client.fetchReachableSession();
+
+        expect(session.version, '4.8.0');
+        expect(session.authenticated, isFalse);
+        expect(instance.requests.single.uri.path, '/api/session');
+        expect(instance.requests.single.headers.containsKey('x-api-key'), isFalse);
+      },
+    );
+
+    test(
+      'fetchReachableSession rejects Instances older than 4.8.0',
+      () async {
+        instance.version = '4.7.9';
+        final client = InstanceClient(
+          url: InstanceUrl.parse(FakeInstance.baseUrl),
+          httpAdapter: instance,
+        );
+
+        await expectLater(
+          client.fetchReachableSession(),
+          throwsA(
+            isA<UnsupportedVersionError>()
+                .having((e) => e.found, 'found', '4.7.9')
+                .having((e) => e.minimum, 'minimum', '4.8.0'),
+          ),
+        );
+      },
+    );
+
+    test(
+      'fetchReachableSession rejects Instances that have not finished setup',
+      () async {
+        instance.setupRequired = true;
+        final client = InstanceClient(
+          url: InstanceUrl.parse(FakeInstance.baseUrl),
+          httpAdapter: instance,
+        );
+
+        await expectLater(
+          client.fetchReachableSession(),
+          throwsA(isA<InstanceNotSetUpError>()),
+        );
+      },
+    );
   });
 
   group('error mapping', () {

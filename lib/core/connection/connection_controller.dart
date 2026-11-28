@@ -6,6 +6,7 @@ import '../credentials/credential_store.dart';
 import '../credentials/credentials.dart';
 import '../instance/instance_client.dart';
 import '../instance/instance_error.dart';
+import '../instance/instance_url.dart';
 import '../instance/session_info.dart';
 import '../install/install_marker.dart';
 import '../upload/pending_upload_store.dart';
@@ -51,6 +52,21 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     await ref.read(appCacheProvider).clear();
     await ref.read(chatHistoryStoreProvider).clear();
     await marker.markLaunched();
+  }
+
+  /// Checks that [url] reaches a supported, set-up Paperless-AI Instance
+  /// without authenticating. Throws an [InstanceError] otherwise; does not
+  /// change connection state or store credentials.
+  Future<SessionInfo> checkInstance(InstanceUrl url) async {
+    final client = InstanceClient(
+      url: url,
+      httpAdapter: ref.read(instanceHttpAdapterProvider),
+    );
+    try {
+      return await client.fetchReachableSession();
+    } finally {
+      client.close();
+    }
   }
 
   /// Runs the connection check against the Instance and, when it passes,

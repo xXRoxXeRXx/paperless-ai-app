@@ -61,7 +61,7 @@ final instanceHttpAdapterProvider = Provider<HttpClientAdapter?>((ref) => null);
 class InstanceClient {
   InstanceClient({
     required this.url,
-    required String apiKey,
+    String? apiKey,
     HttpClientAdapter? httpAdapter,
     Duration timeout = const Duration(seconds: 15),
   }) : _dio = Dio(
@@ -73,7 +73,7 @@ class InstanceClient {
            maxRedirects: 0,
            responseType: ResponseType.plain,
            validateStatus: (_) => true,
-           headers: {'x-api-key': apiKey, 'accept': 'application/json'},
+           headers: {'x-api-key': ?apiKey, 'accept': 'application/json'},
          ),
        ) {
     if (httpAdapter != null) _dio.httpClientAdapter = httpAdapter;
@@ -117,11 +117,11 @@ class InstanceClient {
     return session;
   }
 
-  /// [fetchSession], then checks the app can work with this Instance and
-  /// key: Paperless-AI [minimumInstanceVersion] or newer
-  /// ([UnsupportedVersionError]), set up ([InstanceNotSetUpError]), and the
-  /// key accepted ([UnauthorizedError]).
-  Future<SessionInfo> fetchUsableSession() async {
+  /// [fetchSession], then checks the app can work with this Instance:
+  /// Paperless-AI [minimumInstanceVersion] or newer
+  /// ([UnsupportedVersionError]) and set up ([InstanceNotSetUpError]).
+  /// Does not require authentication.
+  Future<SessionInfo> fetchReachableSession() async {
     final session = await fetchSession();
     if (!isSupportedVersion(session.version)) {
       throw UnsupportedVersionError(
@@ -132,6 +132,13 @@ class InstanceClient {
     if (session.setupRequired || session.archive == null) {
       throw const InstanceNotSetUpError();
     }
+    return session;
+  }
+
+  /// [fetchReachableSession], then checks the API Key is accepted
+  /// ([UnauthorizedError]).
+  Future<SessionInfo> fetchUsableSession() async {
+    final session = await fetchReachableSession();
     if (!session.authenticated) throw const UnauthorizedError();
     return session;
   }

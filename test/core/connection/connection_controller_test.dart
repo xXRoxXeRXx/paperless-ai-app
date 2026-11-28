@@ -101,6 +101,43 @@ void main() {
     expect(cache.clears, 1);
   });
 
+  test('checkInstance verifies reachability, version and setup without '
+      'authenticating or storing credentials', () async {
+    final container = makeContainer();
+    await container.read(connectionControllerProvider.future);
+
+    final session = await container
+        .read(connectionControllerProvider.notifier)
+        .checkInstance(credentials.url);
+
+    expect(session.version, '4.8.0');
+    expect(session.authenticated, isFalse);
+    expect(instance.requests.single.uri.path, '/api/session');
+    expect(instance.requests.single.headers.containsKey('x-api-key'), isFalse);
+    expect(store.stored, isNull);
+    expect(
+      container.read(connectionControllerProvider).value,
+      isA<Disconnected>(),
+    );
+  });
+
+  test('checkInstance rejects an Instance older than 4.8.0', () async {
+    instance.version = '4.7.0';
+    final container = makeContainer();
+    await container.read(connectionControllerProvider.future);
+
+    await expectLater(
+      container
+          .read(connectionControllerProvider.notifier)
+          .checkInstance(credentials.url),
+      throwsA(
+        isA<UnsupportedVersionError>()
+            .having((e) => e.found, 'found', '4.7.0')
+            .having((e) => e.minimum, 'minimum', '4.8.0'),
+      ),
+    );
+  });
+
   test('connecting with a valid key stores the credentials', () async {
     final container = makeContainer();
     await container.read(connectionControllerProvider.future);
@@ -151,11 +188,11 @@ void main() {
         const Duration(seconds: 30),
       ),
     ),
-    'Instance older than 4.5.0': (
-      (f) => f.version = '4.4.0',
+    'Instance older than 4.8.0': (
+      (f) => f.version = '4.7.0',
       isA<UnsupportedVersionError>()
-          .having((e) => e.found, 'found', '4.4.0')
-          .having((e) => e.minimum, 'minimum', '4.5.0'),
+          .having((e) => e.found, 'found', '4.7.0')
+          .having((e) => e.minimum, 'minimum', '4.8.0'),
     ),
     'Instance not set up': (
       (f) => f.setupRequired = true,
