@@ -380,7 +380,9 @@ class _Answer extends StatelessWidget {
             AppPulsingDots(label: l10n.chatThinking),
             if (progress != null) ...[
               const SizedBox(width: AppSpacingTokens.sm),
-              Flexible(child: Text(progress, style: muted)),
+              Flexible(
+                child: Text(chatStatusText(l10n, progress), style: muted),
+              ),
             ],
           ],
         ),
@@ -484,6 +486,22 @@ class _AnswerFailure extends StatelessWidget {
     );
   }
 }
+
+/// Translates known English status messages sent by the Instance; unknown
+/// messages are shown as received so newer server versions keep working.
+String chatStatusText(AppLocalizations l10n, String message) => switch (message
+    .trim()) {
+  'Understanding the question…' ||
+  'Understanding the question...' => l10n.chatStatusUnderstanding,
+  'Searching documents…' ||
+  'Searching documents...' => l10n.chatStatusSearching,
+  'Writing answer…' || 'Writing answer...' => l10n.chatStatusWriting,
+  'The search index is still empty – indexing has started, please try again in a moment.' =>
+    l10n.chatStatusIndexEmpty,
+  'The document is long – using the most relevant passages.' =>
+    l10n.chatStatusDocumentLong,
+  _ => message,
+};
 
 /// The translated reason a chat answer failed.
 String chatFailureText(AppLocalizations l10n, Object? failure) =>

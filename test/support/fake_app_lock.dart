@@ -37,7 +37,7 @@ class FakeDeviceAuthenticator implements DeviceAuthenticator {
       pendingAvailable?.future ?? Future.value(method);
 
   @override
-  Future<bool> authenticate({required String reason}) async {
+  Future<bool> authenticate(AuthPrompt prompt) async {
     prompts++;
     await whilePrompting?.call();
     return method != UnlockMethod.none && succeeds;

@@ -320,4 +320,36 @@ void main() {
 
     expect(find.text('Erneut versuchen'), findsOneWidget);
   });
+
+  testWidgets('translates known server status messages in German', (
+    tester,
+  ) async {
+    final stream = StreamController<String>();
+    final instance = FakeInstance()..chatStream = stream;
+    await openArchiveChat(tester, instance, locale: const Locale('de'));
+
+    await sendChatQuestion(tester, 'Was habe ich bezahlt?');
+
+    stream.add(FakeSse.status('Understanding the question…'));
+    await letAnswerArrive(tester);
+    expect(find.text('Frage wird verstanden …'), findsOneWidget);
+
+    stream.add(FakeSse.status('Searching documents…'));
+    await letAnswerArrive(tester);
+    expect(find.text('Dokumente werden durchsucht …'), findsOneWidget);
+
+    stream.add(FakeSse.status('Writing answer…'));
+    await letAnswerArrive(tester);
+    expect(find.text('Antwort wird geschrieben …'), findsOneWidget);
+
+    stream.add(FakeSse.status('Custom server status'));
+    await letAnswerArrive(tester);
+    expect(find.text('Custom server status'), findsOneWidget);
+
+    stream
+      ..add(FakeSse.delta('Fertig.'))
+      ..add(FakeSse.done())
+      ..close();
+    await tester.pumpAndSettle();
+  });
 }

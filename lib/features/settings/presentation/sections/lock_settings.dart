@@ -19,7 +19,9 @@ class LockSettings extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     final lock = ref.read(appLockControllerProvider.notifier);
     if (!on) return lock.disable();
-    final result = await lock.enable(reason: l10n.appLockEnableReason);
+    final result = await lock.enable(
+      authPrompt(l10n, reason: l10n.appLockEnableReason),
+    );
     if (result == AppLockEnableResult.noScreenLock) {
       messenger.showSnackBar(SnackBar(content: Text(l10n.appLockNoScreenLock)));
     }

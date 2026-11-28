@@ -32,35 +32,9 @@
   "@settingsTitle": {
     "description": "Title of the Settings screen and tooltip of the button that opens it."
   },
-  "cacheLimit": "Cache limit",
-  "@cacheLimit": {
-    "description": "The most the cache may keep on the device."
-  },
-  "cacheLimitChange": "Change cache limit",
-  "@cacheLimitChange": {
-    "description": "Tooltip of the button that opens the cache limit choices."
-  },
-  "cacheClear": "Clear cache",
-  "@cacheClear": {
-    "description": "Settings row that deletes all cached thumbnails and Document files now."
-  },
-  "cacheUsed": "{size} used",
-  "@cacheUsed": {
-    "description": "How much the cache holds, under the Clear cache row.",
-    "placeholders": {
-      "size": {
-        "type": "String",
-        "example": "42 MB"
-      }
-    }
-  },
   "aboutUnofficialBody": "This app is not made by the Paperless-AI project. Report problems with the app to its source repository.",
   "@aboutUnofficialBody": {
     "description": "Notice that the app is not made by the Paperless-AI project, shown on the licence page."
-  },
-  "aboutVersion": "Version",
-  "@aboutVersion": {
-    "description": "Settings row with the installed app version."
   },
   "aboutSourceCode": "Source code",
   "@aboutSourceCode": {
@@ -321,7 +295,7 @@
   "@errorForbidden": {
     "description": "Error: other HTTP 403."
   },
-  "errorRateLimited": "Too many requests with this API Key. Try again in {seconds} seconds.",
+  "errorRateLimited": "Too many requests with this API Key. Try again in {seconds, plural, =1{1 second} other{{seconds} seconds}}.",
   "@errorRateLimited": {
     "description": "Error: HTTP 429 with a retry delay.",
     "placeholders": {
@@ -611,10 +585,6 @@
   "connectionVersion": "Paperless-AI version",
   "@connectionVersion": {
     "description": "Label of the Instance version row."
-  },
-  "connectionUser": "User",
-  "@connectionUser": {
-    "description": "Label of the user row."
   },
   "documentsTitle": "Documents",
   "@documentsTitle": {
@@ -1811,5 +1781,33 @@
   "chatSourcesHeading": "Sources:",
   "@chatSourcesHeading": {
     "description": "Heading above the Source footnote list appended when copying or sharing a chat answer."
+  },
+  "chatStatusUnderstanding": "Understanding the question…",
+  "@chatStatusUnderstanding": {
+    "description": "Chat progress status while the Instance analyses the user's question."
+  },
+  "chatStatusSearching": "Searching documents…",
+  "@chatStatusSearching": {
+    "description": "Chat progress status while the Instance searches the archive for relevant Documents."
+  },
+  "chatStatusWriting": "Writing answer…",
+  "@chatStatusWriting": {
+    "description": "Chat progress status while the Instance generates the answer text."
+  },
+  "chatStatusIndexEmpty": "The search index is still empty – indexing has started, please try again in a moment.",
+  "@chatStatusIndexEmpty": {
+    "description": "Chat progress status when the Instance's search index is still empty and indexing has just started."
+  },
+  "chatStatusDocumentLong": "The document is long – using the most relevant passages.",
+  "@chatStatusDocumentLong": {
+    "description": "Document Chat progress status when the Instance selects the most relevant passages of a long Document."
+  },
+  "appLockPromptTitle": "Authentication required",
+  "@appLockPromptTitle": {
+    "description": "Title of the Android biometric / device PIN prompt."
+  },
+  "appLockPromptHint": "Verify identity",
+  "@appLockPromptHint": {
+    "description": "Hint in the Android biometric / device PIN prompt."
   }
 }

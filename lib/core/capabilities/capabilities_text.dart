@@ -10,14 +10,17 @@ String archiveModeText(AppLocalizations l10n, ArchiveMode mode) =>
     };
 
 /// Why a function with [access] cannot be used, for its entry point; null
-/// when it can. [missingPermission] names the scope the function needs.
+/// when it can. [missingPermission] names the scope the function needs, and
+/// [disabledOnInstance] explains when the Instance has switched it off.
 String? unavailableReasonText(
   AppLocalizations l10n,
   Access access, {
   required String missingPermission,
+  String? disabledOnInstance,
 }) => switch (access) {
   Access.available => null,
   Access.missingPermission => missingPermission,
-  Access.disabledOnInstance => l10n.accessChatDisabled,
+  Access.disabledOnInstance =>
+    disabledOnInstance ?? l10n.capabilityDisabledOnInstance,
   Access.noWritableLibrary => l10n.accessUploadNoLibrary,
 };

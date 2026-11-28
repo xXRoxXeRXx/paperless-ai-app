@@ -1,5 +1,22 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
+import 'package:local_auth_android/local_auth_android.dart';
+import 'package:local_auth_darwin/local_auth_darwin.dart';
+
+/// Translated strings shown in the platform's biometrics / device PIN prompt.
+class AuthPrompt {
+  const AuthPrompt({
+    required this.reason,
+    required this.signInTitle,
+    required this.signInHint,
+    required this.cancelButton,
+  });
+
+  final String reason;
+  final String signInTitle;
+  final String signInHint;
+  final String cancelButton;
+}
 
 /// How the device can confirm its owner.
 enum UnlockMethod {
@@ -20,7 +37,7 @@ abstract interface class DeviceAuthenticator {
 
   /// Asks the owner to confirm with biometrics, falling back to the device
   /// PIN. True when confirmed; false when cancelled or failed.
-  Future<bool> authenticate({required String reason});
+  Future<bool> authenticate(AuthPrompt prompt);
 }
 
 /// [DeviceAuthenticator] of the platform (local_auth). Android needs a
@@ -45,12 +62,20 @@ class LocalAuthDeviceAuthenticator implements DeviceAuthenticator {
   }
 
   @override
-  Future<bool> authenticate({required String reason}) async {
+  Future<bool> authenticate(AuthPrompt prompt) async {
     try {
       // Not biometricOnly: the system offers the device PIN when
       // biometrics fail or are not set up.
       return await _auth.authenticate(
-        localizedReason: reason,
+        localizedReason: prompt.reason,
+        authMessages: [
+          AndroidAuthMessages(
+            signInTitle: prompt.signInTitle,
+            signInHint: prompt.signInHint,
+            cancelButton: prompt.cancelButton,
+          ),
+          IOSAuthMessages(cancelButton: prompt.cancelButton),
+        ],
         persistAcrossBackgrounding: true,
       );
     } on LocalAuthException {

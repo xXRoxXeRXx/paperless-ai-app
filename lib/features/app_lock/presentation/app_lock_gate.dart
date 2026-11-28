@@ -53,9 +53,10 @@ class _AppLockGateState extends ConsumerState<AppLockGate> {
   void _promptUnlock() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      final l10n = AppLocalizations.of(context);
       ref
           .read(appLockControllerProvider.notifier)
-          .unlock(reason: AppLocalizations.of(context).appLockUnlockReason);
+          .unlock(authPrompt(l10n, reason: l10n.appLockUnlockReason));
     });
   }
 

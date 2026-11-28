@@ -94,7 +94,7 @@ void main() {
     expect(find.text('Dokumentenverwaltung'), findsOneWidget);
     expect(find.text('Scan von Dokumenten'), findsOneWidget);
     expect(find.text('Semantische Suche'), findsOneWidget);
-    expect(find.text('Dokumenten-Chat'), findsOneWidget);
+    expect(find.text('Dokument-Chat'), findsOneWidget);
     expect(find.text('Inoffizieller Community-Client'), findsOneWidget);
   });
 

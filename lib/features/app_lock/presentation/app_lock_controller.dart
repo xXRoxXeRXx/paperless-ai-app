@@ -5,6 +5,16 @@ import '../../../core/lock/app_lock_settings.dart';
 import '../../../core/lock/app_switcher_privacy.dart';
 import '../../../core/lock/device_authenticator.dart';
 import '../../../core/preferences/preference_store.dart';
+import '../../../l10n/generated/app_localizations.dart';
+
+/// Builds the localized platform prompt strings for [reason].
+AuthPrompt authPrompt(AppLocalizations l10n, {required String reason}) =>
+    AuthPrompt(
+      reason: reason,
+      signInTitle: l10n.appLockPromptTitle,
+      signInHint: l10n.appLockPromptHint,
+      cancelButton: l10n.cancel,
+    );
 
 /// The app lock: the user's choice, whether the app is locked now, and how
 /// the device can unlock it.
@@ -86,21 +96,21 @@ class AppLockController extends AsyncNotifier<AppLockState> {
   }
 
   /// Asks the device to confirm the owner; unlocks when it does.
-  Future<void> unlock({required String reason}) async {
+  Future<void> unlock(AuthPrompt prompt) async {
     await _deviceCheck;
     final current = state.value;
     if (current == null || !current.locked || _authenticating) return;
-    if (await _authenticate(reason)) {
+    if (await _authenticate(prompt)) {
       state = AsyncData(state.requireValue.copyWith(locked: false));
     }
   }
 
   /// Turns the lock on once the device confirms the owner, so nobody turns
   /// it on who could not unlock it again.
-  Future<AppLockEnableResult> enable({required String reason}) async {
+  Future<AppLockEnableResult> enable(AuthPrompt prompt) async {
     final method = await _authenticator.available();
     if (method == UnlockMethod.none) return AppLockEnableResult.noScreenLock;
-    if (!await _authenticate(reason)) return AppLockEnableResult.cancelled;
+    if (!await _authenticate(prompt)) return AppLockEnableResult.cancelled;
     final current = await future;
     await _save(current.settings.copyWith(enabled: true), method: method);
     return AppLockEnableResult.enabled;
@@ -172,10 +182,10 @@ class AppLockController extends AsyncNotifier<AppLockState> {
 
   DateTime _now() => ref.read(nowProvider)();
 
-  Future<bool> _authenticate(String reason) async {
+  Future<bool> _authenticate(AuthPrompt prompt) async {
     _authenticating = true;
     try {
-      return await _authenticator.authenticate(reason: reason);
+      return await _authenticator.authenticate(prompt);
     } finally {
       _authenticating = false;
     }

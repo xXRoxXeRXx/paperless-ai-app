@@ -56,7 +56,9 @@ class LockScreen extends ConsumerWidget {
                   icon: unlockIcon,
                   onPressed: () => ref
                       .read(appLockControllerProvider.notifier)
-                      .unlock(reason: l10n.appLockUnlockReason),
+                      .unlock(
+                        authPrompt(l10n, reason: l10n.appLockUnlockReason),
+                      ),
                 ),
               ],
             ),

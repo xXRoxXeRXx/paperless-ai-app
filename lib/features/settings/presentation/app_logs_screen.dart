@@ -182,7 +182,7 @@ class _LogEntryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final locale = Localizations.localeOf(context).toString();
+    final locale = Localizations.localeOf(context).toLanguageTag();
     final time = DateFormat.Hms(locale).format(entry.timestamp.toLocal());
     final (icon, tone) = switch (entry.level) {
       AppLogLevel.error => (Icons.error_outline, AppIconTone.error),

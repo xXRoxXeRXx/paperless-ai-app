@@ -14,6 +14,7 @@ String? chatUnavailableReason(AppLocalizations l10n, Access? access) =>
         l10n,
         access,
         missingPermission: l10n.accessChatMissingPermission,
+        disabledOnInstance: l10n.accessChatDisabled,
       );
 
 /// Shown in place of a conversation that cannot be used, with the
