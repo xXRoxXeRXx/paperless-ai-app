@@ -117,7 +117,7 @@ void main() {
     expect(find.text('This is not a valid address.'), findsOneWidget);
   });
 
-  final outcomes = <String, (void Function(FakeInstance), String)>{
+  final urlStepOutcomes = <String, (void Function(FakeInstance), String)>{
     'unreachable host': (
       (f) => f.networkFailure = FakeNetworkFailure.unreachable,
       'The Instance cannot be reached',
@@ -130,6 +130,77 @@ void main() {
       (f) => f.networkFailure = FakeNetworkFailure.timeout,
       'did not answer in time',
     ),
+    'internal error': (
+      (f) => f.serverErrorStatus = 500,
+      'The Instance reported an internal error (500).',
+    ),
+    'Instance too old': (
+      (f) => f.version = '4.7.0',
+      'Paperless-AI 4.7.0',
+    ),
+    'not Paperless-AI': (
+      (f) => f.notPaperlessAi = true,
+      'does not look like Paperless-AI',
+    ),
+    'not set up': ((f) => f.setupRequired = true, 'not finished its setup'),
+  };
+
+  urlStepOutcomes.forEach((name, spec) {
+    final (configure, message) = spec;
+    testWidgets('URL step stays on step 1 and shows a message for $name', (
+      tester,
+    ) async {
+      final instance = FakeInstance();
+      configure(instance);
+      final store = FakeCredentialStore();
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        instance: instance,
+        store: store,
+      );
+
+      await _openConnectFlow(tester);
+      await _enterUrl(tester, FakeInstance.baseUrl);
+
+      expect(find.text('Step 1 of 3'), findsOneWidget);
+      expect(_keyField, findsNothing);
+      final failure = find.widgetWithText(AppListItem, 'Could not connect');
+      expect(failure, findsOneWidget);
+      expect(
+        tester.widget<AppListItem>(failure).leadingIconTone,
+        AppIconTone.error,
+      );
+      expect(find.textContaining(message), findsOneWidget);
+      expect(instance.requests, hasLength(1));
+      expect(instance.requests.single.uri.path, '/api/session');
+      expect(
+        instance.requests.single.headers.containsKey('x-api-key'),
+        isFalse,
+      );
+      expect(store.stored, isNull);
+    });
+  });
+
+  testWidgets('URL step advances after retrying a previously failing Instance',
+      (tester) async {
+    final instance = FakeInstance()
+      ..networkFailure = FakeNetworkFailure.unreachable;
+    await pumpTestApp(tester, locale: const Locale('en'), instance: instance);
+
+    await _openConnectFlow(tester);
+    await _enterUrl(tester, FakeInstance.baseUrl);
+    expect(find.text('Step 1 of 3'), findsOneWidget);
+    expect(find.text('Could not connect'), findsOneWidget);
+
+    instance.networkFailure = null;
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Step 2 of 3'), findsOneWidget);
+  });
+
+  final keyStepOutcomes = <String, (void Function(FakeInstance), String)>{
     'invalid or expired key': (
       (f) => f.keys.clear(),
       'The API Key is invalid or has expired.',
@@ -151,19 +222,9 @@ void main() {
       ),
       'Try again in 42 seconds.',
     ),
-    'internal error': (
-      (f) => f.serverErrorStatus = 500,
-      'The Instance reported an internal error (500).',
-    ),
-    'Instance too old': ((f) => f.version = '4.4.0', 'Paperless-AI 4.4.0'),
-    'not Paperless-AI': (
-      (f) => f.notPaperlessAi = true,
-      'does not look like Paperless-AI',
-    ),
-    'not set up': ((f) => f.setupRequired = true, 'not finished its setup'),
   };
 
-  outcomes.forEach((name, spec) {
+  keyStepOutcomes.forEach((name, spec) {
     final (configure, message) = spec;
     testWidgets('connection check shows a message for $name', (tester) async {
       final instance = FakeInstance();

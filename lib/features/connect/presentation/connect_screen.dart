@@ -35,6 +35,8 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
   _Step _step = _Step.url;
   InstanceUrl? _url;
   String? _urlError;
+  InstanceError? _urlCheckError;
+  bool _checkingUrl = false;
   String? _keyError;
   InstanceError? _checkError;
   bool _checking = false;
@@ -46,17 +48,39 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     super.dispose();
   }
 
-  void _submitUrl() {
+  Future<void> _submitUrl() async {
+    if (_checkingUrl) return;
     final l10n = AppLocalizations.of(context);
+    final InstanceUrl url;
     try {
-      final url = InstanceUrl.parse(_urlController.text);
+      url = InstanceUrl.parse(_urlController.text);
+    } on InstanceError catch (e) {
       setState(() {
-        _url = url;
-        _urlError = null;
+        _urlError = instanceErrorText(l10n, e);
+        _urlCheckError = null;
+      });
+      return;
+    }
+
+    setState(() {
+      _url = url;
+      _urlError = null;
+      _urlCheckError = null;
+      _checkingUrl = true;
+    });
+    try {
+      await ref.read(connectionControllerProvider.notifier).checkInstance(url);
+      if (!mounted) return;
+      setState(() {
+        _checkingUrl = false;
         _step = _Step.apiKey;
       });
     } on InstanceError catch (e) {
-      setState(() => _urlError = instanceErrorText(l10n, e));
+      if (!mounted) return;
+      setState(() {
+        _checkingUrl = false;
+        _urlCheckError = e;
+      });
     }
   }
 
@@ -91,6 +115,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
   void _goTo(_Step step) => setState(() {
     _step = step;
     _checkError = null;
+    _urlCheckError = null;
   });
 
   @override
@@ -148,7 +173,39 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
       onSubmitted: (_) => _submitUrl(),
     ),
     const SizedBox(height: AppSpacingTokens.lg),
-    AppButton(label: l10n.connectNext, onPressed: _submitUrl),
+    AppButton(
+      label: l10n.connectNext,
+      onPressed: _checkingUrl ? null : _submitUrl,
+    ),
+    if (_checkingUrl) ...[
+      const SizedBox(height: AppSpacingTokens.md),
+      AppSegmentedList(
+        children: [
+          AppListItem(
+            leading: const SizedBox.square(
+              dimension: AppSizeTokens.tonalIcon,
+              child: Padding(
+                padding: EdgeInsets.all(AppSpacingTokens.sm),
+                child: CircularProgressIndicator(),
+              ),
+            ),
+            title: l10n.connectChecking,
+          ),
+        ],
+      ),
+    ] else if (_urlCheckError != null) ...[
+      const SizedBox(height: AppSpacingTokens.md),
+      AppSegmentedList(
+        children: [
+          AppListItem(
+            leadingIcon: Icons.error_outline,
+            leadingIconTone: AppIconTone.error,
+            title: l10n.connectFailedTitle,
+            subtitle: instanceErrorText(l10n, _urlCheckError!),
+          ),
+        ],
+      ),
+    ],
   ];
 
   List<Widget> _keyStep(AppLocalizations l10n, ThemeData theme) => [
