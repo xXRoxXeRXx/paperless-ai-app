@@ -339,9 +339,9 @@ class _DocumentListPane extends ConsumerWidget {
                                 Padding(
                                   padding: const EdgeInsets.fromLTRB(
                                     AppSpacingTokens.md,
-                                    AppSpacingTokens.xs,
+                                    AppSpacingTokens.smd,
                                     AppSpacingTokens.sm,
-                                    AppSpacingTokens.xs,
+                                    AppSpacingTokens.smd,
                                   ),
                                   child: Row(
                                     crossAxisAlignment:
