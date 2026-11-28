@@ -1,9 +1,13 @@
+import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter_doc_scanner/flutter_doc_scanner.dart'
+    show DocScanException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/logging/app_log.dart';
 import '../../../core/scan/camera_permission.dart';
 import '../../../core/scan/document_scanner.dart';
 import '../../../core/upload/upload_file.dart';
@@ -43,7 +47,16 @@ Future<Uint8List?> _captureScan(BuildContext context, WidgetRef ref) async {
     return await ref.read(documentScannerProvider).scan();
   } on CameraAccessDenied {
     if (context.mounted) await _cameraDenied(context, permission);
-  } on Exception {
+  } on Exception catch (error, stackTrace) {
+    unawaited(
+      ref
+          .read(appLoggerProvider)
+          .error(
+            'scan',
+            'Document scanner failed',
+            detail: _formatScanError(error, stackTrace),
+          ),
+    );
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLocalizations.of(context).scanFailed)),
@@ -51,6 +64,17 @@ Future<Uint8List?> _captureScan(BuildContext context, WidgetRef ref) async {
     }
   }
   return null;
+}
+
+String _formatScanError(Exception error, StackTrace stackTrace) {
+  if (error is DocScanException) {
+    final buffer = StringBuffer('${error.code}: ${error.message}');
+    if (error.details != null) {
+      buffer.write('\ndetails: ${error.details}');
+    }
+    return buffer.toString();
+  }
+  return '${error.runtimeType}: $error\n$stackTrace';
 }
 
 /// Says why the camera is needed; true when the user wants to go on.

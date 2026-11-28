@@ -1,16 +1,20 @@
 import 'dart:typed_data';
 
+import 'package:flutter_doc_scanner/flutter_doc_scanner.dart'
+    show DocScanException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/logging/app_log.dart';
 import 'package:paperless_ai/core/scan/camera_permission.dart';
 import 'package:paperless_ai/core/scan/document_scanner.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_controller.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_screen.dart';
 
 import '../../support/app_shell.dart';
+import '../../support/fake_app_log_store.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_document_scanner.dart';
 import '../../support/fake_instance.dart';
@@ -27,6 +31,7 @@ Future<void> _scanFromHome(
   FakeDocumentScanner? scanner,
   FakeCameraPermission? camera,
   FakeInstance? instance,
+  FakeAppLogStore? logs,
   Locale locale = const Locale('en'),
 }) async {
   await pumpTestApp(
@@ -36,6 +41,7 @@ Future<void> _scanFromHome(
     store: FakeCredentialStore(_credentials),
     scanner: scanner,
     camera: camera,
+    logs: logs,
   );
   await openFromAddDocumentFab(
     tester,
@@ -45,9 +51,9 @@ Future<void> _scanFromHome(
 
 /// The files waiting in the upload form.
 List<UploadFile> _draft(WidgetTester tester) =>
-    ProviderScope.containerOf(
-      tester.element(find.byType(UploadScreen)),
-    ).read(uploadControllerProvider).draft;
+    ProviderScope.containerOf(tester.element(find.byType(UploadScreen)))
+        .read(uploadControllerProvider)
+        .draft;
 
 Future<Uint8List> _bytesOf(UploadFile file) async {
   final chunks = await file.openRead().toList();
@@ -88,16 +94,31 @@ void main() {
     expect(addDocumentFab, findsOneWidget);
   });
 
-  testWidgets('a scanner failure shows a snackbar and stays on home', (
-    tester,
-  ) async {
-    final scanner = FakeDocumentScanner([Exception('scanner unavailable')]);
-    await _scanFromHome(tester, scanner: scanner);
+  testWidgets(
+    'a scanner failure shows a snackbar, logs details, and stays on home',
+    (tester) async {
+      final logs = FakeAppLogStore();
+      final scanner = FakeDocumentScanner([
+        const DocScanException(
+          code: DocScanException.codeScanFailed,
+          message: 'Unable to start document scanner',
+          details: 'GMS module missing',
+        ),
+      ]);
+      await _scanFromHome(tester, scanner: scanner, logs: logs);
 
-    expect(find.text('The scanner could not start.'), findsOneWidget);
-    expect(find.byType(UploadScreen), findsNothing);
-    expect(addDocumentFab, findsOneWidget);
-  });
+      expect(find.text('The scanner could not start.'), findsOneWidget);
+      expect(find.byType(UploadScreen), findsNothing);
+      expect(addDocumentFab, findsOneWidget);
+
+      final entries = await logs.readAll();
+      expect(entries, hasLength(1));
+      expect(entries.single.level, AppLogLevel.error);
+      expect(entries.single.tag, 'scan');
+      expect(entries.single.detail, contains('SCAN_FAILED'));
+      expect(entries.single.detail, contains('GMS module missing'));
+    },
+  );
 
   testWidgets('a scan started in the upload form adds its PDF to that form', (
     tester,
