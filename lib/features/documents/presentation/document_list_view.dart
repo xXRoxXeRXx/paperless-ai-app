@@ -172,7 +172,6 @@ class _DocumentListRowItem extends ConsumerWidget {
       title: l10n.detailDeleteConfirmTitle,
       body: l10n.detailDeleteConfirmBody(row.title),
       confirmLabel: l10n.detailDelete,
-      destructive: true,
     );
     if (!confirmed || !context.mounted) return false;
     final repository = ref.read(documentsRepositoryProvider);
@@ -220,8 +219,9 @@ class _DocumentListRowItem extends ConsumerWidget {
       canSelect: canDelete,
       onTap: isMultiselect
           ? (canDelete
-                ? () =>
-                      ref.read(documentMultiselectProvider.notifier).toggle(row.id)
+                ? () => ref
+                      .read(documentMultiselectProvider.notifier)
+                      .toggle(row.id)
                 : null)
           : null,
       onLongPress: !isMultiselect && canDelete
@@ -375,8 +375,9 @@ class _DocumentGridCardItem extends ConsumerWidget {
       canSelect: canDelete,
       onTap: isMultiselect
           ? (canDelete
-                ? () =>
-                      ref.read(documentMultiselectProvider.notifier).toggle(row.id)
+                ? () => ref
+                      .read(documentMultiselectProvider.notifier)
+                      .toggle(row.id)
                 : null)
           : null,
       onLongPress: !isMultiselect && canDelete

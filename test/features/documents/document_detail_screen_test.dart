@@ -231,7 +231,7 @@ void main() {
     expect(find.text('Library'), findsNothing);
   });
 
-  testWidgets('tags are chips, each with a dot in its own colour', (
+  testWidgets('tags are assist chips, each with a dot in its own colour', (
     tester,
   ) async {
     final instance = FakeInstance()
@@ -257,7 +257,33 @@ void main() {
     );
     expect(invoice.color, const Color(0xFFA6CEE3));
     expect(tax.color, const Color(0xFF1F78B4));
-    expect(find.byType(Chip), findsNWidgets(2));
+    expect(find.byType(ActionChip), findsNWidgets(2));
+  });
+
+  testWidgets('tapping a tag closes the Details and lists the Documents with '
+      'that tag', (tester) async {
+    final instance = FakeInstance()
+      ..documents = const [
+        FakeDocument(42, title: 'Contract', tags: [5, 7]),
+        FakeDocument(43, title: 'Receipt', tags: [7]),
+      ];
+
+    await _openDocument(tester, instance, title: 'Contract');
+    await _openDetails(tester);
+    instance.requests.clear();
+
+    await tester.tap(find.widgetWithText(AppTagChip, 'Invoice'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BottomSheet), findsNothing);
+    final page = instance.requests.lastWhere(
+      (r) =>
+          r.uri.path == '/api/documents' &&
+          r.uri.queryParameters['count'] != 'false',
+    );
+    expect(page.uri.queryParameters['tags'], '5');
+    expect(find.text('Contract'), findsOneWidget);
+    expect(find.text('Receipt'), findsNothing);
   });
 
   testWidgets('the Details open in a sheet from the app bar, with the '
@@ -618,10 +644,7 @@ void main() {
       await _openDetails(tester);
 
       expect(find.text('Show more'), findsOneWidget);
-      expect(
-        tester.widget<Text>(find.text(longText)).maxLines,
-        5,
-      );
+      expect(tester.widget<Text>(find.text(longText)).maxLines, 5);
 
       await tester.tap(find.text('Show more'));
       await tester.pumpAndSettle();
@@ -794,7 +817,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(PdfViewer), findsOneWidget);
-      expect(find.textContaining('Could not delete the document.'), findsOneWidget);
+      expect(
+        find.textContaining('Could not delete the document.'),
+        findsOneWidget,
+      );
     });
   });
 }

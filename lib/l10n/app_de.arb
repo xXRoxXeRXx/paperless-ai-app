@@ -162,6 +162,7 @@
   "detailCorrespondent": "Korrespondent",
   "detailDocumentType": "Dokumenttyp",
   "detailTags": "Tags",
+  "detailShowTaggedDocuments": "Dokumente mit diesem Tag anzeigen",
   "detailTitle": "Titel",
   "detailDocumentId": "Dokument-ID",
   "detailLibrary": "Bibliothek",

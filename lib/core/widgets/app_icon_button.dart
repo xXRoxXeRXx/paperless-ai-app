@@ -35,7 +35,9 @@ class AppIconButton extends StatelessWidget {
   }) : _iconWidget = null,
        _variant = _AppIconButtonVariant.tonal;
 
-  /// Small and dense, for a subtle row of actions under content.
+  /// The Material 3 extra-small icon button (`AppIconButtonTokens`): a
+  /// 32dp container with a 20dp icon in `onSurfaceVariant`, for a subtle
+  /// row of actions under content. Its touch target stays 48dp.
   const AppIconButton.compact({
     super.key,
     required IconData this.icon,
@@ -79,9 +81,14 @@ class AppIconButton extends StatelessWidget {
     ),
     _AppIconButtonVariant.compact => IconButton(
       icon: Icon(icon),
-      iconSize: AppSizeTokens.iconSmall,
-      visualDensity: VisualDensity.compact,
-      color: Theme.of(context).colorScheme.onSurfaceVariant,
+      style: IconButton.styleFrom(
+        foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
+        iconSize: AppIconButtonTokens.xSmallIcon,
+        minimumSize: const Size.square(AppIconButtonTokens.xSmallContainer),
+        fixedSize: const Size.square(AppIconButtonTokens.xSmallContainer),
+        padding: const EdgeInsets.all(AppIconButtonTokens.xSmallPadding),
+        tapTargetSize: MaterialTapTargetSize.padded,
+      ),
       tooltip: tooltip,
       onPressed: onPressed,
     ),

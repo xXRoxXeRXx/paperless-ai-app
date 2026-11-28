@@ -225,7 +225,7 @@ class _ToggleButton extends StatelessWidget {
           ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(
-              lerpDouble(AppShapeTokens.medium, AppSizeTokens.fab / 2, t)!,
+              lerpDouble(AppShapeTokens.large, AppSizeTokens.fab / 2, t)!,
             ),
           ),
           tooltip: open ? l10n.addDocumentClose : l10n.addDocumentOpen,

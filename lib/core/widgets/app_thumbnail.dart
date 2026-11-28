@@ -11,13 +11,9 @@ import '../theme/app_tokens.dart';
 /// It only displays bytes: fetching them is the caller's job, so no image
 /// URL (and no API Key) ever reaches the image pipeline.
 class AppThumbnail extends StatelessWidget {
-  const AppThumbnail({
-    super.key,
-    this.bytes,
-    this.width = 48,
-    this.height = 64,
-  }) : _clip = true,
-       _alignment = Alignment.center;
+  const AppThumbnail({super.key, this.bytes, this.width = 48, this.height = 64})
+    : _clip = true,
+      _alignment = Alignment.center;
 
   /// A larger preview, where the image itself matters, such as a scanned
   /// page under review.
@@ -29,8 +25,8 @@ class AppThumbnail extends StatelessWidget {
 
   /// The square leading image of a Material 3 list item.
   const AppThumbnail.listImage({super.key, this.bytes})
-    : width = 56,
-      height = 56,
+    : width = AppListTokens.leadingImage,
+      height = AppListTokens.leadingImage,
       _clip = true,
       _alignment = Alignment.center;
 
@@ -73,7 +69,7 @@ class AppThumbnail extends StatelessWidget {
     if (!_clip) return sized;
     return ClipRRect(
       borderRadius: const BorderRadius.all(
-        Radius.circular(AppShapeTokens.small),
+        Radius.circular(AppListTokens.leadingImageRadius),
       ),
       child: sized,
     );

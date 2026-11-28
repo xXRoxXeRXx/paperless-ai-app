@@ -78,7 +78,7 @@ class SemanticLibraryNote extends ConsumerWidget {
       ),
       child: Row(
         children: [
-          Icon(Icons.info_outline, size: AppSpacingTokens.md, color: color),
+          Icon(Icons.info_outline, size: AppSizeTokens.iconSmall, color: color),
           const SizedBox(width: AppSpacingTokens.sm),
           Expanded(
             child: Text(

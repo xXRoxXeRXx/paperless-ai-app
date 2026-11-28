@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 
 /// A Material 3 filled card (`docs/design.md`, Cards). Feature code uses
@@ -28,7 +27,9 @@ class AppCard extends StatelessWidget {
     return Semantics(
       selected: selected,
       child: Card.filled(
-        color: selected ? colors.primaryContainer : colors.cardSurface,
+        color: selected
+            ? colors.secondaryContainer
+            : colors.surfaceContainerHighest,
         elevation: AppCardTokens.elevation,
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,

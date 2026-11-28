@@ -30,7 +30,6 @@ class AppSegmentedChoice<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SegmentedButton<T>(
-      showSelectedIcon: false,
       segments: [
         for (final option in options)
           ButtonSegment<T>(

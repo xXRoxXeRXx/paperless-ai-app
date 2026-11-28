@@ -1,7 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+
+import '../../../app/router.dart';
 
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/instance/instance_error_text.dart';
@@ -17,6 +20,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../data/document.dart';
 import 'document_detail_controller.dart';
 import 'document_list_controller.dart';
+import 'document_selection.dart';
 
 /// The content of the Details sheet: the read-only metadata of one
 /// Document as Material 3 segmented groups: what the Document is (title,
@@ -73,6 +77,20 @@ class DocumentDetailsView extends ConsumerWidget {
     final tags = [
       for (final id in loaded.tagIds) ?metadata?.tag(id, libraryId: library),
     ];
+    // A tag shows the Documents with it: the sheet closes, the list
+    // filters by the tag (in this Document's Library) and opens.
+    void showTagged(int tagId) {
+      final router = GoRouter.of(context);
+      showDocumentsWithTag(
+        ref,
+        tagId,
+        libraryId: libraries.isEmpty ? null : library,
+      );
+      ref.read(documentSelectionProvider.notifier).close();
+      Navigator.of(context).pop();
+      router.go(AppRoutes.documents);
+    }
+
     final libraryName = [
       for (final l in libraries)
         if (l.id == library) l.name,
@@ -120,7 +138,12 @@ class DocumentDetailsView extends ConsumerWidget {
                       runSpacing: AppSpacingTokens.sm,
                       children: [
                         for (final tag in tags)
-                          AppTagChip(label: tag.name, color: tag.color),
+                          AppTagChip(
+                            label: tag.name,
+                            color: tag.color,
+                            tooltip: l10n.detailShowTaggedDocuments,
+                            onPressed: () => showTagged(tag.id),
+                          ),
                       ],
                     ),
                   ),

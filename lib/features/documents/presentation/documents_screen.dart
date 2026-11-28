@@ -170,7 +170,6 @@ class _DocumentListPane extends ConsumerWidget {
       title: title,
       body: body,
       confirmLabel: l10n.detailDelete,
-      destructive: true,
     );
     if (!confirmed || !context.mounted) return;
 
@@ -225,7 +224,8 @@ class _DocumentListPane extends ConsumerWidget {
               tooltip: l10n.documentsSelectionClose,
               onPressed: multiselect.isDeleting
                   ? null
-                  : () => ref.read(documentMultiselectProvider.notifier).clear(),
+                  : () =>
+                        ref.read(documentMultiselectProvider.notifier).clear(),
             ),
             title: Text(l10n.documentsSelectedCount(multiselect.count)),
             actions: [

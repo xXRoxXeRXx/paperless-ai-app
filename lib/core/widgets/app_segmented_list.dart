@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 import 'pixel_snapped.dart';
 
@@ -50,12 +49,12 @@ class AppListSegment extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const outer = Radius.circular(AppShapeTokens.medium);
-    const inner = Radius.circular(AppShapeTokens.extraSmall);
+    const outer = Radius.circular(AppListTokens.containerRadius);
+    const inner = Radius.circular(AppListTokens.segmentInnerRadius);
     return PixelSnapped(
       alignToPixels: true,
       child: Material(
-        color: Theme.of(context).colorScheme.cardSurface,
+        color: Theme.of(context).colorScheme.surfaceContainer,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
             top: first ? outer : inner,

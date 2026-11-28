@@ -730,6 +730,10 @@
   "@detailTags": {
     "description": "Document detail: label of the tags."
   },
+  "detailShowTaggedDocuments": "Show Documents with this tag",
+  "@detailShowTaggedDocuments": {
+    "description": "Document detail: what tapping a tag chip does (tooltip)."
+  },
   "detailTitle": "Title",
   "@detailTitle": {
     "description": "Document detail: label of the title."

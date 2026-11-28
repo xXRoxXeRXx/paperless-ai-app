@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:paperless_ai/core/theme/app_theme.dart';
 import 'package:paperless_ai/core/widgets/app_brand.dart';
 import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
 import 'package:paperless_ai/features/documents/presentation/documents_search_header.dart';
@@ -63,10 +62,7 @@ void main() {
         tester.getCenter(search).dy,
         closeTo(tester.getCenter(logo).dy, 1),
       );
-      expect(
-        tester.getRect(logo).right,
-        lessThan(tester.getRect(search).left),
-      );
+      expect(tester.getRect(logo).right, lessThan(tester.getRect(search).left));
       expect(
         tester.getRect(search).right,
         lessThan(tester.getRect(avatar).left),
@@ -144,7 +140,10 @@ void main() {
       );
       expect(avatar, findsOneWidget);
       expect(
-        find.descendant(of: avatar, matching: find.byIcon(Icons.person_outline)),
+        find.descendant(
+          of: avatar,
+          matching: find.byIcon(Icons.person_outline),
+        ),
         findsOneWidget,
       );
 
@@ -169,7 +168,7 @@ void main() {
       expect(find.text('v4.6.1'), findsNothing);
     });
 
-    testWidgets('the other tabs title their app bars in headlineSmall', (
+    testWidgets('the other tabs title their app bars in titleLarge', (
       tester,
     ) async {
       await _startConnected(tester, FakeInstance());
@@ -180,9 +179,9 @@ void main() {
         matching: find.text('Documents'),
       );
       final documents = _shownStyle(tester, documentsTitle);
-      final expected = Theme.of(
-        tester.element(documentsTitle),
-      ).textTheme.headlineSmall!;
+      final expected = Theme.of(tester.element(documentsTitle))
+          .textTheme
+          .titleLarge!;
 
       expect(documents.fontSize, expected.fontSize);
       expect(documents.fontWeight, expected.fontWeight);
@@ -193,7 +192,11 @@ void main() {
       final instance = FakeInstance()
         ..documents = [
           for (var i = 1; i <= 3; i++)
-            FakeDocument(i, title: 'Document $i', added: '2026-11-20T08:00:00Z'),
+            FakeDocument(
+              i,
+              title: 'Document $i',
+              added: '2026-11-20T08:00:00Z',
+            ),
         ];
       final history = FakeChatHistoryStore();
       _saveChat(history, 'archive-1', 'First question', day: 1);
@@ -354,15 +357,14 @@ void main() {
       final bar = tester.widget<SearchBar>(searchBarFinder);
       final colors = Theme.of(tester.element(searchBarFinder)).colorScheme;
       expect(bar.elevation?.resolve({}), 0);
-      expect(bar.leading, isNull);
       expect(
         find.descendant(
           of: searchBarFinder,
           matching: find.byIcon(Icons.search),
         ),
-        findsNothing,
+        findsOneWidget,
       );
-      expect(bar.backgroundColor?.resolve({}), colors.cardSurface);
+      expect(bar.backgroundColor?.resolve({}), colors.surfaceContainer);
       expect(
         tester.getTopLeft(field).dy,
         lessThan(tester.getTopLeft(find.text('Good morning anna')).dy),

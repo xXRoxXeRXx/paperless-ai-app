@@ -85,7 +85,7 @@ class DocumentCard extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleSmall?.copyWith(
                     color: selected
-                        ? colors.onPrimaryContainer
+                        ? colors.onSecondaryContainer
                         : colors.onSurface,
                   ),
                 ),
@@ -96,7 +96,7 @@ class DocumentCard extends ConsumerWidget {
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: selected
-                          ? colors.onPrimaryContainer
+                          ? colors.onSecondaryContainer
                           : colors.onSurfaceVariant,
                     ),
                   ),
@@ -118,7 +118,8 @@ class DocumentCard extends ConsumerWidget {
       selected: selected,
       onTap: selectionMode
           ? (canSelect ? onTap : null)
-          : (onTap ?? () => ref.read(documentSelectionProvider.notifier).open(id)),
+          : (onTap ??
+                () => ref.read(documentSelectionProvider.notifier).open(id)),
       onLongPress: onLongPress,
       child: content,
     );
@@ -138,12 +139,13 @@ class _CardSelectionBadge extends StatelessWidget {
       height: AppSizeTokens.icon,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: selected
-            ? colors.primary
-            : colors.surface.withValues(alpha: AppOpacityTokens.statusBarScrim),
+        color: selected ? colors.primary : colors.surface,
         border: selected
             ? null
-            : Border.all(color: colors.outline, width: AppSizeTokens.stepBar),
+            : Border.all(
+                color: colors.outline,
+                width: AppSizeTokens.selectionOutline,
+              ),
       ),
       child: selected
           ? Icon(

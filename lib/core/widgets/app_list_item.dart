@@ -59,8 +59,10 @@ class AppListItem extends StatelessWidget {
   final VoidCallback? onLongPress;
   final bool enabled;
 
-  /// Marks the item as the one currently open, such as the Document shown
-  /// beside the list.
+  /// Marks the item as selected, such as the Document shown beside the
+  /// list or one picked in multi-select: the Material 3 selected list item
+  /// (`AppListTokens`), on `secondaryContainer` with rounded corners and
+  /// every text in `onSecondaryContainer` (set in the list tile theme).
   final bool selected;
 
   /// False removes the horizontal padding, so the item lines up with other
@@ -97,7 +99,9 @@ class AppListItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final labelStyle = theme.textTheme.labelSmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
+      color: selected
+          ? theme.colorScheme.onSecondaryContainer
+          : theme.colorScheme.onSurfaceVariant,
     );
     final titleLines = titleMaxLines ?? (singleLine ? 1 : null);
     final subtitleLines = subtitleMaxLines ?? (singleLine ? 1 : null);
@@ -142,6 +146,13 @@ class AppListItem extends StatelessWidget {
     return ListTile(
       enabled: enabled,
       selected: selected,
+      shape: selected
+          ? const RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(
+                Radius.circular(AppListTokens.selectedItemRadius),
+              ),
+            )
+          : null,
       contentPadding: inset ? null : EdgeInsets.zero,
       isThreeLine: threeLine,
       // Leading and trailing elements sit centred, also beside three lines.

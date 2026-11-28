@@ -44,6 +44,26 @@ void searchDocumentsFor(WidgetRef ref, String text) {
       .update((q) => q.copyWith(text: text.trim()));
 }
 
+/// Shows the Documents with tag [tagId] in the Document list, such as from
+/// a tag on the Document details: switches a semantic search back to
+/// keywords and replaces search and filters with that one tag, in Library
+/// [libraryId] (tag ids are namespaced per Library; null for an Instance
+/// without Libraries). The sort order stays.
+void showDocumentsWithTag(WidgetRef ref, int tagId, {int? libraryId}) {
+  if (ref.read(searchModeProvider) == SearchMode.semantic) {
+    toggleSearchMode(ref);
+  }
+  ref
+      .read(documentQueryProvider.notifier)
+      .update(
+        (q) => DocumentQuery(
+          sort: q.sort,
+          tags: TagFilter([tagId]),
+          libraryId: libraryId,
+        ),
+      );
+}
+
 /// How many Documents one page holds.
 final documentPageSizeProvider = Provider<int>(
   (ref) => DocumentsRepository.pageSize,

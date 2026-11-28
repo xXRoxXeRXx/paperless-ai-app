@@ -25,22 +25,23 @@ class AppCheckListItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return ListTile(
-      leading: Checkbox(
-        value: checked,
-        onChanged: (value) => onChanged(value ?? false),
-      ),
+    // One control for the whole row (one tap target, one checkbox for
+    // screen readers); the trailing text is Material 3 trailing
+    // supporting text (`labelSmall`, `onSurfaceVariant`).
+    return CheckboxListTile(
+      value: checked,
+      onChanged: (value) => onChanged(value ?? false),
+      controlAffinity: ListTileControlAffinity.leading,
       title: Text(title),
       subtitle: subtitle == null ? null : Text(subtitle!),
-      trailing: trailingText == null
+      secondary: trailingText == null
           ? null
           : Text(
               trailingText!,
-              style: theme.textTheme.labelLarge?.copyWith(
+              style: theme.textTheme.labelSmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-      onTap: () => onChanged(!checked),
     );
   }
 }

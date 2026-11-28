@@ -117,7 +117,6 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
       title: l10n.detailDeleteConfirmTitle,
       body: l10n.detailDeleteConfirmBody(title),
       confirmLabel: l10n.detailDelete,
-      destructive: true,
     );
     if (!confirmed || !mounted) return;
     final messenger = ref.read(appMessengerProvider);
@@ -133,7 +132,9 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
     } catch (error) {
       if (mounted) {
         localMessenger.showSnackBar(
-          SnackBar(content: Text(l10n.detailDeleteFailed(errorText(l10n, error)))),
+          SnackBar(
+            content: Text(l10n.detailDeleteFailed(errorText(l10n, error))),
+          ),
         );
       }
     } finally {
@@ -220,7 +221,6 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
                   value: _MenuAction.delete,
                   label: l10n.detailDelete,
                   icon: Icons.delete_outline,
-                  destructive: true,
                 ),
             ],
             onSelected: _onMenuAction,

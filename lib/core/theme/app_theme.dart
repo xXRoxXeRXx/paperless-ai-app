@@ -39,7 +39,6 @@ abstract final class AppTheme {
     Color? systemSeed,
   }) {
     final colors = colorScheme(brightness, accent, systemSeed: systemSeed);
-    final canvas = colors.pageCanvas;
     final base = ThemeData(
       colorScheme: colors,
       useMaterial3: true,
@@ -55,46 +54,46 @@ abstract final class AppTheme {
           borderSide: BorderSide(color: color, width: width),
         );
 
+    // The Material 3 small button (AppButtonTokens): 40dp, fully round,
+    // 16dp either side, a 20dp icon. Colours are Material's defaults.
+    final smallButton = ButtonStyle(
+      shape: const WidgetStatePropertyAll(StadiumBorder()),
+      minimumSize: const WidgetStatePropertyAll(
+        Size(0, AppButtonTokens.height),
+      ),
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: AppButtonTokens.horizontalPadding),
+      ),
+      iconSize: const WidgetStatePropertyAll(AppButtonTokens.iconSize),
+      textStyle: WidgetStatePropertyAll(text.labelLarge),
+    );
+
     return base.copyWith(
       textTheme: text,
-      scaffoldBackgroundColor: canvas,
-      canvasColor: canvas,
       dividerColor: colors.outlineVariant,
-      dividerTheme: DividerThemeData(color: colors.outlineVariant, thickness: 1),
+      dividerTheme: DividerThemeData(
+        color: colors.outlineVariant,
+        thickness: 1,
+      ),
+      // The Material 3 small app bar (Compose `AppBarTokens`,
+      // `AppBarSmallTokens`): `surface`, `surfaceContainer` once content
+      // scrolls under it, the title in Material's default `titleLarge`.
       appBarTheme: AppBarTheme(
-        backgroundColor: canvas,
+        backgroundColor: WidgetStateColor.resolveWith(
+          (states) => states.contains(WidgetState.scrolledUnder)
+              ? colors.surfaceContainer
+              : colors.surface,
+        ),
         foregroundColor: colors.onSurface,
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        // Every app bar titles in the Overview's large headline. The text
-        // theme carries no sizes until Theme.of merges them in, so the
-        // style takes its size from the typography's geometry here.
-        titleTextStyle: base.typography.englishLike.headlineSmall
-            ?.merge(text.headlineSmall)
-            .copyWith(color: colors.onSurface),
       ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          shape: const StadiumBorder(),
-          minimumSize: const Size(64, 52),
-          textStyle: text.labelLarge,
-        ),
-      ),
-      textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          shape: const StadiumBorder(),
-          foregroundColor: colors.primary,
-          textStyle: text.labelLarge,
-        ),
-      ),
-      segmentedButtonTheme: SegmentedButtonThemeData(
-        style: SegmentedButton.styleFrom(
-          side: BorderSide(color: colors.outline),
-          selectedBackgroundColor: colors.primaryContainer,
-          selectedForegroundColor: colors.onPrimaryContainer,
-        ),
-      ),
+      filledButtonTheme: FilledButtonThemeData(style: smallButton),
+      textButtonTheme: TextButtonThemeData(style: smallButton),
+      // Segmented buttons and the navigation bar keep Material's defaults
+      // (`secondaryContainer` for the selected segment and indicator); only
+      // the navigation bar's active label takes the token colour.
       // Material 3 outlined text fields (Compose OutlinedTextField
       // tokens): no fill, a 1dp outline, 2dp primary when focused, 4dp
       // corners. Chips keep the Material 3 defaults, so no chip theme.
@@ -107,26 +106,19 @@ abstract final class AppTheme {
         focusedErrorBorder: inputBorder(colors.error, 2),
         disabledBorder: inputBorder(colors.onSurface.withValues(alpha: 0.12)),
       ),
+      // Compose `NavigationBarTokens`: `ItemActiveLabelTextColor` is
+      // `secondary` (Flutter's default is `onSurface`).
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: colors.cardSurface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        indicatorColor: colors.primaryContainer,
-        indicatorShape: const StadiumBorder(),
-        iconTheme: WidgetStateProperty.resolveWith(
-          (states) => IconThemeData(
-            color: states.contains(WidgetState.selected)
-                ? colors.onPrimaryContainer
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => text.labelMedium?.copyWith(
+            color: states.contains(WidgetState.disabled)
+                ? colors.onSurfaceVariant.withValues(
+                    alpha: AppOpacityTokens.disabledContent,
+                  )
+                : states.contains(WidgetState.selected)
+                ? colors.secondary
                 : colors.onSurfaceVariant,
           ),
-        ),
-        labelTextStyle: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected)
-              ? text.labelMedium?.copyWith(
-                  color: colors.onSurface,
-                  fontWeight: AppTypeTokens.emphasis,
-                )
-              : text.labelMedium?.copyWith(color: colors.onSurfaceVariant),
         ),
       ),
       // Material 3 Expressive menus (AppMenuTokens; docs/design.md, Menus).
@@ -186,9 +178,12 @@ abstract final class AppTheme {
         surfaceTintColor: Colors.transparent,
         shape: const RoundedRectangleBorder(borderRadius: AppRadii.extraLarge),
       ),
+      // Compose `ListTokens`: a selected item on `secondaryContainer`, its
+      // texts and icons in `onSecondaryContainer`.
       listTileTheme: ListTileThemeData(
         iconColor: colors.onSurfaceVariant,
-        selectedColor: colors.primary,
+        selectedColor: colors.onSecondaryContainer,
+        selectedTileColor: colors.secondaryContainer,
       ),
       textSelectionTheme: TextSelectionThemeData(
         cursorColor: colors.primary,
@@ -263,20 +258,6 @@ abstract final class AppTheme {
       ),
     );
   }
-}
-
-/// App-level semantic surface helpers derived from Material 3's [ColorScheme].
-extension AppColorScheme on ColorScheme {
-  /// Page background behind segmented lists and cards: `surfaceContainer` in
-  /// light mode and `surface` in dark mode so cards stand out clearly.
-  Color get pageCanvas =>
-      brightness == Brightness.light ? surfaceContainer : surface;
-
-  /// Surface colour for list segments, cards and the navigation bar, set off
-  /// from [pageCanvas] while keeping the seed's tonal tint.
-  Color get cardSurface => brightness == Brightness.light
-      ? surfaceContainerLowest
-      : surfaceContainer;
 }
 
 /// Tokens Material's [ThemeData] has no slot for (motion), exposed through

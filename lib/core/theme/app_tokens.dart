@@ -7,14 +7,17 @@ export 'accent_tokens.dart';
 // values live. Feature widgets use these (or the theme built from them)
 // instead of hard-coding values. Accent seeds are in `accent_tokens.dart`.
 
-/// Expressive shape scale (corner radii).
+/// The Material 3 (Expressive) shape scale: corner radii named as the
+/// Compose `ShapeTokens` name them (`CornerExtraSmall` … `CornerFull`).
 abstract final class AppShapeTokens {
   static const extraSmall = 4.0;
   static const small = 8.0;
-
-  static const medium = 16.0;
-  static const large = 24.0;
-  static const extraLarge = 32.0;
+  static const medium = 12.0;
+  static const large = 16.0;
+  static const largeIncreased = 20.0;
+  static const extraLarge = 28.0;
+  static const extraLargeIncreased = 32.0;
+  static const extraExtraLarge = 48.0;
   static const full = 999.0;
 }
 
@@ -72,6 +75,11 @@ abstract final class AppSizeTokens {
   /// A small icon in a dense control, such as a compact icon button or a
   /// chip's avatar.
   static const iconSmall = 18.0;
+
+  /// Width of the outline around an unselected selection mark, such as
+  /// the round check on a Document card in multi-select (as wide as a
+  /// Material 3 checkbox outline).
+  static const selectionOutline = 2.0;
 
   /// Diameter of a colour swatch in the accent picker.
   static const swatch = 36.0;
@@ -135,6 +143,7 @@ abstract final class AppRadii {
   static const medium = BorderRadius.all(
     Radius.circular(AppShapeTokens.medium),
   );
+  static const large = BorderRadius.all(Radius.circular(AppShapeTokens.large));
   static const extraLarge = BorderRadius.all(
     Radius.circular(AppShapeTokens.extraLarge),
   );
@@ -251,14 +260,14 @@ abstract final class AppButtonGroupTokens {
   static const horizontalPadding = AppSpacingTokens.md;
 }
 
-/// The Material 3 filled card, as the Material 3 card guidelines and
-/// Jetpack Compose `FilledCardTokens` give it (`docs/design.md`, Cards).
-/// Colours are the colour roles set in the theme: `surface` on `ink.canvas`
-/// (matching `AppSegmentedList`), `primaryContainer` with
-/// `onPrimaryContainer` text while selected.
+/// The Material 3 filled card, as Jetpack Compose `FilledCardTokens`
+/// gives it (`docs/design.md`, Cards). Colours are colour roles: the
+/// container on `surfaceContainerHighest`; while selected it takes the
+/// selected list item's `secondaryContainer` with `onSecondaryContainer`
+/// content, so a list and a grid show the open Document alike.
 abstract final class AppCardTokens {
   /// Corner radius of a card (`ContainerShape`, `CornerMedium`).
-  static const containerRadius = 12.0;
+  static const containerRadius = AppShapeTokens.medium;
 
   /// Shadow elevation of a filled card (`ContainerElevation`, level 0).
   static const elevation = 0.0;
@@ -275,4 +284,62 @@ abstract final class AppCardTokens {
 
   /// Aspect ratio of a card's top media preview (4:3).
   static const mediaAspectRatio = 4 / 3;
+}
+
+/// The Material 3 (Expressive) list, as Jetpack Compose `ListTokens`
+/// gives it (`docs/design.md`, Lists). Colours are colour roles: a
+/// segment on `surfaceContainer` (as in Compose's `SegmentedListItems`
+/// sample, on the `surface` page), a selected item on `secondaryContainer`
+/// with every text and icon in `onSecondaryContainer`.
+abstract final class AppListTokens {
+  /// Radius of a segmented list's outer corners (`ContainerShape`,
+  /// `CornerLarge`).
+  static const containerRadius = AppShapeTokens.large;
+
+  /// Radius of the corners where two segments meet.
+  static const segmentInnerRadius = AppShapeTokens.extraSmall;
+
+  /// Radius of a selected item (`ItemSelectedContainerShape`,
+  /// `CornerLarge`).
+  static const selectedItemRadius = AppShapeTokens.large;
+
+  /// Size of a leading image, such as a Document thumbnail or a calendar
+  /// date (`ItemLeadingImageWidth`/`Height`).
+  static const leadingImage = 56.0;
+
+  /// Radius of a leading image (`ItemLeadingImageExpressiveShape`,
+  /// `CornerSmall`).
+  static const leadingImageRadius = AppShapeTokens.small;
+
+  /// Diameter of a leading avatar (`ItemLeadingAvatarSize`).
+  static const leadingAvatar = 40.0;
+}
+
+/// The Material 3 (Expressive) small button, as Jetpack Compose
+/// `ButtonSmallTokens` gives it: the size of every filled, tonal and text
+/// button in the app (`docs/design.md`, Buttons).
+abstract final class AppButtonTokens {
+  /// Height of a button (`ContainerHeight`); its touch target is 48dp.
+  static const height = 40.0;
+
+  /// Space before and after the content (`LeadingSpace`,
+  /// `TrailingSpace`, `Space200`).
+  static const horizontalPadding = AppSpacingTokens.md;
+
+  /// Size of a leading icon (`IconSize`).
+  static const iconSize = 20.0;
+}
+
+/// The Material 3 (Expressive) extra-small icon button, as Jetpack Compose
+/// `IconButtonXSmallTokens` gives it: a subtle row of actions under
+/// content (`AppIconButton.compact`). Its touch target stays 48dp.
+abstract final class AppIconButtonTokens {
+  /// Size of the container (`ContainerHeight`).
+  static const xSmallContainer = 32.0;
+
+  /// Size of the icon (`IconSize`).
+  static const xSmallIcon = 20.0;
+
+  /// Space on either side of the icon (`DefaultLeadingSpace`, `Space75`).
+  static const xSmallPadding = 6.0;
 }

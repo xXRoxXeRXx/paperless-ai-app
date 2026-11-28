@@ -53,13 +53,15 @@ class CalendarDayBadge extends StatelessWidget {
     final locale = Localizations.localeOf(context).toLanguageTag();
     final foreground = isToday ? colors.onPrimaryContainer : colors.onSurface;
     return Container(
-      width: 48,
-      height: 48,
+      width: AppListTokens.leadingImage,
+      height: AppListTokens.leadingImage,
       decoration: BoxDecoration(
         color: isToday
             ? colors.primaryContainer
             : colors.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(AppShapeTokens.small),
+        borderRadius: const BorderRadius.all(
+          Radius.circular(AppListTokens.leadingImageRadius),
+        ),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,

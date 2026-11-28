@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_tokens.dart';
 
-/// A one-line Material 3 search bar with an optional leading search icon and
-/// a clear button. Feature code uses this wrapper, never a raw [TextField] or
+/// A one-line Material 3 search bar with a leading search icon and a clear
+/// button. Feature code uses this wrapper, never a raw [TextField] or
 /// [SearchBar], for searching.
 class AppSearchField extends StatelessWidget {
   const AppSearchField({
@@ -13,7 +13,6 @@ class AppSearchField extends StatelessWidget {
     required this.clearTooltip,
     this.onSubmitted,
     this.onCleared,
-    this.showLeadingIcon = true,
     this.backgroundColor,
   });
 
@@ -28,9 +27,6 @@ class AppSearchField extends StatelessWidget {
   /// The user tapped the clear button; the text is already empty. Null
   /// when clearing only empties the field.
   final VoidCallback? onCleared;
-
-  /// Whether to show the leading magnifying-glass icon.
-  final bool showLeadingIcon;
 
   /// Container fill colour. When null, Material 3's `SearchBar` default
   /// (`surfaceContainerHigh`) is used.
@@ -59,7 +55,7 @@ class AppSearchField extends StatelessWidget {
         padding: const WidgetStatePropertyAll(
           EdgeInsets.symmetric(horizontal: AppSpacingTokens.md),
         ),
-        leading: showLeadingIcon ? const Icon(Icons.search) : null,
+        leading: const Icon(Icons.search),
         trailing: [
           ValueListenableBuilder<TextEditingValue>(
             valueListenable: controller,

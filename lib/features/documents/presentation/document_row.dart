@@ -84,10 +84,10 @@ class DocumentListRow extends ConsumerWidget {
     Widget leading;
     if (selectionMode && isMultiSelected) {
       leading = SizedBox.square(
-        dimension: 56,
+        dimension: AppListTokens.leadingImage,
         child: Center(
           child: CircleAvatar(
-            radius: AppSizeTokens.tonalIcon / 2,
+            radius: AppListTokens.leadingAvatar / 2,
             backgroundColor: colors.primary,
             foregroundColor: colors.onPrimary,
             child: const Icon(Icons.check),
@@ -126,7 +126,8 @@ class DocumentListRow extends ConsumerWidget {
       selected: selected,
       onTap: selectionMode
           ? (canSelect ? onTap : null)
-          : (onTap ?? () => ref.read(documentSelectionProvider.notifier).open(id)),
+          : (onTap ??
+                () => ref.read(documentSelectionProvider.notifier).open(id)),
       onLongPress: onLongPress,
     );
   }

@@ -30,20 +30,24 @@ void main() {
             c.secondaryContainer,
           ),
           'onSurface on surface': (c.onSurface, c.surface),
-          'onSurface on cardSurface': (c.onSurface, c.cardSurface),
-          'onSurfaceVariant on cardSurface': (
+          'onSurface on surfaceContainer': (c.onSurface, c.surfaceContainer),
+          'onSurfaceVariant on surfaceContainer': (
             c.onSurfaceVariant,
-            c.cardSurface,
+            c.surfaceContainer,
+          ),
+          'onSurface on surfaceContainerHighest': (
+            c.onSurface,
+            c.surfaceContainerHighest,
           ),
           'onSurface on canvas': (c.onSurface, theme.scaffoldBackgroundColor),
-          'primary on cardSurface': (c.primary, c.cardSurface),
+          'primary on surfaceContainer': (c.primary, c.surfaceContainer),
           'primary on canvas': (c.primary, theme.scaffoldBackgroundColor),
           'onError on error': (c.onError, c.error),
           'onErrorContainer on errorContainer': (
             c.onErrorContainer,
             c.errorContainer,
           ),
-          'error on cardSurface': (c.error, c.cardSurface),
+          'error on surfaceContainer': (c.error, c.surfaceContainer),
         };
         for (final MapEntry(key: name, value: (fg, bg)) in pairs.entries) {
           expect(
@@ -56,23 +60,62 @@ void main() {
     }
   }
 
-  test('light mode sets off cards on surfaceContainerLowest against '
-      'surfaceContainer canvas', () {
+  for (final brightness in Brightness.values) {
+    test('${brightness.name} mode puts pages on Material 3 surface', () {
+      final theme = AppTheme.build(brightness, AppAccent.iris);
+      final c = theme.colorScheme;
+
+      expect(theme.scaffoldBackgroundColor, c.surface);
+      expect(c.surfaceContainer, isNot(c.surface));
+      expect(c.surfaceContainerHighest, isNot(c.surface));
+    });
+  }
+
+  testWidgets('the app bar is surface, surfaceContainer once scrolled under, '
+      'with a titleLarge title', (tester) async {
     final theme = AppTheme.light();
     final c = theme.colorScheme;
+    final background = theme.appBarTheme.backgroundColor! as WidgetStateColor;
 
-    expect(theme.scaffoldBackgroundColor, c.surfaceContainer);
-    expect(c.cardSurface, c.surfaceContainerLowest);
-    expect(c.cardSurface, isNot(theme.scaffoldBackgroundColor));
+    expect(background.resolve({}), c.surface);
+    expect(background.resolve({WidgetState.scrolledUnder}), c.surfaceContainer);
+    expect(theme.appBarTheme.titleTextStyle, isNull);
   });
 
-  test('dark mode sets off cards on surfaceContainer against surface canvas', () {
-    final theme = AppTheme.dark();
-    final c = theme.colorScheme;
+  test('buttons are Material 3 small buttons: 40dp, 16dp padding', () {
+    final style = AppTheme.light().filledButtonTheme.style!;
 
-    expect(theme.scaffoldBackgroundColor, c.surface);
-    expect(c.cardSurface, c.surfaceContainer);
-    expect(c.cardSurface, isNot(theme.scaffoldBackgroundColor));
+    expect(style.minimumSize?.resolve({})?.height, AppButtonTokens.height);
+    expect(
+      style.padding?.resolve({}),
+      const EdgeInsets.symmetric(horizontal: AppButtonTokens.horizontalPadding),
+    );
+  });
+
+  test('the navigation bar keeps the secondaryContainer indicator and labels '
+      'the active destination in secondary', () {
+    final theme = AppTheme.light();
+    final nav = theme.navigationBarTheme;
+
+    expect(nav.indicatorColor, isNull);
+    expect(nav.backgroundColor, isNull);
+    expect(
+      nav.labelTextStyle?.resolve({WidgetState.selected})?.color,
+      theme.colorScheme.secondary,
+    );
+  });
+
+  test('a selected list item is on secondaryContainer', () {
+    final theme = AppTheme.light();
+
+    expect(
+      theme.listTileTheme.selectedTileColor,
+      theme.colorScheme.secondaryContainer,
+    );
+    expect(
+      theme.listTileTheme.selectedColor,
+      theme.colorScheme.onSecondaryContainer,
+    );
   });
 
   test('switching accent tints the entire theme including surfaces', () {
@@ -82,10 +125,7 @@ void main() {
     expect(ocean.colorScheme.primary, isNot(rose.colorScheme.primary));
     expect(ocean.colorScheme.secondary, isNot(rose.colorScheme.secondary));
     expect(ocean.colorScheme.tertiary, isNot(rose.colorScheme.tertiary));
-    expect(
-      ocean.scaffoldBackgroundColor,
-      isNot(rose.scaffoldBackgroundColor),
-    );
+    expect(ocean.scaffoldBackgroundColor, isNot(rose.scaffoldBackgroundColor));
     expect(
       ocean.colorScheme.surfaceContainerHigh,
       isNot(rose.colorScheme.surfaceContainerHigh),
@@ -100,10 +140,7 @@ void main() {
     final iris = AppTheme.light(AppAccent.iris);
 
     expect(fallback.colorScheme.primary, iris.colorScheme.primary);
-    expect(
-      fallback.scaffoldBackgroundColor,
-      iris.scaffoldBackgroundColor,
-    );
+    expect(fallback.scaffoldBackgroundColor, iris.scaffoldBackgroundColor);
     expect(withSeed.colorScheme.primary, isNot(iris.colorScheme.primary));
     expect(
       withSeed.scaffoldBackgroundColor,

@@ -489,7 +489,7 @@ void main() {
       await scrollTo(tester, find.text('Sign out'));
       await tester.tap(find.text('Sign out'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
+      await tester.tap(find.widgetWithText(TextButton, 'Sign out'));
       await tester.pumpAndSettle();
 
       expect(
@@ -526,7 +526,7 @@ void main() {
       await scrollTo(tester, find.text('Sign out'));
       await tester.tap(find.text('Sign out'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
+      await tester.tap(find.widgetWithText(TextButton, 'Sign out'));
       await tester.pumpAndSettle();
 
       expect(store.stored, isNull);
@@ -598,7 +598,10 @@ void main() {
       expect(uri.host, 'github.com');
       expect(uri.path, '/xXRoxXeRXx/paperless-ai-app/issues/new');
       expect(uri.queryParameters['body'], contains('App version: 1.2.3 (45)'));
-      expect(uri.queryParameters['body'], contains('Paperless-AI version: 4.8.0'));
+      expect(
+        uri.queryParameters['body'],
+        contains('Paperless-AI version: 4.8.0'),
+      );
     });
 
     testWidgets('tapping the source repository opens it in the browser', (

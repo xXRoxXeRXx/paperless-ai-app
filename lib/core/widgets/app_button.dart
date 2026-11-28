@@ -12,7 +12,6 @@ class AppButton extends StatelessWidget {
     required this.onPressed,
     this.icon,
     this.style = AppButtonStyle.filled,
-    this.destructive = false,
   });
 
   final String label;
@@ -22,26 +21,15 @@ class AppButton extends StatelessWidget {
   final IconData? icon;
   final AppButtonStyle style;
 
-  /// Styles a filled button in the theme's error colors for destructive
-  /// confirmations.
-  final bool destructive;
-
   @override
   Widget build(BuildContext context) {
     final text = Text(label);
     final icon = this.icon == null ? null : Icon(this.icon);
-    final colors = Theme.of(context).colorScheme;
     return switch (style) {
       AppButtonStyle.filled => FilledButton.icon(
         onPressed: onPressed,
         icon: icon,
         label: text,
-        style: destructive
-            ? FilledButton.styleFrom(
-                backgroundColor: colors.error,
-                foregroundColor: colors.onError,
-              )
-            : null,
       ),
       AppButtonStyle.tonal => FilledButton.tonalIcon(
         onPressed: onPressed,
