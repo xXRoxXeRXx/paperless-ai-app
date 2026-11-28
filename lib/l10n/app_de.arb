@@ -139,6 +139,8 @@
   "documentsNoneOpenTitle": "Kein Dokument geöffnet",
   "documentsNoneOpenBody": "Wähle ein Dokument aus der Liste, um es hier zu sehen.",
   "documentsSort": "Sortieren",
+  "documentsViewGrid": "Rasteransicht",
+  "documentsViewList": "Listenansicht",
   "documentsSortCreatedNewest": "Neueste zuerst",
   "documentsSortCreatedOldest": "Älteste zuerst",
   "documentsSortAddedNewest": "Zuletzt hinzugefügt",

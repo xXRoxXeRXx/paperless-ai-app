@@ -15,7 +15,7 @@ m3.material.io renders with JavaScript and cannot be read by a fetch. Take value
 - **Text fields.** The input theme is the Material 3 outlined text field (no fill, 1dp `outline`, 2dp `primary` focused, 4dp corners); forms use `AppOutlinedTextField`, technical values with `monospace: true`.
 - **Button groups.** A single choice among a few views of the same content (a filter sheet's categories, the Calendar's Upcoming/Past switch) is a Material 3 Expressive connected button group (`AppButtonGroup`); Flutter has none, so the wrapper builds it from filled buttons in the selected state. Values from Compose `ConnectedButtonGroupSmallTokens`, `ButtonSmallTokens`, `ButtonGroupDefaults` and `ToggleButtonDefaults` (`AppButtonGroupTokens`): 40dp buttons (48dp touch target) 2dp apart, the group's outer corners full, 8dp corners where buttons meet (4dp while pressed), the selected button fully round; unselected on `surfaceContainer` with `onSurfaceVariant` labels, selected on `primary` with `onPrimary`, labels `labelLarge` with 16dp on either side. The buttons share the width by the length of their labels. Screen readers hear each button as a checked or unchecked choice of a group. The theme mode choice in Settings is still a `SegmentedButton` (`AppSegmentedChoice`).
 - **Chips** keep the Material 3 defaults. `AppFilterChip` for an on/off choice, `AppInputChip` for an active filter, `AppActionChip` for an action such as a Source, `AppTagChip` for a tag (only on detail screens).
-- **Wrappers.** Feature code uses the wrappers in `lib/core/widgets/` (`AppListItem`, `AppSearchField`, `AppOutlinedTextField`, `AppFilterChip`, `AppTagChip`, `AppSheetLayout`, `AppButtonGroup`, `AppFilterSheet`, …), never the Material widget directly; extend the wrapper when a screen needs more.
+- **Wrappers.** Feature code uses the wrappers in `lib/core/widgets/` (`AppCard`, `AppListItem`, `AppSearchField`, `AppOutlinedTextField`, `AppFilterChip`, `AppTagChip`, `AppSheetLayout`, `AppButtonGroup`, `AppFilterSheet`, …), never the Material widget directly; extend the wrapper when a screen needs more.
 
 ## Patterns
 
@@ -34,6 +34,12 @@ m3.material.io renders with JavaScript and cannot be read by a fetch. Take value
 - Actions that add to a list (choose files, scan) are rows at the end of that list's group.
 - A row that reports a failed outcome takes the `error` tone; actions that recover from it (Try again, change the URL) follow as rows.
 - Where a group of rows needs a title (filter sheets, forms), it is an `AppSectionHeading`: the Material 3 list subheader, `titleSmall` in `primary`, inset 16dp. Settings-like screens use none.
+
+### Cards and grids
+
+- Cards are Material 3 filled cards (`AppCard`, `AppCardTokens`): flat (elevation 0), 12dp corners (`CornerMedium`), `surface` on `ink.canvas` (matching `AppSegmentedList`), or `primaryContainer` with `onPrimaryContainer` text when selected (for example the open Document beside the list on a wide screen).
+- The Documents tab can switch between list and grid via an icon toggle in its app bar beside the sort menu (persisted locally; hidden in semantic search, whose snippet results stay a list). The grid adapts its column count to the available width (`AppCardTokens.gridMaxCrossAxisExtent`: 2 columns on phones and in the 360dp split pane, 3–4 on wider single-pane screens) with an 8dp gap (`AppCardTokens.gridSpacing`) and `listPagePadding` on the sides.
+- Each `DocumentCard` puts a full-bleed 4:3 thumbnail (`DocumentThumbnail.cardMedia`, `BoxFit.cover` aligned to the top so the letterhead stays visible) over a 12dp-padded text area: up to two lines of title (`titleSmall`) and one metadata line (`correspondent · short date`, `bodySmall` in `onSurfaceVariant`), with no tags, snippets or extra card actions.
 
 ### Settings-like screens
 

@@ -8,8 +8,10 @@ import '../../../core/widgets/app_refresh.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/document_query.dart';
+import 'document_card.dart';
 import 'document_list_controller.dart';
 import 'document_row.dart';
+import 'document_view_mode.dart';
 import '../../../core/widgets/app_segmented_list.dart';
 
 /// The scrolling Document list with its loading, empty and error states.
@@ -73,6 +75,14 @@ class DocumentListView extends ConsumerWidget {
       );
     }
 
+    final viewMode = ref.watch(documentViewModeProvider);
+    if (viewMode == DocumentViewMode.grid) {
+      return AppRefresh(
+        onRefresh: list.refresh,
+        child: _DocumentGrid(loaded: loaded, onLoadMore: list.loadMore),
+      );
+    }
+
     return AppRefresh(
       onRefresh: list.refresh,
       child: ListView.builder(
@@ -88,20 +98,7 @@ class DocumentListView extends ConsumerWidget {
               child: DocumentRowTile(row: loaded.items[index]),
             );
           }
-          if (loaded.loadMoreError != null) {
-            return AppListFooter.error(
-              message: l10n.documentsLoadMoreFailed,
-              actionLabel: l10n.tryAgain,
-              onAction: list.loadMore,
-            );
-          }
-          // The end of the list came into view: load the next page.
-          if (!loaded.isLoadingMore) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (context.mounted) list.loadMore();
-            });
-          }
-          return const AppListFooter.loading();
+          return _LoadMoreFooter(loaded: loaded, onLoadMore: list.loadMore);
         },
       ),
     );
@@ -121,4 +118,102 @@ class DocumentListView extends ConsumerWidget {
       slivers: [SliverFillRemaining(hasScrollBody: false, child: child)],
     ),
   );
+}
+
+class _DocumentGrid extends StatelessWidget {
+  const _DocumentGrid({required this.loaded, required this.onLoadMore});
+
+  final DocumentListState loaded;
+  final VoidCallback onLoadMore;
+
+  @override
+  Widget build(BuildContext context) {
+    final textScaler = MediaQuery.textScalerOf(context);
+    // Two lines of titleSmall (~40dp) + one line of bodySmall (~16dp) +
+    // breathing room, plus top/bottom content padding and the gap between.
+    final textAreaHeight =
+        2 * AppCardTokens.contentPadding +
+        AppSpacingTokens.xs +
+        textScaler.scale(60);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availableWidth =
+            (constraints.maxWidth - listPagePadding.horizontal).clamp(
+              0.0,
+              double.infinity,
+            );
+        const gap = AppCardTokens.gridSpacing;
+        final crossAxisCount =
+            ((availableWidth + gap) /
+                    (AppCardTokens.gridMaxCrossAxisExtent + gap))
+                .ceil()
+                .clamp(2, 6);
+        final cardWidth =
+            (availableWidth - gap * (crossAxisCount - 1)) / crossAxisCount;
+        final mainAxisExtent =
+            (cardWidth / AppCardTokens.mediaAspectRatio) + textAreaHeight;
+
+        return CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverPadding(
+              padding: listPagePadding.copyWith(
+                bottom: loaded.hasMore ? 0 : AppSizeTokens.fabClearance,
+              ),
+              sliver: SliverGrid.builder(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: crossAxisCount,
+                  mainAxisSpacing: gap,
+                  crossAxisSpacing: gap,
+                  mainAxisExtent: mainAxisExtent,
+                ),
+                itemCount: loaded.items.length,
+                itemBuilder: (context, index) =>
+                    DocumentCardTile(row: loaded.items[index]),
+              ),
+            ),
+            if (loaded.hasMore)
+              SliverPadding(
+                padding: const EdgeInsets.only(
+                  bottom: AppSizeTokens.fabClearance,
+                ),
+                sliver: SliverToBoxAdapter(
+                  child: _LoadMoreFooter(
+                    loaded: loaded,
+                    onLoadMore: onLoadMore,
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _LoadMoreFooter extends StatelessWidget {
+  const _LoadMoreFooter({required this.loaded, required this.onLoadMore});
+
+  final DocumentListState loaded;
+  final VoidCallback onLoadMore;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    if (loaded.loadMoreError != null) {
+      return AppListFooter.error(
+        message: l10n.documentsLoadMoreFailed,
+        actionLabel: l10n.tryAgain,
+        onAction: onLoadMore,
+      );
+    }
+    // The end of the list came into view: load the next page.
+    if (!loaded.isLoadingMore) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) onLoadMore();
+      });
+    }
+    return const AppListFooter.loading();
+  }
 }

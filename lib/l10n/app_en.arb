@@ -628,6 +628,14 @@
   "@documentsSort": {
     "description": "Document list: tooltip of the sort menu."
   },
+  "documentsViewGrid": "Grid view",
+  "@documentsViewGrid": {
+    "description": "Document list: tooltip of the button that switches to the card grid view."
+  },
+  "documentsViewList": "List view",
+  "@documentsViewList": {
+    "description": "Document list: tooltip of the button that switches back to the list view."
+  },
   "documentsSortCreatedNewest": "Newest first",
   "@documentsSortCreatedNewest": {
     "description": "Sort option: created date, newest first."

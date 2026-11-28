@@ -247,3 +247,29 @@ abstract final class AppButtonGroupTokens {
   /// `Space200`).
   static const horizontalPadding = AppSpacingTokens.md;
 }
+
+/// The Material 3 filled card, as the Material 3 card guidelines and
+/// Jetpack Compose `FilledCardTokens` give it (`docs/design.md`, Cards).
+/// Colours are the colour roles set in the theme: `surface` on `ink.canvas`
+/// (matching `AppSegmentedList`), `primaryContainer` with
+/// `onPrimaryContainer` text while selected.
+abstract final class AppCardTokens {
+  /// Corner radius of a card (`ContainerShape`, `CornerMedium`).
+  static const containerRadius = 12.0;
+
+  /// Shadow elevation of a filled card (`ContainerElevation`, level 0).
+  static const elevation = 0.0;
+
+  /// Padding inside a card's text area.
+  static const contentPadding = AppSpacingTokens.smd;
+
+  /// Space between cards in a grid.
+  static const gridSpacing = AppSpacingTokens.sm;
+
+  /// Widest a card grows before another column is added: 2 columns on
+  /// phones and in the 360dp split pane, 3–4 on wider screens.
+  static const gridMaxCrossAxisExtent = 200.0;
+
+  /// Aspect ratio of a card's top media preview (4:3).
+  static const mediaAspectRatio = 4 / 3;
+}

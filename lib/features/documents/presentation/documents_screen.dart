@@ -10,6 +10,7 @@ import 'document_detail_screen.dart';
 import 'document_list_view.dart';
 import 'document_selection.dart';
 import 'document_sort_button.dart';
+import 'document_view_mode.dart';
 import 'documents_search_header.dart';
 import 'library_scope_bar.dart';
 import 'semantic_results_view.dart';
@@ -130,7 +131,10 @@ class _DocumentListPane extends ConsumerWidget {
           final leave => AppBackButton(onPressed: leave),
         },
         title: Text(l10n.documentsTitle),
-        actions: [if (!semantic) const DocumentSortButton()],
+        actions: [
+          if (!semantic) const DocumentViewToggleButton(),
+          if (!semantic) const DocumentSortButton(),
+        ],
       ),
       // On the list pane, so beside an opened Document it sits at the
       // list's end rather than over the Document.
