@@ -1,15 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
-import '../../../core/widgets/app_list_item.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../documents/data/document.dart';
 import '../../documents/data/document_query.dart';
 import '../../documents/data/documents_repository.dart';
-import '../../documents/presentation/document_thumbnail.dart';
+import '../../documents/presentation/document_row.dart';
 import 'overview_preview.dart';
 
 /// How many Documents the Overview previews.
@@ -51,26 +49,16 @@ class RecentDocuments extends ConsumerWidget {
   }
 }
 
-/// One recent Document, kept compact: its thumbnail, title and the day it
-/// was added.
+/// One recent Document, as the Documents list shows it: thumbnail,
+/// correspondent, title, date and tag names. A tap opens Document Detail.
 class _RecentDocument extends StatelessWidget {
   const _RecentDocument({required this.row});
 
   final DocumentRow row;
 
   @override
-  Widget build(BuildContext context) {
-    final locale = Localizations.localeOf(context).toLanguageTag();
-    final date = row.added ?? row.created;
-    return AppListItem(
-      leading: DocumentThumbnail.listImage(row.id),
-      title: row.title,
-      subtitle: date == null
-          ? null
-          : DateFormat.yMMMd(locale).format(date.toLocal()),
-      singleLine: true,
-      trailingIcon: Icons.chevron_right,
-      onTap: () => context.push(AppRoutes.documentDetail(row.id)),
-    );
-  }
+  Widget build(BuildContext context) => DocumentRowTile(
+    row: row,
+    onTap: () => context.push(AppRoutes.documentDetail(row.id)),
+  );
 }

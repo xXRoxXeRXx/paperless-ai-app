@@ -312,12 +312,27 @@ void main() {
       );
     });
 
-    testWidgets('show the thumbnail of each Document beside its title, but '
-        'no correspondent or tags', (tester) async {
+    testWidgets('show the same row as the Documents list: thumbnail, '
+        'correspondent above the title, the date beside it and the tag '
+        'names below', (tester) async {
       final instance = FakeInstance()
         ..documents = const [
-          FakeDocument(1, title: 'Gas bill', added: '2026-11-20T08:00:00Z'),
-          FakeDocument(2, title: 'Rent', added: '2026-11-10T08:00:00Z'),
+          FakeDocument(
+            1,
+            title: 'Gas bill',
+            created: '2026-10-03',
+            added: '2026-11-20T08:00:00Z',
+            correspondent: 3,
+            tags: [5, 7],
+          ),
+          FakeDocument(
+            2,
+            title: 'Rent',
+            created: '2026-09-01',
+            added: '2026-11-10T08:00:00Z',
+            correspondent: null,
+            tags: [],
+          ),
         ];
       await _startConnected(tester, instance);
 
@@ -339,8 +354,14 @@ void main() {
           reason: '$title shows its thumbnail',
         );
       }
-      expect(find.text('ACME Corp'), findsNothing);
-      expect(find.text('Tax'), findsNothing);
+      expect(find.text('ACME Corp'), findsOneWidget);
+      expect(find.text('Oct 3'), findsOneWidget);
+      expect(find.text('Invoice · Tax'), findsOneWidget);
+      final correspondentTop = tester.getTopLeft(find.text('ACME Corp')).dy;
+      final titleTop = tester.getTopLeft(find.text('Gas bill')).dy;
+      final tagsTop = tester.getTopLeft(find.text('Invoice · Tax')).dy;
+      expect(correspondentTop, lessThan(titleTop));
+      expect(titleTop, lessThan(tagsTop));
     });
 
     testWidgets('sit each in a card of its own, apart from the next', (
@@ -363,8 +384,9 @@ void main() {
       _expectSeparateCards(tester, find.text('Gas bill'), find.text('Rent'));
     });
 
-    testWidgets('stay two lines: a long title ends in an ellipsis, the date '
-        'below it', (tester) async {
+    testWidgets('keep a long title to one line, ending in an ellipsis', (
+      tester,
+    ) async {
       const long =
           'Annual statement of the municipal utilities for electricity, '
           'gas and water, including the meter readings of every quarter';
@@ -384,12 +406,6 @@ void main() {
       final title = tester.widget<Text>(find.text(long));
       expect(title.maxLines, 1);
       expect(title.overflow, TextOverflow.ellipsis);
-      expect(find.text('Nov 20, 2026'), findsOneWidget);
-      final row = find.ancestor(
-        of: find.text(long),
-        matching: find.byType(ListTile),
-      );
-      expect(tester.getSize(row).height, lessThanOrEqualTo(72));
     });
 
     testWidgets('pull to refresh brings in a newly added Document', (

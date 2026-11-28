@@ -48,6 +48,7 @@ class DocumentListRow extends ConsumerWidget {
     this.correspondent,
     this.tagNames = const [],
     this.snippet,
+    this.onTap,
   });
 
   final int id;
@@ -56,6 +57,10 @@ class DocumentListRow extends ConsumerWidget {
   final String? correspondent;
   final List<String> tagNames;
   final String? snippet;
+
+  /// What a tap does; null opens the Document beside or in place of the
+  /// Document list.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -82,16 +87,21 @@ class DocumentListRow extends ConsumerWidget {
           : null,
       isThreeLine: true,
       selected: open,
-      onTap: () => ref.read(documentSelectionProvider.notifier).open(id),
+      onTap:
+          onTap ?? () => ref.read(documentSelectionProvider.notifier).open(id),
     );
   }
 }
 
 /// One row of the Document list, its names looked up in the metadata.
 class DocumentRowTile extends ConsumerWidget {
-  const DocumentRowTile({super.key, required this.row});
+  const DocumentRowTile({super.key, required this.row, this.onTap});
 
   final DocumentRow row;
+
+  /// What a tap does; null opens the Document beside or in place of the
+  /// Document list.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -112,6 +122,7 @@ class DocumentRowTile extends ConsumerWidget {
           ?metadata?.tagName(id, libraryId: row.libraryId),
       ],
       snippet: row.snippet,
+      onTap: onTap,
     );
   }
 }
