@@ -14,6 +14,7 @@ import '../../support/app_shell.dart';
 final _urlField = find.byKey(const Key('connect.url'));
 final _usernameField = find.byKey(const Key('connect.username'));
 final _passwordField = find.byKey(const Key('connect.password'));
+final _twoFactorField = find.byKey(const Key('connect.twoFactorCode'));
 
 Future<void> _openConnectFlow(WidgetTester tester) async {
   await tester.tap(find.text('Connect to an Instance'));
@@ -34,6 +35,19 @@ Future<void> _signIn(
 }) async {
   await tester.enterText(_usernameField, username);
   await tester.enterText(_passwordField, password);
+  final submit = find.widgetWithText(FilledButton, button);
+  await tester.ensureVisible(submit);
+  await tester.pumpAndSettle();
+  await tester.tap(submit);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _submitTwoFactor(
+  WidgetTester tester, {
+  String code = FakeInstance.validTwoFactorCode,
+  String button = 'Verify',
+}) async {
+  await tester.enterText(_twoFactorField, code);
   final submit = find.widgetWithText(FilledButton, button);
   await tester.ensureVisible(submit);
   await tester.pumpAndSettle();
@@ -443,6 +457,351 @@ void main() {
       await pumpTestApp(tester, locale: const Locale('en'));
 
       expect(find.text('Connect to an Instance'), findsOneWidget);
+    });
+  });
+
+  group('inline 2FA', () {
+    testWidgets(
+      '2FA challenge switches Step 2 inline to code verification, keeps '
+      'verified URL visible, and connects on valid code',
+      (tester) async {
+        final instance = FakeInstance()..twoFactorRequired = true;
+        final store = FakeCredentialStore();
+        await pumpTestApp(
+          tester,
+          locale: const Locale('en'),
+          instance: instance,
+          store: store,
+        );
+
+        await _openConnectFlow(tester);
+        await _enterUrl(tester, FakeInstance.baseUrl);
+        await _signIn(tester);
+
+        expect(find.text('Step 2 of 2'), findsOneWidget);
+        expect(find.text('Two-factor authentication'), findsOneWidget);
+        final urlRow = find.ancestor(
+          of: find.text(InstanceUrl.parse(FakeInstance.baseUrl).toString()),
+          matching: find.byType(AppListItem),
+        );
+        expect(urlRow, findsOneWidget);
+        expect(tester.widget<AppListItem>(urlRow).monospaceSubtitle, isTrue);
+        expect(_usernameField, findsNothing);
+        expect(_passwordField, findsNothing);
+        expect(_twoFactorField, findsOneWidget);
+        expect(_fieldFont(tester, _twoFactorField), 'Roboto Mono');
+        expect(
+          tester.widget<TextField>(_twoFactorField).autofillHints,
+          contains(AutofillHints.oneTimeCode),
+        );
+        _expectNoCards();
+        expect(store.stored, isNull);
+
+        await _submitTwoFactor(tester);
+
+        expect(overviewScreen, findsOneWidget);
+        expect(store.stored, isNotNull);
+        expect(store.stored!.url, InstanceUrl.parse(FakeInstance.baseUrl));
+        expect(store.stored!.apiKey, isNotEmpty);
+        expect(store.stored!.apiKey, isNot(FakeInstance.validPassword));
+        expect(store.stored!.apiKey, isNot(FakeInstance.validTwoFactorCode));
+
+        final verifyRequest = instance.requests.lastWhere(
+          (r) => r.uri.path == '/api/auth/token',
+        );
+        final payload = verifyRequest.data as Map;
+        expect(payload['ticket'], isA<String>());
+        expect((payload['ticket'] as String), isNotEmpty);
+        expect(payload['code'], FakeInstance.validTwoFactorCode);
+        expect(store.stored!.apiKey, isNot(payload['ticket']));
+      },
+    );
+
+    testWidgets('empty 2FA code is validated before sending', (tester) async {
+      final instance = FakeInstance()..twoFactorRequired = true;
+      await pumpTestApp(tester, locale: const Locale('en'), instance: instance);
+
+      await _openConnectFlow(tester);
+      await _enterUrl(tester, FakeInstance.baseUrl);
+      await _signIn(tester);
+      final requestsBefore = instance.requests.length;
+
+      final verify = find.widgetWithText(FilledButton, 'Verify');
+      await tester.ensureVisible(verify);
+      await tester.pumpAndSettle();
+      await tester.tap(verify);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Enter your verification code first.'), findsOneWidget);
+      expect(instance.requests, hasLength(requestsBefore));
+    });
+
+    testWidgets(
+      'invalid 2FA code keeps user on 2FA prompt and allows retrying to succeed',
+      (tester) async {
+        final instance = FakeInstance()..twoFactorRequired = true;
+        final store = FakeCredentialStore();
+        await pumpTestApp(
+          tester,
+          locale: const Locale('en'),
+          instance: instance,
+          store: store,
+        );
+
+        await _openConnectFlow(tester);
+        await _enterUrl(tester, FakeInstance.baseUrl);
+        await _signIn(tester);
+
+        await _submitTwoFactor(tester, code: '000000');
+
+        expect(find.text('Step 2 of 2'), findsOneWidget);
+        expect(_twoFactorField, findsOneWidget);
+        final failure = find.widgetWithText(
+          AppListItem,
+          'Could not verify code',
+        );
+        expect(failure, findsOneWidget);
+        expect(
+          tester.widget<AppListItem>(failure).leadingIconTone,
+          AppIconTone.error,
+        );
+        expect(
+          find.textContaining('verification code is not valid'),
+          findsOneWidget,
+        );
+        expect(store.stored, isNull);
+
+        await _submitTwoFactor(tester, code: FakeInstance.validTwoFactorCode);
+
+        expect(overviewScreen, findsOneWidget);
+        expect(store.stored, isNotNull);
+      },
+    );
+
+    testWidgets(
+      'expired 2FA ticket shows error and lets user return to credentials to restart sign-in',
+      (tester) async {
+        final instance = FakeInstance()..twoFactorRequired = true;
+        final store = FakeCredentialStore();
+        await pumpTestApp(
+          tester,
+          locale: const Locale('en'),
+          instance: instance,
+          store: store,
+        );
+
+        await _openConnectFlow(tester);
+        await _enterUrl(tester, FakeInstance.baseUrl);
+        await _signIn(tester);
+
+        instance.twoFactorTicketExpired = true;
+        await _submitTwoFactor(tester);
+
+        final failure = find.widgetWithText(
+          AppListItem,
+          'Could not verify code',
+        );
+        expect(failure, findsOneWidget);
+        expect(
+          tester.widget<AppListItem>(failure).leadingIconTone,
+          AppIconTone.error,
+        );
+        expect(find.textContaining('session has expired'), findsOneWidget);
+        expect(store.stored, isNull);
+
+        final restart = find.widgetWithText(FilledButton, 'Sign in again');
+        await tester.ensureVisible(restart);
+        await tester.pumpAndSettle();
+        await tester.tap(restart);
+        await tester.pumpAndSettle();
+
+        expect(_usernameField, findsOneWidget);
+        expect(_passwordField, findsOneWidget);
+
+        instance.twoFactorTicketExpired = false;
+        await _signIn(tester);
+        await _submitTwoFactor(tester);
+        expect(overviewScreen, findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      '2FA lockout shows error and allows returning to credentials or URL',
+      (tester) async {
+        final instance = FakeInstance()
+          ..twoFactorRequired = true
+          ..twoFactorMaxAttempts = 1;
+        final store = FakeCredentialStore();
+        await pumpTestApp(
+          tester,
+          locale: const Locale('en'),
+          instance: instance,
+          store: store,
+        );
+
+        await _openConnectFlow(tester);
+        await _enterUrl(tester, FakeInstance.baseUrl);
+        await _signIn(tester);
+
+        await _submitTwoFactor(tester, code: '000000');
+
+        final failure = find.widgetWithText(
+          AppListItem,
+          'Could not verify code',
+        );
+        expect(failure, findsOneWidget);
+        expect(
+          tester.widget<AppListItem>(failure).leadingIconTone,
+          AppIconTone.error,
+        );
+        expect(
+          find.textContaining('Too many failed verification attempts'),
+          findsOneWidget,
+        );
+        expect(store.stored, isNull);
+
+        final changeUrl = find.text('Change Instance URL');
+        await tester.ensureVisible(changeUrl);
+        await tester.pumpAndSettle();
+        await tester.tap(changeUrl);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Step 1 of 2'), findsOneWidget);
+        expect(_urlField, findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'rate limiting during 2FA shows retry delay and allows returning to credentials',
+      (tester) async {
+        final instance = FakeInstance()..twoFactorRequired = true;
+        final store = FakeCredentialStore();
+        await pumpTestApp(
+          tester,
+          locale: const Locale('en'),
+          instance: instance,
+          store: store,
+        );
+
+        await _openConnectFlow(tester);
+        await _enterUrl(tester, FakeInstance.baseUrl);
+        await _signIn(tester);
+
+        instance
+          ..signInRateLimited = true
+          ..signInRetryAfterSeconds = 25;
+        await _submitTwoFactor(tester);
+
+        expect(find.text('Could not verify code'), findsOneWidget);
+        expect(find.textContaining('Try again in 25 seconds.'), findsOneWidget);
+        expect(store.stored, isNull);
+
+        final back = find.text('Back');
+        await tester.ensureVisible(back);
+        await tester.pumpAndSettle();
+        await tester.tap(back);
+        await tester.pumpAndSettle();
+
+        expect(_usernameField, findsOneWidget);
+        expect(_passwordField, findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'user can go back to edit credentials or URL directly from 2FA view',
+      (tester) async {
+        final instance = FakeInstance()..twoFactorRequired = true;
+        await pumpTestApp(
+          tester,
+          locale: const Locale('en'),
+          instance: instance,
+        );
+
+        await _openConnectFlow(tester);
+        await _enterUrl(tester, FakeInstance.baseUrl);
+        await _signIn(tester);
+        expect(_twoFactorField, findsOneWidget);
+
+        final back = find.text('Back');
+        await tester.ensureVisible(back);
+        await tester.pumpAndSettle();
+        await tester.tap(back);
+        await tester.pumpAndSettle();
+        expect(_usernameField, findsOneWidget);
+
+        await _signIn(tester);
+        expect(_twoFactorField, findsOneWidget);
+
+        final changeUrl = find.text('Change Instance URL');
+        await tester.ensureVisible(changeUrl);
+        await tester.pumpAndSettle();
+        await tester.tap(changeUrl);
+        await tester.pumpAndSettle();
+        expect(find.text('Step 1 of 2'), findsOneWidget);
+      },
+    );
+
+    testWidgets('2FA prompt and error messages are translated to German', (
+      tester,
+    ) async {
+      final instance = FakeInstance()..twoFactorRequired = true;
+      await pumpTestApp(tester, locale: const Locale('de'), instance: instance);
+
+      await tester.tap(find.text('Mit einer Instanz verbinden'));
+      await tester.pumpAndSettle();
+      await tester.enterText(_urlField, FakeInstance.baseUrl);
+      await tester.tap(find.text('Weiter'));
+      await tester.pumpAndSettle();
+      await _signIn(tester, button: 'Anmelden');
+
+      expect(find.text('Zwei-Faktor-Authentifizierung'), findsOneWidget);
+      expect(find.text('Bestätigungscode'), findsOneWidget);
+
+      final verify = find.widgetWithText(FilledButton, 'Bestätigen');
+      await tester.ensureVisible(verify);
+      await tester.pumpAndSettle();
+      await tester.tap(verify);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Gib zuerst deinen Bestätigungscode ein.'),
+        findsOneWidget,
+      );
+
+      await _submitTwoFactor(tester, code: '000000', button: 'Bestätigen');
+      expect(find.text('Bestätigung fehlgeschlagen'), findsOneWidget);
+      expect(
+        find.text(
+          'Dieser Bestätigungscode ist ungültig. Prüfe den Code und versuche es erneut.',
+        ),
+        findsOneWidget,
+      );
+
+      instance.twoFactorTicketExpired = true;
+      await _submitTwoFactor(tester, button: 'Bestätigen');
+      expect(
+        find.text(
+          'Deine Zwei-Faktor-Anmeldung ist abgelaufen. Melde dich erneut an.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.widgetWithText(FilledButton, 'Erneut anmelden'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Erneut anmelden'));
+      await tester.pumpAndSettle();
+      instance
+        ..twoFactorTicketExpired = false
+        ..twoFactorLocked = true;
+      await _signIn(tester, button: 'Anmelden');
+      await _submitTwoFactor(tester, button: 'Bestätigen');
+      expect(
+        find.text(
+          'Zu viele fehlgeschlagene Bestätigungsversuche. Melde dich später erneut an.',
+        ),
+        findsOneWidget,
+      );
     });
   });
 }

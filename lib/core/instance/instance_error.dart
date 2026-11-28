@@ -38,7 +38,9 @@ final class TimeoutError extends InstanceError {
 /// HTTP 401: the API Key is invalid, expired or revoked. The Instance does
 /// not tell these apart.
 final class UnauthorizedError extends InstanceError {
-  const UnauthorizedError();
+  const UnauthorizedError({this.code});
+
+  final String? code;
 }
 
 /// HTTP 401 on `POST /api/auth/token`: the username or password is wrong.
@@ -50,6 +52,23 @@ final class InvalidCredentialsError extends InstanceError {
 /// Instance (for example SSO/OIDC-only setups).
 final class PasswordSignInDisabledError extends InstanceError {
   const PasswordSignInDisabledError();
+}
+
+/// `POST /api/auth/token` 2FA verification: the verification code was wrong.
+final class InvalidTwoFactorCodeError extends InstanceError {
+  const InvalidTwoFactorCodeError();
+}
+
+/// `POST /api/auth/token` 2FA verification: the 2FA ticket expired or is no
+/// longer valid; the user must sign in again.
+final class TwoFactorTicketExpiredError extends InstanceError {
+  const TwoFactorTicketExpiredError();
+}
+
+/// `POST /api/auth/token` 2FA verification: too many failed 2FA attempts
+/// locked verification.
+final class TwoFactorLockedError extends InstanceError {
+  const TwoFactorLockedError();
 }
 
 /// A permission an API Key can be given on the Instance.

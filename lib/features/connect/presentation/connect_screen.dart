@@ -33,6 +33,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
   final _urlController = TextEditingController();
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _twoFactorController = TextEditingController();
 
   _Step _step = _Step.url;
   InstanceUrl? _url;
@@ -45,11 +46,23 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
   InstanceError? _signInError;
   bool _signingIn = false;
 
+  /// Transient 2FA ticket returned by `POST /api/auth/token`. Kept only in
+  /// memory while the inline 2FA prompt is open and never persisted.
+  String? _twoFactorTicket;
+  String? _twoFactorCodeError;
+  InstanceError? _twoFactorError;
+  bool _verifyingTwoFactor = false;
+
+  bool get _twoFactorNeedsRestart =>
+      _twoFactorError is TwoFactorTicketExpiredError ||
+      _twoFactorError is TwoFactorLockedError;
+
   @override
   void dispose() {
     _urlController.dispose();
     _usernameController.dispose();
     _passwordController.dispose();
+    _twoFactorController.dispose();
     super.dispose();
   }
 
@@ -114,9 +127,19 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
       final result = await ref
           .read(connectionControllerProvider.notifier)
           .signIn(url: _url!, username: username, password: password);
-      if (result is SignInSuccess) {
-        TextInput.finishAutofillContext();
-        _passwordController.clear();
+      switch (result) {
+        case SignInSuccess():
+          TextInput.finishAutofillContext();
+          _passwordController.clear();
+        case SignInTwoFactorRequired(:final ticket):
+          if (mounted) {
+            setState(() {
+              _twoFactorTicket = ticket;
+              _twoFactorController.clear();
+              _twoFactorCodeError = null;
+              _twoFactorError = null;
+            });
+          }
       }
     } on InstanceError catch (e) {
       if (mounted) setState(() => _signInError = e);
@@ -125,12 +148,55 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     }
   }
 
+  Future<void> _submitTwoFactor() async {
+    if (_verifyingTwoFactor || _twoFactorNeedsRestart) return;
+    final ticket = _twoFactorTicket;
+    if (ticket == null) return;
+    final l10n = AppLocalizations.of(context);
+    final code = _twoFactorController.text.trim();
+    if (code.isEmpty) {
+      setState(() => _twoFactorCodeError = l10n.connectTwoFactorCodeEmpty);
+      return;
+    }
+
+    setState(() {
+      _twoFactorCodeError = null;
+      _twoFactorError = null;
+      _verifyingTwoFactor = true;
+    });
+    try {
+      await ref
+          .read(connectionControllerProvider.notifier)
+          .verifyTwoFactor(url: _url!, ticket: ticket, code: code);
+      TextInput.finishAutofillContext();
+      _passwordController.clear();
+      _twoFactorController.clear();
+      if (mounted) setState(() => _twoFactorTicket = null);
+    } on InstanceError catch (e) {
+      if (mounted) setState(() => _twoFactorError = e);
+    } finally {
+      if (mounted) setState(() => _verifyingTwoFactor = false);
+    }
+  }
+
+  void _returnToCredentials() => setState(() {
+    _twoFactorTicket = null;
+    _twoFactorController.clear();
+    _twoFactorCodeError = null;
+    _twoFactorError = null;
+    _signInError = null;
+  });
+
   void _goTo(_Step step) => setState(() {
     _step = step;
     _urlCheckError = null;
     _signInError = null;
     _usernameError = null;
     _passwordError = null;
+    _twoFactorTicket = null;
+    _twoFactorController.clear();
+    _twoFactorCodeError = null;
+    _twoFactorError = null;
   });
 
   @override
@@ -162,7 +228,10 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                   const SizedBox(height: AppSpacingTokens.xl),
                   ...switch (_step) {
                     _Step.url => _urlStep(l10n, theme),
-                    _Step.signIn => _signInStep(l10n, theme),
+                    _Step.signIn =>
+                      _twoFactorTicket != null
+                          ? _twoFactorStep(l10n, theme)
+                          : _signInStep(l10n, theme),
                   },
                 ],
               ),
@@ -313,6 +382,90 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
       label: l10n.connectBack,
       style: AppButtonStyle.text,
       onPressed: _signingIn ? null : () => _goTo(_Step.url),
+    ),
+  ];
+
+  List<Widget> _twoFactorStep(AppLocalizations l10n, ThemeData theme) => [
+    Text(l10n.connectTwoFactorTitle, style: theme.textTheme.headlineSmall),
+    const SizedBox(height: AppSpacingTokens.md),
+    AppSegmentedList(
+      children: [
+        AppListItem(
+          leadingIcon: Icons.dns_outlined,
+          leadingIconTone: AppIconTone.secondary,
+          title: l10n.connectUrlLabel,
+          subtitle: _url.toString(),
+          monospaceSubtitle: true,
+        ),
+      ],
+    ),
+    const SizedBox(height: AppSpacingTokens.lg),
+    AppOutlinedTextField(
+      fieldKey: const Key('connect.twoFactorCode'),
+      controller: _twoFactorController,
+      label: l10n.connectTwoFactorCodeLabel,
+      helper: l10n.connectTwoFactorHelp,
+      error: _twoFactorCodeError,
+      monospace: true,
+      autofocus: true,
+      autocorrect: false,
+      enabled: !_verifyingTwoFactor && !_twoFactorNeedsRestart,
+      autofillHints: const [AutofillHints.oneTimeCode],
+      keyboardType: TextInputType.text,
+      textInputAction: TextInputAction.done,
+      onSubmitted: (_) => _submitTwoFactor(),
+    ),
+    if (_verifyingTwoFactor) ...[
+      const SizedBox(height: AppSpacingTokens.md),
+      AppSegmentedList(
+        children: [
+          AppListItem(
+            leading: const SizedBox.square(
+              dimension: AppSizeTokens.tonalIcon,
+              child: Padding(
+                padding: EdgeInsets.all(AppSpacingTokens.sm),
+                child: CircularProgressIndicator(),
+              ),
+            ),
+            title: l10n.connectVerifyingTwoFactor,
+          ),
+        ],
+      ),
+    ] else if (_twoFactorError != null) ...[
+      const SizedBox(height: AppSpacingTokens.md),
+      AppSegmentedList(
+        children: [
+          AppListItem(
+            leadingIcon: Icons.error_outline,
+            leadingIconTone: AppIconTone.error,
+            title: l10n.connectTwoFactorFailedTitle,
+            subtitle: instanceErrorText(l10n, _twoFactorError!),
+          ),
+        ],
+      ),
+    ],
+    const SizedBox(height: AppSpacingTokens.lg),
+    if (_twoFactorNeedsRestart)
+      AppButton(
+        label: l10n.connectReturnToSignIn,
+        onPressed: _returnToCredentials,
+      )
+    else
+      AppButton(
+        label: l10n.connectTwoFactorVerifyButton,
+        onPressed: _verifyingTwoFactor ? null : _submitTwoFactor,
+      ),
+    const SizedBox(height: AppSpacingTokens.sm),
+    if (!_twoFactorNeedsRestart)
+      AppButton(
+        label: l10n.connectBack,
+        style: AppButtonStyle.text,
+        onPressed: _verifyingTwoFactor ? null : _returnToCredentials,
+      ),
+    AppButton(
+      label: l10n.connectChangeUrl,
+      style: AppButtonStyle.text,
+      onPressed: _verifyingTwoFactor ? null : () => _goTo(_Step.url),
     ),
   ];
 }

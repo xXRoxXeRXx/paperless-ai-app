@@ -286,6 +286,9 @@ class FakeInstance implements HttpClientAdapter {
   /// Default password accepted by `POST /api/auth/token`.
   static const validPassword = 'correct-horse-battery-staple';
 
+  /// Default two-factor verification code accepted by `POST /api/auth/token`.
+  static const validTwoFactorCode = '123456';
+
   /// The Documents `GET /api/documents` lists, in this order, cursor-paged.
   List<FakeDocument> documents = const [
     FakeDocument(42, title: 'Invoice ACME 2026-10'),
@@ -385,6 +388,23 @@ class FakeInstance implements HttpClientAdapter {
   /// Optional `Retry-After` seconds sent when [signInRateLimited] is true.
   int? signInRetryAfterSeconds;
 
+  /// When true, `POST /api/auth/token` with username/password returns a 2FA
+  /// challenge `{ twoFactor: true, ticket }` instead of issuing an API Key
+  /// immediately.
+  bool twoFactorRequired = false;
+
+  /// Two-factor verification code accepted for pending 2FA tickets.
+  String twoFactorCode = validTwoFactorCode;
+
+  /// When true, submitting a 2FA ticket responds as expired.
+  bool twoFactorTicketExpired = false;
+
+  /// When true, submitting a 2FA ticket responds as locked out.
+  bool twoFactorLocked = false;
+
+  /// Optional maximum failed 2FA attempts before locking the ticket.
+  int? twoFactorMaxAttempts;
+
   /// Scopes granted to API Keys issued by `POST /api/auth/token` (default app
   /// scopes in Paperless-AI v4.8.0).
   Set<String> issuedKeyScopes = const {
@@ -397,6 +417,8 @@ class FakeInstance implements HttpClientAdapter {
   };
 
   int _nextIssuedKey = 1;
+  int _nextTwoFactorTicket = 1;
+  final Map<String, _PendingTwoFactor> _pendingTwoFactorTickets = {};
 
   /// Simulates a network failure for every request.
   FakeNetworkFailure? networkFailure;
@@ -663,15 +685,18 @@ class FakeInstance implements HttpClientAdapter {
         },
       );
     }
+    final body = options.data;
+    if (body is! Map) {
+      return _json(400, {'error': 'Invalid request body'});
+    }
+    if (body.containsKey('ticket')) {
+      return _handleTwoFactorVerification(body);
+    }
     if (!passwordLoginEnabled) {
       return _json(403, {
         'error': 'Password sign-in is disabled on this Instance',
         'code': 'password_login_disabled',
       });
-    }
-    final body = options.data;
-    if (body is! Map) {
-      return _json(400, {'error': 'Invalid request body'});
     }
     final username = body['username'];
     final password = body['password'];
@@ -685,6 +710,72 @@ class FakeInstance implements HttpClientAdapter {
         'code': 'invalid_credentials',
       });
     }
+    if (twoFactorRequired) {
+      final ticket = '2fa_ticket_${_nextTwoFactorTicket++}_s3cret';
+      _pendingTwoFactorTickets[ticket] = _PendingTwoFactor(
+        username: username,
+        deviceName: deviceName is String && deviceName.isNotEmpty
+            ? deviceName
+            : 'Mobile',
+      );
+      return _json(200, {'twoFactor': true, 'ticket': ticket});
+    }
+    return _issueAppKey(
+      username: username,
+      deviceName: deviceName is String && deviceName.isNotEmpty
+          ? deviceName
+          : 'Mobile',
+    );
+  }
+
+  ResponseBody _handleTwoFactorVerification(Map<Object?, Object?> body) {
+    if (twoFactorLocked) {
+      return _json(423, {
+        'error': 'Too many failed two-factor attempts',
+        'code': 'two_factor_locked',
+      });
+    }
+    if (twoFactorTicketExpired) {
+      return _json(401, {
+        'error': 'Two-factor ticket has expired',
+        'code': 'two_factor_ticket_expired',
+      });
+    }
+    final ticket = body['ticket'];
+    final code = body['code'];
+    final pending = ticket is String ? _pendingTwoFactorTickets[ticket] : null;
+    if (pending == null) {
+      return _json(401, {
+        'error': 'Two-factor ticket has expired',
+        'code': 'two_factor_ticket_expired',
+      });
+    }
+    if (code is! String || code != twoFactorCode) {
+      pending.failedAttempts++;
+      if (twoFactorMaxAttempts != null &&
+          pending.failedAttempts >= twoFactorMaxAttempts!) {
+        _pendingTwoFactorTickets.remove(ticket);
+        return _json(423, {
+          'error': 'Too many failed two-factor attempts',
+          'code': 'two_factor_locked',
+        });
+      }
+      return _json(401, {
+        'error': 'Invalid two-factor code',
+        'code': 'invalid_2fa_code',
+      });
+    }
+    _pendingTwoFactorTickets.remove(ticket);
+    return _issueAppKey(
+      username: pending.username,
+      deviceName: pending.deviceName,
+    );
+  }
+
+  ResponseBody _issueAppKey({
+    required String username,
+    required String deviceName,
+  }) {
     final issuedKey =
         'pai_app${_nextIssuedKey++}_S3cretS3cretS3cretS3cret';
     keys[issuedKey] = FakeApiKey(
@@ -693,7 +784,7 @@ class FakeInstance implements HttpClientAdapter {
     );
     return _json(201, {
       'token': issuedKey,
-      'name': 'App: ${deviceName is String && deviceName.isNotEmpty ? deviceName : 'Mobile'}',
+      'name': 'App: $deviceName',
       'scopes': issuedKeyScopes.toList(),
     });
   }
@@ -1393,4 +1484,12 @@ class _Route {
     RegExpMatch match,
   )
   handle;
+}
+
+class _PendingTwoFactor {
+  _PendingTwoFactor({required this.username, required this.deviceName});
+
+  final String username;
+  final String deviceName;
+  int failedAttempts = 0;
 }
