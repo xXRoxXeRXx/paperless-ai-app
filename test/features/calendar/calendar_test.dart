@@ -284,6 +284,41 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('No past dates'), findsOneWidget);
     });
+
+    testWidgets('says so when the Instance has calendar switched off', (
+      tester,
+    ) async {
+      final instance = _calendarInstance()..calendarEnabled = false;
+      await _startConnected(tester, instance);
+      await openTab(tester, 'Calendar');
+
+      expect(find.text('Not available'), findsOneWidget);
+      expect(
+        find.text('Calendar is switched off on this Instance.'),
+        findsOneWidget,
+      );
+      expect(
+        instance.requests.where((r) => r.uri.path == '/api/calendar'),
+        isEmpty,
+      );
+    });
+
+    testWidgets('says so for a key without read permission', (tester) async {
+      final instance = _calendarInstance();
+      instance.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'chat'});
+      await _startConnected(tester, instance);
+      await openTab(tester, 'Calendar');
+
+      expect(find.text('Not available'), findsOneWidget);
+      expect(
+        find.text('Your API Key lacks the read permission.'),
+        findsOneWidget,
+      );
+      expect(
+        instance.requests.where((r) => r.uri.path == '/api/calendar'),
+        isEmpty,
+      );
+    });
   });
 
   testWidgets('German: the Overview section and the Calendar are '
@@ -311,7 +346,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(seeAll);
     await tester.pumpAndSettle();
-    expect(find.text('Kalender'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Kalender'), findsOneWidget);
     expect(
       find.text('Termine, Fälligkeiten und Fristen aus deinen Dokumenten.'),
       findsOneWidget,

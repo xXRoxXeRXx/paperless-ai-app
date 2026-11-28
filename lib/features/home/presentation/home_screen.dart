@@ -30,9 +30,10 @@ class HomeScreen extends ConsumerWidget {
         centerTitle: false,
         title: const _BrandTitle(),
         actions: const [
-          // The user's profile picture, level with the logo and title.
+          // The user's profile picture, level with the logo and title;
+          // tapping it opens Settings.
           UserAvatar(),
-          SizedBox(width: AppSpacingTokens.md),
+          SizedBox(width: AppSpacingTokens.sm),
         ],
         bottom: const OverviewSearch(),
       ),

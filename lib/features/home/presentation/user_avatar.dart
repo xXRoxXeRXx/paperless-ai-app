@@ -1,11 +1,15 @@
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_icon_button.dart';
+import '../../../l10n/generated/app_localizations.dart';
 
 /// The user's profile picture, fetched through the Instance client so the
 /// API Key never reaches an image URL. Null when the user has none, the
@@ -39,37 +43,47 @@ String userInitials(String name) {
   return letters.toUpperCase();
 }
 
-/// The user's profile picture as a small circle, for the end of an app
-/// bar. Without a picture (also while it loads) the initials of the
-/// display name, or else the username, on the primary container colour;
-/// nothing when the API Key has no user. Decorative: the greeting below
-/// already names the user.
+/// The user's profile picture as a small circle at the end of the app bar;
+/// tapping it opens Settings. Without a picture (also while it loads) the
+/// initials of the display name, or else the username, on the primary
+/// container colour; a person icon when the API Key has no user so Settings
+/// stays reachable.
 class UserAvatar extends ConsumerWidget {
   const UserAvatar({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
     final bytes = ref.watch(userAvatarProvider).value;
     final name = ref.watch(capabilitiesProvider).value?.userName;
     final initials = name == null ? '' : userInitials(name);
-    if (bytes == null && initials.isEmpty) return const SizedBox.shrink();
-    return ExcludeSemantics(
-      child: CircleAvatar(
-        radius: AppSizeTokens.avatar / 2,
-        backgroundColor: bytes == null
-            ? colors.primaryContainer
-            : colors.surfaceContainerHigh,
-        foregroundColor: colors.onPrimaryContainer,
-        backgroundImage: bytes == null ? null : MemoryImage(bytes),
-        child: bytes == null
-            ? Text(
-                initials,
-                style: Theme.of(context).textTheme.labelLarge
-                    ?.copyWith(color: colors.onPrimaryContainer),
-              )
-            : null,
-      ),
+    final avatar = CircleAvatar(
+      radius: AppSizeTokens.avatar / 2,
+      backgroundColor: bytes == null
+          ? colors.primaryContainer
+          : colors.surfaceContainerHigh,
+      foregroundColor: colors.onPrimaryContainer,
+      backgroundImage: bytes == null ? null : MemoryImage(bytes),
+      child: bytes != null
+          ? null
+          : initials.isNotEmpty
+          ? Text(
+              initials,
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                color: colors.onPrimaryContainer,
+              ),
+            )
+          : Icon(
+              Icons.person_outline,
+              size: AppSizeTokens.iconSmall,
+              color: colors.onPrimaryContainer,
+            ),
+    );
+    return AppIconButton.widget(
+      tooltip: l10n.settingsTitle,
+      onPressed: () => context.push(AppRoutes.settings),
+      icon: ExcludeSemantics(child: avatar),
     );
   }
 }

@@ -3,44 +3,59 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/app_tokens.dart';
 
 /// The looks an [AppIconButton] can take.
-enum _AppIconButtonVariant { standard, filled, tonal, compact }
+enum _AppIconButtonVariant { standard, filled, tonal, compact, custom }
 
 /// An icon-only button with a tooltip. Feature code uses this wrapper,
 /// never Material's [IconButton] directly.
 class AppIconButton extends StatelessWidget {
   const AppIconButton({
     super.key,
-    required this.icon,
+    required IconData this.icon,
     required this.tooltip,
     required this.onPressed,
-  }) : _variant = _AppIconButtonVariant.standard;
+  }) : _iconWidget = null,
+       _variant = _AppIconButtonVariant.standard;
 
   /// On a filled circle in the primary colour, for the main action of a
   /// control, such as sending a message.
   const AppIconButton.filled({
     super.key,
-    required this.icon,
+    required IconData this.icon,
     required this.tooltip,
     required this.onPressed,
-  }) : _variant = _AppIconButtonVariant.filled;
+  }) : _iconWidget = null,
+       _variant = _AppIconButtonVariant.filled;
 
   /// On a tonal filled circle, for a button that floats above content.
   const AppIconButton.tonal({
     super.key,
-    required this.icon,
+    required IconData this.icon,
     required this.tooltip,
     required this.onPressed,
-  }) : _variant = _AppIconButtonVariant.tonal;
+  }) : _iconWidget = null,
+       _variant = _AppIconButtonVariant.tonal;
 
   /// Small and dense, for a subtle row of actions under content.
   const AppIconButton.compact({
     super.key,
-    required this.icon,
+    required IconData this.icon,
     required this.tooltip,
     required this.onPressed,
-  }) : _variant = _AppIconButtonVariant.compact;
+  }) : _iconWidget = null,
+       _variant = _AppIconButtonVariant.compact;
 
-  final IconData icon;
+  /// With a custom icon widget, such as the user's avatar in an app bar.
+  const AppIconButton.widget({
+    super.key,
+    required Widget icon,
+    required this.tooltip,
+    required this.onPressed,
+  }) : icon = null,
+       _iconWidget = icon,
+       _variant = _AppIconButtonVariant.custom;
+
+  final IconData? icon;
+  final Widget? _iconWidget;
   final String tooltip;
   final VoidCallback? onPressed;
   final _AppIconButtonVariant _variant;
@@ -67,6 +82,11 @@ class AppIconButton extends StatelessWidget {
       iconSize: AppSizeTokens.iconSmall,
       visualDensity: VisualDensity.compact,
       color: Theme.of(context).colorScheme.onSurfaceVariant,
+      tooltip: tooltip,
+      onPressed: onPressed,
+    ),
+    _AppIconButtonVariant.custom => IconButton(
+      icon: _iconWidget!,
       tooltip: tooltip,
       onPressed: onPressed,
     ),

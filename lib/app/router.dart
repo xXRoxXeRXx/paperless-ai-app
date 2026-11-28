@@ -46,7 +46,7 @@ abstract final class AppRoutes {
   /// below the Archive Chat, so it opens also while that is unavailable.
   static const chatHistory = '/home/chats';
 
-  /// The Calendar: dates found in Documents. Opened from the Overview.
+  /// The Calendar: dates found in Documents.
   static const calendar = '/home/calendar';
 
   /// The upload form. Open it through `uploadEntryProvider`, which also
@@ -57,12 +57,9 @@ abstract final class AppRoutes {
   /// scans the pages first.
   static const scan = '/home/scan';
 
-  /// Settings. Reachable with and without a connection; while connected
-  /// the Settings tab ([settingsTab]) shows the same screen.
+  /// Settings. Reachable with and without a connection (from the Overview's
+  /// user avatar while connected, or the app bar button while disconnected).
   static const settings = '/settings';
-
-  /// The Settings tab of the App Shell.
-  static const settingsTab = '/home/settings';
 
   /// Routes reachable with and without a connection.
   static const anyConnection = {settings};
@@ -144,11 +141,6 @@ final routerProvider = Provider<GoRouter>((ref) {
                     builder: (context, state) => const ChatHistoryScreen(),
                   ),
                   GoRoute(
-                    path: 'calendar',
-                    parentNavigatorKey: rootKey,
-                    builder: (context, state) => const CalendarScreen(),
-                  ),
-                  GoRoute(
                     path: 'upload',
                     parentNavigatorKey: rootKey,
                     builder: (context, state) => const UploadScreen(),
@@ -200,8 +192,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: AppRoutes.settingsTab,
-                builder: (context, state) => const SettingsScreen(),
+                path: AppRoutes.calendar,
+                builder: (context, state) => const CalendarScreen(),
               ),
             ],
           ),

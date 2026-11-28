@@ -20,19 +20,17 @@ Finder appShellTab(String label) =>
     find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
 
 /// Switches the App Shell to the tab labelled [label] (Overview,
-/// Documents, Chat or Settings, or their German labels).
+/// Documents, Chat or Calendar, or their German labels).
 Future<void> openTab(WidgetTester tester, String label) async {
   await tester.tap(appShellTab(label));
   await tester.pumpAndSettle();
 }
 
-/// Opens Settings: the Settings tab while connected, otherwise the
-/// Settings button in the app bar of the current screen.
+/// Opens Settings from the app bar of the current screen (the user avatar
+/// on the Overview while connected, or the Settings button while
+/// disconnected).
 Future<void> openSettings(WidgetTester tester) async {
-  final tab = appShellTab('Settings');
-  await tester.tap(
-    tab.evaluate().isNotEmpty ? tab : find.byTooltip('Settings'),
-  );
+  await tester.tap(find.byTooltip('Settings'));
   await tester.pumpAndSettle();
 }
 

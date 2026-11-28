@@ -20,7 +20,7 @@ class UpcomingEvents extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     return OverviewPreview<CalendarEvent>(
       title: l10n.homeUpcoming,
-      onSeeAll: () => context.push(AppRoutes.calendar),
+      onSeeAll: () => context.go(AppRoutes.calendar),
       items: ref.watch(upcomingEventsProvider),
       itemBuilder: (context, event) => CalendarEventItem(event: event),
       emptyText: l10n.homeUpcomingEmpty,

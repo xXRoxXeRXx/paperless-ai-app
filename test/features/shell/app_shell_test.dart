@@ -44,7 +44,7 @@ void main() {
   ) async {
     await _startConnected(tester, FakeInstance());
 
-    for (final label in ['Overview', 'Documents', 'Chat', 'Settings']) {
+    for (final label in ['Overview', 'Documents', 'Chat', 'Calendar']) {
       expect(appShellTab(label), findsOneWidget);
     }
     expect(_selectedTab(tester), 0);
@@ -54,13 +54,13 @@ void main() {
   testWidgets('the tabs are labelled in German', (tester) async {
     await _startConnected(tester, FakeInstance(), locale: const Locale('de'));
 
-    for (final label in ['Übersicht', 'Dokumente', 'Chat', 'Einstellungen']) {
+    for (final label in ['Übersicht', 'Dokumente', 'Chat', 'Kalender']) {
       expect(appShellTab(label), findsOneWidget);
     }
   });
 
   testWidgets('each tab shows its area', (tester) async {
-    final instance = FakeInstance()
+    final instance = FakeInstance(calendarEnabled: true)
       ..documents = const [FakeDocument(4, title: 'Lease')];
     await _startConnected(tester, instance);
 
@@ -72,8 +72,8 @@ void main() {
     expect(find.text('Ask your archive'), findsOneWidget);
     expect(_selectedTab(tester), 2);
 
-    await openTab(tester, 'Settings');
-    expect(find.text('Appearance'), findsOneWidget);
+    await openTab(tester, 'Calendar');
+    expect(find.text('No upcoming dates'), findsOneWidget);
     expect(_selectedTab(tester), 3);
   });
 

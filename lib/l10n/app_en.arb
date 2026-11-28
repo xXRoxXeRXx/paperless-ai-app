@@ -16,9 +16,9 @@
   "@navChat": {
     "description": "Label of the bottom navigation tab with the Archive Chat."
   },
-  "navSettings": "Settings",
-  "@navSettings": {
-    "description": "Label of the bottom navigation tab with the Settings."
+  "navCalendar": "Calendar",
+  "@navCalendar": {
+    "description": "Label of the bottom navigation tab with the Calendar."
   },
   "startWelcome": "Welcome to Paperless-AI",
   "@startWelcome": {
@@ -519,6 +519,14 @@
   "accessUploadNoLibrary": "You may not add documents to any Library.",
   "@accessUploadNoLibrary": {
     "description": "Upload is unavailable because the user is no editor of any Library."
+  },
+  "accessCalendarMissingPermission": "Your API Key lacks the read permission.",
+  "@accessCalendarMissingPermission": {
+    "description": "Calendar is unavailable because the key lacks the read scope."
+  },
+  "accessCalendarDisabled": "Calendar is switched off on this Instance.",
+  "@accessCalendarDisabled": {
+    "description": "Calendar is unavailable because date recognition is disabled on the Instance."
   },
   "connectionInstance": "Instance",
   "@connectionInstance": {

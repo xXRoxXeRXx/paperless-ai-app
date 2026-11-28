@@ -5,7 +5,7 @@ import '../../../core/widgets/app_navigation_bar.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
 /// The connected App Shell: the four top-level tabs (Overview, Documents,
-/// Chat, Settings) behind a bottom navigation bar. Each tab keeps its own
+/// Chat, Calendar) behind a bottom navigation bar. Each tab keeps its own
 /// navigation stack and scroll position while another one is shown.
 class AppShell extends StatelessWidget {
   const AppShell({super.key, required this.navigationShell});
@@ -42,9 +42,9 @@ class AppShell extends StatelessWidget {
             selectedIcon: Icons.forum,
           ),
           AppNavigationDestination(
-            label: l10n.navSettings,
-            icon: Icons.settings_outlined,
-            selectedIcon: Icons.settings,
+            label: l10n.navCalendar,
+            icon: Icons.calendar_month_outlined,
+            selectedIcon: Icons.calendar_month,
           ),
         ],
       ),

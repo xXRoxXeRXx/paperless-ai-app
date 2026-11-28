@@ -111,18 +111,40 @@ void main() {
       );
     });
 
-    testWidgets('a key without a user shows no avatar at all', (tester) async {
-      final instance = FakeInstance();
-      instance.keys[FakeInstance.validKey] = const FakeApiKey.legacy();
-      await _startConnected(tester, instance);
+    testWidgets('tapping the avatar opens Settings', (tester) async {
+      await _startConnected(tester, FakeInstance());
 
-      expect(
+      await tester.tap(
         find.descendant(
           of: find.byType(AppBar),
           matching: find.byType(CircleAvatar),
         ),
-        findsNothing,
       );
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(AppBar, 'Settings'), findsOneWidget);
+      expect(find.text('Appearance'), findsOneWidget);
+    });
+
+    testWidgets('a key without a user shows a person icon so Settings stays '
+        'reachable', (tester) async {
+      final instance = FakeInstance();
+      instance.keys[FakeInstance.validKey] = const FakeApiKey.legacy();
+      await _startConnected(tester, instance);
+
+      final avatar = find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(CircleAvatar),
+      );
+      expect(avatar, findsOneWidget);
+      expect(
+        find.descendant(of: avatar, matching: find.byIcon(Icons.person_outline)),
+        findsOneWidget,
+      );
+
+      await tester.tap(avatar);
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(AppBar, 'Settings'), findsOneWidget);
     });
 
     testWidgets('the app bar shows the logo mark and a large '

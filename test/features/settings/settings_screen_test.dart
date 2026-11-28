@@ -449,7 +449,8 @@ void main() {
         instance: instance,
         store: FakeCredentialStore(fakeInstanceCredentials),
       );
-      await openTab(tester, 'Einstellungen');
+      await tester.tap(find.byTooltip('Einstellungen'));
+      await tester.pumpAndSettle();
       await scrollTo(tester, find.text('Trennen'));
       expect(find.text('Instanz & was sie erlaubt'), findsNothing);
       await openInstance(tester);
