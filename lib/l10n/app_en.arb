@@ -1473,81 +1473,14 @@
   "@addDocumentClose": {
     "description": "Tooltip of the open FAB menu button for adding Documents, which closes it."
   },
-  "scanReviewTitle": "Review scan",
-  "@scanReviewTitle": {
-    "description": "Title of the screen that reviews scanned pages."
-  },
-  "scanPage": "Page {number}",
-  "@scanPage": {
-    "description": "Scan review: label of one page.",
-    "placeholders": {
-      "number": {
-        "type": "int"
-      }
-    }
-  },
-  "scanPageOptions": "Options for page {number}",
-  "@scanPageOptions": {
-    "description": "Scan review: tooltip of the menu of one page.",
-    "placeholders": {
-      "number": {
-        "type": "int"
-      }
-    }
-  },
-  "scanMoveUp": "Move up",
-  "@scanMoveUp": {
-    "description": "Scan review: moves a page one place earlier."
-  },
-  "scanMoveDown": "Move down",
-  "@scanMoveDown": {
-    "description": "Scan review: moves a page one place later."
-  },
-  "scanRetake": "Retake",
-  "@scanRetake": {
-    "description": "Scan review: scans one page again in its place."
-  },
-  "scanDelete": "Delete",
-  "@scanDelete": {
-    "description": "Scan review: removes one page."
-  },
-  "scanAddPages": "Add pages",
-  "@scanAddPages": {
-    "description": "Scan review: scans more pages after the last."
-  },
   "scanFileName": "Scan {stamp}",
   "@scanFileName": {
-    "description": "Scan review: name of the PDF built from the pages, without the .pdf extension. The stamp is the date and time of the scan, such as 2026-11-26 1430.",
+    "description": "Name of a scanned PDF, without the .pdf extension. The stamp is the date and time of the scan, such as 2026-11-26 1430.",
     "placeholders": {
       "stamp": {
         "type": "String"
       }
     }
-  },
-  "scanContinue": "Continue with {count, plural, =1{1 page} other{{count} pages}}",
-  "@scanContinue": {
-    "description": "Scan review: combines the pages into one PDF and opens the upload form.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "scanNoPages": "No pages left. Add pages to continue.",
-  "@scanNoPages": {
-    "description": "Scan review: every page was deleted."
-  },
-  "scanDiscardTitle": "Discard scan?",
-  "@scanDiscardTitle": {
-    "description": "Scan review: title of the question before leaving with pages."
-  },
-  "scanDiscardBody": "The scanned pages will be lost.",
-  "@scanDiscardBody": {
-    "description": "Scan review: body of the question before leaving with pages."
-  },
-  "scanDiscard": "Discard",
-  "@scanDiscard": {
-    "description": "Scan review: leaves and drops the scanned pages."
   },
   "scanFailed": "The scanner could not start.",
   "@scanFailed": {

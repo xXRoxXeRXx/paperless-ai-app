@@ -1,47 +1,46 @@
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/router.dart';
 import '../../../core/scan/camera_permission.dart';
 import '../../../core/scan/document_scanner.dart';
+import '../../../core/upload/upload_file.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import 'scan_controller.dart';
+import '../../upload/presentation/upload_entry.dart';
 
-/// Scans paper and opens the review of the pages. Nothing happens when the
-/// user cancels or the camera may not be used.
+/// Scans paper with the system document scanner and hands the resulting PDF
+/// to the upload form. Nothing happens when the user cancels or the camera
+/// may not be used.
 Future<void> startScan(BuildContext context, WidgetRef ref) async {
-  final images = await captureScan(context, ref);
-  if (images.isEmpty || !context.mounted) return;
-  ref.read(scanControllerProvider.notifier).start(images);
-  await context.push(AppRoutes.scan);
+  final pdf = await _captureScan(context, ref);
+  if (pdf == null || !context.mounted) return;
+  final stamp = DateFormat('yyyy-MM-dd HHmm').format(DateTime.now());
+  final name = AppLocalizations.of(context).scanFileName(stamp);
+  final file = UploadFile.fromBytes(pdf, name: '$name.pdf');
+  ref.read(uploadEntryProvider).open([file]);
 }
 
-/// Opens the scanner and returns the captured pages; empty when the user
+/// Opens the scanner and returns the captured PDF; `null` when the user
 /// cancelled or the camera may not be used.
 ///
 /// Before the system asks for the camera the first time, the app explains
 /// why it needs it. When access is denied, it offers the system settings.
-Future<List<Uint8List>> captureScan(
-  BuildContext context,
-  WidgetRef ref, {
-  bool singlePage = false,
-}) async {
+Future<Uint8List?> _captureScan(BuildContext context, WidgetRef ref) async {
   final permission = ref.read(cameraPermissionProvider);
   var access = await permission.status();
   if (access == CameraAccess.notAsked) {
-    if (!context.mounted || !await _explainCamera(context)) return const [];
+    if (!context.mounted || !await _explainCamera(context)) return null;
     access = await permission.request();
   }
   if (access == CameraAccess.denied) {
     if (context.mounted) await _cameraDenied(context, permission);
-    return const [];
+    return null;
   }
   try {
-    return await ref.read(documentScannerProvider).scan(singlePage: singlePage);
+    return await ref.read(documentScannerProvider).scan();
   } on CameraAccessDenied {
     if (context.mounted) await _cameraDenied(context, permission);
   } on Exception {
@@ -51,7 +50,7 @@ Future<List<Uint8List>> captureScan(
       );
     }
   }
-  return const [];
+  return null;
 }
 
 /// Says why the camera is needed; true when the user wants to go on.

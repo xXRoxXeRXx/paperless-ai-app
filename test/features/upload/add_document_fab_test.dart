@@ -93,7 +93,7 @@ void main() {
 
     await openFromAddDocumentFab(tester, 'Scan document');
 
-    expect(scanner.scans, [false]);
+    expect(scanner.scans, 1);
     expect(find.text('Scan document'), findsNothing);
     expect(addDocumentFabBackdrop, findsNothing);
   });
@@ -159,7 +159,7 @@ void main() {
 
       expect(addDocumentFab, findsOneWidget);
       await openFromAddDocumentFab(tester, 'Scan document');
-      expect(scanner.scans, [false]);
+      expect(scanner.scans, 1);
 
       await openFromAddDocumentFab(tester, 'Upload file');
       expect(find.text('Choose files'), findsOneWidget);

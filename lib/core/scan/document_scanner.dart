@@ -1,18 +1,17 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:cunning_document_scanner/cunning_document_scanner.dart';
+import 'package:flutter_doc_scanner/flutter_doc_scanner.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Captures paper with the camera (device seam). The system scanner finds
-/// the edges of each page and corrects its perspective.
+/// the edges of each page, corrects its perspective and returns a PDF.
 abstract interface class DocumentScanner {
-  /// Opens the scanner and returns the captured pages as images, in order.
-  /// Empty when the user cancelled. With [singlePage] the scanner stops
-  /// after one page, for a retake.
+  /// Opens the scanner and returns the scanned document as a PDF, or `null`
+  /// when the user cancelled.
   ///
   /// Throws [CameraAccessDenied] when the app may not use the camera.
-  Future<List<Uint8List>> scan({bool singlePage = false});
+  Future<Uint8List?> scan();
 }
 
 /// The app may not use the camera.
@@ -29,30 +28,44 @@ class CameraAccessDenied implements Exception {
 class DeviceDocumentScanner implements DocumentScanner {
   const DeviceDocumentScanner();
 
+  /// Maximum pages per scan session (ML Kit defaults to 4).
+  static const _maxPages = 100;
+
   @override
-  Future<List<Uint8List>> scan({bool singlePage = false}) async {
-    final ScanResult? result;
+  Future<Uint8List?> scan() async {
+    final PdfScanResult? result;
     try {
-      result = await CunningDocumentScanner.scanDocuments(
-        noOfPages: singlePage ? 1 : 100,
-        // JPEG goes into the PDF without re-encoding.
-        iosScannerOptions: IosScannerOptions(
-          imageFormat: IosImageFormat.jpg,
-          jpgCompressionQuality: 0.7,
-        ),
+      result = await FlutterDocScanner().getScannedDocumentAsPdf(
+        page: _maxPages,
       );
-    } on CunningDocumentScannerException catch (e) {
-      if (e.code == 'permission_denied') throw const CameraAccessDenied();
+    } on DocScanException catch (e) {
+      if (e.code == DocScanException.codeCancelled) return null;
+      if (e.code.toLowerCase() == 'permission_denied') {
+        throw const CameraAccessDenied();
+      }
       rethrow;
     }
-    if (result == null) return const [];
+    if (result == null) return null;
+
+    final file = _fileFromUriOrPath(result.pdfUri);
     try {
-      return [for (final path in result.images) await File(path).readAsBytes()];
+      return await file.readAsBytes();
     } finally {
-      // The pages are held in memory now; nothing stays on disk.
-      await CunningDocumentScanner.cleanCache();
+      // The PDF is held in memory now; remove the temporary file on disk.
+      try {
+        if (await file.exists()) await file.delete();
+      } on FileSystemException {
+        // Best-effort cleanup.
+      }
     }
   }
+}
+
+/// Resolves both `file://` URIs (Android ML Kit) and plain file paths (iOS).
+File _fileFromUriOrPath(String uriOrPath) {
+  final uri = Uri.tryParse(uriOrPath);
+  if (uri != null && uri.scheme == 'file') return File.fromUri(uri);
+  return File(uriOrPath);
 }
 
 /// The app's [DocumentScanner]. Override in tests with a fake.

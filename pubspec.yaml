@@ -7,7 +7,6 @@ environment:
   sdk: ^3.14.0
 
 dependencies:
-  cunning_document_scanner: ^3.1.0
   cupertino_ui: ^1.1.7
   device_info_plus: ^13.3.0
   dio: ^5.11.1
@@ -15,6 +14,7 @@ dependencies:
   file_picker: ^13.4.1
   flutter:
     sdk: flutter
+  flutter_doc_scanner: ^0.0.21
   flutter_localizations:
     sdk: flutter
   flutter_markdown_plus: ^1.0.12
@@ -28,7 +28,6 @@ dependencies:
   open_filex: 5.0.0
   package_info_plus: ^10.2.2
   path_provider: ^2.1.6
-  pdf: ^3.13.1
   pdfrx: ^3.1.0
   receive_sharing_intent: 1.9.0
   share_plus: 13.3.1

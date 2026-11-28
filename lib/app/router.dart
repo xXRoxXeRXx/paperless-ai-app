@@ -12,7 +12,6 @@ import '../features/connection/presentation/instance_screen.dart';
 import '../features/documents/presentation/document_detail_screen.dart';
 import '../features/documents/presentation/documents_screen.dart';
 import '../features/home/presentation/home_screen.dart';
-import '../features/scan/presentation/scan_review_screen.dart';
 import '../features/settings/presentation/app_logs_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
 import '../features/shell/presentation/app_shell.dart';
@@ -53,10 +52,6 @@ abstract final class AppRoutes {
   /// The upload form. Open it through `uploadEntryProvider`, which also
   /// hands it the files.
   static const upload = '/home/upload';
-
-  /// The review of scanned pages. Open it through `startScan`, which
-  /// scans the pages first.
-  static const scan = '/home/scan';
 
   /// Settings. Reachable with and without a connection (from the Overview's
   /// user avatar while connected, or the app bar button while disconnected).
@@ -155,11 +150,6 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: 'upload',
                     parentNavigatorKey: rootKey,
                     builder: (context, state) => const UploadScreen(),
-                  ),
-                  GoRoute(
-                    path: 'scan',
-                    parentNavigatorKey: rootKey,
-                    builder: (context, state) => const ScanReviewScreen(),
                   ),
                 ],
               ),
