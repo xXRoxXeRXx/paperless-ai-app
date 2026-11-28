@@ -12,8 +12,6 @@ abstract final class AppShapeTokens {
   static const extraSmall = 4.0;
   static const small = 8.0;
 
-  /// Text fields and search fields.
-  static const input = 10.0;
   static const medium = 16.0;
   static const large = 24.0;
   static const extraLarge = 32.0;
@@ -22,10 +20,15 @@ abstract final class AppShapeTokens {
 
 /// Spacing scale on a 4-point grid.
 abstract final class AppSpacingTokens {
-  /// Half a grid step, for hairline gaps inside small badges.
+  /// Half a grid step, for hairline gaps inside small badges and between
+  /// the items of a segmented list.
   static const xxs = 2.0;
   static const xs = 4.0;
   static const sm = 8.0;
+
+  /// A step and a half (Compose `MeasurementTokens.Space150`, 12dp): the
+  /// side gutter of list pages and the margin around a snackbar.
+  static const smd = 12.0;
   static const md = 16.0;
   static const lg = 24.0;
   static const xl = 32.0;
@@ -49,21 +52,18 @@ abstract final class AppMotionTokens {
 
 /// Type adjustments on top of the Material type scale.
 abstract final class AppTypeTokens {
-  /// The bundled sans family of all text (`assets/fonts`, SIL OFL 1.1).
-  static const family = 'Geist';
+  /// The bundled sans family of all text, Material 3's Roboto
+  /// (`assets/fonts`, SIL OFL 1.1).
+  static const family = 'Roboto';
 
-  /// Tight tracking of display, headline and title styles, as a share of
-  /// the font size (-0.018em).
-  static const tightTracking = -0.018;
-
-  /// Weight of emphasised text: Expressive headings, titles and labels,
-  /// and the header row of a table.
-  static const emphasis = FontWeight.w600;
+  /// Weight of emphasised text, such as the header row of a table:
+  /// Roboto Medium, the weight Material 3 emphasises with.
+  static const emphasis = FontWeight.w500;
 
   /// Code and technical values (Document IDs, Instance URLs, versions) are
   /// set in this bundled font family, at this share of the size of the
   /// text around it, so its wider letters do not look larger.
-  static const monospaceFamily = 'Geist Mono';
+  static const monospaceFamily = 'Roboto Mono';
   static const monospaceScale = 0.875;
 }
 
@@ -76,12 +76,12 @@ abstract final class AppSizeTokens {
   /// Diameter of a colour swatch in the accent picker.
   static const swatch = 36.0;
 
-  /// Width of the hairline border around cards, inputs and badges.
+  /// Width of a 1dp divider line, such as the one above the navigation bar.
   static const hairline = 1.0;
 
-  /// Width of a compact card in a horizontally scrolling strip, such as a
-  /// chat answer's Sources.
-  static const stripCardWidth = 240.0;
+  /// Widest a compact chip grows before its label ends in an ellipsis,
+  /// such as a chat answer's Source.
+  static const chipMaxWidth = 240.0;
 
   /// Diameter of a numbered step dot in a step indicator, such as the
   /// one guiding through connecting.
@@ -89,6 +89,35 @@ abstract final class AppSizeTokens {
 
   /// Thickness of the bar joining the dots of a step indicator.
   static const stepBar = 2.0;
+
+  /// Diameter of a floating action button, such as the one adding
+  /// Documents (`AddDocumentFab`).
+  static const fab = 56.0;
+
+  /// Space a list under a floating action button keeps free at its end,
+  /// so the button never covers the last row: the button, its 16dp
+  /// margin and 16dp more.
+  static const fabClearance = fab + 2 * AppSpacingTokens.md;
+
+  /// Height of a Material 3 search bar, such as the one in the Overview's
+  /// app bar.
+  static const searchBar = 56.0;
+
+  /// Minimum height of a Material 3 three-line list item.
+  static const threeLineListItem = 88.0;
+
+  /// A standard icon, such as the one in a list row's tonal circle.
+  static const icon = 24.0;
+
+  /// Diameter of the user's profile picture in an app bar.
+  static const avatar = 32.0;
+
+  /// Diameter of the tonal circle behind a list row's leading icon.
+  static const tonalIcon = 40.0;
+
+  /// A large icon heading a whole-area state, such as an empty list or a
+  /// failure (`AppStateView`).
+  static const stateIcon = 48.0;
 }
 
 /// Ready-made radii built from [AppShapeTokens].
@@ -96,7 +125,6 @@ abstract final class AppRadii {
   static const medium = BorderRadius.all(
     Radius.circular(AppShapeTokens.medium),
   );
-  static const large = BorderRadius.all(Radius.circular(AppShapeTokens.large));
   static const extraLarge = BorderRadius.all(
     Radius.circular(AppShapeTokens.extraLarge),
   );
@@ -116,4 +144,99 @@ abstract final class AppBreakpoints {
   /// Widest a column of running text gets, such as a chat conversation;
   /// wider windows centre it.
   static const readingWidth = 720.0;
+}
+
+/// The Material 3 snackbar, as the Jetpack Compose Material 3 sources
+/// give it (`SnackbarTokens`, `Snackbar.kt`, `SnackbarHost.kt`;
+/// `docs/design.md`, Snackbars). Colours are the colour roles set in the
+/// theme: the container on `inverseSurface`, the message in
+/// `onInverseSurface` (`bodyMedium`), the action in `inversePrimary`
+/// (`labelLarge`). Flutter's floating snack bar already pads its message
+/// 16dp at the start and 14dp above and below, which gives the spec's
+/// 48dp single-line and 68dp two-line heights.
+abstract final class AppSnackBarTokens {
+  /// Corner radius of the container (`ContainerShape`, `CornerExtraSmall`).
+  static const containerRadius = AppShapeTokens.extraSmall;
+
+  /// Shadow elevation of the container (`ContainerElevation`, elevation
+  /// level 3).
+  static const elevation = 6.0;
+
+  /// Space between the floating snack bar and the screen edges (the 12dp
+  /// padding `SnackbarHost` puts around each snackbar).
+  static const margin = AppSpacingTokens.smd;
+}
+
+/// The Material 3 Expressive menu, as the Jetpack Compose Material 3
+/// tokens give it (`StandardMenuTokens`, `SegmentedMenuTokens` 24.1.2 and
+/// `MenuDefaults`; `docs/design.md`, Menus). Colours are the colour roles
+/// set in the theme: the container on `surfaceContainerLow`, labels in
+/// `onSurface`, leading icons in `onSurfaceVariant`, the selected item on
+/// `tertiaryContainer` with `onTertiaryContainer` content.
+abstract final class AppMenuTokens {
+  /// Corner radius of the menu container (`CornerLarge`).
+  static const containerRadius = 16.0;
+
+  /// Shadow elevation of the menu container (elevation level 2).
+  static const elevation = 3.0;
+
+  /// Space above the first and below the last item.
+  static const verticalPadding = 2.0;
+
+  /// Space between the container's sides and its items, which are
+  /// shaped surfaces of their own.
+  static const itemInset = 4.0;
+
+  /// Minimum height of an item.
+  static const itemHeight = 44.0;
+
+  /// Narrowest and widest an item gets; longer labels end in an
+  /// ellipsis.
+  static const itemMinWidth = 112.0;
+  static const itemMaxWidth = 280.0;
+
+  /// Padding inside an item, at its start and end and above and below
+  /// the label.
+  static const itemHorizontalPadding = 12.0;
+  static const itemVerticalPadding = 12.0;
+
+  /// Corner radius of an item, and of the selected item of a choice menu.
+  static const itemRadius = 4.0;
+  static const selectedItemRadius = 12.0;
+
+  /// Size of an item's leading icon, and the space between it and the
+  /// label.
+  static const iconSize = 20.0;
+  static const iconGap = 8.0;
+}
+
+/// The Material 3 (Expressive) connected button group, small size, as the
+/// Jetpack Compose Material 3 sources give it
+/// (`ConnectedButtonGroupSmallTokens`, `ButtonSmallTokens`,
+/// `ButtonGroupDefaults` and `ToggleButtonDefaults`; `docs/design.md`,
+/// Button groups). Colours are the colour roles of a filled toggle button
+/// (`FilledButtonTokens`): unselected buttons on `surfaceContainer` with
+/// `onSurfaceVariant` labels, the selected one on `primary` with
+/// `onPrimary`. Labels are `labelLarge`.
+abstract final class AppButtonGroupTokens {
+  /// Height of a button (`ContainerHeight`); its touch target is 48dp.
+  static const height = 40.0;
+
+  /// Space between the buttons (`BetweenSpace`, `Space25`).
+  static const gap = AppSpacingTokens.xxs;
+
+  /// Radius of the group's outer corners (`ContainerShape`,
+  /// `CornerFull`): half the height.
+  static const outerRadius = height / 2;
+
+  /// Radius of the corners where two buttons meet
+  /// (`InnerCornerCornerSize`, `CornerValueSmall`), and while one is
+  /// pressed (`PressedInnerCornerCornerSize`, `CornerValueExtraSmall`).
+  /// The selected button is fully round (`connectedButtonCheckedShape`).
+  static const innerRadius = AppShapeTokens.small;
+  static const pressedInnerRadius = AppShapeTokens.extraSmall;
+
+  /// Space before and after a label (`LeadingSpace`, `TrailingSpace`,
+  /// `Space200`).
+  static const horizontalPadding = AppSpacingTokens.md;
 }

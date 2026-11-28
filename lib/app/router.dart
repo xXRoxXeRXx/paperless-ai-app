@@ -7,7 +7,7 @@ import '../features/chat/presentation/archive_chat_screen.dart';
 import '../features/chat/presentation/chat_history_screen.dart';
 import '../features/chat/presentation/document_chat_screen.dart';
 import '../features/connect/presentation/connect_screen.dart';
-import '../features/connection/presentation/connection_summary_screen.dart';
+import '../features/connection/presentation/instance_screen.dart';
 import '../features/documents/presentation/document_detail_screen.dart';
 import '../features/documents/presentation/documents_screen.dart';
 import '../features/home/presentation/home_screen.dart';
@@ -15,7 +15,6 @@ import '../features/scan/presentation/scan_review_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
 import '../features/shell/presentation/app_shell.dart';
 import '../features/start/presentation/start_screen.dart';
-import '../features/theme_sample/presentation/theme_sample_screen.dart';
 import '../features/upload/presentation/upload_screen.dart';
 
 /// Route paths, kept in one place so features never hard-code locations.
@@ -26,8 +25,9 @@ abstract final class AppRoutes {
   static const connect = '/connect';
   static const home = '/home';
 
-  /// Connection summary: archive mode and Capabilities.
-  static const connection = '/home/connection';
+  /// The connected Instance: address, archive mode, version, user.
+  /// Opened from Settings.
+  static const instance = '/home/instance';
 
   /// The Document list.
   static const documents = '/home/documents';
@@ -53,10 +53,6 @@ abstract final class AppRoutes {
   /// scans the pages first.
   static const scan = '/home/scan';
 
-  /// Theme preview: the shared widgets in light and dark mode. Reachable
-  /// with and without a connection.
-  static const themeSample = '/theme-sample';
-
   /// Settings. Reachable with and without a connection; while connected
   /// the Settings tab ([settingsTab]) shows the same screen.
   static const settings = '/settings';
@@ -65,7 +61,7 @@ abstract final class AppRoutes {
   static const settingsTab = '/home/settings';
 
   /// Routes reachable with and without a connection.
-  static const anyConnection = {themeSample, settings};
+  static const anyConnection = {settings};
 
   /// Routes reachable without a connection.
   static const disconnected = {start, connect};
@@ -117,10 +113,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const ConnectScreen(),
       ),
       GoRoute(
-        path: AppRoutes.themeSample,
-        builder: (context, state) => const ThemeSampleScreen(),
-      ),
-      GoRoute(
         path: AppRoutes.settings,
         builder: (context, state) => const SettingsScreen(),
       ),
@@ -138,10 +130,9 @@ final routerProvider = Provider<GoRouter>((ref) {
                 builder: (context, state) => const HomeScreen(),
                 routes: [
                   GoRoute(
-                    path: 'connection',
+                    path: 'instance',
                     parentNavigatorKey: rootKey,
-                    builder: (context, state) =>
-                        const ConnectionSummaryScreen(),
+                    builder: (context, state) => const InstanceScreen(),
                   ),
                   GoRoute(
                     path: 'chats',

@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
-import 'package:paperless_ai/core/widgets/app_pill.dart';
 import 'package:paperless_ai/features/documents/presentation/document_detail_screen.dart';
 
 import '../../support/fake_credential_store.dart';
@@ -107,21 +106,37 @@ void main() {
     },
   );
 
-  testWidgets('semantic mode is marked as AI search until switched back', (
-    tester,
-  ) async {
+  testWidgets('semantic mode is marked by a selected "AI search" filter chip '
+      'until switched back', (tester) async {
     await _openDocuments(tester, _withSources());
-    expect(find.widgetWithText(AppPill, 'AI search'), findsNothing);
+    expect(find.text('AI search'), findsNothing);
 
     await _switchToSemantic(tester);
-    expect(find.widgetWithText(AppPill, 'AI search'), findsOneWidget);
+    final chip = find.widgetWithText(FilterChip, 'AI search');
+    expect(chip, findsOneWidget);
+    expect(tester.widget<FilterChip>(chip).selected, isTrue);
 
     await tester.tap(find.byTooltip('Search by keywords'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(AppPill, 'AI search'), findsNothing);
+    expect(find.text('AI search'), findsNothing);
   });
 
-  testWidgets('a result shows its correspondent as a pill', (tester) async {
+  testWidgets('deselecting the "AI search" chip switches back to keywords', (
+    tester,
+  ) async {
+    await _openDocuments(tester, _withSources());
+    await _switchToSemantic(tester);
+
+    await tester.tap(find.widgetWithText(FilterChip, 'AI search'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('AI search'), findsNothing);
+    expect(find.byTooltip('Search by meaning'), findsOneWidget);
+    expect(find.byTooltip('Filters'), findsOneWidget);
+  });
+
+  testWidgets('a result looks like a Document row: correspondent above the '
+      'title, the date beside it, the passage below, no pills', (tester) async {
     await _openDocuments(
       tester,
       FakeInstance()
@@ -131,14 +146,23 @@ void main() {
             title: 'Electricity bill',
             score: 0.87,
             correspondent: 'City Power',
+            snippet: 'Your power usage in October',
           ),
         ],
     );
     await _switchToSemantic(tester);
     await _search(tester, 'energy');
 
-    expect(find.text('Oct 3, 2026'), findsOneWidget);
-    expect(find.widgetWithText(AppPill, 'City Power'), findsOneWidget);
+    expect(find.text('City Power'), findsOneWidget);
+    expect(find.text('Oct 3'), findsOneWidget);
+    expect(find.text('Your power usage in October'), findsOneWidget);
+    final correspondentTop = tester.getTopLeft(find.text('City Power')).dy;
+    final titleTop = tester.getTopLeft(find.text('Electricity bill')).dy;
+    final passageTop = tester
+        .getTopLeft(find.text('Your power usage in October'))
+        .dy;
+    expect(correspondentTop, lessThan(titleTop));
+    expect(titleTop, lessThan(passageTop));
   });
 
   testWidgets('tapping a result opens its Document', (tester) async {

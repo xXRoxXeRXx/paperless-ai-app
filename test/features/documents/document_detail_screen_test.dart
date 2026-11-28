@@ -5,7 +5,10 @@ import 'package:paperless_ai/app/router.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/widgets/app_button.dart';
-import 'package:paperless_ai/core/widgets/app_pill.dart';
+import 'package:paperless_ai/core/widgets/app_list_item.dart';
+import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
+import 'package:paperless_ai/core/widgets/app_tag_chip.dart';
+import 'package:paperless_ai/core/widgets/app_tonal_icon.dart';
 import 'package:paperless_ai/features/chat/presentation/document_chat_screen.dart';
 import 'package:pdfrx/pdfrx.dart';
 
@@ -45,6 +48,27 @@ Future<void> _openDocument(
   await tester.pumpAndSettle();
 }
 
+/// Opens the Details sheet from the app bar, on a surface tall enough
+/// that the sheet lays out all its rows at once.
+Future<void> _openDetails(WidgetTester tester) async {
+  tester.view.physicalSize = Size(
+    tester.view.physicalSize.width,
+    tester.view.physicalSize.height * 4,
+  );
+  addTearDown(tester.view.resetPhysicalSize);
+  await tester.pumpAndSettle();
+  await tester.tap(find.byTooltip('Details'));
+  await tester.pumpAndSettle();
+}
+
+/// Runs [label] from the app bar's overflow menu.
+Future<void> _runMenuAction(WidgetTester tester, String label) async {
+  await tester.tap(find.byTooltip('More actions'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(label));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('a malformed Document id opens the list, not a Document', (
     tester,
@@ -73,7 +97,7 @@ void main() {
       isEmpty,
     );
     expect(find.text('Zero'), findsOneWidget);
-    expect(find.text('Details'), findsNothing);
+    expect(find.byTooltip('Details'), findsNothing);
   });
 
   testWidgets('shows title, dates, correspondent, type, tags, pages and '
@@ -94,8 +118,7 @@ void main() {
       ];
 
     await _openDocument(tester, instance, title: 'Invoice ACME 2026-10');
-    await tester.tap(find.text('Details'));
-    await tester.pumpAndSettle();
+    await _openDetails(tester);
 
     expect(find.text('Invoice ACME 2026-10'), findsWidgets);
     expect(find.text('Oct 3, 2026'), findsOneWidget);
@@ -108,55 +131,178 @@ void main() {
     expect(find.text('Processing failed'), findsOneWidget);
   });
 
-  testWidgets('the details show the id, correspondent, tags and Processing '
-      'Status as pills', (tester) async {
+  /// The row of the details labelled [label], found by its label.
+  Finder detailRow(String label) =>
+      find.ancestor(of: find.text(label), matching: find.byType(AppListItem));
+
+  /// Whether the details row labelled [label] shows [value] under it.
+  void expectRow(String label, String value) => expect(
+    find.descendant(of: detailRow(label), matching: find.text(value)),
+    findsOneWidget,
+    reason: '$label row shows $value',
+  );
+
+  testWidgets('the details are segmented list rows: each label with its '
+      'value below, in a tonal icon', (tester) async {
     final instance = FakeInstance()
       ..documents = const [
         FakeDocument(
           42,
           title: 'Invoice ACME 2026-10',
+          created: '2026-10-03',
+          added: '2026-10-04T08:12:00.000Z',
           correspondent: 3,
+          documentType: 1,
           tags: [5, 7],
+          pageCount: 4,
           status: 'processed',
         ),
       ];
 
     await _openDocument(tester, instance, title: 'Invoice ACME 2026-10');
-    await tester.tap(find.text('Details'));
-    await tester.pumpAndSettle();
+    await _openDetails(tester);
 
-    expect(find.widgetWithText(AppPill, '#42'), findsOneWidget);
-    expect(find.widgetWithText(AppPill, 'ACME Corp'), findsOneWidget);
-    expect(find.widgetWithText(AppPill, 'Invoice'), findsOneWidget);
-    expect(find.widgetWithText(AppPill, 'Tax'), findsOneWidget);
-    expect(find.widgetWithText(AppPill, 'Processed'), findsOneWidget);
+    expectRow('Title', 'Invoice ACME 2026-10');
+    expectRow('Document ID', '#42');
+    expectRow('Correspondent', 'ACME Corp');
+    expectRow('Document type', 'Bill');
+    expectRow('Library', 'Household');
+    expectRow('Created', 'Oct 3, 2026');
+    expectRow('Added', 'Oct 4, 2026');
+    expectRow('Pages', '4');
+    expectRow('Processing Status', 'Processed');
+    for (final label in ['Title', 'Correspondent', 'Created', 'Tags']) {
+      expect(
+        find.descendant(
+          of: detailRow(label),
+          matching: find.byType(AppTonalIcon),
+        ),
+        findsOneWidget,
+        reason: '$label row has a tonal icon',
+      );
+    }
+    expect(find.byType(AppListSegment), findsWidgets);
+    expect(find.byType(Card), findsNothing);
   });
 
-  group('the details card actions', () {
-    Future<void> openDetails(
-      WidgetTester tester,
-      FakeInstance instance, {
-      FakeShareService? share,
-    }) async {
-      await _openDocument(tester, instance, title: 'Contract', share: share);
-      await tester.tap(find.text('Details'));
-      await tester.pumpAndSettle();
-    }
+  testWidgets('a missing value shows a dash, and a failed Processing Status '
+      'is marked as an error', (tester) async {
+    final instance = FakeInstance()
+      ..documents = const [
+        FakeDocument(
+          42,
+          title: 'Contract',
+          correspondent: null,
+          tags: [],
+          status: 'failed',
+        ),
+      ];
 
-    Future<void> tapAction(WidgetTester tester, String label) async {
-      final action = find.widgetWithText(AppButton, label);
-      await tester.ensureVisible(action);
-      await tester.tap(action);
-      await tester.pumpAndSettle();
-    }
+    await _openDocument(tester, instance, title: 'Contract');
+    await _openDetails(tester);
 
+    expectRow('Correspondent', '–');
+    expectRow('Tags', '–');
+    final status = tester.widget<AppTonalIcon>(
+      find.descendant(
+        of: detailRow('Processing Status'),
+        matching: find.byType(AppTonalIcon),
+      ),
+    );
+    expect(status.tone, AppIconTone.error);
+  });
+
+  testWidgets('without Libraries the details show no Library row', (
+    tester,
+  ) async {
+    final instance = FakeInstance()
+      ..builtinHasLibraries = false
+      ..documents = const [FakeDocument(42, title: 'Contract')];
+
+    await _openDocument(tester, instance, title: 'Contract');
+    await _openDetails(tester);
+
+    expect(find.text('Library'), findsNothing);
+  });
+
+  testWidgets('tags are chips, each with a dot in its own colour', (
+    tester,
+  ) async {
+    final instance = FakeInstance()
+      ..documents = const [
+        FakeDocument(42, title: 'Contract', tags: [5, 7]),
+      ];
+
+    await _openDocument(tester, instance, title: 'Contract');
+    await _openDetails(tester);
+
+    final tags = detailRow('Tags');
+    final invoice = tester.widget<AppTagChip>(
+      find.descendant(
+        of: tags,
+        matching: find.widgetWithText(AppTagChip, 'Invoice'),
+      ),
+    );
+    final tax = tester.widget<AppTagChip>(
+      find.descendant(
+        of: tags,
+        matching: find.widgetWithText(AppTagChip, 'Tax'),
+      ),
+    );
+    expect(invoice.color, const Color(0xFFA6CEE3));
+    expect(tax.color, const Color(0xFF1F78B4));
+    expect(find.byType(Chip), findsNWidgets(2));
+  });
+
+  testWidgets('the Details open in a sheet from the app bar, with the '
+      'metadata only and no actions', (tester) async {
+    final instance = FakeInstance()
+      ..documents = const [
+        FakeDocument(42, title: 'Contract', tags: [5]),
+      ];
+
+    await _openDocument(tester, instance, title: 'Contract');
+    expect(find.byType(BottomSheet), findsNothing);
+    await _openDetails(tester);
+
+    final sheet = find.byType(BottomSheet);
+    expect(sheet, findsOneWidget);
+    Finder inSheet(Finder f) => find.descendant(of: sheet, matching: f);
+    expect(inSheet(find.text('Document ID')), findsOneWidget);
+    expect(inSheet(find.widgetWithText(AppTagChip, 'Invoice')), findsOneWidget);
+    expect(inSheet(find.byType(AppButton)), findsNothing);
+    expect(inSheet(find.text('Share')), findsNothing);
+    expect(inSheet(find.text('Ask about this document')), findsNothing);
+
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.byType(PdfViewer), findsOneWidget);
+  });
+
+  testWidgets('there is no File/Details switch: the file is always shown', (
+    tester,
+  ) async {
+    final instance = FakeInstance()
+      ..documents = const [FakeDocument(42, title: 'Contract')];
+
+    await _openDocument(tester, instance, title: 'Contract');
+
+    expect(find.byType(SegmentedButton<Object>), findsNothing);
+    expect(find.text('File'), findsNothing);
+    expect(find.text('Details'), findsNothing);
+    expect(find.byType(PdfViewer), findsOneWidget);
+  });
+
+  group('the app bar actions', () {
     FakeInstance contract() =>
         FakeInstance()..documents = const [FakeDocument(42, title: 'Contract')];
 
     testWidgets('start a Document Chat', (tester) async {
-      await openDetails(tester, contract());
+      await _openDocument(tester, contract(), title: 'Contract');
 
-      await tapAction(tester, 'Ask about this document');
+      await tester.tap(find.byTooltip('Ask about this document'));
+      await tester.pumpAndSettle();
 
       expect(
         find.byWidgetPredicate(
@@ -166,28 +312,54 @@ void main() {
       );
     });
 
-    testWidgets('share the file and open it in another app', (tester) async {
+    testWidgets('share the file and open it in another app from the '
+        'overflow menu', (tester) async {
       final share = FakeShareService();
-      await openDetails(tester, contract(), share: share);
+      await _openDocument(tester, contract(), title: 'Contract', share: share);
 
-      await tapAction(tester, 'Share');
-      await tapAction(tester, 'Open in another app');
+      await _runMenuAction(tester, 'Share');
+      await _runMenuAction(tester, 'Open in another app');
 
       expect(share.shared, hasLength(1));
       expect(share.opened, hasLength(1));
+    });
+
+    testWidgets('the overflow menu items lead with their icons', (
+      tester,
+    ) async {
+      await _openDocument(tester, contract(), title: 'Contract');
+      await tester.tap(find.byTooltip('More actions'));
+      await tester.pumpAndSettle();
+
+      Finder item(String label) => find.ancestor(
+        of: find.text(label),
+        matching: find.byType(MenuItemButton),
+      );
+      expect(
+        find.descendant(
+          of: item('Share'),
+          matching: find.byIcon(Icons.share_outlined),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: item('Open in another app'),
+          matching: find.byIcon(Icons.open_in_new),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('offer no Document Chat to a key without the chat '
         'permission', (tester) async {
       final instance = contract()
         ..keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'read'});
-      await openDetails(tester, instance);
+      await _openDocument(tester, instance, title: 'Contract');
 
-      expect(
-        find.widgetWithText(AppButton, 'Ask about this document'),
-        findsNothing,
-      );
-      expect(find.widgetWithText(AppButton, 'Share'), findsOneWidget);
+      expect(find.byTooltip('Ask about this document'), findsNothing);
+      expect(find.byTooltip('Details'), findsOneWidget);
+      expect(find.byTooltip('More actions'), findsOneWidget);
     });
   });
 
@@ -199,6 +371,32 @@ void main() {
 
     expect(find.byType(PdfViewer), findsOneWidget);
     expect(find.byKey(const ValueKey('document-image-viewer')), findsNothing);
+  });
+
+  testWidgets('the file fills the whole body edge to edge, without a '
+      'framed surface', (tester) async {
+    final instance = FakeInstance()
+      ..documents = const [FakeDocument(42, title: 'Contract')];
+
+    await _openDocument(tester, instance, title: 'Contract');
+
+    expect(find.byKey(const ValueKey('document-file-surface')), findsNothing);
+    final screen = tester.getSize(find.byType(Scaffold).last);
+    final bar = tester.getRect(find.byType(AppBar).last);
+    final file = tester.getRect(find.byType(PdfViewer));
+    expect(file.width, screen.width);
+    expect(file.top, bar.bottom);
+    expect(file.bottom, screen.height);
+  });
+
+  testWidgets('PDF pages lie flat, without a drop shadow', (tester) async {
+    final instance = FakeInstance()
+      ..documents = const [FakeDocument(42, title: 'Contract')];
+
+    await _openDocument(tester, instance, title: 'Contract');
+
+    final viewer = tester.widget<PdfViewer>(find.byType(PdfViewer));
+    expect(viewer.params.pageDropShadow, isNull);
   });
 
   testWidgets('an image opens in the image viewer', (tester) async {
@@ -243,7 +441,9 @@ void main() {
       share: share,
       locale: const Locale('de'),
     );
-    await tester.tap(find.byTooltip('Teilen'));
+    await tester.tap(find.byTooltip('Weitere Aktionen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Teilen'));
     await tester.pumpAndSettle();
 
     expect(share.shared.single.name, 'Dokument-42.pdf');
@@ -258,8 +458,7 @@ void main() {
       ];
 
     await _openDocument(tester, instance, title: 'Contract', share: share);
-    await tester.tap(find.byTooltip('Share'));
-    await tester.pumpAndSettle();
+    await _runMenuAction(tester, 'Share');
 
     final file = share.shared.single;
     expect(file.name, 'scan 01.pdf');
@@ -275,8 +474,7 @@ void main() {
       ];
 
     await _openDocument(tester, instance, title: 'Receipt photo', share: share);
-    await tester.tap(find.byTooltip('Open in another app'));
-    await tester.pumpAndSettle();
+    await _runMenuAction(tester, 'Open in another app');
 
     expect(share.opened.single.mimeType, 'image/png');
     expect(share.opened.single.name, 'scan_7.png');
@@ -288,8 +486,7 @@ void main() {
       ..documents = const [FakeDocument(42, title: 'Contract')];
 
     await _openDocument(tester, instance, title: 'Contract', share: share);
-    await tester.tap(find.byTooltip('Open in another app'));
-    await tester.pumpAndSettle();
+    await _runMenuAction(tester, 'Open in another app');
 
     expect(
       find.text('No app on this device can open this file.'),
@@ -320,8 +517,7 @@ void main() {
       ..failRequest = (r) => r.uri.path == '/api/documents/42' ? 500 : null;
 
     await _openDocument(tester, instance, title: 'Contract');
-    await tester.tap(find.text('Details'));
-    await tester.pumpAndSettle();
+    await _openDetails(tester);
 
     expect(find.text('Could not load the document'), findsOneWidget);
   });

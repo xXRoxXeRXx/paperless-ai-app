@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 
+import '../../support/app_shell.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_document_picker.dart';
 import '../../support/fake_instance.dart';
@@ -51,7 +52,7 @@ void main() {
     // Back leads home, as if the user had opened the form there.
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('Upload'), findsOneWidget);
+    expect(addDocumentFab, findsOneWidget);
   });
 
   testWidgets('files shared before the app is connected wait until it is', (
@@ -102,7 +103,7 @@ void main() {
     // Still one form: back leads home.
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('Upload'), findsOneWidget);
+    expect(addDocumentFab, findsOneWidget);
   });
 
   testWidgets('only PDFs and images of a share reach the upload form', (
@@ -135,7 +136,7 @@ void main() {
     intake.share([fakeUploadFile('Movie.mp4')]);
     await tester.pumpAndSettle();
     expect(find.text('Choose files'), findsNothing);
-    expect(find.text('Upload'), findsOneWidget);
+    expect(addDocumentFab, findsOneWidget);
     expect(
       find.text('Nothing to upload: only PDFs and images can be added.'),
       findsOneWidget,

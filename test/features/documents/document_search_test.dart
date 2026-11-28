@@ -3,6 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/features/documents/presentation/document_list_controller.dart';
+import 'package:paperless_ai/features/documents/presentation/documents_search_header.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
@@ -90,6 +93,30 @@ void main() {
     expect(emphasised.map((s) => s.text), ['invoice']);
   });
 
+  testWidgets('a search snippet takes the place of the tag names, cut to '
+      'two lines', (tester) async {
+    final instance = FakeInstance()
+      ..documents = const [
+        FakeDocument(
+          1,
+          title: 'Invoice ACME',
+          tags: [5, 7],
+          snippet: 'Total of the <mark>invoice</mark> for October',
+        ),
+      ];
+    await _openDocuments(tester, instance);
+    expect(find.text('Invoice · Tax'), findsOneWidget);
+
+    await _search(tester, 'invoice');
+
+    expect(find.text('Invoice · Tax'), findsNothing);
+    final snippet = _richText('Total of the invoice for October');
+    expect(snippet, findsOneWidget);
+    final text = tester.widget<RichText>(snippet);
+    expect(text.maxLines, 2);
+    expect(text.overflow, TextOverflow.ellipsis);
+  });
+
   testWidgets('clearing the search shows every Document again', (tester) async {
     final instance = FakeInstance()
       ..documents = const [
@@ -114,5 +141,51 @@ void main() {
     await _search(tester, 'nothing like this');
 
     expect(find.text('No matching documents'), findsOneWidget);
+  });
+
+  group('searching for words from elsewhere', () {
+    /// The ref of the Documents tab, as another screen would hold one.
+    WidgetRef refOf(WidgetTester tester) =>
+        tester.element(find.byType(DocumentsSearchHeader)) as WidgetRef;
+
+    testWidgets('searches the trimmed words and keeps filters and Library', (
+      tester,
+    ) async {
+      final instance = FakeInstance()
+        ..documents = const [
+          FakeDocument(1, title: 'Gas bill'),
+          FakeDocument(2, title: 'Water bill'),
+        ];
+      await _openDocuments(tester, instance);
+      final ref = refOf(tester);
+      ref
+          .read(documentQueryProvider.notifier)
+          .update((q) => q.copyWith(correspondentIds: const [7]));
+
+      searchDocumentsFor(ref, '  gas ');
+      await tester.pumpAndSettle();
+
+      final query = ref.read(documentQueryProvider);
+      expect(query.text, 'gas');
+      expect(query.correspondentIds, [7]);
+      expect(_lastPageQuery(instance)['q'], 'gas');
+    });
+
+    testWidgets('switches a semantic search back to keywords', (tester) async {
+      final instance = FakeInstance()
+        ..documents = const [FakeDocument(1, title: 'Gas bill')]
+        ..semanticSources = const [
+          FakeSemanticSource(9, title: 'Electricity bill', score: 0.9),
+        ];
+      await _openDocuments(tester, instance);
+      await tester.tap(find.byTooltip('Search by meaning'));
+      await tester.pumpAndSettle();
+
+      searchDocumentsFor(refOf(tester), 'gas');
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Search by meaning'), findsOneWidget);
+      expect(find.text('Gas bill'), findsOneWidget);
+    });
   });
 }

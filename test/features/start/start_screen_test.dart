@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:paperless_ai/core/widgets/app_brand.dart';
+import 'package:paperless_ai/core/widgets/app_list_item.dart';
+import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
+import 'package:paperless_ai/core/widgets/app_tonal_icon.dart';
 
 import '../../support/fake_preference_store.dart';
 import '../../support/test_app.dart';
@@ -23,6 +26,29 @@ void main() {
     expect(find.text('Connect to an Instance'), findsOneWidget);
     expect(find.text('Accent colour'), findsNothing);
     expect(find.text('Light'), findsNothing);
+  });
+
+  testWidgets('start screen is native Material 3: highlights are rows of a '
+      'segmented list with tonal icons, no cards or pills', (tester) async {
+    await pumpApp(tester, locale: const Locale('en'));
+
+    expect(find.byType(Card), findsNothing);
+    for (final highlight in [
+      'Semantic search',
+      'Archive Chat',
+      'Your own Instance',
+    ]) {
+      final row = find.widgetWithText(AppListItem, highlight);
+      expect(row, findsOneWidget, reason: highlight);
+      expect(
+        tester.widget<AppListItem>(row).leadingIconTone,
+        AppIconTone.secondary,
+      );
+      expect(
+        find.ancestor(of: row, matching: find.byType(AppListSegment)),
+        findsOneWidget,
+      );
+    }
   });
 
   testWidgets('start screen greets the user in English', (tester) async {
@@ -71,7 +97,7 @@ void main() {
   });
 
   group('appearance sheet', () {
-    testWidgets('offers theme mode, all five accents and the theme preview', (
+    testWidgets('offers theme mode and all five accents, no theme preview', (
       tester,
     ) async {
       await pumpApp(tester, locale: const Locale('en'));
@@ -83,7 +109,7 @@ void main() {
       for (final name in ['Iris', 'Ocean', 'Emerald', 'Amber', 'Rose']) {
         expect(find.bySemanticsLabel(name), findsOneWidget);
       }
-      expect(find.text('Preview theme'), findsOneWidget);
+      expect(find.text('Preview theme'), findsNothing);
     });
 
     testWidgets('user can switch to dark mode and the Ocean accent from '
@@ -109,18 +135,6 @@ void main() {
       await pump();
       expect(_brightness(tester), Brightness.dark);
       expect(_colors(tester).primary, const Color(0xFF5E9BFF));
-    });
-
-    testWidgets('the theme preview opens from the sheet', (tester) async {
-      await pumpApp(tester, locale: const Locale('en'));
-      await _openAppearanceSheet(tester);
-
-      await tester.tap(find.text('Preview theme'));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(BottomSheet), findsNothing);
-      expect(find.text('Theme preview'), findsOneWidget);
-      expect(find.byTooltip('Appearance'), findsNothing);
     });
 
     testWidgets('Settings stay reachable from Start', (tester) async {

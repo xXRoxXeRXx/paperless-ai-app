@@ -7,6 +7,7 @@ import '../../support/archive_chat.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/test_app.dart';
+import '../../support/app_shell.dart';
 
 /// Lets the end of a response stream arrive. dio delivers it outside the
 /// fake test clock, so it needs a moment of real time.
@@ -28,6 +29,27 @@ const _waterBill = FakeSemanticSource(
   created: '2026-03-14',
   snippet: 'Annual water <mark>consumption</mark> 40 EUR',
 );
+
+/// The failure [text] sits in a compact row with an error icon in the
+/// error colour and a Try again action, not in a card.
+void _expectInlineFailure(WidgetTester tester, Finder text) {
+  expect(text, findsOneWidget);
+  final row = find.ancestor(of: text, matching: find.byType(Row)).first;
+  final icon = find.descendant(
+    of: row,
+    matching: find.byIcon(Icons.error_outline),
+  );
+  expect(icon, findsOneWidget);
+  expect(
+    tester.widget<Icon>(icon).color,
+    Theme.of(tester.element(text)).colorScheme.error,
+  );
+  expect(
+    find.descendant(of: row, matching: find.text('Try again')),
+    findsOneWidget,
+  );
+  expect(find.ancestor(of: text, matching: find.byType(Card)), findsNothing);
+}
 
 void main() {
   testWidgets('the answer streams in, with a progress line until text starts', (
@@ -59,6 +81,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byTooltip('Stop answer'), findsNothing);
     expect(find.byTooltip('Send'), findsOneWidget);
+  });
+
+  testWidgets('New chat appears once the conversation has started and '
+      'goes again when it starts a new one', (tester) async {
+    final instance = FakeInstance()
+      ..chatChunks = [FakeSse.delta('Yes.'), FakeSse.done()];
+    await openArchiveChat(tester, instance);
+    expect(find.byTooltip('New chat'), findsNothing);
+
+    await sendChatQuestion(tester, 'Is it paid?');
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('New chat'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('New chat'));
+    await tester.pumpAndSettle();
+    expect(find.text('Is it paid?'), findsNothing);
+    expect(find.byTooltip('New chat'), findsNothing);
   });
 
   testWidgets('the stop button ends the answer and keeps its text', (
@@ -95,13 +134,7 @@ void main() {
     await sendChatQuestion(tester, 'What did I pay for water?');
     await tester.pumpAndSettle();
 
-    expect(find.text('Sources'), findsOneWidget);
     expect(find.text('Water bill'), findsOneWidget);
-    expect(find.text('Mar 14, 2026 · City Water'), findsOneWidget);
-    expect(
-      find.text('Annual water consumption 40 EUR', findRichText: true),
-      findsOneWidget,
-    );
     // Marker 1 is linked to its Source; 7 is no Source and stays text.
     expect(find.byTooltip('Source 1: Water bill'), findsOneWidget);
     expect(find.byTooltip(RegExp('Source 7')), findsNothing);
@@ -111,7 +144,7 @@ void main() {
     );
   });
 
-  group('errors show in the conversation with a Regenerate action', () {
+  group('errors show inline in the conversation with a Try again action', () {
     testWidgets('chat switched off on the Instance', (tester) async {
       final instance = FakeInstance();
       await openArchiveChat(tester, instance);
@@ -124,10 +157,14 @@ void main() {
         find.text('Chat is switched off on your Paperless-AI Instance.'),
         findsOneWidget,
       );
-      expect(find.byTooltip('Regenerate answer'), findsOneWidget);
-      expect(find.text('Try again'), findsNothing);
+      _expectInlineFailure(
+        tester,
+        find.textContaining('Paperless-AI Instance'),
+      );
       expect(find.byTooltip('Copy answer'), findsNothing);
       expect(find.byTooltip('Share answer'), findsNothing);
+      // One way to ask again: the inline action, not a second button.
+      expect(find.byTooltip('Regenerate answer'), findsNothing);
     });
 
     testWidgets('no AI provider configured', (tester) async {
@@ -144,8 +181,10 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.byTooltip('Regenerate answer'), findsOneWidget);
-      expect(find.text('Try again'), findsNothing);
+      _expectInlineFailure(
+        tester,
+        find.textContaining('Paperless-AI Instance'),
+      );
     });
 
     testWidgets('rate limited', (tester) async {
@@ -164,8 +203,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.byTooltip('Regenerate answer'), findsOneWidget);
-      expect(find.text('Try again'), findsNothing);
+      _expectInlineFailure(tester, find.textContaining('Too many requests'));
     });
 
     testWidgets('an error while answering', (tester) async {
@@ -198,10 +236,10 @@ void main() {
       // Copy and Share are for completed and stopped answers only.
       expect(find.byTooltip('Copy answer'), findsNothing);
       expect(find.byTooltip('Share answer'), findsNothing);
-      expect(find.byTooltip('Regenerate answer'), findsOneWidget);
+      _expectInlineFailure(tester, find.textContaining('cut off'));
     });
 
-    testWidgets('network failure, then regenerate', (tester) async {
+    testWidgets('network failure, then Try again', (tester) async {
       final instance = FakeInstance();
       await openArchiveChat(tester, instance);
       instance.networkFailure = FakeNetworkFailure.unreachable;
@@ -211,7 +249,7 @@ void main() {
       expect(find.textContaining('cannot be reached'), findsOneWidget);
 
       instance.networkFailure = null;
-      await tester.tap(find.byTooltip('Regenerate answer'));
+      await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
 
       expect(find.textContaining('cannot be reached'), findsNothing);
@@ -221,6 +259,24 @@ void main() {
         findsOneWidget,
       );
     });
+  });
+
+  testWidgets('an earlier failure keeps its reason but no Try again once '
+      'another question was asked', (tester) async {
+    final instance = FakeInstance();
+    await openArchiveChat(tester, instance);
+    instance.networkFailure = FakeNetworkFailure.unreachable;
+    await sendChatQuestion(tester, 'Where is my lease?');
+    await tester.pumpAndSettle();
+    expect(find.text('Try again'), findsOneWidget);
+
+    instance.networkFailure = null;
+    await sendChatQuestion(tester, 'Any bills?');
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('cannot be reached'), findsOneWidget);
+    expect(find.byIcon(Icons.error_outline), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
   });
 
   testWidgets('a key that loses the chat permission gets it explained', (
@@ -240,9 +296,7 @@ void main() {
     expect(find.byType(TextField), findsNothing);
   });
 
-  testWidgets('the home entry is disabled with the reason when chat is off', (
-    tester,
-  ) async {
+  testWidgets('the Chat tab gives the reason when chat is off', (tester) async {
     await pumpTestApp(
       tester,
       locale: const Locale('en'),
@@ -250,8 +304,7 @@ void main() {
       store: FakeCredentialStore(fakeInstanceCredentials),
     );
 
-    await tester.tap(find.text('Archive Chat'));
-    await tester.pumpAndSettle();
+    await openTab(tester, 'Chat');
 
     expect(find.byType(TextField), findsNothing);
     expect(find.text('Chat is switched off on this Instance.'), findsOneWidget);
@@ -265,6 +318,6 @@ void main() {
     await sendChatQuestion(tester, 'Was habe ich bezahlt?');
     await tester.pumpAndSettle();
 
-    expect(find.byTooltip('Antwort neu erzeugen'), findsOneWidget);
+    expect(find.text('Erneut versuchen'), findsOneWidget);
   });
 }

@@ -40,6 +40,8 @@ class FakeApiKey {
   const FakeApiKey({
     this.scopes = allScopes,
     this.username = 'anna',
+    this.displayName,
+    this.hasAvatar = false,
     this.role = 'member',
     this.rateLimited = false,
     this.retryAfterSeconds = 12,
@@ -50,6 +52,8 @@ class FakeApiKey {
   const FakeApiKey.legacy()
     : scopes = allScopes,
       username = '',
+      displayName = null,
+      hasAvatar = false,
       role = 'admin',
       rateLimited = false,
       retryAfterSeconds = 12,
@@ -63,6 +67,13 @@ class FakeApiKey {
 
   final Set<String> scopes;
   final String username;
+
+  /// The user's display name (Paperless-AI 4.8+); null when none is set.
+  final String? displayName;
+
+  /// Whether the user has a profile picture (Paperless-AI 4.8+): the
+  /// session then names its `avatarUrl`, which serves [avatarBytes].
+  final bool hasAvatar;
   final String role;
   final bool legacy;
 
@@ -77,6 +88,8 @@ class FakeApiKey {
   FakeApiKey copyWith({Set<String>? scopes, bool? rateLimited}) => FakeApiKey(
     scopes: scopes ?? this.scopes,
     username: username,
+    displayName: displayName,
+    hasAvatar: hasAvatar,
     role: role,
     rateLimited: rateLimited ?? this.rateLimited,
     retryAfterSeconds: retryAfterSeconds,
@@ -341,6 +354,10 @@ class FakeInstance implements HttpClientAdapter {
 
   /// The thumbnail `GET /api/documents/<id>/thumb` answers: a valid 1x1 PNG
   /// followed by the id, so every Document's bytes differ.
+  /// The profile picture `GET /api/users/<id>/avatar` answers: a valid
+  /// 1x1 PNG.
+  static Uint8List get avatarBytes => base64Decode(_onePixelPng);
+
   static Uint8List thumbnailBytes(int id) => Uint8List.fromList([
     ...base64Decode(_onePixelPng),
     ...utf8.encode('$id'),
@@ -546,6 +563,10 @@ class FakeInstance implements HttpClientAdapter {
         'user': {
           'id': 2,
           'username': account.username,
+          'displayName': account.displayName,
+          'avatarUrl': account.hasAvatar
+              ? '/api/users/2/avatar?v=0123456789ab'
+              : null,
           if (is45) 'role': account.role,
         },
       'version': version,
@@ -608,6 +629,19 @@ class FakeInstance implements HttpClientAdapter {
         'url': '/documents/${document.id}',
         'role': null,
       });
+    }),
+    _Route('GET', r'/api/users/(\d+)/avatar', 'read', (fake, options, m) {
+      final account = fake.keys[_presentedKey(options)];
+      if (account == null || !account.hasAvatar) {
+        return _json(404, {'error': 'No profile picture'});
+      }
+      return ResponseBody.fromBytes(
+        avatarBytes,
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['image/png'],
+        },
+      );
     }),
     _Route('GET', r'/api/documents/(\d+)/thumb', 'read', (fake, options, m) {
       final id = int.parse(m.group(1)!);

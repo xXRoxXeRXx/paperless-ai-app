@@ -1,26 +1,40 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../../../app/router.dart';
-import '../../../../core/widgets/app_card.dart';
+import '../../../../core/theme/accent_controller.dart';
+import '../../../../core/theme/accent_picker.dart';
+import '../../../../core/theme/theme_mode_controller.dart';
+import '../../../../core/widgets/app_list_item.dart';
+import '../../../../core/widgets/app_tonal_icon.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../appearance_sheet.dart';
-import '../settings_section.dart';
+import '../settings_group.dart';
 
-/// The theme and accent choices and the way to the theme preview, the same
-/// controls as the appearance sheet of the Start screen.
-class AppearanceSettings extends StatelessWidget {
+/// One row summing up the theme mode and accent in use; it opens the
+/// appearance sheet, the same one as on the Start screen.
+class AppearanceSettings extends ConsumerWidget {
   const AppearanceSettings({super.key});
 
   @override
-  Widget build(BuildContext context) => SettingsSection(
-    title: AppLocalizations.of(context).themeSectionTitle,
-    children: [
-      AppCard(
-        child: AppearanceControls(
-          onPreview: () => context.push(AppRoutes.themeSample),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final mode = switch (ref.watch(themeModeProvider)) {
+      ThemeMode.system => l10n.themeModeSystem,
+      ThemeMode.light => l10n.themeModeLight,
+      ThemeMode.dark => l10n.themeModeDark,
+    };
+    final accent = accentName(l10n, ref.watch(accentProvider));
+    return SettingsGroup(
+      children: [
+        AppListItem(
+          leadingIcon: Icons.palette_outlined,
+          leadingIconTone: AppIconTone.primary,
+          title: l10n.themeSectionTitle,
+          subtitle: l10n.appearanceSummary(mode, accent),
+          trailingIcon: Icons.chevron_right,
+          onTap: () => showAppearanceSheet(context),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }

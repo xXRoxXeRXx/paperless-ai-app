@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/scan/camera_permission.dart';
+import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_controller.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_screen.dart';
 
@@ -20,7 +21,8 @@ final _credentials = Credentials(
   apiKey: FakeInstance.validKey,
 );
 
-/// Starts connected and taps the scan entry on home.
+/// Starts connected and taps "Scan document" in the FAB menu on
+/// home.
 Future<void> _scanFromHome(
   WidgetTester tester, {
   FakeDocumentScanner? scanner,
@@ -36,14 +38,10 @@ Future<void> _scanFromHome(
     scanner: scanner,
     camera: camera,
   );
-  final entry = find.text(
-    locale.languageCode == 'de' ? 'Papier scannen' : 'Scan paper',
+  await openFromAddDocumentFab(
+    tester,
+    locale.languageCode == 'de' ? 'Dokument scannen' : 'Scan document',
   );
-  await tester.scrollUntilVisible(entry, 100);
-  await tester.ensureVisible(entry);
-  await tester.pumpAndSettle();
-  await tester.tap(entry);
-  await tester.pumpAndSettle();
 }
 
 /// Taps the continue button of the review and waits for the upload form.
@@ -87,6 +85,25 @@ void main() {
     expect(find.text(draft.single.name), findsOneWidget);
   });
 
+  testWidgets('each scanned page is a row on its own list segment, without '
+      'cards', (tester) async {
+    final scanner = FakeDocumentScanner([
+      [fakePage(0), fakePage(1)],
+    ]);
+    await _scanFromHome(tester, scanner: scanner);
+
+    for (final page in ['Page 1', 'Page 2']) {
+      expect(
+        find.ancestor(
+          of: find.text(page),
+          matching: find.byType(AppListSegment),
+        ),
+        findsOneWidget,
+      );
+    }
+    expect(find.byType(Card), findsNothing);
+  });
+
   testWidgets('German: the PDF of a scan gets a German name', (tester) async {
     final scanner = FakeDocumentScanner([
       [fakePage(0)],
@@ -114,6 +131,34 @@ void main() {
     await _continue(tester);
     final pdf = await tester.runAsync(() => _bytesOf(_draft(tester).single));
     expect(fakePagesIn(pdf!), [2, 3]);
+  });
+
+  testWidgets('the page menu items lead with their icons', (tester) async {
+    final scanner = FakeDocumentScanner([
+      [fakePage(0), fakePage(1), fakePage(2)],
+    ]);
+    await _scanFromHome(tester, scanner: scanner);
+    await tester.tap(find.byTooltip('Options for page 2'));
+    await tester.pumpAndSettle();
+
+    for (final (label, icon) in [
+      ('Move up', Icons.arrow_upward),
+      ('Move down', Icons.arrow_downward),
+      ('Retake', Icons.photo_camera_outlined),
+      ('Delete', Icons.delete_outline),
+    ]) {
+      expect(
+        find.descendant(
+          of: find.ancestor(
+            of: find.text(label),
+            matching: find.byType(MenuItemButton),
+          ),
+          matching: find.byIcon(icon),
+        ),
+        findsOneWidget,
+        reason: label,
+      );
+    }
   });
 
   testWidgets('more pages can be added after the last one', (tester) async {
@@ -155,7 +200,7 @@ void main() {
 
     expect(scanner.scans, [false]);
     expect(find.text('Review scan'), findsNothing);
-    expect(find.text('Scan paper'), findsOneWidget);
+    expect(addDocumentFab, findsOneWidget);
   });
 
   testWidgets('leaving the review with pages asks before discarding them', (
@@ -176,7 +221,7 @@ void main() {
     await tester.tap(find.text('Discard'));
     await tester.pumpAndSettle();
     expect(find.text('Review scan'), findsNothing);
-    expect(find.text('Scan paper'), findsOneWidget);
+    expect(addDocumentFab, findsOneWidget);
   });
 
   testWidgets('a scan started in the upload form adds its PDF to that form', (
@@ -187,8 +232,7 @@ void main() {
       locale: const Locale('en'),
       store: FakeCredentialStore(_credentials),
     );
-    final upload = find.text('Upload');
-    await tapOverviewTile(tester, upload);
+    await openFromAddDocumentFab(tester, 'Upload file');
 
     await tester.tap(find.text('Scan paper'));
     await tester.pumpAndSettle();
@@ -235,7 +279,7 @@ void main() {
 
       expect(camera.requests, 0);
       expect(scanner.scans, isEmpty);
-      expect(find.text('Scan paper'), findsOneWidget);
+      expect(addDocumentFab, findsOneWidget);
     });
 
     testWidgets('denied earlier leads to the system settings', (tester) async {

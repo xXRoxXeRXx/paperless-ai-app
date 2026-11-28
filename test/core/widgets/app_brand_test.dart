@@ -42,4 +42,24 @@ void main() {
     );
     semantics.dispose();
   });
+
+  testWidgets('the wordmark names the app beside the logo in titleMedium '
+      'on onSurface, on the Material 3 tracking', (tester) async {
+    final theme = AppTheme.light();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme,
+        home: const Scaffold(body: Center(child: AppWordmark())),
+      ),
+    );
+
+    expect(find.byType(AppBrandMark), findsOneWidget);
+    final style = tester.widget<Text>(find.text('Paperless-AI')).style;
+    final titleMedium = Theme.of(tester.element(find.byType(AppWordmark)))
+        .textTheme
+        .titleMedium;
+    expect(style?.color, theme.colorScheme.onSurface);
+    expect(style?.fontSize, titleMedium?.fontSize);
+    expect(style?.letterSpacing, titleMedium?.letterSpacing);
+  });
 }

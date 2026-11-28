@@ -30,7 +30,13 @@ class LibraryScopeBar extends ConsumerWidget {
       documentQueryProvider.select((q) => q.libraryId),
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacingTokens.md),
+      // As much room below the chip as the search header leaves above it.
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacingTokens.md,
+        0,
+        AppSpacingTokens.md,
+        AppSpacingTokens.sm,
+      ),
       child: Align(
         alignment: AlignmentDirectional.centerStart,
         child: AppMenuChip<int?>(

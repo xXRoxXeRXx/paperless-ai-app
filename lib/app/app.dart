@@ -4,9 +4,9 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../core/locale/app_language.dart';
 import '../core/theme/accent_controller.dart';
 import '../core/theme/app_theme.dart';
+import '../core/theme/app_tokens.dart';
 import '../core/theme/theme_mode_controller.dart';
 import '../features/app_lock/presentation/app_lock_gate.dart';
 import '../features/upload/presentation/shared_files_inbox.dart';
@@ -16,9 +16,8 @@ import 'router.dart';
 
 /// Root widget. Wires theme, localisation and routing together.
 ///
-/// [locale] forces a language (used by tests). When null the language
-/// picked in Settings applies, else the device language, falling back to
-/// English.
+/// [locale] forces a language (used by tests). When null the app follows
+/// the device language, falling back to English.
 class PaperlessAiApp extends ConsumerWidget {
   const PaperlessAiApp({super.key, this.locale});
 
@@ -36,7 +35,7 @@ class PaperlessAiApp extends ConsumerWidget {
       theme: AppTheme.light(accent),
       darkTheme: AppTheme.dark(accent),
       themeMode: ref.watch(themeModeProvider),
-      locale: locale ?? ref.watch(appLocaleProvider),
+      locale: locale,
       // Not AppLocalizations.localizationsDelegates: gen-l10n still lists the
       // deprecated Flutter-SDK Material/Cupertino delegates, which widgets
       // from material_ui and cupertino_ui don't find.
@@ -49,7 +48,22 @@ class PaperlessAiApp extends ConsumerWidget {
       supportedLocales: AppLocalizations.supportedLocales,
       localeListResolutionCallback: resolveLocale,
       routerConfig: ref.watch(routerProvider),
-      builder: (context, child) => AppLockGate(child: child!),
+      builder: (context, child) {
+        // Menus are placed within the view insets: a little side inset
+        // keeps them off the screen edges, also when they open from an
+        // icon at the edge. Layouts read only the bottom inset (the
+        // keyboard), so nothing else moves.
+        final media = MediaQuery.of(context);
+        return MediaQuery(
+          data: media.copyWith(
+            viewInsets: media.viewInsets.copyWith(
+              left: media.viewInsets.left + AppSpacingTokens.sm,
+              right: media.viewInsets.right + AppSpacingTokens.sm,
+            ),
+          ),
+          child: AppLockGate(child: child!),
+        );
+      },
     );
   }
 }

@@ -32,22 +32,6 @@
   "@settingsTitle": {
     "description": "Title of the Settings screen and tooltip of the button that opens it."
   },
-  "languageSectionTitle": "Language",
-  "@languageSectionTitle": {
-    "description": "Heading above the language choice in Settings."
-  },
-  "languageSystem": "System language",
-  "@languageSystem": {
-    "description": "Language option that follows the device language."
-  },
-  "cacheSectionTitle": "Storage",
-  "@cacheSectionTitle": {
-    "description": "Heading above the cache settings."
-  },
-  "cacheSize": "Cache size",
-  "@cacheSize": {
-    "description": "How much thumbnails and Document files take on the device."
-  },
   "cacheLimit": "Cache limit",
   "@cacheLimit": {
     "description": "The most the cache may keep on the device."
@@ -58,19 +42,21 @@
   },
   "cacheClear": "Clear cache",
   "@cacheClear": {
-    "description": "Button that deletes all cached thumbnails and Document files now."
+    "description": "Settings row that deletes all cached thumbnails and Document files now."
   },
-  "aboutSectionTitle": "About",
-  "@aboutSectionTitle": {
-    "description": "Heading above the information about the app in Settings."
-  },
-  "aboutUnofficialTitle": "Unofficial community client",
-  "@aboutUnofficialTitle": {
-    "description": "Title of the notice that the app is not official."
+  "cacheUsed": "{size} used",
+  "@cacheUsed": {
+    "description": "How much the cache holds, under the Clear cache row.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "42 MB"
+      }
+    }
   },
   "aboutUnofficialBody": "This app is not made by the Paperless-AI project. Report problems with the app to its source repository.",
   "@aboutUnofficialBody": {
-    "description": "Notice that the app is not made by the Paperless-AI project."
+    "description": "Notice that the app is not made by the Paperless-AI project, shown on the licence page."
   },
   "aboutVersion": "Version",
   "@aboutVersion": {
@@ -78,11 +64,7 @@
   },
   "aboutSourceCode": "Source code",
   "@aboutSourceCode": {
-    "description": "Settings row with the link to the app's source repository; tapping copies it."
-  },
-  "aboutLinkCopied": "Link copied",
-  "@aboutLinkCopied": {
-    "description": "Shown after the source repository link was copied."
+    "description": "Settings row with the link to the app's source repository; tapping opens it in the browser."
   },
   "aboutLicence": "Licence",
   "@aboutLicence": {
@@ -95,6 +77,20 @@
   "themeSectionTitle": "Appearance",
   "@themeSectionTitle": {
     "description": "Heading above the theme mode choice, title of the appearance sheet and tooltip of the app bar button that opens it."
+  },
+  "appearanceSummary": "{themeMode} · {accent}",
+  "@appearanceSummary": {
+    "description": "Subtitle of the Appearance row in Settings: the theme mode and the accent in use.",
+    "placeholders": {
+      "themeMode": {
+        "type": "String",
+        "example": "System"
+      },
+      "accent": {
+        "type": "String",
+        "example": "Iris"
+      }
+    }
   },
   "themeModeSystem": "System",
   "@themeModeSystem": {
@@ -307,15 +303,41 @@
   "@errorUnexpected": {
     "description": "Error: any other failure."
   },
-  "homeConnectedTitle": "You are connected",
-  "@homeConnectedTitle": {
-    "description": "Headline on the connected home screen."
+  "homeGreetingMorning": "Good morning",
+  "@homeGreetingMorning": {
+    "description": "Overview greeting before noon, when the API Key has no username."
   },
-  "homeConnectedTo": "Instance: {url}",
-  "@homeConnectedTo": {
-    "description": "Shows which Instance the app is connected to.",
+  "homeGreetingMorningName": "Good morning {name}",
+  "@homeGreetingMorningName": {
+    "description": "Overview greeting before noon, addressing the username of the API Key.",
     "placeholders": {
-      "url": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeGreetingAfternoon": "Good afternoon",
+  "@homeGreetingAfternoon": {
+    "description": "Overview greeting from noon until 6 pm, when the API Key has no username."
+  },
+  "homeGreetingAfternoonName": "Good afternoon {name}",
+  "@homeGreetingAfternoonName": {
+    "description": "Overview greeting from noon until 6 pm, addressing the username of the API Key.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeGreetingEvening": "Good evening",
+  "@homeGreetingEvening": {
+    "description": "Overview greeting from 6 pm until 5 am, when the API Key has no username."
+  },
+  "homeGreetingEveningName": "Good evening {name}",
+  "@homeGreetingEveningName": {
+    "description": "Overview greeting from 6 pm until 5 am, addressing the username of the API Key.",
+    "placeholders": {
+      "name": {
         "type": "String"
       }
     }
@@ -323,10 +345,6 @@
   "disconnectButton": "Disconnect",
   "@disconnectButton": {
     "description": "Button that disconnects from the Instance."
-  },
-  "settingsInstanceSectionTitle": "Instance & Capabilities",
-  "@settingsInstanceSectionTitle": {
-    "description": "Title of the Settings section with the connected Instance, what it allows and disconnecting."
   },
   "disconnectSubtitle": "Remove this Instance and its data from the device",
   "@disconnectSubtitle": {
@@ -347,60 +365,6 @@
   "homeArchiveChat": "Archive Chat",
   "@homeArchiveChat": {
     "description": "Entry point for chatting across all documents."
-  },
-  "homeArchiveChatAvailable": "Ask questions across your documents.",
-  "@homeArchiveChatAvailable": {
-    "description": "Subtitle of the Archive Chat entry when it can be used."
-  },
-  "homePastChatsSubtitle": "Continue or delete your earlier chats.",
-  "@homePastChatsSubtitle": {
-    "description": "Subtitle of the past chats entry on Home; its title is chatHistoryTitle."
-  },
-  "homeUpload": "Upload",
-  "@homeUpload": {
-    "description": "Entry point for adding documents."
-  },
-  "homeUploadAvailable": "Add documents to your archive.",
-  "@homeUploadAvailable": {
-    "description": "Subtitle of the upload entry when it can be used."
-  },
-  "homeUploadProcessing": "{count, plural, =1{1 upload processing.} other{{count} uploads processing.}}",
-  "@homeUploadProcessing": {
-    "description": "Subtitle of the upload entry while uploaded Documents are still being processed.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "homeUploadFinished": "Uploads finished. Open to see the results.",
-  "@homeUploadFinished": {
-    "description": "Subtitle of the upload entry when earlier uploads have ended and their results were not looked at yet."
-  },
-  "homeLibraries": "Libraries",
-  "@homeLibraries": {
-    "description": "Entry point for the Libraries of the Built-in Archive."
-  },
-  "homeLibrariesCount": "{count, plural, =0{No Library you can read} =1{1 Library} other{{count} Libraries}}",
-  "@homeLibrariesCount": {
-    "description": "Subtitle of the Libraries entry.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "homeQuickActions": "Quick actions",
-  "@homeQuickActions": {
-    "description": "Heading above the quick-action tiles on the Overview."
-  },
-  "homeBrowseDocuments": "Browse documents",
-  "@homeBrowseDocuments": {
-    "description": "Overview tile that opens the Documents tab."
-  },
-  "accessReadMissingPermission": "Your API Key lacks the read permission.",
-  "@accessReadMissingPermission": {
-    "description": "Why browsing Documents is disabled on the Overview."
   },
   "homeRecentDocuments": "Recent documents",
   "@homeRecentDocuments": {
@@ -458,13 +422,9 @@
   "@accessUploadNoLibrary": {
     "description": "Upload is unavailable because the user is no editor of any Library."
   },
-  "connectionTitle": "Connection",
-  "@connectionTitle": {
-    "description": "App bar title of the connection summary."
-  },
   "connectionInstance": "Instance",
   "@connectionInstance": {
-    "description": "Label of the Instance URL row."
+    "description": "Label of the Instance URL row, the Instance row in Settings and the title of the Instance page."
   },
   "connectionArchiveMode": "Archive mode",
   "@connectionArchiveMode": {
@@ -486,162 +446,9 @@
   "@connectionUser": {
     "description": "Label of the user row."
   },
-  "connectionCapabilities": "What this Instance allows",
-  "@connectionCapabilities": {
-    "description": "Heading of the Capabilities section: what the Instance and the API Key allow the app to do."
-  },
-  "capabilityRead": "Read documents",
-  "@capabilityRead": {
-    "description": "Capability row: reading documents."
-  },
-  "capabilityDocumentChat": "Document Chat",
-  "@capabilityDocumentChat": {
-    "description": "Capability row: chatting about one document."
-  },
-  "accessAllowed": "Allowed",
-  "@accessAllowed": {
-    "description": "Capability status: available."
-  },
-  "accessNotAllowed": "Not allowed by the API Key",
-  "@accessNotAllowed": {
-    "description": "Capability status: the key lacks the scope."
-  },
-  "accessDisabledOnInstance": "Switched off on the Instance",
-  "@accessDisabledOnInstance": {
-    "description": "Capability status: disabled on the Instance."
-  },
-  "accessNoWritableLibrary": "No Library you may add to",
-  "@accessNoWritableLibrary": {
-    "description": "Capability status: no writable Library."
-  },
-  "libraryRoleViewer": "Viewer",
-  "@libraryRoleViewer": {
-    "description": "Library role: may read."
-  },
-  "libraryRoleEditor": "Editor",
-  "@libraryRoleEditor": {
-    "description": "Library role: may change and add."
-  },
-  "libraryRoleOwner": "Owner",
-  "@libraryRoleOwner": {
-    "description": "Library role: owns the Library."
-  },
-  "libraryRoleAdmin": "Administrator",
-  "@libraryRoleAdmin": {
-    "description": "Library role: administrator who is not a member."
-  },
-  "themeSampleOpen": "Preview theme",
-  "@themeSampleOpen": {
-    "description": "Link from the theme section to the theme preview."
-  },
-  "themeSampleTitle": "Theme preview",
-  "@themeSampleTitle": {
-    "description": "App bar title of the theme preview."
-  },
-  "themeSampleButtons": "Buttons",
-  "@themeSampleButtons": {
-    "description": "Theme preview heading: buttons."
-  },
-  "themeSampleFilled": "Filled",
-  "@themeSampleFilled": {
-    "description": "Theme preview: filled button."
-  },
-  "themeSampleTonal": "Tonal",
-  "@themeSampleTonal": {
-    "description": "Theme preview: tonal button."
-  },
-  "themeSampleOutlined": "Outlined",
-  "@themeSampleOutlined": {
-    "description": "Theme preview: outlined button."
-  },
-  "themeSampleText": "Text",
-  "@themeSampleText": {
-    "description": "Theme preview: text button."
-  },
-  "themeSampleCards": "Cards",
-  "@themeSampleCards": {
-    "description": "Theme preview heading: cards."
-  },
-  "themeSampleCardTitle": "Sample card",
-  "@themeSampleCardTitle": {
-    "description": "Theme preview: card title."
-  },
-  "themeSampleCardBody": "Cards group related content.",
-  "@themeSampleCardBody": {
-    "description": "Theme preview: card body."
-  },
-  "themeSampleBrand": "Brand",
-  "@themeSampleBrand": {
-    "description": "Theme preview: heading above the Paperless-AI logo and wordmark."
-  },
-  "themeSampleHeroCardTitle": "Hero card",
-  "@themeSampleHeroCardTitle": {
-    "description": "Theme preview: title of the sample card in the accent hero tone."
-  },
-  "themeSampleHeroCardBody": "Leads a screen with a soft accent glow.",
-  "@themeSampleHeroCardBody": {
-    "description": "Theme preview: body of the sample card in the accent hero tone."
-  },
-  "themeSampleErrorCardTitle": "Something went wrong",
-  "@themeSampleErrorCardTitle": {
-    "description": "Theme preview: title of the sample card in the error tone."
-  },
-  "themeSamplePills": "Pills",
-  "@themeSamplePills": {
-    "description": "Theme preview: heading above the sample pills (small rounded labels)."
-  },
-  "themeSamplePillAccent": "Accent",
-  "@themeSamplePillAccent": {
-    "description": "Theme preview: label of the sample pill in the accent tone."
-  },
-  "themeSamplePillSuccess": "Success",
-  "@themeSamplePillSuccess": {
-    "description": "Theme preview: label of the sample pill in the success tone."
-  },
-  "themeSamplePillWarning": "Warning",
-  "@themeSamplePillWarning": {
-    "description": "Theme preview: label of the sample pill in the warning tone."
-  },
-  "themeSamplePillDanger": "Danger",
-  "@themeSamplePillDanger": {
-    "description": "Theme preview: label of the sample pill in the danger tone."
-  },
-  "themeSampleListItems": "List items",
-  "@themeSampleListItems": {
-    "description": "Theme preview heading: list items."
-  },
-  "themeSampleListItemSubtitle": "Supporting text",
-  "@themeSampleListItemSubtitle": {
-    "description": "Theme preview: list item subtitle."
-  },
-  "themeSampleNavHome": "Home",
-  "@themeSampleNavHome": {
-    "description": "Theme preview: navigation destination."
-  },
-  "themeSampleNavSearch": "Search",
-  "@themeSampleNavSearch": {
-    "description": "Theme preview: navigation destination."
-  },
-  "themeSampleNavSettings": "Settings",
-  "@themeSampleNavSettings": {
-    "description": "Theme preview: navigation destination."
-  },
-  "themeSampleListItem": "List item {number}",
-  "@themeSampleListItem": {
-    "description": "Theme preview: list item title.",
-    "placeholders": {
-      "number": {
-        "type": "int"
-      }
-    }
-  },
   "documentsTitle": "Documents",
   "@documentsTitle": {
     "description": "Document list: screen title and home entry."
-  },
-  "documentsEntrySubtitle": "Browse everything in your archive.",
-  "@documentsEntrySubtitle": {
-    "description": "Home entry to the Document list: subtitle."
   },
   "documentsNoneOpenTitle": "No document open",
   "@documentsNoneOpenTitle": {
@@ -717,13 +524,13 @@
       }
     }
   },
-  "detailViewFile": "File",
-  "@detailViewFile": {
-    "description": "Document detail: switch to the file viewer."
+  "detailDetails": "Details",
+  "@detailDetails": {
+    "description": "Document detail: app bar action that opens the sheet with the metadata, and that sheet's title."
   },
-  "detailViewDetails": "Details",
-  "@detailViewDetails": {
-    "description": "Document detail: switch to the metadata."
+  "detailMoreActions": "More actions",
+  "@detailMoreActions": {
+    "description": "Document detail: tooltip of the app bar's overflow menu with Share and Open in another app."
   },
   "detailCreated": "Created",
   "@detailCreated": {
@@ -744,6 +551,18 @@
   "detailTags": "Tags",
   "@detailTags": {
     "description": "Document detail: label of the tags."
+  },
+  "detailTitle": "Title",
+  "@detailTitle": {
+    "description": "Document detail: label of the title."
+  },
+  "detailDocumentId": "Document ID",
+  "@detailDocumentId": {
+    "description": "Document detail: label of the Document's number, shown as #42."
+  },
+  "detailLibrary": "Library",
+  "@detailLibrary": {
+    "description": "Document detail: label of the Library the Document belongs to (Built-in Archive only)."
   },
   "detailPages": "Pages",
   "@detailPages": {
@@ -863,19 +682,23 @@
   },
   "filterTags": "Tags",
   "@filterTags": {
-    "description": "Filter sheet: tags section heading."
+    "description": "Filter sheet: button of the category button group that lists the tags."
   },
-  "filterTagMatchAny": "Any",
-  "@filterTagMatchAny": {
-    "description": "Filter sheet: tag match option, Documents with any of the picked tags."
+  "filterSearchTags": "Search tags",
+  "@filterSearchTags": {
+    "description": "Filter sheet: hint of the search field above the tag options."
   },
-  "filterTagMatchAll": "All",
-  "@filterTagMatchAll": {
-    "description": "Filter sheet: tag match option, Documents with all picked tags."
+  "filterSearchCorrespondents": "Search correspondents",
+  "@filterSearchCorrespondents": {
+    "description": "Filter sheet: hint of the search field above the correspondent options."
   },
-  "filterTagMatchNone": "None",
-  "@filterTagMatchNone": {
-    "description": "Filter sheet: tag match option, Documents with none of the picked tags."
+  "filterSearchDocumentTypes": "Search document types",
+  "@filterSearchDocumentTypes": {
+    "description": "Filter sheet: hint of the search field above the document type options."
+  },
+  "filterNoMatches": "No matching entries.",
+  "@filterNoMatches": {
+    "description": "Filter sheet: shown in place of the options when none matches the search."
   },
   "filterDone": "Done",
   "@filterDone": {
@@ -914,11 +737,11 @@
   },
   "filterCorrespondent": "Correspondent",
   "@filterCorrespondent": {
-    "description": "Filter sheet: correspondent section heading."
+    "description": "Filter sheet: button of the category button group that lists the correspondents."
   },
   "filterDocumentType": "Document type",
   "@filterDocumentType": {
-    "description": "Filter sheet: document type section heading."
+    "description": "Filter sheet: button of the category button group that lists the document types."
   },
   "filterChipCorrespondent": "From: {name}",
   "@filterChipCorrespondent": {
@@ -982,7 +805,7 @@
   },
   "semanticModeIndicator": "AI search",
   "@semanticModeIndicator": {
-    "description": "Document list: pill under the search field while the semantic search (by meaning, through the Instance's AI) is active."
+    "description": "Document list: selected filter chip under the search field while the semantic search (by meaning, through the Instance's AI) is active; deselecting it switches back to keyword search."
   },
   "semanticHint": "Describe what you are looking for",
   "@semanticHint": {
@@ -1047,10 +870,6 @@
   "chatAnswerArriving": "Answer arriving",
   "@chatAnswerArriving": {
     "description": "Chat: screen reader label of the indicator shown while the text of an answer is still arriving."
-  },
-  "chatSources": "Sources",
-  "@chatSources": {
-    "description": "Chat: heading above the Sources of an answer."
   },
   "chatCopyAnswer": "Copy answer",
   "@chatCopyAnswer": {
@@ -1185,7 +1004,15 @@
   },
   "chatDelete": "Delete chat",
   "@chatDelete": {
-    "description": "Chat history: tooltip of the action that deletes one past chat."
+    "description": "Chat history: screen reader action that deletes one past chat (sighted users swipe it away)."
+  },
+  "chatDeleted": "Chat deleted",
+  "@chatDeleted": {
+    "description": "Chat history: message after one past chat was swiped away."
+  },
+  "chatUndoDelete": "Undo",
+  "@chatUndoDelete": {
+    "description": "Chat history: action in the message after deleting a past chat that brings it back."
   },
   "chatDeleteAll": "Delete all chats",
   "@chatDeleteAll": {
@@ -1217,7 +1044,11 @@
   },
   "chatSourceOpenDocument": "Open document",
   "@chatSourceOpenDocument": {
-    "description": "Chat: button in the preview of a Source that opens its Document; also what screen readers say a tap on a Source card does."
+    "description": "Chat: button in the preview of a Source that opens its Document."
+  },
+  "chatSourcePreview": "Show source",
+  "@chatSourcePreview": {
+    "description": "Chat: what screen readers say a tap on a Source chip under an answer does (it opens the Source preview)."
   },
   "chatUnavailableBadge": "Not available",
   "@chatUnavailableBadge": {
@@ -1382,13 +1213,21 @@
   "@uploadDone": {
     "description": "Upload form: closes the form and forgets finished results."
   },
-  "homeScan": "Scan paper",
-  "@homeScan": {
-    "description": "Home: entry that scans paper with the camera."
+  "addDocumentScan": "Scan document",
+  "@addDocumentScan": {
+    "description": "FAB menu for adding Documents (Overview, Documents tab): scans paper with the camera."
   },
-  "homeScanAvailable": "Capture pages with the camera and upload them as one PDF.",
-  "@homeScanAvailable": {
-    "description": "Subtitle of the scan entry when it can be used."
+  "addDocumentUpload": "Upload file",
+  "@addDocumentUpload": {
+    "description": "FAB menu for adding Documents (Overview, Documents tab): uploads files as Documents."
+  },
+  "addDocumentOpen": "Add a document",
+  "@addDocumentOpen": {
+    "description": "Tooltip of the FAB menu button for adding Documents while closed; opening it offers scanning and uploading."
+  },
+  "addDocumentClose": "Close",
+  "@addDocumentClose": {
+    "description": "Tooltip of the open FAB menu button for adding Documents, which closes it."
   },
   "scanReviewTitle": "Review scan",
   "@scanReviewTitle": {
@@ -1525,10 +1364,6 @@
   "appLockEnableReason": "Turn on the app lock",
   "@appLockEnableReason": {
     "description": "Reason shown in the system prompt when the user turns the app lock on."
-  },
-  "appLockSectionTitle": "App lock",
-  "@appLockSectionTitle": {
-    "description": "Settings heading above the app lock choices."
   },
   "appLockSwitch": "Lock the app",
   "@appLockSwitch": {

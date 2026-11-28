@@ -16,7 +16,8 @@ import 'chat_unavailable_view.dart';
 /// read. Explains instead of offering the chat when the Capabilities lack
 /// it (for example after the key lost the chat permission). Filters from
 /// the app bar narrow the questions; the active ones show as chips above
-/// the conversation.
+/// the conversation. "New chat" shows once the conversation has a
+/// message.
 class ArchiveChatScreen extends ConsumerWidget {
   const ArchiveChatScreen({super.key});
 
@@ -26,6 +27,10 @@ class ArchiveChatScreen extends ConsumerWidget {
     final unavailable = chatUnavailableReason(
       l10n,
       ref.watch(capabilitiesProvider).value?.archiveChat,
+    );
+    // Nothing to start anew until a conversation has begun.
+    final started = ref.watch(
+      archiveChatProvider.select((chat) => chat.messages.isNotEmpty),
     );
 
     return Scaffold(
@@ -38,7 +43,7 @@ class ArchiveChatScreen extends ConsumerWidget {
               tooltip: l10n.filterOpen,
               onPressed: () => showArchiveChatFilterSheet(context),
             ),
-          if (unavailable == null)
+          if (unavailable == null && started)
             AppIconButton(
               icon: Icons.add_comment_outlined,
               tooltip: l10n.chatNew,
@@ -66,10 +71,22 @@ class ArchiveChatScreen extends ConsumerWidget {
                     emptyTitle: l10n.chatEmptyTitle,
                     emptyMessage: l10n.chatEmptyBody,
                     starterPrompts: [
-                      l10n.chatStarterArchiveOpenBills,
-                      l10n.chatStarterArchiveElectricity,
-                      l10n.chatStarterArchiveContracts,
-                      l10n.chatStarterArchiveInsurance,
+                      (
+                        icon: Icons.receipt_long_outlined,
+                        text: l10n.chatStarterArchiveOpenBills,
+                      ),
+                      (
+                        icon: Icons.bolt_outlined,
+                        text: l10n.chatStarterArchiveElectricity,
+                      ),
+                      (
+                        icon: Icons.event_busy_outlined,
+                        text: l10n.chatStarterArchiveContracts,
+                      ),
+                      (
+                        icon: Icons.shield_outlined,
+                        text: l10n.chatStarterArchiveInsurance,
+                      ),
                     ],
                   ),
                 ),

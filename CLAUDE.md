@@ -8,6 +8,10 @@ Issues and specs live in GitHub Issues of xXRoxXeRXx/paperless-ai-app (via the `
 
 Default vocabulary: needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix. See `docs/agents/triage-labels.md`.
 
+### Design
+
+UI work (screens, widgets, theme): read `docs/design.md` first.
+
 ### Domain docs
 
 Single-context: one root `GLOSSARY.md` and `docs/adr/`. See `docs/agents/domain.md`.

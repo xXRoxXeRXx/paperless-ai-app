@@ -3,14 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_error_text.dart';
-import '../../../core/widgets/app_list_item.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_state_view.dart';
-import '../../../core/widgets/app_thumbnail.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/semantic_match.dart';
-import 'document_list_controller.dart';
 import 'document_row.dart';
-import 'document_selection.dart';
+import '../../../core/widgets/app_segmented_list.dart';
 import 'semantic_search_controller.dart';
 
 /// The semantic search results, most relevant first, with the prompt,
@@ -48,9 +46,14 @@ class SemanticResultsView extends ConsumerWidget {
       );
     }
     return ListView.builder(
+      // The add-Document button floats over the list's end.
+      padding: listPagePadding.copyWith(bottom: AppSizeTokens.fabClearance),
       itemCount: matches.length,
-      itemBuilder: (context, index) =>
-          _SemanticMatchTile(match: matches[index]),
+      itemBuilder: (context, index) => appListSegment(
+        index: index,
+        count: matches.length,
+        child: _SemanticMatchTile(match: matches[index]),
+      ),
     );
   }
 
@@ -62,29 +65,17 @@ class SemanticResultsView extends ConsumerWidget {
       };
 }
 
-class _SemanticMatchTile extends ConsumerWidget {
+class _SemanticMatchTile extends StatelessWidget {
   const _SemanticMatchTile({required this.match});
 
   final SemanticMatch match;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final thumbnail = ref
-        .watch(documentThumbnailProvider(match.documentId))
-        .value;
-    final date = documentDateLine(context, match.created, null);
-    final open = ref.watch(documentIsOpen(match.documentId));
-    return AppListItem(
-      leading: AppThumbnail(bytes: thumbnail),
-      title: match.title,
-      subtitle: date.isEmpty ? null : date,
-      below: documentRowBelow(
-        correspondent: match.correspondent,
-        snippet: match.snippet,
-      ),
-      selected: open,
-      onTap: () =>
-          ref.read(documentSelectionProvider.notifier).open(match.documentId),
-    );
-  }
+  Widget build(BuildContext context) => DocumentListRow(
+    id: match.documentId,
+    title: match.title,
+    created: match.created,
+    correspondent: match.correspondent,
+    snippet: match.snippet,
+  );
 }

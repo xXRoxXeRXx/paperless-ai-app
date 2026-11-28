@@ -272,12 +272,12 @@ void main() {
       testWidgets('regenerating', (tester) async {
         final instance = FakeInstance();
         await scrolledUpInLongChat(tester, instance);
-        // Back down far enough to reach Regenerate, above the Sources at
+        // Back down far enough to reach Regenerate, above the Source chips at
         // the very end.
         final position = tester
             .state<ScrollableState>(find.byType(Scrollable).first)
             .position;
-        position.jumpTo(position.maxScrollExtent - 100);
+        position.jumpTo(position.maxScrollExtent - 60);
         await tester.pumpAndSettle();
         expect(find.byTooltip('Jump to latest'), findsOneWidget);
 

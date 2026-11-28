@@ -74,6 +74,29 @@ void main() {
       );
     });
 
+    testWidgets('the Document beside the list fills its side, with the '
+        'Details in a sheet from its app bar', (tester) async {
+      await _openDocuments(tester, _instanceWith(3), size: _tabletLandscape);
+
+      await tester.tap(find.text('Document 2'));
+      await tester.pumpAndSettle();
+
+      final file = tester.getRect(find.byType(PdfViewer));
+      expect(file.right, _tabletLandscape.width);
+      expect(find.byType(SegmentedButton<Object>), findsNothing);
+
+      await tester.tap(find.byTooltip('Details'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('Document ID'),
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('says so beside the list while no Document is open', (
       tester,
     ) async {
@@ -191,7 +214,7 @@ void main() {
       // Only the tab label is left of the Documents list; the Overview
       // may preview Document 1 among its recent Documents.
       expect(find.text('Documents'), findsOneWidget);
-      expect(find.text('You are connected'), findsOneWidget);
+      expect(overviewScreen, findsOneWidget);
     });
   });
 

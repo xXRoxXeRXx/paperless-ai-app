@@ -46,11 +46,13 @@ class _RecentChat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (:icon, :label) = savedChatKind(context, chat);
+    final (:icon, :tone, :label) = savedChatKind(context, chat);
     return AppListItem(
       leadingIcon: icon,
+      leadingIconTone: tone,
       title: chat.title,
       subtitle: label,
+      singleLine: true,
       trailingIcon: Icons.chevron_right,
       onTap: onOpen,
     );

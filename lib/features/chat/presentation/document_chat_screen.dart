@@ -65,10 +65,19 @@ class DocumentChatScreen extends ConsumerWidget {
               emptyTitle: l10n.chatDocumentEmptyTitle,
               emptyMessage: l10n.chatDocumentEmptyBody,
               starterPrompts: [
-                l10n.chatStarterDocumentSummary,
-                l10n.chatStarterDocumentDates,
-                l10n.chatStarterDocumentAmounts,
-                l10n.chatStarterDocumentSender,
+                (icon: Icons.short_text, text: l10n.chatStarterDocumentSummary),
+                (
+                  icon: Icons.event_outlined,
+                  text: l10n.chatStarterDocumentDates,
+                ),
+                (
+                  icon: Icons.payments_outlined,
+                  text: l10n.chatStarterDocumentAmounts,
+                ),
+                (
+                  icon: Icons.person_outline,
+                  text: l10n.chatStarterDocumentSender,
+                ),
               ],
             ),
     );

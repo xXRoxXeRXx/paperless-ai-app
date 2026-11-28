@@ -4,12 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_button.dart';
-import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_segmented_list.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
 /// A recent-activity section of the Overview: a heading with a "See all"
-/// button that opens the full list, above the [items] in a card, each
-/// built by [itemBuilder]. While they load a spinner stands in their
+/// button that opens the full list, above the [items], each built by
+/// [itemBuilder], as a Material 3 segmented list: every item on a surface
+/// of its own, a hairline apart. While they load a spinner stands in their
 /// place; when there are none, a note with [emptyText]; when loading
 /// them failed, a note with [failedText] and an action to try again
 /// through [onRetry].
@@ -58,11 +59,8 @@ class OverviewPreview<T> extends StatelessWidget {
         ),
         switch (items) {
           AsyncValue(value: final list?) when list.isEmpty => _Note(emptyText),
-          AsyncValue(value: final list?) => AppCard(
-            padded: false,
-            child: Column(
-              children: [for (final item in list) itemBuilder(context, item)],
-            ),
+          AsyncValue(value: final list?) => AppSegmentedList(
+            children: [for (final item in list) itemBuilder(context, item)],
           ),
           AsyncValue(hasError: true) => _Note(
             failedText,
@@ -92,17 +90,23 @@ class _Note extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.bodyMedium
         ?.copyWith(color: context.ink.muted);
-    return AppCard(
-      child: Row(
-        children: [
-          Expanded(child: Text(text, style: style)),
-          if (actionLabel case final label?)
-            AppButton(
-              label: label,
-              style: AppButtonStyle.text,
-              onPressed: onAction,
-            ),
-        ],
+    return AppListSegment(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacingTokens.md,
+          vertical: AppSpacingTokens.sm,
+        ),
+        child: Row(
+          children: [
+            Expanded(child: Text(text, style: style)),
+            if (actionLabel case final label?)
+              AppButton(
+                label: label,
+                style: AppButtonStyle.text,
+                onPressed: onAction,
+              ),
+          ],
+        ),
       ),
     );
   }

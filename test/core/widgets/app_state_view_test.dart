@@ -1,28 +1,26 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/theme/app_theme.dart';
-import 'package:paperless_ai/core/theme/app_tokens.dart';
-import 'package:paperless_ai/core/widgets/app_brand.dart';
-import 'package:paperless_ai/core/widgets/app_frame.dart';
-import 'package:paperless_ai/core/widgets/app_pill.dart';
 import 'package:paperless_ai/core/widgets/app_state_view.dart';
 
-Future<void> _pump(WidgetTester tester, Widget view) => tester.pumpWidget(
-  MaterialApp(
-    theme: AppTheme.light(),
-    home: Scaffold(body: view),
-  ),
-);
+Future<ColorScheme> _pump(WidgetTester tester, Widget view) async {
+  final theme = AppTheme.light();
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: theme,
+      home: Scaffold(body: view),
+    ),
+  );
+  return theme.colorScheme;
+}
 
-Finder _framed(IconData icon) =>
-    find.descendant(of: find.byType(AppFrame), matching: find.byIcon(icon));
+TextStyle? _style(WidgetTester tester, String text) =>
+    tester.widget<Text>(find.text(text)).style;
 
 void main() {
-  final ink = InkPalette.light;
-
-  testWidgets('an empty state sets its icon in a hairline circle above a '
-      'title and a muted explanation', (tester) async {
-    await _pump(
+  testWidgets('an empty state shows a plain icon above a headline and a '
+      'muted explanation, with no frame', (tester) async {
+    final colors = await _pump(
       tester,
       const AppStateView(
         icon: Icons.inbox_outlined,
@@ -30,20 +28,30 @@ void main() {
         message: 'Add something first.',
       ),
     );
+    final textTheme = Theme.of(tester.element(find.byType(AppStateView)))
+        .textTheme;
 
-    expect(_framed(Icons.inbox_outlined), findsOneWidget);
-    expect(tester.widget<Icon>(_framed(Icons.inbox_outlined)).color, ink.muted);
-    expect(find.text('Nothing here'), findsOneWidget);
+    final icon = tester.widget<Icon>(find.byIcon(Icons.inbox_outlined));
+    expect(icon.color, colors.onSurfaceVariant);
+    expect(icon.size, 48);
     expect(
-      tester.widget<Text>(find.text('Add something first.')).style?.color,
-      ink.muted,
+      _style(tester, 'Nothing here')?.fontSize,
+      textTheme.headlineSmall?.fontSize,
+    );
+    expect(_style(tester, 'Nothing here')?.color, colors.onSurface);
+    expect(
+      _style(tester, 'Add something first.')?.fontSize,
+      textTheme.bodyMedium?.fontSize,
+    );
+    expect(
+      _style(tester, 'Add something first.')?.color,
+      colors.onSurfaceVariant,
     );
   });
 
-  testWidgets('a state that is not available says so in a warning badge', (
-    tester,
-  ) async {
-    await _pump(
+  testWidgets('a state that is not available says so in plain text, '
+      'without a pill', (tester) async {
+    final colors = await _pump(
       tester,
       const AppStateView(
         icon: Icons.forum_outlined,
@@ -53,26 +61,14 @@ void main() {
       ),
     );
 
-    final pill = tester.widget<AppPill>(find.byType(AppPill));
-    expect(pill.label, 'Not available');
-    expect(pill.tone, AppPillTone.warning);
+    expect(find.text('Not available'), findsOneWidget);
+    expect(_style(tester, 'Not available')?.color, colors.onSurfaceVariant);
   });
 
-  testWidgets('an AI greeting wears the AI mark', (tester) async {
-    await _pump(
-      tester,
-      const AppStateView.ai(title: 'Ask your archive', message: 'Go ahead.'),
-    );
-
-    expect(find.byType(AppAiMark), findsOneWidget);
-    expect(find.byType(AppFrame), findsNothing);
-  });
-
-  testWidgets('a failure frames a danger icon and offers a retry', (
-    tester,
-  ) async {
+  testWidgets('a failure shows an error-coloured icon and offers a retry as '
+      'a Material button', (tester) async {
     var retried = false;
-    await _pump(
+    final colors = await _pump(
       tester,
       AppStateView.error(
         title: 'Could not load',
@@ -82,8 +78,23 @@ void main() {
       ),
     );
 
-    expect(tester.widget<Icon>(_framed(Icons.error_outline)).color, ink.danger);
+    expect(
+      tester.widget<Icon>(find.byIcon(Icons.error_outline)).color,
+      colors.error,
+    );
+    expect(
+      find.ancestor(
+        of: find.text('Try again'),
+        matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Try again'));
     expect(retried, isTrue);
+  });
+
+  testWidgets('loading shows a centred progress indicator', (tester) async {
+    await _pump(tester, const AppStateView.loading());
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
 }

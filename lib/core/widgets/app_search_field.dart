@@ -1,48 +1,69 @@
 import 'package:material_ui/material_ui.dart';
 
-/// A one-line search box with a search icon and a clear button. Feature
-/// code uses this wrapper, never a raw [TextField], for searching.
+import '../theme/app_tokens.dart';
+
+/// A one-line Material 3 search bar with a search icon and a clear button.
+/// Feature code uses this wrapper, never a raw [TextField] or [SearchBar],
+/// for searching.
 class AppSearchField extends StatelessWidget {
   const AppSearchField({
     super.key,
     required this.controller,
     required this.hint,
     required this.clearTooltip,
-    required this.onSubmitted,
-    required this.onCleared,
+    this.onSubmitted,
+    this.onCleared,
   });
 
   final TextEditingController controller;
   final String hint;
   final String clearTooltip;
 
-  /// The user pressed search on the keyboard.
-  final ValueChanged<String> onSubmitted;
+  /// The user pressed search on the keyboard. Null for a field that
+  /// filters as the user types, by listening to the [controller].
+  final ValueChanged<String>? onSubmitted;
 
-  /// The user tapped the clear button; the text is already empty.
-  final VoidCallback onCleared;
+  /// The user tapped the clear button; the text is already empty. Null
+  /// when clearing only empties the field.
+  final VoidCallback? onCleared;
 
   @override
-  Widget build(BuildContext context) => TextField(
-    controller: controller,
-    textInputAction: TextInputAction.search,
-    onSubmitted: onSubmitted,
-    decoration: InputDecoration(
-      hintText: hint,
-      prefixIcon: const Icon(Icons.search),
-      suffixIcon: ValueListenableBuilder<TextEditingValue>(
-        valueListenable: controller,
-        builder: (context, value, _) => value.text.isEmpty
-            ? const SizedBox.shrink()
-            : IconButton(
-                icon: const Icon(Icons.close),
-                tooltip: clearTooltip,
-                onPressed: () {
-                  controller.clear();
-                  onCleared();
-                },
-              ),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    // The app's input theme outlines text fields; a search bar is
+    // a plain pill, so its inner field must not inherit that.
+    return Theme(
+      data: theme.copyWith(
+        inputDecorationTheme: const InputDecorationThemeData(),
       ),
-    ),
-  );
+      child: SearchBar(
+        controller: controller,
+        hintText: hint,
+        textInputAction: TextInputAction.search,
+        onSubmitted: onSubmitted,
+        // Flat, as in a Material 3 search app bar: no shadow lifting it
+        // off the page.
+        elevation: const WidgetStatePropertyAll(0),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: AppSpacingTokens.md),
+        ),
+        leading: const Icon(Icons.search),
+        trailing: [
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: controller,
+            builder: (context, value, _) => value.text.isEmpty
+                ? const SizedBox.shrink()
+                : IconButton(
+                    icon: const Icon(Icons.close),
+                    tooltip: clearTooltip,
+                    onPressed: () {
+                      controller.clear();
+                      onCleared?.call();
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
 }

@@ -1,9 +1,9 @@
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/widgets/app_thumbnail.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
-import 'package:paperless_ai/core/widgets/app_pill.dart';
 
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
@@ -44,8 +44,9 @@ bool _isPage(RequestOptions request) =>
     request.uri.queryParameters['sort'] != '-added';
 
 void main() {
-  testWidgets('shows each Document with title, date, and the correspondent '
-      'and tags as pills', (tester) async {
+  testWidgets('shows each Document as a three-line row: the correspondent '
+      'above the title, the date beside it and the tag names below, '
+      'without pills', (tester) async {
     final instance = FakeInstance()
       ..documents = const [
         FakeDocument(
@@ -59,11 +60,103 @@ void main() {
 
     await _openDocuments(tester, instance);
 
+    expect(find.text('ACME Corp'), findsOneWidget);
     expect(find.text('Invoice ACME 2026-10'), findsOneWidget);
-    expect(find.text('Oct 3, 2026'), findsOneWidget);
-    expect(find.widgetWithText(AppPill, 'ACME Corp'), findsOneWidget);
-    expect(find.widgetWithText(AppPill, 'Invoice'), findsOneWidget);
-    expect(find.widgetWithText(AppPill, 'Tax'), findsOneWidget);
+    expect(find.text('Oct 3'), findsOneWidget);
+    expect(find.text('Invoice · Tax'), findsOneWidget);
+    final correspondentTop = tester.getTopLeft(find.text('ACME Corp')).dy;
+    final titleTop = tester.getTopLeft(find.text('Invoice ACME 2026-10')).dy;
+    final tagsTop = tester.getTopLeft(find.text('Invoice · Tax')).dy;
+    expect(correspondentTop, lessThan(titleTop));
+    expect(titleTop, lessThan(tagsTop));
+  });
+
+  testWidgets('a long title stays on one line, ending in an ellipsis', (
+    tester,
+  ) async {
+    const title =
+        'A very long Document title that cannot possibly fit on a single '
+        'line of a phone screen, not even close';
+    final instance = FakeInstance()
+      ..documents = const [FakeDocument(42, title: title)];
+
+    await _openDocuments(tester, instance);
+
+    final text = tester.widget<Text>(find.text(title));
+    expect(text.maxLines, 1);
+    expect(text.overflow, TextOverflow.ellipsis);
+  });
+
+  testWidgets('the date sits beside the correspondent, so a long title '
+      'uses the room under it up to the edge', (tester) async {
+    const title =
+        'A very long Document title that cannot possibly fit on a single '
+        'line of a phone screen, not even close';
+    final instance = FakeInstance()
+      ..documents = const [
+        FakeDocument(42, title: title, created: '2026-10-03', correspondent: 3),
+      ];
+
+    await _openDocuments(tester, instance);
+
+    final date = tester.getRect(find.text('Oct 3'));
+    final correspondent = tester.getRect(find.text('ACME Corp'));
+    final titleRect = tester.getRect(find.text(title));
+    expect(date.center.dy, closeTo(correspondent.center.dy, 2));
+    expect(titleRect.right, greaterThan(date.left));
+  });
+
+  testWidgets('the thumbnail sits vertically centred in its row', (
+    tester,
+  ) async {
+    final instance = FakeInstance()
+      ..documents = const [
+        FakeDocument(
+          42,
+          title: 'Invoice ACME 2026-10',
+          created: '2026-10-03',
+          correspondent: 3,
+          tags: [5, 7],
+        ),
+      ];
+
+    await _openDocuments(tester, instance);
+
+    final row = find.ancestor(
+      of: find.text('Invoice ACME 2026-10'),
+      matching: find.byType(ListTile),
+    );
+    final thumbnail = find.descendant(
+      of: row,
+      matching: find.byType(AppThumbnail),
+    );
+    expect(
+      tester.getCenter(thumbnail).dy,
+      closeTo(tester.getCenter(row).dy, 1),
+    );
+  });
+
+  testWidgets('a Document without correspondent or tags shows just its '
+      'title and date', (tester) async {
+    final instance = FakeInstance()
+      ..documents = const [
+        FakeDocument(42, title: 'Loose note', correspondent: null, tags: []),
+      ];
+
+    await _openDocuments(tester, instance);
+
+    expect(find.text('Loose note'), findsOneWidget);
+    expect(find.text('Oct 3'), findsOneWidget);
+    expect(find.text('ACME Corp'), findsNothing);
+  });
+
+  testWidgets('a date of an earlier year shows the year too', (tester) async {
+    final instance = FakeInstance()
+      ..documents = const [FakeDocument(42, created: '2025-10-03')];
+
+    await _openDocuments(tester, instance);
+
+    expect(find.text('Oct 3, 2025'), findsOneWidget);
   });
 
   testWidgets('dates follow the language', (tester) async {
@@ -72,7 +165,7 @@ void main() {
 
     await _openDocuments(tester, instance, locale: const Locale('de'));
 
-    expect(find.textContaining('3. Okt. 2026'), findsOneWidget);
+    expect(find.text('3. Okt.'), findsOneWidget);
   });
 
   testWidgets('thumbnails load with the key only in the header and are '
@@ -133,6 +226,24 @@ void main() {
     expect(find.textContaining('Could not refresh documents.'), findsOneWidget);
   });
 
+  testWidgets('the sort menu keeps a little room to the screen edge', (
+    tester,
+  ) async {
+    await _openDocuments(
+      tester,
+      FakeInstance()..documents = const [FakeDocument(1, title: 'Banana')],
+    );
+
+    await tester.tap(find.byTooltip('Sort'));
+    await tester.pumpAndSettle();
+
+    final screen = tester.getSize(find.byType(Scaffold).first);
+    for (final item in tester.widgetList(find.byType(MenuItemButton))) {
+      final rect = tester.getRect(find.byWidget(item));
+      expect(rect.right, lessThanOrEqualTo(screen.width - 8));
+    }
+  });
+
   testWidgets('sorting by title reorders the list', (tester) async {
     final instance = FakeInstance()
       ..documents = const [
@@ -149,7 +260,7 @@ void main() {
     await tester.tap(
       find.ancestor(
         of: find.text('Title A–Z'),
-        matching: find.byWidgetPredicate((w) => w is CheckedPopupMenuItem),
+        matching: find.byType(MenuItemButton),
       ),
     );
     await tester.pumpAndSettle();
@@ -208,6 +319,8 @@ void main() {
     expect(find.text('Document 25'), findsOneWidget);
 
     instance.failRequest = null;
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, -300));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
@@ -225,6 +338,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.widgetWithText(AppBar, 'Document 42'), findsOneWidget);
-    expect(find.byTooltip('Share'), findsOneWidget);
+    expect(find.byTooltip('Details'), findsOneWidget);
   });
 }

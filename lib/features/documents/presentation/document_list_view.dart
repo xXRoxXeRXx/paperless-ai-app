@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/instance/instance_error_text.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_list_footer.dart';
 import '../../../core/widgets/app_refresh.dart';
 import '../../../core/widgets/app_state_view.dart';
@@ -9,6 +10,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../data/document_query.dart';
 import 'document_list_controller.dart';
 import 'document_row.dart';
+import '../../../core/widgets/app_segmented_list.dart';
 
 /// The scrolling Document list with its loading, empty and error states.
 /// Loads the next page when its end comes into view; pull to refresh.
@@ -75,10 +77,16 @@ class DocumentListView extends ConsumerWidget {
       onRefresh: list.refresh,
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
+        // The add-Document button floats over the list's end.
+        padding: listPagePadding.copyWith(bottom: AppSizeTokens.fabClearance),
         itemCount: loaded.items.length + (loaded.hasMore ? 1 : 0),
         itemBuilder: (context, index) {
           if (index < loaded.items.length) {
-            return DocumentRowTile(row: loaded.items[index]);
+            return appListSegment(
+              index: index,
+              count: loaded.items.length,
+              child: DocumentRowTile(row: loaded.items[index]),
+            );
           }
           if (loaded.loadMoreError != null) {
             return AppListFooter.error(

@@ -1,0 +1,94 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/theme/app_tokens.dart';
+import 'package:paperless_ai/core/widgets/app_message_field.dart';
+
+Future<List<String>> _pump(
+  WidgetTester tester, {
+  bool busy = false,
+  VoidCallback? onStop,
+}) async {
+  final sent = <String>[];
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: AppMessageField(
+            hint: 'Ask a question',
+            sendTooltip: 'Send',
+            stopTooltip: 'Stop',
+            busy: busy,
+            onSend: sent.add,
+            onStop: onStop ?? () {},
+          ),
+        ),
+      ),
+    ),
+  );
+  return sent;
+}
+
+void main() {
+  testWidgets('the message field is a flat pill like the search bar', (
+    tester,
+  ) async {
+    await _pump(tester);
+    final colors = Theme.of(tester.element(find.byType(TextField))).colorScheme;
+
+    final pill = tester.widget<Material>(
+      find
+          .ancestor(of: find.byType(TextField), matching: find.byType(Material))
+          .first,
+    );
+    expect(pill.color, colors.surfaceContainerHigh);
+    expect(pill.elevation, 0);
+    final shape = pill.shape! as StadiumBorder;
+    expect(shape.side, BorderSide.none);
+    expect(
+      tester.getSize(find.byType(AppMessageField)).height,
+      greaterThanOrEqualTo(AppSizeTokens.searchBar),
+    );
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(
+      field.style?.fontSize,
+      Theme.of(tester.element(find.byType(TextField)))
+          .textTheme
+          .bodyLarge
+          ?.fontSize,
+    );
+    expect(field.maxLines, 5);
+    expect(
+      tester.getTopLeft(find.text('Ask a question')).dx -
+          tester.getTopLeft(find.byType(AppMessageField)).dx,
+      AppSpacingTokens.md,
+    );
+  });
+
+  testWidgets('send is a filled icon button that sends the trimmed text and '
+      'clears the field', (tester) async {
+    final sent = await _pump(tester);
+    expect(
+      find.ancestor(
+        of: find.byTooltip('Send'),
+        matching: find.byType(IconButton),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.enterText(find.byType(TextField), '  Is it paid?  ');
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pump();
+
+    expect(sent, ['Is it paid?']);
+    expect(find.text('  Is it paid?  '), findsNothing);
+  });
+
+  testWidgets('while busy the button stops instead of sending', (tester) async {
+    var stopped = 0;
+    await _pump(tester, busy: true, onStop: () => stopped++);
+    expect(find.byTooltip('Send'), findsNothing);
+
+    await tester.tap(find.byTooltip('Stop'));
+    expect(stopped, 1);
+  });
+}

@@ -5,6 +5,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_back_button.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../upload/presentation/add_document_fab.dart';
 import 'document_detail_screen.dart';
 import 'document_list_view.dart';
 import 'document_selection.dart';
@@ -131,6 +132,9 @@ class _DocumentListPane extends ConsumerWidget {
         title: Text(l10n.documentsTitle),
         actions: [if (!semantic) const DocumentSortButton()],
       ),
+      // On the list pane, so beside an opened Document it sits at the
+      // list's end rather than over the Document.
+      floatingActionButton: const AddDocumentFab(),
       body: SafeArea(
         child: Column(
           children: [

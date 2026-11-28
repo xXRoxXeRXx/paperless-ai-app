@@ -3,6 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/widgets/app_button_group.dart';
+import 'package:paperless_ai/core/widgets/app_filter_sheet.dart';
+import 'package:paperless_ai/core/widgets/app_search_field.dart';
+import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
 
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
@@ -101,6 +105,41 @@ Future<void> _reveal(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
+/// Shows the options of [category] (Tags, Correspondent, Document type)
+/// through the sheet's button group.
+Future<void> _category(WidgetTester tester, String category) async {
+  final sheet = find
+      .descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byType(Scrollable),
+      )
+      .first;
+  tester.state<ScrollableState>(sheet).position.jumpTo(0);
+  await tester.pumpAndSettle();
+  await tester.tap(
+    find.descendant(
+      of: find.byType(AppButtonGroup<FilterCategory>),
+      matching: find.text(category),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+/// Types [text] into the sheet's search field.
+Future<void> _search(WidgetTester tester, String text) async {
+  await tester.enterText(
+    find.descendant(
+      of: find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byType(AppSearchField),
+      ),
+      matching: find.byType(TextField),
+    ),
+    text,
+  );
+  await tester.pumpAndSettle();
+}
+
 /// Taps the filter option [label] in the open filter sheet.
 Future<void> _pick(WidgetTester tester, String label) async {
   await _reveal(tester, label);
@@ -131,7 +170,102 @@ bool _isPage(RequestOptions request) =>
 Map<String, String> _lastPageQuery(FakeInstance instance) =>
     instance.requests.where(_isPage).last.uri.queryParameters;
 
+/// The segment surface of the filter option [label].
+Finder _segmentOf(String label) =>
+    find.ancestor(of: _option(label), matching: find.byType(AppListSegment));
+
+/// Whether the segment holding [label] ends its group at the top and at
+/// the bottom, where it gets the large corners.
+(bool, bool) _ends(WidgetTester tester, String label) {
+  final segment = tester.widget<AppListSegment>(_segmentOf(label));
+  return (segment.first, segment.last);
+}
+
 void main() {
+  testWidgets('the sheet is titled, a button group picks whose options are '
+      'listed and each group is a segmented list', (tester) async {
+    await _openDocuments(tester, _instance());
+
+    await _openFilters(tester);
+
+    expect(
+      tester.getSemantics(_option('Filters')),
+      isSemantics(isHeader: true, label: 'Filters'),
+    );
+    final group = tester.widget<AppButtonGroup<FilterCategory>>(
+      find.byType(AppButtonGroup<FilterCategory>),
+    );
+    expect(
+      [for (final o in group.options) o.label],
+      ['Tags', 'Correspondent', 'Document type'],
+    );
+    expect(group.selected, FilterCategory.tags);
+    // The tag match (any, all, none) is no longer offered.
+    expect(_option('Any'), findsNothing);
+    expect(_option('None'), findsNothing);
+
+    // Each group is one segmented list: rounded at its ends only.
+    await _reveal(tester, 'Invoice');
+    expect(_ends(tester, 'Invoice'), (true, false));
+    expect(_ends(tester, 'Tax'), (false, false));
+    expect(_ends(tester, 'Private'), (false, true));
+    expect(_option('ACME Corp'), findsNothing);
+
+    await _category(tester, 'Correspondent');
+    expect(_option('Invoice'), findsNothing);
+    expect(_ends(tester, 'ACME Corp'), (true, false));
+    expect(_ends(tester, 'City Council'), (false, true));
+
+    await _category(tester, 'Document type');
+    expect(_option('ACME Corp'), findsNothing);
+    expect(_ends(tester, 'Bill'), (true, false));
+    expect(_ends(tester, 'Letter'), (false, true));
+
+    await _reveal(tester, 'Added');
+    expect(_ends(tester, 'Created'), (true, false));
+    expect(_ends(tester, 'Added'), (false, true));
+  });
+
+  testWidgets('the search field narrows the listed options by name, clearing '
+      'it lists them all again', (tester) async {
+    await _openDocuments(tester, _instance());
+    await _openFilters(tester);
+
+    await _search(tester, 'iNV');
+    expect(_option('Invoice'), findsOneWidget);
+    expect(_option('Tax'), findsNothing);
+    expect(_option('Private'), findsNothing);
+    expect(_ends(tester, 'Invoice'), (true, true));
+
+    await _search(tester, 'zzz');
+    expect(_option('Invoice'), findsNothing);
+    expect(_option('No matching entries.'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pumpAndSettle();
+    expect(_option('Invoice'), findsOneWidget);
+    expect(_option('Tax'), findsOneWidget);
+    expect(_option('Private'), findsOneWidget);
+    expect(_option('No matching entries.'), findsNothing);
+  });
+
+  testWidgets('the search applies to the category shown and starts over '
+      'when another one is picked', (tester) async {
+    await _openDocuments(tester, _instance());
+    await _openFilters(tester);
+
+    await _category(tester, 'Correspondent');
+    expect(find.text('Search correspondents'), findsOneWidget);
+    await _search(tester, 'city');
+    expect(_option('City Council'), findsOneWidget);
+    expect(_option('ACME Corp'), findsNothing);
+
+    await _category(tester, 'Tags');
+    expect(find.text('Search tags'), findsOneWidget);
+    expect(_option('Invoice'), findsOneWidget);
+    expect(_option('Tax'), findsOneWidget);
+  });
+
   testWidgets('tag options show counts and picking one narrows the list', (
     tester,
   ) async {
@@ -152,38 +286,17 @@ void main() {
     expect(find.text('Any tag: Invoice'), findsOneWidget);
   });
 
-  testWidgets('tags can match all or none of the picked ones', (tester) async {
-    final instance = _instance();
-    await _openDocuments(tester, instance);
-    await _openFilters(tester);
-    await _pick(tester, 'Invoice');
-    await _pick(tester, 'Tax');
-
-    await _pick(tester, 'All');
-    expect(_lastPageQuery(instance)['tagsAll'], '5,7');
-    expect(_lastPageQuery(instance).containsKey('tags'), isFalse);
-
-    await _pick(tester, 'None');
-    await _closeFilters(tester);
-
-    expect(_lastPageQuery(instance)['tagsNone'], '5,7');
-    expect(_lastPageQuery(instance).containsKey('tagsAll'), isFalse);
-    expect(find.text('Council letter'), findsOneWidget);
-    expect(find.text('ACME bill'), findsNothing);
-    expect(find.text('Without: Invoice'), findsOneWidget);
-    expect(find.text('Without: Tax'), findsOneWidget);
-  });
-
   testWidgets('correspondent and document type narrow the list, with counts', (
     tester,
   ) async {
     final instance = _instance();
     await _openDocuments(tester, instance);
     await _openFilters(tester);
+    await _category(tester, 'Correspondent');
     await _expectCount(tester, 'City Council', '2');
-    await _expectCount(tester, 'Letter', '1');
-
     await _pick(tester, 'City Council');
+    await _category(tester, 'Document type');
+    await _expectCount(tester, 'Letter', '1');
     await _pick(tester, 'Bill');
     await _closeFilters(tester);
 
@@ -223,6 +336,7 @@ void main() {
     await _openDocuments(tester, instance);
     await _openFilters(tester);
     await _pick(tester, 'Invoice');
+    await _category(tester, 'Correspondent');
     await _pick(tester, 'City Council');
     await _closeFilters(tester);
     expect(find.text('ACME bill'), findsNothing);
@@ -308,8 +422,10 @@ void main() {
       await _reveal(tester, 'Grades');
       expect(anywhere('Invoice'), findsNothing);
       expect(anywhere('Utilities'), findsNothing);
+      await _category(tester, 'Correspondent');
       await _reveal(tester, 'School');
       expect(anywhere('ACME Corp'), findsNothing);
+      await _category(tester, 'Document type');
       await _reveal(tester, 'Report');
       expect(anywhere('Bill'), findsNothing);
     });
@@ -368,7 +484,9 @@ void main() {
       await _chooseLibrary(tester, from: 'All libraries', to: 'Household');
       await _openFilters(tester);
       await _pick(tester, 'Invoice');
+      await _category(tester, 'Correspondent');
       await _pick(tester, 'ACME Corp');
+      await _category(tester, 'Document type');
       await _pick(tester, 'Bill');
       await _closeFilters(tester);
 
@@ -392,10 +510,7 @@ Future<void> _chooseLibrary(
   await tester.tap(find.text(from));
   await tester.pumpAndSettle();
   await tester.tap(
-    find.ancestor(
-      of: find.text(to),
-      matching: find.byWidgetPredicate((w) => w is CheckedPopupMenuItem),
-    ),
+    find.ancestor(of: find.text(to), matching: find.byType(MenuItemButton)),
   );
   await tester.pumpAndSettle();
 }

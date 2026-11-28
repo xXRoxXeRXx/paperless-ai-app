@@ -22,7 +22,8 @@ class ChatHistoryController extends AsyncNotifier<List<SavedChat>> {
     return _sorted([for (final r in records) ?SavedChat.decode(r)]);
   }
 
-  /// Keeps [chat], replacing the earlier state of the same conversation.
+  /// Keeps [chat], replacing the earlier state of the same conversation;
+  /// also brings back a conversation just deleted.
   Future<void> save(SavedChat chat) => _serially(() async {
     final chats = await future;
     await _store.write(chat.key.id, chat.encode());
@@ -31,8 +32,17 @@ class ChatHistoryController extends AsyncNotifier<List<SavedChat>> {
     );
   });
 
-  /// Deletes the conversation with [key] from the device.
-  Future<void> delete(ChatKey key) => _serially(() async {
+  /// Deletes the conversation with [key] from the device. It leaves the
+  /// list at once, so a row swiped away does not linger while the device
+  /// catches up.
+  Future<void> delete(ChatKey key) {
+    if (state.value case final chats?) {
+      state = AsyncData([...chats.where((c) => c.key != key)]);
+    }
+    return _deleteStored(key);
+  }
+
+  Future<void> _deleteStored(ChatKey key) => _serially(() async {
     final chats = await future;
     await _store.delete(key.id);
     state = AsyncData([...chats.where((c) => c.key != key)]);

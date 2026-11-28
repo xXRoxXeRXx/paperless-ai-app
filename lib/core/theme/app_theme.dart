@@ -7,9 +7,8 @@ import 'app_tokens.dart';
 ///
 /// This is the single theme layer: Material 3 as the base, coloured with
 /// the neutral Ink palette and the chosen [AppAccent] (no seed tinting),
-/// with Expressive-style tokens (Geist type, rounder shapes, 1px hairline
-/// borders, springy motion) on top. Change the look here, not in feature
-/// widgets.
+/// and the Material 3 component defaults wherever the app has no reason to
+/// differ (`docs/design.md`). Change the look here, not in feature widgets.
 abstract final class AppTheme {
   static ThemeData light([AppAccent accent = AppAccent.iris]) =>
       build(Brightness.light, accent);
@@ -27,9 +26,15 @@ abstract final class AppTheme {
       useMaterial3: true,
       fontFamily: AppTypeTokens.family,
     );
-    final text = _typography(base.textTheme);
-    final hairline = BorderSide(color: ink.border);
-    const inputRadius = BorderRadius.all(Radius.circular(AppShapeTokens.input));
+    // Material 3's type scale as it is, in the bundled Roboto.
+    final text = base.textTheme;
+    OutlineInputBorder inputBorder(Color color, [double width = 1]) =>
+        OutlineInputBorder(
+          borderRadius: const BorderRadius.all(
+            Radius.circular(AppShapeTokens.extraSmall),
+          ),
+          borderSide: BorderSide(color: color, width: width),
+        );
 
     return base.copyWith(
       textTheme: text,
@@ -43,29 +48,17 @@ abstract final class AppTheme {
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: text.titleLarge?.copyWith(color: ink.text),
-      ),
-      cardTheme: CardThemeData(
-        elevation: 0,
-        color: ink.surface,
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadii.large,
-          side: hairline,
-        ),
+        // Every app bar titles in the Overview's large headline. The text
+        // theme carries no sizes until Theme.of merges them in, so the
+        // style takes its size from the typography's geometry here.
+        titleTextStyle: base.typography.englishLike.headlineSmall
+            ?.merge(text.headlineSmall)
+            .copyWith(color: ink.text),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           shape: const StadiumBorder(),
           minimumSize: const Size(64, 52),
-          textStyle: text.labelLarge,
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          shape: const StadiumBorder(),
-          minimumSize: const Size(64, 52),
-          side: BorderSide(color: ink.borderStrong),
           textStyle: text.labelLarge,
         ),
       ),
@@ -83,25 +76,17 @@ abstract final class AppTheme {
           selectedForegroundColor: ink.accentText,
         ),
       ),
-      chipTheme: ChipThemeData(
-        shape: const RoundedRectangleBorder(borderRadius: AppRadii.full),
-        side: hairline,
-      ),
+      // Material 3 outlined text fields (Compose OutlinedTextField
+      // tokens): no fill, a 1dp outline, 2dp primary when focused, 4dp
+      // corners. Chips keep the Material 3 defaults, so no chip theme.
       inputDecorationTheme: InputDecorationThemeData(
-        filled: true,
-        fillColor: ink.surface,
-        border: OutlineInputBorder(
-          borderRadius: inputRadius,
-          borderSide: hairline,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: inputRadius,
-          borderSide: hairline,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: inputRadius,
-          borderSide: BorderSide(color: ink.accent, width: 1.5),
-        ),
+        filled: false,
+        border: inputBorder(colors.outline),
+        enabledBorder: inputBorder(colors.outline),
+        focusedBorder: inputBorder(colors.primary, 2),
+        errorBorder: inputBorder(colors.error),
+        focusedErrorBorder: inputBorder(colors.error, 2),
+        disabledBorder: inputBorder(colors.onSurface.withValues(alpha: 0.12)),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: ink.surface,
@@ -125,6 +110,53 @@ abstract final class AppTheme {
               : text.labelMedium?.copyWith(color: ink.muted),
         ),
       ),
+      // Material 3 Expressive menus (AppMenuTokens; docs/design.md, Menus).
+      menuTheme: MenuThemeData(
+        style: MenuStyle(
+          backgroundColor: WidgetStatePropertyAll(colors.surfaceContainerLow),
+          surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+          shadowColor: WidgetStatePropertyAll(colors.shadow),
+          elevation: const WidgetStatePropertyAll(AppMenuTokens.elevation),
+          shape: const WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(
+                Radius.circular(AppMenuTokens.containerRadius),
+              ),
+            ),
+          ),
+          padding: const WidgetStatePropertyAll(
+            EdgeInsets.symmetric(
+              horizontal: AppMenuTokens.itemInset,
+              vertical: AppMenuTokens.verticalPadding,
+            ),
+          ),
+        ),
+      ),
+      menuButtonTheme: MenuButtonThemeData(
+        style: _menuItemStyle(
+          colors,
+          // The button style replaces the ambient text style, so it carries
+          // the size from the typography's geometry (as the app bar title).
+          base.typography.englishLike.labelLarge!.merge(text.labelLarge),
+        ),
+      ),
+      // Material 3 snackbars (AppSnackBarTokens; docs/design.md,
+      // Snackbars): every SnackBar in the app takes its look from here.
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: colors.inverseSurface,
+        contentTextStyle: base.typography.englishLike.bodyMedium!
+            .merge(text.bodyMedium)
+            .copyWith(color: colors.onInverseSurface),
+        actionTextColor: colors.inversePrimary,
+        elevation: AppSnackBarTokens.elevation,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(
+            Radius.circular(AppSnackBarTokens.containerRadius),
+          ),
+        ),
+        insetPadding: const EdgeInsets.all(AppSnackBarTokens.margin),
+      ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: ink.sheet,
         modalBackgroundColor: ink.sheet,
@@ -133,10 +165,7 @@ abstract final class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: ink.surface,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadii.extraLarge,
-          side: hairline,
-        ),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadii.extraLarge),
       ),
       listTileTheme: ListTileThemeData(
         iconColor: ink.muted,
@@ -148,6 +177,71 @@ abstract final class AppTheme {
         selectionHandleColor: ink.accent,
       ),
       extensions: [AppThemeTokens.standard, ink],
+    );
+  }
+
+  /// A menu item: `onSurface` label and `onSurfaceVariant` icon, or on
+  /// `tertiaryContainer` with rounder corners while [WidgetState.selected]
+  /// (the chosen option of a choice menu), both at 38% when disabled.
+  static ButtonStyle _menuItemStyle(ColorScheme colors, TextStyle label) {
+    bool selected(Set<WidgetState> s) => s.contains(WidgetState.selected);
+    bool disabled(Set<WidgetState> s) => s.contains(WidgetState.disabled);
+    Color dim(Color c, Set<WidgetState> s) =>
+        disabled(s) ? c.withValues(alpha: 0.38) : c;
+    RoundedRectangleBorder corners(double radius) => RoundedRectangleBorder(
+      borderRadius: BorderRadius.all(Radius.circular(radius)),
+    );
+    return ButtonStyle(
+      textStyle: WidgetStatePropertyAll(label),
+      backgroundColor: WidgetStateProperty.resolveWith(
+        (s) =>
+            selected(s) ? dim(colors.tertiaryContainer, s) : Colors.transparent,
+      ),
+      foregroundColor: WidgetStateProperty.resolveWith(
+        (s) => selected(s)
+            ? dim(colors.onTertiaryContainer, s)
+            : dim(colors.onSurface, s),
+      ),
+      iconColor: WidgetStateProperty.resolveWith(
+        (s) => selected(s)
+            ? dim(colors.onTertiaryContainer, s)
+            : disabled(s)
+            ? dim(colors.onSurface, s)
+            : colors.onSurfaceVariant,
+      ),
+      overlayColor: WidgetStateProperty.resolveWith((s) {
+        final base = selected(s)
+            ? colors.onTertiaryContainer
+            : colors.onSurface;
+        if (s.contains(WidgetState.pressed) ||
+            s.contains(WidgetState.focused)) {
+          return base.withValues(alpha: 0.1);
+        }
+        if (s.contains(WidgetState.hovered)) {
+          return base.withValues(alpha: 0.08);
+        }
+        return Colors.transparent;
+      }),
+      iconSize: const WidgetStatePropertyAll(AppMenuTokens.iconSize),
+      minimumSize: const WidgetStatePropertyAll(
+        Size(AppMenuTokens.itemMinWidth, AppMenuTokens.itemHeight),
+      ),
+      maximumSize: const WidgetStatePropertyAll(
+        Size(AppMenuTokens.itemMaxWidth, double.infinity),
+      ),
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(
+          horizontal: AppMenuTokens.itemHorizontalPadding,
+          vertical: AppMenuTokens.itemVerticalPadding,
+        ),
+      ),
+      shape: WidgetStateProperty.resolveWith(
+        (s) => corners(
+          selected(s)
+              ? AppMenuTokens.selectedItemRadius
+              : AppMenuTokens.itemRadius,
+        ),
+      ),
     );
   }
 
@@ -194,28 +288,6 @@ abstract final class AppTheme {
       inversePrimary: ink.accentSoft,
     );
   }
-
-  /// Expressive typography in Geist: emphasised display, headline, title
-  /// and label weights, and tight tracking on display, headline and title.
-  static TextTheme _typography(TextTheme base) {
-    TextStyle? tight(TextStyle? style, {bool emphasis = false}) =>
-        style?.copyWith(
-          letterSpacing: (style.fontSize ?? 14) * AppTypeTokens.tightTracking,
-          fontWeight: emphasis ? AppTypeTokens.emphasis : null,
-        );
-    return base.copyWith(
-      displayLarge: tight(base.displayLarge),
-      displayMedium: tight(base.displayMedium),
-      displaySmall: tight(base.displaySmall, emphasis: true),
-      headlineLarge: tight(base.headlineLarge, emphasis: true),
-      headlineMedium: tight(base.headlineMedium, emphasis: true),
-      headlineSmall: tight(base.headlineSmall, emphasis: true),
-      titleLarge: tight(base.titleLarge, emphasis: true),
-      titleMedium: tight(base.titleMedium, emphasis: true),
-      titleSmall: tight(base.titleSmall),
-      labelLarge: base.labelLarge?.copyWith(fontWeight: AppTypeTokens.emphasis),
-    );
-  }
 }
 
 /// Tokens Material's [ThemeData] has no slot for (motion), exposed through
@@ -254,10 +326,10 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
       t < 0.5 ? this : (other ?? this);
 }
 
-/// The Ink colours of the current theme: surfaces, hairline borders, text,
-/// status colours and the chosen accent, including those Material's
-/// [ColorScheme] has no role for (`accent2`, `faint`, `warn`, `info`,
-/// `success`). Widgets read them with `context.ink`, never raw colours.
+/// The Ink colours of the current theme: surfaces, outlines, text, error
+/// colours and the chosen accent, including those Material's
+/// [ColorScheme] has no role for (`accent2`, the [accentGradient]). Widgets read them with
+/// `context.ink`, never raw colours.
 @immutable
 class AppInk extends ThemeExtension<AppInk> {
   const AppInk({required this.palette, required this.accentColors});
@@ -280,15 +352,8 @@ class AppInk extends ThemeExtension<AppInk> {
   Color get borderStrong => palette.borderStrong;
   Color get text => palette.text;
   Color get muted => palette.muted;
-  Color get faint => palette.faint;
   Color get danger => palette.danger;
   Color get dangerSoft => palette.dangerSoft;
-  Color get warn => palette.warn;
-  Color get warnSoft => palette.warnSoft;
-  Color get info => palette.info;
-  Color get infoSoft => palette.infoSoft;
-  Color get success => palette.success;
-  Color get successSoft => palette.successSoft;
 
   Color get accent => accentColors.accent;
   Color get accentStrong => accentColors.accentStrong;
@@ -304,19 +369,6 @@ class AppInk extends ThemeExtension<AppInk> {
     begin: Alignment.centerLeft,
     end: Alignment.centerRight,
     colors: [accent, accent2],
-  );
-
-  /// A soft accent glow over the surface, for hero cards (upstream
-  /// `.aurora`). Text on it uses [text], readable with every accent.
-  LinearGradient get heroGradient => LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [
-      accentSoft,
-      surface,
-      Color.alphaBlend(accent2.withValues(alpha: 0.12), surface),
-    ],
-    stops: const [0, 0.55, 1],
   );
 
   @override

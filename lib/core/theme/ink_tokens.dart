@@ -6,9 +6,10 @@ import 'package:flutter/painting.dart';
 // place raw colours live; widgets read them through the theme
 // (`Theme.of(context).colorScheme` or `context.ink`).
 
-/// The neutral Ink palette of one brightness: canvas and surfaces, hairline
-/// borders, text, and the semantic status colours. Text colours keep at
-/// least 4.5:1 contrast on the surfaces they are used on.
+/// The neutral Ink palette of one brightness: canvas and surfaces, outline
+/// colours, text and the error colours, mapped onto `ColorScheme` roles in
+/// `app_theme.dart`. Text colours keep at least 4.5:1 contrast on the
+/// surfaces they are used on.
 @immutable
 class InkPalette {
   const InkPalette({
@@ -21,15 +22,8 @@ class InkPalette {
     required this.borderStrong,
     required this.text,
     required this.muted,
-    required this.faint,
     required this.danger,
     required this.dangerSoft,
-    required this.warn,
-    required this.warnSoft,
-    required this.info,
-    required this.infoSoft,
-    required this.success,
-    required this.successSoft,
   });
 
   static const light = InkPalette(
@@ -42,15 +36,8 @@ class InkPalette {
     borderStrong: Color(0xFFD2D2DB),
     text: Color(0xFF0D0D14),
     muted: Color(0xFF5B5B6A),
-    faint: Color(0xFF696977),
     danger: Color(0xFFD02C3C),
     dangerSoft: Color(0xFFFDECEE),
-    warn: Color(0xFF965A00),
-    warnSoft: Color(0xFFFDF2DF),
-    info: Color(0xFF2160D6),
-    infoSoft: Color(0xFFE9F0FE),
-    success: Color(0xFF12804F),
-    successSoft: Color(0xFFE4F6EC),
   );
 
   static const dark = InkPalette(
@@ -63,27 +50,20 @@ class InkPalette {
     borderStrong: Color(0xFF33333F),
     text: Color(0xFFEDEDF3),
     muted: Color(0xFFA2A2B2),
-    faint: Color(0xFF8D8D9D),
     danger: Color(0xFFFF6B78),
     dangerSoft: Color(0xFF3A1419),
-    warn: Color(0xFFF5B84C),
-    warnSoft: Color(0xFF36270D),
-    info: Color(0xFF6EA2FF),
-    infoSoft: Color(0xFF14223E),
-    success: Color(0xFF4CD68F),
-    successSoft: Color(0xFF0F2C1E),
   );
 
   static InkPalette of(Brightness brightness) =>
       brightness == Brightness.light ? light : dark;
 
-  /// The app background behind cards.
+  /// The app background behind list segments.
   final Color canvas;
 
   /// A panel between canvas and surface, such as a bottom sheet.
   final Color sheet;
 
-  /// Cards and other content surfaces.
+  /// Content surfaces, such as list segments.
   final Color surface;
 
   /// A surface set off from [surface], such as an input or a nested panel.
@@ -92,26 +72,17 @@ class InkPalette {
   /// The most set-off surface, such as a pressed or selected row.
   final Color surface3;
 
-  /// The 1px hairline around cards and inputs.
+  /// The quiet outline (`outlineVariant`), such as dividers.
   final Color border;
 
-  /// A hairline that must stand out more, such as an outlined button.
+  /// The outline that must stand out (`outline`), such as a text field.
   final Color borderStrong;
   final Color text;
 
   /// Secondary text.
   final Color muted;
-
-  /// Tertiary text, such as hints and version pills.
-  final Color faint;
   final Color danger;
   final Color dangerSoft;
-  final Color warn;
-  final Color warnSoft;
-  final Color info;
-  final Color infoSoft;
-  final Color success;
-  final Color successSoft;
 }
 
 /// The colours of an [AppAccent] in one brightness.
@@ -132,7 +103,7 @@ class AccentColors {
   /// A stronger accent, for pressed states and emphasis.
   final Color accentStrong;
 
-  /// A soft tint, for containers such as a selected chip or a hero card.
+  /// A soft tint, for containers such as a selected chip.
   final Color accentSoft;
 
   /// Accent text on surfaces and on [accentSoft] (contrast safe).

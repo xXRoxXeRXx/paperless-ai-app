@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/widgets/app_brand.dart';
-import 'package:paperless_ai/core/widgets/app_frame.dart';
+import 'package:paperless_ai/core/widgets/app_state_view.dart';
 
 import '../../support/app_shell.dart';
 import '../../support/fake_chat_history_store.dart';
@@ -31,8 +31,7 @@ Future<void> _openArchiveChat(
     store: FakeCredentialStore(_credentials),
     history: history,
   );
-  await tester.tap(find.text('Archive Chat'));
-  await tester.pumpAndSettle();
+  await openTab(tester, 'Chat');
 }
 
 /// Asks [question] and lets the scripted answer [answer] arrive in full.
@@ -50,6 +49,12 @@ Future<void> _ask(
 
 Future<void> _openPastChats(WidgetTester tester) async {
   await tester.tap(find.byTooltip('Past chats'));
+  await tester.pumpAndSettle();
+}
+
+/// Swipes the past chat titled [title] off towards the start.
+Future<void> _swipeAway(WidgetTester tester, String title) async {
+  await tester.drag(find.text(title), const Offset(-600, 0));
   await tester.pumpAndSettle();
 }
 
@@ -125,7 +130,7 @@ void main() {
     expect(find.text('Until 2027.', findRichText: true), findsOneWidget);
   });
 
-  testWidgets('past chats open from Home and from a Document Chat, also '
+  testWidgets('past chats open from Overview and from a Document Chat, also '
       'while chat across the archive is switched off', (tester) async {
     instance = FakeInstance(ragEnabled: false)
       ..documents = const [
@@ -161,29 +166,38 @@ void main() {
     }
     await openTab(tester, 'Overview');
 
-    final pastChats = find.text('Past chats');
-    await tapOverviewTile(tester, pastChats);
-    await tester.tap(find.byTooltip('Delete chat'));
-    await tester.pumpAndSettle();
+    await openPastChatsFromOverview(tester);
+    await _swipeAway(tester, 'Until when?');
 
     expect(find.text('No past chats'), findsOneWidget);
     expect(history.records, isEmpty);
   });
 
-  testWidgets('one past chat can be deleted', (tester) async {
+  testWidgets('a past chat is deleted by swiping it away and comes back '
+      'with Undo', (tester) async {
     await _openArchiveChat(tester, instance, history);
     await _ask(tester, instance, 'Water costs?', '40 EUR.');
     await tester.tap(find.byTooltip('New chat'));
     await tester.pumpAndSettle();
     await _ask(tester, instance, 'When does the lease end?', 'In 2027.');
     await _openPastChats(tester);
+    expect(find.byTooltip('Delete chat'), findsNothing);
 
-    await tester.tap(find.byTooltip('Delete chat').last);
-    await tester.pumpAndSettle();
+    await _swipeAway(tester, 'Water costs?');
 
     expect(find.text('Water costs?'), findsNothing);
     expect(find.text('When does the lease end?'), findsOneWidget);
+    expect(find.text('Chat deleted'), findsOneWidget);
     expect(history.records, hasLength(1));
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Water costs?'), findsOneWidget);
+    expect(history.records, hasLength(2));
+    await tester.tap(find.text('Water costs?'));
+    await tester.pumpAndSettle();
+    expect(find.text('40 EUR.', findRichText: true), findsOneWidget);
   });
 
   testWidgets('all past chats can be deleted after confirming', (tester) async {
@@ -206,11 +220,11 @@ void main() {
     expect(find.text('No past chats'), findsOneWidget);
     expect(
       find.descendant(
-        of: find.byType(AppFrame),
+        of: find.byType(AppStateView),
         matching: find.byIcon(Icons.history),
       ),
       findsOneWidget,
-      reason: 'the empty history wears the Ink state look',
+      reason: 'the empty history is a whole-area state',
     );
     expect(history.records, isEmpty);
 

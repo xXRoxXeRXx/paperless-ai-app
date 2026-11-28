@@ -22,24 +22,16 @@ class AppMenuChip<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The menu picks by index, because it treats a null value as "closed
-    // without choosing", and null is a valid option here (for example
-    // "all").
     final selectedIndex = options.indexWhere((o) => o.value == selected);
     final label = options[selectedIndex < 0 ? 0 : selectedIndex].label;
-    return PopupMenuButton<int>(
-      tooltip: tooltip,
-      initialValue: selectedIndex < 0 ? null : selectedIndex,
-      onSelected: (index) => onSelected(options[index].value),
-      itemBuilder: (context) => [
-        for (final (index, option) in options.indexed)
-          CheckedPopupMenuItem<int>(
-            value: index,
-            checked: index == selectedIndex,
-            child: Text(option.label),
-          ),
-      ],
-      child: Chip(
+    return AppMenuAnchor<T>(
+      options: options,
+      selectedIndex: selectedIndex < 0 ? null : selectedIndex,
+      onSelected: onSelected,
+      builder: (context, toggle, focusNode) => ActionChip(
+        focusNode: focusNode,
+        tooltip: tooltip,
+        onPressed: toggle,
         avatar: Icon(icon),
         label: Row(
           mainAxisSize: MainAxisSize.min,

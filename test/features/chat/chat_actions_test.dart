@@ -193,7 +193,7 @@ void main() {
     expect(find.text('30 EUR.', findRichText: true), findsOneWidget);
   });
 
-  testWidgets('regenerating a failed answer asks again without it and '
+  testWidgets('trying a failed answer again asks again without it and '
       'replaces it, also in the history on the device', (tester) async {
     final instance = FakeInstance();
     final history = FakeChatHistoryStore();
@@ -209,7 +209,7 @@ void main() {
     );
 
     instance.chatChunks = [FakeSse.delta('30 EUR.'), FakeSse.done()];
-    await tester.tap(find.byTooltip('Regenerate answer'));
+    await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
 
     final sent = instance.requests.last.data as Map<Object?, Object?>;

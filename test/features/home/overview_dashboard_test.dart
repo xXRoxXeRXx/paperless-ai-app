@@ -1,8 +1,14 @@
 import 'dart:convert';
 
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:paperless_ai/core/theme/app_tokens.dart';
+import 'package:paperless_ai/core/theme/app_theme.dart';
+import 'package:paperless_ai/core/widgets/app_brand.dart';
+import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
+import 'package:paperless_ai/features/documents/presentation/documents_search_header.dart';
+
+import '../../support/app_shell.dart';
 
 import '../../support/fake_chat_history_store.dart';
 import '../../support/fake_credential_store.dart';
@@ -15,62 +21,370 @@ Future<void> _startConnected(
   FakeInstance instance, {
   FakeChatHistoryStore? history,
   Locale locale = const Locale('en'),
+  DateTime? now,
 }) => pumpTestApp(
   tester,
   locale: locale,
+  now: now,
   instance: instance,
   store: FakeCredentialStore(fakeInstanceCredentials),
   history: history,
 );
 
 void main() {
-  group('hero', () {
-    testWidgets('shows the Instance URL in Geist Mono, the version, the '
-        'archive mode and the username', (tester) async {
-      await _startConnected(tester, FakeInstance(version: '4.6.1'));
+  group('header', () {
+    testWidgets('shows the profile picture as a circle at the end of the app '
+        'bar, centred with the logo and title', (tester) async {
+      final instance = FakeInstance();
+      instance.keys[FakeInstance.validKey] = const FakeApiKey(hasAvatar: true);
+      await _startConnected(tester, instance);
 
-      final url = tester.widget<Text>(find.text('https://fake.instance'));
-      expect(url.style?.fontFamily, AppTypeTokens.monospaceFamily);
-      expect(find.text('v4.6.1'), findsOneWidget);
-      expect(find.text('Built-in Archive'), findsOneWidget);
-      expect(find.text('anna'), findsOneWidget);
+      final appBar = find.byType(AppBar);
+      final avatar = find.descendant(
+        of: appBar,
+        matching: find.byType(CircleAvatar),
+      );
+      expect(avatar, findsOneWidget);
+      final title = find.descendant(
+        of: appBar,
+        matching: find.text('Paperless-AI'),
+      );
+      final logo = find.descendant(
+        of: appBar,
+        matching: find.byType(AppBrandMark),
+      );
+      expect(
+        tester.getCenter(avatar).dy,
+        closeTo(tester.getCenter(title).dy, 1),
+      );
+      expect(
+        tester.getCenter(avatar).dy,
+        closeTo(tester.getCenter(logo).dy, 1),
+      );
+      expect(
+        tester.getCenter(avatar).dx,
+        greaterThan(tester.getCenter(title).dx),
+      );
+      final size = tester.getSize(avatar);
+      expect(size.width, size.height);
     });
 
-    testWidgets('shows Companion Mode, and no username for a legacy key', (
+    testWidgets('without a profile picture shows the initials of the '
+        'display name in a coloured circle instead', (tester) async {
+      final instance = FakeInstance();
+      instance.keys[FakeInstance.validKey] = const FakeApiKey(
+        displayName: 'Anna Schmidt',
+      );
+      await _startConnected(tester, instance);
+
+      final avatar = find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(CircleAvatar),
+      );
+      expect(avatar, findsOneWidget);
+      expect(
+        find.descendant(of: avatar, matching: find.text('AS')),
+        findsOneWidget,
+      );
+      final circle = tester.widget<CircleAvatar>(avatar);
+      final colors = Theme.of(tester.element(avatar)).colorScheme;
+      expect(circle.backgroundColor, colors.primaryContainer);
+      expect(circle.foregroundColor, colors.onPrimaryContainer);
+      expect(
+        _shownStyle(tester, find.text('AS')).color,
+        colors.onPrimaryContainer,
+      );
+    });
+
+    testWidgets('without a display name takes the initial of the username', (
       tester,
     ) async {
-      final instance = FakeInstance()..archiveMode = FakeArchiveMode.paperless;
+      await _startConnected(tester, FakeInstance());
+
+      final avatar = find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(CircleAvatar),
+      );
+      expect(
+        find.descendant(of: avatar, matching: find.text('A')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a key without a user shows no avatar at all', (tester) async {
+      final instance = FakeInstance();
       instance.keys[FakeInstance.validKey] = const FakeApiKey.legacy();
       await _startConnected(tester, instance);
 
-      expect(find.text('Companion Mode'), findsOneWidget);
-      expect(find.text('anna'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byType(CircleAvatar),
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets('the app bar shows the logo mark and a large '
+        '"Paperless-AI" title, without a version', (tester) async {
+      await _startConnected(tester, FakeInstance(version: '4.6.1'));
+
+      final appBar = find.byType(AppBar);
+      expect(
+        find.descendant(of: appBar, matching: find.byType(AppBrandMark)),
+        findsOneWidget,
+      );
+      final title = find.descendant(
+        of: appBar,
+        matching: find.text('Paperless-AI'),
+      );
+      expect(title, findsOneWidget);
+      expect(
+        _shownStyle(tester, title).fontSize,
+        Theme.of(tester.element(title)).textTheme.headlineSmall?.fontSize,
+      );
+      expect(find.text('v4.6.1'), findsNothing);
+    });
+
+    testWidgets('the other tabs title their app bars in the same size and '
+        'weight', (tester) async {
+      await _startConnected(tester, FakeInstance());
+      final brand = _shownStyle(
+        tester,
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('Paperless-AI'),
+        ),
+      );
+
+      await openTab(tester, 'Documents');
+      final documents = _shownStyle(
+        tester,
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('Documents'),
+        ),
+      );
+
+      expect(documents.fontSize, brand.fontSize);
+      expect(documents.fontWeight, brand.fontWeight);
+    });
+
+    testWidgets('leaves out the connection card and the quick actions', (
+      tester,
+    ) async {
+      await _startConnected(tester, FakeInstance());
+
+      expect(find.text('You are connected'), findsNothing);
+      expect(find.text('https://fake.instance'), findsNothing);
+      expect(find.text('Quick actions'), findsNothing);
+      expect(find.text('Browse documents'), findsNothing);
+      expect(find.text('Archive Chat'), findsNothing);
+      expect(find.text('Past chats'), findsNothing);
+      expect(find.text('Libraries'), findsNothing);
     });
   });
 
-  group('quick actions', () {
-    testWidgets('browse Documents opens the Documents tab', (tester) async {
-      await _startConnected(tester, FakeInstance());
+  group('greeting', () {
+    // Friday, 27 November 2026.
+    DateTime at(int hour) => DateTime(2026, 11, 27, hour, 30);
 
-      await tester.tap(find.text('Browse documents'));
+    testWidgets('shows the date above a morning greeting with the '
+        'username', (tester) async {
+      await _startConnected(tester, FakeInstance(), now: at(8));
+
+      final date = find.text('Friday, November 27');
+      final greeting = find.text('Good morning anna');
+      expect(date, findsOneWidget);
+      expect(greeting, findsOneWidget);
+      expect(
+        tester.getTopLeft(date).dy,
+        lessThan(tester.getTopLeft(greeting).dy),
+      );
+      expect(tester.widget<Text>(date).style?.color, _ink(tester, date).muted);
+    });
+
+    testWidgets('sets the date at the right edge, centred between the app '
+        'bar and the greeting', (tester) async {
+      await _startConnected(tester, FakeInstance(), now: at(8));
+
+      final date = tester.getRect(find.text('Friday, November 27'));
+      final greeting = tester.getRect(find.text('Good morning anna'));
+      final bar = tester.getRect(find.byType(AppBar));
+      final screen = tester.getSize(find.byType(Scaffold).first);
+      expect(date.right, closeTo(screen.width - 12, 1));
+      expect(date.top - bar.bottom, closeTo(greeting.top - date.bottom, 1));
+    });
+
+    testWidgets('greets in the afternoon and in the evening', (tester) async {
+      await _startConnected(tester, FakeInstance(), now: at(14));
+      expect(find.text('Good afternoon anna'), findsOneWidget);
+
+      await _startConnected(tester, FakeInstance(), now: at(20));
+      expect(find.text('Good evening anna'), findsOneWidget);
+    });
+
+    testWidgets('leaves out the comma and name for a key without a '
+        'username', (tester) async {
+      final instance = FakeInstance();
+      instance.keys[FakeInstance.validKey] = const FakeApiKey.legacy();
+      await _startConnected(tester, instance, now: at(8));
+
+      expect(find.text('Good morning'), findsOneWidget);
+      expect(find.textContaining('Good morning,'), findsNothing);
+    });
+
+    testWidgets('greets by the display name when the Instance reports one', (
+      tester,
+    ) async {
+      final instance = FakeInstance();
+      instance.keys[FakeInstance.validKey] = const FakeApiKey(
+        displayName: 'Anna Schmidt',
+      );
+      await _startConnected(tester, instance, now: at(8));
+
+      expect(find.text('Good morning Anna Schmidt'), findsOneWidget);
+      expect(find.text('Good morning anna'), findsNothing);
+    });
+
+    testWidgets('falls back to the username when the display name is empty', (
+      tester,
+    ) async {
+      final instance = FakeInstance();
+      instance.keys[FakeInstance.validKey] = const FakeApiKey(
+        displayName: '  ',
+      );
+      await _startConnected(tester, instance, now: at(8));
+
+      expect(find.text('Good morning anna'), findsOneWidget);
+    });
+
+    testWidgets('German: date and greetings are translated', (tester) async {
+      const de = Locale('de');
+      await _startConnected(tester, FakeInstance(), now: at(8), locale: de);
+      expect(find.text('Freitag, 27. November'), findsOneWidget);
+      expect(find.text('Guten Morgen anna'), findsOneWidget);
+
+      await _startConnected(tester, FakeInstance(), now: at(14), locale: de);
+      expect(find.text('Guten Tag anna'), findsOneWidget);
+
+      final legacy = FakeInstance();
+      legacy.keys[FakeInstance.validKey] = const FakeApiKey.legacy();
+      await _startConnected(tester, legacy, now: at(20), locale: de);
+      expect(find.text('Guten Abend'), findsOneWidget);
+    });
+  });
+
+  group('search', () {
+    testWidgets('sits flat in the app bar, above the date and greeting, '
+        'without filter or semantic toggle', (tester) async {
+      final instance = FakeInstance()
+        ..semanticSources = const [
+          FakeSemanticSource(9, title: 'Electricity bill', score: 0.9),
+        ];
+      await _startConnected(tester, instance, now: _morning);
+
+      final field = _overviewSearchField();
+      expect(field, findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(AppBar), matching: field),
+        findsOneWidget,
+      );
+      final bar = tester.widget<SearchBar>(find.byType(SearchBar));
+      expect(bar.elevation?.resolve({}), 0);
+      expect(
+        tester.getTopLeft(field).dy,
+        lessThan(tester.getTopLeft(find.text('Friday, November 27')).dy),
+      );
+      expect(find.byTooltip('Search by meaning'), findsNothing);
+      expect(find.byTooltip('Filters'), findsNothing);
+    });
+
+    testWidgets('submitting a query shows the matching Documents in the '
+        'Documents tab and clears the Overview field', (tester) async {
+      final instance = FakeInstance()
+        ..documents = const [
+          FakeDocument(1, title: 'Gas bill'),
+          FakeDocument(2, title: 'Water bill'),
+        ];
+      await _startConnected(tester, instance);
+
+      await tester.enterText(_overviewSearchField(), '  gas ');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
 
       expect(_selectedTab(tester), 1);
+      expect(find.text('Gas bill'), findsOneWidget);
+      expect(find.text('Water bill'), findsNothing);
+      expect(
+        instance.requests.where(
+          (r) =>
+              r.uri.path == '/api/documents' &&
+              r.uri.queryParameters['q'] == 'gas',
+        ),
+        isNotEmpty,
+      );
+      expect(_searchText(tester, find.byType(DocumentsSearchHeader)), 'gas');
+
+      await openTab(tester, 'Overview');
+      expect(_searchText(tester, overviewScreen), isEmpty);
     });
 
-    testWidgets('a key without read permission gets browsing explained and '
-        'disabled', (tester) async {
+    testWidgets('shows the words in the Documents search field also when '
+        'the Documents tab was open before', (tester) async {
+      final instance = FakeInstance()
+        ..documents = const [
+          FakeDocument(1, title: 'Gas bill'),
+          FakeDocument(2, title: 'Water bill'),
+        ];
+      await _startConnected(tester, instance);
+      await openTab(tester, 'Documents');
+      await openTab(tester, 'Overview');
+
+      await tester.enterText(_overviewSearchField(), 'water');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(_selectedTab(tester), 1);
+      expect(find.text('Water bill'), findsOneWidget);
+      expect(find.text('Gas bill'), findsNothing);
+      expect(_searchText(tester, find.byType(DocumentsSearchHeader)), 'water');
+    });
+
+    testWidgets('searches by keywords even when the Documents tab was left '
+        'in semantic search', (tester) async {
+      final instance = FakeInstance()
+        ..documents = const [FakeDocument(1, title: 'Gas bill')]
+        ..semanticSources = const [
+          FakeSemanticSource(9, title: 'Electricity bill', score: 0.9),
+        ];
+      await _startConnected(tester, instance);
+      await openTab(tester, 'Documents');
+      await tester.tap(find.byTooltip('Search by meaning'));
+      await tester.pumpAndSettle();
+      await openTab(tester, 'Overview');
+
+      await tester.enterText(_overviewSearchField(), 'gas');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Search by meaning'), findsOneWidget);
+      expect(find.text('Gas bill'), findsOneWidget);
+      expect(_searchText(tester, find.byType(DocumentsSearchHeader)), 'gas');
+    });
+
+    testWidgets('a blank query stays on the Overview and searches nothing', (
+      tester,
+    ) async {
       final instance = FakeInstance();
-      instance.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'chat'});
       await _startConnected(tester, instance);
 
-      expect(
-        find.text('Your API Key lacks the read permission.'),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('Browse documents'));
+      await tester.enterText(_overviewSearchField(), '   ');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
+
       expect(_selectedTab(tester), 0);
+      expect(find.byType(DocumentsSearchHeader), findsNothing);
     });
   });
 
@@ -86,10 +400,18 @@ void main() {
         ];
       await _startConnected(tester, instance);
 
-      await tester.scrollUntilVisible(find.text('Recent documents'), 100);
+      await tester.scrollUntilVisible(
+        find.text('Recent documents'),
+        100,
+        scrollable: overviewList,
+      );
       await tester.pumpAndSettle();
       final newest = find.text('Newest');
-      await tester.scrollUntilVisible(find.text('Middle'), 100);
+      await tester.scrollUntilVisible(
+        find.text('Middle'),
+        100,
+        scrollable: overviewList,
+      );
       await tester.pumpAndSettle();
       expect(newest, findsOneWidget);
       expect(find.text('Newer'), findsOneWidget);
@@ -100,11 +422,107 @@ void main() {
       await tester.tap(newest);
       await tester.pumpAndSettle();
 
-      expect(find.text('Details'), findsOneWidget);
+      expect(find.byTooltip('Details'), findsOneWidget);
       expect(
         instance.requests.where((r) => r.uri.path == '/api/documents/2'),
         isNotEmpty,
       );
+    });
+
+    testWidgets('show the same row as the Documents list: thumbnail, '
+        'correspondent above the title, the date beside it and the tag '
+        'names below', (tester) async {
+      final instance = FakeInstance()
+        ..documents = const [
+          FakeDocument(
+            1,
+            title: 'Gas bill',
+            created: '2026-10-03',
+            added: '2026-11-20T08:00:00Z',
+            correspondent: 3,
+            tags: [5, 7],
+          ),
+          FakeDocument(
+            2,
+            title: 'Rent',
+            created: '2026-09-01',
+            added: '2026-11-10T08:00:00Z',
+            correspondent: null,
+            tags: [],
+          ),
+        ];
+      await _startConnected(tester, instance);
+
+      await tester.scrollUntilVisible(
+        find.text('Rent'),
+        100,
+        scrollable: overviewList,
+      );
+      await tester.pumpAndSettle();
+
+      for (final title in ['Gas bill', 'Rent']) {
+        final row = find.ancestor(
+          of: find.text(title),
+          matching: find.byType(ListTile),
+        );
+        expect(
+          find.descendant(of: row, matching: find.byType(Image)),
+          findsOneWidget,
+          reason: '$title shows its thumbnail',
+        );
+      }
+      expect(find.text('ACME Corp'), findsOneWidget);
+      expect(find.text('Oct 3'), findsOneWidget);
+      expect(find.text('Invoice · Tax'), findsOneWidget);
+      final correspondentTop = tester.getTopLeft(find.text('ACME Corp')).dy;
+      final titleTop = tester.getTopLeft(find.text('Gas bill')).dy;
+      final tagsTop = tester.getTopLeft(find.text('Invoice · Tax')).dy;
+      expect(correspondentTop, lessThan(titleTop));
+      expect(titleTop, lessThan(tagsTop));
+    });
+
+    testWidgets('sit each in a card of its own, apart from the next', (
+      tester,
+    ) async {
+      final instance = FakeInstance()
+        ..documents = const [
+          FakeDocument(1, title: 'Gas bill', added: '2026-11-20T08:00:00Z'),
+          FakeDocument(2, title: 'Rent', added: '2026-11-10T08:00:00Z'),
+        ];
+      await _startConnected(tester, instance);
+
+      await tester.scrollUntilVisible(
+        find.text('Rent'),
+        100,
+        scrollable: overviewList,
+      );
+      await tester.pumpAndSettle();
+
+      _expectSeparateCards(tester, find.text('Gas bill'), find.text('Rent'));
+    });
+
+    testWidgets('keep a long title to one line, ending in an ellipsis', (
+      tester,
+    ) async {
+      const long =
+          'Annual statement of the municipal utilities for electricity, '
+          'gas and water, including the meter readings of every quarter';
+      final instance = FakeInstance()
+        ..documents = const [
+          FakeDocument(1, title: long, added: '2026-11-20T08:00:00Z'),
+        ];
+      await _startConnected(tester, instance);
+
+      await tester.scrollUntilVisible(
+        find.text(long),
+        100,
+        scrollable: overviewList,
+      );
+      await tester.pumpAndSettle();
+
+      final title = tester.widget<Text>(find.text(long));
+      expect(title.maxLines, 1);
+      expect(title.overflow, TextOverflow.ellipsis);
     });
 
     testWidgets('pull to refresh brings in a newly added Document', (
@@ -112,20 +530,24 @@ void main() {
     ) async {
       final instance = FakeInstance()
         ..documents = const [FakeDocument(1, title: 'Old letter')];
-      await _startConnected(tester, instance);
+      await _startConnected(tester, instance, now: DateTime(2026, 11, 27, 8));
       instance.documents = const [
         FakeDocument(2, title: 'New letter', added: '2026-11-25T08:00:00Z'),
         FakeDocument(1, title: 'Old letter'),
       ];
 
       await tester.fling(
-        find.text('You are connected'),
+        find.text('Good morning anna'),
         const Offset(0, 400),
         1000,
       );
       await tester.pumpAndSettle();
 
-      await tester.scrollUntilVisible(find.text('New letter'), 100);
+      await tester.scrollUntilVisible(
+        find.text('New letter'),
+        100,
+        scrollable: overviewList,
+      );
       expect(find.text('New letter'), findsOneWidget);
     });
 
@@ -142,7 +564,7 @@ void main() {
       await _startConnected(tester, instance);
 
       final failed = find.text('Could not load the latest documents.');
-      await tester.scrollUntilVisible(failed, 100);
+      await tester.scrollUntilVisible(failed, 100, scrollable: overviewList);
       expect(find.text('Gas bill'), findsNothing);
 
       instance.failRequest = null;
@@ -163,7 +585,11 @@ void main() {
       instance.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'chat'});
       await _startConnected(tester, instance);
 
-      await tester.scrollUntilVisible(find.text('Recent chats'), 100);
+      await tester.scrollUntilVisible(
+        find.text('Recent chats'),
+        100,
+        scrollable: overviewList,
+      );
       expect(find.text('Recent documents'), findsNothing);
     });
   });
@@ -179,13 +605,39 @@ void main() {
       _saveChat(history, 'archive-4', 'Fourth question', day: 4);
       await _startConnected(tester, FakeInstance(), history: history);
 
-      await tester.scrollUntilVisible(find.text('Second question'), 100);
+      await tester.scrollUntilVisible(
+        find.text('Second question'),
+        100,
+        scrollable: overviewList,
+      );
       await tester.pumpAndSettle();
       expect(find.text('First question'), findsNothing);
       final fourth = tester.getTopLeft(find.text('Fourth question')).dy;
       final third = tester.getTopLeft(find.text('Third question')).dy;
       final second = tester.getTopLeft(find.text('Second question')).dy;
       expect(fourth < third && third < second, isTrue);
+    });
+
+    testWidgets('sit each in a card of its own, apart from the next', (
+      tester,
+    ) async {
+      final history = FakeChatHistoryStore();
+      _saveChat(history, 'archive-1', 'First question', day: 1);
+      _saveChat(history, 'archive-2', 'Second question', day: 2);
+      await _startConnected(tester, FakeInstance(), history: history);
+
+      await tester.scrollUntilVisible(
+        find.text('First question'),
+        100,
+        scrollable: overviewList,
+      );
+      await tester.pumpAndSettle();
+
+      _expectSeparateCards(
+        tester,
+        find.text('Second question'),
+        find.text('First question'),
+      );
     });
 
     testWidgets('tapping a past Archive Chat resumes it in the Chat tab', (
@@ -226,23 +678,42 @@ void main() {
       await tester.scrollUntilVisible(
         find.text('Your chats will show up here.'),
         100,
+        scrollable: overviewList,
       );
       expect(find.text('Your chats will show up here.'), findsOneWidget);
     });
   });
 
-  testWidgets('German: quick actions and previews are translated', (
-    tester,
-  ) async {
+  testWidgets('German: previews are translated', (tester) async {
     await _startConnected(tester, FakeInstance(), locale: const Locale('de'));
 
-    expect(find.text('Schnellzugriff'), findsOneWidget);
-    expect(find.text('Dokumente ansehen'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Letzte Chats'), 100);
+    await tester.scrollUntilVisible(
+      find.text('Letzte Chats'),
+      100,
+      scrollable: overviewList,
+    );
     expect(find.text('Neueste Dokumente'), findsOneWidget);
     expect(find.text('Deine Chats erscheinen hier.'), findsOneWidget);
   });
 }
+
+/// Friday, 27 November 2026, in the morning.
+final _morning = DateTime(2026, 11, 27, 8, 30);
+
+/// The search field on the Overview.
+Finder _overviewSearchField() =>
+    find.descendant(of: overviewScreen, matching: find.byType(TextField));
+
+/// The text in the search field inside [area].
+String _searchText(WidgetTester tester, Finder area) => tester
+    .widget<TextField>(
+      find.descendant(of: area, matching: find.byType(TextField)),
+    )
+    .controller!
+    .text;
+
+AppInk _ink(WidgetTester tester, Finder finder) =>
+    Theme.of(tester.element(finder)).extension<AppInk>()!;
 
 int _selectedTab(WidgetTester tester) =>
     tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex;
@@ -264,10 +735,27 @@ void _saveChat(
   ],
 });
 
+/// Expects the recent items [upper] and [lower] each on a surface of its
+/// own, the Material 3 segmented-list hairline (2dp) apart.
+void _expectSeparateCards(WidgetTester tester, Finder upper, Finder lower) {
+  Finder segment(Finder item) =>
+      find.ancestor(of: item, matching: find.byType(AppListSegment));
+  expect(segment(upper), findsOneWidget);
+  expect(segment(lower), findsOneWidget);
+  final upperRect = tester.getRect(segment(upper));
+  final lowerRect = tester.getRect(segment(lower));
+  expect(lowerRect.top - upperRect.bottom, 2);
+}
+
 /// Scrolls the Overview to the recent item [target] and taps it.
 Future<void> _tapRecent(WidgetTester tester, Finder target) async {
-  await tester.scrollUntilVisible(target, 100);
+  await tester.scrollUntilVisible(target, 100, scrollable: overviewList);
   await tester.pumpAndSettle();
   await tester.tap(target);
   await tester.pumpAndSettle();
 }
+
+/// The style [text] is painted in, after the app bar's and the theme's
+/// defaults are applied.
+TextStyle _shownStyle(WidgetTester tester, Finder text) =>
+    tester.renderObject<RenderParagraph>(text).text.style!;
