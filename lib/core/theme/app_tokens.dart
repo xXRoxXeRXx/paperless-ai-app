@@ -120,6 +120,13 @@ abstract final class AppSizeTokens {
   static const stateIcon = 48.0;
 }
 
+/// Opacity values for translucent overlays.
+abstract final class AppOpacityTokens {
+  /// Semi-transparent status bar scrim over scrolling content when a floating
+  /// app bar scrolls away (Overview).
+  static const statusBarScrim = 0.72;
+}
+
 /// Ready-made radii built from [AppShapeTokens].
 abstract final class AppRadii {
   static const medium = BorderRadius.all(

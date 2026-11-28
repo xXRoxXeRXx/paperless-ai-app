@@ -10,7 +10,10 @@ final overviewScreen = find.byType(HomeScreen);
 /// Overview has more than one.
 final overviewList = find
     .descendant(
-      of: find.descendant(of: overviewScreen, matching: find.byType(ListView)),
+      of: find.descendant(
+        of: overviewScreen,
+        matching: find.byType(CustomScrollView),
+      ),
       matching: find.byType(Scrollable),
     )
     .first;

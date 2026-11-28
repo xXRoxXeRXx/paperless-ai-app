@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:paperless_ai/core/theme/app_theme.dart';
 import 'package:paperless_ai/core/widgets/app_brand.dart';
 import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
 import 'package:paperless_ai/features/documents/presentation/documents_search_header.dart';
@@ -33,37 +32,43 @@ Future<void> _startConnected(
 
 void main() {
   group('header', () {
-    testWidgets('shows the profile picture as a circle at the end of the app '
-        'bar, centred with the logo and title', (tester) async {
+    testWidgets('shows logo left, search field beside it and avatar on the '
+        'right, all vertically centred', (tester) async {
       final instance = FakeInstance();
       instance.keys[FakeInstance.validKey] = const FakeApiKey(hasAvatar: true);
       await _startConnected(tester, instance);
 
-      final appBar = find.byType(AppBar);
-      final avatar = find.descendant(
-        of: appBar,
-        matching: find.byType(CircleAvatar),
-      );
-      expect(avatar, findsOneWidget);
-      final title = find.descendant(
-        of: appBar,
-        matching: find.text('Paperless-AI'),
-      );
+      final appBar = find.byType(SliverAppBar);
       final logo = find.descendant(
         of: appBar,
         matching: find.byType(AppBrandMark),
       );
-      expect(
-        tester.getCenter(avatar).dy,
-        closeTo(tester.getCenter(title).dy, 1),
+      final search = find.descendant(
+        of: appBar,
+        matching: find.byType(SearchBar),
       );
+      final avatar = find.descendant(
+        of: appBar,
+        matching: find.byType(CircleAvatar),
+      );
+      expect(logo, findsOneWidget);
+      expect(search, findsOneWidget);
+      expect(avatar, findsOneWidget);
       expect(
         tester.getCenter(avatar).dy,
         closeTo(tester.getCenter(logo).dy, 1),
       );
       expect(
-        tester.getCenter(avatar).dx,
-        greaterThan(tester.getCenter(title).dx),
+        tester.getCenter(search).dy,
+        closeTo(tester.getCenter(logo).dy, 1),
+      );
+      expect(
+        tester.getRect(logo).right,
+        lessThan(tester.getRect(search).left),
+      );
+      expect(
+        tester.getRect(search).right,
+        lessThan(tester.getRect(avatar).left),
       );
       final size = tester.getSize(avatar);
       expect(size.width, size.height);
@@ -147,49 +152,89 @@ void main() {
       expect(find.widgetWithText(AppBar, 'Settings'), findsOneWidget);
     });
 
-    testWidgets('the app bar shows the logo mark and a large '
-        '"Paperless-AI" title, without a version', (tester) async {
+    testWidgets('the app bar shows the logo mark without "Paperless-AI" text '
+        'or a version', (tester) async {
       await _startConnected(tester, FakeInstance(version: '4.6.1'));
 
-      final appBar = find.byType(AppBar);
+      final appBar = find.byType(SliverAppBar);
       expect(
         find.descendant(of: appBar, matching: find.byType(AppBrandMark)),
         findsOneWidget,
       );
-      final title = find.descendant(
-        of: appBar,
-        matching: find.text('Paperless-AI'),
-      );
-      expect(title, findsOneWidget);
       expect(
-        _shownStyle(tester, title).fontSize,
-        Theme.of(tester.element(title)).textTheme.headlineSmall?.fontSize,
+        find.descendant(of: appBar, matching: find.text('Paperless-AI')),
+        findsNothing,
       );
       expect(find.text('v4.6.1'), findsNothing);
     });
 
-    testWidgets('the other tabs title their app bars in the same size and '
-        'weight', (tester) async {
+    testWidgets('the other tabs title their app bars in headlineSmall', (
+      tester,
+    ) async {
       await _startConnected(tester, FakeInstance());
-      final brand = _shownStyle(
-        tester,
-        find.descendant(
-          of: find.byType(AppBar),
-          matching: find.text('Paperless-AI'),
-        ),
-      );
 
       await openTab(tester, 'Documents');
-      final documents = _shownStyle(
-        tester,
-        find.descendant(
-          of: find.byType(AppBar),
-          matching: find.text('Documents'),
-        ),
+      final documentsTitle = find.descendant(
+        of: find.byType(AppBar),
+        matching: find.text('Documents'),
       );
+      final documents = _shownStyle(tester, documentsTitle);
+      final expected = Theme.of(
+        tester.element(documentsTitle),
+      ).textTheme.headlineSmall!;
 
-      expect(documents.fontSize, brand.fontSize);
-      expect(documents.fontWeight, brand.fontWeight);
+      expect(documents.fontSize, expected.fontSize);
+      expect(documents.fontWeight, expected.fontWeight);
+    });
+
+    testWidgets('the floating app bar scrolls away on scroll down and returns '
+        'when scrolling up', (tester) async {
+      final instance = FakeInstance()
+        ..documents = [
+          for (var i = 1; i <= 3; i++)
+            FakeDocument(i, title: 'Document $i', added: '2026-11-20T08:00:00Z'),
+        ];
+      final history = FakeChatHistoryStore();
+      _saveChat(history, 'archive-1', 'First question', day: 1);
+      _saveChat(history, 'archive-2', 'Second question', day: 2);
+      _saveChat(history, 'archive-3', 'Third question', day: 3);
+      await _startConnected(tester, instance, history: history);
+
+      final searchBar = find.byType(SearchBar);
+      expect(searchBar, findsOneWidget);
+      final initialTop = tester.getTopLeft(searchBar).dy;
+
+      // Scroll down far enough to push the floating app bar off screen.
+      await tester.drag(overviewList, const Offset(0, -300));
+      await tester.pumpAndSettle();
+      expect(searchBar, findsNothing);
+
+      // Scrolling back up brings the floating app bar back immediately.
+      await tester.timedDrag(
+        overviewList,
+        const Offset(0, 120),
+        const Duration(milliseconds: 200),
+      );
+      await tester.pumpAndSettle();
+      expect(searchBar, findsOneWidget);
+      expect(tester.getTopLeft(searchBar).dy, closeTo(initialTop, 1));
+    });
+
+    testWidgets('paints a semi-transparent status bar scrim at the top when '
+        'the view has status bar padding', (tester) async {
+      tester.view.padding = const FakeViewPadding(top: 24);
+      addTearDown(tester.view.resetPadding);
+
+      await _startConnected(tester, FakeInstance());
+
+      final scrimFinder = find.byKey(const Key('overview-status-bar-scrim'));
+      expect(scrimFinder, findsOneWidget);
+      final rect = tester.getRect(scrimFinder);
+      expect(rect.top, 0);
+      expect(rect.height, closeTo(24 / tester.view.devicePixelRatio, 0.5));
+      final color = tester.widget<ColoredBox>(scrimFinder).color;
+      expect(color.a, greaterThan(0));
+      expect(color.a, lessThan(1));
     });
 
     testWidgets('leaves out the connection card and the quick actions', (
@@ -211,31 +256,21 @@ void main() {
     // Friday, 27 November 2026.
     DateTime at(int hour) => DateTime(2026, 11, 27, hour, 30);
 
-    testWidgets('shows the date above a morning greeting with the '
-        'username', (tester) async {
+    testWidgets('shows a morning greeting with the username, without a date', (
+      tester,
+    ) async {
       await _startConnected(tester, FakeInstance(), now: at(8));
 
-      final date = find.text('Friday, November 27');
-      final greeting = find.text('Good morning anna');
-      expect(date, findsOneWidget);
-      expect(greeting, findsOneWidget);
-      expect(
-        tester.getTopLeft(date).dy,
-        lessThan(tester.getTopLeft(greeting).dy),
-      );
-      expect(tester.widget<Text>(date).style?.color, _ink(tester, date).muted);
+      expect(find.text('Friday, November 27'), findsNothing);
+      expect(find.text('Good morning anna'), findsOneWidget);
     });
 
-    testWidgets('sets the date at the right edge, centred between the app '
-        'bar and the greeting', (tester) async {
+    testWidgets('sets the greeting 12dp below the app bar', (tester) async {
       await _startConnected(tester, FakeInstance(), now: at(8));
 
-      final date = tester.getRect(find.text('Friday, November 27'));
       final greeting = tester.getRect(find.text('Good morning anna'));
       final bar = tester.getRect(find.byType(AppBar));
-      final screen = tester.getSize(find.byType(Scaffold).first);
-      expect(date.right, closeTo(screen.width - 12, 1));
-      expect(date.top - bar.bottom, closeTo(greeting.top - date.bottom, 1));
+      expect(greeting.top - bar.bottom, closeTo(12, 0.5));
     });
 
     testWidgets('greets in the afternoon and in the evening', (tester) async {
@@ -281,10 +316,12 @@ void main() {
       expect(find.text('Good morning anna'), findsOneWidget);
     });
 
-    testWidgets('German: date and greetings are translated', (tester) async {
+    testWidgets('German: greetings are translated and no date is shown', (
+      tester,
+    ) async {
       const de = Locale('de');
       await _startConnected(tester, FakeInstance(), now: at(8), locale: de);
-      expect(find.text('Freitag, 27. November'), findsOneWidget);
+      expect(find.text('Freitag, 27. November'), findsNothing);
       expect(find.text('Guten Morgen anna'), findsOneWidget);
 
       await _startConnected(tester, FakeInstance(), now: at(14), locale: de);
@@ -298,7 +335,7 @@ void main() {
   });
 
   group('search', () {
-    testWidgets('sits flat in the app bar, above the date and greeting, '
+    testWidgets('sits flat in the app bar, above the greeting, '
         'without filter or semantic toggle', (tester) async {
       final instance = FakeInstance()
         ..semanticSources = const [
@@ -309,14 +346,14 @@ void main() {
       final field = _overviewSearchField();
       expect(field, findsOneWidget);
       expect(
-        find.descendant(of: find.byType(AppBar), matching: field),
+        find.descendant(of: find.byType(SliverAppBar), matching: field),
         findsOneWidget,
       );
       final bar = tester.widget<SearchBar>(find.byType(SearchBar));
       expect(bar.elevation?.resolve({}), 0);
       expect(
         tester.getTopLeft(field).dy,
-        lessThan(tester.getTopLeft(find.text('Friday, November 27')).dy),
+        lessThan(tester.getTopLeft(find.text('Good morning anna')).dy),
       );
       expect(find.byTooltip('Search by meaning'), findsNothing);
       expect(find.byTooltip('Filters'), findsNothing);
@@ -733,9 +770,6 @@ String _searchText(WidgetTester tester, Finder area) => tester
     )
     .controller!
     .text;
-
-AppInk _ink(WidgetTester tester, Finder finder) =>
-    Theme.of(tester.element(finder)).extension<AppInk>()!;
 
 int _selectedTab(WidgetTester tester) =>
     tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex;
