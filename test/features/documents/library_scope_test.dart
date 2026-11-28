@@ -156,7 +156,9 @@ void main() {
       tester.element(find.byType(DocumentsScreen)),
     );
 
-    await container.read(connectionControllerProvider.notifier).disconnect();
+    await tester.runAsync(
+      () => container.read(connectionControllerProvider.notifier).disconnect(),
+    );
     await tester.pumpAndSettle();
 
     expect(container.read(documentQueryProvider).libraryId, isNull);

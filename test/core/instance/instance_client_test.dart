@@ -629,4 +629,57 @@ void main() {
       );
     });
   });
+
+  group('sign out', () {
+    test(
+      'DELETE /api/auth/token revokes the active API Key on the Instance',
+      () async {
+        final client = clientFor();
+
+        await client.signOut();
+
+        final request = instance.requests.single;
+        expect(request.method, 'DELETE');
+        expect(request.uri.path, '/api/auth/token');
+        expect(request.headers['x-api-key'], FakeInstance.validKey);
+
+        await expectLater(
+          client.getJson('/api/documents'),
+          throwsA(isA<UnauthorizedError>()),
+        );
+      },
+    );
+
+    test('revokes an API Key even when it has no scopes', () async {
+      instance.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {});
+      final client = clientFor();
+
+      await client.signOut();
+
+      expect(instance.keys.containsKey(FakeInstance.validKey), isFalse);
+    });
+
+    test('unknown or already-revoked API Key throws UnauthorizedError', () async {
+      await expectLater(
+        clientFor(key: 'pai_zzzz9999_wrongwrongwrongwrong').signOut(),
+        throwsA(isA<UnauthorizedError>()),
+      );
+    });
+
+    test('404 from DELETE /api/auth/token throws NotFoundError', () async {
+      instance.failRequest = (r) =>
+          r.method == 'DELETE' && r.uri.path == '/api/auth/token' ? 404 : null;
+
+      await expectLater(clientFor().signOut(), throwsA(isA<NotFoundError>()));
+    });
+
+    test('network failure throws UnreachableError', () async {
+      instance.networkFailure = FakeNetworkFailure.unreachable;
+
+      await expectLater(
+        clientFor().signOut(),
+        throwsA(isA<UnreachableError>()),
+      );
+    });
+  });
 }

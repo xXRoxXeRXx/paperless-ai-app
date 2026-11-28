@@ -573,7 +573,7 @@ class FakeInstance implements HttpClientAdapter {
         'code': 'admin_required',
       });
     }
-    if (!account.scopes.contains(route.scope)) {
+    if (route.scope != null && !account.scopes.contains(route.scope)) {
       return _json(403, {
         'error': namesMissingScope
             ? 'The API key does not have the "${route.scope}" scope'
@@ -734,6 +734,11 @@ class FakeInstance implements HttpClientAdapter {
   /// Routes by method and path pattern; path parameters are regex groups
   /// handed to the handler.
   static final List<_Route> _routes = [
+    _Route('DELETE', r'/api/auth/token', null, (fake, options, _) {
+      final key = _presentedKey(options);
+      if (key != null) fake.keys.remove(key);
+      return _json(200, {'ok': true});
+    }),
     _Route('GET', r'/api/documents', 'read', (fake, options, _) {
       return fake._listDocuments(options.uri.queryParameters);
     }),
@@ -1378,7 +1383,7 @@ class _Route {
 
   final String method;
   final RegExp pattern;
-  final String scope;
+  final String? scope;
 
   /// Members get 403 `admin_required` (checked before the scope).
   final bool adminOnly;
