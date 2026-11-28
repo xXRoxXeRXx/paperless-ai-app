@@ -40,6 +40,7 @@ class FakeApiKey {
   const FakeApiKey({
     this.scopes = allScopes,
     this.username = 'anna',
+    this.displayName,
     this.role = 'member',
     this.rateLimited = false,
     this.retryAfterSeconds = 12,
@@ -50,6 +51,7 @@ class FakeApiKey {
   const FakeApiKey.legacy()
     : scopes = allScopes,
       username = '',
+      displayName = null,
       role = 'admin',
       rateLimited = false,
       retryAfterSeconds = 12,
@@ -63,6 +65,9 @@ class FakeApiKey {
 
   final Set<String> scopes;
   final String username;
+
+  /// The user's display name (Paperless-AI 4.8+); null when none is set.
+  final String? displayName;
   final String role;
   final bool legacy;
 
@@ -77,6 +82,7 @@ class FakeApiKey {
   FakeApiKey copyWith({Set<String>? scopes, bool? rateLimited}) => FakeApiKey(
     scopes: scopes ?? this.scopes,
     username: username,
+    displayName: displayName,
     role: role,
     rateLimited: rateLimited ?? this.rateLimited,
     retryAfterSeconds: retryAfterSeconds,
@@ -546,6 +552,7 @@ class FakeInstance implements HttpClientAdapter {
         'user': {
           'id': 2,
           'username': account.username,
+          'displayName': account.displayName,
           if (is45) 'role': account.role,
         },
       'version': version,

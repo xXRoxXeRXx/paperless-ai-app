@@ -9,8 +9,8 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
 /// The head of the Overview: today's date, muted, above a greeting for the
-/// time of day that names the user when the API Key has a username (from
-/// the [Capabilities]).
+/// time of day that names the user by their display name, or else their
+/// username, when the API Key has a user (from the [Capabilities]).
 class OverviewGreeting extends ConsumerWidget {
   const OverviewGreeting({super.key});
 
@@ -19,7 +19,7 @@ class OverviewGreeting extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final textTheme = Theme.of(context).textTheme;
     final now = ref.watch(nowProvider)();
-    final username = ref.watch(capabilitiesProvider).value?.username;
+    final username = ref.watch(capabilitiesProvider).value?.userName;
     final locale = Localizations.localeOf(context).toLanguageTag();
     // The date sits at the right edge, centred between the app bar and the
     // greeting: the list's top padding above it, the same space below.

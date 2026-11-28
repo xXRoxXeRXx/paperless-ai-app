@@ -142,6 +142,31 @@ void main() {
       expect(find.textContaining('Good morning,'), findsNothing);
     });
 
+    testWidgets('greets by the display name when the Instance reports one', (
+      tester,
+    ) async {
+      final instance = FakeInstance();
+      instance.keys[FakeInstance.validKey] = const FakeApiKey(
+        displayName: 'Anna Schmidt',
+      );
+      await _startConnected(tester, instance, now: at(8));
+
+      expect(find.text('Good morning Anna Schmidt'), findsOneWidget);
+      expect(find.text('Good morning anna'), findsNothing);
+    });
+
+    testWidgets('falls back to the username when the display name is empty', (
+      tester,
+    ) async {
+      final instance = FakeInstance();
+      instance.keys[FakeInstance.validKey] = const FakeApiKey(
+        displayName: '  ',
+      );
+      await _startConnected(tester, instance, now: at(8));
+
+      expect(find.text('Good morning anna'), findsOneWidget);
+    });
+
     testWidgets('German: date and greetings are translated', (tester) async {
       const de = Locale('de');
       await _startConnected(tester, FakeInstance(), now: at(8), locale: de);

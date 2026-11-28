@@ -41,6 +41,7 @@ class Capabilities {
     this.libraries = const [],
     this.uploadLibraries = const [],
     this.username,
+    this.displayName,
   });
 
   /// Derives the Capabilities from what the Instance reported.
@@ -76,6 +77,7 @@ class Capabilities {
       archiveMode: archive.mode,
       instanceVersion: session.version,
       username: session.user?.username,
+      displayName: session.user?.displayName,
       canRead: scopes.read,
       archiveChat: session.ragEnabled
           ? documentChat
@@ -97,6 +99,13 @@ class Capabilities {
 
   /// The user behind the API Key. Null for the pre-4.5 global key.
   final String? username;
+
+  /// The user's display name; null when none is set or the Instance is
+  /// older than 4.8.
+  final String? displayName;
+
+  /// How to address the user: the display name, or else the username.
+  String? get userName => displayName ?? username;
 
   /// The key may read Documents (`read` scope).
   final bool canRead;
