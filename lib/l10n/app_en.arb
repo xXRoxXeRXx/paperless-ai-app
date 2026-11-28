@@ -1770,5 +1770,76 @@
   "capabilityNoWritableLibrary": "No writable library",
   "@capabilityNoWritableLibrary": {
     "description": "Status text when the API Key may upload but has no writable Library."
+  },
+  "documentsSelectedCount": "{count} selected",
+  "@documentsSelectedCount": {
+    "description": "Document list multiselect: contextual app bar title showing how many Documents are selected.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "documentsSelectionClose": "Close selection",
+  "@documentsSelectionClose": {
+    "description": "Document list multiselect: tooltip of the button that exits selection mode."
+  },
+  "documentsSelectAll": "Select all",
+  "@documentsSelectAll": {
+    "description": "Document list multiselect: tooltip of the button that selects all loaded deletable Documents."
+  },
+  "documentsDeselectAll": "Clear selection",
+  "@documentsDeselectAll": {
+    "description": "Document list multiselect: tooltip of the button that clears the current selection."
+  },
+  "documentsDeleteSelected": "Delete selected",
+  "@documentsDeleteSelected": {
+    "description": "Document list multiselect: tooltip of the button that deletes all selected Documents."
+  },
+  "documentsDeleteManyConfirmTitle": "Delete {count} documents?",
+  "@documentsDeleteManyConfirmTitle": {
+    "description": "Document list multiselect: confirmation dialog title before deleting multiple Documents.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "documentsDeleteManyConfirmBody": "These {count} documents will be permanently deleted from your Instance. This cannot be undone.",
+  "@documentsDeleteManyConfirmBody": {
+    "description": "Document list multiselect: confirmation dialog body before deleting multiple Documents.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "documentsDeletedMany": "{count, plural, =1{1 document deleted.} other{{count} documents deleted.}}",
+  "@documentsDeletedMany": {
+    "description": "Document list multiselect: snackbar shown after deleting selected Documents.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "documentsDeletePartialFailure": "{deleted} of {total} documents deleted, {failed} failed.",
+  "@documentsDeletePartialFailure": {
+    "description": "Document list multiselect: snackbar shown when some selected Documents were deleted and others failed.",
+    "placeholders": {
+      "deleted": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "documentsDeleteAllFailed": "Could not delete the selected documents.",
+  "@documentsDeleteAllFailed": {
+    "description": "Document list multiselect: snackbar shown when deleting every selected Document failed."
   }
 }

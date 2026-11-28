@@ -10,11 +10,13 @@ class AppCard extends StatelessWidget {
     super.key,
     required this.child,
     this.onTap,
+    this.onLongPress,
     this.selected = false,
   });
 
   final Widget child;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
 
   /// Marks the card as the item currently open, such as the Document shown
   /// beside the list on a wide screen.
@@ -35,7 +37,9 @@ class AppCard extends StatelessWidget {
             Radius.circular(AppCardTokens.containerRadius),
           ),
         ),
-        child: onTap == null ? child : InkWell(onTap: onTap, child: child),
+        child: onTap == null && onLongPress == null
+            ? child
+            : InkWell(onTap: onTap, onLongPress: onLongPress, child: child),
       ),
     );
   }

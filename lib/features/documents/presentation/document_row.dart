@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/clock/now.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../data/document.dart';
 import 'document_list_controller.dart';
@@ -49,6 +50,10 @@ class DocumentListRow extends ConsumerWidget {
     this.tagNames = const [],
     this.snippet,
     this.onTap,
+    this.onLongPress,
+    this.selectionMode = false,
+    this.isMultiSelected = false,
+    this.canSelect = true,
   });
 
   final int id;
@@ -59,17 +64,48 @@ class DocumentListRow extends ConsumerWidget {
   final String? snippet;
 
   /// What a tap does; null opens the Document beside or in place of the
-  /// Document list.
+  /// Document list (unless [selectionMode] is active).
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final bool selectionMode;
+  final bool isMultiSelected;
+  final bool canSelect;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final open = ref.watch(documentIsOpen(id));
     final now = ref.watch(nowProvider)();
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final hasSnippet = snippet != null && snippet!.isNotEmpty;
+    final selected = selectionMode ? isMultiSelected : open;
+    final enabled = !selectionMode || canSelect;
+
+    Widget leading;
+    if (selectionMode && isMultiSelected) {
+      leading = SizedBox.square(
+        dimension: 56,
+        child: Center(
+          child: CircleAvatar(
+            radius: AppSizeTokens.tonalIcon / 2,
+            backgroundColor: colors.primary,
+            foregroundColor: colors.onPrimary,
+            child: const Icon(Icons.check),
+          ),
+        ),
+      );
+    } else {
+      leading = DocumentThumbnail.listImage(id);
+      if (selectionMode && !canSelect) {
+        leading = Opacity(
+          opacity: AppOpacityTokens.disabledContent,
+          child: leading,
+        );
+      }
+    }
+
     return AppListItem(
-      leading: DocumentThumbnail.listImage(id),
+      leading: leading,
       overline: correspondent,
       title: title,
       titleMaxLines: 1,
@@ -86,22 +122,37 @@ class DocumentListRow extends ConsumerWidget {
             )
           : null,
       isThreeLine: true,
-      selected: open,
-      onTap:
-          onTap ?? () => ref.read(documentSelectionProvider.notifier).open(id),
+      enabled: enabled,
+      selected: selected,
+      onTap: selectionMode
+          ? (canSelect ? onTap : null)
+          : (onTap ?? () => ref.read(documentSelectionProvider.notifier).open(id)),
+      onLongPress: onLongPress,
     );
   }
 }
 
 /// One row of the Document list, its names looked up in the metadata.
 class DocumentRowTile extends ConsumerWidget {
-  const DocumentRowTile({super.key, required this.row, this.onTap});
+  const DocumentRowTile({
+    super.key,
+    required this.row,
+    this.onTap,
+    this.onLongPress,
+    this.selectionMode = false,
+    this.isMultiSelected = false,
+    this.canSelect = true,
+  });
 
   final DocumentRow row;
 
   /// What a tap does; null opens the Document beside or in place of the
   /// Document list.
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final bool selectionMode;
+  final bool isMultiSelected;
+  final bool canSelect;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -123,6 +174,10 @@ class DocumentRowTile extends ConsumerWidget {
       ],
       snippet: row.snippet,
       onTap: onTap,
+      onLongPress: onLongPress,
+      selectionMode: selectionMode,
+      isMultiSelected: isMultiSelected,
+      canSelect: canSelect,
     );
   }
 }

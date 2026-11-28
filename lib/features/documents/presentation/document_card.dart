@@ -22,6 +22,10 @@ class DocumentCard extends ConsumerWidget {
     this.created,
     this.correspondent,
     this.onTap,
+    this.onLongPress,
+    this.selectionMode = false,
+    this.isMultiSelected = false,
+    this.canSelect = true,
   });
 
   final int id;
@@ -30,8 +34,12 @@ class DocumentCard extends ConsumerWidget {
   final String? correspondent;
 
   /// What a tap does; null opens the Document beside or in place of the
-  /// Document list.
+  /// Document list (unless [selectionMode] is active).
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final bool selectionMode;
+  final bool isMultiSelected;
+  final bool canSelect;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -39,69 +47,136 @@ class DocumentCard extends ConsumerWidget {
     final now = ref.watch(nowProvider)();
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final selected = selectionMode ? isMultiSelected : open;
+    final disabled = selectionMode && !canSelect;
     final meta = [
       ?correspondent,
       if (created != null) documentShortDate(context, created!, now),
     ].join(' · ');
 
-    return AppCard(
-      selected: open,
-      onTap:
-          onTap ?? () => ref.read(documentSelectionProvider.notifier).open(id),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AspectRatio(
-            aspectRatio: AppCardTokens.mediaAspectRatio,
-            child: DocumentThumbnail.cardMedia(id),
+    Widget content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AspectRatio(
+          aspectRatio: AppCardTokens.mediaAspectRatio,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              DocumentThumbnail.cardMedia(id),
+              if (selectionMode && canSelect)
+                PositionedDirectional(
+                  top: AppSpacingTokens.sm,
+                  end: AppSpacingTokens.sm,
+                  child: _CardSelectionBadge(selected: isMultiSelected),
+                ),
+            ],
           ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(AppCardTokens.contentPadding),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
+        ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.all(AppCardTokens.contentPadding),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: selected
+                        ? colors.onPrimaryContainer
+                        : colors.onSurface,
+                  ),
+                ),
+                if (meta.isNotEmpty)
                   Text(
-                    title,
-                    maxLines: 2,
+                    meta,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      color: open
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: selected
                           ? colors.onPrimaryContainer
-                          : colors.onSurface,
+                          : colors.onSurfaceVariant,
                     ),
                   ),
-                  if (meta.isNotEmpty)
-                    Text(
-                      meta,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: open
-                            ? colors.onPrimaryContainer
-                            : colors.onSurfaceVariant,
-                      ),
-                    ),
-                ],
-              ),
+              ],
             ),
           ),
-        ],
+        ),
+      ],
+    );
+
+    if (disabled) {
+      content = Opacity(
+        opacity: AppOpacityTokens.disabledContent,
+        child: content,
+      );
+    }
+
+    return AppCard(
+      selected: selected,
+      onTap: selectionMode
+          ? (canSelect ? onTap : null)
+          : (onTap ?? () => ref.read(documentSelectionProvider.notifier).open(id)),
+      onLongPress: onLongPress,
+      child: content,
+    );
+  }
+}
+
+class _CardSelectionBadge extends StatelessWidget {
+  const _CardSelectionBadge({required this.selected});
+
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      width: AppSizeTokens.icon,
+      height: AppSizeTokens.icon,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: selected
+            ? colors.primary
+            : colors.surface.withValues(alpha: AppOpacityTokens.statusBarScrim),
+        border: selected
+            ? null
+            : Border.all(color: colors.outline, width: AppSizeTokens.stepBar),
       ),
+      child: selected
+          ? Icon(
+              Icons.check,
+              size: AppSizeTokens.iconSmall,
+              color: colors.onPrimary,
+            )
+          : null,
     );
   }
 }
 
 /// One card of the Document grid, its correspondent looked up in the metadata.
 class DocumentCardTile extends ConsumerWidget {
-  const DocumentCardTile({super.key, required this.row, this.onTap});
+  const DocumentCardTile({
+    super.key,
+    required this.row,
+    this.onTap,
+    this.onLongPress,
+    this.selectionMode = false,
+    this.isMultiSelected = false,
+    this.canSelect = true,
+  });
 
   final DocumentRow row;
 
   /// What a tap does; null opens the Document beside or in place of the
   /// Document list.
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final bool selectionMode;
+  final bool isMultiSelected;
+  final bool canSelect;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -118,6 +193,10 @@ class DocumentCardTile extends ConsumerWidget {
       created: row.created,
       correspondent: correspondent,
       onTap: onTap,
+      onLongPress: onLongPress,
+      selectionMode: selectionMode,
+      isMultiSelected: isMultiSelected,
+      canSelect: canSelect,
     );
   }
 }

@@ -19,6 +19,7 @@ class AppListItem extends StatelessWidget {
     this.trailingIcon,
     this.trailing,
     this.onTap,
+    this.onLongPress,
     this.enabled = true,
     this.selected = false,
     this.inset = true,
@@ -55,6 +56,7 @@ class AppListItem extends StatelessWidget {
   /// A trailing widget such as an action button; replaces [trailingIcon].
   final Widget? trailing;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final bool enabled;
 
   /// Marks the item as the one currently open, such as the Document shown
@@ -166,6 +168,7 @@ class AppListItem extends StatelessWidget {
             ),
       trailing: trailing ?? (trailingIcon == null ? null : Icon(trailingIcon)),
       onTap: onTap,
+      onLongPress: onLongPress,
     );
   }
 }

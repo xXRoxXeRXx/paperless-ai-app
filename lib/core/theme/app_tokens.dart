@@ -125,6 +125,9 @@ abstract final class AppOpacityTokens {
   /// Semi-transparent status bar scrim over scrolling content when a floating
   /// app bar scrolls away (Overview).
   static const statusBarScrim = 0.72;
+
+  /// Material 3 disabled content opacity (38%).
+  static const disabledContent = 0.38;
 }
 
 /// Ready-made radii built from [AppShapeTokens].

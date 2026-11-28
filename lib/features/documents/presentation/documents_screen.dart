@@ -1,13 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/capabilities/capabilities.dart';
+import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_back_button.dart';
+import '../../../core/widgets/app_confirm_dialog.dart';
+import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../upload/presentation/add_document_fab.dart';
+import 'document_delete.dart';
 import 'document_detail_screen.dart';
+import 'document_list_controller.dart';
 import 'document_list_view.dart';
+import 'document_multiselect.dart';
 import 'document_selection.dart';
 import 'document_sort_button.dart';
 import 'document_view_mode.dart';
@@ -44,6 +51,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
   @override
   Widget build(BuildContext context) {
     final selected = ref.watch(documentSelectionProvider);
+    final isMultiselect = ref.watch(documentMultiselectActiveProvider);
     // On a narrow screen the list is the first of its own pages, so its
     // app bar offers back only when told to leave the Documents route.
     final canLeave = ModalRoute.of(context)?.impliesAppBarDismissal ?? false;
@@ -79,9 +87,16 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
           );
         }
         return NavigatorPopHandler(
-          // System back closes the opened Document, not the list.
-          enabled: detail != null,
-          onPopWithResult: (_) => _pagesKey.currentState?.maybePop(),
+          // System back closes the opened Document or exits multiselect,
+          // not the list.
+          enabled: detail != null || isMultiselect,
+          onPopWithResult: (_) {
+            if (detail != null) {
+              _pagesKey.currentState?.maybePop();
+            } else if (!ref.read(documentMultiselectProvider).isDeleting) {
+              ref.read(documentMultiselectProvider.notifier).clear();
+            }
+          },
           child: Navigator(
             key: _pagesKey,
             pages: [
@@ -119,40 +134,191 @@ class _DocumentListPane extends ConsumerWidget {
   /// pages; null where the app bar finds back on its own.
   final VoidCallback? onLeave;
 
+  Future<void> _confirmAndDeleteSelected(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final multiselect = ref.read(documentMultiselectProvider);
+    final ids = multiselect.selectedIds.toList();
+    if (ids.isEmpty || multiselect.isDeleting) return;
+
+    final String title;
+    final String body;
+    if (ids.length == 1) {
+      final loaded = ref.read(documentListProvider).value?.items;
+      String? docTitle;
+      if (loaded != null) {
+        for (final item in loaded) {
+          if (item.id == ids.first) {
+            docTitle = item.title;
+            break;
+          }
+        }
+      }
+      title = l10n.detailDeleteConfirmTitle;
+      body = l10n.detailDeleteConfirmBody(docTitle ?? l10n.documentsTitle);
+    } else {
+      title = l10n.documentsDeleteManyConfirmTitle(ids.length);
+      body = l10n.documentsDeleteManyConfirmBody(ids.length);
+    }
+
+    final confirmed = await showAppConfirmDialog(
+      context,
+      icon: Icons.delete_outline,
+      title: title,
+      body: body,
+      confirmLabel: l10n.detailDelete,
+      destructive: true,
+    );
+    if (!confirmed || !context.mounted) return;
+
+    final controller = ref.read(documentMultiselectProvider.notifier);
+    controller.setDeleting(true);
+    final result = await deleteDocumentsBatch(ref, ids);
+    if (!context.mounted) return;
+    controller.finishDeleting(result.failed);
+
+    final String message;
+    if (result.allSucceeded) {
+      message = result.deleted.length == 1
+          ? l10n.detailDeleted
+          : l10n.documentsDeletedMany(result.deleted.length);
+    } else if (result.noneSucceeded) {
+      message = result.total == 1 && result.lastError != null
+          ? l10n.detailDeleteFailed(errorText(l10n, result.lastError))
+          : l10n.documentsDeleteAllFailed;
+    } else {
+      message = l10n.documentsDeletePartialFailure(
+        result.deleted.length,
+        result.total,
+        result.failed.length,
+      );
+    }
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final semantic = ref.watch(searchModeProvider) == SearchMode.semantic;
-    return Scaffold(
-      key: const ValueKey('document-list'),
-      appBar: AppBar(
-        leading: switch (onLeave) {
-          null => null,
-          final leave => AppBackButton(onPressed: leave),
-        },
-        title: Text(l10n.documentsTitle),
-        actions: [
-          if (!semantic) const DocumentViewToggleButton(),
-          if (!semantic) const DocumentSortButton(),
-        ],
-      ),
-      // On the list pane, so beside an opened Document it sits at the
-      // list's end rather than over the Document.
-      floatingActionButton: const AddDocumentFab(),
-      body: SafeArea(
-        child: Column(
-          children: [
-            const DocumentsSearchHeader(),
-            if (semantic)
-              const SemanticLibraryNote()
-            else
-              const LibraryScopeBar(),
-            Expanded(
-              child: semantic
-                  ? const SemanticResultsView()
-                  : const DocumentListView(),
+    final multiselect = ref.watch(documentMultiselectProvider);
+    final caps = ref.watch(capabilitiesProvider).value;
+    final loadedItems = ref.watch(
+      documentListProvider.select((s) => s.value?.items),
+    );
+
+    final deletableIds = [
+      if (loadedItems != null)
+        for (final item in loadedItems)
+          if (caps?.canDeleteDocument(libraryId: item.libraryId) ?? false)
+            item.id,
+    ];
+    final allSelected =
+        deletableIds.isNotEmpty && deletableIds.every(multiselect.isSelected);
+
+    final appBar = multiselect.isActive
+        ? AppBar(
+            leading: AppIconButton(
+              icon: Icons.close,
+              tooltip: l10n.documentsSelectionClose,
+              onPressed: multiselect.isDeleting
+                  ? null
+                  : () => ref.read(documentMultiselectProvider.notifier).clear(),
             ),
-          ],
+            title: Text(l10n.documentsSelectedCount(multiselect.count)),
+            actions: [
+              AppIconButton(
+                icon: allSelected ? Icons.deselect : Icons.select_all,
+                tooltip: allSelected
+                    ? l10n.documentsDeselectAll
+                    : l10n.documentsSelectAll,
+                onPressed: multiselect.isDeleting || deletableIds.isEmpty
+                    ? null
+                    : () {
+                        final controller = ref.read(
+                          documentMultiselectProvider.notifier,
+                        );
+                        if (allSelected) {
+                          controller.clear();
+                        } else {
+                          controller.selectAll(deletableIds);
+                        }
+                      },
+              ),
+              AppIconButton(
+                icon: Icons.delete_outline,
+                tooltip: l10n.documentsDeleteSelected,
+                onPressed: multiselect.isDeleting
+                    ? null
+                    : () => _confirmAndDeleteSelected(context, ref),
+              ),
+            ],
+            bottom: multiselect.isDeleting
+                ? const PreferredSize(
+                    preferredSize: Size.fromHeight(4),
+                    child: LinearProgressIndicator(),
+                  )
+                : null,
+          )
+        : AppBar(
+            leading: switch (onLeave) {
+              null => null,
+              final leave => AppBackButton(onPressed: leave),
+            },
+            title: Text(l10n.documentsTitle),
+            actions: [
+              if (!semantic) const DocumentViewToggleButton(),
+              if (!semantic) const DocumentSortButton(),
+            ],
+          );
+
+    return PopScope(
+      canPop: !multiselect.isActive,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && multiselect.isActive && !multiselect.isDeleting) {
+          ref.read(documentMultiselectProvider.notifier).clear();
+        }
+      },
+      child: Scaffold(
+        key: const ValueKey('document-list'),
+        appBar: appBar,
+        // On the list pane, so beside an opened Document it sits at the
+        // list's end rather than over the Document.
+        floatingActionButton: multiselect.isActive
+            ? null
+            : const AddDocumentFab(),
+        body: SafeArea(
+          child: Column(
+            children: [
+              IgnorePointer(
+                ignoring: multiselect.isActive,
+                child: Opacity(
+                  opacity: multiselect.isActive
+                      ? AppOpacityTokens.disabledContent
+                      : 1.0,
+                  child: Column(
+                    children: [
+                      const DocumentsSearchHeader(),
+                      if (semantic)
+                        const SemanticLibraryNote()
+                      else
+                        const LibraryScopeBar(),
+                    ],
+                  ),
+                ),
+              ),
+              Expanded(
+                child: AbsorbPointer(
+                  absorbing: multiselect.isDeleting,
+                  child: semantic
+                      ? const SemanticResultsView()
+                      : const DocumentListView(),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

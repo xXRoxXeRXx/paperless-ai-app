@@ -14,16 +14,11 @@ import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_menu_button.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../../calendar/presentation/calendar_providers.dart';
-import '../../chat/presentation/chat_history_controller.dart';
-import '../../home/presentation/recent_documents.dart';
-import '../data/documents_repository.dart';
+import 'document_delete.dart';
 import 'document_detail_controller.dart';
 import 'document_details_view.dart';
 import 'document_file_view.dart';
-import 'document_list_controller.dart';
 import 'document_selection.dart';
-import 'semantic_search_controller.dart';
 
 enum _MenuAction { download, share, openInOtherApp, delete }
 
@@ -125,25 +120,13 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
       destructive: true,
     );
     if (!confirmed || !mounted) return;
-    final repository = ref.read(documentsRepositoryProvider);
-    if (repository == null) return;
     final messenger = ref.read(appMessengerProvider);
     final localMessenger = ScaffoldMessenger.of(context);
+    final wasSelected = ref.read(documentSelectionProvider) == _id;
     setState(() => _busy = true);
     try {
-      await repository.deleteDocument(_id);
-      ref.read(documentListProvider.notifier).removeDocument(_id);
-      ref.invalidate(recentDocumentsProvider);
-      ref.invalidate(semanticResultsProvider);
-      ref.invalidate(calendarEventsProvider);
-      ref.invalidate(upcomingEventsProvider);
-      ref.invalidate(documentDetailProvider(_id));
-      ref.invalidate(documentFileProvider(_id));
-      ref.invalidate(documentThumbnailProvider(_id));
-      await ref.read(chatHistoryProvider.notifier).delete(DocumentChatKey(_id));
-      if (ref.read(documentSelectionProvider) == _id) {
-        ref.read(documentSelectionProvider.notifier).close();
-      } else if (mounted && context.canPop()) {
+      await deleteDocumentAndCleanup(ref, _id);
+      if (!wasSelected && mounted && context.canPop()) {
         context.pop();
       }
       messenger.show((l10n) => l10n.detailDeleted);
