@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_tap_target.dart';
 import '../../../core/widgets/pixel_snapped.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../scan/presentation/scan_capture.dart';
@@ -127,7 +128,7 @@ class _FabMenuState extends ConsumerState<_FabMenu>
         // Material 3 draws no scrim behind a FAB menu; a tap anywhere
         // outside it still closes it.
         Positioned.fill(
-          child: GestureDetector(
+          child: AppTapTarget(
             key: const Key('add-document-fab-backdrop'),
             behavior: HitTestBehavior.opaque,
             onTap: _close,

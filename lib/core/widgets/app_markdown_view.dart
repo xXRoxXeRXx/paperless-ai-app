@@ -3,6 +3,7 @@ import 'package:markdown/markdown.dart' as md;
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_tokens.dart';
+import 'app_selectable_area.dart';
 
 /// A piece of inline text an [AppMarkdownView] shows as a widget of the
 /// caller's making, such as a numbered badge for `[1]`.
@@ -32,6 +33,7 @@ class AppMarkdownView extends StatelessWidget {
     super.key,
     required this.data,
     this.inlines = const [],
+    this.onTapLink,
   });
 
   final String data;
@@ -39,12 +41,17 @@ class AppMarkdownView extends StatelessWidget {
   /// Inline text shown as widgets, tried in order.
   final List<AppMarkdownInline> inlines;
 
+  /// Called when the user taps an `http` or `https` link. Links with any
+  /// other scheme are ignored.
+  final ValueChanged<Uri>? onTapLink;
+
   @override
   Widget build(BuildContext context) {
     final tagged = [
       for (final (i, inline) in inlines.indexed) ('app-inline-$i', inline),
     ];
-    return SelectionArea(
+    final tapLink = onTapLink;
+    return AppSelectableArea(
       child: MarkdownBody(
         data: data,
         styleSheet: appMarkdownStyleSheet(Theme.of(context)),
@@ -56,9 +63,25 @@ class AppMarkdownView extends StatelessWidget {
           for (final (tag, inline) in tagged) tag: _InlineBuilder(inline),
         },
         imageBuilder: (uri, title, alt) => Text(alt ?? ''),
+        onTapLink: tapLink == null
+            ? null
+            : (text, href, title) {
+                final uri = _parseWebLink(href);
+                if (uri != null) tapLink(uri);
+              },
       ),
     );
   }
+}
+
+/// Parses [href] as an `http` or `https` link with a host; null otherwise.
+Uri? _parseWebLink(String? href) {
+  if (href == null || href.isEmpty) return null;
+  final uri = Uri.tryParse(href.trim());
+  if (uri == null || !uri.hasAuthority || uri.host.isEmpty) return null;
+  final scheme = uri.scheme.toLowerCase();
+  if (scheme != 'http' && scheme != 'https') return null;
+  return uri;
 }
 
 /// Turns a recognised match into an element named [tag] that carries the

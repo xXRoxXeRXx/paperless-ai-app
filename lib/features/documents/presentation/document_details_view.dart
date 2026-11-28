@@ -12,6 +12,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_list_item.dart';
+import '../../../core/widgets/app_selectable_area.dart';
 import '../../../core/widgets/app_sheet_layout.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../core/widgets/app_tag_chip.dart';
@@ -268,7 +269,7 @@ class _DocumentTextFieldState extends State<_DocumentTextField> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                SelectionArea(
+                AppSelectableArea(
                   child: Text(
                     content,
                     maxLines: _expanded ? null : _previewMaxLines,

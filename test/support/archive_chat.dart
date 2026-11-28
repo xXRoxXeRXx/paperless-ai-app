@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'fake_chat_history_store.dart';
 import 'fake_credential_store.dart';
 import 'fake_instance.dart';
+import 'fake_link_opener.dart';
 import 'fake_share_service.dart';
 import 'test_app.dart';
 import 'app_shell.dart';
@@ -17,6 +18,7 @@ Future<void> openArchiveChat(
   Locale locale = const Locale('en'),
   FakeShareService? share,
   FakeChatHistoryStore? history,
+  FakeLinkOpener? links,
   List<Override> overrides = const [],
 }) async {
   await pumpTestApp(
@@ -26,6 +28,7 @@ Future<void> openArchiveChat(
     store: FakeCredentialStore(fakeInstanceCredentials),
     share: share,
     history: history,
+    links: links,
     overrides: overrides,
   );
   await openTab(tester, 'Chat');

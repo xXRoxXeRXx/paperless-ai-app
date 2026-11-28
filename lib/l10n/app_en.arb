@@ -1790,5 +1790,26 @@
   "documentsDeleteAllFailed": "Could not delete the selected documents.",
   "@documentsDeleteAllFailed": {
     "description": "Document list multiselect: snackbar shown when deleting every selected Document failed."
+  },
+  "chatOpenLinkConfirmTitle": "Open link in browser?",
+  "@chatOpenLinkConfirmTitle": {
+    "description": "Confirmation dialog title before opening a link from a chat answer in the system browser."
+  },
+  "chatOpenLinkConfirmBody": "This link comes from an AI answer. Open it in your browser?\n\n{url}",
+  "@chatOpenLinkConfirmBody": {
+    "description": "Confirmation dialog body showing the URL from a chat answer before opening it.",
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "chatOpenLinkConfirmButton": "Open",
+  "@chatOpenLinkConfirmButton": {
+    "description": "Confirm button in the dialog that opens a link from a chat answer."
+  },
+  "chatSourcesHeading": "Sources:",
+  "@chatSourcesHeading": {
+    "description": "Heading above the Source footnote list appended when copying or sharing a chat answer."
   }
 }

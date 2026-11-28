@@ -1,11 +1,43 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_messenger.dart';
 import '../../../core/share/share_service.dart';
 import '../../../core/widgets/app_icon_button.dart';
+import '../../../core/widgets/app_tap_target.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../data/chat_event.dart';
+
+/// Formats a chat answer for Copy or Share: keeps inline `[n]` markers and,
+/// when [sources] is non-empty, appends a localised Sources footnote list
+/// with each Source's title, correspondent and date.
+String formatChatAnswerForExport(
+  BuildContext context,
+  String text,
+  List<ChatSource> sources,
+) {
+  if (sources.isEmpty) return text;
+  final l10n = AppLocalizations.of(context);
+  final locale = Localizations.localeOf(context).toLanguageTag();
+  final dateFormat = DateFormat.yMMMd(locale);
+  final lines = [
+    for (final source in sources) _formatSourceFootnote(source, dateFormat),
+  ];
+  return '${text.trimRight()}\n\n${l10n.chatSourcesHeading}\n${lines.join('\n')}';
+}
+
+String _formatSourceFootnote(ChatSource source, DateFormat dateFormat) {
+  final parts = [
+    if (source.title.isNotEmpty) source.title,
+    if (source.correspondent case final String c when c.isNotEmpty) c,
+    if (source.created case final DateTime d) dateFormat.format(d),
+  ];
+  return parts.isEmpty
+      ? '[${source.number}]'
+      : '[${source.number}] ${parts.join(' · ')}';
+}
 
 /// The subtle row of actions under an ended answer: copy it and share it
 /// when there is [text] to hand on and, on the latest answer, ask for it
@@ -14,11 +46,15 @@ class ChatAnswerActions extends ConsumerWidget {
   const ChatAnswerActions({
     super.key,
     required this.text,
+    this.sources = const [],
     required this.onRegenerate,
   });
 
   /// The answer text, as the Instance sent it; null hides Copy and Share.
   final String? text;
+
+  /// The Sources cited by this answer, appended as footnotes on Copy/Share.
+  final List<ChatSource> sources;
 
   /// Asks the question again in place of this answer; null hides the
   /// action.
@@ -35,13 +71,18 @@ class ChatAnswerActions extends ConsumerWidget {
           AppIconButton.compact(
             icon: Icons.copy_outlined,
             tooltip: l10n.chatCopyAnswer,
-            onPressed: () =>
-                _copyChatText(ref, text, (l10n) => l10n.chatAnswerCopied),
+            onPressed: () => _copyChatText(
+              ref,
+              formatChatAnswerForExport(context, text, sources),
+              (l10n) => l10n.chatAnswerCopied,
+            ),
           ),
           AppIconButton.compact(
             icon: Icons.share_outlined,
             tooltip: l10n.chatShareAnswer,
-            onPressed: () => ref.read(shareServiceProvider).shareText(text),
+            onPressed: () => ref
+                .read(shareServiceProvider)
+                .shareText(formatChatAnswerForExport(context, text, sources)),
           ),
         ],
         if (onRegenerate != null)
@@ -74,7 +115,7 @@ class ChatCopyableQuestion extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     return Semantics(
       onLongPressHint: l10n.chatCopyQuestion,
-      child: GestureDetector(
+      child: AppTapTarget(
         onLongPress: () =>
             _copyChatText(ref, text, (l10n) => l10n.chatQuestionCopied),
         child: child,

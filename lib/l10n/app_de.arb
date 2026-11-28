@@ -390,5 +390,9 @@
   "documentsDeleteManyConfirmBody": "Diese {count} Dokumente werden dauerhaft von deiner Instanz gelöscht. Dies kann nicht rückgängig gemacht werden.",
   "documentsDeletedMany": "{count, plural, =1{1 Dokument gelöscht.} other{{count} Dokumente gelöscht.}}",
   "documentsDeletePartialFailure": "{deleted} von {total} Dokumenten gelöscht, {failed} fehlgeschlagen.",
-  "documentsDeleteAllFailed": "Die ausgewählten Dokumente konnten nicht gelöscht werden."
+  "documentsDeleteAllFailed": "Die ausgewählten Dokumente konnten nicht gelöscht werden.",
+  "chatOpenLinkConfirmTitle": "Link im Browser öffnen?",
+  "chatOpenLinkConfirmBody": "Dieser Link stammt aus einer KI-Antwort. Im Browser öffnen?\n\n{url}",
+  "chatOpenLinkConfirmButton": "Öffnen",
+  "chatSourcesHeading": "Quellen:"
 }

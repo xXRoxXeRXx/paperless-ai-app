@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/archive_chat.dart';
 import '../../support/fake_instance.dart';
+import '../../support/fake_link_opener.dart';
 
 Finder _rich(String text) => find.text(text, findRichText: true);
 
@@ -144,5 +145,57 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('tapping an https link confirms with the URL before opening it', (
+    tester,
+  ) async {
+    final links = FakeLinkOpener();
+    final instance = FakeInstance()
+      ..chatChunks = [
+        FakeSse.delta('See [the portal](https://example.com/bill).'),
+        FakeSse.done(),
+      ];
+    await openArchiveChat(tester, instance, links: links);
+    await sendChatQuestion(tester, 'Where is my bill?');
+    await tester.pumpAndSettle();
+
+    await tester.tap(_rich('See the portal.'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Open link in browser?'), findsOneWidget);
+    expect(find.textContaining('https://example.com/bill'), findsOneWidget);
+    expect(links.opened, isEmpty);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(links.opened, isEmpty);
+
+    await tester.tap(_rich('See the portal.'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+
+    expect(links.opened, [Uri.parse('https://example.com/bill')]);
+  });
+
+  testWidgets('non-http links in an answer are ignored when tapped', (
+    tester,
+  ) async {
+    final links = FakeLinkOpener();
+    final instance = FakeInstance()
+      ..chatChunks = [
+        FakeSse.delta('Click [bad](mailto:test@example.com).'),
+        FakeSse.done(),
+      ];
+    await openArchiveChat(tester, instance, links: links);
+    await sendChatQuestion(tester, 'Any link?');
+    await tester.pumpAndSettle();
+
+    await tester.tap(_rich('Click bad.'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Open link in browser?'), findsNothing);
+    expect(links.opened, isEmpty);
   });
 }

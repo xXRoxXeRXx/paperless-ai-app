@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_markdown_view.dart';
+import '../../../core/widgets/app_tap_target.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/chat_event.dart';
 
@@ -11,13 +12,14 @@ import '../data/chat_event.dart';
 /// does a marker still cut in half while streaming. Raw HTML in the answer
 /// is never rendered, and images are shown only by their alt text: the
 /// answer never loads anything from the network. Tapping a marker calls
-/// [onOpenSource].
+/// [onOpenSource]; tapping an `http`/`https` link calls [onOpenLink].
 class ChatAnswerText extends StatelessWidget {
   const ChatAnswerText({
     super.key,
     required this.text,
     required this.sources,
     this.onOpenSource,
+    this.onOpenLink,
   });
 
   final String text;
@@ -26,12 +28,16 @@ class ChatAnswerText extends StatelessWidget {
   /// Opens the Source a tapped marker cites.
   final ValueChanged<ChatSource>? onOpenSource;
 
+  /// Called when the user taps an `http`/`https` link in the answer.
+  final ValueChanged<Uri>? onOpenLink;
+
   @override
   Widget build(BuildContext context) {
     final byNumber = {for (final s in sources) s.number: s};
     final onOpen = onOpenSource;
     return AppMarkdownView(
       data: text,
+      onTapLink: onOpenLink,
       inlines: [
         AppMarkdownInline(
           // `[n]` counts only when n is the number of one of the answer's
@@ -69,7 +75,7 @@ class SourceMarker extends StatelessWidget {
         .chatSourceMarker(source.number, source.title),
     child: Semantics(
       button: onTap != null,
-      child: GestureDetector(
+      child: AppTapTarget(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: SourceNumberBadge(source.number),

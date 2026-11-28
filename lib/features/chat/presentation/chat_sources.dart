@@ -6,6 +6,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_action_chip.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_selectable_area.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../documents/presentation/document_row.dart';
 import '../../documents/presentation/snippet_text.dart';
@@ -126,7 +127,7 @@ class SourcePreview extends StatelessWidget {
         ],
         if (source.snippet.isNotEmpty) ...[
           const SizedBox(height: AppSpacingTokens.md),
-          SelectionArea(child: SnippetText(source.snippet, maxLines: null)),
+          AppSelectableArea(child: SnippetText(source.snippet, maxLines: null)),
         ],
         const SizedBox(height: AppSpacingTokens.lg),
         Align(

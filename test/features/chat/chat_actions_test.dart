@@ -226,4 +226,123 @@ void main() {
     expect(find.textContaining('could not answer'), findsNothing);
     expect(find.text('30 EUR.', findRichText: true), findsOneWidget);
   });
+
+  testWidgets(
+    'a failed regenerate of the first answer keeps the previous answer in '
+    'device history',
+    (tester) async {
+      final instance = FakeInstance();
+      final history = FakeChatHistoryStore();
+      await openArchiveChat(tester, instance, history: history);
+      await _ask(tester, instance, 'Water costs?', '40 EUR.');
+
+      instance.chatChunks = [FakeSse.error('Provider overloaded')];
+      await tester.tap(find.byTooltip('Regenerate answer'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('The Instance could not answer: Provider overloaded'),
+        findsOneWidget,
+      );
+
+      await reopenPastArchiveChat(tester, instance, history, 'Water costs?');
+      expect(find.text('Water costs?'), findsOneWidget);
+      expect(find.text('40 EUR.', findRichText: true), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'a failed regenerate of a later answer keeps the previous answer in '
+    'device history',
+    (tester) async {
+      final instance = FakeInstance();
+      final history = FakeChatHistoryStore();
+      await openArchiveChat(tester, instance, history: history);
+      await _ask(tester, instance, 'Water costs?', '40 EUR.');
+      await _ask(tester, instance, 'And last year?', '30 EUR.');
+
+      instance.chatChunks = [FakeSse.error('Provider overloaded')];
+      await tester.tap(find.byTooltip('Regenerate answer'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('The Instance could not answer: Provider overloaded'),
+        findsOneWidget,
+      );
+
+      await reopenPastArchiveChat(tester, instance, history, 'Water costs?');
+      expect(find.text('Water costs?'), findsOneWidget);
+      expect(find.text('40 EUR.', findRichText: true), findsOneWidget);
+      expect(find.text('And last year?'), findsOneWidget);
+      expect(find.text('30 EUR.', findRichText: true), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'stopping a regenerate before any text arrives keeps the previous answer '
+    'in device history',
+    (tester) async {
+      final instance = FakeInstance();
+      final history = FakeChatHistoryStore();
+      await openArchiveChat(tester, instance, history: history);
+      await _ask(tester, instance, 'Water costs?', '40 EUR.');
+      await _ask(tester, instance, 'And last year?', '30 EUR.');
+
+      final stream = StreamController<String>();
+      instance.chatStream = stream;
+      await tester.tap(find.byTooltip('Regenerate answer'));
+      await letAnswerArrive(tester);
+      await tester.tap(find.byTooltip('Stop answer'));
+      await tester.pumpAndSettle();
+
+      await reopenPastArchiveChat(tester, instance, history, 'Water costs?');
+      expect(find.text('And last year?'), findsOneWidget);
+      expect(find.text('30 EUR.', findRichText: true), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'copying and sharing an answer with Sources keeps [n] markers and appends '
+    'a Sources footnote list',
+    (tester) async {
+      final copied = _recordClipboard(tester);
+      final share = FakeShareService();
+      final instance = FakeInstance()
+        ..chatChunks = [
+          FakeSse.sources(const [
+            FakeSemanticSource(
+              8,
+              title: 'Water bill',
+              score: 0.9,
+              correspondent: 'City Water',
+              created: '2026-03-14',
+              snippet: '40 EUR',
+            ),
+            FakeSemanticSource(
+              9,
+              title: 'Power bill',
+              score: 0.8,
+              created: null,
+              snippet: '60 EUR',
+            ),
+          ]),
+          FakeSse.delta('You paid 40 EUR [1] and 60 EUR [2].'),
+          FakeSse.done(),
+        ];
+      await openArchiveChat(tester, instance, share: share);
+      await sendChatQuestion(tester, 'What did I pay?');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Copy answer'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Share answer'));
+      await tester.pumpAndSettle();
+
+      const expected =
+          'You paid 40 EUR [1] and 60 EUR [2].\n\n'
+          'Sources:\n'
+          '[1] Water bill · City Water · Mar 14, 2026\n'
+          '[2] Power bill';
+      expect(copied, [expected]);
+      expect(share.sharedTexts, [expected]);
+    },
+  );
 }

@@ -3,11 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_error_text.dart';
+import '../../../core/links/link_opener.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_brand.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_message_field.dart';
+import '../../../core/widgets/app_pulsing_dots.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/chat_event.dart';
 import 'chat_answer_text.dart';
@@ -162,6 +165,21 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
     _followBottom();
   }
 
+  /// Shows the URL in a confirmation dialog before leaving the app to open
+  /// a link that came from an AI answer.
+  Future<void> _confirmAndOpenLink(BuildContext context, Uri url) async {
+    final l10n = AppLocalizations.of(context);
+    final opener = ref.read(linkOpenerProvider);
+    final confirmed = await showAppConfirmDialog(
+      context,
+      icon: Icons.open_in_new,
+      title: l10n.chatOpenLinkConfirmTitle,
+      body: l10n.chatOpenLinkConfirmBody(url.toString()),
+      confirmLabel: l10n.chatOpenLinkConfirmButton,
+    );
+    if (confirmed) await opener.open(url);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -207,6 +225,8 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
                                       : _Answer(
                                           sides: sides,
                                           answer: message,
+                                          onOpenLink: (url) =>
+                                              _confirmAndOpenLink(context, url),
                                           onRegenerate:
                                               position == messages.length - 1 &&
                                                   conversation.canRegenerate
@@ -324,6 +344,7 @@ class _Answer extends StatelessWidget {
   const _Answer({
     required this.sides,
     required this.answer,
+    required this.onOpenLink,
     required this.onRegenerate,
   });
 
@@ -332,6 +353,9 @@ class _Answer extends StatelessWidget {
   final EdgeInsets sides;
 
   final ChatMessage answer;
+
+  /// Called when the user taps an `http`/`https` link in the answer.
+  final ValueChanged<Uri> onOpenLink;
 
   /// Asks the question again in place of this answer; null unless it is
   /// the latest answer and has ended.
@@ -353,7 +377,7 @@ class _Answer extends StatelessWidget {
       if (waiting)
         Row(
           children: [
-            _PulsingDots(label: l10n.chatThinking),
+            AppPulsingDots(label: l10n.chatThinking),
             if (progress != null) ...[
               const SizedBox(width: AppSpacingTokens.sm),
               Flexible(child: Text(progress, style: muted)),
@@ -365,10 +389,11 @@ class _Answer extends StatelessWidget {
           text: answer.text,
           sources: answer.sources,
           onOpenSource: (source) => showSourcePreview(context, source),
+          onOpenLink: onOpenLink,
         ),
       if (streaming && !waiting) ...[
         const SizedBox(height: AppSpacingTokens.xs),
-        _PulsingDots(label: l10n.chatAnswerArriving, count: 1),
+        AppPulsingDots(label: l10n.chatAnswerArriving, count: 1),
       ],
       if (answer.state == AnswerState.stopped) ...[
         const SizedBox(height: AppSpacingTokens.xs),
@@ -399,6 +424,7 @@ class _Answer extends StatelessWidget {
                 if (!streaming && !failed)
                   ChatAnswerActions(
                     text: answer.text.isNotEmpty ? answer.text : null,
+                    sources: answer.sources,
                     onRegenerate: onRegenerate,
                   ),
               ],
@@ -457,112 +483,6 @@ class _AnswerFailure extends StatelessWidget {
       ),
     );
   }
-}
-
-/// A lively sign that the Instance is at work: [count] small accent dots
-/// that hop and brighten one after the other, rising on the expressive
-/// spring curve. Holds still when the device asks for less motion.
-/// Screen readers read [label].
-class _PulsingDots extends StatefulWidget {
-  const _PulsingDots({required this.label, this.count = 3});
-
-  final String label;
-  final int count;
-
-  @override
-  State<_PulsingDots> createState() => _PulsingDotsState();
-}
-
-class _PulsingDotsState extends State<_PulsingDots>
-    with SingleTickerProviderStateMixin {
-  static const _dot = AppSpacingTokens.sm;
-
-  /// How high a dot hops, at the top of its spring.
-  static const _hop = AppSpacingTokens.xs + AppSpacingTokens.xxs;
-
-  /// The part of a cycle each dot spends in the air; it rests the rest.
-  static const _airborne = 0.6;
-
-  late final _pulse = AnimationController(
-    vsync: this,
-    duration: AppMotionTokens.pulse,
-  );
-
-  bool _still = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _still = MediaQuery.disableAnimationsOf(context);
-    if (_still) {
-      _pulse
-        ..stop()
-        ..value = 0.5;
-    } else if (!_pulse.isAnimating) {
-      _pulse.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _pulse.dispose();
-    super.dispose();
-  }
-
-  /// Where dot [index] is in its own hop at [t]: 0 at rest, 1 at the top,
-  /// beyond 1 while the spring overshoots.
-  double _lift(int index, double t) {
-    final phase = (t - index / (widget.count + 2)) % 1 / _airborne;
-    if (phase >= 1) return 0;
-    return phase < 0.5
-        ? AppMotionTokens.springy.transform(phase * 2)
-        : 1 - Curves.easeIn.transform((phase - 0.5) * 2);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.primary;
-    return Semantics(
-      container: true,
-      label: widget.label,
-      child: ExcludeSemantics(
-        child: AnimatedBuilder(
-          animation: _pulse,
-          builder: (context, _) => SizedBox(
-            height: _dot + _hop * 1.5,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                for (var i = 0; i < widget.count; i++)
-                  _still
-                      // At rest, each a little brighter than the last.
-                      ? _dotAt(color, 0, (i + 1) / widget.count)
-                      : _dotAt(color, _lift(i, _pulse.value)),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// A dot raised by [lift], as bright as [glow] (by default its lift).
-  Widget _dotAt(Color color, double lift, [double? glow]) =>
-      Transform.translate(
-        offset: Offset(0, -_hop * lift),
-        child: Container(
-          width: _dot,
-          height: _dot,
-          margin: const EdgeInsetsDirectional.only(end: AppSpacingTokens.xs),
-          decoration: BoxDecoration(
-            color: color.withValues(
-              alpha: 0.35 + 0.65 * (glow ?? lift).clamp(0.0, 1.0),
-            ),
-            shape: BoxShape.circle,
-          ),
-        ),
-      );
 }
 
 /// The translated reason a chat answer failed.

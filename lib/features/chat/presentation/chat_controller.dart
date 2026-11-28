@@ -28,6 +28,10 @@ abstract class ChatController extends Notifier<ChatConversation> {
   StreamSubscription<ChatEvent>? _subscription;
   Completer<void>? _answered;
 
+  /// Whether the in-flight answer is replacing an earlier answer via
+  /// [regenerate].
+  bool _regenerating = false;
+
   /// The key of this conversation in the history; null until it is first
   /// kept or restored.
   ChatKey? _historyKey;
@@ -50,6 +54,7 @@ abstract class ChatController extends Notifier<ChatConversation> {
   @override
   ChatConversation build() {
     _subscription = null;
+    _regenerating = false;
     _historyKey = null;
     _restoring = Future.value();
     ref.onDispose(() => _subscription?.cancel());
@@ -94,6 +99,7 @@ abstract class ChatController extends Notifier<ChatConversation> {
   Future<void> _cancelAnswer() async {
     final subscription = _subscription;
     _subscription = null;
+    _regenerating = false;
     _answered?.complete();
     _answered = null;
     await subscription?.cancel();
@@ -110,12 +116,14 @@ abstract class ChatController extends Notifier<ChatConversation> {
 
   /// Asks the question of the latest answer (arrived, stopped or failed)
   /// again with the same earlier turns. The new answer replaces that
-  /// question and answer, here and in the history, so the conversation
-  /// stays linear.
+  /// question and answer in live state immediately, and in the history on
+  /// the device only once the new answer completes (or is stopped with
+  /// text), so a failed regenerate never loses a previously saved answer.
   Future<void> regenerate() async {
     if (!state.canRegenerate) return;
     final messages = state.messages;
     final question = messages[messages.length - 2].text;
+    _regenerating = true;
     await _send(question, messages.sublist(0, messages.length - 2));
   }
 
@@ -128,7 +136,8 @@ abstract class ChatController extends Notifier<ChatConversation> {
     _update(
       (answer) => answer.copyWith(state: AnswerState.stopped, progress: null),
     );
-    _complete();
+    final keepInHistory = !_regenerating || state.messages.last.text.isNotEmpty;
+    _complete(save: keepInHistory);
     await subscription?.cancel();
   }
 
@@ -189,12 +198,17 @@ abstract class ChatController extends Notifier<ChatConversation> {
         progress: null,
       ),
     );
-    _complete();
+    _complete(save: false);
   }
 
-  void _complete() {
+  void _complete({bool save = true}) {
     final answered = _answered;
     _answered = null;
+    _regenerating = false;
+    if (!save) {
+      answered?.complete();
+      return;
+    }
     _keep().whenComplete(() => answered?.complete());
   }
 
