@@ -1,7 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:paperless_ai/app/router.dart';
 import 'package:paperless_ai/core/logging/app_log.dart';
 import 'package:paperless_ai/core/theme/accent_picker.dart';
 import 'package:paperless_ai/core/theme/app_theme.dart';
@@ -70,6 +72,7 @@ void main() {
         tester,
         locale: const Locale('en'),
         preferences: preferences,
+        store: FakeCredentialStore(fakeInstanceCredentials),
       );
       await pump();
       await openSettings(tester);
@@ -86,7 +89,11 @@ void main() {
     testWidgets('user can force light mode on a dark device', (tester) async {
       tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
       addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-      await pumpTestApp(tester, locale: const Locale('en'));
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        store: FakeCredentialStore(fakeInstanceCredentials),
+      );
       await openSettings(tester);
       await openAppearance(tester);
 
@@ -145,6 +152,7 @@ void main() {
         tester,
         locale: const Locale('en'),
         preferences: preferences,
+        store: FakeCredentialStore(fakeInstanceCredentials),
       );
       await pump();
       await openSettings(tester);
@@ -165,7 +173,11 @@ void main() {
     testWidgets('the picked accent has its own dark colors', (tester) async {
       tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
       addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-      await pumpTestApp(tester, locale: const Locale('en'));
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        store: FakeCredentialStore(fakeInstanceCredentials),
+      );
       await openSettings(tester);
       await openAppearance(tester);
 
@@ -179,7 +191,11 @@ void main() {
     });
 
     testWidgets('accent names are translated to German', (tester) async {
-      await pumpTestApp(tester, locale: const Locale('de'));
+      await pumpTestApp(
+        tester,
+        locale: const Locale('de'),
+        store: FakeCredentialStore(fakeInstanceCredentials),
+      );
       await tester.tap(find.byTooltip('Einstellungen'));
       await tester.pumpAndSettle();
 
@@ -201,7 +217,11 @@ void main() {
   group('appearance', () {
     testWidgets('Settings shows one Appearance row that sums up theme and '
         'accent', (tester) async {
-      await pumpTestApp(tester, locale: const Locale('en'));
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        store: FakeCredentialStore(fakeInstanceCredentials),
+      );
       await openSettings(tester);
 
       expect(find.text('Appearance'), findsOneWidget);
@@ -213,7 +233,11 @@ void main() {
     testWidgets('the Appearance row opens the sheet with theme mode and all '
         'six accents, no theme preview, and its summary follows the '
         'choice', (tester) async {
-      await pumpTestApp(tester, locale: const Locale('en'));
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        store: FakeCredentialStore(fakeInstanceCredentials),
+      );
       await openSettings(tester);
       await openAppearance(tester);
 
@@ -313,7 +337,10 @@ void main() {
       tester.platformDispatcher.localesTestValue = const [Locale('de', 'DE')];
       addTearDown(tester.platformDispatcher.clearLocalesTestValue);
       tallScreen(tester);
-      await pumpTestApp(tester);
+      await pumpTestApp(
+        tester,
+        store: FakeCredentialStore(fakeInstanceCredentials),
+      );
       await tester.tap(find.byTooltip('Einstellungen'));
       await tester.pumpAndSettle();
 
@@ -454,7 +481,9 @@ void main() {
     testWidgets('is hidden while disconnected', (tester) async {
       tallScreen(tester);
       await pumpTestApp(tester, locale: const Locale('en'));
-      await openSettings(tester);
+      GoRouter.of(tester.element(find.byType(Scaffold).first))
+          .go(AppRoutes.settings);
+      await tester.pumpAndSettle();
 
       expect(find.text('Instance'), findsNothing);
       expect(find.text('Sign out'), findsNothing);
@@ -559,6 +588,7 @@ void main() {
         tester,
         locale: const Locale('en'),
         appVersion: '1.2.3 (45)',
+        store: FakeCredentialStore(fakeInstanceCredentials),
       );
       await openSettings(tester);
 
@@ -608,7 +638,12 @@ void main() {
       tester,
     ) async {
       final links = FakeLinkOpener();
-      await pumpTestApp(tester, locale: const Locale('en'), links: links);
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        links: links,
+        store: FakeCredentialStore(fakeInstanceCredentials),
+      );
       await openSettings(tester);
 
       await scrollTo(tester, find.text('Source code'));
@@ -644,6 +679,7 @@ void main() {
         logs: logs,
         share: share,
         appVersion: '1.2.3 (45)',
+        store: FakeCredentialStore(fakeInstanceCredentials),
       );
       await openSettings(tester);
 
@@ -682,7 +718,11 @@ void main() {
 
     testWidgets('the licence opens the licences of the app and the packages '
         'it uses, with the notice that the app is unofficial', (tester) async {
-      await pumpTestApp(tester, locale: const Locale('en'));
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        store: FakeCredentialStore(fakeInstanceCredentials),
+      );
       await openSettings(tester);
 
       await scrollTo(tester, find.text('Licence'));
@@ -697,7 +737,11 @@ void main() {
     });
 
     testWidgets('is translated to German', (tester) async {
-      await pumpTestApp(tester, locale: const Locale('de'));
+      await pumpTestApp(
+        tester,
+        locale: const Locale('de'),
+        store: FakeCredentialStore(fakeInstanceCredentials),
+      );
       await tester.tap(find.byTooltip('Einstellungen'));
       await tester.pumpAndSettle();
 

@@ -1,35 +1,59 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:paperless_ai/core/theme/accent_picker.dart';
-import 'package:paperless_ai/core/theme/app_theme.dart';
-import 'package:paperless_ai/core/theme/app_tokens.dart';
-import 'package:paperless_ai/core/theme/theme_mode_selector.dart';
 import 'package:paperless_ai/core/widgets/app_brand.dart';
 import 'package:paperless_ai/core/widgets/app_list_item.dart';
 import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
 import 'package:paperless_ai/core/widgets/app_tonal_icon.dart';
 
-import '../../support/fake_preference_store.dart';
 import '../../support/test_app.dart';
 
 Future<void> pumpApp(WidgetTester tester, {Locale? locale}) =>
     pumpTestApp(tester, locale: locale);
 
 void main() {
-  testWidgets('start screen shows the Paperless-AI brand, highlights and the '
-      'way to connect, with no settings block', (tester) async {
+  testWidgets('start screen shows centered brand mark without wordmark text, '
+      'four highlights in order, connect button, unofficial badge below, and '
+      'no app bar actions', (tester) async {
     await pumpApp(tester, locale: const Locale('en'));
 
-    expect(find.byType(AppBrandMark), findsWidgets);
-    expect(find.text('Paperless-AI'), findsWidgets);
-    expect(find.text('Unofficial community client'), findsOneWidget);
+    expect(find.byType(AppBar), findsNothing);
+    expect(find.byTooltip('Appearance'), findsNothing);
+    expect(find.byTooltip('Settings'), findsNothing);
+
+    expect(find.byType(AppBrandMark), findsOneWidget);
+    expect(find.byType(AppWordmark), findsNothing);
+    expect(find.text('Paperless-AI'), findsNothing);
+
+    expect(find.text('Welcome to Paperless-AI'), findsOneWidget);
+    expect(find.text('Document management'), findsOneWidget);
+    expect(find.text('Document scanning'), findsOneWidget);
     expect(find.text('Semantic search'), findsOneWidget);
-    expect(find.text('Archive Chat'), findsOneWidget);
-    expect(find.text('Your own Instance'), findsOneWidget);
+    expect(find.text('Document chat'), findsOneWidget);
+    expect(find.text('Archive Chat'), findsNothing);
+    expect(find.text('Your own Instance'), findsNothing);
     expect(find.text('Connect to an Instance'), findsOneWidget);
+    expect(find.text('Unofficial community client'), findsOneWidget);
     expect(find.text('Accent colour'), findsNothing);
     expect(find.text('Light'), findsNothing);
+
+    // Highlights appear in the exact required order.
+    final docsY = tester.getTopLeft(find.text('Document management')).dy;
+    final scanY = tester.getTopLeft(find.text('Document scanning')).dy;
+    final searchY = tester.getTopLeft(find.text('Semantic search')).dy;
+    final chatY = tester.getTopLeft(find.text('Document chat')).dy;
+    expect(docsY, lessThan(scanY));
+    expect(scanY, lessThan(searchY));
+    expect(searchY, lessThan(chatY));
+
+    // Unofficial community client badge sits below the connect button.
+    final connectBottom = tester
+        .getBottomLeft(find.text('Connect to an Instance'))
+        .dy;
+    final badgeTop = tester
+        .getTopLeft(find.text('Unofficial community client'))
+        .dy;
+    expect(badgeTop, greaterThan(connectBottom));
   });
 
   testWidgets('start screen is native Material 3: highlights are rows of a '
@@ -38,9 +62,10 @@ void main() {
 
     expect(find.byType(Card), findsNothing);
     for (final highlight in [
+      'Document management',
+      'Document scanning',
       'Semantic search',
-      'Archive Chat',
-      'Your own Instance',
+      'Document chat',
     ]) {
       final row = find.widgetWithText(AppListItem, highlight);
       expect(row, findsOneWidget, reason: highlight);
@@ -66,6 +91,10 @@ void main() {
     await pumpApp(tester, locale: const Locale('de'));
 
     expect(find.text('Willkommen bei Paperless-AI'), findsOneWidget);
+    expect(find.text('Dokumentenverwaltung'), findsOneWidget);
+    expect(find.text('Scan von Dokumenten'), findsOneWidget);
+    expect(find.text('Semantische Suche'), findsOneWidget);
+    expect(find.text('Dokumenten-Chat'), findsOneWidget);
     expect(find.text('Inoffizieller Community-Client'), findsOneWidget);
   });
 
@@ -99,84 +128,7 @@ void main() {
 
     expect(_brightness(tester), Brightness.dark);
   });
-
-  group('appearance sheet', () {
-    testWidgets('offers theme mode and all six accents, no theme preview', (
-      tester,
-    ) async {
-      await pumpApp(tester, locale: const Locale('en'));
-      await _openAppearanceSheet(tester);
-
-      expect(
-        find.descendant(
-          of: find.byType(ThemeModeSelector),
-          matching: find.text('System'),
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('Light'), findsOneWidget);
-      expect(find.text('Dark'), findsOneWidget);
-      for (final name in [
-        'System',
-        'Iris',
-        'Ocean',
-        'Emerald',
-        'Amber',
-        'Rose',
-      ]) {
-        expect(
-          find.descendant(
-            of: find.byType(AccentPicker),
-            matching: find.bySemanticsLabel(name),
-          ),
-          findsOneWidget,
-        );
-      }
-      expect(find.text('Preview theme'), findsNothing);
-    });
-
-    testWidgets('user can switch to dark mode and the Ocean accent from '
-        'Start, and both stay after a restart', (tester) async {
-      tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
-      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-      final preferences = FakePreferenceStore();
-      Future<void> pump() => pumpTestApp(
-        tester,
-        locale: const Locale('en'),
-        preferences: preferences,
-      );
-      await pump();
-      await _openAppearanceSheet(tester);
-
-      await tester.tap(find.text('Dark'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.bySemanticsLabel('Ocean'));
-      await tester.pumpAndSettle();
-      expect(_brightness(tester), Brightness.dark);
-
-      await tester.pumpWidget(const SizedBox());
-      await pump();
-      expect(_brightness(tester), Brightness.dark);
-      final expected = AppTheme.dark(AppAccent.ocean).colorScheme;
-      expect(_colors(tester).primary, expected.primary);
-      expect(_colors(tester).surface, expected.surface);
-    });
-
-    testWidgets('Settings stay reachable from Start', (tester) async {
-      await pumpApp(tester, locale: const Locale('en'));
-
-      expect(find.byTooltip('Settings'), findsOneWidget);
-    });
-  });
 }
-
-Future<void> _openAppearanceSheet(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Appearance'));
-  await tester.pumpAndSettle();
-}
-
-ColorScheme _colors(WidgetTester tester) =>
-    Theme.of(tester.element(find.byType(Scaffold).first)).colorScheme;
 
 Brightness _brightness(WidgetTester tester) =>
     Theme.of(tester.element(find.byType(Scaffold).first)).brightness;

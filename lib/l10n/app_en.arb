@@ -1579,17 +1579,29 @@
   "@appLockTimeoutChange": {
     "description": "Tooltip of the menu that picks the background time before the app locks again."
   },
+  "startHighlightDocuments": "Document management",
+  "@startHighlightDocuments": {
+    "description": "Start screen highlight item: the app helps manage documents."
+  },
+  "startHighlightScan": "Document scanning",
+  "@startHighlightScan": {
+    "description": "Start screen highlight item: the app can scan paper documents."
+  },
   "startHighlightSearch": "Semantic search",
   "@startHighlightSearch": {
-    "description": "Start screen highlight pill: the app can search documents by meaning."
+    "description": "Start screen highlight item: the app can search documents by meaning."
   },
-  "startHighlightChat": "Archive Chat",
+  "startHighlightChat": "Document chat",
   "@startHighlightChat": {
-    "description": "Start screen highlight pill: the app can chat with the whole archive."
+    "description": "Start screen highlight item: the app can chat with documents."
   },
-  "startHighlightOwnInstance": "Your own Instance",
-  "@startHighlightOwnInstance": {
-    "description": "Start screen highlight pill: the app talks only to the user's own Paperless-AI Instance."
+  "connectPasswordShow": "Show password",
+  "@connectPasswordShow": {
+    "description": "Tooltip of the button that reveals the text in the password field."
+  },
+  "connectPasswordHide": "Hide password",
+  "@connectPasswordHide": {
+    "description": "Tooltip of the button that hides the text in the password field."
   },
   "connectStepSignIn": "Sign in",
   "@connectStepSignIn": {

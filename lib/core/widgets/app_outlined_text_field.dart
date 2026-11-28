@@ -1,12 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/generated/app_localizations.dart';
 import '../theme/app_tokens.dart';
+import 'app_icon_button.dart';
 
 /// A Material 3 outlined text field for forms such as the connect flow,
 /// with label, helper and error text below. The outline itself comes from
 /// the app's input theme (`app_theme.dart`). Feature code uses this
 /// wrapper, never Material's [TextField] directly.
-class AppOutlinedTextField extends StatelessWidget {
+class AppOutlinedTextField extends StatefulWidget {
   const AppOutlinedTextField({
     super.key,
     required this.controller,
@@ -41,8 +43,8 @@ class AppOutlinedTextField extends StatelessWidget {
   /// suggestions, for technical values such as URLs and keys.
   final bool monospace;
 
-  /// Hides what is typed, for secrets; also turns off personalised
-  /// keyboard learning.
+  /// Hides what is typed, for secrets; adds a trailing visibility toggle
+  /// and keeps autocorrect and personalised keyboard learning off.
   final bool obscureText;
   final bool autofocus;
 
@@ -55,34 +57,67 @@ class AppOutlinedTextField extends StatelessWidget {
   final ValueChanged<String>? onSubmitted;
 
   @override
+  State<AppOutlinedTextField> createState() => _AppOutlinedTextFieldState();
+}
+
+class _AppOutlinedTextFieldState extends State<AppOutlinedTextField> {
+  late bool _obscured = widget.obscureText;
+
+  @override
+  void didUpdateWidget(AppOutlinedTextField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.obscureText != widget.obscureText) {
+      _obscured = widget.obscureText;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final useAutocorrect = autocorrect ?? (!monospace && !obscureText);
+    final useAutocorrect =
+        widget.autocorrect ?? (!widget.monospace && !widget.obscureText);
+    Widget? suffixIcon;
+    if (widget.obscureText) {
+      final l10n = AppLocalizations.of(context);
+      suffixIcon = AppIconButton(
+        icon: _obscured
+            ? Icons.visibility_outlined
+            : Icons.visibility_off_outlined,
+        tooltip: _obscured
+            ? l10n.connectPasswordShow
+            : l10n.connectPasswordHide,
+        onPressed: widget.enabled
+            ? () => setState(() => _obscured = !_obscured)
+            : null,
+      );
+    }
+
     return TextField(
-      key: fieldKey,
-      controller: controller,
-      enabled: enabled,
-      style: monospace
+      key: widget.fieldKey,
+      controller: widget.controller,
+      enabled: widget.enabled,
+      style: widget.monospace
           ? theme.textTheme.bodyLarge?.copyWith(
               fontFamily: AppTypeTokens.monospaceFamily,
             )
           : null,
-      autofocus: autofocus,
-      obscureText: obscureText,
+      autofocus: widget.autofocus,
+      obscureText: widget.obscureText && _obscured,
       autocorrect: useAutocorrect,
       enableSuggestions: useAutocorrect,
-      enableIMEPersonalizedLearning: !obscureText,
-      autofillHints: autofillHints,
-      keyboardType: keyboardType,
-      textInputAction: textInputAction,
-      onSubmitted: onSubmitted,
+      enableIMEPersonalizedLearning: !widget.obscureText,
+      autofillHints: widget.autofillHints,
+      keyboardType: widget.keyboardType,
+      textInputAction: widget.textInputAction,
+      onSubmitted: widget.onSubmitted,
       decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-        helperText: helper,
+        labelText: widget.label,
+        hintText: widget.hint,
+        helperText: widget.helper,
         helperMaxLines: 4,
-        errorText: error,
+        errorText: widget.error,
         errorMaxLines: 4,
+        suffixIcon: suffixIcon,
       ),
     );
   }

@@ -29,9 +29,7 @@ Future<void> openTab(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
-/// Opens Settings from the app bar of the current screen (the user avatar
-/// on the Overview while connected, or the Settings button while
-/// disconnected).
+/// Opens Settings from the user avatar in the app bar of the Overview.
 Future<void> openSettings(WidgetTester tester) async {
   await tester.tap(find.byTooltip('Settings'));
   await tester.pumpAndSettle();

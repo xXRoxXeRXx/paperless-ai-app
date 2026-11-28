@@ -9,12 +9,10 @@ import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../../settings/presentation/appearance_sheet.dart';
-import '../../settings/presentation/settings_button.dart';
 
 /// First screen while not connected: a focused welcome with the brand,
 /// what the app offers as a segmented list, and the way into the connect
-/// flow. The app bar holds the appearance sheet and Settings.
+/// flow.
 class StartScreen extends StatelessWidget {
   const StartScreen({super.key});
 
@@ -23,45 +21,54 @@ class StartScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
 
     return Scaffold(
-      appBar: AppBar(actions: const [AppearanceButton(), SettingsButton()]),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(
               maxWidth: AppBreakpoints.readingWidth,
             ),
-            child: ListView(
-              shrinkWrap: true,
+            child: SingleChildScrollView(
               padding: const EdgeInsets.all(AppSpacingTokens.md),
-              children: [
-                const _Welcome(),
-                const SizedBox(height: AppSpacingTokens.lg),
-                AppSegmentedList(
-                  children: [
-                    AppListItem(
-                      leadingIcon: Icons.auto_awesome_outlined,
-                      leadingIconTone: AppIconTone.secondary,
-                      title: l10n.startHighlightSearch,
-                    ),
-                    AppListItem(
-                      leadingIcon: Icons.forum_outlined,
-                      leadingIconTone: AppIconTone.secondary,
-                      title: l10n.startHighlightChat,
-                    ),
-                    AppListItem(
-                      leadingIcon: Icons.dns_outlined,
-                      leadingIconTone: AppIconTone.secondary,
-                      title: l10n.startHighlightOwnInstance,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacingTokens.lg),
-                AppButton(
-                  label: l10n.startConnectButton,
-                  icon: Icons.link,
-                  onPressed: () => context.push(AppRoutes.connect),
-                ),
-              ],
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const _Welcome(),
+                  const SizedBox(height: AppSpacingTokens.lg),
+                  AppSegmentedList(
+                    children: [
+                      AppListItem(
+                        leadingIcon: Icons.description_outlined,
+                        leadingIconTone: AppIconTone.secondary,
+                        title: l10n.startHighlightDocuments,
+                      ),
+                      AppListItem(
+                        leadingIcon: Icons.document_scanner_outlined,
+                        leadingIconTone: AppIconTone.secondary,
+                        title: l10n.startHighlightScan,
+                      ),
+                      AppListItem(
+                        leadingIcon: Icons.auto_awesome_outlined,
+                        leadingIconTone: AppIconTone.secondary,
+                        title: l10n.startHighlightSearch,
+                      ),
+                      AppListItem(
+                        leadingIcon: Icons.forum_outlined,
+                        leadingIconTone: AppIconTone.secondary,
+                        title: l10n.startHighlightChat,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacingTokens.lg),
+                  AppButton(
+                    label: l10n.startConnectButton,
+                    icon: Icons.link,
+                    onPressed: () => context.push(AppRoutes.connect),
+                  ),
+                  const SizedBox(height: AppSpacingTokens.lg),
+                  const _UnofficialBadge(),
+                ],
+              ),
             ),
           ),
         ),
@@ -70,8 +77,8 @@ class StartScreen extends StatelessWidget {
   }
 }
 
-/// The head of the Start screen: the wordmark, the welcome, what the app
-/// is for and the note that it is an unofficial client.
+/// The head of the Start screen: the centered brand mark, the welcome and
+/// what the app is for.
 class _Welcome extends StatelessWidget {
   const _Welcome();
 
@@ -82,34 +89,54 @@ class _Welcome extends StatelessWidget {
     final textTheme = theme.textTheme;
     final muted = theme.colorScheme.onSurfaceVariant;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        const AppWordmark(size: 48),
+        const AppBrandMark(size: 64),
         const SizedBox(height: AppSpacingTokens.lg),
-        Text(l10n.startWelcome, style: textTheme.headlineMedium),
+        Text(
+          l10n.startWelcome,
+          style: textTheme.headlineMedium,
+          textAlign: TextAlign.center,
+        ),
         const SizedBox(height: AppSpacingTokens.sm),
         Text(
           l10n.startIntro,
           style: textTheme.bodyLarge?.copyWith(color: muted),
-        ),
-        const SizedBox(height: AppSpacingTokens.md),
-        Row(
-          children: [
-            Icon(
-              Icons.groups_outlined,
-              size: AppSizeTokens.iconSmall,
-              color: muted,
-            ),
-            const SizedBox(width: AppSpacingTokens.sm),
-            Expanded(
-              child: Text(
-                l10n.startUnofficialBadge,
-                style: textTheme.labelLarge?.copyWith(color: muted),
-              ),
-            ),
-          ],
+          textAlign: TextAlign.center,
         ),
       ],
+    );
+  }
+}
+
+/// Centered note at the bottom of the Start screen that this is an
+/// unofficial community client.
+class _UnofficialBadge extends StatelessWidget {
+  const _UnofficialBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return Center(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.groups_outlined,
+            size: AppSizeTokens.iconSmall,
+            color: muted,
+          ),
+          const SizedBox(width: AppSpacingTokens.sm),
+          Flexible(
+            child: Text(
+              l10n.startUnofficialBadge,
+              style: theme.textTheme.labelLarge?.copyWith(color: muted),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

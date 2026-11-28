@@ -847,4 +847,39 @@ void main() {
       },
     );
   });
+
+  testWidgets('password field eye icon toggles password visibility while '
+      'keeping autocorrect and personalised learning off', (tester) async {
+    await pumpTestApp(
+      tester,
+      locale: const Locale('en'),
+      instance: FakeInstance(),
+    );
+
+    await _openConnectFlow(tester);
+    await _enterUrl(tester, FakeInstance.baseUrl);
+
+    TextField passwordField() => tester.widget<TextField>(_passwordField);
+
+    expect(passwordField().obscureText, isTrue);
+    expect(passwordField().autocorrect, isFalse);
+    expect(passwordField().enableSuggestions, isFalse);
+    expect(passwordField().enableIMEPersonalizedLearning, isFalse);
+    expect(find.byTooltip('Show password'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Show password'));
+    await tester.pump();
+
+    expect(passwordField().obscureText, isFalse);
+    expect(passwordField().autocorrect, isFalse);
+    expect(passwordField().enableSuggestions, isFalse);
+    expect(passwordField().enableIMEPersonalizedLearning, isFalse);
+    expect(find.byTooltip('Hide password'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Hide password'));
+    await tester.pump();
+
+    expect(passwordField().obscureText, isTrue);
+    expect(find.byTooltip('Show password'), findsOneWidget);
+  });
 }
