@@ -13,6 +13,7 @@ import '../features/documents/presentation/document_detail_screen.dart';
 import '../features/documents/presentation/documents_screen.dart';
 import '../features/home/presentation/home_screen.dart';
 import '../features/scan/presentation/scan_review_screen.dart';
+import '../features/settings/presentation/app_logs_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
 import '../features/shell/presentation/app_shell.dart';
 import '../features/start/presentation/start_screen.dart';
@@ -61,8 +62,12 @@ abstract final class AppRoutes {
   /// user avatar while connected, or the app bar button while disconnected).
   static const settings = '/settings';
 
+  /// Local diagnostic logs. Reachable from Settings with and without a
+  /// connection.
+  static const logs = '/settings/logs';
+
   /// Routes reachable with and without a connection.
-  static const anyConnection = {settings};
+  static const anyConnection = {settings, logs};
 
   /// Routes reachable without a connection.
   static const disconnected = {start, connect};
@@ -116,6 +121,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.settings,
         builder: (context, state) => const SettingsScreen(),
+        routes: [
+          GoRoute(
+            path: 'logs',
+            builder: (context, state) => const AppLogsScreen(),
+          ),
+        ],
       ),
       // The connected App Shell. Each branch is one tab with its own
       // navigation stack; pages opened from a tab (Document Detail,

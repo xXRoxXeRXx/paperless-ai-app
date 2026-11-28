@@ -402,21 +402,21 @@
       }
     }
   },
-  "disconnectButton": "Disconnect",
+  "disconnectButton": "Sign out",
   "@disconnectButton": {
-    "description": "Button that disconnects from the Instance."
+    "description": "Button that signs out of the Instance."
   },
-  "disconnectSubtitle": "Remove this Instance and its data from the device",
+  "disconnectSubtitle": "Sign out of this Instance and remove local data",
   "@disconnectSubtitle": {
-    "description": "Subtitle of the Disconnect entry in Settings."
+    "description": "Subtitle of the Sign out entry in Settings."
   },
-  "disconnectConfirmTitle": "Disconnect from this Instance?",
+  "disconnectConfirmTitle": "Sign out of this Instance?",
   "@disconnectConfirmTitle": {
-    "description": "Title of the disconnect confirmation dialog."
+    "description": "Title of the sign-out confirmation dialog."
   },
-  "disconnectConfirmBody": "The URL, the API Key and all cached data are removed from this device.",
+  "disconnectConfirmBody": "The URL, the API Key, cached data and app logs are removed from this device.",
   "@disconnectConfirmBody": {
-    "description": "Body of the disconnect confirmation dialog."
+    "description": "Body of the sign-out confirmation dialog."
   },
   "cancel": "Cancel",
   "@cancel": {
@@ -1662,5 +1662,109 @@
         "type": "String"
       }
     }
+  },
+  "aboutVersionFooter": "{appTitle} · Version {version}",
+  "@aboutVersionFooter": {
+    "description": "Footer text at the bottom of Settings showing the app name, version and build number.",
+    "placeholders": {
+      "appTitle": {
+        "type": "String"
+      },
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutReportIssue": "Report an issue",
+  "@aboutReportIssue": {
+    "description": "Settings row that opens the GitHub issue tracker to report a bug."
+  },
+  "aboutReportIssueSubtitle": "Open an issue on GitHub",
+  "@aboutReportIssueSubtitle": {
+    "description": "Subtitle of the Report an issue row in Settings."
+  },
+  "logsTitle": "App logs",
+  "@logsTitle": {
+    "description": "Settings row and screen title for local diagnostic logs."
+  },
+  "logsSettingsSubtitle": "View local error and diagnostic logs",
+  "@logsSettingsSubtitle": {
+    "description": "Subtitle of the App logs row in Settings."
+  },
+  "logsFilterAll": "All",
+  "@logsFilterAll": {
+    "description": "Filter option showing all log entries."
+  },
+  "logsFilterErrors": "Errors",
+  "@logsFilterErrors": {
+    "description": "Filter option showing only error log entries."
+  },
+  "logsCopy": "Copy logs",
+  "@logsCopy": {
+    "description": "Tooltip of the button that copies all logs to the clipboard."
+  },
+  "logsCopied": "Logs copied.",
+  "@logsCopied": {
+    "description": "SnackBar shown after copying logs to the clipboard."
+  },
+  "logsShare": "Share logs",
+  "@logsShare": {
+    "description": "Tooltip of the button that shares logs as a text file."
+  },
+  "logsClear": "Clear logs",
+  "@logsClear": {
+    "description": "Tooltip of the button that deletes all stored logs."
+  },
+  "logsCleared": "Logs cleared.",
+  "@logsCleared": {
+    "description": "SnackBar shown after clearing all stored logs."
+  },
+  "logsEmptyTitle": "No logs yet",
+  "@logsEmptyTitle": {
+    "description": "Empty state title on the App logs screen."
+  },
+  "logsEmptyBody": "Errors and key app events are recorded locally here — without credentials or Document contents.",
+  "@logsEmptyBody": {
+    "description": "Empty state explanation on the App logs screen."
+  },
+  "logsNoErrorsTitle": "No errors recorded",
+  "@logsNoErrorsTitle": {
+    "description": "Empty state title when filtering App logs to errors only."
+  },
+  "logsNoErrorsBody": "No errors were found in the current logs.",
+  "@logsNoErrorsBody": {
+    "description": "Empty state explanation when filtering App logs to errors only."
+  },
+  "connectionRoleAdmin": "Administrator",
+  "@connectionRoleAdmin": {
+    "description": "Label for an administrator user role on the Instance."
+  },
+  "connectionRoleMember": "Member",
+  "@connectionRoleMember": {
+    "description": "Label for a member user role on the Instance."
+  },
+  "connectionLibraries": "Libraries",
+  "@connectionLibraries": {
+    "description": "Row label listing the Libraries accessible on the Instance."
+  },
+  "connectionLibrariesNone": "No libraries",
+  "@connectionLibrariesNone": {
+    "description": "Shown when the Instance has Libraries enabled but none are accessible."
+  },
+  "capabilityAvailable": "Available",
+  "@capabilityAvailable": {
+    "description": "Status text when a Capability is available."
+  },
+  "capabilityDisabledOnInstance": "Disabled on Instance",
+  "@capabilityDisabledOnInstance": {
+    "description": "Status text when a Capability is turned off on the Instance."
+  },
+  "capabilityMissingPermission": "Missing permission",
+  "@capabilityMissingPermission": {
+    "description": "Status text when the API Key lacks the scope for a Capability."
+  },
+  "capabilityNoWritableLibrary": "No writable library",
+  "@capabilityNoWritableLibrary": {
+    "description": "Status text when the API Key may upload but has no writable Library."
   }
 }

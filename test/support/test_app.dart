@@ -17,12 +17,14 @@ import 'package:paperless_ai/core/install/install_marker.dart';
 import 'package:paperless_ai/core/lock/app_switcher_privacy.dart';
 import 'package:paperless_ai/core/links/link_opener.dart';
 import 'package:paperless_ai/core/lock/device_authenticator.dart';
+import 'package:paperless_ai/core/logging/app_log.dart';
 import 'package:paperless_ai/core/share/share_service.dart';
 import 'package:paperless_ai/core/upload/document_picker.dart';
 import 'package:paperless_ai/core/upload/pending_upload_store.dart';
 import 'package:paperless_ai/core/upload/share_intake.dart';
 
 import 'fake_app_lock.dart';
+import 'fake_app_log_store.dart';
 import 'fake_chat_history_store.dart';
 import 'fake_credential_store.dart';
 import 'fake_document_picker.dart';
@@ -57,6 +59,7 @@ Future<void> pumpTestApp(
   FakeAppSwitcherPrivacy? switcherPrivacy,
   FakePreferenceStore? preferences,
   FakeLinkOpener? links,
+  FakeAppLogStore? logs,
   DateTime? now,
   String appVersion = '0.1.0 (1)',
   String deviceName = 'Pixel 8',
@@ -103,6 +106,7 @@ Future<void> pumpTestApp(
           preferences ?? FakePreferenceStore(),
         ),
         linkOpenerProvider.overrideWithValue(links ?? FakeLinkOpener()),
+        appLogStoreProvider.overrideWithValue(logs ?? FakeAppLogStore()),
         appVersionProvider.overrideWithValue(AsyncData(appVersion)),
         deviceNameProvider.overrideWithValue(AsyncData(deviceName)),
         ...overrides,

@@ -1,11 +1,12 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/app_info/app_version.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_segmented_list.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'sections/about_settings.dart';
 import 'sections/appearance_settings.dart';
-import 'sections/cache_settings.dart';
 import 'sections/connection_settings.dart';
 import 'sections/lock_settings.dart';
 
@@ -16,15 +17,15 @@ import 'sections/lock_settings.dart';
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
-  /// The groups, top to bottom: the look of the app, the connected
-  /// Instance (with disconnecting), then the app's own preferences and
-  /// what it is. A new group is one widget here.
+  /// The groups, top to bottom: the connected account & Instance (with
+  /// signing out), the look of the app, app lock, support/about, and the
+  /// version footer at the bottom.
   static const sections = <Widget>[
-    AppearanceSettings(),
     ConnectionSettings(),
+    AppearanceSettings(),
     LockSettings(),
-    CacheSettings(),
     AboutSettings(),
+    _VersionFooter(),
   ];
 
   @override
@@ -36,6 +37,33 @@ class SettingsScreen extends StatelessWidget {
         child: ListView(
           padding: listPagePadding.copyWith(top: AppSpacingTokens.sm),
           children: sections,
+        ),
+      ),
+    );
+  }
+}
+
+/// Subtle centred version and build number at the very bottom of Settings.
+class _VersionFooter extends ConsumerWidget {
+  const _VersionFooter();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final version = ref.watch(appVersionProvider).value;
+    if (version == null || version.isEmpty) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(
+        top: AppSpacingTokens.xs,
+        bottom: AppSpacingTokens.md,
+      ),
+      child: Text(
+        l10n.aboutVersionFooter(l10n.appTitle, version),
+        textAlign: TextAlign.center,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+          fontFamily: AppTypeTokens.monospaceFamily,
         ),
       ),
     );

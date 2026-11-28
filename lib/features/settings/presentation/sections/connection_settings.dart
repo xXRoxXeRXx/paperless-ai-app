@@ -1,18 +1,20 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router.dart';
 import '../../../../core/capabilities/capabilities.dart';
 import '../../../../core/connection/connection_controller.dart';
+import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/app_confirm_dialog.dart';
 import '../../../../core/widgets/app_list_item.dart';
 import '../../../../core/widgets/app_tonal_icon.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../home/presentation/user_avatar.dart';
 import '../settings_group.dart';
 
-/// The connected Instance as one row that opens its details, and the way
-/// to disconnect. Hidden while disconnected.
+/// The connected account and Instance as one row that opens its details,
+/// followed by signing out. Hidden while disconnected.
 class ConnectionSettings extends ConsumerWidget {
   const ConnectionSettings({super.key});
 
@@ -21,31 +23,31 @@ class ConnectionSettings extends ConsumerWidget {
     final url = ref.watch(connectedInstanceUrlProvider);
     if (url == null) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
-    final username = ref.watch(capabilitiesProvider).value?.username;
+    final userName = ref.watch(capabilitiesProvider).value?.userName;
     return SettingsGroup(
       children: [
         AppListItem(
-          leadingIcon: Icons.dns_outlined,
-          leadingIconTone: AppIconTone.secondary,
-          title: l10n.connectionInstance,
+          leading: const UserAvatarCircle(size: AppSizeTokens.tonalIcon),
+          title: userName ?? l10n.connectionInstance,
           subtitle: url,
           monospaceSubtitle: true,
-          below: username == null ? null : Text(username),
+          singleLine: true,
           trailingIcon: Icons.chevron_right,
           onTap: () => context.push(AppRoutes.instance),
         ),
-        const _DisconnectRow(),
+        const _SignOutRow(),
       ],
     );
   }
 }
 
-/// Disconnecting, after a confirmation: wipes the credentials and the data
-/// of the Instance from the device and returns to the start screen.
-class _DisconnectRow extends ConsumerWidget {
-  const _DisconnectRow();
+/// Signing out, after a confirmation: wipes the credentials, local logs
+/// and the data of the Instance from the device and returns to the start
+/// screen.
+class _SignOutRow extends ConsumerWidget {
+  const _SignOutRow();
 
-  Future<void> _confirmDisconnect(BuildContext context, WidgetRef ref) async {
+  Future<void> _confirmSignOut(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context);
     // Settings stays reachable without a connection: leave for the start
     // screen ourselves. This group is gone by then, so hold the router.
@@ -65,11 +67,11 @@ class _DisconnectRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     return AppListItem(
-      leadingIcon: Icons.link_off,
+      leadingIcon: Icons.logout,
       leadingIconTone: AppIconTone.error,
       title: l10n.disconnectButton,
       subtitle: l10n.disconnectSubtitle,
-      onTap: () => _confirmDisconnect(context, ref),
+      onTap: () => _confirmSignOut(context, ref),
     );
   }
 }

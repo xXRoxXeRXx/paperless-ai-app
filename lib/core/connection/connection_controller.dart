@@ -10,6 +10,7 @@ import '../instance/instance_error.dart';
 import '../instance/instance_url.dart';
 import '../instance/session_info.dart';
 import '../install/install_marker.dart';
+import '../logging/app_log.dart';
 import '../upload/pending_upload_store.dart';
 
 /// Whether the app is connected to an Instance.
@@ -52,6 +53,7 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     await ref.read(credentialStoreProvider).clear();
     await ref.read(appCacheProvider).clear();
     await ref.read(chatHistoryStoreProvider).clear();
+    await ref.read(appLoggerProvider).clear();
     await marker.markLaunched();
   }
 
@@ -133,6 +135,12 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
 
       await ref.read(credentialStoreProvider).write(credentials);
       state = AsyncData(Connected(credentials: credentials, session: session));
+      await ref
+          .read(appLoggerProvider)
+          .info(
+            'connection',
+            'Connected to Instance (Paperless-AI ${session.version})',
+          );
     } finally {
       client.close();
     }
@@ -160,6 +168,7 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     await ref.read(appCacheProvider).clear();
     await ref.read(chatHistoryStoreProvider).clear();
     await ref.read(pendingUploadStoreProvider).write(const []);
+    await ref.read(appLoggerProvider).clear();
     state = const AsyncData(Disconnected());
   }
 }
@@ -182,9 +191,20 @@ final connectedInstanceUrlProvider = Provider<String?>((ref) {
 final instanceClientProvider = Provider<InstanceClient?>((ref) {
   final status = ref.watch(connectionControllerProvider).value;
   if (status is! Connected) return null;
+  final logger = ref.watch(appLoggerProvider);
   final client = InstanceClient.forCredentials(
     status.credentials,
     httpAdapter: ref.watch(instanceHttpAdapterProvider),
+    onError: (method, path, error) {
+      final level = switch (error) {
+        InternalError() ||
+        UnreachableError() ||
+        CertificateError() ||
+        TimeoutError() => AppLogLevel.error,
+        _ => AppLogLevel.warning,
+      };
+      logger.log(level, 'instance', '$method $path failed (${error.runtimeType})');
+    },
   );
   ref.onDispose(client.close);
   return client;

@@ -94,6 +94,7 @@ class InstanceClient {
     String? apiKey,
     HttpClientAdapter? httpAdapter,
     Duration timeout = const Duration(seconds: 15),
+    this._onError,
   }) : _dio = Dio(
          BaseOptions(
            connectTimeout: timeout,
@@ -113,14 +114,18 @@ class InstanceClient {
   InstanceClient.forCredentials(
     Credentials credentials, {
     HttpClientAdapter? httpAdapter,
+    void Function(String method, String path, InstanceError error)? onError,
   }) : this(
          url: credentials.url,
          apiKey: credentials.apiKey,
          httpAdapter: httpAdapter,
+         onError: onError,
        );
 
   final InstanceUrl url;
   final Dio _dio;
+  final void Function(String method, String path, InstanceError error)?
+  _onError;
   final _permissionErrors = StreamController<InstanceError>.broadcast();
 
   /// Every [MissingScopeError] and [ForbiddenError] a request ran into,
@@ -291,10 +296,15 @@ class InstanceClient {
   ///
   /// A [quiet] request does not announce permission errors on
   /// [permissionErrors].
-  Future<void> delete(String path, {bool quiet = false}) => _guard(() async {
-    final response = await _call<String>('DELETE', path);
-    _expectSuccess(response, response.data);
-  }, quiet: quiet);
+  Future<void> delete(String path, {bool quiet = false}) => _guard(
+    () async {
+      final response = await _call<String>('DELETE', path);
+      _expectSuccess(response, response.data);
+    },
+    method: 'DELETE',
+    path: path,
+    quiet: quiet,
+  );
 
   /// Probes the `read`, `chat`, `upload` and `delete` scopes, one after the
   /// other so a failure (429, network) keeps its [InstanceError] type.
@@ -427,7 +437,7 @@ class InstanceClient {
           bytes: data is Uint8List ? data : Uint8List.fromList(data),
           contentType: contentType?.split(';').first.trim(),
         );
-      });
+      }, method: 'GET', path: path);
 
   /// `POST` a JSON body. Returns the decoded body. See [getJson] for
   /// [quiet].
@@ -475,7 +485,7 @@ class InstanceClient {
       onSendProgress: onSendProgress,
     );
     return _checkedJson(response);
-  });
+  }, method: 'POST', path: path);
 
   /// How long a streamed answer may stay silent before it counts as
   /// timed out. The Instance sends a keep-alive comment every 15 seconds,
@@ -517,7 +527,7 @@ class InstanceClient {
             throw const NotPaperlessAiError();
           }
           return response;
-        });
+        }, method: 'POST', path: path);
         if (cancel.isCancelled) {
           // Stopped while waiting for the answer: close it unread.
           await response.data?.stream.listen(null).cancel();
@@ -578,6 +588,8 @@ class InstanceClient {
     bool quiet = false,
   }) => _guard(
     () => _request(method, path, query: query, body: body),
+    method: method,
+    path: path,
     quiet: quiet,
   );
 
@@ -585,11 +597,16 @@ class InstanceClient {
   /// unless the request is [quiet].
   Future<T> _guard<T>(
     Future<T> Function() request, {
+    required String method,
+    required String path,
     bool quiet = false,
   }) async {
     try {
       return await request();
     } on InstanceError catch (e) {
+      if (!quiet) {
+        _onError?.call(method, path, e);
+      }
       final isPermissionError = e is MissingScopeError || e is ForbiddenError;
       if (isPermissionError && !quiet && !_permissionErrors.isClosed) {
         _permissionErrors.add(e);

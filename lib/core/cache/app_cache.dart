@@ -4,8 +4,6 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
-import 'cache_limit.dart';
-
 /// Data the app keeps on the device about the connected Instance:
 /// thumbnails and recently opened Document files (device seam).
 ///
@@ -142,23 +140,11 @@ class DiskAppCache implements AppCache {
   });
 }
 
-/// The app's cache, in the platform cache directory, limited to the
-/// user's [cacheLimitProvider] setting. Override in tests
-/// with an in-memory fake.
+/// The app's cache, in the platform cache directory, capped at
+/// [DiskAppCache.defaultLimitBytes]. Override in tests with an in-memory
+/// fake.
 final appCacheProvider = Provider<AppCache>(
-  (ref) => DiskAppCache(
-    directory: instanceCacheDirectory,
-    // An unreadable setting must not stop caching: fall back to 500 MB.
-    limitBytes: () => ref
-        .read(cacheLimitProvider.future)
-        .catchError((Object _) => DiskAppCache.defaultLimitBytes),
-  ),
-);
-
-/// How much the cache holds on the device, read afresh each time it is
-/// watched.
-final cacheSizeProvider = FutureProvider.autoDispose<int>(
-  (ref) => ref.watch(appCacheProvider).size(),
+  (ref) => DiskAppCache(directory: instanceCacheDirectory),
 );
 
 /// Where [DiskAppCache] keeps its files. Other device code may keep files

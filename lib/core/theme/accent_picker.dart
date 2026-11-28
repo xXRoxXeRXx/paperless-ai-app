@@ -25,6 +25,8 @@ class AccentPicker extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     final selected = ref.watch(accentProvider);
     final select = ref.read(accentControllerProvider.notifier).select;
     final selectedName = accentName(l10n, selected);
@@ -35,24 +37,22 @@ class AccentPicker extends ConsumerWidget {
       children: [
         Row(
           children: [
-            Text(
-              l10n.accentLabel,
-              style: Theme.of(context).textTheme.labelLarge,
-            ),
+            Text(l10n.accentLabel, style: textTheme.titleSmall),
             const SizedBox(width: AppSpacingTokens.sm),
             ExcludeSemantics(
               child: Text(
                 selectedName,
-                style: Theme.of(context).textTheme.labelLarge
-                    ?.copyWith(color: context.ink.muted),
+                style: textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: AppSpacingTokens.sm),
+        const SizedBox(height: AppSpacingTokens.smd),
         Wrap(
-          spacing: AppSpacingTokens.xs,
-          runSpacing: AppSpacingTokens.xs,
+          spacing: AppSpacingTokens.sm,
+          runSpacing: AppSpacingTokens.sm,
           children: [
             for (final accent in AppAccent.values)
               _Swatch(
@@ -83,7 +83,7 @@ class _Swatch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = context.ink;
+    final scheme = Theme.of(context).colorScheme;
     final tokens = context.tokens;
     final colors = accent.of(Theme.of(context).brightness);
 
@@ -95,20 +95,20 @@ class _Swatch extends StatelessWidget {
       excludeSemantics: true,
       child: InkResponse(
         onTap: onTap,
-        radius: AppSizeTokens.swatch / 2 + AppSpacingTokens.xs,
+        radius: AppSizeTokens.tonalIcon / 2 + AppSpacingTokens.xs,
         child: Padding(
           padding: const EdgeInsets.all(AppSpacingTokens.xs),
           child: AnimatedContainer(
             duration: tokens.motionMedium,
             // Not springy: an overshoot would make the padding negative.
             curve: AppMotionTokens.standard,
-            width: AppSizeTokens.swatch,
-            height: AppSizeTokens.swatch,
+            width: AppSizeTokens.tonalIcon,
+            height: AppSizeTokens.tonalIcon,
             padding: EdgeInsets.all(selected ? 3 : 0),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               border: Border.all(
-                color: selected ? colors.accent : ink.border,
+                color: selected ? colors.accent : scheme.outlineVariant,
                 width: selected ? 2 : 1,
               ),
             ),

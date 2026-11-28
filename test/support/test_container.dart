@@ -7,9 +7,11 @@ import 'package:paperless_ai/core/chat_history/chat_history_store.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/install/install_marker.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
+import 'package:paperless_ai/core/logging/app_log.dart';
 import 'package:paperless_ai/core/preferences/preference_store.dart';
 import 'package:paperless_ai/core/upload/pending_upload_store.dart';
 
+import 'fake_app_log_store.dart';
 import 'fake_chat_history_store.dart';
 import 'fake_credential_store.dart';
 import 'fake_install_marker.dart';
@@ -28,6 +30,7 @@ ProviderContainer testContainer({
   FakeChatHistoryStore? history,
   FakePendingUploadStore? pendingUploads,
   FakePreferenceStore? preferences,
+  FakeAppLogStore? logs,
   String deviceName = 'Pixel 8',
   List<Override> overrides = const [],
 }) {
@@ -46,6 +49,7 @@ ProviderContainer testContainer({
       preferenceStoreProvider.overrideWithValue(
         preferences ?? FakePreferenceStore(),
       ),
+      appLogStoreProvider.overrideWithValue(logs ?? FakeAppLogStore()),
       deviceNameProvider.overrideWithValue(AsyncData(deviceName)),
       ...overrides,
     ],

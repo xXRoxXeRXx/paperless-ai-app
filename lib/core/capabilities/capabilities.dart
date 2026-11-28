@@ -46,6 +46,7 @@ class Capabilities {
     this.username,
     this.displayName,
     this.avatarUrl,
+    this.userRole,
   });
 
   /// Derives the Capabilities from what the Instance reported.
@@ -83,6 +84,7 @@ class Capabilities {
       username: session.user?.username,
       displayName: session.user?.displayName,
       avatarUrl: session.user?.avatarUrl,
+      userRole: session.user?.role,
       canRead: scopes.read,
       canDelete: scopes.delete,
       archiveChat: session.ragEnabled
@@ -118,6 +120,9 @@ class Capabilities {
   /// Path of the user's profile picture on the Instance; null when there
   /// is none or the Instance is older than 4.8.
   final String? avatarUrl;
+
+  /// The user's role on the Instance; null when unknown or for a global key.
+  final UserRole? userRole;
 
   /// How to address the user: the display name, or else the username.
   String? get userName => displayName ?? username;

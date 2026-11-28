@@ -1,13 +1,17 @@
-import 'package:flutter/services.dart';
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:paperless_ai/core/logging/app_log.dart';
 
 import '../../support/app_shell.dart';
+import '../../support/fake_app_log_store.dart';
 import '../../support/fake_chat_history_store.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/fake_link_opener.dart';
 import '../../support/fake_preference_store.dart';
+import '../../support/fake_share_service.dart';
 import '../../support/test_app.dart';
 
 /// Scrolls Settings until [finder] is fully on screen.
@@ -191,8 +195,8 @@ void main() {
   });
 
   group('layout', () {
-    testWidgets('Settings has no section headings and no buttons, only '
-        'groups of rows', (tester) async {
+    testWidgets('Settings has no section headings, no cache controls and no '
+        'buttons, only groups of rows', (tester) async {
       tallScreen(tester);
       await pumpTestApp(
         tester,
@@ -202,6 +206,8 @@ void main() {
       await openSettings(tester);
 
       expect(find.text('Licence'), findsOneWidget);
+      expect(find.text('Clear cache'), findsNothing);
+      expect(find.text('Cache limit'), findsNothing);
       for (final heading in [
         'Storage',
         'About',
@@ -217,8 +223,8 @@ void main() {
       expect(find.byType(TextButton), findsNothing);
     });
 
-    testWidgets('every row leads with an icon in a tonal circle, Disconnect '
-        'in the error tone', (tester) async {
+    testWidgets('Account group is at the top with avatar, and Sign out uses '
+        'the logout icon in the error tone', (tester) async {
       tallScreen(tester);
       await pumpTestApp(
         tester,
@@ -227,14 +233,21 @@ void main() {
       );
       await openSettings(tester);
 
-      // Every row builds one ListTile, also the switch row.
+      final accountTop = tester.getTopLeft(find.text(FakeInstance.baseUrl)).dy;
+      final appearanceTop = tester.getTopLeft(find.text('Appearance')).dy;
+      expect(accountTop, lessThan(appearanceTop));
+
+      // Account row leads with CircleAvatar (also a circular DecoratedBox);
+      // all other rows lead with tonal circles.
       final rows = tester.widgetList(find.byType(ListTile)).length;
       expect(rows, greaterThan(5));
       expect(_tonalCircles.evaluate().length, rows);
-      final colors = Theme.of(tester.element(find.text('Disconnect')))
+      expect(find.byType(CircleAvatar), findsOneWidget);
+
+      final colors = Theme.of(tester.element(find.text('Sign out')))
           .colorScheme;
       expect(
-        tester.widget<Icon>(find.byIcon(Icons.link_off)).color,
+        tester.widget<Icon>(find.byIcon(Icons.logout)).color,
         colors.onErrorContainer,
       );
     });
@@ -268,93 +281,6 @@ void main() {
     });
   });
 
-  group('cache', () {
-    const mb = 1024 * 1024;
-
-    testWidgets('the Clear cache row shows how much the cache holds', (
-      tester,
-    ) async {
-      final cache = FakeAppCache()
-        ..entries['thumb/1'] = Uint8List(3 * mb)
-        ..entries['file/1'] = Uint8List(mb ~/ 2);
-      await pumpTestApp(tester, locale: const Locale('en'), cache: cache);
-      await openSettings(tester);
-
-      await scrollTo(tester, find.text('Clear cache'));
-      expect(find.text('3.5 MB used'), findsOneWidget);
-      expect(find.text('Cache size'), findsNothing);
-    });
-
-    testWidgets('clear cache empties the cache', (tester) async {
-      final cache = FakeAppCache()..entries['thumb/1'] = Uint8List(2 * mb);
-      await pumpTestApp(tester, locale: const Locale('en'), cache: cache);
-      await openSettings(tester);
-
-      await scrollTo(tester, find.text('Clear cache'));
-      await tester.tap(find.text('Clear cache'));
-      await tester.pumpAndSettle();
-
-      expect(cache.clears, 1);
-      expect(find.text('0 B used'), findsOneWidget);
-    });
-
-    testWidgets('a picked limit is shown and kept after a restart', (
-      tester,
-    ) async {
-      final preferences = FakePreferenceStore();
-      Future<void> pump() => pumpTestApp(
-        tester,
-        locale: const Locale('en'),
-        preferences: preferences,
-      );
-      await pump();
-      await openSettings(tester);
-      await scrollTo(tester, find.text('Cache limit'));
-      expect(find.text('500 MB'), findsOneWidget);
-
-      await tester.tap(find.byTooltip('Change cache limit'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('1 GB'));
-      await tester.pumpAndSettle();
-      expect(find.text('1 GB'), findsOneWidget);
-
-      await restart(tester, pump);
-      await openSettings(tester);
-      await scrollTo(tester, find.text('Cache limit'));
-      expect(find.text('1 GB'), findsOneWidget);
-    });
-
-    testWidgets('lowering the limit trims the cache right away', (
-      tester,
-    ) async {
-      final cache = FakeAppCache()
-        ..entries['file/1'] = Uint8List(80 * mb)
-        ..entries['file/2'] = Uint8List(80 * mb);
-      await pumpTestApp(tester, locale: const Locale('en'), cache: cache);
-      await openSettings(tester);
-      await scrollTo(tester, find.text('Cache limit'));
-      expect(find.text('160 MB used'), findsOneWidget);
-
-      await tester.tap(find.byTooltip('Change cache limit'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('100 MB'));
-      await tester.pumpAndSettle();
-
-      expect(cache.entries.keys, ['file/2']);
-      expect(find.text('80 MB used'), findsOneWidget);
-    });
-
-    testWidgets('sizes are written the German way', (tester) async {
-      final cache = FakeAppCache()..entries['thumb/1'] = Uint8List(mb ~/ 2 * 3);
-      await pumpTestApp(tester, locale: const Locale('de'), cache: cache);
-      await tester.tap(find.byTooltip('Einstellungen'));
-      await tester.pumpAndSettle();
-
-      await scrollTo(tester, find.text('1,5 MB belegt'));
-      expect(find.text('1,5 MB belegt'), findsOneWidget);
-    });
-  });
-
   group('connection', () {
     Future<void> startConnected(
       WidgetTester tester, {
@@ -362,6 +288,7 @@ void main() {
       FakeCredentialStore? store,
       FakeAppCache? cache,
       FakeChatHistoryStore? history,
+      FakeAppLogStore? logs,
     }) => pumpTestApp(
       tester,
       locale: const Locale('en'),
@@ -369,6 +296,7 @@ void main() {
       store: store ?? FakeCredentialStore(fakeInstanceCredentials),
       cache: cache,
       history: history,
+      logs: logs,
     );
 
     /// Opens the Instance page from its row in Settings.
@@ -378,24 +306,26 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('Settings shows one Instance row with its address and user', (
+    testWidgets('Settings shows the account row with user and address', (
       tester,
     ) async {
       await startConnected(tester);
       await openSettings(tester);
 
-      await scrollTo(tester, find.text(FakeInstance.baseUrl));
-      expect(find.text('Instance'), findsOneWidget);
-      expect(find.textContaining('anna'), findsOneWidget);
+      expect(find.text(FakeInstance.baseUrl), findsOneWidget);
+      expect(find.text('anna'), findsOneWidget);
       expect(find.text('Built-in Archive'), findsNothing);
       expect(find.text('Check again'), findsNothing);
     });
 
-    testWidgets('the Instance row opens the Instance page with address, '
-        'archive mode, version, user and check again, but neither what '
-        'the key may do nor the Libraries', (tester) async {
+    testWidgets('the account row opens the Instance page with account header, '
+        'instance details, capabilities and check again', (tester) async {
+      tallScreen(tester);
       final instance = FakeInstance();
       instance.keys[FakeInstance.validKey] = const FakeApiKey(
+        username: 'anna',
+        displayName: 'Anna Schmidt',
+        role: 'admin',
         scopes: {'read', 'chat'},
       );
       await startConnected(tester, instance: instance);
@@ -403,30 +333,36 @@ void main() {
       await openInstance(tester);
 
       expect(find.widgetWithText(AppBar, 'Instance'), findsOneWidget);
+      expect(find.text('Anna Schmidt'), findsOneWidget);
+      expect(find.text('@anna'), findsOneWidget);
+      expect(find.text('Administrator'), findsOneWidget);
       expect(find.text(FakeInstance.baseUrl), findsOneWidget);
       expect(find.text('Built-in Archive'), findsOneWidget);
       expect(find.text('4.8.0'), findsOneWidget);
-      expect(find.text('anna'), findsOneWidget);
+      expect(find.text('Archive Chat'), findsOneWidget);
+      expect(find.text('Document Chat'), findsOneWidget);
+      expect(find.text('Upload'), findsOneWidget);
+      expect(find.text('Calendar'), findsOneWidget);
+      expect(find.text('Delete'), findsOneWidget);
+      expect(find.text('Libraries'), findsOneWidget);
       expect(find.text('Check again'), findsOneWidget);
-      expect(_tonalCircles, findsNWidgets(5));
-      expect(find.text('Read documents'), findsNothing);
-      expect(find.text('Not allowed by the API Key'), findsNothing);
-      expect(find.text('What this Instance allows'), findsNothing);
-      expect(find.text('Libraries'), findsNothing);
-      expect(find.text('Family'), findsNothing);
-      expect(find.text('Household'), findsNothing);
     });
 
-    testWidgets('the Instance page shows Companion Mode', (tester) async {
+    testWidgets('the Instance page shows Companion Mode without Libraries', (
+      tester,
+    ) async {
+      tallScreen(tester);
       final instance = FakeInstance(archiveMode: FakeArchiveMode.paperless);
       await startConnected(tester, instance: instance);
       await openSettings(tester);
       await openInstance(tester);
 
       expect(find.text('Companion Mode'), findsOneWidget);
+      expect(find.text('Libraries'), findsNothing);
     });
 
     testWidgets('checking again picks up a changed key', (tester) async {
+      tallScreen(tester);
       final instance = FakeInstance();
       await startConnected(tester, instance: instance);
       await openSettings(tester);
@@ -442,6 +378,7 @@ void main() {
     });
 
     testWidgets('is translated to German', (tester) async {
+      tallScreen(tester);
       final instance = FakeInstance(archiveMode: FakeArchiveMode.paperless);
       await pumpTestApp(
         tester,
@@ -451,46 +388,54 @@ void main() {
       );
       await tester.tap(find.byTooltip('Einstellungen'));
       await tester.pumpAndSettle();
-      await scrollTo(tester, find.text('Trennen'));
-      expect(find.text('Instanz & was sie erlaubt'), findsNothing);
+      expect(find.text('Abmelden'), findsOneWidget);
+      expect(find.text('Trennen'), findsNothing);
       await openInstance(tester);
 
       expect(find.widgetWithText(AppBar, 'Instanz'), findsOneWidget);
       expect(find.text('Companion-Modus'), findsOneWidget);
       expect(find.text('Erneut prüfen'), findsOneWidget);
-      expect(find.text('Was diese Instanz erlaubt'), findsNothing);
     });
 
     testWidgets('is hidden while disconnected', (tester) async {
+      tallScreen(tester);
       await pumpTestApp(tester, locale: const Locale('en'));
       await openSettings(tester);
 
-      await scrollTo(tester, find.text('Clear cache'));
       expect(find.text('Instance'), findsNothing);
-      expect(find.text('Disconnect'), findsNothing);
+      expect(find.text('Sign out'), findsNothing);
     });
 
-    testWidgets('disconnect revokes the API Key on the Instance, wipes '
-        'credentials, cache and chat history and returns to start', (
+    testWidgets('sign out revokes the API Key on the Instance, wipes '
+        'credentials, cache, chat history and logs and returns to start', (
       tester,
     ) async {
       final instance = FakeInstance();
       final store = FakeCredentialStore(fakeInstanceCredentials);
       final cache = FakeAppCache();
       final history = FakeChatHistoryStore()..records['c1'] = '{}';
+      final logs = FakeAppLogStore([
+        AppLogEntry(
+          timestamp: DateTime.utc(2026, 11, 28, 12),
+          level: AppLogLevel.info,
+          tag: 'app',
+          message: 'started',
+        ),
+      ]);
       await startConnected(
         tester,
         instance: instance,
         store: store,
         cache: cache,
         history: history,
+        logs: logs,
       );
       await openSettings(tester);
 
-      await scrollTo(tester, find.text('Disconnect'));
-      await tester.tap(find.text('Disconnect'));
+      await scrollTo(tester, find.text('Sign out'));
+      await tester.tap(find.text('Sign out'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Disconnect'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
       await tester.pumpAndSettle();
 
       expect(
@@ -503,10 +448,12 @@ void main() {
       expect(store.stored, isNull);
       expect(cache.clears, 1);
       expect(history.records, isEmpty);
+      expect(logs.entries, isEmpty);
+      expect(logs.clears, 1);
       expect(find.text('Connect to an Instance'), findsOneWidget);
     });
 
-    testWidgets('disconnect while offline still wipes local state and returns '
+    testWidgets('sign out while offline still wipes local state and returns '
         'to start', (tester) async {
       final instance = FakeInstance();
       final store = FakeCredentialStore(fakeInstanceCredentials);
@@ -522,10 +469,10 @@ void main() {
       await openSettings(tester);
       instance.networkFailure = FakeNetworkFailure.unreachable;
 
-      await scrollTo(tester, find.text('Disconnect'));
-      await tester.tap(find.text('Disconnect'));
+      await scrollTo(tester, find.text('Sign out'));
+      await tester.tap(find.text('Sign out'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Disconnect'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
       await tester.pumpAndSettle();
 
       expect(store.stored, isNull);
@@ -534,27 +481,25 @@ void main() {
       expect(find.text('Connect to an Instance'), findsOneWidget);
     });
 
-    testWidgets('cancelling the disconnect keeps the connection', (
-      tester,
-    ) async {
+    testWidgets('cancelling sign out keeps the connection', (tester) async {
       final store = FakeCredentialStore(fakeInstanceCredentials);
       await startConnected(tester, store: store);
       await openSettings(tester);
 
-      await scrollTo(tester, find.text('Disconnect'));
-      await tester.tap(find.text('Disconnect'));
+      await scrollTo(tester, find.text('Sign out'));
+      await tester.tap(find.text('Sign out'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
 
       expect(store.stored, isNotNull);
-      expect(find.text('Disconnect'), findsOneWidget);
+      expect(find.text('Sign out'), findsOneWidget);
     });
   });
 
-  group('about', () {
-    testWidgets('shows version, source repository and licence, without the '
-        'unofficial notice', (tester) async {
+  group('about and logs', () {
+    testWidgets('shows logs, report issue, source repository, licence and '
+        'version footer at the bottom', (tester) async {
       tallScreen(tester);
       await pumpTestApp(
         tester,
@@ -563,17 +508,43 @@ void main() {
       );
       await openSettings(tester);
 
-      expect(find.text('1.2.3 (45)'), findsOneWidget);
+      expect(find.text('App logs'), findsOneWidget);
+      expect(find.text('Report an issue'), findsOneWidget);
       expect(
         find.text('https://github.com/xXRoxXeRXx/paperless-ai-app'),
         findsOneWidget,
       );
       expect(find.text('MIT License'), findsOneWidget);
-      expect(find.text('Unofficial community client'), findsNothing);
+      expect(find.text('Paperless-AI · Version 1.2.3 (45)'), findsOneWidget);
       expect(
-        find.textContaining('not made by the Paperless-AI project'),
-        findsNothing,
+        tester.getTopLeft(find.text('Paperless-AI · Version 1.2.3 (45)')).dy,
+        greaterThan(tester.getTopLeft(find.text('Licence')).dy),
       );
+      expect(find.text('Unofficial community client'), findsNothing);
+    });
+
+    testWidgets('tapping Report an issue opens GitHub issues/new with '
+        'pre-filled environment details', (tester) async {
+      final links = FakeLinkOpener();
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        links: links,
+        appVersion: '1.2.3 (45)',
+        store: FakeCredentialStore(fakeInstanceCredentials),
+      );
+      await openSettings(tester);
+
+      await scrollTo(tester, find.text('Report an issue'));
+      await tester.tap(find.text('Report an issue'));
+      await tester.pumpAndSettle();
+
+      expect(links.opened, hasLength(1));
+      final uri = links.opened.single;
+      expect(uri.host, 'github.com');
+      expect(uri.path, '/xXRoxXeRXx/paperless-ai-app/issues/new');
+      expect(uri.queryParameters['body'], contains('App version: 1.2.3 (45)'));
+      expect(uri.queryParameters['body'], contains('Paperless-AI version: 4.8.0'));
     });
 
     testWidgets('tapping the source repository opens it in the browser', (
@@ -584,13 +555,72 @@ void main() {
       await openSettings(tester);
 
       await scrollTo(tester, find.text('Source code'));
-      expect(find.byIcon(Icons.open_in_new), findsOneWidget);
       await tester.tap(find.text('Source code'));
       await tester.pumpAndSettle();
 
       expect(links.opened, [
         Uri.parse('https://github.com/xXRoxXeRXx/paperless-ai-app'),
       ]);
+    });
+
+    testWidgets('App logs screen filters, shares and clears entries', (
+      tester,
+    ) async {
+      final logs = FakeAppLogStore([
+        AppLogEntry(
+          timestamp: DateTime.utc(2026, 11, 28, 12, 0),
+          level: AppLogLevel.info,
+          tag: 'connection',
+          message: 'Connected to Instance',
+        ),
+        AppLogEntry(
+          timestamp: DateTime.utc(2026, 11, 28, 12, 1),
+          level: AppLogLevel.error,
+          tag: 'instance',
+          message: 'GET /api/documents failed',
+        ),
+      ]);
+      final share = FakeShareService();
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        logs: logs,
+        share: share,
+        appVersion: '1.2.3 (45)',
+      );
+      await openSettings(tester);
+
+      await scrollTo(tester, find.text('App logs'));
+      await tester.tap(find.text('App logs'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('GET /api/documents failed'), findsOneWidget);
+      expect(find.text('Connected to Instance'), findsOneWidget);
+      // Newest entry appears above older entry.
+      expect(
+        tester.getTopLeft(find.text('GET /api/documents failed')).dy,
+        lessThan(tester.getTopLeft(find.text('Connected to Instance')).dy),
+      );
+
+      // Filter to errors only.
+      await tester.tap(find.text('Errors'));
+      await tester.pumpAndSettle();
+      expect(find.text('GET /api/documents failed'), findsOneWidget);
+      expect(find.text('Connected to Instance'), findsNothing);
+
+      // Share exports plain text file with diagnostic header.
+      await tester.tap(find.byTooltip('Share logs'));
+      await tester.pumpAndSettle();
+      expect(share.shared, hasLength(1));
+      final exported = utf8.decode(share.shared.single.bytes);
+      expect(exported, contains('App version: 1.2.3 (45)'));
+      expect(exported, contains('GET /api/documents failed'));
+
+      // Clear empties the logs.
+      await tester.tap(find.byTooltip('Clear logs'));
+      await tester.pumpAndSettle();
+      expect(logs.entries, isEmpty);
+      expect(find.text('No logs yet'), findsOneWidget);
     });
 
     testWidgets('the licence opens the licences of the app and the packages '
@@ -615,6 +645,8 @@ void main() {
       await tester.pumpAndSettle();
 
       await scrollTo(tester, find.text('Lizenz'));
+      expect(find.text('App-Logs'), findsOneWidget);
+      expect(find.text('Fehler melden'), findsOneWidget);
       expect(find.text('Quellcode'), findsOneWidget);
       await tester.tap(find.text('Lizenz'));
       await tester.pumpAndSettle();

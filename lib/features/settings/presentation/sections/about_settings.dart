@@ -1,8 +1,11 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/router.dart';
 import '../../../../core/app_info/app_version.dart';
 import '../../../../core/app_info/source_repository.dart';
+import '../../../../core/capabilities/capabilities.dart';
 import '../../../../core/links/link_opener.dart';
 import '../../../../core/widgets/app_licence_page.dart';
 import '../../../../core/widgets/app_list_item.dart';
@@ -10,8 +13,8 @@ import '../../../../core/widgets/app_tonal_icon.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../settings_group.dart';
 
-/// About the app: its version, its source code and its licence. The
-/// licence page also says that the app is unofficial.
+/// Support and about: local app logs, issue tracker, source code and
+/// licence. The licence page also says that the app is unofficial.
 class AboutSettings extends ConsumerWidget {
   const AboutSettings({super.key});
 
@@ -19,14 +22,32 @@ class AboutSettings extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final version = ref.watch(appVersionProvider).value;
+    final instanceVersion = ref.watch(capabilitiesProvider).value?.instanceVersion;
 
     return SettingsGroup(
       children: [
         AppListItem(
-          leadingIcon: Icons.tag,
+          leadingIcon: Icons.receipt_long_outlined,
           leadingIconTone: AppIconTone.secondary,
-          title: l10n.aboutVersion,
-          subtitle: version,
+          title: l10n.logsTitle,
+          subtitle: l10n.logsSettingsSubtitle,
+          trailingIcon: Icons.chevron_right,
+          onTap: () => context.push(AppRoutes.logs),
+        ),
+        AppListItem(
+          leadingIcon: Icons.bug_report_outlined,
+          leadingIconTone: AppIconTone.secondary,
+          title: l10n.aboutReportIssue,
+          subtitle: l10n.aboutReportIssueSubtitle,
+          trailingIcon: Icons.open_in_new,
+          onTap: () => ref
+              .read(linkOpenerProvider)
+              .open(
+                issueReportUri(
+                  appVersion: version,
+                  instanceVersion: instanceVersion,
+                ),
+              ),
         ),
         AppListItem(
           leadingIcon: Icons.code,

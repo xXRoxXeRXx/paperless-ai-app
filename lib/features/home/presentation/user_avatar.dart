@@ -43,23 +43,34 @@ String userInitials(String name) {
   return letters.toUpperCase();
 }
 
-/// The user's profile picture as a small circle at the end of the app bar;
-/// tapping it opens Settings. Without a picture (also while it loads) the
-/// initials of the display name, or else the username, on the primary
-/// container colour; a person icon when the API Key has no user so Settings
-/// stays reachable.
-class UserAvatar extends ConsumerWidget {
-  const UserAvatar({super.key});
+/// Circular profile picture of the connected user at [size] dp. Shows the
+/// fetched image, or the initials of the display name / username on
+/// `primaryContainer`, or a person icon when the key has no user.
+class UserAvatarCircle extends ConsumerWidget {
+  const UserAvatarCircle({super.key, this.size = AppSizeTokens.avatar});
+
+  final double size;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final bytes = ref.watch(userAvatarProvider).value;
     final name = ref.watch(capabilitiesProvider).value?.userName;
     final initials = name == null ? '' : userInitials(name);
-    final avatar = CircleAvatar(
-      radius: AppSizeTokens.avatar / 2,
+    final textStyle = size >= AppSizeTokens.fab
+        ? theme.textTheme.titleLarge
+        : size >= AppSizeTokens.tonalIcon
+        ? theme.textTheme.titleSmall
+        : theme.textTheme.labelLarge;
+    final iconSize = size >= AppSizeTokens.fab
+        ? AppSizeTokens.icon
+        : size >= AppSizeTokens.tonalIcon
+        ? AppSizeTokens.icon
+        : AppSizeTokens.iconSmall;
+
+    return CircleAvatar(
+      radius: size / 2,
       backgroundColor: bytes == null
           ? colors.primaryContainer
           : colors.surfaceContainerHigh,
@@ -70,20 +81,29 @@ class UserAvatar extends ConsumerWidget {
           : initials.isNotEmpty
           ? Text(
               initials,
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: colors.onPrimaryContainer,
-              ),
+              style: textStyle?.copyWith(color: colors.onPrimaryContainer),
             )
           : Icon(
               Icons.person_outline,
-              size: AppSizeTokens.iconSmall,
+              size: iconSize,
               color: colors.onPrimaryContainer,
             ),
     );
+  }
+}
+
+/// The user's profile picture as a small circle at the end of the app bar;
+/// tapping it opens Settings.
+class UserAvatar extends StatelessWidget {
+  const UserAvatar({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return AppIconButton.widget(
       tooltip: l10n.settingsTitle,
       onPressed: () => context.push(AppRoutes.settings),
-      icon: ExcludeSemantics(child: avatar),
+      icon: const ExcludeSemantics(child: UserAvatarCircle()),
     );
   }
 }

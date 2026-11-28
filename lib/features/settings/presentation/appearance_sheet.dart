@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/accent_picker.dart';
-import '../../../core/theme/theme_mode_selector.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/theme/theme_mode_selector.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -20,25 +20,30 @@ class AppearanceButton extends StatelessWidget {
   );
 }
 
-/// Shows theme mode and the five accent swatches in a bottom sheet.
+/// Shows theme mode and the five accent swatches in a compact bottom sheet.
 /// Choices apply and persist at once.
 Future<void> showAppearanceSheet(BuildContext context) {
-  return showAppBottomSheet(
+  return showCompactAppBottomSheet(
     context,
-    initialSize: 0.5,
-    builder: (sheetContext, scroll) {
+    builder: (sheetContext) {
       final l10n = AppLocalizations.of(sheetContext);
-      return ListView(
-        controller: scroll,
+      return Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacingTokens.lg),
-        children: [
-          Text(
-            l10n.themeSectionTitle,
-            style: Theme.of(sheetContext).textTheme.titleLarge,
-          ),
-          const SizedBox(height: AppSpacingTokens.md),
-          const AppearanceControls(),
-        ],
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                l10n.themeSectionTitle,
+                style: Theme.of(sheetContext).textTheme.headlineSmall,
+              ),
+            ),
+            const SizedBox(height: AppSpacingTokens.md),
+            const AppearanceControls(),
+          ],
+        ),
       );
     },
   );
@@ -52,11 +57,11 @@ class AppearanceControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: MainAxisSize.min,
     children: [
       ThemeModeSelector(),
       SizedBox(height: AppSpacingTokens.lg),
       AccentPicker(),
-      SizedBox(height: AppSpacingTokens.md),
     ],
   );
 }
