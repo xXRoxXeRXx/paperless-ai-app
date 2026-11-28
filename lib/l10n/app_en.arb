@@ -216,6 +216,42 @@
   "@connectSignInFailedTitle": {
     "description": "Headline when signing in to the Instance failed."
   },
+  "connectTwoFactorTitle": "Two-factor authentication",
+  "@connectTwoFactorTitle": {
+    "description": "Headline of the inline 2FA verification view in step 2."
+  },
+  "connectTwoFactorCodeLabel": "Verification code",
+  "@connectTwoFactorCodeLabel": {
+    "description": "Label of the 2FA verification code field."
+  },
+  "connectTwoFactorHelp": "Enter the code from your authenticator app or a recovery code.",
+  "@connectTwoFactorHelp": {
+    "description": "Help text under the 2FA verification code field."
+  },
+  "connectTwoFactorCodeEmpty": "Enter your verification code first.",
+  "@connectTwoFactorCodeEmpty": {
+    "description": "Validation message when the 2FA verification code field is empty."
+  },
+  "connectTwoFactorVerifyButton": "Verify",
+  "@connectTwoFactorVerifyButton": {
+    "description": "Primary button that submits the 2FA verification code."
+  },
+  "connectVerifyingTwoFactor": "Verifying code…",
+  "@connectVerifyingTwoFactor": {
+    "description": "Shown while the 2FA verification code is being checked."
+  },
+  "connectTwoFactorFailedTitle": "Could not verify code",
+  "@connectTwoFactorFailedTitle": {
+    "description": "Headline when 2FA verification failed."
+  },
+  "connectReturnToSignIn": "Sign in again",
+  "@connectReturnToSignIn": {
+    "description": "Action to return from the 2FA view to username and password sign-in."
+  },
+  "connectChangeUrl": "Change Instance URL",
+  "@connectChangeUrl": {
+    "description": "Action to return from the 2FA view to step 1 to edit the Instance URL."
+  },
   "errorInvalidUrl": "This is not a valid address.",
   "@errorInvalidUrl": {
     "description": "Error: the URL cannot be parsed."
@@ -247,6 +283,18 @@
   "errorPasswordSignInDisabled": "Password sign-in is disabled on this Instance.",
   "@errorPasswordSignInDisabled": {
     "description": "Error: the Instance does not allow username/password sign-in (for example SSO-only setups)."
+  },
+  "errorInvalidTwoFactorCode": "That verification code is not valid. Check the code and try again.",
+  "@errorInvalidTwoFactorCode": {
+    "description": "Error: wrong 2FA code submitted during sign-in."
+  },
+  "errorTwoFactorTicketExpired": "Your two-factor verification session has expired. Sign in again to get a new prompt.",
+  "@errorTwoFactorTicketExpired": {
+    "description": "Error: the 2FA ticket expired before a valid code was submitted."
+  },
+  "errorTwoFactorLocked": "Too many failed verification attempts. Sign in again later.",
+  "@errorTwoFactorLocked": {
+    "description": "Error: 2FA verification was locked after too many wrong codes."
   },
   "errorMissingReadPermission": "This API Key is not allowed to read documents. Give it the \"read\" permission in Paperless-AI.",
   "@errorMissingReadPermission": {
