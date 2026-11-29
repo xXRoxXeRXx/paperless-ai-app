@@ -15,6 +15,8 @@ abstract interface class PreferenceStore {
   Future<bool?> getBool(String key);
 
   Future<void> setBool(String key, bool value);
+
+  Future<void> remove(String key);
 }
 
 /// [PreferenceStore] in shared preferences.
@@ -42,6 +44,9 @@ class SharedPreferenceStore implements PreferenceStore {
 
   @override
   Future<void> setBool(String key, bool value) => _prefs.setBool(key, value);
+
+  @override
+  Future<void> remove(String key) => _prefs.remove(key);
 }
 
 /// The app's preference store. Tests override it with a fake.

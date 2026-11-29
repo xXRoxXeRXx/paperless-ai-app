@@ -14,7 +14,7 @@ import 'package:paperless_ai/features/upload/presentation/upload_entry.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_document_picker.dart';
 import '../../support/fake_instance.dart';
-import '../../support/fake_pending_upload_store.dart';
+import '../../support/fake_preference_store.dart';
 import '../../support/test_app.dart';
 import '../../support/app_shell.dart';
 
@@ -28,7 +28,7 @@ Future<void> _openUpload(
   WidgetTester tester,
   FakeInstance instance, {
   FakeDocumentPicker? picker,
-  FakePendingUploadStore? pendingUploads,
+  FakePreferenceStore? preferences,
   Locale locale = const Locale('en'),
 }) async {
   await pumpTestApp(
@@ -37,7 +37,7 @@ Future<void> _openUpload(
     instance: instance,
     store: FakeCredentialStore(_credentials),
     picker: picker,
-    pendingUploads: pendingUploads,
+    preferences: preferences,
   );
   await openFromAddDocumentFab(
     tester,
@@ -345,8 +345,8 @@ void main() {
   testWidgets('a Document still processing when the app ended is checked '
       'on the next start, and the form tells the result', (tester) async {
     final instance = FakeInstance();
-    final pending = FakePendingUploadStore();
-    await _openUpload(tester, instance, pendingUploads: pending);
+    final preferences = FakePreferenceStore();
+    await _openUpload(tester, instance, preferences: preferences);
     await _chooseFiles(tester);
     await _upload(tester);
     expect(find.text('Stored. Processing…'), findsOneWidget);
@@ -358,7 +358,7 @@ void main() {
       tester,
       instance: instance,
       store: FakeCredentialStore(_credentials),
-      pendingUploads: pending,
+      preferences: preferences,
     );
 
     await openFromAddDocumentFab(tester, 'Upload file');
@@ -371,7 +371,7 @@ void main() {
       tester,
       instance: instance,
       store: FakeCredentialStore(_credentials),
-      pendingUploads: pending,
+      preferences: preferences,
     );
     final checks = _statusChecks(instance);
     await _nextPoll(tester);

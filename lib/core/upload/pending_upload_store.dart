@@ -1,7 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../preferences/preference_store.dart';
 
 /// A Document the Built-in Archive stored whose processing had not ended
 /// yet when the app last saw it.
@@ -35,28 +36,20 @@ class PendingUpload {
 
 /// Where the uploads still processing are kept across app starts, so the
 /// app checks their Processing Status again on the next start even when
-/// the system ended it (device seam).
-abstract interface class PendingUploadStore {
+/// the system ended it.
+///
+/// Kept in the [PreferenceStore]: a few ids and file names, deleted on
+/// uninstall.
+class PendingUploadStore {
+  const PendingUploadStore(this._prefs);
+
+  static const key = 'pending_uploads';
+
+  final PreferenceStore _prefs;
+
   /// The uploads kept; empty when there are none.
-  Future<List<PendingUpload>> read();
-
-  /// Keeps [uploads] in place of the ones kept so far.
-  Future<void> write(List<PendingUpload> uploads);
-}
-
-/// Keeps the uploads in shared preferences (NSUserDefaults /
-/// SharedPreferences): a few ids and file names, deleted on uninstall.
-class SharedPreferencesPendingUploadStore implements PendingUploadStore {
-  SharedPreferencesPendingUploadStore([SharedPreferencesAsync? prefs])
-    : _prefs = prefs ?? SharedPreferencesAsync();
-
-  static const _key = 'pending_uploads';
-
-  final SharedPreferencesAsync _prefs;
-
-  @override
   Future<List<PendingUpload>> read() async {
-    final raw = await _prefs.getString(_key);
+    final raw = await _prefs.getString(key);
     if (raw == null) return const [];
     final Object? json;
     try {
@@ -68,16 +61,16 @@ class SharedPreferencesPendingUploadStore implements PendingUploadStore {
     return [for (final entry in json) ?PendingUpload.tryParse(entry)];
   }
 
-  @override
+  /// Keeps [uploads] in place of the ones kept so far.
   Future<void> write(List<PendingUpload> uploads) => uploads.isEmpty
-      ? _prefs.remove(_key)
+      ? _prefs.remove(key)
       : _prefs.setString(
-          _key,
+          key,
           jsonEncode([for (final upload in uploads) upload.toJson()]),
         );
 }
 
-/// The pending upload store. Tests override it with a fake.
+/// The pending upload store, backed by [preferenceStoreProvider].
 final pendingUploadStoreProvider = Provider<PendingUploadStore>(
-  (ref) => SharedPreferencesPendingUploadStore(),
+  (ref) => PendingUploadStore(ref.watch(preferenceStoreProvider)),
 );

@@ -1,35 +1,25 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-/// Device seam for "the app has run since it was installed".
+import '../preferences/preference_store.dart';
+
+/// Tracks whether the app has run since it was installed.
 ///
-/// Lives in storage that an uninstall clears. The Keychain survives an
-/// uninstall on iOS, so a missing marker means leftover credentials belong
-/// to an earlier install.
-abstract interface class InstallMarker {
-  Future<bool> hasLaunched();
+/// Kept in the [PreferenceStore], which an uninstall clears. The Keychain
+/// survives an uninstall on iOS, so a missing marker means leftover
+/// credentials belong to an earlier install.
+class InstallMarker {
+  const InstallMarker(this._prefs);
 
-  Future<void> markLaunched();
+  static const key = 'has_launched';
+
+  final PreferenceStore _prefs;
+
+  Future<bool> hasLaunched() async => await _prefs.getBool(key) ?? false;
+
+  Future<void> markLaunched() => _prefs.setBool(key, true);
 }
 
-/// Keeps the marker in shared preferences (NSUserDefaults /
-/// SharedPreferences), which an uninstall deletes on both platforms.
-class SharedPreferencesInstallMarker implements InstallMarker {
-  SharedPreferencesInstallMarker([SharedPreferencesAsync? prefs])
-    : _prefs = prefs ?? SharedPreferencesAsync();
-
-  static const _key = 'has_launched';
-
-  final SharedPreferencesAsync _prefs;
-
-  @override
-  Future<bool> hasLaunched() async => await _prefs.getBool(_key) ?? false;
-
-  @override
-  Future<void> markLaunched() => _prefs.setBool(_key, true);
-}
-
-/// The install marker. Tests override it with a fake.
+/// The install marker, backed by [preferenceStoreProvider].
 final installMarkerProvider = Provider<InstallMarker>(
-  (ref) => SharedPreferencesInstallMarker(),
+  (ref) => InstallMarker(ref.watch(preferenceStoreProvider)),
 );

@@ -158,9 +158,7 @@ Rules that hold across the codebase:
 | `CredentialStore` | `SecureCredentialStore` | `credentialStoreProvider` |
 | `AppCache` | `DiskAppCache` | `appCacheProvider` |
 | `ChatHistoryStore` | `FileChatHistoryStore` | `chatHistoryStoreProvider` |
-| `PendingUploadStore` | `SharedPreferencesPendingUploadStore` | `pendingUploadStoreProvider` |
 | `PreferenceStore` | `SharedPreferenceStore` | `preferenceStoreProvider` |
-| `InstallMarker` | `SharedPreferencesInstallMarker` | `installMarkerProvider` |
 | `AppLogStore` | `FileAppLogStore` | `appLogStoreProvider` |
 | `DocumentPicker` | `DeviceDocumentPicker` | `documentPickerProvider` |
 | `ShareIntake` | `DeviceShareIntake` | `shareIntakeProvider` |

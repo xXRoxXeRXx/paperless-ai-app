@@ -5,18 +5,14 @@ import 'package:paperless_ai/core/app_info/device_name.dart';
 import 'package:paperless_ai/core/cache/app_cache.dart';
 import 'package:paperless_ai/core/chat_history/chat_history_store.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
-import 'package:paperless_ai/core/install/install_marker.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/logging/app_log.dart';
 import 'package:paperless_ai/core/preferences/preference_store.dart';
-import 'package:paperless_ai/core/upload/pending_upload_store.dart';
 
 import 'fake_app_log_store.dart';
 import 'fake_chat_history_store.dart';
 import 'fake_credential_store.dart';
-import 'fake_install_marker.dart';
 import 'fake_instance.dart';
-import 'fake_pending_upload_store.dart';
 import 'fake_preference_store.dart';
 
 /// A [ProviderContainer] with fakes at both seams (Instance HTTP and the
@@ -26,9 +22,7 @@ ProviderContainer testContainer({
   FakeInstance? instance,
   FakeCredentialStore? store,
   FakeAppCache? cache,
-  FakeInstallMarker? marker,
   FakeChatHistoryStore? history,
-  FakePendingUploadStore? pendingUploads,
   FakePreferenceStore? preferences,
   FakeAppLogStore? logs,
   String deviceName = 'Pixel 8',
@@ -39,12 +33,8 @@ ProviderContainer testContainer({
       instanceHttpAdapterProvider.overrideWithValue(instance ?? FakeInstance()),
       credentialStoreProvider.overrideWithValue(store ?? FakeCredentialStore()),
       appCacheProvider.overrideWithValue(cache ?? FakeAppCache()),
-      installMarkerProvider.overrideWithValue(marker ?? FakeInstallMarker()),
       chatHistoryStoreProvider.overrideWithValue(
         history ?? FakeChatHistoryStore(),
-      ),
-      pendingUploadStoreProvider.overrideWithValue(
-        pendingUploads ?? FakePendingUploadStore(),
       ),
       preferenceStoreProvider.overrideWithValue(
         preferences ?? FakePreferenceStore(),

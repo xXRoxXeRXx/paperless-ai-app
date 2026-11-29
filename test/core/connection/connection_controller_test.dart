@@ -10,24 +10,23 @@ import 'package:paperless_ai/core/instance/instance_auth.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/instance/session_info.dart';
+import 'package:paperless_ai/core/install/install_marker.dart';
 import 'package:paperless_ai/core/logging/app_log.dart';
 import 'package:paperless_ai/core/upload/pending_upload_store.dart';
 
 import '../../support/fake_app_log_store.dart';
 import '../../support/fake_chat_history_store.dart';
 import '../../support/fake_credential_store.dart';
-import '../../support/fake_install_marker.dart';
 import '../../support/fake_instance.dart';
-import '../../support/fake_pending_upload_store.dart';
+import '../../support/fake_preference_store.dart';
 import '../../support/test_container.dart';
 
 void main() {
   late FakeInstance instance;
   late FakeCredentialStore store;
   late FakeAppCache cache;
-  late FakeInstallMarker marker;
   late FakeChatHistoryStore history;
-  late FakePendingUploadStore pendingUploads;
+  late FakePreferenceStore preferences;
   late FakeAppLogStore logs;
 
   final credentials = Credentials(
@@ -39,9 +38,8 @@ void main() {
     instance: instance,
     store: store,
     cache: cache,
-    marker: marker,
     history: history,
-    pendingUploads: pendingUploads,
+    preferences: preferences,
     logs: logs,
   );
 
@@ -61,9 +59,8 @@ void main() {
     instance = FakeInstance();
     store = FakeCredentialStore();
     cache = FakeAppCache();
-    marker = FakeInstallMarker();
     history = FakeChatHistoryStore();
-    pendingUploads = FakePendingUploadStore();
+    preferences = FakePreferenceStore();
     logs = FakeAppLogStore();
   });
 
@@ -92,11 +89,11 @@ void main() {
 
   test('first launch after an install wipes leftover credentials, cache, '
       'chat history, pending uploads and logs', () async {
+    preferences = FakePreferenceStore.freshInstall();
     store.stored = credentials;
     history.records['archive-1'] = '{}';
-    pendingUploads.uploads = [
-      const PendingUpload(documentId: 1000, fileName: 'Letter.pdf'),
-    ];
+    await PendingUploadStore(preferences)
+        .write(const [PendingUpload(documentId: 1000, fileName: 'Letter.pdf')]);
     logs.entries.add(
       AppLogEntry(
         timestamp: DateTime.utc(2026, 11, 29, 12),
@@ -105,7 +102,6 @@ void main() {
         message: 'previous install',
       ),
     );
-    marker = FakeInstallMarker.freshInstall();
     final container = makeContainer();
 
     final status = await container.read(connectionControllerProvider.future);
@@ -114,15 +110,15 @@ void main() {
     expect(store.stored, isNull);
     expect(cache.clears, 1);
     expect(history.records, isEmpty);
-    expect(pendingUploads.uploads, isEmpty);
+    expect(await PendingUploadStore(preferences).read(), isEmpty);
     expect(logs.entries, isEmpty);
     expect(logs.clears, 1);
-    expect(marker.launched, isTrue);
+    expect(await InstallMarker(preferences).hasLaunched(), isTrue);
   });
 
   test('later launches keep the stored credentials', () async {
     store.stored = credentials;
-    marker = FakeInstallMarker.freshInstall();
+    preferences = FakePreferenceStore.freshInstall();
     await makeContainer().read(connectionControllerProvider.future);
     store.stored = credentials;
 
@@ -269,9 +265,8 @@ void main() {
       'uploads kept for the next start', () async {
     store.stored = credentials;
     history.records['archive-1'] = '{}';
-    pendingUploads.uploads = [
-      const PendingUpload(documentId: 1000, fileName: 'Letter.pdf'),
-    ];
+    await PendingUploadStore(preferences)
+        .write(const [PendingUpload(documentId: 1000, fileName: 'Letter.pdf')]);
     final container = makeContainer();
     await container.read(connectionControllerProvider.future);
 
@@ -280,7 +275,7 @@ void main() {
     expect(store.stored, isNull);
     expect(cache.clears, 1);
     expect(history.records, isEmpty);
-    expect(pendingUploads.uploads, isEmpty);
+    expect(await PendingUploadStore(preferences).read(), isEmpty);
     expect(
       container.read(connectionControllerProvider).value,
       isA<Disconnected>(),
@@ -295,9 +290,9 @@ void main() {
       () async {
         store.stored = credentials;
         history.records['archive-1'] = '{}';
-        pendingUploads.uploads = [
-          const PendingUpload(documentId: 1000, fileName: 'Letter.pdf'),
-        ];
+        await PendingUploadStore(preferences).write(const [
+          PendingUpload(documentId: 1000, fileName: 'Letter.pdf'),
+        ]);
 
         var localStateIntactDuringSignOut = false;
         instance.failRequest = (request) {
@@ -306,7 +301,7 @@ void main() {
                 store.stored != null &&
                 cache.clears == 0 &&
                 history.records.isNotEmpty &&
-                pendingUploads.uploads.isNotEmpty;
+                preferences.values.containsKey(PendingUploadStore.key);
           }
           return null;
         };
@@ -325,7 +320,7 @@ void main() {
         expect(store.stored, isNull);
         expect(cache.clears, 1);
         expect(history.records, isEmpty);
-        expect(pendingUploads.uploads, isEmpty);
+        expect(await PendingUploadStore(preferences).read(), isEmpty);
         expect(
           container.read(connectionControllerProvider).value,
           isA<Disconnected>(),
@@ -350,9 +345,9 @@ void main() {
         () async {
           store.stored = credentials;
           history.records['archive-1'] = '{}';
-          pendingUploads.uploads = [
-            const PendingUpload(documentId: 1000, fileName: 'Letter.pdf'),
-          ];
+          await PendingUploadStore(preferences).write(const [
+            PendingUpload(documentId: 1000, fileName: 'Letter.pdf'),
+          ]);
           configure(instance);
           final container = makeContainer();
           await container.read(connectionControllerProvider.future);
@@ -365,7 +360,7 @@ void main() {
           expect(store.stored, isNull);
           expect(cache.clears, 1);
           expect(history.records, isEmpty);
-          expect(pendingUploads.uploads, isEmpty);
+          expect(await PendingUploadStore(preferences).read(), isEmpty);
           expect(
             container.read(connectionControllerProvider).value,
             isA<Disconnected>(),
