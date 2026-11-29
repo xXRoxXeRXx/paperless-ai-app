@@ -4,12 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/app_info/device_name.dart';
 import 'package:paperless_ai/core/cache/app_cache.dart';
 import 'package:paperless_ai/core/chat_history/chat_history_store.dart';
+import 'package:paperless_ai/core/clock/now.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/logging/app_log.dart';
 import 'package:paperless_ai/core/preferences/preference_store.dart';
 import 'package:paperless_ai/core/share/share_service.dart';
 
+import 'fake_app_lock.dart';
 import 'fake_app_log_store.dart';
 import 'fake_chat_history_store.dart';
 import 'fake_credential_store.dart';
@@ -28,9 +30,11 @@ ProviderContainer testContainer({
   FakeChatHistoryStore? history,
   FakePreferenceStore? preferences,
   FakeAppLogStore? logs,
+  FakeClock? clock,
   String deviceName = 'Pixel 8',
   List<Override> overrides = const [],
 }) {
+  final time = clock ?? FakeClock();
   final container = ProviderContainer(
     overrides: [
       instanceHttpAdapterProvider.overrideWithValue(instance ?? FakeInstance()),
@@ -44,6 +48,7 @@ ProviderContainer testContainer({
         preferences ?? FakePreferenceStore(),
       ),
       appLogStoreProvider.overrideWithValue(logs ?? FakeAppLogStore()),
+      nowProvider.overrideWithValue(time.call),
       deviceNameProvider.overrideWithValue(AsyncData(deviceName)),
       ...overrides,
     ],

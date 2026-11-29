@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/clock/now.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/scan/camera_permission.dart';
 import '../../../core/scan/document_scanner.dart';
@@ -19,7 +20,7 @@ import '../../upload/presentation/upload_entry.dart';
 Future<void> startScan(BuildContext context, WidgetRef ref) async {
   final pdf = await _captureScan(context, ref);
   if (pdf == null || !context.mounted) return;
-  final stamp = DateFormat('yyyy-MM-dd HHmm').format(DateTime.now());
+  final stamp = DateFormat('yyyy-MM-dd HHmm').format(ref.read(nowProvider)());
   final name = AppLocalizations.of(context).scanFileName(stamp);
   final file = UploadFile.fromBytes(pdf, name: '$name.pdf');
   ref.read(uploadEntryProvider).open([file]);

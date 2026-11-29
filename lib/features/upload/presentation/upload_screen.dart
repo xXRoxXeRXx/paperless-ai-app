@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/capabilities/capabilities_text.dart';
+import '../../../core/clock/now.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/upload/document_picker.dart';
 import '../../../core/widgets/app_bottom_actions.dart';
@@ -124,7 +125,11 @@ class _UploadBodyState extends ConsumerState<_UploadBody> {
   }
 
   Future<void> _pickDate(DateTime? initial) async {
-    final picked = await showAppDatePicker(context, initial: initial);
+    final picked = await showAppDatePicker(
+      context,
+      now: ref.read(nowProvider)(),
+      initial: initial,
+    );
     if (picked != null && mounted) {
       _controller.setCreated(picked);
     }

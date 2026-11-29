@@ -12,6 +12,7 @@ import 'package:paperless_ai/features/upload/presentation/upload_controller.dart
 import 'package:paperless_ai/features/upload/presentation/upload_screen.dart';
 
 import '../../support/app_shell.dart';
+import '../../support/fake_app_lock.dart';
 import '../../support/fake_app_log_store.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_document_scanner.dart';
@@ -30,6 +31,7 @@ Future<void> _scanFromHome(
   FakeCameraPermission? camera,
   FakeInstance? instance,
   FakeAppLogStore? logs,
+  FakeClock? clock,
   Locale locale = const Locale('en'),
 }) async {
   await pumpTestApp(
@@ -40,6 +42,7 @@ Future<void> _scanFromHome(
     scanner: scanner,
     camera: camera,
     logs: logs,
+    clock: clock,
   );
   await openFromAddDocumentFab(
     tester,
@@ -63,24 +66,31 @@ void main() {
     tester,
   ) async {
     final scanner = FakeDocumentScanner([fakeScannedPdf]);
-    await _scanFromHome(tester, scanner: scanner);
+    final clock = FakeClock()..now = DateTime(2026, 11, 26, 9, 42);
+    await _scanFromHome(tester, scanner: scanner, clock: clock);
 
     expect(find.byType(UploadScreen), findsOneWidget);
     final draft = _draft(tester);
     expect(draft, hasLength(1));
-    expect(draft.single.name, matches(RegExp(r'^Scan .+\.pdf$')));
+    expect(draft.single.name, 'Scan 2026-11-26 0942.pdf');
     expect(draft.single.mimeType, 'application/pdf');
     final pdf = await tester.runAsync(() => _bytesOf(draft.single));
     expect(pdf, fakeScannedPdf);
-    expect(find.text(draft.single.name), findsOneWidget);
+    expect(find.text('Scan 2026-11-26 0942.pdf'), findsOneWidget);
   });
 
   testWidgets('German: the PDF of a scan gets a German name', (tester) async {
     final scanner = FakeDocumentScanner([fakeScannedPdf]);
-    await _scanFromHome(tester, scanner: scanner, locale: const Locale('de'));
+    final clock = FakeClock()..now = DateTime(2026, 11, 26, 9, 42);
+    await _scanFromHome(
+      tester,
+      scanner: scanner,
+      clock: clock,
+      locale: const Locale('de'),
+    );
 
     expect(find.byType(UploadScreen), findsOneWidget);
-    expect(_draft(tester).single.name, matches(RegExp(r'^Scan vom .+\.pdf$')));
+    expect(_draft(tester).single.name, 'Scan vom 2026-11-26 0942.pdf');
   });
 
   testWidgets('a cancelled scan stays on home', (tester) async {

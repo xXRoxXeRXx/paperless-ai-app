@@ -42,8 +42,17 @@ final class ArchiveChatKey extends ChatKey {
   const ArchiveChatKey._(this.id);
 
   /// A key no earlier Archive Chat has.
-  factory ArchiveChatKey.next() =>
-      ArchiveChatKey._('$_prefix${DateTime.now().microsecondsSinceEpoch}');
+  factory ArchiveChatKey.next(
+    DateTime now, {
+    Iterable<ChatKey> avoiding = const [],
+  }) {
+    final taken = {for (final key in avoiding) key.id};
+    var stamp = now.microsecondsSinceEpoch;
+    while (taken.contains('$_prefix$stamp')) {
+      stamp++;
+    }
+    return ArchiveChatKey._('$_prefix$stamp');
+  }
 
   static const _prefix = 'archive-';
 

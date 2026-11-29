@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/clock/now.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
@@ -47,6 +48,7 @@ class ArchiveChatFilterSheet extends ConsumerWidget {
       final to = filters.created.to;
       final picked = await showAppDateRangePicker(
         context,
+        now: ref.read(nowProvider)(),
         initial: from == null || to == null
             ? null
             : DateTimeRange(start: from, end: to),

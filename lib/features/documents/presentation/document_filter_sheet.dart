@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/clock/now.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_date_range_picker.dart';
 import '../../../core/widgets/app_filter_sheet.dart';
@@ -45,6 +46,7 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
     final to = current.to;
     final picked = await showAppDateRangePicker(
       context,
+      now: ref.read(nowProvider)(),
       initial: from == null || to == null
           ? null
           : DateTimeRange(start: from, end: to),

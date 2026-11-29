@@ -6,6 +6,7 @@ import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/features/chat/presentation/chat_controller.dart';
 import 'package:paperless_ai/features/chat/presentation/chat_history_controller.dart';
 
+import '../../../support/fake_app_lock.dart';
 import '../../../support/fake_chat_history_store.dart';
 import '../../../support/fake_credential_store.dart';
 import '../../../support/fake_instance.dart';
@@ -17,7 +18,7 @@ void main() {
 
   /// A connected app start on the same device: every call shares the
   /// [history] store, so a second call stands for a restart.
-  Future<ProviderContainer> start() async {
+  Future<ProviderContainer> start({FakeClock? clock}) async {
     final container = testContainer(
       instance: instance,
       store: FakeCredentialStore(
@@ -27,6 +28,7 @@ void main() {
         ),
       ),
       history: history,
+      clock: clock,
     );
     await container.read(connectionControllerProvider.future);
     container.listen(archiveChatProvider, (_, _) {});
@@ -195,7 +197,9 @@ void main() {
     );
 
     await Future.wait([
-      history.save(chat(ArchiveChatKey.next(), 'Water costs?')),
+      history.save(
+        chat(ArchiveChatKey.next(DateTime(2026, 11, 26)), 'Water costs?'),
+      ),
       history.save(chat(const DocumentChatKey(4), 'Until when?')),
     ]);
 
@@ -264,5 +268,52 @@ void main() {
     expect(history.records, isEmpty);
     expect(history.clears, 1);
     expect(await pastChats(container), isEmpty);
+  });
+
+  test('saved chat key and timestamp come from nowProvider and do not collide '
+      'when the clock has not moved', () async {
+    final pinned = DateTime(2026, 11, 26, 9, 30);
+    final clock = FakeClock()..now = pinned;
+    final container = await start(clock: clock);
+    final chat = container.read(archiveChatProvider.notifier);
+
+    answerWith('40 EUR.');
+    await chat.ask('Water costs?');
+    await chat.startNew();
+    answerWith('Until 2027.');
+    await chat.ask('When does the lease end?');
+
+    final chats = await pastChats(container);
+    expect(chats, hasLength(2));
+    expect(chats.map((c) => c.updatedAt), [pinned, pinned]);
+    expect(
+      chats.map((c) => c.key.id),
+      unorderedEquals([
+        'archive-${pinned.microsecondsSinceEpoch}',
+        'archive-${pinned.microsecondsSinceEpoch + 1}',
+      ]),
+    );
+  });
+
+  test('a new Archive Chat after a restart avoids colliding with stored keys '
+      'at the same timestamp', () async {
+    final pinned = DateTime(2026, 11, 26, 9, 30);
+    final first = await start(clock: FakeClock()..now = pinned);
+    answerWith('40 EUR.');
+    await first.read(archiveChatProvider.notifier).ask('Water costs?');
+    first.dispose();
+
+    final restarted = await start(clock: FakeClock()..now = pinned);
+    answerWith('Until 2027.');
+    await restarted
+        .read(archiveChatProvider.notifier)
+        .ask('When does the lease end?');
+
+    final chats = await pastChats(restarted);
+    expect(chats, hasLength(2));
+    expect(
+      chats.map((c) => c.title),
+      unorderedEquals(['Water costs?', 'When does the lease end?']),
+    );
   });
 }

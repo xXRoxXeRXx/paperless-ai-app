@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/clock/now.dart';
 import '../../../core/instance/instance_error.dart';
 import '../data/chat_event.dart';
 import '../data/chat_message.dart';
@@ -226,11 +227,21 @@ abstract class ChatController extends Notifier<ChatConversation> {
         ],
     ];
     if (kept.isEmpty) return;
-    final key = _historyKey ??= newHistoryKey();
     try {
+      if (_historyKey == null) {
+        await ref.read(chatHistoryProvider.future);
+        if (!ref.mounted) return;
+      }
+      final key = _historyKey ??= newHistoryKey();
       await ref
           .read(chatHistoryProvider.notifier)
-          .save(SavedChat(key: key, updatedAt: DateTime.now(), messages: kept));
+          .save(
+            SavedChat(
+              key: key,
+              updatedAt: ref.read(nowProvider)(),
+              messages: kept,
+            ),
+          );
     } catch (error) {
       // Not being able to keep it must not break the conversation.
       debugPrint('Could not keep the chat: ${error.runtimeType}');
@@ -278,7 +289,13 @@ class ArchiveChatController extends ChatController {
   Future<void> startNew() => forgetAndStartNew();
 
   @override
-  ChatKey newHistoryKey() => ArchiveChatKey.next();
+  ChatKey newHistoryKey() => ArchiveChatKey.next(
+    ref.read(nowProvider)(),
+    avoiding: [
+      for (final chat in ref.read(chatHistoryProvider).value ?? const [])
+        chat.key,
+    ],
+  );
 
   @override
   Stream<ChatEvent>? openAnswer(String question, List<ChatTurn> history) => ref
