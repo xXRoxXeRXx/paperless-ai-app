@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Generate a CycloneDX SBOM and signed SLSA build provenance attestation in the Android release workflow.
 
+### Changed
+- Isolate shared hand-over files into their own cache folder cleared on disconnect/reinstall, and rely on OS-managed cache eviction instead of an in-app 500 MB cap.
+
 ### Fixed
 - Require device authentication before disabling the app lock (while still allowing disable when the device has no screen lock).
 - Explicitly disable cleartext HTTP traffic in the Android manifest (`android:usesCleartextTraffic="false"`).

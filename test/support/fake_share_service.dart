@@ -23,6 +23,9 @@ class FakeShareService implements ShareService {
   /// When set, every hand-over throws this.
   Object? failure;
 
+  /// How often [clear] was called.
+  int clears = 0;
+
   @override
   Future<void> share(SharedFile file) async {
     if (failure != null) throw failure!;
@@ -49,5 +52,10 @@ class FakeShareService implements ShareService {
     if (!confirmSave) return false;
     saved.add(file);
     return true;
+  }
+
+  @override
+  Future<void> clear() async {
+    clears++;
   }
 }

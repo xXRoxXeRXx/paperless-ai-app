@@ -8,12 +8,14 @@ import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/logging/app_log.dart';
 import 'package:paperless_ai/core/preferences/preference_store.dart';
+import 'package:paperless_ai/core/share/share_service.dart';
 
 import 'fake_app_log_store.dart';
 import 'fake_chat_history_store.dart';
 import 'fake_credential_store.dart';
 import 'fake_instance.dart';
 import 'fake_preference_store.dart';
+import 'fake_share_service.dart';
 
 /// A [ProviderContainer] with fakes at both seams (Instance HTTP and the
 /// device stores a connection touches), disposed after the test. Pass a
@@ -22,6 +24,7 @@ ProviderContainer testContainer({
   FakeInstance? instance,
   FakeCredentialStore? store,
   FakeAppCache? cache,
+  FakeShareService? share,
   FakeChatHistoryStore? history,
   FakePreferenceStore? preferences,
   FakeAppLogStore? logs,
@@ -33,6 +36,7 @@ ProviderContainer testContainer({
       instanceHttpAdapterProvider.overrideWithValue(instance ?? FakeInstance()),
       credentialStoreProvider.overrideWithValue(store ?? FakeCredentialStore()),
       appCacheProvider.overrideWithValue(cache ?? FakeAppCache()),
+      shareServiceProvider.overrideWithValue(share ?? FakeShareService()),
       chatHistoryStoreProvider.overrideWithValue(
         history ?? FakeChatHistoryStore(),
       ),

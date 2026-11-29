@@ -270,7 +270,7 @@ sequenceDiagram
 `ConnectionController.disconnect()`:
 
 1. best-effort revokes the API Key (`DELETE /api/auth/token`), never blocking on failure,
-2. clears credentials, the `AppCache`, the chat history, the pending-upload list and the local logs,
+2. clears credentials, the `AppCache`, handed-over shared files (`ShareService`), the chat history, the pending-upload list and the local logs,
 3. switches to `Disconnected` → the router returns to `/`.
 
 ### 6.4 Client lifecycle
@@ -470,7 +470,8 @@ Groups: connection (Instance page with address, archive mode, version, user; dis
 | Data | Where | Lifetime |
 |---|---|---|
 | Instance URL + API Key | Keychain (`first_unlock_this_device`) / Android encrypted storage | Until disconnect; wiped on first launch after reinstall |
-| Thumbnails, Document files | `<cache dir>/instance_cache/`, LRU, 500 MB cap (`DiskAppCache.defaultLimitBytes`) | Until evicted or disconnect |
+| Thumbnails, Document files | `<cache dir>/instance_cache/` | Until cleared by OS or disconnect |
+| Handed-over shared file (at most one) | `<cache dir>/shared/` | Replaced on next hand-over; deleted on disconnect |
 | Chat history | `<support dir>/chat_history/<id>.json`, atomic write (tmp + rename), excluded from iCloud backup | Until deleted or disconnect |
 | Pending uploads (id + file name) | Shared preferences `pending_uploads` | Until processed or disconnect |
 | Settings (theme, accent, view mode, app lock) | Shared preferences | Until uninstall |

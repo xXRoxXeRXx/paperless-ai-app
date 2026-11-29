@@ -29,19 +29,6 @@ class FakeAppCache implements AppCache {
     entries.remove(key);
   }
 
-  /// Deletes the oldest entries first, standing for the least recently
-  /// used ones.
-  @override
-  Future<void> trim(int limitBytes) async {
-    while (await size() > limitBytes) {
-      entries.remove(entries.keys.first);
-    }
-  }
-
-  @override
-  Future<int> size() async =>
-      entries.values.fold<int>(0, (sum, bytes) => sum + bytes.length);
-
   @override
   Future<void> clear() async {
     clears++;

@@ -13,6 +13,7 @@ import '../instance/scope_probe.dart';
 import '../instance/session_info.dart';
 import '../install/install_marker.dart';
 import '../logging/app_log.dart';
+import '../share/share_service.dart';
 import '../upload/pending_upload_store.dart';
 
 /// Whether the app is connected to an Instance.
@@ -51,6 +52,7 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   Future<void> _clearLocalData() async {
     await ref.read(credentialStoreProvider).clear();
     await ref.read(appCacheProvider).clear();
+    await ref.read(shareServiceProvider).clear();
     await ref.read(chatHistoryStoreProvider).clear();
     await ref.read(pendingUploadStoreProvider).write(const []);
     await ref.read(appLoggerProvider).clear();

@@ -1,12 +1,11 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
-
-import '../cache/app_cache.dart';
 
 /// A file the app hands to the system: to share it or open it elsewhere.
 class SharedFile {
@@ -39,21 +38,34 @@ abstract interface class ShareService {
   /// Saves [file] through the system "Save as" dialog. True when saved,
   /// false when the user cancelled; throws when saving failed.
   Future<bool> save(SharedFile file);
+
+  /// Deletes any handed-over files kept on the device.
+  Future<void> clear();
 }
 
 /// [ShareService] with the platform share sheet and file opener. The file
-/// is written to a sub-folder of the Instance cache first, so a disconnect
-/// deletes it with the cache; each hand-over replaces the previous file.
+/// is written to an isolated sub-folder of the platform cache directory
+/// first; each hand-over replaces the previous file and [clear] removes it.
 class DeviceShareService implements ShareService {
   DeviceShareService({required this._directory});
 
   final Future<Directory> Function() _directory;
 
+  /// Runs every directory operation after the previous one, so a [write]
+  /// and a [clear] never race.
+  Future<void> _queue = Future.value();
+
+  Future<T> _serial<T>(Future<T> Function() operation) {
+    final result = _queue.then((_) => operation());
+    _queue = result.then<void>((_) {}, onError: (_) {});
+    return result;
+  }
+
   /// Writes [file] into the shared folder, replacing its previous content.
   /// The name is reduced to a plain file name, and the target must stay
   /// inside the folder; throws a [FileSystemException] otherwise.
   @visibleForTesting
-  Future<File> write(SharedFile file) async {
+  Future<File> write(SharedFile file) => _serial(() async {
     final name = file.name
         .split(RegExp(r'[\\/]'))
         .where((part) => part.isNotEmpty)
@@ -78,7 +90,7 @@ class DeviceShareService implements ShareService {
     }
     await out.writeAsBytes(file.bytes, flush: true);
     return out;
-  }
+  });
 
   @override
   Future<void> share(SharedFile file) async {
@@ -115,15 +127,20 @@ class DeviceShareService implements ShareService {
     );
     return uri != null;
   }
+
+  @override
+  Future<void> clear() => _serial(() async {
+    final directory = await _directory();
+    if (await directory.exists()) await directory.delete(recursive: true);
+  });
 }
 
 /// The app's [ShareService]. Override in tests with a fake.
 final shareServiceProvider = Provider<ShareService>(
   (ref) => DeviceShareService(
     directory: () async {
-      final cache = await instanceCacheDirectory();
-      return Directory('${cache.path}${Platform.pathSeparator}shared');
+      final base = await getApplicationCacheDirectory();
+      return Directory('${base.path}${Platform.pathSeparator}shared');
     },
   ),
 );
-

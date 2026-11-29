@@ -19,12 +19,14 @@ import '../../support/fake_chat_history_store.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/fake_preference_store.dart';
+import '../../support/fake_share_service.dart';
 import '../../support/test_container.dart';
 
 void main() {
   late FakeInstance instance;
   late FakeCredentialStore store;
   late FakeAppCache cache;
+  late FakeShareService share;
   late FakeChatHistoryStore history;
   late FakePreferenceStore preferences;
   late FakeAppLogStore logs;
@@ -38,6 +40,7 @@ void main() {
     instance: instance,
     store: store,
     cache: cache,
+    share: share,
     history: history,
     preferences: preferences,
     logs: logs,
@@ -59,6 +62,7 @@ void main() {
     instance = FakeInstance();
     store = FakeCredentialStore();
     cache = FakeAppCache();
+    share = FakeShareService();
     history = FakeChatHistoryStore();
     preferences = FakePreferenceStore();
     logs = FakeAppLogStore();
@@ -109,6 +113,7 @@ void main() {
     expect(status, isA<Disconnected>());
     expect(store.stored, isNull);
     expect(cache.clears, 1);
+    expect(share.clears, 1);
     expect(history.records, isEmpty);
     expect(await PendingUploadStore(preferences).read(), isEmpty);
     expect(logs.entries, isEmpty);
@@ -128,6 +133,7 @@ void main() {
 
     expect(status, isA<Connected>());
     expect(cache.clears, 1);
+    expect(share.clears, 1);
   });
 
   test('checkInstance verifies reachability, version and setup without '
@@ -274,6 +280,7 @@ void main() {
 
     expect(store.stored, isNull);
     expect(cache.clears, 1);
+    expect(share.clears, 1);
     expect(history.records, isEmpty);
     expect(await PendingUploadStore(preferences).read(), isEmpty);
     expect(
@@ -300,6 +307,7 @@ void main() {
             localStateIntactDuringSignOut =
                 store.stored != null &&
                 cache.clears == 0 &&
+                share.clears == 0 &&
                 history.records.isNotEmpty &&
                 preferences.values.containsKey(PendingUploadStore.key);
           }
@@ -319,6 +327,7 @@ void main() {
         expect(instance.keys.containsKey(FakeInstance.validKey), isFalse);
         expect(store.stored, isNull);
         expect(cache.clears, 1);
+        expect(share.clears, 1);
         expect(history.records, isEmpty);
         expect(await PendingUploadStore(preferences).read(), isEmpty);
         expect(
@@ -359,6 +368,7 @@ void main() {
           expect(instance.requests.any(isSignOutRequest), isTrue);
           expect(store.stored, isNull);
           expect(cache.clears, 1);
+          expect(share.clears, 1);
           expect(history.records, isEmpty);
           expect(await PendingUploadStore(preferences).read(), isEmpty);
           expect(

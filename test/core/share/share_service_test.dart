@@ -59,4 +59,22 @@ void main() {
       );
     });
   }
+
+  test('clear removes the shared folder and its handed-over file', () async {
+    final out = await service.write(file('Invoice.pdf'));
+    expect(out.existsSync(), isTrue);
+
+    await service.clear();
+
+    expect(out.existsSync(), isFalse);
+    expect(shared.existsSync(), isFalse);
+  });
+
+  test('clear succeeds when the shared folder does not exist', () async {
+    expect(shared.existsSync(), isFalse);
+
+    await service.clear();
+
+    expect(shared.existsSync(), isFalse);
+  });
 }
