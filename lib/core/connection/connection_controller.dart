@@ -99,7 +99,10 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
       ).signIn(username: username, password: password, deviceName: deviceName),
     );
     if (result case SignInSuccess(:final apiKey)) {
-      await _connectIssuedKey(Credentials(url: url, apiKey: apiKey));
+      await _connect(
+        Credentials(url: url, apiKey: apiKey),
+        revokeOnFailure: true,
+      );
     }
     return result;
   }
@@ -118,33 +121,18 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
       (client) =>
           InstanceAuth(client).verifyTwoFactor(ticket: ticket, code: code),
     );
-    await _connectIssuedKey(Credentials(url: url, apiKey: result.apiKey));
-  }
-
-  /// Verifies and stores a freshly issued API Key, performing a best-effort
-  /// revocation on the Instance if verification fails so no orphaned key is
-  /// left behind.
-  Future<void> _connectIssuedKey(Credentials credentials) async {
-    try {
-      await connect(credentials);
-    } on Object {
-      await _revokeBestEffort(credentials);
-      rethrow;
-    }
-  }
-
-  Future<void> _revokeBestEffort(Credentials credentials) async {
-    final client = InstanceClient.forCredentials(
-      credentials,
-      httpAdapter: ref.read(instanceHttpAdapterProvider),
+    await _connect(
+      Credentials(url: url, apiKey: result.apiKey),
+      revokeOnFailure: true,
     );
+  }
+
+  Future<void> _signOutBestEffort(InstanceClient client) async {
     try {
       await InstanceAuth(client).signOut();
     } on Object catch (_) {
       // Best-effort Instance sign-out: never mask the original error or
       // block local disconnect.
-    } finally {
-      client.close();
     }
   }
 
@@ -154,26 +142,38 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   /// The check: [InstanceAuth.fetchUsableSession] passes and the key may
   /// read Documents. Throws an [InstanceError] otherwise; nothing is
   /// stored then.
-  Future<void> connect(Credentials credentials) async {
+  Future<void> connect(Credentials credentials) =>
+      _connect(credentials, revokeOnFailure: false);
+
+  Future<void> _connect(
+    Credentials credentials, {
+    required bool revokeOnFailure,
+  }) async {
+    final SessionInfo session;
     final client = InstanceClient.forCredentials(
       credentials,
       httpAdapter: ref.read(instanceHttpAdapterProvider),
     );
     try {
-      final session = await InstanceAuth(client).fetchUsableSession();
+      session = await InstanceAuth(client).fetchUsableSession();
       await ScopeProbe(client).checkReadAccess();
-
       await ref.read(credentialStoreProvider).write(credentials);
-      state = AsyncData(Connected(credentials: credentials, session: session));
-      await ref
-          .read(appLoggerProvider)
-          .info(
-            'connection',
-            'Connected to Instance (Paperless-AI ${session.version})',
-          );
+    } on Object {
+      if (revokeOnFailure) {
+        await _signOutBestEffort(client);
+      }
+      rethrow;
     } finally {
       client.close();
     }
+
+    state = AsyncData(Connected(credentials: credentials, session: session));
+    await ref
+        .read(appLoggerProvider)
+        .info(
+          'connection',
+          'Connected to Instance (Paperless-AI ${session.version})',
+        );
   }
 
   /// Best-effort revokes the active API Key on the Instance, then deletes
@@ -182,7 +182,15 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   Future<void> disconnect() async {
     final status = state.value;
     if (status is Connected) {
-      await _revokeBestEffort(status.credentials);
+      final client = InstanceClient.forCredentials(
+        status.credentials,
+        httpAdapter: ref.read(instanceHttpAdapterProvider),
+      );
+      try {
+        await _signOutBestEffort(client);
+      } finally {
+        client.close();
+      }
     }
     await ref.read(credentialStoreProvider).clear();
     await ref.read(appCacheProvider).clear();

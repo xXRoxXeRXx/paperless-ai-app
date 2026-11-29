@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -39,6 +40,18 @@ void main() {
     history: history,
     pendingUploads: pendingUploads,
   );
+
+  bool isSignOutRequest(RequestOptions request) =>
+      request.method == 'DELETE' && request.uri.path == '/api/auth/token';
+
+  void expectIssuedKeyRevoked() {
+    final signOutRequest = instance.requests.singleWhere(isSignOutRequest);
+    final issuedKey = signOutRequest.headers['x-api-key'];
+    expect(issuedKey, isA<String>());
+    expect(issuedKey, isNotEmpty);
+    expect(instance.keys.containsKey(issuedKey), isFalse);
+    expect(store.stored, isNull);
+  }
 
   setUp(() {
     instance = FakeInstance();
@@ -229,12 +242,7 @@ void main() {
         container.read(connectionControllerProvider).value,
         isA<Disconnected>(),
       );
-      expect(
-        instance.requests.any(
-          (r) => r.method == 'DELETE' && r.uri.path == '/api/auth/token',
-        ),
-        isFalse,
-      );
+      expect(instance.requests.any(isSignOutRequest), isFalse);
     });
   });
 
@@ -274,8 +282,7 @@ void main() {
 
         var localStateIntactDuringSignOut = false;
         instance.failRequest = (request) {
-          if (request.method == 'DELETE' &&
-              request.uri.path == '/api/auth/token') {
+          if (isSignOutRequest(request)) {
             localStateIntactDuringSignOut =
                 store.stored != null &&
                 cache.clears == 0 &&
@@ -293,9 +300,7 @@ void main() {
             .disconnect();
 
         expect(localStateIntactDuringSignOut, isTrue);
-        final signOutRequest = instance.requests.singleWhere(
-          (r) => r.method == 'DELETE' && r.uri.path == '/api/auth/token',
-        );
+        final signOutRequest = instance.requests.singleWhere(isSignOutRequest);
         expect(signOutRequest.headers['x-api-key'], FakeInstance.validKey);
         expect(instance.keys.containsKey(FakeInstance.validKey), isFalse);
         expect(store.stored, isNull);
@@ -314,8 +319,8 @@ void main() {
           f.networkFailure = FakeNetworkFailure.unreachable,
       'timeout': (f) => f.networkFailure = FakeNetworkFailure.timeout,
       '401 already revoked': (f) => f.keys.clear(),
-      '404 not found': (f) => f.failRequest = (r) =>
-          r.method == 'DELETE' && r.uri.path == '/api/auth/token' ? 404 : null,
+      '404 not found': (f) =>
+          f.failRequest = (r) => isSignOutRequest(r) ? 404 : null,
       '500 internal error': (f) => f.serverErrorStatus = 500,
     };
 
@@ -337,12 +342,7 @@ void main() {
               .read(connectionControllerProvider.notifier)
               .disconnect();
 
-          expect(
-            instance.requests.any(
-              (r) => r.method == 'DELETE' && r.uri.path == '/api/auth/token',
-            ),
-            isTrue,
-          );
+          expect(instance.requests.any(isSignOutRequest), isTrue);
           expect(store.stored, isNull);
           expect(cache.clears, 1);
           expect(history.records, isEmpty);
@@ -518,14 +518,7 @@ void main() {
           ),
         );
 
-        final signOutRequest = instance.requests.singleWhere(
-          (r) => r.method == 'DELETE' && r.uri.path == '/api/auth/token',
-        );
-        final issuedKey = signOutRequest.headers['x-api-key'];
-        expect(issuedKey, isA<String>());
-        expect(issuedKey, isNotEmpty);
-        expect(instance.keys.containsKey(issuedKey), isFalse);
-        expect(store.stored, isNull);
+        expectIssuedKeyRevoked();
       },
     );
 
@@ -534,10 +527,7 @@ void main() {
       'DELETE /api/auth/token fails',
       () async {
         instance.issuedKeyScopes = const {'chat'};
-        instance.failRequest = (r) =>
-            r.method == 'DELETE' && r.uri.path == '/api/auth/token'
-            ? 500
-            : null;
+        instance.failRequest = (r) => isSignOutRequest(r) ? 500 : null;
         final container = makeContainer();
         await container.read(connectionControllerProvider.future);
 
@@ -558,12 +548,7 @@ void main() {
           ),
         );
 
-        expect(
-          instance.requests.any(
-            (r) => r.method == 'DELETE' && r.uri.path == '/api/auth/token',
-          ),
-          isTrue,
-        );
+        expect(instance.requests.any(isSignOutRequest), isTrue);
         expect(store.stored, isNull);
       },
     );
@@ -709,14 +694,7 @@ void main() {
           ),
         );
 
-        final signOutRequest = instance.requests.singleWhere(
-          (r) => r.method == 'DELETE' && r.uri.path == '/api/auth/token',
-        );
-        final issuedKey = signOutRequest.headers['x-api-key'];
-        expect(issuedKey, isA<String>());
-        expect(issuedKey, isNotEmpty);
-        expect(instance.keys.containsKey(issuedKey), isFalse);
-        expect(store.stored, isNull);
+        expectIssuedKeyRevoked();
         expect(
           container.read(connectionControllerProvider).value,
           isA<Disconnected>(),
