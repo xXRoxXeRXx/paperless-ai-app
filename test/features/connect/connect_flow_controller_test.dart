@@ -16,6 +16,21 @@ void main() {
   ConnectFlowController flow() =>
       container.read(connectFlowControllerProvider.notifier);
 
+  /// Connected, with the flow back on an idle sign-in step (no ticket, no
+  /// lock) until the router moves on to home.
+  void expectConnectedAndIdle() {
+    expect(
+      state(),
+      isA<SignInStep>()
+          .having((s) => s.busy, 'busy', isFalse)
+          .having((s) => s.requestError, 'requestError', isNull),
+    );
+    expect(
+      container.read(connectionControllerProvider).value,
+      isA<Connected>(),
+    );
+  }
+
   setUp(() {
     instance = FakeInstance();
     container = testContainer(instance: instance);
@@ -25,7 +40,14 @@ void main() {
 
   group('URL step', () {
     test('starts on the URL step', () {
-      expect(state(), isA<UrlStep>());
+      expect(
+        state(),
+        isA<UrlStep>().having(
+          (s) => s.stage,
+          'stage',
+          ConnectStage.instanceUrl,
+        ),
+      );
     });
 
     test('an invalid URL stays on the URL step with a typed error', () async {
@@ -120,6 +142,27 @@ void main() {
   group('sign-in step', () {
     setUp(() async => reachSignIn());
 
+    test('is in the sign-in stage', () {
+      expect(state().stage, ConnectStage.signIn);
+    });
+
+    test('empty fields keep the last sign-in error visible', () async {
+      await signIn(password: 'wrong');
+
+      await signIn(password: '');
+
+      expect(
+        state(),
+        isA<SignInStep>()
+            .having((s) => s.passwordMissing, 'passwordMissing', isTrue)
+            .having(
+              (s) => s.requestError,
+              'requestError',
+              isA<InvalidCredentialsError>(),
+            ),
+      );
+    });
+
     test('empty username and password are flagged before sending', () async {
       final requestsBefore = instance.requests.length;
 
@@ -140,7 +183,7 @@ void main() {
         isTrue,
       );
 
-      expect(state(), isA<ConnectFlowDone>());
+      expectConnectedAndIdle();
       expect(
         await container.read(connectionControllerProvider.future),
         isA<Connected>(),
@@ -230,6 +273,27 @@ void main() {
       ticket = (state() as TwoFactorStep).ticket;
     });
 
+    test('stays in the sign-in stage', () {
+      expect(state().stage, ConnectStage.signIn);
+    });
+
+    test('an empty code keeps the last verification error visible', () async {
+      await flow().submitTwoFactor('000000');
+
+      await flow().submitTwoFactor('');
+
+      expect(
+        state(),
+        isA<TwoFactorStep>()
+            .having((s) => s.codeMissing, 'codeMissing', isTrue)
+            .having(
+              (s) => s.requestError,
+              'requestError',
+              isA<InvalidTwoFactorCodeError>(),
+            ),
+      );
+    });
+
     test('an empty code is flagged before sending', () async {
       final requestsBefore = instance.requests.length;
 
@@ -247,7 +311,7 @@ void main() {
     test('a valid code connects and drops the ticket', () async {
       await flow().submitTwoFactor(' ${FakeInstance.validTwoFactorCode} ');
 
-      expect(state(), isA<ConnectFlowDone>());
+      expectConnectedAndIdle();
       expect(
         container.read(connectionControllerProvider).value,
         isA<Connected>(),
@@ -271,7 +335,7 @@ void main() {
 
       await flow().submitTwoFactor(FakeInstance.validTwoFactorCode);
 
-      expect(state(), isA<ConnectFlowDone>());
+      expectConnectedAndIdle();
     });
 
     test(
@@ -353,7 +417,7 @@ void main() {
 
       expect(await first, isTrue);
       expect(await second, isFalse);
-      expect(state(), isA<ConnectFlowDone>());
+      expectConnectedAndIdle();
     });
 
     test('changing the URL drops the ticket', () async {

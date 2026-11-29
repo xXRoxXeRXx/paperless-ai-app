@@ -5,6 +5,10 @@ import '../../../core/instance/instance_auth.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_url.dart';
 
+/// The two stages the connect flow shows the user. The 2FA prompt is part
+/// of [signIn].
+enum ConnectStage { instanceUrl, signIn }
+
 /// Where the connect flow stands. Each step carries only what it needs, so
 /// a sign-in without a checked Instance URL, or a 2FA prompt without its
 /// ticket, cannot be represented.
@@ -16,6 +20,8 @@ sealed class ConnectFlowState {
 
   /// Why the last request to the Instance failed, if it did.
   final InstanceError? requestError;
+
+  ConnectStage get stage;
 }
 
 /// Step 1: the user types the Instance URL.
@@ -24,41 +30,70 @@ final class UrlStep extends ConnectFlowState {
 
   /// Why the typed URL was refused before anything was sent.
   final InstanceError? urlError;
+
+  @override
+  ConnectStage get stage => ConnectStage.instanceUrl;
+}
+
+/// A step after the Instance at [url] passed the check.
+sealed class InstanceCheckedStep extends ConnectFlowState {
+  const InstanceCheckedStep({
+    required this.url,
+    super.busy,
+    super.requestError,
+  });
+
+  final InstanceUrl url;
+
+  @override
+  ConnectStage get stage => ConnectStage.signIn;
 }
 
 /// Step 2: the user signs in to the checked Instance at [url].
-final class SignInStep extends ConnectFlowState {
+final class SignInStep extends InstanceCheckedStep {
   const SignInStep({
-    required this.url,
+    required super.url,
     super.busy,
     super.requestError,
     this.usernameMissing = false,
     this.passwordMissing = false,
   });
 
-  final InstanceUrl url;
-
   /// The username was left empty.
   final bool usernameMissing;
 
   /// The password was left empty.
   final bool passwordMissing;
+
+  /// This step at the same Instance with a fresh status: anything not given
+  /// is cleared.
+  SignInStep withStatus({
+    bool busy = false,
+    InstanceError? requestError,
+    bool usernameMissing = false,
+    bool passwordMissing = false,
+  }) => SignInStep(
+    url: url,
+    busy: busy,
+    requestError: requestError,
+    usernameMissing: usernameMissing,
+    passwordMissing: passwordMissing,
+  );
 }
 
 /// Step 2, inline: the Instance at [url] asked for a two-factor code.
 ///
 /// [ticket] is transient: it lives only in this state while the prompt is
 /// open, is never persisted, and is dropped on every way out.
-final class TwoFactorStep extends ConnectFlowState {
+final class TwoFactorStep extends InstanceCheckedStep {
   const TwoFactorStep({
-    required this.url,
+    required super.url,
     required this.ticket,
     super.busy,
     super.requestError,
     this.codeMissing = false,
   });
 
-  final InstanceUrl url;
   final String ticket;
 
   /// The verification code was left empty.
@@ -70,23 +105,33 @@ final class TwoFactorStep extends ConnectFlowState {
       requestError is TwoFactorTicketExpiredError ||
       requestError is TwoFactorLockedError;
 
+  /// This prompt with the same ticket and a fresh status: anything not
+  /// given is cleared.
+  TwoFactorStep withStatus({
+    bool busy = false,
+    InstanceError? requestError,
+    bool codeMissing = false,
+  }) => TwoFactorStep(
+    url: url,
+    ticket: ticket,
+    busy: busy,
+    requestError: requestError,
+    codeMissing: codeMissing,
+  );
+
   @override
   String toString() =>
       'TwoFactorStep(url: $url, ticket: <redacted>, busy: $busy, '
       'requestError: $requestError, codeMissing: $codeMissing)';
 }
 
-/// The Instance at [url] is connected; the router moves on to home.
-final class ConnectFlowDone extends ConnectFlowState {
-  const ConnectFlowDone({required this.url}) : super(busy: true);
-
-  final InstanceUrl url;
-}
-
 /// Runs the connect flow: Instance URL check, username/password sign-in,
 /// and an optional two-factor verification. Holds no secrets: passwords
 /// and codes are passed in per call, and the 2FA ticket lives only in
 /// [TwoFactorStep] while the prompt is open.
+///
+/// Once connected the flow rests on an idle [SignInStep] until the router
+/// moves on to home.
 class ConnectFlowController extends Notifier<ConnectFlowState> {
   @override
   ConnectFlowState build() => const UrlStep();
@@ -109,53 +154,51 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
     state = const UrlStep(busy: true);
     try {
       await _connection.checkInstance(url);
-      if (!ref.mounted) return;
-      state = SignInStep(url: url);
+      if (ref.mounted) state = SignInStep(url: url);
     } on InstanceError catch (e) {
       if (ref.mounted) state = UrlStep(requestError: e);
     }
   }
 
-  /// Signs in with [username] (trimmed) and [password]. Connects and
-  /// finishes the flow, or opens the 2FA prompt when the Instance asks for
-  /// a code. The password is never kept. Returns whether the Instance is
-  /// now connected, even if the flow was disposed meanwhile.
+  /// Signs in with [username] (trimmed) and [password]. Connects, or opens
+  /// the 2FA prompt when the Instance asks for a code. The password is
+  /// never kept. Returns whether the Instance is now connected, even if
+  /// the flow was disposed meanwhile.
   Future<bool> submitSignIn({
     required String username,
     required String password,
   }) async {
     final current = state;
     if (current is! SignInStep || current.busy) return false;
-    final url = current.url;
     final name = username.trim();
     if (name.isEmpty || password.isEmpty) {
-      state = SignInStep(
-        url: url,
+      state = current.withStatus(
+        requestError: current.requestError,
         usernameMissing: name.isEmpty,
         passwordMissing: password.isEmpty,
       );
       return false;
     }
 
-    state = SignInStep(url: url, busy: true);
+    state = current.withStatus(busy: true);
     try {
       final result = await _connection.signIn(
-        url: url,
+        url: current.url,
         username: name,
         password: password,
       );
-      final connected = result is SignInSuccess;
-      if (!ref.mounted) return connected;
-      state = switch (result) {
-        SignInSuccess() => ConnectFlowDone(url: url),
-        SignInTwoFactorRequired(:final ticket) => TwoFactorStep(
-          url: url,
-          ticket: ticket,
-        ),
-      };
-      return connected;
+      if (ref.mounted) {
+        state = switch (result) {
+          SignInSuccess() => current.withStatus(),
+          SignInTwoFactorRequired(:final ticket) => TwoFactorStep(
+            url: current.url,
+            ticket: ticket,
+          ),
+        };
+      }
+      return result is SignInSuccess;
     } on InstanceError catch (e) {
-      if (ref.mounted) state = SignInStep(url: url, requestError: e);
+      if (ref.mounted) state = current.withStatus(requestError: e);
       return false;
     }
   }
@@ -169,26 +212,26 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
     if (current is! TwoFactorStep || current.busy || current.needsRestart) {
       return false;
     }
-    final TwoFactorStep(:url, :ticket) = current;
     final trimmed = code.trim();
     if (trimmed.isEmpty) {
-      state = TwoFactorStep(url: url, ticket: ticket, codeMissing: true);
+      state = current.withStatus(
+        requestError: current.requestError,
+        codeMissing: true,
+      );
       return false;
     }
 
-    state = TwoFactorStep(url: url, ticket: ticket, busy: true);
+    state = current.withStatus(busy: true);
     try {
       await _connection.verifyTwoFactor(
-        url: url,
-        ticket: ticket,
+        url: current.url,
+        ticket: current.ticket,
         code: trimmed,
       );
-      if (ref.mounted) state = ConnectFlowDone(url: url);
+      if (ref.mounted) state = SignInStep(url: current.url);
       return true;
     } on InstanceError catch (e) {
-      if (ref.mounted) {
-        state = TwoFactorStep(url: url, ticket: ticket, requestError: e);
-      }
+      if (ref.mounted) state = current.withStatus(requestError: e);
       return false;
     }
   }

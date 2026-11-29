@@ -846,6 +846,60 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'a wrong code stays in the field, leaving the prompt clears it',
+      (tester) async {
+        final instance = FakeInstance()..twoFactorRequired = true;
+        await pumpTestApp(
+          tester,
+          locale: const Locale('en'),
+          instance: instance,
+        );
+
+        await _openConnectFlow(tester);
+        await _enterUrl(tester, FakeInstance.baseUrl);
+        await _signIn(tester);
+        await _submitTwoFactor(tester, code: '000000');
+
+        expect(
+          tester.widget<TextField>(_twoFactorField).controller!.text,
+          '000000',
+        );
+
+        final back = find.text('Back');
+        await tester.ensureVisible(back);
+        await tester.pumpAndSettle();
+        await tester.tap(back);
+        await tester.pumpAndSettle();
+        await _signIn(tester);
+
+        expect(
+          tester.widget<TextField>(_twoFactorField).controller!.text,
+          isEmpty,
+        );
+      },
+    );
+  });
+
+  testWidgets('an empty password keeps the last sign-in error visible', (
+    tester,
+  ) async {
+    await pumpTestApp(
+      tester,
+      locale: const Locale('en'),
+      instance: FakeInstance(),
+    );
+
+    await _openConnectFlow(tester);
+    await _enterUrl(tester, FakeInstance.baseUrl);
+    await _signIn(tester, password: 'wrong');
+    expect(find.text('Could not sign in'), findsOneWidget);
+
+    await _signIn(tester, password: '');
+
+    expect(find.text('Could not sign in'), findsOneWidget);
+    expect(find.text('Enter your password first.'), findsOneWidget);
   });
 
   testWidgets('password field eye icon toggles password visibility while '

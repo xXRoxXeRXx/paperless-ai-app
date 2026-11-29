@@ -14,8 +14,6 @@ import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'connect_flow_controller.dart';
 
-enum _Step { url, signIn }
-
 /// The two-step connect flow: Instance URL, then username/password sign-in.
 ///
 /// On success the connection controller switches to connected and the
@@ -54,13 +52,15 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
 
   void _submitUrl() => _flow.submitUrl(_urlController.text);
 
-  /// Offers the password manager to save the sign-in once connected. Runs
-  /// even when the router already left this screen.
-  static void _saveAutofill(bool connected) {
-    if (connected) TextInput.finishAutofillContext();
+  /// Once connected, offers the password manager to save the sign-in (even
+  /// when the router already left this screen) and drops the password.
+  void _finishSignIn(bool connected) {
+    if (!connected) return;
+    TextInput.finishAutofillContext();
+    if (mounted) _passwordController.clear();
   }
 
-  Future<void> _submitSignIn() async => _saveAutofill(
+  Future<void> _submitSignIn() async => _finishSignIn(
     await _flow.submitSignIn(
       username: _usernameController.text,
       password: _passwordController.text,
@@ -68,7 +68,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
   );
 
   Future<void> _submitTwoFactor() async =>
-      _saveAutofill(await _flow.submitTwoFactor(_twoFactorController.text));
+      _finishSignIn(await _flow.submitTwoFactor(_twoFactorController.text));
 
   @override
   Widget build(BuildContext context) {
@@ -76,7 +76,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     final theme = Theme.of(context);
     final flow = ref.watch(connectFlowControllerProvider);
     ref.listen(connectFlowControllerProvider, _syncSecretFields);
-    final step = flow is UrlStep ? _Step.url : _Step.signIn;
+    final step = flow.stage;
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.connectTitle)),
@@ -92,7 +92,10 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    l10n.connectStep(step.index + 1, _Step.values.length),
+                    l10n.connectStep(
+                      step.index + 1,
+                      ConnectStage.values.length,
+                    ),
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: theme.colorScheme.primary,
                     ),
@@ -104,12 +107,6 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                     UrlStep() => _urlStep(l10n, theme, flow),
                     SignInStep() => _signInStep(l10n, theme, flow),
                     TwoFactorStep() => _twoFactorStep(l10n, theme, flow),
-                    // Shown only until the router moves on to home.
-                    ConnectFlowDone(:final url) => _signInStep(
-                      l10n,
-                      theme,
-                      SignInStep(url: url, busy: true),
-                    ),
                   },
                 ],
               ),
@@ -334,12 +331,13 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
 class _StepIndicator extends StatelessWidget {
   const _StepIndicator({required this.current});
 
-  final _Step current;
+  final ConnectStage current;
 
-  static String _name(AppLocalizations l10n, _Step step) => switch (step) {
-    _Step.url => l10n.connectUrlLabel,
-    _Step.signIn => l10n.connectStepSignIn,
-  };
+  static String _name(AppLocalizations l10n, ConnectStage step) =>
+      switch (step) {
+        ConnectStage.instanceUrl => l10n.connectUrlLabel,
+        ConnectStage.signIn => l10n.connectStepSignIn,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -348,9 +346,9 @@ class _StepIndicator extends StatelessWidget {
     final duration = context.tokens.motionMedium;
     final labelStyle = Theme.of(context).textTheme.labelMedium;
 
-    bool done(_Step step) => step.index < current.index;
+    bool done(ConnectStage step) => step.index < current.index;
 
-    Widget dot(_Step step) {
+    Widget dot(ConnectStage step) {
       final filled = done(step) || step == current;
       return AnimatedContainer(
         duration: duration,
@@ -393,7 +391,7 @@ class _StepIndicator extends StatelessWidget {
       children: [
         Row(
           children: [
-            for (final step in _Step.values) ...[
+            for (final step in ConnectStage.values) ...[
               if (step.index > 0) bar(reached: step.index <= current.index),
               dot(step),
             ],
@@ -402,7 +400,7 @@ class _StepIndicator extends StatelessWidget {
         const SizedBox(height: AppSpacingTokens.sm),
         Row(
           children: [
-            for (final step in _Step.values)
+            for (final step in ConnectStage.values)
               Expanded(
                 child: Semantics(
                   label: done(step)
@@ -413,8 +411,8 @@ class _StepIndicator extends StatelessWidget {
                   child: Text(
                     _name(l10n, step),
                     textAlign: switch (step) {
-                      _Step.url => TextAlign.start,
-                      _Step.signIn => TextAlign.end,
+                      ConnectStage.instanceUrl => TextAlign.start,
+                      ConnectStage.signIn => TextAlign.end,
                     },
                     style: labelStyle?.copyWith(
                       color: step == current
