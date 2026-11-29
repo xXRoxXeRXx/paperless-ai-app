@@ -117,12 +117,8 @@ class InstanceAuth {
           return SignInTwoFactorRequired(ticket: ticket);
         }
       }
-      final token = json['token'];
-      if (token is String && token.isNotEmpty) {
-        return SignInSuccess(apiKey: token);
-      }
     }
-    throw const NotPaperlessAiError();
+    return _successFrom(json) ?? (throw const NotPaperlessAiError());
   }
 
   /// `POST /api/auth/token`: completes a two-factor sign-in challenge by
@@ -154,13 +150,16 @@ class InstanceAuth {
       if (mapped != null) throw mapped;
       rethrow;
     }
-    if (json is Map) {
-      final token = json['token'];
-      if (token is String && token.isNotEmpty) {
-        return SignInSuccess(apiKey: token);
-      }
-    }
-    throw const NotPaperlessAiError();
+    return _successFrom(json) ?? (throw const NotPaperlessAiError());
+  }
+
+  /// The issued API Key in an `/api/auth/token` answer, or null when the
+  /// answer carries none.
+  static SignInSuccess? _successFrom(Object? json) {
+    final token = json is Map ? json['token'] : null;
+    return token is String && token.isNotEmpty
+        ? SignInSuccess(apiKey: token)
+        : null;
   }
 
   static InstanceError? _mapTwoFactorErrorCode(String? code) {

@@ -274,6 +274,25 @@ void main() {
       );
     });
 
+    test('an unparsable Retry-After date carries no delay', () async {
+      final client = InstanceClient(
+        url: InstanceUrl.parse(FakeInstance.baseUrl),
+        apiKey: FakeInstance.validKey,
+        httpAdapter: _RetryAfterAdapter('soon'),
+      );
+
+      await expectLater(
+        client.getJson('/api/documents'),
+        throwsA(
+          isA<RateLimitedError>().having(
+            (e) => e.retryAfter,
+            'retryAfter',
+            isNull,
+          ),
+        ),
+      );
+    });
+
     test('5xx is an internal error', () async {
       instance.serverErrorStatus = 502;
 

@@ -8,7 +8,7 @@ class KeyScopes {
     required this.read,
     required this.chat,
     required this.upload,
-    this.delete = false,
+    required this.delete,
   });
 
   /// May read Documents (`read` scope).
@@ -79,23 +79,18 @@ class ScopeProbe {
   /// Whether the key may delete Documents (`delete` scope). Targets id `-1`,
   /// which the Instance rejects as invalid or not found only after checking
   /// the scope.
-  Future<bool> _probeDelete() async {
+  Future<bool> _probeDelete() => _probe(() async {
     try {
       await _client.delete('/api/documents/-1', quiet: true);
-      return true;
-    } on BadRequestError {
-      return true;
     } on NotFoundError {
-      return true;
-    } on MissingScopeError {
-      return false;
+      // Not found is only answered after the scope check passed.
     }
-  }
+  });
 
   /// Runs a side-effect-free scope probe: the Instance checks the scope
   /// before it validates the request, so a 400 (or success) means the key
   /// has the scope and [MissingScopeError] means it lacks it.
-  Future<bool> _probe(Future<Object?> Function() request) async {
+  Future<bool> _probe(Future<void> Function() request) async {
     try {
       await request();
       return true;
