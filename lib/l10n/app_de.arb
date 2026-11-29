@@ -335,6 +335,7 @@
   "appLockUnlock": "Entsperren",
   "appLockUnlockReason": "Paperless-AI entsperren",
   "appLockEnableReason": "App-Sperre einschalten",
+  "appLockDisableReason": "App-Sperre ausschalten",
   "appLockSwitch": "App sperren",
   "appLockSwitchSubtitle": "Beim Öffnen nach Face ID, Fingerabdruck oder Geräte-PIN fragen.",
   "appLockTimeoutLabel": "Erneut sperren nach Zeit im Hintergrund",

@@ -116,7 +116,13 @@ class AppLockController extends AsyncNotifier<AppLockState> {
     return AppLockEnableResult.enabled;
   }
 
-  Future<void> disable() async {
+  /// Turns the lock off once the device confirms the owner, or right away
+  /// when the device has no screen lock to confirm with.
+  Future<void> disable(AuthPrompt prompt) async {
+    if (_authenticating) return;
+    if (!(await future).settings.enabled) return;
+    final method = await _authenticator.available();
+    if (method != UnlockMethod.none && !await _authenticate(prompt)) return;
     final current = await future;
     await _save(current.settings.copyWith(enabled: false));
   }

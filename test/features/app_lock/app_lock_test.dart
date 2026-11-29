@@ -27,6 +27,7 @@ Future<void> _start(
   FakeDeviceAuthenticator? authenticator,
   FakePreferenceStore? preferences,
   FakeClock? clock,
+  FakeAppSwitcherPrivacy? switcherPrivacy,
 }) => pumpTestApp(
   tester,
   locale: const Locale('en'),
@@ -34,6 +35,7 @@ Future<void> _start(
   authenticator: authenticator,
   preferences: preferences,
   clock: clock,
+  switcherPrivacy: switcherPrivacy,
 );
 
 /// Sends the app to the background as the system does when the user
@@ -315,9 +317,8 @@ void main() {
     expect((await storedLock(preferences)).enabled, isTrue);
   });
 
-  testWidgets('turning the lock off keeps it off on the next start', (
-    tester,
-  ) async {
+  testWidgets('turning the lock off asks the device first and keeps it off '
+      'on the next start', (tester) async {
     final authenticator = FakeDeviceAuthenticator();
     final preferences = await lockedPreferences();
     await _start(
@@ -327,6 +328,7 @@ void main() {
     );
 
     await _tapInLockSection(tester, _lockSwitch);
+    expect(authenticator.prompts, 2);
     expect((await storedLock(preferences)).enabled, isFalse);
 
     await _restart(
@@ -335,8 +337,50 @@ void main() {
       preferences: preferences,
     );
     expect(_home, findsOneWidget);
-    expect(authenticator.prompts, 1);
+    expect(authenticator.prompts, 2);
   });
+
+  testWidgets('a cancelled prompt when turning the lock off leaves it on', (
+    tester,
+  ) async {
+    final authenticator = FakeDeviceAuthenticator();
+    final preferences = await lockedPreferences();
+    final privacy = FakeAppSwitcherPrivacy();
+    await _start(
+      tester,
+      authenticator: authenticator,
+      preferences: preferences,
+      switcherPrivacy: privacy,
+    );
+    expect(authenticator.prompts, 1);
+    expect(privacy.previewHidden, isTrue);
+
+    authenticator.succeeds = false;
+    await _tapInLockSection(tester, _lockSwitch);
+
+    expect(authenticator.prompts, 2);
+    expect((await storedLock(preferences)).enabled, isTrue);
+    expect(privacy.previewHidden, isTrue);
+  });
+
+  testWidgets(
+    'turning off an inactive lock succeeds without prompting when the device '
+    'has no screen lock',
+    (tester) async {
+      final authenticator = FakeDeviceAuthenticator(method: UnlockMethod.none);
+      final preferences = await lockedPreferences();
+      await _start(
+        tester,
+        authenticator: authenticator,
+        preferences: preferences,
+      );
+
+      await _tapInLockSection(tester, _lockSwitch);
+
+      expect(authenticator.prompts, 0);
+      expect((await storedLock(preferences)).enabled, isFalse);
+    },
+  );
 
   testWidgets('with the lock on, the app switcher shows a cover instead of '
       'the content', (tester) async {

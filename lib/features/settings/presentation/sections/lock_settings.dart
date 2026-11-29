@@ -18,7 +18,9 @@ class LockSettings extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final lock = ref.read(appLockControllerProvider.notifier);
-    if (!on) return lock.disable();
+    if (!on) {
+      return lock.disable(authPrompt(l10n, reason: l10n.appLockDisableReason));
+    }
     final result = await lock.enable(
       authPrompt(l10n, reason: l10n.appLockEnableReason),
     );
