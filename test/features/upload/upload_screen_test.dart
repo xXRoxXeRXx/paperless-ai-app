@@ -512,6 +512,111 @@ void main() {
     expect(instance.uploads.map((u) => u.fileName), ['B.pdf']);
   });
 
+  testWidgets(
+    'navigating away and returning preserves entered draft metadata',
+    (tester) async {
+      final instance = FakeInstance()
+        ..libraries = const [
+          FakeLibrary(id: 1, name: 'Household', role: 'editor'),
+          FakeLibrary(id: 4, name: 'Office', role: 'owner'),
+        ];
+      await _openUpload(tester, instance);
+      await _chooseFiles(tester);
+
+      await _tapInForm(tester, find.byTooltip('Library'));
+      await _pickInMenu(tester, 'Office');
+      await tester.enterText(find.byType(TextField), 'Electricity bill');
+      await _tapInForm(tester, find.text('Tags'));
+      await tester.tap(find.text('Invoice'));
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      await _tapInForm(tester, find.byTooltip('Correspondent'));
+      await _pickInMenu(tester, 'ACME Corp');
+
+      // Leave the upload screen and come back.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await openFromAddDocumentFab(tester, 'Upload file');
+
+      expect(find.text('Electricity bill'), findsOneWidget);
+      expect(find.text('Office'), findsOneWidget);
+      expect(find.text('Invoice'), findsOneWidget);
+      expect(find.text('ACME Corp'), findsOneWidget);
+
+      await _upload(tester);
+      expect(instance.uploads.single.fields, {
+        'title': ['Electricity bill'],
+        'tags': ['5'],
+        'correspondent': ['3'],
+        'library': ['4'],
+      });
+    },
+  );
+
+  testWidgets('receiving another shared file preserves entered draft metadata', (
+    tester,
+  ) async {
+    final instance = FakeInstance()
+      ..libraries = const [FakeLibrary(id: 4, name: 'Office', role: 'owner')];
+    await pumpTestApp(
+      tester,
+      instance: instance,
+      store: FakeCredentialStore(_credentials),
+    );
+
+    _entry(tester).open([fakeUploadFile('Shared.pdf')]);
+    await tester.pumpAndSettle();
+
+    await _tapInForm(tester, find.byTooltip('Library'));
+    await _pickInMenu(tester, 'Office');
+    await tester.enterText(find.byType(TextField), 'Quarterly report');
+    await _tapInForm(tester, find.byTooltip('Correspondent'));
+    await _pickInMenu(tester, 'ACME Corp');
+
+    // Another shared file arrives while the form has draft files and metadata.
+    _entry(tester).open([fakeUploadFile('Extra.pdf')]);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Shared.pdf'), findsOneWidget);
+    expect(find.text('Extra.pdf'), findsOneWidget);
+    expect(find.text('Quarterly report'), findsOneWidget);
+    expect(find.text('Office'), findsOneWidget);
+    expect(find.text('ACME Corp'), findsOneWidget);
+
+    await _upload(tester);
+    expect(instance.uploads.map((u) => u.fileName), [
+      'Shared.pdf',
+      'Extra.pdf',
+    ]);
+    for (final upload in instance.uploads) {
+      expect(upload.fields, {
+        'title': ['Quarterly report'],
+        'correspondent': ['3'],
+        'library': ['4'],
+      });
+    }
+  });
+
+  testWidgets('picking more files after uploading starts with cleared '
+      'metadata', (tester) async {
+    final instance = FakeInstance();
+    await _openUpload(tester, instance);
+    await _chooseFiles(tester);
+    await tester.enterText(find.byType(TextField), 'First upload');
+    await _upload(tester);
+
+    await tester.tap(find.text('Upload more'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller?.text,
+      isEmpty,
+    );
+    await _upload(tester);
+    expect(instance.uploads.last.fields.containsKey('title'), isFalse);
+  });
+
   testWidgets('German: the Companion Mode message', (tester) async {
     final instance = FakeInstance()..archiveMode = FakeArchiveMode.paperless;
     await _openUpload(tester, instance, locale: const Locale('de'));

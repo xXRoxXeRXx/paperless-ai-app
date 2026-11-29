@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Enforce `FLAG_SECURE` on Android 8–12 when app lock preview hiding is enabled, preventing OS recents snapshots and screenshots.
 - Lock the app on return from background if the system clock moved backwards.
 - Revoke freshly issued API Keys on the Instance when post-sign-in verification fails.
+- Preserve entered upload draft metadata (title, date, Library, tags, correspondent, and document type) when navigating away from the upload form or receiving additional shared files.
 
 ## [0.1.0] - Initial Beta
 

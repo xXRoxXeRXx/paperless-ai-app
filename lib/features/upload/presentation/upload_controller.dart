@@ -95,9 +95,47 @@ class UploadController extends Notifier<UploadFormState> {
     state = state.copyWith(draft: [...state.draft]..remove(file));
   }
 
-  /// Sends every file of the draft with [metadata], one after the other.
-  Future<void> uploadAll(UploadMetadata metadata) async {
+  /// Sets the title for the draft files.
+  void setTitle(String title) {
+    if (title == state.metadata.title) return;
+    state = state.copyWith(metadata: state.metadata.copyWith(title: title));
+  }
+
+  /// Sets or clears the creation date for the draft files.
+  void setCreated(DateTime? created) {
+    state = state.copyWith(metadata: state.metadata.copyWith(created: created));
+  }
+
+  /// Sets or clears the correspondent for the draft files.
+  void setCorrespondent(int? id) {
+    state = state.copyWith(
+      metadata: state.metadata.copyWith(correspondentId: id),
+    );
+  }
+
+  /// Sets or clears the document type for the draft files.
+  void setDocumentType(int? id) {
+    state = state.copyWith(
+      metadata: state.metadata.copyWith(documentTypeId: id),
+    );
+  }
+
+  /// Adds or removes tag [id] on the draft files.
+  void toggleTag(int id) {
+    state = state.copyWith(metadata: state.metadata.toggleTag(id));
+  }
+
+  /// Chooses Library [id] for the draft files; changing Library clears tags,
+  /// correspondent and document type because those belong to one Library.
+  void selectLibrary(int? id) {
+    state = state.copyWith(metadata: state.metadata.inLibrary(id));
+  }
+
+  /// Sends every file of the draft with the draft metadata, one after the
+  /// other, then clears the draft and its metadata.
+  Future<void> uploadAll() async {
     if (state.draft.isEmpty) return;
+    final metadata = state.metadata;
     final items = [
       for (final file in state.draft)
         UploadItem.toSend(

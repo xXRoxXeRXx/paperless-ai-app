@@ -199,16 +199,26 @@ class UploadItem {
   );
 }
 
-/// The upload form's state: the files chosen but not sent yet ([draft])
-/// and the files sent so far ([items]).
+/// The upload form's state: the files chosen but not sent yet ([draft]),
+/// their optional [metadata], and the files sent so far ([items]).
 class UploadFormState {
-  const UploadFormState({this.draft = const [], this.items = const []});
+  const UploadFormState({
+    this.draft = const [],
+    this.metadata = const UploadMetadata(),
+    this.items = const [],
+  });
 
   final List<UploadFile> draft;
+  final UploadMetadata metadata;
   final List<UploadItem> items;
 
   UploadFormState copyWith({
     List<UploadFile>? draft,
+    UploadMetadata? metadata,
     List<UploadItem>? items,
-  }) => UploadFormState(draft: draft ?? this.draft, items: items ?? this.items);
+  }) => UploadFormState(
+    draft: draft ?? this.draft,
+    metadata: metadata ?? this.metadata,
+    items: items ?? this.items,
+  );
 }

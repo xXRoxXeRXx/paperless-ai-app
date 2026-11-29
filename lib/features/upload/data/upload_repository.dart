@@ -62,6 +62,16 @@ class UploadMetadata {
       ? this
       : UploadMetadata(title: title, created: created, libraryId: id);
 
+  /// The same metadata with tag [id] added if absent or removed if present.
+  UploadMetadata toggleTag(int id) => copyWith(
+    tagIds: tagIds.contains(id)
+        ? [
+            for (final t in tagIds)
+              if (t != id) t,
+          ]
+        : [...tagIds, id],
+  );
+
   /// The form fields of `POST /api/documents/upload`; empty ones are left
   /// out.
   Map<String, List<String>> toFields() {

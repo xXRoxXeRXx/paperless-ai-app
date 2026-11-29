@@ -5,10 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/capabilities/capabilities_text.dart';
-import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/upload/document_picker.dart';
 import '../../../core/widgets/app_bottom_actions.dart';
@@ -31,6 +29,7 @@ import '../../documents/data/document_metadata.dart';
 import '../../documents/presentation/document_list_controller.dart';
 import '../../scan/presentation/scan_capture.dart';
 import 'upload_controller.dart';
+import 'upload_item_row.dart';
 
 /// The upload form: the chosen files, optional metadata and the target
 /// Library, then each file's progress and result.
@@ -91,17 +90,31 @@ class _UploadBody extends ConsumerStatefulWidget {
 }
 
 class _UploadBodyState extends ConsumerState<_UploadBody> {
-  final _title = TextEditingController();
-
-  /// Everything but the title, which [_title] holds while it is typed.
-  var _metadata = const UploadMetadata();
+  late final TextEditingController _title;
 
   UploadController get _controller =>
       ref.read(uploadControllerProvider.notifier);
 
   @override
+  void initState() {
+    super.initState();
+    _title = TextEditingController(
+      text: ref.read(uploadControllerProvider).metadata.title ?? '',
+    )..addListener(_onTitleChanged);
+  }
+
+  void _onTitleChanged() {
+    final current = ref.read(uploadControllerProvider).metadata.title ?? '';
+    if (_title.text != current) {
+      _controller.setTitle(_title.text);
+    }
+  }
+
+  @override
   void dispose() {
-    _title.dispose();
+    _title
+      ..removeListener(_onTitleChanged)
+      ..dispose();
     super.dispose();
   }
 
@@ -110,51 +123,34 @@ class _UploadBodyState extends ConsumerState<_UploadBody> {
     if (mounted) _controller.addFiles(files);
   }
 
-  Future<void> _pickDate() async {
-    final picked = await showAppDatePicker(context, initial: _metadata.created);
+  Future<void> _pickDate(DateTime? initial) async {
+    final picked = await showAppDatePicker(context, initial: initial);
     if (picked != null && mounted) {
-      setState(() => _metadata = _metadata.copyWith(created: picked));
+      _controller.setCreated(picked);
     }
   }
 
   Future<void> _pickTags(List<MetadataItem> tags) => showAppBottomSheet(
     context,
-    builder: (context, scroll) => StatefulBuilder(
-      builder: (context, setSheetState) => ListView(
-        controller: scroll,
-        children: [
-          for (final tag in tags)
-            AppCheckListItem(
-              title: tag.name,
-              checked: _metadata.tagIds.contains(tag.id),
-              onChanged: (checked) {
-                checked ? _addTag(tag.id) : _removeTag(tag.id);
-                setSheetState(() {});
-              },
-            ),
-        ],
-      ),
+    builder: (context, scroll) => Consumer(
+      builder: (context, ref, _) {
+        final chosen = ref.watch(
+          uploadControllerProvider.select((form) => form.metadata.tagIds),
+        );
+        return ListView(
+          controller: scroll,
+          children: [
+            for (final tag in tags)
+              AppCheckListItem(
+                title: tag.name,
+                checked: chosen.contains(tag.id),
+                onChanged: (_) => _controller.toggleTag(tag.id),
+              ),
+          ],
+        );
+      },
     ),
   );
-
-  void _addTag(int id) => setState(
-    () => _metadata = _metadata.copyWith(tagIds: [..._metadata.tagIds, id]),
-  );
-
-  void _removeTag(int id) => setState(
-    () => _metadata = _metadata.copyWith(
-      tagIds: [
-        for (final t in _metadata.tagIds)
-          if (t != id) t,
-      ],
-    ),
-  );
-
-  void _selectLibrary(int? id) =>
-      setState(() => _metadata = _metadata.inLibrary(id));
-
-  Future<void> _upload() =>
-      _controller.uploadAll(_metadata.copyWith(title: _title.text));
 
   void _done() {
     _controller.clearFinished();
@@ -165,6 +161,18 @@ class _UploadBodyState extends ConsumerState<_UploadBody> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    ref.listen<String?>(
+      uploadControllerProvider.select((form) => form.metadata.title),
+      (_, next) {
+        final text = next ?? '';
+        if (_title.text != text) {
+          _title.value = TextEditingValue(
+            text: text,
+            selection: TextSelection.collapsed(offset: text.length),
+          );
+        }
+      },
+    );
     final form = ref.watch(uploadControllerProvider);
     final showForm = form.draft.isNotEmpty || form.items.isEmpty;
 
@@ -175,7 +183,7 @@ class _UploadBodyState extends ConsumerState<_UploadBody> {
           AppSectionHeading(l10n.uploadResultsHeading),
           AppSegmentedList(
             children: [
-              for (final item in form.items) _UploadItemRow(item: item),
+              for (final item in form.items) UploadItemRow(item: item),
             ],
           ),
         ],
@@ -225,7 +233,7 @@ class _UploadBodyState extends ConsumerState<_UploadBody> {
               ),
             ],
           ),
-          if (form.draft.isNotEmpty) ..._details(l10n),
+          if (form.draft.isNotEmpty) ..._details(l10n, form.metadata),
         ],
       ],
     );
@@ -238,7 +246,7 @@ class _UploadBodyState extends ConsumerState<_UploadBody> {
           key: const Key('upload-start'),
           label: l10n.uploadStart(form.draft.length),
           icon: Icons.upload,
-          onPressed: _upload,
+          onPressed: _controller.uploadAll,
         ),
       ];
     } else if (form.items.isNotEmpty) {
@@ -265,17 +273,17 @@ class _UploadBodyState extends ConsumerState<_UploadBody> {
   /// Title, then the date, Library, tags, correspondent and document type
   /// as rows showing their value. The metadata choices appear only when
   /// the key may read them.
-  List<Widget> _details(AppLocalizations l10n) {
+  List<Widget> _details(AppLocalizations l10n, UploadMetadata draftMetadata) {
     final caps = widget.capabilities;
     final locale = Localizations.localeOf(context).toLanguageTag();
-    final metadata = caps.canRead
+    final availableMetadata = caps.canRead
         ? (ref.watch(documentMetadataProvider).value ?? DocumentMetadata.empty)
-              .inLibrary(_metadata.libraryId)
+              .inLibrary(draftMetadata.libraryId)
         : DocumentMetadata.empty;
-    final created = _metadata.created;
+    final created = draftMetadata.created;
     final chosenTags = [
-      for (final tag in metadata.tags)
-        if (_metadata.tagIds.contains(tag.id)) tag.name,
+      for (final tag in availableMetadata.tags)
+        if (draftMetadata.tagIds.contains(tag.id)) tag.name,
     ];
     return [
       AppSectionHeading(l10n.uploadDetailsHeading),
@@ -299,11 +307,9 @@ class _UploadBodyState extends ConsumerState<_UploadBody> {
                 : AppIconButton(
                     icon: Icons.close,
                     tooltip: l10n.uploadClearDate,
-                    onPressed: () => setState(
-                      () => _metadata = _metadata.copyWith(created: null),
-                    ),
+                    onPressed: () => _controller.setCreated(null),
                   ),
-            onTap: _pickDate,
+            onTap: () => _pickDate(created),
           ),
           if (caps.hasLibraries && caps.uploadLibraries.isNotEmpty)
             _MetadataChoice(
@@ -314,10 +320,10 @@ class _UploadBodyState extends ConsumerState<_UploadBody> {
                 for (final library in caps.uploadLibraries)
                   AppMenuOption(value: library.id, label: library.name),
               ],
-              selected: _metadata.libraryId,
-              onSelected: _selectLibrary,
+              selected: draftMetadata.libraryId,
+              onSelected: _controller.selectLibrary,
             ),
-          if (metadata.tags.isNotEmpty)
+          if (availableMetadata.tags.isNotEmpty)
             AppListItem(
               leadingIcon: Icons.sell_outlined,
               leadingIconTone: AppIconTone.primary,
@@ -326,29 +332,25 @@ class _UploadBodyState extends ConsumerState<_UploadBody> {
                   ? l10n.uploadNotSet
                   : chosenTags.join(', '),
               trailingIcon: Icons.chevron_right,
-              onTap: () => _pickTags(metadata.tags),
+              onTap: () => _pickTags(availableMetadata.tags),
             ),
-          if (metadata.correspondents.isNotEmpty)
+          if (availableMetadata.correspondents.isNotEmpty)
             _MetadataChoice.orNone(
               l10n,
               icon: Icons.person_outline,
               label: l10n.uploadCorrespondentLabel,
-              items: metadata.correspondents,
-              selected: _metadata.correspondentId,
-              onSelected: (id) => setState(
-                () => _metadata = _metadata.copyWith(correspondentId: id),
-              ),
+              items: availableMetadata.correspondents,
+              selected: draftMetadata.correspondentId,
+              onSelected: _controller.setCorrespondent,
             ),
-          if (metadata.documentTypes.isNotEmpty)
+          if (availableMetadata.documentTypes.isNotEmpty)
             _MetadataChoice.orNone(
               l10n,
               icon: Icons.category_outlined,
               label: l10n.uploadDocumentTypeLabel,
-              items: metadata.documentTypes,
-              selected: _metadata.documentTypeId,
-              onSelected: (id) => setState(
-                () => _metadata = _metadata.copyWith(documentTypeId: id),
-              ),
+              items: availableMetadata.documentTypes,
+              selected: draftMetadata.documentTypeId,
+              onSelected: _controller.setDocumentType,
             ),
         ],
       ),
@@ -405,97 +407,6 @@ class _MetadataChoice extends StatelessWidget {
       label: (i) => options[i].label,
       value: index < 0 ? 0 : index,
       onSelected: (i) => onSelected(options[i].value),
-    );
-  }
-}
-
-/// One sent file: progress while sending, then its result, a retry when
-/// it failed, and the way to the Document once it is ready.
-class _UploadItemRow extends ConsumerWidget {
-  const _UploadItemRow({required this.item});
-
-  final UploadItem item;
-
-  String _statusText(AppLocalizations l10n) => switch (item.stage) {
-    UploadStage.waiting => l10n.uploadWaiting,
-    UploadStage.sending => l10n.uploadSending((item.progress * 100).round()),
-    UploadStage.processing => l10n.uploadProcessing,
-    UploadStage.stored => l10n.uploadStored,
-    UploadStage.processed => l10n.uploadProcessed,
-    UploadStage.processingFailed => l10n.uploadProcessingFailed,
-    UploadStage.processingSkipped => l10n.uploadProcessingSkipped,
-    UploadStage.statusUnknown => l10n.uploadStatusUnknown,
-    UploadStage.duplicate => l10n.uploadDuplicate,
-    UploadStage.rejected => switch (item.result) {
-      UploadRejected(:final reason?) => l10n.uploadRejectedReason(reason),
-      _ => l10n.uploadRejected,
-    },
-    UploadStage.failed => switch (item.error) {
-      final error? => errorText(l10n, error),
-      null => l10n.uploadFailed,
-    },
-    UploadStage.forwarded => l10n.uploadForwarded,
-  };
-
-  /// The Document to open: a processed upload, or the one that already
-  /// held a duplicate.
-  int? get _openableId => switch (item.result) {
-    UploadStored(:final documentId) when item.stage == UploadStage.processed =>
-      documentId,
-    UploadDuplicate(:final documentId) => documentId,
-    _ => null,
-  };
-
-  IconData get _icon => switch (item.stage) {
-    UploadStage.waiting ||
-    UploadStage.sending ||
-    UploadStage.processing => Icons.hourglass_top,
-    UploadStage.processingSkipped => Icons.warning_amber_outlined,
-    UploadStage.duplicate => Icons.content_copy_outlined,
-    UploadStage.forwarded => Icons.cloud_upload_outlined,
-    UploadStage.stored || UploadStage.processed => Icons.check_circle_outline,
-    UploadStage.processingFailed ||
-    UploadStage.statusUnknown ||
-    UploadStage.rejected ||
-    UploadStage.failed => Icons.error_outline,
-  };
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final controller = ref.read(uploadControllerProvider.notifier);
-    final openable = _openableId;
-    return AppListItem(
-      leadingIcon: _icon,
-      leadingIconTone: item.stage.isProblem
-          ? AppIconTone.error
-          : AppIconTone.primary,
-      title: item.fileName,
-      subtitle: _statusText(l10n),
-      isThreeLine: true,
-      below: item.sending
-          ? Padding(
-              padding: const EdgeInsets.only(top: AppSpacingTokens.sm),
-              child: LinearProgressIndicator(value: item.progress),
-            )
-          : openable == null
-          ? null
-          : Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: AppButton(
-                label: l10n.uploadOpenDocument,
-                style: AppButtonStyle.text,
-                onPressed: () =>
-                    context.push(AppRoutes.documentDetail(openable)),
-              ),
-            ),
-      trailing: item.canRetry
-          ? AppButton(
-              label: l10n.tryAgain,
-              style: AppButtonStyle.text,
-              onPressed: () => controller.retry(item.id),
-            )
-          : null,
     );
   }
 }
