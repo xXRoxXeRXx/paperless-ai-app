@@ -13,6 +13,9 @@ permissions:
 jobs:
   build-android-release:
     runs-on: ubuntu-latest
+    env:
+      APK_NAME: paperless-ai-${{ github.ref_name }}-android.apk
+      SBOM_NAME: paperless-ai-${{ github.ref_name }}-sbom.cdx.json
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -72,7 +75,7 @@ jobs:
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           format: cyclonedx-json
-          output-file: paperless-ai-${{ github.ref_name }}-sbom.cdx.json
+          output-file: ${{ env.SBOM_NAME }}
           upload-artifact: false
           upload-release-assets: false
 
@@ -82,14 +85,14 @@ jobs:
       - name: Prepare release artifacts
         run: |
           mkdir -p release-artifacts
-          cp build/app/outputs/flutter-apk/app-release.apk "release-artifacts/paperless-ai-${GITHUB_REF_NAME}-android.apk"
-          mv "paperless-ai-${GITHUB_REF_NAME}-sbom.cdx.json" release-artifacts/
-          (cd release-artifacts && sha256sum "paperless-ai-${GITHUB_REF_NAME}-android.apk" "paperless-ai-${GITHUB_REF_NAME}-sbom.cdx.json" > SHA256SUMS.txt)
+          cp build/app/outputs/flutter-apk/app-release.apk "release-artifacts/$APK_NAME"
+          mv "$SBOM_NAME" release-artifacts/
+          (cd release-artifacts && sha256sum "$APK_NAME" "$SBOM_NAME" > SHA256SUMS.txt)
 
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: release-artifacts/paperless-ai-${{ github.ref_name }}-android.apk
+          subject-path: release-artifacts/${{ env.APK_NAME }}
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
@@ -97,6 +100,6 @@ jobs:
           generate_release_notes: true
           prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
-            release-artifacts/paperless-ai-${{ github.ref_name }}-android.apk
-            release-artifacts/paperless-ai-${{ github.ref_name }}-sbom.cdx.json
+            release-artifacts/${{ env.APK_NAME }}
+            release-artifacts/${{ env.SBOM_NAME }}
             release-artifacts/SHA256SUMS.txt

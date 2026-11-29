@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Generate a CycloneDX SBOM and signed SLSA build provenance attestation in the Android release workflow.
+
 ### Fixed
 - Require device authentication before disabling the app lock (while still allowing disable when the device has no screen lock).
 - Explicitly disable cleartext HTTP traffic in the Android manifest (`android:usesCleartextTraffic="false"`).

@@ -98,12 +98,16 @@ void main() {
     final content = releaseFile.readAsStringSync();
     expect(
       content,
+      contains(r'APK_NAME: paperless-ai-${{ github.ref_name }}-android.apk'),
+    );
+    expect(
+      content,
       matches(
         RegExp(
           r'uses:\s*actions/attest-build-provenance'
           '$_pinnedRefPattern'
           r'\r?\n\s+with:\r?\n'
-          r'\s+subject-path:\s*release-artifacts/paperless-ai-\$\{\{\s*github\.ref_name\s*\}\}-android\.apk',
+          r'\s+subject-path:\s*release-artifacts/\$\{\{\s*env\.APK_NAME\s*\}\}',
         ),
       ),
     );
@@ -111,8 +115,11 @@ void main() {
 
   test('release workflow generates and attaches a CycloneDX SBOM', () {
     final content = File('.github/workflows/release.yml').readAsStringSync();
-    const sbomFileName = r'paperless-ai-${{ github.ref_name }}-sbom.cdx.json';
 
+    expect(
+      content,
+      contains(r'SBOM_NAME: paperless-ai-${{ github.ref_name }}-sbom.cdx.json'),
+    );
     expect(
       content,
       matches(
@@ -125,7 +132,7 @@ void main() {
         ),
       ),
     );
-    expect(content, contains('output-file: $sbomFileName'));
+    expect(content, contains(r'output-file: ${{ env.SBOM_NAME }}'));
     expect(content, contains('upload-release-assets: false'));
     expect(
       content,
@@ -135,7 +142,7 @@ void main() {
           '$_pinnedRefPattern'
           r'\r?\n[\s\S]*?files:\s*\|\r?\n'
           r'(?:\s+\S.*\r?\n)*?'
-          '\\s+${RegExp.escape('release-artifacts/$sbomFileName')}',
+          r'\s+release-artifacts/\$\{\{\s*env\.SBOM_NAME\s*\}\}',
         ),
       ),
     );
