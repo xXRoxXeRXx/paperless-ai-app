@@ -33,37 +33,43 @@ void main() {
     if (await tempDir.exists()) await tempDir.delete(recursive: true);
   });
 
-  test('reads a file:// URI (Android) and deletes the temporary file', () async {
-    final pdfFile = File('${tempDir.path}/android_scan.pdf');
-    final expected = Uint8List.fromList([0x25, 0x50, 0x44, 0x46]);
-    await pdfFile.writeAsBytes(expected);
+  test(
+    'reads a file:// URI (Android) and deletes the temporary file',
+    () async {
+      final pdfFile = File('${tempDir.path}/android_scan.pdf');
+      final expected = Uint8List.fromList([0x25, 0x50, 0x44, 0x46]);
+      await pdfFile.writeAsBytes(expected);
 
-    final platform = _FakeDocScannerPlatform(
-      (page) async => {'pdfUri': pdfFile.uri.toString(), 'pageCount': 2},
-    );
-    FlutterDocScannerPlatform.instance = platform;
+      final platform = _FakeDocScannerPlatform(
+        (page) async => {'pdfUri': pdfFile.uri.toString(), 'pageCount': 2},
+      );
+      FlutterDocScannerPlatform.instance = platform;
 
-    final result = await const DeviceDocumentScanner().scan();
+      final result = await const DeviceDocumentScanner().scan();
 
-    expect(platform.lastPage, 100);
-    expect(result, expected);
-    expect(await pdfFile.exists(), isFalse);
-  });
+      expect(platform.lastPage, 100);
+      expect(result, expected);
+      expect(await pdfFile.exists(), isFalse);
+    },
+  );
 
-  test('reads a plain file path (iOS) and deletes the temporary file', () async {
-    final pdfFile = File('${tempDir.path}/ios_scan.pdf');
-    final expected = Uint8List.fromList([1, 2, 3, 4]);
-    await pdfFile.writeAsBytes(expected);
+  test(
+    'reads a plain file path (iOS) and deletes the temporary file',
+    () async {
+      final pdfFile = File('${tempDir.path}/ios_scan.pdf');
+      final expected = Uint8List.fromList([1, 2, 3, 4]);
+      await pdfFile.writeAsBytes(expected);
 
-    FlutterDocScannerPlatform.instance = _FakeDocScannerPlatform(
-      (page) async => pdfFile.path,
-    );
+      FlutterDocScannerPlatform.instance = _FakeDocScannerPlatform(
+        (page) async => pdfFile.path,
+      );
 
-    final result = await const DeviceDocumentScanner().scan();
+      final result = await const DeviceDocumentScanner().scan();
 
-    expect(result, expected);
-    expect(await pdfFile.exists(), isFalse);
-  });
+      expect(result, expected);
+      expect(await pdfFile.exists(), isFalse);
+    },
+  );
 
   test('returns null when the user cancels', () async {
     FlutterDocScannerPlatform.instance = _FakeDocScannerPlatform(
@@ -98,17 +104,28 @@ void main() {
     );
   });
 
-  test('rethrows other DocScanException errors', () async {
+  test('translates other DocScanException errors', () async {
     FlutterDocScannerPlatform.instance = _FakeDocScannerPlatform(
       (page) async => throw const DocScanException(
         code: DocScanException.codeScanFailed,
         message: 'Boom',
+        details: 'GMS missing',
       ),
     );
 
     expect(
       () => const DeviceDocumentScanner().scan(),
-      throwsA(isA<DocScanException>()),
+      throwsA(
+        isA<DocumentScanException>().having(
+          (e) => e.diagnostics,
+          'diagnostics',
+          allOf(
+            contains('SCAN_FAILED'),
+            contains('Boom'),
+            contains('GMS missing'),
+          ),
+        ),
+      ),
     );
   });
 }

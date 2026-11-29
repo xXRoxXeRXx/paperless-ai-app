@@ -10,13 +10,24 @@ abstract interface class DocumentScanner {
   /// Opens the scanner and returns the scanned document as a PDF, or `null`
   /// when the user cancelled.
   ///
-  /// Throws [CameraAccessDenied] when the app may not use the camera.
+  /// Throws [CameraAccessDenied] when the app may not use the camera and
+  /// [DocumentScanException] when the scanner fails for any other reason.
   Future<Uint8List?> scan();
 }
 
 /// The app may not use the camera.
 class CameraAccessDenied implements Exception {
   const CameraAccessDenied();
+}
+
+/// The scanner failed. [diagnostics] is a formatted, loggable description.
+class DocumentScanException implements Exception {
+  const DocumentScanException(this.diagnostics);
+
+  final String diagnostics;
+
+  @override
+  String toString() => 'DocumentScanException: $diagnostics';
 }
 
 /// [DocumentScanner] with the system document scanner: ML Kit on Android,
@@ -43,7 +54,9 @@ class DeviceDocumentScanner implements DocumentScanner {
       if (e.code.toLowerCase() == 'permission_denied') {
         throw const CameraAccessDenied();
       }
-      rethrow;
+      final buffer = StringBuffer('${e.code}: ${e.message}');
+      if (e.details != null) buffer.write('\ndetails: ${e.details}');
+      throw DocumentScanException(buffer.toString());
     }
     if (result == null) return null;
 

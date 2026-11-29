@@ -1,7 +1,5 @@
 import 'dart:typed_data';
 
-import 'package:flutter_doc_scanner/flutter_doc_scanner.dart'
-    show DocScanException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -99,10 +97,9 @@ void main() {
     (tester) async {
       final logs = FakeAppLogStore();
       final scanner = FakeDocumentScanner([
-        const DocScanException(
-          code: DocScanException.codeScanFailed,
-          message: 'Unable to start document scanner',
-          details: 'GMS module missing',
+        const DocumentScanException(
+          'SCAN_FAILED: Unable to start document scanner\n'
+          'details: GMS module missing',
         ),
       ]);
       await _scanFromHome(tester, scanner: scanner, logs: logs);

@@ -1,8 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:flutter_doc_scanner/flutter_doc_scanner.dart'
-    show DocScanException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -67,13 +65,7 @@ Future<Uint8List?> _captureScan(BuildContext context, WidgetRef ref) async {
 }
 
 String _formatScanError(Exception error, StackTrace stackTrace) {
-  if (error is DocScanException) {
-    final buffer = StringBuffer('${error.code}: ${error.message}');
-    if (error.details != null) {
-      buffer.write('\ndetails: ${error.details}');
-    }
-    return buffer.toString();
-  }
+  if (error is DocumentScanException) return error.diagnostics;
   return '${error.runtimeType}: $error\n$stackTrace';
 }
 
