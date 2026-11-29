@@ -99,7 +99,7 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
       ).signIn(username: username, password: password, deviceName: deviceName),
     );
     if (result case SignInSuccess(:final apiKey)) {
-      await connect(Credentials(url: url, apiKey: apiKey));
+      await _connectIssuedKey(Credentials(url: url, apiKey: apiKey));
     }
     return result;
   }
@@ -118,7 +118,34 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
       (client) =>
           InstanceAuth(client).verifyTwoFactor(ticket: ticket, code: code),
     );
-    await connect(Credentials(url: url, apiKey: result.apiKey));
+    await _connectIssuedKey(Credentials(url: url, apiKey: result.apiKey));
+  }
+
+  /// Verifies and stores a freshly issued API Key, performing a best-effort
+  /// revocation on the Instance if verification fails so no orphaned key is
+  /// left behind.
+  Future<void> _connectIssuedKey(Credentials credentials) async {
+    try {
+      await connect(credentials);
+    } on Object {
+      await _revokeBestEffort(credentials);
+      rethrow;
+    }
+  }
+
+  Future<void> _revokeBestEffort(Credentials credentials) async {
+    final client = InstanceClient.forCredentials(
+      credentials,
+      httpAdapter: ref.read(instanceHttpAdapterProvider),
+    );
+    try {
+      await InstanceAuth(client).signOut();
+    } on Object catch (_) {
+      // Best-effort Instance sign-out: never mask the original error or
+      // block local disconnect.
+    } finally {
+      client.close();
+    }
   }
 
   /// Runs the connection check against the Instance and, when it passes,
@@ -155,17 +182,7 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   Future<void> disconnect() async {
     final status = state.value;
     if (status is Connected) {
-      final client = InstanceClient.forCredentials(
-        status.credentials,
-        httpAdapter: ref.read(instanceHttpAdapterProvider),
-      );
-      try {
-        await InstanceAuth(client).signOut();
-      } on Object catch (_) {
-        // Best-effort Instance sign-out: never block local disconnect.
-      } finally {
-        client.close();
-      }
+      await _revokeBestEffort(status.credentials);
     }
     await ref.read(credentialStoreProvider).clear();
     await ref.read(appCacheProvider).clear();

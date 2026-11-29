@@ -229,6 +229,12 @@ void main() {
         container.read(connectionControllerProvider).value,
         isA<Disconnected>(),
       );
+      expect(
+        instance.requests.any(
+          (r) => r.method == 'DELETE' && r.uri.path == '/api/auth/token',
+        ),
+        isFalse,
+      );
     });
   });
 
@@ -487,31 +493,80 @@ void main() {
       expect(store.stored, isNull);
     });
 
-    test('fails with MissingScopeError if issued API Key lacks read access and '
-        'stores nothing', () async {
-      instance.issuedKeyScopes = const {'chat'};
-      final container = makeContainer();
-      await container.read(connectionControllerProvider.future);
+    test(
+      'fails with MissingScopeError if issued API Key lacks read access, '
+      'revokes the issued key via DELETE /api/auth/token, and stores nothing',
+      () async {
+        instance.issuedKeyScopes = const {'chat'};
+        final container = makeContainer();
+        await container.read(connectionControllerProvider.future);
 
-      await expectLater(
-        container
-            .read(connectionControllerProvider.notifier)
-            .signIn(
-              url: credentials.url,
-              username: FakeInstance.validUsername,
-              password: FakeInstance.validPassword,
+        await expectLater(
+          container
+              .read(connectionControllerProvider.notifier)
+              .signIn(
+                url: credentials.url,
+                username: FakeInstance.validUsername,
+                password: FakeInstance.validPassword,
+              ),
+          throwsA(
+            isA<MissingScopeError>().having(
+              (e) => e.scope,
+              'scope',
+              ApiKeyScope.read,
             ),
-        throwsA(
-          isA<MissingScopeError>().having(
-            (e) => e.scope,
-            'scope',
-            ApiKeyScope.read,
           ),
-        ),
-      );
+        );
 
-      expect(store.stored, isNull);
-    });
+        final signOutRequest = instance.requests.singleWhere(
+          (r) => r.method == 'DELETE' && r.uri.path == '/api/auth/token',
+        );
+        final issuedKey = signOutRequest.headers['x-api-key'];
+        expect(issuedKey, isA<String>());
+        expect(issuedKey, isNotEmpty);
+        expect(instance.keys.containsKey(issuedKey), isFalse);
+        expect(store.stored, isNull);
+      },
+    );
+
+    test(
+      'signIn still rethrows the original verification error when best-effort '
+      'DELETE /api/auth/token fails',
+      () async {
+        instance.issuedKeyScopes = const {'chat'};
+        instance.failRequest = (r) =>
+            r.method == 'DELETE' && r.uri.path == '/api/auth/token'
+            ? 500
+            : null;
+        final container = makeContainer();
+        await container.read(connectionControllerProvider.future);
+
+        await expectLater(
+          container
+              .read(connectionControllerProvider.notifier)
+              .signIn(
+                url: credentials.url,
+                username: FakeInstance.validUsername,
+                password: FakeInstance.validPassword,
+              ),
+          throwsA(
+            isA<MissingScopeError>().having(
+              (e) => e.scope,
+              'scope',
+              ApiKeyScope.read,
+            ),
+          ),
+        );
+
+        expect(
+          instance.requests.any(
+            (r) => r.method == 'DELETE' && r.uri.path == '/api/auth/token',
+          ),
+          isTrue,
+        );
+        expect(store.stored, isNull);
+      },
+    );
 
     test(
       'returns SignInTwoFactorRequired without connecting or storing anything',
@@ -610,6 +665,57 @@ void main() {
           throwsA(isA<InvalidTwoFactorCodeError>()),
         );
 
+        expect(store.stored, isNull);
+        expect(
+          container.read(connectionControllerProvider).value,
+          isA<Disconnected>(),
+        );
+      },
+    );
+
+    test(
+      'verifyTwoFactor revokes the issued API Key via DELETE /api/auth/token '
+      'when read access check fails and stores nothing',
+      () async {
+        instance.twoFactorRequired = true;
+        instance.issuedKeyScopes = const {'chat'};
+        final container = makeContainer();
+        await container.read(connectionControllerProvider.future);
+
+        final challenge =
+            await container
+                    .read(connectionControllerProvider.notifier)
+                    .signIn(
+                      url: credentials.url,
+                      username: FakeInstance.validUsername,
+                      password: FakeInstance.validPassword,
+                    )
+                as SignInTwoFactorRequired;
+
+        await expectLater(
+          container
+              .read(connectionControllerProvider.notifier)
+              .verifyTwoFactor(
+                url: credentials.url,
+                ticket: challenge.ticket,
+                code: FakeInstance.validTwoFactorCode,
+              ),
+          throwsA(
+            isA<MissingScopeError>().having(
+              (e) => e.scope,
+              'scope',
+              ApiKeyScope.read,
+            ),
+          ),
+        );
+
+        final signOutRequest = instance.requests.singleWhere(
+          (r) => r.method == 'DELETE' && r.uri.path == '/api/auth/token',
+        );
+        final issuedKey = signOutRequest.headers['x-api-key'];
+        expect(issuedKey, isA<String>());
+        expect(issuedKey, isNotEmpty);
+        expect(instance.keys.containsKey(issuedKey), isFalse);
         expect(store.stored, isNull);
         expect(
           container.read(connectionControllerProvider).value,
