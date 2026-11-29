@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 
 import '../../../core/connection/connection_controller.dart';
+import 'document_delete.dart';
 import 'document_list_controller.dart';
 
 /// State of multiselect mode in the Document list and grid.
@@ -58,21 +59,22 @@ class DocumentMultiselectController extends Notifier<DocumentMultiselectState> {
     state = const DocumentMultiselectState();
   }
 
-  /// Marks a batch delete as in progress or idle.
-  void setDeleting(bool isDeleting) {
+  /// Permanently deletes the selected Documents best-effort. Selection
+  /// changes are ignored meanwhile; afterwards only the Documents that
+  /// failed stay selected, so multiselect ends when all succeed. Null when
+  /// nothing is selected or a delete is already running.
+  Future<BatchDeleteResult?> deleteSelected() async {
+    if (!state.isActive || state.isDeleting) return null;
+    final ids = state.selectedIds.toList();
     state = DocumentMultiselectState(
       selectedIds: state.selectedIds,
-      isDeleting: isDeleting,
+      isDeleting: true,
     );
-  }
-
-  /// Finishes a batch delete, keeping only [remainingIds] selected (empty
-  /// exits multiselect mode).
-  void finishDeleting(Iterable<int> remainingIds) {
-    state = DocumentMultiselectState(
-      selectedIds: Set<int>.of(remainingIds),
-      isDeleting: false,
-    );
+    final result = await ref.read(documentDeleterProvider).deleteAll(ids);
+    if (ref.mounted) {
+      state = DocumentMultiselectState(selectedIds: Set<int>.of(result.failed));
+    }
+    return result;
   }
 }
 

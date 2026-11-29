@@ -5,16 +5,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_list_footer.dart';
 import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/document.dart';
 import '../data/document_query.dart';
-import '../data/documents_repository.dart';
 import 'document_card.dart';
 import 'document_delete.dart';
+import 'document_delete_feedback.dart';
 import 'document_list_controller.dart';
 import 'document_multiselect.dart';
 import 'document_row.dart';
@@ -143,51 +142,21 @@ class _DocumentListRowItem extends ConsumerWidget {
   final bool canDelete;
   final bool isMultiselect;
 
-  Future<bool> _confirmAndDeleteForSwipe(
-    BuildContext context,
-    WidgetRef ref,
-  ) async {
+  /// Confirms and deletes the Document; true once it is gone, which lets
+  /// the swipe finish.
+  Future<bool> _confirmAndDelete(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final confirmed = await showAppConfirmDialog(
-      context,
-      icon: Icons.delete_outline,
-      title: l10n.detailDeleteConfirmTitle,
-      body: l10n.detailDeleteConfirmBody(row.title),
-      confirmLabel: l10n.detailDelete,
-    );
+    final deleter = ref.read(documentDeleterProvider);
+    final confirmed = await confirmDocumentDelete(context, title: row.title);
     if (!confirmed || !context.mounted) return false;
-    final repository = ref.read(documentsRepositoryProvider);
-    if (repository == null) return false;
-    try {
-      await repository.deleteDocument(row.id);
-      return true;
-    } catch (error) {
-      if (context.mounted) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(l10n.detailDeleteFailed(errorText(l10n, error))),
-          ),
-        );
-      }
-      return false;
+    final outcome = await deleter.delete(row.id);
+    if (messenger.mounted) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(documentDeleteMessage(l10n, outcome))),
+      );
     }
-  }
-
-  Future<void> _onDismissed(BuildContext context, WidgetRef ref) async {
-    final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    await finishDocumentDelete(ref, row.id);
-    if (context.mounted) {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.detailDeleted)));
-    }
-  }
-
-  Future<void> _deleteViaAction(BuildContext context, WidgetRef ref) async {
-    final deleted = await _confirmAndDeleteForSwipe(context, ref);
-    if (deleted && context.mounted) {
-      await _onDismissed(context, ref);
-    }
+    return outcome is DocumentDeleted;
   }
 
   @override
@@ -219,13 +188,12 @@ class _DocumentListRowItem extends ConsumerWidget {
     return Semantics(
       customSemanticsActions: {
         CustomSemanticsAction(label: l10n.detailDelete): () =>
-            _deleteViaAction(context, ref),
+            _confirmAndDelete(context, ref),
       },
       child: Dismissible(
         key: ValueKey('document-dismiss-${row.id}'),
         direction: DismissDirection.endToStart,
-        confirmDismiss: (_) => _confirmAndDeleteForSwipe(context, ref),
-        onDismissed: (_) => _onDismissed(context, ref),
+        confirmDismiss: (_) => _confirmAndDelete(context, ref),
         background: ColoredBox(
           color: colors.error,
           child: Align(

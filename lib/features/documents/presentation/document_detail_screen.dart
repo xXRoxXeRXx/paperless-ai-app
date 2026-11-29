@@ -6,15 +6,14 @@ import '../../../app/app_messenger.dart';
 import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/instance/instance_error.dart';
-import '../../../core/instance/instance_error_text.dart';
 import '../../../core/share/share_service.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
-import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_menu_button.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'document_delete.dart';
+import 'document_delete_feedback.dart';
 import 'document_detail_controller.dart';
 import 'document_details_view.dart';
 import 'document_file_view.dart';
@@ -108,37 +107,26 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
 
   Future<void> _delete() async {
     final l10n = AppLocalizations.of(context);
-    final title =
-        ref.read(documentDetailProvider(_id)).value?.title ??
-        l10n.documentsTitle;
-    final confirmed = await showAppConfirmDialog(
-      context,
-      icon: Icons.delete_outline,
-      title: l10n.detailDeleteConfirmTitle,
-      body: l10n.detailDeleteConfirmBody(title),
-      confirmLabel: l10n.detailDelete,
-    );
+    final title = ref.read(documentDetailProvider(_id)).value?.title;
+    final confirmed = await confirmDocumentDelete(context, title: title);
     if (!confirmed || !mounted) return;
     final messenger = ref.read(appMessengerProvider);
     final localMessenger = ScaffoldMessenger.of(context);
+    final deleter = ref.read(documentDeleterProvider);
     final wasSelected = ref.read(documentSelectionProvider) == _id;
     setState(() => _busy = true);
-    try {
-      await deleteDocumentAndCleanup(ref, _id);
-      if (!wasSelected && mounted && context.canPop()) {
-        context.pop();
-      }
-      messenger.show((l10n) => l10n.detailDeleted);
-    } catch (error) {
-      if (mounted) {
-        localMessenger.showSnackBar(
-          SnackBar(
-            content: Text(l10n.detailDeleteFailed(errorText(l10n, error))),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
+    final outcome = await deleter.delete(_id);
+    if (mounted) setState(() => _busy = false);
+    switch (outcome) {
+      case DocumentDeleted():
+        if (!wasSelected && mounted && context.canPop()) context.pop();
+        messenger.show((l10n) => documentDeleteMessage(l10n, outcome));
+      case DocumentDeleteFailed():
+        if (mounted) {
+          localMessenger.showSnackBar(
+            SnackBar(content: Text(documentDeleteMessage(l10n, outcome))),
+          );
+        }
     }
   }
 

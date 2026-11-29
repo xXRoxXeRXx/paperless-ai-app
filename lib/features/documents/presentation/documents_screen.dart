@@ -3,17 +3,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/capabilities/capabilities.dart';
-import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_back_button.dart';
-import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_refresh.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../upload/presentation/add_document_fab.dart';
 import 'active_filter_chips.dart';
-import 'document_delete.dart';
+import 'document_delete_feedback.dart';
 import 'document_detail_screen.dart';
 import 'document_filter_sheet.dart';
 import 'document_list_controller.dart';
@@ -143,61 +141,32 @@ class _DocumentListPane extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final multiselect = ref.read(documentMultiselectProvider);
-    final ids = multiselect.selectedIds.toList();
+    final ids = multiselect.selectedIds;
     if (ids.isEmpty || multiselect.isDeleting) return;
 
-    final String title;
-    final String body;
-    if (ids.length == 1) {
-      final loaded = ref.read(documentListProvider).value?.items;
-      String? docTitle;
-      if (loaded != null) {
-        for (final item in loaded) {
-          if (item.id == ids.first) {
-            docTitle = item.title;
-            break;
-          }
-        }
-      }
-      title = l10n.detailDeleteConfirmTitle;
-      body = l10n.detailDeleteConfirmBody(docTitle ?? l10n.documentsTitle);
-    } else {
-      title = l10n.documentsDeleteManyConfirmTitle(ids.length);
-      body = l10n.documentsDeleteManyConfirmBody(ids.length);
-    }
-
-    final confirmed = await showAppConfirmDialog(
+    final title = ids.length == 1
+        ? ref
+              .read(documentListProvider)
+              .value
+              ?.items
+              .where((item) => item.id == ids.single)
+              .firstOrNull
+              ?.title
+        : null;
+    final confirmed = await confirmDocumentDelete(
       context,
-      icon: Icons.delete_outline,
+      count: ids.length,
       title: title,
-      body: body,
-      confirmLabel: l10n.detailDelete,
     );
     if (!confirmed || !context.mounted) return;
 
-    final controller = ref.read(documentMultiselectProvider.notifier);
-    controller.setDeleting(true);
-    final result = await deleteDocumentsBatch(ref, ids);
-    if (!context.mounted) return;
-    controller.finishDeleting(result.failed);
-
-    final String message;
-    if (result.allSucceeded) {
-      message = result.deleted.length == 1
-          ? l10n.detailDeleted
-          : l10n.documentsDeletedMany(result.deleted.length);
-    } else if (result.noneSucceeded) {
-      message = result.total == 1 && result.lastError != null
-          ? l10n.detailDeleteFailed(errorText(l10n, result.lastError))
-          : l10n.documentsDeleteAllFailed;
-    } else {
-      message = l10n.documentsDeletePartialFailure(
-        result.deleted.length,
-        result.total,
-        result.failed.length,
-      );
-    }
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    final result = await ref
+        .read(documentMultiselectProvider.notifier)
+        .deleteSelected();
+    if (result == null || !context.mounted) return;
+    messenger.showSnackBar(
+      SnackBar(content: Text(batchDeleteMessage(l10n, result))),
+    );
   }
 
   @override
