@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/connection/connection_controller.dart';
+import '../../../core/instance/session_info.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -18,7 +19,8 @@ final userAvatarProvider = FutureProvider.autoDispose<Uint8List?>((ref) async {
   final url = ref.watch(capabilitiesProvider).value?.avatarUrl;
   final client = ref.watch(instanceClientProvider);
   if (url == null || client == null) return null;
-  final uri = Uri.parse(url);
+  final uri = SessionUser.parseAvatarUri(url);
+  if (uri == null) return null;
   try {
     final file = await client.getBinary(
       uri.path,

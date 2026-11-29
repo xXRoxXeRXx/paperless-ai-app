@@ -1,0 +1,66 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/instance/session_info.dart';
+
+Map<String, Object?> _sessionJson({Object? avatarUrl}) => {
+  'version': '4.8.0',
+  'authenticated': true,
+  'setupRequired': false,
+  'user': {
+    'username': 'anna',
+    'displayName': 'Anna Schmidt',
+    'avatarUrl': avatarUrl,
+    'role': 'member',
+  },
+};
+
+void main() {
+  group('SessionInfo.tryParse avatarUrl', () {
+    test('keeps a valid relative /api/users/ avatar path with query', () {
+      final session = SessionInfo.tryParse(
+        _sessionJson(avatarUrl: '/api/users/2/avatar?v=0123456789ab'),
+      );
+
+      expect(session?.user?.avatarUrl, '/api/users/2/avatar?v=0123456789ab');
+    });
+
+    test('keeps a valid relative /api/users/ avatar path without query', () {
+      final session = SessionInfo.tryParse(
+        _sessionJson(avatarUrl: '/api/users/2/avatar'),
+      );
+
+      expect(session?.user?.avatarUrl, '/api/users/2/avatar');
+    });
+
+    for (final invalid in [
+      // Malformed URIs and invalid UTF-8 percent-encoding
+      'http://[::1',
+      '://bad',
+      ':bad',
+      'http://example.com:notaport/api/users/2/avatar',
+      '/api/users/%FF/avatar',
+      '/api/users/2/avatar?v=%FF',
+      // Cross-origin / scheme-relative / scheme-bearing URIs
+      'https://evil.example/api/users/2/avatar',
+      'http://evil.example/api/users/2/avatar',
+      '//evil.example/api/users/2/avatar',
+      'javascript:alert(1)',
+      // Non-avatar paths
+      '/api/documents/1/file',
+      '/api/api-keys',
+      '/api/users',
+      'api/users/2/avatar',
+      // Path traversal
+      '/api/users/2/../../api-keys',
+      '/api/users/../api-keys',
+      '/api/users/%2e%2e/api-keys',
+      '/api/users/2/..%2f..%2fapi-keys',
+      r'/api/users/2\..\..\api-keys',
+    ]) {
+      test('drops invalid avatarUrl "$invalid"', () {
+        final session = SessionInfo.tryParse(_sessionJson(avatarUrl: invalid));
+
+        expect(session?.user?.avatarUrl, isNull);
+      });
+    }
+  });
+}

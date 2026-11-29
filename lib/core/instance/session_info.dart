@@ -51,6 +51,32 @@ class SessionUser {
 
   /// Null when the Instance did not report a known role.
   final UserRole? role;
+
+  /// Parses [url] as a relative avatar path under `/api/users/` without
+  /// scheme, authority, or traversal segments. Returns null if malformed or
+  /// outside `/api/users/`.
+  static Uri? parseAvatarUri(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.hasScheme || uri.hasAuthority) return null;
+    if (!uri.path.startsWith('/api/users/')) return null;
+    if (uri.path.contains('..') || uri.path.contains(r'\')) return null;
+    try {
+      for (final segment in uri.pathSegments) {
+        if (segment.contains('..') ||
+            segment.contains('/') ||
+            segment.contains(r'\')) {
+          return null;
+        }
+      }
+      // Ensure query parameters can be decoded without throwing.
+      uri.queryParameters;
+    } on FormatException {
+      return null;
+    } on ArgumentError {
+      return null;
+    }
+    return uri;
+  }
 }
 
 /// Parsed answer of `GET /api/session`, the Instance's discovery endpoint.
@@ -106,7 +132,8 @@ class SessionInfo {
                 _ => null,
               },
               avatarUrl: switch (userJson['avatarUrl']) {
-                final String url when url.isNotEmpty => url,
+                final String url when SessionUser.parseAvatarUri(url) != null =>
+                  url,
                 _ => null,
               },
               role: UserRole.tryParse(userJson['role']),
