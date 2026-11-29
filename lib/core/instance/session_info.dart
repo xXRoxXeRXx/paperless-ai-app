@@ -29,6 +29,45 @@ enum UserRole {
   };
 }
 
+/// A validated relative avatar path under `/api/users/` on the Instance.
+///
+/// Guaranteed to have no scheme, authority, or path-traversal segments, and
+/// decodable query parameters.
+class AvatarPath {
+  const AvatarPath._(this.path, this.queryParameters);
+
+  /// Parses [raw] as a relative avatar path under `/api/users/`. Returns null
+  /// if malformed or outside `/api/users/`.
+  static AvatarPath? tryParse(String raw) {
+    final uri = Uri.tryParse(raw);
+    if (uri == null || uri.hasScheme || uri.hasAuthority) return null;
+    if (!uri.path.startsWith('/api/users/')) return null;
+    if (uri.path.contains('..') || uri.path.contains(r'\')) return null;
+    final Map<String, String> query;
+    try {
+      for (final segment in uri.pathSegments) {
+        if (segment.contains('..') ||
+            segment.contains('/') ||
+            segment.contains(r'\')) {
+          return null;
+        }
+      }
+      query = uri.queryParameters;
+    } on FormatException {
+      return null;
+    } on ArgumentError {
+      return null;
+    }
+    return AvatarPath._(uri.path, query);
+  }
+
+  /// Relative path on the Instance, for example `/api/users/2/avatar`.
+  final String path;
+
+  /// Decoded query parameters, for example `{'v': '0123456789ab'}`.
+  final Map<String, String> queryParameters;
+}
+
 /// The user behind the API Key. Absent for the pre-4.5 global key.
 class SessionUser {
   const SessionUser({
@@ -44,39 +83,13 @@ class SessionUser {
   /// none is set or the Instance is older.
   final String? displayName;
 
-  /// Path of the user's profile picture on the Instance, such as
-  /// `/api/users/2/avatar?v=0123456789ab` (Paperless-AI 4.8+); null when
-  /// the user has none or the Instance is older.
-  final String? avatarUrl;
+  /// Validated relative path of the user's profile picture on the Instance,
+  /// such as `/api/users/2/avatar?v=0123456789ab` (Paperless-AI 4.8+); null
+  /// when the user has none, the URL is invalid, or the Instance is older.
+  final AvatarPath? avatarUrl;
 
   /// Null when the Instance did not report a known role.
   final UserRole? role;
-
-  /// Parses [url] as a relative avatar path under `/api/users/` without
-  /// scheme, authority, or traversal segments. Returns null if malformed or
-  /// outside `/api/users/`.
-  static Uri? parseAvatarUri(String url) {
-    final uri = Uri.tryParse(url);
-    if (uri == null || uri.hasScheme || uri.hasAuthority) return null;
-    if (!uri.path.startsWith('/api/users/')) return null;
-    if (uri.path.contains('..') || uri.path.contains(r'\')) return null;
-    try {
-      for (final segment in uri.pathSegments) {
-        if (segment.contains('..') ||
-            segment.contains('/') ||
-            segment.contains(r'\')) {
-          return null;
-        }
-      }
-      // Ensure query parameters can be decoded without throwing.
-      uri.queryParameters;
-    } on FormatException {
-      return null;
-    } on ArgumentError {
-      return null;
-    }
-    return uri;
-  }
 }
 
 /// Parsed answer of `GET /api/session`, the Instance's discovery endpoint.
@@ -132,8 +145,7 @@ class SessionInfo {
                 _ => null,
               },
               avatarUrl: switch (userJson['avatarUrl']) {
-                final String url when SessionUser.parseAvatarUri(url) != null =>
-                  url,
+                final String url => AvatarPath.tryParse(url),
                 _ => null,
               },
               role: UserRole.tryParse(userJson['role']),

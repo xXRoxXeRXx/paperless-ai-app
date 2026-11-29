@@ -13,7 +13,7 @@ import '../../support/test_container.dart';
 class _StubCapabilitiesController extends CapabilitiesController {
   _StubCapabilitiesController(this._avatarUrl);
 
-  final String? _avatarUrl;
+  final AvatarPath? _avatarUrl;
 
   @override
   Future<Capabilities?> build() async => Capabilities(
@@ -32,7 +32,13 @@ class _StubCapabilitiesController extends CapabilitiesController {
 void main() {
   late FakeInstance instance;
 
-  ProviderContainer containerWithAvatarUrl(String? avatarUrl) {
+  ProviderContainer containerWithAvatarUrl(String? rawAvatarUrl) {
+    final session = SessionInfo.tryParse({
+      'version': '4.8.0',
+      'authenticated': true,
+      'setupRequired': false,
+      'user': {'username': 'anna', 'avatarUrl': rawAvatarUrl},
+    });
     final client = InstanceClient(
       url: InstanceUrl.parse(FakeInstance.baseUrl),
       apiKey: FakeInstance.validKey,
@@ -43,7 +49,7 @@ void main() {
       overrides: [
         instanceClientProvider.overrideWithValue(client),
         capabilitiesProvider.overrideWith(
-          () => _StubCapabilitiesController(avatarUrl),
+          () => _StubCapabilitiesController(session?.user?.avatarUrl),
         ),
       ],
     );
@@ -75,56 +81,26 @@ void main() {
       });
     });
 
-    for (final malformed in [
+    test('returns null when the Instance responds with an error', () async {
+      instance.keys[FakeInstance.validKey] = const FakeApiKey(hasAvatar: false);
+      final container = containerWithAvatarUrl('/api/users/2/avatar');
+
+      final bytes = await loadAvatar(container);
+
+      expect(bytes, isNull);
+      expect(instance.requests, hasLength(1));
+    });
+
+    for (final rejected in [
       'http://[::1',
-      '://bad',
-      '/api/users/%FF/avatar',
-      '/api/users/2/avatar?v=%FF',
-    ]) {
-      test(
-        'returns null without requesting for malformed avatarUrl "$malformed"',
-        () async {
-          final container = containerWithAvatarUrl(malformed);
-
-          final bytes = await loadAvatar(container);
-
-          expect(bytes, isNull);
-          expect(instance.requests, isEmpty);
-        },
-      );
-    }
-
-    for (final crossOrigin in [
       'https://evil.example/api/users/2/avatar',
-      'http://evil.example/api/users/2/avatar',
-      '//evil.example/api/users/2/avatar',
-    ]) {
-      test(
-        'returns null without requesting for cross-origin avatarUrl "$crossOrigin"',
-        () async {
-          final container = containerWithAvatarUrl(crossOrigin);
-
-          final bytes = await loadAvatar(container);
-
-          expect(bytes, isNull);
-          expect(instance.requests, isEmpty);
-        },
-      );
-    }
-
-    for (final nonAvatar in [
       '/api/documents/1/file',
-      '/api/api-keys',
-      '/api/users',
       '/api/users/2/../../api-keys',
-      '/api/users/%2e%2e/api-keys',
-      '/api/users/2/..%2f..%2fapi-keys',
-      r'/api/users/2\..\..\api-keys',
     ]) {
       test(
-        'returns null without requesting for non-avatar or traversal path "$nonAvatar"',
+        'returns null without requesting for rejected avatarUrl "$rejected"',
         () async {
-          final container = containerWithAvatarUrl(nonAvatar);
+          final container = containerWithAvatarUrl(rejected);
 
           final bytes = await loadAvatar(container);
 

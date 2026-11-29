@@ -20,7 +20,8 @@ void main() {
         _sessionJson(avatarUrl: '/api/users/2/avatar?v=0123456789ab'),
       );
 
-      expect(session?.user?.avatarUrl, '/api/users/2/avatar?v=0123456789ab');
+      expect(session?.user?.avatarUrl?.path, '/api/users/2/avatar');
+      expect(session?.user?.avatarUrl?.queryParameters, {'v': '0123456789ab'});
     });
 
     test('keeps a valid relative /api/users/ avatar path without query', () {
@@ -28,7 +29,8 @@ void main() {
         _sessionJson(avatarUrl: '/api/users/2/avatar'),
       );
 
-      expect(session?.user?.avatarUrl, '/api/users/2/avatar');
+      expect(session?.user?.avatarUrl?.path, '/api/users/2/avatar');
+      expect(session?.user?.avatarUrl?.queryParameters, isEmpty);
     });
 
     for (final invalid in [

@@ -119,9 +119,10 @@ class Capabilities {
   /// older than 4.8.
   final String? displayName;
 
-  /// Path of the user's profile picture on the Instance; null when there
-  /// is none or the Instance is older than 4.8.
-  final String? avatarUrl;
+  /// Validated relative path of the user's profile picture on the Instance;
+  /// null when there is none, the URL is invalid, or the Instance is older
+  /// than 4.8.
+  final AvatarPath? avatarUrl;
 
   /// The user's role on the Instance; null when unknown or for a global key.
   final UserRole? userRole;

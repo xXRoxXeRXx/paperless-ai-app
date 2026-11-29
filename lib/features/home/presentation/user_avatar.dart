@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/connection/connection_controller.dart';
-import '../../../core/instance/session_info.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -16,15 +15,13 @@ import '../../../l10n/generated/app_localizations.dart';
 /// API Key never reaches an image URL. Null when the user has none, the
 /// Instance is older than 4.8 or loading it failed.
 final userAvatarProvider = FutureProvider.autoDispose<Uint8List?>((ref) async {
-  final url = ref.watch(capabilitiesProvider).value?.avatarUrl;
+  final avatar = ref.watch(capabilitiesProvider).value?.avatarUrl;
   final client = ref.watch(instanceClientProvider);
-  if (url == null || client == null) return null;
-  final uri = SessionUser.parseAvatarUri(url);
-  if (uri == null) return null;
+  if (avatar == null || client == null) return null;
   try {
     final file = await client.getBinary(
-      uri.path,
-      query: uri.queryParameters.isEmpty ? null : uri.queryParameters,
+      avatar.path,
+      query: avatar.queryParameters.isEmpty ? null : avatar.queryParameters,
     );
     return file.bytes;
   } on Object {
