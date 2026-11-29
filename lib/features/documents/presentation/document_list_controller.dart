@@ -56,6 +56,27 @@ void showDocumentsWithTag(WidgetRef ref, int tagId, {int? libraryId}) {
       );
 }
 
+/// Shows every readable Document in the Document list, clearing search,
+/// filters and Library while keeping the sort order.
+void showAllDocuments(WidgetRef ref) {
+  ref
+      .read(documentQueryProvider.notifier)
+      .update((q) => DocumentQuery(sort: q.sort));
+}
+
+/// Shows Documents added on or after [from] in the Document list, replacing
+/// search, filters and Library while keeping the sort order.
+void showDocumentsAddedSince(WidgetRef ref, DateTime from) {
+  ref
+      .read(documentQueryProvider.notifier)
+      .update(
+        (q) => DocumentQuery(
+          sort: q.sort,
+          added: DayRange(from: from),
+        ),
+      );
+}
+
 /// How many Documents one page holds.
 final documentPageSizeProvider = Provider<int>(
   (ref) => DocumentsRepository.pageSize,

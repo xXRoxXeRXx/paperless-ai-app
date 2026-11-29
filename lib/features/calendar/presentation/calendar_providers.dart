@@ -15,15 +15,22 @@ final calendarEventsProvider = FutureProvider<List<CalendarEvent>>((ref) async {
   return repository.fetchEvents();
 }, retry: (_, _) => null);
 
-/// The next [upcomingEventCount] dates from today on, earliest first, for
-/// the Overview. Empty while disconnected.
-final upcomingEventsProvider = FutureProvider<List<CalendarEvent>>((ref) async {
+/// Every upcoming date from today on, earliest first, for the Overview
+/// (shared between the upcoming preview and the 7-day deadline count).
+/// Empty while disconnected.
+final allUpcomingEventsProvider = FutureProvider<List<CalendarEvent>>((
+  ref,
+) async {
   final repository = ref.watch(calendarRepositoryProvider);
   if (repository == null) return const [];
   final today = ref.read(nowProvider)();
   final events = await repository.fetchEvents(from: today);
-  return events
-      .where((e) => e.isUpcoming(today))
-      .take(upcomingEventCount)
-      .toList();
+  return events.where((e) => e.isUpcoming(today)).toList();
+}, retry: (_, _) => null);
+
+/// The next [upcomingEventCount] dates from today on, earliest first, for
+/// the Overview. Empty while disconnected.
+final upcomingEventsProvider = FutureProvider<List<CalendarEvent>>((ref) async {
+  final events = await ref.watch(allUpcomingEventsProvider.future);
+  return events.take(upcomingEventCount).toList();
 }, retry: (_, _) => null);

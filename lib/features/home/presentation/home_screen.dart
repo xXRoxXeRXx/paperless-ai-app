@@ -11,6 +11,7 @@ import '../../connection/presentation/capabilities_state_view.dart';
 import '../../upload/presentation/add_document_fab.dart';
 import 'overview_greeting.dart';
 import 'overview_search.dart';
+import 'overview_stats.dart';
 import 'recent_chats.dart';
 import 'recent_documents.dart';
 import 'upcoming_events.dart';
@@ -49,19 +50,21 @@ class HomeScreen extends ConsumerWidget {
                 // Saved chats update by themselves; Documents and their dates
                 // may have been added elsewhere.
                 onRefresh: () async {
+                  final capabilities = ref.read(capabilitiesProvider).value;
                   ref
-                    ..invalidate(upcomingEventsProvider)
-                    ..invalidate(recentDocumentsProvider);
+                    ..invalidate(allUpcomingEventsProvider)
+                    ..invalidate(recentDocumentsPageProvider)
+                    ..invalidate(overviewRecentAddedCountProvider);
                   await Future.wait([
-                    ref
-                        .read(recentDocumentsProvider.future)
-                        .then<void>((_) {}, onError: (_) {}),
-                    if (ref
-                            .read(capabilitiesProvider)
-                            .value
-                            ?.calendar
-                            .isAvailable ??
-                        false)
+                    if (capabilities?.canRead ?? true) ...[
+                      ref
+                          .read(recentDocumentsProvider.future)
+                          .then<void>((_) {}, onError: (_) {}),
+                      ref
+                          .read(overviewRecentAddedCountProvider.future)
+                          .then<void>((_) {}, onError: (_) {}),
+                    ],
+                    if (capabilities?.calendar.isAvailable ?? false)
                       ref
                           .read(upcomingEventsProvider.future)
                           .then<void>((_) {}, onError: (_) {}),
@@ -99,6 +102,7 @@ class HomeScreen extends ConsumerWidget {
                             builder: (context, capabilities) => Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
+                                OverviewStatsStrip(capabilities: capabilities),
                                 if (capabilities.calendar.isAvailable)
                                   const UpcomingEvents(),
                                 if (capabilities.canRead)

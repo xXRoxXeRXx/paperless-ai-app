@@ -25,7 +25,7 @@ class UpcomingEvents extends ConsumerWidget {
       itemBuilder: (context, event) => CalendarEventItem(event: event),
       emptyText: l10n.homeUpcomingEmpty,
       failedText: l10n.homeUpcomingFailed,
-      onRetry: () => ref.invalidate(upcomingEventsProvider),
+      onRetry: () => ref.invalidate(allUpcomingEventsProvider),
     );
   }
 }

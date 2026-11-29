@@ -140,9 +140,11 @@ class InstanceClient {
       throw const NotPaperlessAiError();
     }
     final next = json['nextCursor'];
+    final count = json['count'];
     return CursorPage(
       items: [for (final item in json['results'] as List) ?parseItem(item)],
       nextCursor: next is String && next.isNotEmpty ? next : null,
+      count: count is int ? count : null,
     );
   }
 

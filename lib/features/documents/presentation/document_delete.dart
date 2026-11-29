@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../calendar/presentation/calendar_providers.dart';
 import '../../chat/presentation/chat_history_controller.dart';
+import '../../home/presentation/overview_stats.dart';
 import '../../home/presentation/recent_documents.dart';
 import '../data/documents_repository.dart';
 import 'document_detail_controller.dart';
@@ -123,10 +124,11 @@ class DocumentDeleter {
   }
 
   void _invalidateAggregateViews() {
-    _ref.invalidate(recentDocumentsProvider);
+    _ref.invalidate(recentDocumentsPageProvider);
+    _ref.invalidate(overviewRecentAddedCountProvider);
     _ref.invalidate(semanticResultsProvider);
     _ref.invalidate(calendarEventsProvider);
-    _ref.invalidate(upcomingEventsProvider);
+    _ref.invalidate(allUpcomingEventsProvider);
   }
 }
 

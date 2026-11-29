@@ -1813,5 +1813,17 @@
   "appLockPromptHint": "Verify identity",
   "@appLockPromptHint": {
     "description": "Hint in the Android biometric / device PIN prompt."
+  },
+  "homeStatsDocuments": "All docs",
+  "@homeStatsDocuments": {
+    "description": "Compact label on the Overview archive stats tile showing the total number of readable Documents."
+  },
+  "homeStatsAddedWeek": "New (7d)",
+  "@homeStatsAddedWeek": {
+    "description": "Compact label on the Overview archive stats tile showing Documents added in the last 7 days."
+  },
+  "homeStatsUpcomingWeek": "Due (7d)",
+  "@homeStatsUpcomingWeek": {
+    "description": "Compact label on the Overview archive stats tile showing upcoming Calendar dates in the next 7 days."
   }
 }

@@ -396,5 +396,8 @@
   "chatStatusIndexEmpty": "Der Suchindex ist noch leer – die Indexierung wurde gestartet, bitte versuche es gleich erneut.",
   "chatStatusDocumentLong": "Das Dokument ist lang – die relevantesten Stellen werden verwendet.",
   "appLockPromptTitle": "Authentifizierung erforderlich",
-  "appLockPromptHint": "Identität bestätigen"
+  "appLockPromptHint": "Identität bestätigen",
+  "homeStatsDocuments": "Dokumente gesamt",
+  "homeStatsAddedWeek": "Neu letzte 7 Tage",
+  "homeStatsUpcomingWeek": "Termine nächste Woche"
 }

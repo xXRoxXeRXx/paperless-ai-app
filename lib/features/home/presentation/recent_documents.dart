@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
+import '../../../core/instance/cursor_page.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../documents/data/document.dart';
 import '../../documents/data/document_query.dart';
@@ -13,18 +14,27 @@ import 'overview_preview.dart';
 /// How many Documents the Overview previews.
 const recentDocumentCount = 3;
 
-/// The most recently added Documents, newest first, for the Overview.
-/// Independent of the sort and filters of the Documents tab. Empty while
-/// disconnected.
-final recentDocumentsProvider = FutureProvider<List<DocumentRow>>((ref) async {
+/// The first page of most recently added Documents, newest first, for the
+/// Overview (shared between [recentDocumentsProvider] and the total count in
+/// the archive stats strip). Empty while disconnected.
+final recentDocumentsPageProvider = FutureProvider<CursorPage<DocumentRow>>((
+  ref,
+) async {
   final repository = ref.watch(documentsRepositoryProvider);
-  if (repository == null) return const [];
-  final page = await repository.fetchPage(
+  if (repository == null) return const CursorPage(items: []);
+  return repository.fetchPage(
     const DocumentQuery(
       sort: DocumentSort(DocumentSortField.added, descending: true),
     ),
     limit: recentDocumentCount,
   );
+}, retry: (_, _) => null);
+
+/// The most recently added Documents, newest first, for the Overview.
+/// Independent of the sort and filters of the Documents tab. Empty while
+/// disconnected.
+final recentDocumentsProvider = FutureProvider<List<DocumentRow>>((ref) async {
+  final page = await ref.watch(recentDocumentsPageProvider.future);
   return page.items.take(recentDocumentCount).toList();
 }, retry: (_, _) => null);
 
@@ -44,7 +54,7 @@ class RecentDocuments extends ConsumerWidget {
       itemBuilder: (context, row) => _RecentDocument(row: row),
       emptyText: l10n.homeRecentDocumentsEmpty,
       failedText: l10n.homeRecentDocumentsFailed,
-      onRetry: () => ref.invalidate(recentDocumentsProvider),
+      onRetry: () => ref.invalidate(recentDocumentsPageProvider),
     );
   }
 }
