@@ -10,6 +10,12 @@ An **unofficial community mobile client** for [Paperless-AI](https://github.com/
 > [!NOTE]
 > This app is an independent community project and is not made, endorsed, or supported by the Paperless-AI maintainers. Please report bugs and feature requests for the mobile app in this repository.
 
+## Screenshots
+
+| Overview | Documents | Archive Chat | Calendar |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/assets/dashboard.png" alt="Overview screen" width="200" /> | <img src="docs/assets/documents.png" alt="Documents screen" width="200" /> | <img src="docs/assets/chat.png" alt="Archive Chat screen" width="200" /> | <img src="docs/assets/calendar.png" alt="Calendar screen" width="200" /> |
+
 ## Features
 
 - **Secure Connection & Capabilities**: Signs in over HTTPS with your Paperless-AI username and password (including two-factor authentication); the Instance issues a personal API Key that is stored in the platform Keychain / Keystore, while the password is never saved. Automatically detects the Instance's Capabilities, and only shows features supported by your server and key. Optional biometric app lock.
