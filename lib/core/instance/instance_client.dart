@@ -161,7 +161,9 @@ class InstanceClient {
             headers: {'accept': '*/*'},
           );
           final data = response.data ?? const <int>[];
-          _expectSuccess(response, utf8.decode(data, allowMalformed: true));
+          if (!_isSuccess(response.statusCode ?? 0)) {
+            _expectSuccess(response, _decodeErrorBytes(data));
+          }
           final contentType = response.headers.value(Headers.contentTypeHeader);
           if (contentType?.contains('text/html') ?? false) {
             throw const NotPaperlessAiError();
@@ -259,9 +261,8 @@ class InstanceClient {
               receiveTimeout: eventStreamIdleTimeout,
               cancelToken: cancel,
             );
-            final status = response.statusCode ?? 0;
-            if (status < 200 || status >= 300) {
-              _expectSuccess(response, await _readText(response.data));
+            if (!_isSuccess(response.statusCode ?? 0)) {
+              _expectSuccess(response, await _readErrorText(response.data));
             }
             final contentType = response.headers.value(
               Headers.contentTypeHeader,
@@ -315,9 +316,33 @@ class InstanceClient {
     return out.stream;
   }
 
-  static Future<String?> _readText(ResponseBody? body) async {
+  /// Maximum bytes decoded from a non-2xx error body when reading raw binary
+  /// or streamed responses, so an oversized error payload cannot exhaust memory.
+  static const _maxErrorBodyBytes = 64 * 1024;
+
+  static String _decodeErrorBytes(List<int> data) {
+    final slice = data.length <= _maxErrorBodyBytes
+        ? data
+        : data is Uint8List
+        ? Uint8List.sublistView(data, 0, _maxErrorBodyBytes)
+        : data.sublist(0, _maxErrorBodyBytes);
+    return utf8.decode(slice, allowMalformed: true);
+  }
+
+  static Future<String?> _readErrorText(ResponseBody? body) async {
     if (body == null) return null;
-    return utf8.decoder.bind(body.stream).join();
+    final buffer = BytesBuilder(copy: false);
+    await for (final chunk in body.stream) {
+      final remaining = _maxErrorBodyBytes - buffer.length;
+      if (chunk.length <= remaining) {
+        buffer.add(chunk);
+      } else {
+        buffer.add(Uint8List.sublistView(chunk, 0, remaining));
+        break;
+      }
+      if (buffer.length >= _maxErrorBodyBytes) break;
+    }
+    return utf8.decode(buffer.takeBytes(), allowMalformed: true);
   }
 
   /// Releases the connection pool.
@@ -421,11 +446,13 @@ class InstanceClient {
     }
   }
 
+  static bool _isSuccess(int status) => status >= 200 && status < 300;
+
   /// Throws the matching [InstanceError] unless [response] has a 2xx
   /// status. [text] is the body as text, read for the error details.
   void _expectSuccess(Response<Object?> response, String? text) {
     final status = response.statusCode ?? 0;
-    if (status >= 200 && status < 300) return;
+    if (_isSuccess(status)) return;
     _throwFor(
       status: status,
       json: _jsonBody(response.headers.value(Headers.contentTypeHeader), text),

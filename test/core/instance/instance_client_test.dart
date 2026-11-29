@@ -511,6 +511,43 @@ void main() {
         throwsA(isA<InternalError>()),
       );
     });
+
+    test('caps oversized error bodies at 64 KB before decoding', () async {
+      final oversizedJson =
+          '{"padding":"${'a' * (64 * 1024)}","code":"after_cap"}';
+      final client = InstanceClient(
+        url: InstanceUrl.parse(FakeInstance.baseUrl),
+        apiKey: FakeInstance.validKey,
+        httpAdapter: _FixedResponseAdapter.bytes(
+          statusCode: 409,
+          contentType: 'application/json',
+          bytes: Uint8List.fromList(oversizedJson.codeUnits),
+        ),
+      );
+
+      await expectLater(
+        client.getBinary('/api/documents/42/file'),
+        throwsA(isA<ConflictError>().having((e) => e.code, 'code', isNull)),
+      );
+    });
+
+    test('returns raw non-UTF-8 binary bytes untouched on 2xx', () async {
+      final rawBytes = Uint8List.fromList([0xFF, 0xFE, 0x00, 0x80, 0x25, 0x50]);
+      final client = InstanceClient(
+        url: InstanceUrl.parse(FakeInstance.baseUrl),
+        apiKey: FakeInstance.validKey,
+        httpAdapter: _FixedResponseAdapter.bytes(
+          statusCode: 200,
+          contentType: 'application/pdf',
+          bytes: rawBytes,
+        ),
+      );
+
+      final file = await client.getBinary('/api/documents/42/file');
+
+      expect(file.bytes, rawBytes);
+      expect(file.contentType, 'application/pdf');
+    });
   });
 
   group('event streams', () {
@@ -631,6 +668,72 @@ void main() {
 
       await subscription.cancel();
       await pumpEventQueue();
+    });
+
+    test('caps oversized non-2xx error streams at 64 KB and cancels without draining', () async {
+      const chunkSize = 8 * 1024;
+      var cancelled = false;
+      final controller = StreamController<Uint8List>(
+        onCancel: () => cancelled = true,
+      );
+
+      final client = InstanceClient(
+        url: InstanceUrl.parse(FakeInstance.baseUrl),
+        apiKey: FakeInstance.validKey,
+        httpAdapter: _FixedResponseAdapter.stream(
+          statusCode: 409,
+          contentType: 'application/json',
+          stream: controller.stream,
+        ),
+      );
+
+      final future = client.postEventStream('/api/rag/chat', {
+        'question': 'q',
+      }).first;
+
+      // Feed 8 x 8 KB = 64 KB, leaving the stream open (unbounded) with the
+      // rest of the JSON never sent. _readText must stop at 64 KB and cancel.
+      const prefix = '{"padding":"';
+      controller.add(
+        Uint8List.fromList([
+          ...prefix.codeUnits,
+          ...List.filled(chunkSize - prefix.length, 0x61),
+        ]),
+      );
+      for (var i = 1; i < 8; i++) {
+        controller.add(Uint8List.fromList(List.filled(chunkSize, 0x61)));
+      }
+
+      await expectLater(
+        future,
+        throwsA(isA<ConflictError>().having((e) => e.code, 'code', isNull)),
+      );
+      expect(cancelled, isTrue);
+    });
+
+    test('handles multi-byte UTF-8 split across the 64 KB error cap', () async {
+      // Place a 3-byte UTF-8 sequence (U+20AC '€') starting at byte 65535
+      // so the 64 KB cap slices through the middle of the character.
+      final bytes = Uint8List.fromList([
+        ...List.filled(64 * 1024 - 1, 0x61),
+        0xE2,
+        0x82,
+        0xAC,
+      ]);
+      final client = InstanceClient(
+        url: InstanceUrl.parse(FakeInstance.baseUrl),
+        apiKey: FakeInstance.validKey,
+        httpAdapter: _FixedResponseAdapter.stream(
+          statusCode: 400,
+          contentType: 'application/json',
+          stream: Stream.value(bytes),
+        ),
+      );
+
+      await expectLater(
+        client.postEventStream('/api/rag/chat', {'question': 'q'}).first,
+        throwsA(isA<BadRequestError>()),
+      );
     });
   });
 
@@ -931,6 +1034,47 @@ class _RetryAfterAdapter implements HttpClientAdapter {
       'retry-after': [retryAfter],
     },
   );
+
+  @override
+  void close({bool force = false}) {}
+}
+
+/// Answers every request with a fixed byte or streamed body, status and content type.
+class _FixedResponseAdapter implements HttpClientAdapter {
+  _FixedResponseAdapter.bytes({
+    required this.statusCode,
+    required this.contentType,
+    required Uint8List bytes,
+  }) : _buildBody = (() => ResponseBody.fromBytes(
+         bytes,
+         statusCode,
+         headers: {
+           Headers.contentTypeHeader: [contentType],
+         },
+       ));
+
+  _FixedResponseAdapter.stream({
+    required this.statusCode,
+    required this.contentType,
+    required Stream<Uint8List> stream,
+  }) : _buildBody = (() => ResponseBody(
+         stream,
+         statusCode,
+         headers: {
+           Headers.contentTypeHeader: [contentType],
+         },
+       ));
+
+  final int statusCode;
+  final String contentType;
+  final ResponseBody Function() _buildBody;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async => _buildBody();
 
   @override
   void close({bool force = false}) {}
