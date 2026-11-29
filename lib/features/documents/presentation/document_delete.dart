@@ -54,52 +54,28 @@ class DocumentDeleter {
 
   /// Deletes Document [id]; a failure is returned, never thrown.
   Future<DocumentDeleteOutcome> delete(int id) async {
-    final repository = _ref.read(documentsRepositoryProvider);
-    if (repository == null) {
-      return DocumentDeleteFailed(StateError('Not connected'));
+    final outcome = await _deleteOne(id);
+    if (outcome is DocumentDeleted && _ref.mounted) {
+      _invalidateAggregateViews();
     }
-    try {
-      await repository.deleteDocument(id);
-    } catch (error) {
-      return DocumentDeleteFailed(error);
-    }
-    if (!_ref.mounted) return const DocumentDeleted();
-    _forget(id);
-    _invalidateAggregateViews();
-    await _ref.read(chatHistoryProvider.notifier).delete(DocumentChatKey(id));
-    return const DocumentDeleted();
+    return outcome;
   }
 
   /// Deletes each Document in [ids] best-effort: every Document that
-  /// succeeds is forgotten locally right away, failures do not stop the
+  /// succeeds is removed locally right away, failures do not stop the
   /// remaining deletions, and the aggregate views are invalidated once at
   /// the end.
   Future<BatchDeleteResult> deleteAll(List<int> ids) async {
-    final repository = _ref.read(documentsRepositoryProvider);
-    if (repository == null) {
-      return BatchDeleteResult(
-        deleted: const [],
-        failed: List.of(ids),
-        lastError: StateError('Not connected'),
-      );
-    }
     final deleted = <int>[];
     final failed = <int>[];
     Object? lastError;
     for (final id in ids) {
-      try {
-        await repository.deleteDocument(id);
-      } catch (error) {
-        failed.add(id);
-        lastError = error;
-        continue;
-      }
-      deleted.add(id);
-      if (_ref.mounted) {
-        _forget(id);
-        await _ref
-            .read(chatHistoryProvider.notifier)
-            .delete(DocumentChatKey(id));
+      switch (await _deleteOne(id)) {
+        case DocumentDeleted():
+          deleted.add(id);
+        case DocumentDeleteFailed(:final error):
+          failed.add(id);
+          lastError = error;
       }
     }
     if (deleted.isNotEmpty && _ref.mounted) _invalidateAggregateViews();
@@ -110,7 +86,33 @@ class DocumentDeleter {
     );
   }
 
-  void _forget(int id) {
+  /// Deletes Document [id] on the Instance and removes it locally, except
+  /// from the aggregate views.
+  Future<DocumentDeleteOutcome> _deleteOne(int id) async {
+    final repository = _ref.read(documentsRepositoryProvider);
+    if (repository == null) {
+      return DocumentDeleteFailed(StateError('Not connected'));
+    }
+    try {
+      await repository.deleteDocument(id);
+    } catch (error) {
+      return DocumentDeleteFailed(error);
+    }
+    if (_ref.mounted) {
+      _removeLocally(id);
+      try {
+        await _ref
+            .read(chatHistoryProvider.notifier)
+            .delete(DocumentChatKey(id));
+      } catch (_) {
+        // The Document is gone either way; a Document Chat left on the
+        // device is harmless and must not report the delete as failed.
+      }
+    }
+    return const DocumentDeleted();
+  }
+
+  void _removeLocally(int id) {
     _ref.read(documentListProvider.notifier).removeDocument(id);
     _ref.invalidate(documentDetailProvider(id));
     _ref.invalidate(documentFileProvider(id));

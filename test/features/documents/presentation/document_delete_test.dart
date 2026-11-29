@@ -96,6 +96,31 @@ void main() {
       expect(container.read(documentSelectionProvider), 2);
       expect(history.records.containsKey('document-2'), isTrue);
     });
+    test('a Document Chat the device cannot forget does not turn the '
+        'delete into an error', () async {
+      history = _UndeletableChatHistoryStore();
+      keepDocumentChat(2);
+      final container = await connected();
+
+      final outcome = await container.read(documentDeleterProvider).delete(2);
+
+      expect(outcome, isA<DocumentDeleted>());
+      expect(listedIds(container), [1, 3]);
+    });
+
+    test('without a connection nothing is deleted and the failure is '
+        'returned', () async {
+      final container = testContainer(instance: instance, history: history);
+
+      final deleter = container.read(documentDeleterProvider);
+      final single = await deleter.delete(2);
+      final batch = await deleter.deleteAll([1, 2]);
+
+      expect(single, isA<DocumentDeleteFailed>());
+      expect(batch.deleted, isEmpty);
+      expect(batch.failed, [1, 2]);
+      expect(deleteRequests(), isEmpty);
+    });
   });
 
   group('deleting several Documents', () {
@@ -179,4 +204,10 @@ void main() {
       expect(deleteRequests(), isEmpty);
     });
   });
+}
+
+/// A device whose chat history cannot delete anything.
+class _UndeletableChatHistoryStore extends FakeChatHistoryStore {
+  @override
+  Future<void> delete(String id) async => throw StateError('disk full');
 }
