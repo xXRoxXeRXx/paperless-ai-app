@@ -418,13 +418,7 @@ void main() {
   ) async {
     final privacy = FakeAppSwitcherPrivacy();
     final preferences = FakePreferenceStore();
-    await pumpTestApp(
-      tester,
-      locale: const Locale('en'),
-      store: FakeCredentialStore(fakeInstanceCredentials),
-      preferences: preferences,
-      switcherPrivacy: privacy,
-    );
+    await _start(tester, preferences: preferences, switcherPrivacy: privacy);
     expect(privacy.previewHidden, isFalse);
 
     await _tapInLockSection(tester, _lockSwitch);
@@ -436,12 +430,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await _locked.write(preferences);
     final restarted = FakeAppSwitcherPrivacy();
-    await pumpTestApp(
-      tester,
-      store: FakeCredentialStore(fakeInstanceCredentials),
-      preferences: preferences,
-      switcherPrivacy: restarted,
-    );
+    await _start(tester, preferences: preferences, switcherPrivacy: restarted);
     expect(restarted.previewHidden, isTrue);
   });
 
