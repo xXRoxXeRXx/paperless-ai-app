@@ -7,6 +7,8 @@ import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../storage/serial_queue.dart';
+
 /// A file the app hands to the system: to share it or open it elsewhere.
 class SharedFile {
   const SharedFile({
@@ -53,19 +55,13 @@ class DeviceShareService implements ShareService {
 
   /// Runs every directory operation after the previous one, so a [write]
   /// and a [clear] never race.
-  Future<void> _queue = Future.value();
-
-  Future<T> _serial<T>(Future<T> Function() operation) {
-    final result = _queue.then((_) => operation());
-    _queue = result.then<void>((_) {}, onError: (_) {});
-    return result;
-  }
+  final _queue = SerialQueue();
 
   /// Writes [file] into the shared folder, replacing its previous content.
   /// The name is reduced to a plain file name, and the target must stay
   /// inside the folder; throws a [FileSystemException] otherwise.
   @visibleForTesting
-  Future<File> write(SharedFile file) => _serial(() async {
+  Future<File> write(SharedFile file) => _queue.run(() async {
     final name = file.name
         .split(RegExp(r'[\\/]'))
         .where((part) => part.isNotEmpty)
@@ -129,7 +125,7 @@ class DeviceShareService implements ShareService {
   }
 
   @override
-  Future<void> clear() => _serial(() async {
+  Future<void> clear() => _queue.run(() async {
     final directory = await _directory();
     if (await directory.exists()) await directory.delete(recursive: true);
   });

@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../storage/serial_queue.dart';
+
 /// Data the app keeps on the device about the connected Instance:
 /// thumbnails and recently opened Document files (device seam).
 ///
@@ -32,13 +34,7 @@ class DiskAppCache implements AppCache {
 
   /// Runs every operation after the previous one, so a [clear] or [remove]
   /// never races a write or read.
-  Future<void> _queue = Future.value();
-
-  Future<T> _serial<T>(Future<T> Function() operation) {
-    final result = _queue.then((_) => operation());
-    _queue = result.then<void>((_) {}, onError: (_) {});
-    return result;
-  }
+  final _queue = SerialQueue();
 
   Future<File> _fileFor(String key) async {
     final directory = await _directory();
@@ -47,7 +43,7 @@ class DiskAppCache implements AppCache {
   }
 
   @override
-  Future<Uint8List?> read(String key) => _serial(() async {
+  Future<Uint8List?> read(String key) => _queue.run(() async {
     final file = await _fileFor(key);
     try {
       return await file.readAsBytes();
@@ -57,20 +53,20 @@ class DiskAppCache implements AppCache {
   });
 
   @override
-  Future<void> write(String key, Uint8List bytes) => _serial(() async {
+  Future<void> write(String key, Uint8List bytes) => _queue.run(() async {
     final file = await _fileFor(key);
     await file.parent.create(recursive: true);
     await file.writeAsBytes(bytes, flush: true);
   });
 
   @override
-  Future<void> remove(String key) => _serial(() async {
+  Future<void> remove(String key) => _queue.run(() async {
     final file = await _fileFor(key);
     if (await file.exists()) await file.delete();
   });
 
   @override
-  Future<void> clear() => _serial(() async {
+  Future<void> clear() => _queue.run(() async {
     final directory = await _directory();
     if (await directory.exists()) await directory.delete(recursive: true);
   });

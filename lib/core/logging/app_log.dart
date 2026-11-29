@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../clock/now.dart';
 import '../storage/backup_exclusion.dart';
+import '../storage/serial_queue.dart';
 
 /// Severity of one [AppLogEntry].
 enum AppLogLevel {
@@ -107,13 +108,7 @@ class FileAppLogStore implements AppLogStore {
   final int maxEntries;
   final Future<void> Function(Directory directory) _excludeFromBackup;
 
-  Future<void> _queue = Future.value();
-
-  Future<T> _serial<T>(Future<T> Function() operation) {
-    final result = _queue.then((_) => operation());
-    _queue = result.then<void>((_) {}, onError: (_) {});
-    return result;
-  }
+  final _queue = SerialQueue();
 
   Future<List<AppLogEntry>> _readUnsafe() async {
     final file = await _file();
@@ -127,10 +122,10 @@ class FileAppLogStore implements AppLogStore {
   }
 
   @override
-  Future<List<AppLogEntry>> readAll() => _serial(_readUnsafe);
+  Future<List<AppLogEntry>> readAll() => _queue.run(_readUnsafe);
 
   @override
-  Future<void> append(AppLogEntry entry) => _serial(() async {
+  Future<void> append(AppLogEntry entry) => _queue.run(() async {
     try {
       final file = await _file();
       final entries = await _readUnsafe();
@@ -157,7 +152,7 @@ class FileAppLogStore implements AppLogStore {
   });
 
   @override
-  Future<void> clear() => _serial(() async {
+  Future<void> clear() => _queue.run(() async {
     try {
       final file = await _file();
       if (await file.exists()) await file.delete();
