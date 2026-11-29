@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,38 +10,15 @@ void main() {
   registerBundledLicences();
 
   final logStore = FileAppLogStore(file: defaultAppLogFile);
-
-  final previousFlutterError = FlutterError.onError;
-  FlutterError.onError = (details) {
-    logStore.append(
-      AppLogEntry(
-        timestamp: DateTime.now(),
-        level: AppLogLevel.error,
-        tag: 'flutter',
-        message: details.exceptionAsString(),
-        detail: details.stack?.toString(),
-      ),
-    );
-    previousFlutterError?.call(details);
-  };
-
-  final previousPlatformError = PlatformDispatcher.instance.onError;
-  PlatformDispatcher.instance.onError = (error, stack) {
-    logStore.append(
-      AppLogEntry(
-        timestamp: DateTime.now(),
-        level: AppLogLevel.error,
-        tag: 'dart',
-        message: error.toString(),
-        detail: stack.toString(),
-      ),
-    );
-    return previousPlatformError?.call(error, stack) ?? false;
-  };
+  final logger = AppLogger(store: logStore, now: DateTime.now);
+  installCrashLogHooks(logger);
 
   runApp(
     ProviderScope(
-      overrides: [appLogStoreProvider.overrideWithValue(logStore)],
+      overrides: [
+        appLogStoreProvider.overrideWithValue(logStore),
+        appLoggerProvider.overrideWithValue(logger),
+      ],
       child: const PaperlessAiApp(),
     ),
   );

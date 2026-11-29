@@ -1,8 +1,11 @@
 import 'dart:io';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
+
+import '../storage/backup_exclusion.dart';
+
+export '../storage/backup_exclusion.dart' show excludeDirectoryFromBackup;
 
 /// Where past Archive Chats and Document Chats are kept (device seam).
 ///
@@ -83,16 +86,6 @@ class FileChatHistoryStore implements ChatHistoryStore {
 Future<Directory> chatHistoryDirectory() async {
   final base = await getApplicationSupportDirectory();
   return Directory('${base.path}${Platform.pathSeparator}chat_history');
-}
-
-const _backupChannel = MethodChannel('paperless_ai/backup');
-
-/// Keeps [directory] and its contents out of iCloud and iTunes backups on
-/// iOS (see ios/Runner/AppDelegate.swift). Android needs nothing: the app
-/// turns backup off in its manifest.
-Future<void> excludeDirectoryFromBackup(Directory directory) async {
-  if (!Platform.isIOS) return;
-  await _backupChannel.invokeMethod<void>('excludeFromBackup', directory.path);
 }
 
 /// The chat history store. Tests override it with a fake.

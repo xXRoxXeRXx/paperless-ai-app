@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- Route uncaught crash logs through `AppLogger` with truncation and exclude local log files from iOS device backups.
 - Enforce `FLAG_SECURE` on Android 8–12 when app lock preview hiding is enabled, preventing OS recents snapshots and screenshots.
 - Lock the app on return from background if the system clock moved backwards.
 - Revoke freshly issued API Keys on the Instance when post-sign-in verification fails.

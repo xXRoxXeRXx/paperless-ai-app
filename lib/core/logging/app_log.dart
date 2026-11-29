@@ -2,10 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../clock/now.dart';
+import '../storage/backup_exclusion.dart';
 
 /// Severity of one [AppLogEntry].
 enum AppLogLevel {
@@ -92,12 +95,17 @@ abstract interface class AppLogStore {
 /// [AppLogStore] backed by a rotating JSONL file on disk, keeping at most
 /// [maxEntries] entries so it survives restarts without growing unboundedly.
 class FileAppLogStore implements AppLogStore {
-  FileAppLogStore({required this._file, this.maxEntries = defaultMaxEntries});
+  FileAppLogStore({
+    required this._file,
+    this.maxEntries = defaultMaxEntries,
+    Future<void> Function(Directory directory)? excludeFromBackup,
+  }) : _excludeFromBackup = excludeFromBackup ?? excludeDirectoryFromBackup;
 
   static const defaultMaxEntries = 500;
 
   final Future<File> Function() _file;
   final int maxEntries;
+  final Future<void> Function(Directory directory) _excludeFromBackup;
 
   Future<void> _queue = Future.value();
 
@@ -131,6 +139,13 @@ class FileAppLogStore implements AppLogStore {
           ? next.sublist(next.length - maxEntries)
           : next;
       await file.parent.create(recursive: true);
+      try {
+        await _excludeFromBackup(file.parent);
+      } on PlatformException {
+        // Best-effort backup exclusion; logging must never crash the app.
+      } on MissingPluginException {
+        // Best-effort backup exclusion; logging must never crash the app.
+      }
       final encoded = trimmed.map((e) => jsonEncode(e.toJson())).join('\n');
       await file.writeAsString(
         encoded.isEmpty ? '' : '$encoded\n',
@@ -152,10 +167,22 @@ class FileAppLogStore implements AppLogStore {
   });
 }
 
-/// Default location of the rotating log file.
-Future<File> defaultAppLogFile() async {
-  final dir = await getApplicationSupportDirectory();
-  return File('${dir.path}${Platform.pathSeparator}app_logs.jsonl');
+/// Default location of the rotating log file, inside a dedicated `logs`
+/// subdirectory so it can be excluded from iOS device backups independently.
+/// Also removes any legacy `app_logs.jsonl` left in the root support directory
+/// by earlier versions so it is not included in device backups.
+Future<File> defaultAppLogFile({
+  Future<Directory> Function()? supportDirectory,
+}) async {
+  final dir = await (supportDirectory ?? getApplicationSupportDirectory)();
+  final sep = Platform.pathSeparator;
+  final legacy = File('${dir.path}${sep}app_logs.jsonl');
+  try {
+    if (await legacy.exists()) await legacy.delete();
+  } on FileSystemException {
+    // Best-effort cleanup; logging must never crash the app.
+  }
+  return File('${dir.path}${sep}logs${sep}app_logs.jsonl');
 }
 
 /// App-wide logger writing sanitized diagnostic entries to [AppLogStore].
@@ -214,6 +241,29 @@ class AppLogger {
     if (trimmed.length <= max) return trimmed;
     return '${trimmed.substring(0, max)}…';
   }
+}
+
+/// Routes uncaught Flutter and platform errors through [logger] so crash
+/// entries go through the same truncation and notification pipeline as normal
+/// logs, while forwarding to any previously installed handlers.
+void installCrashLogHooks(AppLogger logger) {
+  final previousFlutterError = FlutterError.onError;
+  FlutterError.onError = (details) {
+    unawaited(
+      logger.error(
+        'flutter',
+        details.exceptionAsString(),
+        detail: details.stack?.toString(),
+      ),
+    );
+    previousFlutterError?.call(details);
+  };
+
+  final previousPlatformError = PlatformDispatcher.instance.onError;
+  PlatformDispatcher.instance.onError = (error, stack) {
+    unawaited(logger.error('dart', error.toString(), detail: stack.toString()));
+    return previousPlatformError?.call(error, stack) ?? false;
+  };
 }
 
 /// Formats [entries] together with a short diagnostic header for copying
