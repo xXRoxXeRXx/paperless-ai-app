@@ -7,7 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-29
+
 ### Added
+- Compact, clickable archive stats strip on the Home screen showing total documents, documents added in the last 7 days, and upcoming calendar items in the next 7 days.
 - Generate a CycloneDX SBOM and signed SLSA build provenance attestation in the Android release workflow.
 
 ### Changed
@@ -20,8 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Enforce `FLAG_SECURE` on Android 8–12 when app lock preview hiding is enabled, preventing OS recents snapshots and screenshots.
 - Lock the app on return from background if the system clock moved backwards.
 - Revoke freshly issued API Keys on the Instance when post-sign-in verification fails.
+- Validate session avatar paths and sanitize shared file extensions while enforcing cache boundaries.
 - Preserve entered upload draft metadata (title, date, Library, tags, correspondent, and document type) when navigating away from the upload form or receiving additional shared files.
 - Clear pending uploads on fresh reinstall alongside other local Instance stores, record transient sign-in and connection errors in App logs, and show a retryable error state on the App logs screen when reading local logs fails.
+- Never fail document deletion when cleaning up local chat history encounters an error.
 
 ## [0.1.0] - Initial Beta
 
