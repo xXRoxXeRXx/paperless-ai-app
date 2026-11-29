@@ -145,6 +145,7 @@ void main() {
   group('installCrashLogHooks', () {
     late FakeAppLogStore store;
     late AppLogger logger;
+    late int changeCount;
 
     setUp(() {
       TestWidgetsFlutterBinding.ensureInitialized();
@@ -160,15 +161,27 @@ void main() {
         now: () => DateTime.utc(2026, 11, 29, 12, 0, 0),
       );
       addTearDown(logger.dispose);
+      changeCount = 0;
+      final sub = logger.changes.listen((_) => changeCount++);
+      addTearDown(sub.cancel);
     });
+
+    void expectTruncatedCrashEntry({required String tag}) {
+      expect(changeCount, 1);
+      expect(store.entries, hasLength(1));
+      final entry = store.entries.single;
+      expect(entry.level, AppLogLevel.error);
+      expect(entry.tag, tag);
+      expect(entry.message.length, 301);
+      expect(entry.message, endsWith('…'));
+      expect(entry.detail, isNotNull);
+      expect(entry.detail!.length, 1201);
+      expect(entry.detail, endsWith('…'));
+    }
 
     test('routes FlutterError.onError through AppLogger with truncation and forwards to previous handler', () async {
       final forwarded = <FlutterErrorDetails>[];
       FlutterError.onError = forwarded.add;
-
-      var changeCount = 0;
-      final sub = logger.changes.listen((_) => changeCount++);
-      addTearDown(sub.cancel);
 
       installCrashLogHooks(logger);
 
@@ -182,16 +195,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       expect(forwarded, [details]);
-      expect(changeCount, 1);
-      expect(store.entries, hasLength(1));
-      final entry = store.entries.single;
-      expect(entry.level, AppLogLevel.error);
-      expect(entry.tag, 'flutter');
-      expect(entry.message.length, 301);
-      expect(entry.message, endsWith('…'));
-      expect(entry.detail, isNotNull);
-      expect(entry.detail!.length, 1201);
-      expect(entry.detail, endsWith('…'));
+      expectTruncatedCrashEntry(tag: 'flutter');
     });
 
     test('routes PlatformDispatcher.onError through AppLogger with truncation and forwards return value', () async {
@@ -200,10 +204,6 @@ void main() {
         forwarded.add((error, stack));
         return true;
       };
-
-      var changeCount = 0;
-      final sub = logger.changes.listen((_) => changeCount++);
-      addTearDown(sub.cancel);
 
       installCrashLogHooks(logger);
 
@@ -214,16 +214,7 @@ void main() {
 
       expect(handled, isTrue);
       expect(forwarded, [(error, stack)]);
-      expect(changeCount, 1);
-      expect(store.entries, hasLength(1));
-      final entry = store.entries.single;
-      expect(entry.level, AppLogLevel.error);
-      expect(entry.tag, 'dart');
-      expect(entry.message.length, 301);
-      expect(entry.message, endsWith('…'));
-      expect(entry.detail, isNotNull);
-      expect(entry.detail!.length, 1201);
-      expect(entry.detail, endsWith('…'));
+      expectTruncatedCrashEntry(tag: 'dart');
     });
   });
 }
