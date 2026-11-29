@@ -1,3 +1,5 @@
+import '../../../core/clock/iso_day.dart';
+
 /// What kind of date a [CalendarEvent] is.
 enum CalendarEventKind {
   appointment,
@@ -38,7 +40,7 @@ class CalendarEvent {
     final id = json['id'];
     final documentId = json['documentId'];
     final title = json['title'];
-    final day = _parseDay(json['date']);
+    final day = tryParseIsoDay(json['date']);
     if (id is! int || documentId is! int || title is! String || day == null) {
       return null;
     }
@@ -54,18 +56,6 @@ class CalendarEvent {
       documentTitle: documentTitle is String && documentTitle.isNotEmpty
           ? documentTitle
           : null,
-    );
-  }
-
-  /// `YYYY-MM-DD` as a local date at midnight; null when it is not one.
-  static DateTime? _parseDay(Object? value) {
-    if (value is! String) return null;
-    final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(value);
-    if (match == null) return null;
-    return DateTime(
-      int.parse(match.group(1)!),
-      int.parse(match.group(2)!),
-      int.parse(match.group(3)!),
     );
   }
 
@@ -97,7 +87,4 @@ int compareCalendarEvents(CalendarEvent a, CalendarEvent b) {
 }
 
 /// `YYYY-MM-DD` of the local date [day].
-String calendarDayParameter(DateTime day) =>
-    '${day.year.toString().padLeft(4, '0')}-'
-    '${day.month.toString().padLeft(2, '0')}-'
-    '${day.day.toString().padLeft(2, '0')}';
+String calendarDayParameter(DateTime day) => formatIsoDay(day);

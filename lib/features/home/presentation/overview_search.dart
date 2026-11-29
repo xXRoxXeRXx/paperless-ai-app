@@ -3,10 +3,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
+import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_search_field.dart';
+import '../../../core/widgets/user_avatar.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../documents/presentation/document_list_controller.dart';
-import 'user_avatar.dart';
 
 /// The full-width search bar in the Overview's app bar, with the user avatar
 /// inside its trailing edge. Submitting words searches the Documents with
@@ -47,7 +48,13 @@ class _OverviewSearchState extends ConsumerState<OverviewSearch> {
       // The search field of a Material 3 search app bar
       // (`AppBarTokens.SearchContainerColor`).
       backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
-      trailing: const [UserAvatar()],
+      trailing: [
+        AppIconButton.widget(
+          tooltip: l10n.settingsTitle,
+          onPressed: () => context.push(AppRoutes.settings),
+          icon: const ExcludeSemantics(child: UserAvatarCircle()),
+        ),
+      ],
     );
   }
 }

@@ -34,22 +34,31 @@ class ChatHistoryScreen extends ConsumerWidget {
     }
   }
 
-  /// Deletes [chat] and offers to bring it back.
-  void _delete(BuildContext context, WidgetRef ref, SavedChat chat) {
+  /// Deletes [chat] and offers to bring it back. Returns true once the
+  /// serialized delete has updated state so [Dismissible] never outlives it.
+  Future<bool> _delete(
+    BuildContext context,
+    WidgetRef ref,
+    SavedChat chat,
+  ) async {
     final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     final history = ref.read(chatHistoryProvider.notifier);
-    history.delete(chat.key);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(l10n.chatDeleted),
-          action: SnackBarAction(
-            label: l10n.chatUndoDelete,
-            onPressed: () => history.save(chat),
+    await history.delete(chat.key);
+    if (messenger.mounted) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(l10n.chatDeleted),
+            action: SnackBarAction(
+              label: l10n.chatUndoDelete,
+              onPressed: () => history.save(chat),
+            ),
           ),
-        ),
-      );
+        );
+    }
+    return true;
   }
 
   @override
@@ -118,7 +127,7 @@ class _PastChat extends StatelessWidget {
 
   final SavedChat chat;
   final VoidCallback onOpen;
-  final VoidCallback onDelete;
+  final Future<bool> Function() onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -127,12 +136,14 @@ class _PastChat extends StatelessWidget {
     final (:icon, :tone, :label) = savedChatKind(context, chat);
     return Semantics(
       customSemanticsActions: {
-        CustomSemanticsAction(label: l10n.chatDelete): onDelete,
+        CustomSemanticsAction(label: l10n.chatDelete): () {
+          onDelete();
+        },
       },
       child: Dismissible(
         key: ValueKey(chat.key),
         direction: DismissDirection.endToStart,
-        onDismissed: (_) => onDelete(),
+        confirmDismiss: (_) => onDelete(),
         background: ColoredBox(
           color: colors.error,
           child: Align(

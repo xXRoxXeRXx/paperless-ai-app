@@ -161,24 +161,10 @@ class _DocumentListRowItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final selected = isMultiselect
-        ? ref.watch(documentIsMultiSelected(row.id))
-        : false;
-    final tile = DocumentRowTile(
+    final tile = DocumentListRow.fromRow(
       row: row,
       selectionMode: isMultiselect,
-      isMultiSelected: selected,
       canSelect: canDelete,
-      onTap: isMultiselect
-          ? (canDelete
-                ? () => ref
-                      .read(documentMultiselectProvider.notifier)
-                      .toggle(row.id)
-                : null)
-          : null,
-      onLongPress: !isMultiselect && canDelete
-          ? () => ref.read(documentMultiselectProvider.notifier).start(row.id)
-          : null,
     );
 
     if (!canDelete || isMultiselect) return tile;
@@ -275,11 +261,11 @@ class _DocumentGridSliver extends StatelessWidget {
                   final canDelete =
                       caps?.canDeleteDocument(libraryId: row.libraryId) ??
                       false;
-                  return _DocumentGridCardItem(
+                  return DocumentCard(
                     key: ValueKey(row.id),
                     row: row,
-                    canDelete: canDelete,
-                    isMultiselect: isMultiselect,
+                    selectionMode: isMultiselect,
+                    canSelect: canDelete,
                   );
                 },
               ),
@@ -297,42 +283,6 @@ class _DocumentGridSliver extends StatelessWidget {
           ],
         );
       },
-    );
-  }
-}
-
-class _DocumentGridCardItem extends ConsumerWidget {
-  const _DocumentGridCardItem({
-    super.key,
-    required this.row,
-    required this.canDelete,
-    required this.isMultiselect,
-  });
-
-  final DocumentRow row;
-  final bool canDelete;
-  final bool isMultiselect;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final selected = isMultiselect
-        ? ref.watch(documentIsMultiSelected(row.id))
-        : false;
-    return DocumentCardTile(
-      row: row,
-      selectionMode: isMultiselect,
-      isMultiSelected: selected,
-      canSelect: canDelete,
-      onTap: isMultiselect
-          ? (canDelete
-                ? () => ref
-                      .read(documentMultiselectProvider.notifier)
-                      .toggle(row.id)
-                : null)
-          : null,
-      onLongPress: !isMultiselect && canDelete
-          ? () => ref.read(documentMultiselectProvider.notifier).start(row.id)
-          : null,
     );
   }
 }

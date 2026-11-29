@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
@@ -316,4 +318,53 @@ void main() {
       unorderedEquals(['Water costs?', 'When does the lease end?']),
     );
   });
+
+  test(
+    'delete runs inside _serially so an in-flight save cannot restore it',
+    () async {
+      final writeGate = Completer<void>();
+      final store = _BlockingWriteChatHistoryStore(writeGate);
+      final container = testContainer(
+        instance: instance,
+        store: FakeCredentialStore(
+          Credentials(
+            url: InstanceUrl.parse(FakeInstance.baseUrl),
+            apiKey: FakeInstance.validKey,
+          ),
+        ),
+        history: store,
+      );
+      await container.read(connectionControllerProvider.future);
+      await container.read(chatHistoryProvider.future);
+
+      final chat = SavedChat(
+        key: const DocumentChatKey(7),
+        updatedAt: DateTime(2026, 6, 1),
+        messages: const [],
+      );
+      final controller = container.read(chatHistoryProvider.notifier);
+
+      final saveFuture = controller.save(chat);
+      final deleteFuture = controller.delete(chat.key);
+
+      // Complete the blocked save; delete must run after it and leave the list empty.
+      writeGate.complete();
+      await Future.wait([saveFuture, deleteFuture]);
+
+      expect(container.read(chatHistoryProvider).value, isEmpty);
+      expect(await store.readAll(), isEmpty);
+    },
+  );
+}
+
+class _BlockingWriteChatHistoryStore extends FakeChatHistoryStore {
+  _BlockingWriteChatHistoryStore(this._writeGate);
+
+  final Completer<void> _writeGate;
+
+  @override
+  Future<void> write(String id, String record) async {
+    await _writeGate.future;
+    await super.write(id, record);
+  }
 }

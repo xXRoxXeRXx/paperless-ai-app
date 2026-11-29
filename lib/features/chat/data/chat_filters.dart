@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../core/clock/day_range.dart';
 import '../../../core/unset.dart';
-import '../../documents/data/document_query.dart';
 
 /// What an Archive Chat question is narrowed to: Documents created within
 /// a range of days, from one correspondent and of one document type. The

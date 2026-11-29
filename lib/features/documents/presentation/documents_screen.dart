@@ -1,10 +1,10 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_back_button.dart';
+import '../../../core/widgets/app_edge_to_edge_scaffold.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_refresh.dart';
 import '../../../core/widgets/app_state_view.dart';
@@ -172,16 +172,8 @@ class _DocumentListPane extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     final statusBarHeight = MediaQuery.paddingOf(context).top;
-    final brightness = theme.brightness;
-    final overlayStyle = SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: brightness == Brightness.dark
-          ? Brightness.light
-          : Brightness.dark,
-      statusBarBrightness: brightness,
-    );
+    final overlayStyle = edgeToEdgeOverlayStyle(Theme.of(context).brightness);
     final multiselect = ref.watch(documentMultiselectProvider);
     final caps = ref.watch(capabilitiesProvider).value;
     final loadedItems = ref.watch(
@@ -244,25 +236,15 @@ class _DocumentListPane extends ConsumerWidget {
                   )
                 : null,
           )
-        : SliverAppBar(
-            floating: true,
-            automaticallyImplyLeading: false,
-            titleSpacing: 0,
-            toolbarHeight: AppSizeTokens.searchBar + AppSpacingTokens.sm,
-            systemOverlayStyle: overlayStyle,
-            title: Padding(
-              padding: EdgeInsets.fromLTRB(
-                onLeave != null ? AppSpacingTokens.xs : AppSpacingTokens.md,
-                AppSpacingTokens.sm,
-                AppSpacingTokens.md,
-                0,
-              ),
-              child: Row(
-                children: [
-                  if (onLeave != null) AppBackButton(onPressed: onLeave!),
-                  const Expanded(child: DocumentsSearchHeader()),
-                ],
-              ),
+        : FloatingSearchSliverAppBar(
+            leadingPadding: onLeave != null
+                ? AppSpacingTokens.xs
+                : AppSpacingTokens.md,
+            child: Row(
+              children: [
+                if (onLeave != null) AppBackButton(onPressed: onLeave!),
+                const Expanded(child: DocumentsSearchHeader()),
+              ],
             ),
           );
 
@@ -273,93 +255,69 @@ class _DocumentListPane extends ConsumerWidget {
           ref.read(documentMultiselectProvider.notifier).clear();
         }
       },
-      child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: overlayStyle,
-        child: Scaffold(
-          key: const ValueKey('document-list'),
-          // On the list pane, so beside an opened Document it sits at the
-          // list's end rather than over the Document.
-          floatingActionButton: multiselect.isActive
-              ? null
-              : const AddDocumentFab(),
-          body: Stack(
-            children: [
-              SafeArea(
-                top: false,
-                child: AppRefresh(
-                  edgeOffset: statusBarHeight,
-                  enabled: !multiselect.isActive,
-                  onRefresh: () =>
-                      ref.read(documentListProvider.notifier).refresh(),
-                  child: CustomScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    slivers: [
-                      appBarSliver,
-                      SliverToBoxAdapter(
-                        child: IgnorePointer(
-                          ignoring: multiselect.isActive,
-                          child: Opacity(
-                            opacity: multiselect.isActive
-                                ? AppOpacityTokens.disabledContent
-                                : 1.0,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
+      child: AppEdgeToEdgeScaffold(
+        scaffoldKey: const ValueKey('document-list'),
+        // On the list pane, so beside an opened Document it sits at the
+        // list's end rather than over the Document.
+        floatingActionButton: multiselect.isActive
+            ? null
+            : const AddDocumentFab(),
+        showStatusBarScrim: !multiselect.isActive,
+        scrimKey: const Key('documents-status-bar-scrim'),
+        body: SafeArea(
+          top: false,
+          child: AppRefresh(
+            edgeOffset: statusBarHeight,
+            enabled: !multiselect.isActive,
+            onRefresh: () => ref.read(documentListProvider.notifier).refresh(),
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                appBarSliver,
+                SliverToBoxAdapter(
+                  child: IgnorePointer(
+                    ignoring: multiselect.isActive,
+                    child: Opacity(
+                      opacity: multiselect.isActive
+                          ? AppOpacityTokens.disabledContent
+                          : 1.0,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              AppSpacingTokens.md,
+                              AppSpacingTokens.smd,
+                              AppSpacingTokens.sm,
+                              AppSpacingTokens.smd,
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    AppSpacingTokens.md,
-                                    AppSpacingTokens.smd,
-                                    AppSpacingTokens.sm,
-                                    AppSpacingTokens.smd,
-                                  ),
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.center,
-                                    children: [
-                                      const Expanded(child: LibraryScopeBar()),
-                                      const DocumentViewToggleButton(),
-                                      const DocumentSortButton(),
-                                      AppIconButton(
-                                        icon: Icons.tune,
-                                        tooltip: l10n.filterOpen,
-                                        onPressed: () =>
-                                            showDocumentFilterSheet(context),
-                                      ),
-                                    ],
-                                  ),
+                                const Expanded(child: LibraryScopeBar()),
+                                const DocumentViewToggleButton(),
+                                const DocumentSortButton(),
+                                AppIconButton(
+                                  icon: Icons.tune,
+                                  tooltip: l10n.filterOpen,
+                                  onPressed: () =>
+                                      showDocumentFilterSheet(context),
                                 ),
-                                const ActiveFilterChips(),
                               ],
                             ),
                           ),
-                        ),
-                      ),
-                      SliverIgnorePointer(
-                        ignoring: multiselect.isDeleting,
-                        sliver: const DocumentListSliver(),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              // Semi-transparent status bar scrim over scrolling content once
-              // the floating app bar slides away, matching the Overview tab.
-              if (statusBarHeight > 0 && !multiselect.isActive)
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  height: statusBarHeight,
-                  child: IgnorePointer(
-                    child: ColoredBox(
-                      key: const Key('documents-status-bar-scrim'),
-                      color: theme.scaffoldBackgroundColor.withValues(
-                        alpha: AppOpacityTokens.statusBarScrim,
+                          const ActiveFilterChips(),
+                        ],
                       ),
                     ),
                   ),
                 ),
-            ],
+                SliverIgnorePointer(
+                  ignoring: multiselect.isDeleting,
+                  sliver: const DocumentListSliver(),
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -11,8 +11,8 @@ import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_tonal_icon.dart';
+import '../../../core/widgets/user_avatar.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../../home/presentation/user_avatar.dart';
 
 /// The connected account and Instance: account header, Instance details
 /// (address, archive mode, Paperless-AI version), detected Capabilities,

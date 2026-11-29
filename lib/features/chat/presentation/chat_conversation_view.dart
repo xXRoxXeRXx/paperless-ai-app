@@ -1,8 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/instance/instance_error.dart';
-import '../../../core/instance/instance_error_text.dart';
 import '../../../core/links/link_opener.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_brand.dart';
@@ -12,12 +10,14 @@ import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_message_field.dart';
 import '../../../core/widgets/app_pulsing_dots.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../data/chat_event.dart';
 import 'chat_answer_text.dart';
 import 'chat_controller.dart';
 import 'chat_empty_view.dart';
 import 'chat_message_actions.dart';
 import 'chat_sources.dart';
+import 'chat_text.dart';
+
+export 'chat_text.dart' show chatFailureText, chatStatusText;
 
 /// A whole conversation: the messages, oldest at the top, and the
 /// question field with its send and stop button. Works for any
@@ -522,30 +522,3 @@ class _AnswerFailure extends StatelessWidget {
     );
   }
 }
-
-/// Translates known English status messages sent by the Instance; unknown
-/// messages are shown as received so newer server versions keep working.
-String chatStatusText(AppLocalizations l10n, String message) => switch (message
-    .trim()) {
-  'Understanding the question…' ||
-  'Understanding the question...' => l10n.chatStatusUnderstanding,
-  'Searching documents…' ||
-  'Searching documents...' => l10n.chatStatusSearching,
-  'Writing answer…' || 'Writing answer...' => l10n.chatStatusWriting,
-  'The search index is still empty – indexing has started, please try again in a moment.' =>
-    l10n.chatStatusIndexEmpty,
-  'The document is long – using the most relevant passages.' =>
-    l10n.chatStatusDocumentLong,
-  _ => message,
-};
-
-/// The translated reason a chat answer failed.
-String chatFailureText(AppLocalizations l10n, Object? failure) =>
-    switch (failure) {
-      ConflictError(code: 'not_configured') => l10n.chatErrorNotConfigured,
-      ConflictError() => l10n.chatErrorDisabled,
-      ChatStreamError(:final message) => l10n.chatErrorAnswer(message),
-      ChatInterrupted() => l10n.chatErrorInterrupted,
-      NotFoundError() => l10n.chatErrorDocumentUnavailable,
-      _ => errorText(l10n, failure),
-    };

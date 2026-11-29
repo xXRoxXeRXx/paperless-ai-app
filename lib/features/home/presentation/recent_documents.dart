@@ -67,7 +67,7 @@ class _RecentDocument extends StatelessWidget {
   final DocumentRow row;
 
   @override
-  Widget build(BuildContext context) => DocumentRowTile(
+  Widget build(BuildContext context) => DocumentListRow.fromRow(
     row: row,
     onTap: () => context.push(AppRoutes.documentDetail(row.id)),
   );

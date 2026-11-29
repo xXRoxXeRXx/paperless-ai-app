@@ -5,7 +5,7 @@ import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/instance/session_info.dart';
-import 'package:paperless_ai/features/home/presentation/user_avatar.dart';
+import 'package:paperless_ai/core/widgets/user_avatar.dart';
 
 import '../../support/fake_instance.dart';
 import '../../support/test_container.dart';

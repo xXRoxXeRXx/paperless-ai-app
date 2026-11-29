@@ -1,16 +1,7 @@
-/// Processing Status of a Document on the Instance.
-enum ProcessingStatus {
-  processed,
-  failed,
-  skipped;
+import '../../../core/clock/iso_day.dart';
+import '../../../core/instance/processing_status.dart';
 
-  static ProcessingStatus? tryParse(Object? value) => switch (value) {
-    'processed' => processed,
-    'failed' => failed,
-    'skipped' => skipped,
-    _ => null,
-  };
-}
+export '../../../core/instance/processing_status.dart';
 
 /// One Document as `GET /api/documents` lists it. Correspondent, type and
 /// tags are ids; their names come from the metadata.
@@ -64,8 +55,8 @@ class DocumentRow {
     return DocumentRow(
       id: id,
       title: title is String ? title : '',
-      created: _date(json['created']),
-      added: _date(json['added']),
+      created: tryParseIsoDateOrDay(json['created']),
+      added: tryParseIsoDateOrDay(json['added']),
       correspondentId: _int(json['correspondent']),
       documentTypeId: _int(json['document_type']),
       tagIds: [
@@ -83,18 +74,4 @@ class DocumentRow {
   static int? _int(Object? value) => value is int ? value : null;
 
   static String? _string(Object? value) => value is String ? value : null;
-
-  /// `YYYY-MM-DD` as a local day; full timestamps keep their time.
-  static DateTime? _date(Object? value) {
-    if (value is! String) return null;
-    final day = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(value);
-    if (day != null) {
-      return DateTime(
-        int.parse(day.group(1)!),
-        int.parse(day.group(2)!),
-        int.parse(day.group(3)!),
-      );
-    }
-    return DateTime.tryParse(value)?.toLocal();
-  }
 }

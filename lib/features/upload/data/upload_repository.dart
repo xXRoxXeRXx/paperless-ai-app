@@ -1,15 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/clock/day_range.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/instance/instance_client.dart';
 import '../../../core/instance/instance_error.dart';
+import '../../../core/instance/processing_status.dart';
 import '../../../core/unset.dart';
 import '../../../core/upload/upload_file.dart';
-import '../../documents/data/document.dart';
-import '../../documents/data/document_query.dart' show DayRange;
 
+export '../../../core/instance/processing_status.dart' show ProcessingStatus;
 export '../../../core/upload/upload_file.dart';
-export '../../documents/data/document.dart' show ProcessingStatus;
 
 /// The optional metadata a Document is uploaded with. Ids are those of
 /// `GET /api/metadata` and `GET /api/libraries`.
@@ -193,9 +193,8 @@ class UploadRepository {
   /// `GET /api/documents/<id>`; null while it is still pending.
   Future<ProcessingStatus?> fetchStatus(int documentId) async {
     final json = await _client.getJson('/api/documents/$documentId');
-    final row = DocumentRow.tryParse(json);
-    if (row == null) throw const NotPaperlessAiError();
-    return row.status;
+    if (json is! Map || json['id'] is! int) throw const NotPaperlessAiError();
+    return ProcessingStatus.tryParse(json['status']);
   }
 }
 

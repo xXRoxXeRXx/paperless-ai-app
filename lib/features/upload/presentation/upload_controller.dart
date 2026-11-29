@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/session_info.dart';
+import '../../../core/logging/app_log.dart';
 import '../../../core/upload/pending_upload_store.dart';
 import '../data/upload_repository.dart';
 import 'poll_schedule.dart';
@@ -85,8 +86,22 @@ class UploadController extends Notifier<UploadFormState> {
           ),
     ];
     if (listEquals(pending, _kept)) return;
-    _kept = pending;
-    await _store.write(pending);
+    try {
+      await _store.write(pending);
+      _kept = pending;
+    } on Object catch (error) {
+      if (ref.mounted) {
+        unawaited(
+          ref
+              .read(appLoggerProvider)
+              .warning(
+                'upload',
+                'Failed to persist pending uploads',
+                detail: '$error',
+              ),
+        );
+      }
+    }
   }
 
   /// Adds [files] to the files waiting to be sent. Every way into the

@@ -9,8 +9,8 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/app_confirm_dialog.dart';
 import '../../../../core/widgets/app_list_item.dart';
 import '../../../../core/widgets/app_tonal_icon.dart';
+import '../../../../core/widgets/user_avatar.dart';
 import '../../../../l10n/generated/app_localizations.dart';
-import '../../../home/presentation/user_avatar.dart';
 import '../settings_group.dart';
 
 /// The connected account and Instance as one row that opens its details,

@@ -10,6 +10,7 @@ import '../data/chat_message.dart';
 import '../data/chat_repository.dart';
 import 'archive_chat_filters.dart';
 import 'chat_history_controller.dart';
+import 'chat_text.dart';
 
 export '../data/chat_message.dart';
 export '../data/chat_repository.dart' show ChatRole;
@@ -333,13 +334,8 @@ class DocumentChatController extends ChatController {
   @override
   ChatKey newHistoryKey() => DocumentChatKey(documentId);
 
-  /// The Instance reports a Document it cannot find with the status code
-  /// of Paperless-ngx in its text, such as "Request failed (404)".
   @override
-  Object failureOf(ChatStreamError error) =>
-      RegExp(r'\b404\b').hasMatch(error.message)
-      ? const NotFoundError()
-      : error;
+  Object failureOf(ChatStreamError error) => classifyDocumentChatFailure(error);
 
   @override
   Stream<ChatEvent>? openAnswer(String question, List<ChatTurn> history) => ref

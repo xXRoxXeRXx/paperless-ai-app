@@ -7,7 +7,6 @@ import '../../../core/widgets/app_card.dart';
 import '../data/document.dart';
 import 'document_list_controller.dart';
 import 'document_row.dart';
-import 'document_selection.dart';
 import 'document_thumbnail.dart';
 
 /// One Document in a grid, as a Material 3 filled card: a full-bleed 4:3
@@ -17,41 +16,44 @@ import 'document_thumbnail.dart';
 class DocumentCard extends ConsumerWidget {
   const DocumentCard({
     super.key,
-    required this.id,
-    required this.title,
-    this.created,
-    this.correspondent,
+    required this.row,
     this.onTap,
-    this.onLongPress,
     this.selectionMode = false,
-    this.isMultiSelected = false,
-    this.canSelect = true,
+    this.canSelect = false,
   });
 
-  final int id;
-  final String title;
-  final DateTime? created;
-  final String? correspondent;
+  final DocumentRow row;
 
   /// What a tap does; null opens the Document beside or in place of the
   /// Document list (unless [selectionMode] is active).
   final VoidCallback? onTap;
-  final VoidCallback? onLongPress;
   final bool selectionMode;
-  final bool isMultiSelected;
   final bool canSelect;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final open = ref.watch(documentIsOpen(id));
+    final interaction = DocumentTileInteraction.watch(
+      ref,
+      id: row.id,
+      selectionMode: selectionMode,
+      canSelect: canSelect,
+      onTap: onTap,
+    );
+    final metadata = ref.watch(documentMetadataProvider).value;
+    final correspondent = row.correspondentId == null
+        ? null
+        : metadata?.correspondentName(
+            row.correspondentId!,
+            libraryId: row.libraryId,
+          );
     final now = ref.watch(nowProvider)();
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final selected = selectionMode ? isMultiSelected : open;
-    final disabled = selectionMode && !canSelect;
+    final selected = interaction.selected;
+    final disabled = !interaction.enabled;
     final meta = [
       ?correspondent,
-      if (created != null) documentShortDate(context, created!, now),
+      if (row.created != null) documentShortDate(context, row.created!, now),
     ].join(' · ');
 
     Widget content = Column(
@@ -62,12 +64,14 @@ class DocumentCard extends ConsumerWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              DocumentThumbnail.cardMedia(id),
+              DocumentThumbnail.cardMedia(row.id),
               if (selectionMode && canSelect)
                 PositionedDirectional(
                   top: AppSpacingTokens.sm,
                   end: AppSpacingTokens.sm,
-                  child: _CardSelectionBadge(selected: isMultiSelected),
+                  child: _CardSelectionBadge(
+                    selected: interaction.isMultiSelected,
+                  ),
                 ),
             ],
           ),
@@ -80,7 +84,7 @@ class DocumentCard extends ConsumerWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  title,
+                  row.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleSmall?.copyWith(
@@ -116,11 +120,8 @@ class DocumentCard extends ConsumerWidget {
 
     return AppCard(
       selected: selected,
-      onTap: selectionMode
-          ? (canSelect ? onTap : null)
-          : (onTap ??
-                () => ref.read(documentSelectionProvider.notifier).open(id)),
-      onLongPress: onLongPress,
+      onTap: interaction.onTap,
+      onLongPress: interaction.onLongPress,
       child: content,
     );
   }
@@ -154,51 +155,6 @@ class _CardSelectionBadge extends StatelessWidget {
               color: colors.onPrimary,
             )
           : null,
-    );
-  }
-}
-
-/// One card of the Document grid, its correspondent looked up in the metadata.
-class DocumentCardTile extends ConsumerWidget {
-  const DocumentCardTile({
-    super.key,
-    required this.row,
-    this.onTap,
-    this.onLongPress,
-    this.selectionMode = false,
-    this.isMultiSelected = false,
-    this.canSelect = true,
-  });
-
-  final DocumentRow row;
-
-  /// What a tap does; null opens the Document beside or in place of the
-  /// Document list.
-  final VoidCallback? onTap;
-  final VoidCallback? onLongPress;
-  final bool selectionMode;
-  final bool isMultiSelected;
-  final bool canSelect;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final metadata = ref.watch(documentMetadataProvider).value;
-    final correspondent = row.correspondentId == null
-        ? null
-        : metadata?.correspondentName(
-            row.correspondentId!,
-            libraryId: row.libraryId,
-          );
-    return DocumentCard(
-      id: row.id,
-      title: row.title,
-      created: row.created,
-      correspondent: correspondent,
-      onTap: onTap,
-      onLongPress: onLongPress,
-      selectionMode: selectionMode,
-      isMultiSelected: isMultiSelected,
-      canSelect: canSelect,
     );
   }
 }

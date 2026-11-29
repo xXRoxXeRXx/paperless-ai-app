@@ -1,15 +1,11 @@
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/router.dart';
-import '../../../core/capabilities/capabilities.dart';
-import '../../../core/connection/connection_controller.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/widgets/app_icon_button.dart';
-import '../../../l10n/generated/app_localizations.dart';
+import '../capabilities/capabilities.dart';
+import '../connection/connection_controller.dart';
+import '../theme/app_tokens.dart';
 
 /// The user's profile picture, fetched through the Instance client so the
 /// API Key never reaches an image URL. Null when the user has none, the
@@ -87,22 +83,6 @@ class UserAvatarCircle extends ConsumerWidget {
               size: iconSize,
               color: colors.onPrimaryContainer,
             ),
-    );
-  }
-}
-
-/// The user's profile picture as a small circle at the end of the app bar;
-/// tapping it opens Settings.
-class UserAvatar extends StatelessWidget {
-  const UserAvatar({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return AppIconButton.widget(
-      tooltip: l10n.settingsTitle,
-      onPressed: () => context.push(AppRoutes.settings),
-      icon: const ExcludeSemantics(child: UserAvatarCircle()),
     );
   }
 }

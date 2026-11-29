@@ -7,9 +7,9 @@ import '../../../core/widgets/app_action_chip.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_selectable_area.dart';
+import '../../../core/widgets/date_format.dart';
+import '../../../core/widgets/snippet_text.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../../documents/presentation/document_row.dart';
-import '../../documents/presentation/snippet_text.dart';
 import '../data/chat_event.dart';
 import 'chat_answer_text.dart';
 

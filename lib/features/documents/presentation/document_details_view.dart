@@ -6,7 +6,6 @@ import 'package:intl/intl.dart';
 
 import '../../../app/router.dart';
 
-import '../../../core/capabilities/capabilities.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_button.dart';
@@ -20,6 +19,7 @@ import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/document.dart';
 import 'document_detail_controller.dart';
+import 'document_filters.dart';
 import 'document_list_controller.dart';
 import 'document_selection.dart';
 
@@ -57,8 +57,7 @@ class DocumentDetailsView extends ConsumerWidget {
 
     final metadata = ref.watch(documentMetadataProvider).value;
     // Empty in Companion Mode and without Libraries: no Library row then.
-    final libraries =
-        ref.watch(capabilitiesProvider).value?.libraries ?? const [];
+    final libraryNames = ref.watch(libraryNamesProvider);
     final locale = Localizations.localeOf(context).toLanguageTag();
     String? day(DateTime? date) =>
         date == null ? null : DateFormat.yMMMd(locale).format(date);
@@ -85,17 +84,14 @@ class DocumentDetailsView extends ConsumerWidget {
       showDocumentsWithTag(
         ref,
         tagId,
-        libraryId: libraries.isEmpty ? null : library,
+        libraryId: libraryNames.isEmpty ? null : library,
       );
       ref.read(documentSelectionProvider.notifier).close();
       Navigator.of(context).pop();
       router.go(AppRoutes.documents);
     }
 
-    final libraryName = [
-      for (final l in libraries)
-        if (l.id == library) l.name,
-    ].firstOrNull;
+    final libraryName = library == null ? null : libraryNames[library];
 
     final status = loaded.status;
 
@@ -149,7 +145,7 @@ class DocumentDetailsView extends ConsumerWidget {
                     ),
                   ),
           ),
-          if (libraries.isNotEmpty)
+          if (libraryNames.isNotEmpty)
             _Field(
               icon: Icons.collections_bookmark_outlined,
               label: l10n.detailLibrary,

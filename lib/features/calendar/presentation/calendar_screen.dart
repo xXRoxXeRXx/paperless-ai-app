@@ -12,12 +12,11 @@ import '../../../core/widgets/app_section_heading.dart';
 import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../data/calendar_event.dart';
+import '../data/calendar_schedule.dart';
 import 'calendar_event_item.dart';
 import 'calendar_providers.dart';
 
-/// Which dates the Calendar lists.
-enum CalendarRange { upcoming, past }
+export '../data/calendar_schedule.dart' show CalendarRange;
 
 /// The Calendar: the appointments, due dates and deadlines the Instance
 /// found in Documents, grouped by month. Upcoming dates run from today
@@ -84,13 +83,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           child: _CalendarList(
             range: _range,
             onRangeChanged: (range) => setState(() => _range = range),
-            events: _range == CalendarRange.upcoming
-                ? all.where((e) => e.isUpcoming(today)).toList()
-                : all
-                      .where((e) => !e.isUpcoming(today))
-                      .toList()
-                      .reversed
-                      .toList(),
+            months: calendarMonthGroups(all, range: _range, today: today),
           ),
         ),
         AsyncValue(:final error?) => AppStateView.error(
@@ -105,34 +98,24 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   }
 }
 
-/// The intro, the Upcoming/Past choice and the [events] of the chosen
-/// range under month headings.
+/// The intro, the Upcoming/Past choice and the [months] of the chosen range
+/// under month headings.
 class _CalendarList extends StatelessWidget {
   const _CalendarList({
     required this.range,
     required this.onRangeChanged,
-    required this.events,
+    required this.months,
   });
 
   final CalendarRange range;
   final ValueChanged<CalendarRange> onRangeChanged;
-  final List<CalendarEvent> events;
+  final List<CalendarMonthGroup> months;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final textTheme = Theme.of(context).textTheme;
     final locale = Localizations.localeOf(context).toLanguageTag();
-
-    final months = <(DateTime, List<CalendarEvent>)>[];
-    for (final event in events) {
-      final month = DateTime(event.day.year, event.day.month);
-      if (months.isEmpty || months.last.$1 != month) {
-        months.add((month, [event]));
-      } else {
-        months.last.$2.add(event);
-      }
-    }
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -180,11 +163,11 @@ class _CalendarList extends StatelessWidget {
                   : null,
             ),
           ),
-        for (final (month, monthEvents) in months) ...[
-          AppSectionHeading(DateFormat.yMMMM(locale).format(month)),
+        for (final group in months) ...[
+          AppSectionHeading(DateFormat.yMMMM(locale).format(group.month)),
           AppSegmentedList(
             children: [
-              for (final event in monthEvents)
+              for (final event in group.events)
                 CalendarEventItem(key: ValueKey(event.id), event: event),
             ],
           ),

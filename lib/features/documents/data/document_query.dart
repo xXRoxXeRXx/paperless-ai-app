@@ -1,6 +1,9 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../core/clock/day_range.dart';
 import '../../../core/unset.dart';
+
+export '../../../core/clock/day_range.dart';
 
 /// [ids] with [id] added (when [picked]) or removed; the others keep their
 /// order.
@@ -95,34 +98,6 @@ class TagFilter {
 
   @override
   int get hashCode => Object.hash(match, Object.hashAll(ids));
-}
-
-/// An inclusive range of days; either end may be open. Only the date part
-/// counts.
-@immutable
-class DayRange {
-  const DayRange({this.from, this.to});
-
-  /// Any day.
-  static const any = DayRange();
-
-  final DateTime? from;
-  final DateTime? to;
-
-  bool get isAny => from == null && to == null;
-
-  /// `YYYY-MM-DD`, as the Instance expects days.
-  static String format(DateTime d) =>
-      '${d.year.toString().padLeft(4, '0')}-'
-      '${d.month.toString().padLeft(2, '0')}-'
-      '${d.day.toString().padLeft(2, '0')}';
-
-  @override
-  bool operator ==(Object other) =>
-      other is DayRange && other.from == from && other.to == to;
-
-  @override
-  int get hashCode => Object.hash(from, to);
 }
 
 /// Which Documents the list shows and in which order: sort, keyword

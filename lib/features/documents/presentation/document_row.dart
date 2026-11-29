@@ -1,29 +1,16 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/clock/now.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_list_item.dart';
+import '../../../core/widgets/snippet_text.dart';
 import '../data/document.dart';
 import 'document_list_controller.dart';
+import 'document_multiselect.dart';
 import 'document_selection.dart';
 import 'document_thumbnail.dart';
-import 'snippet_text.dart';
-
-/// A Document's created date (in the app's language) and correspondent,
-/// such as `Oct 3, 2026 · ACME`; empty when neither is known.
-String documentDateLine(
-  BuildContext context,
-  DateTime? created,
-  String? correspondent,
-) {
-  final locale = Localizations.localeOf(context).toLanguageTag();
-  return [
-    if (created != null) DateFormat.yMMMd(locale).format(created),
-    ?correspondent,
-  ].join(' · ');
-}
 
 /// A Document's created date in short form for a list row: day and month
 /// in the current year, such as `Oct 3`, with the year otherwise.
@@ -33,6 +20,54 @@ String documentShortDate(BuildContext context, DateTime created, DateTime now) {
       ? DateFormat.MMMd(locale)
       : DateFormat.yMMMd(locale);
   return format.format(created);
+}
+
+/// Resolved selection state and tap/long-press handlers for a Document tile
+/// in either list or grid view.
+class DocumentTileInteraction {
+  const DocumentTileInteraction({
+    required this.selected,
+    required this.enabled,
+    required this.isMultiSelected,
+    required this.onTap,
+    required this.onLongPress,
+  });
+
+  final bool selected;
+  final bool enabled;
+  final bool isMultiSelected;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+
+  /// Resolves open/multiselect state and handlers for Document [id] in one
+  /// place so list rows and grid cards share the same branching.
+  static DocumentTileInteraction watch(
+    WidgetRef ref, {
+    required int id,
+    bool selectionMode = false,
+    bool canSelect = false,
+    VoidCallback? onTap,
+  }) {
+    final open = ref.watch(documentIsOpen(id));
+    final isMultiSelected = selectionMode
+        ? ref.watch(documentIsMultiSelected(id))
+        : false;
+    return DocumentTileInteraction(
+      selected: selectionMode ? isMultiSelected : open,
+      enabled: !selectionMode || canSelect,
+      isMultiSelected: isMultiSelected,
+      onTap: selectionMode
+          ? (canSelect
+                ? () =>
+                      ref.read(documentMultiselectProvider.notifier).toggle(id)
+                : null)
+          : (onTap ??
+                () => ref.read(documentSelectionProvider.notifier).open(id)),
+      onLongPress: !selectionMode && canSelect
+          ? () => ref.read(documentMultiselectProvider.notifier).start(id)
+          : null,
+    );
+  }
 }
 
 /// One Document in a list, as a Material 3 three-line item: its
@@ -50,12 +85,27 @@ class DocumentListRow extends ConsumerWidget {
     this.tagNames = const [],
     this.snippet,
     this.onTap,
-    this.onLongPress,
     this.selectionMode = false,
-    this.isMultiSelected = false,
-    this.canSelect = true,
-  });
+    this.canSelect = false,
+  }) : _row = null;
 
+  /// Builds a row directly from a [DocumentRow], resolving correspondent and
+  /// tag names from [documentMetadataProvider].
+  DocumentListRow.fromRow({
+    super.key,
+    required DocumentRow row,
+    this.onTap,
+    this.selectionMode = false,
+    this.canSelect = false,
+  }) : _row = row,
+       id = row.id,
+       title = row.title,
+       created = row.created,
+       correspondent = null,
+       tagNames = const [],
+       snippet = row.snippet;
+
+  final DocumentRow? _row;
   final int id;
   final String title;
   final DateTime? created;
@@ -66,23 +116,42 @@ class DocumentListRow extends ConsumerWidget {
   /// What a tap does; null opens the Document beside or in place of the
   /// Document list (unless [selectionMode] is active).
   final VoidCallback? onTap;
-  final VoidCallback? onLongPress;
   final bool selectionMode;
-  final bool isMultiSelected;
   final bool canSelect;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final open = ref.watch(documentIsOpen(id));
+    final interaction = DocumentTileInteraction.watch(
+      ref,
+      id: id,
+      selectionMode: selectionMode,
+      canSelect: canSelect,
+      onTap: onTap,
+    );
     final now = ref.watch(nowProvider)();
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+
+    String? resolvedCorrespondent = correspondent;
+    List<String> resolvedTagNames = tagNames;
+    if (_row case final row?) {
+      final metadata = ref.watch(documentMetadataProvider).value;
+      resolvedCorrespondent = row.correspondentId == null
+          ? null
+          : metadata?.correspondentName(
+              row.correspondentId!,
+              libraryId: row.libraryId,
+            );
+      resolvedTagNames = [
+        for (final tagId in row.tagIds)
+          ?metadata?.tagName(tagId, libraryId: row.libraryId),
+      ];
+    }
+
     final hasSnippet = snippet != null && snippet!.isNotEmpty;
-    final selected = selectionMode ? isMultiSelected : open;
-    final enabled = !selectionMode || canSelect;
 
     Widget leading;
-    if (selectionMode && isMultiSelected) {
+    if (selectionMode && interaction.isMultiSelected) {
       leading = SizedBox.square(
         dimension: AppListTokens.leadingImage,
         child: Center(
@@ -106,13 +175,15 @@ class DocumentListRow extends ConsumerWidget {
 
     return AppListItem(
       leading: AppListLeading.widget(leading),
-      overline: correspondent,
+      overline: resolvedCorrespondent,
       title: title,
       titleMaxLines: 1,
       trailing: created == null
           ? null
           : AppListTrailing.text(documentShortDate(context, created!, now)),
-      subtitle: hasSnippet || tagNames.isEmpty ? null : tagNames.join(' · '),
+      subtitle: hasSnippet || resolvedTagNames.isEmpty
+          ? null
+          : resolvedTagNames.join(' · '),
       subtitleMaxLines: 2,
       below: hasSnippet
           ? SnippetText(
@@ -122,63 +193,10 @@ class DocumentListRow extends ConsumerWidget {
             )
           : null,
       isThreeLine: true,
-      enabled: enabled,
-      selected: selected,
-      onTap: selectionMode
-          ? (canSelect ? onTap : null)
-          : (onTap ??
-                () => ref.read(documentSelectionProvider.notifier).open(id)),
-      onLongPress: onLongPress,
-    );
-  }
-}
-
-/// One row of the Document list, its names looked up in the metadata.
-class DocumentRowTile extends ConsumerWidget {
-  const DocumentRowTile({
-    super.key,
-    required this.row,
-    this.onTap,
-    this.onLongPress,
-    this.selectionMode = false,
-    this.isMultiSelected = false,
-    this.canSelect = true,
-  });
-
-  final DocumentRow row;
-
-  /// What a tap does; null opens the Document beside or in place of the
-  /// Document list.
-  final VoidCallback? onTap;
-  final VoidCallback? onLongPress;
-  final bool selectionMode;
-  final bool isMultiSelected;
-  final bool canSelect;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final metadata = ref.watch(documentMetadataProvider).value;
-    final correspondent = row.correspondentId == null
-        ? null
-        : metadata?.correspondentName(
-            row.correspondentId!,
-            libraryId: row.libraryId,
-          );
-    return DocumentListRow(
-      id: row.id,
-      title: row.title,
-      created: row.created,
-      correspondent: correspondent,
-      tagNames: [
-        for (final id in row.tagIds)
-          ?metadata?.tagName(id, libraryId: row.libraryId),
-      ],
-      snippet: row.snippet,
-      onTap: onTap,
-      onLongPress: onLongPress,
-      selectionMode: selectionMode,
-      isMultiSelected: isMultiSelected,
-      canSelect: canSelect,
+      enabled: interaction.enabled,
+      selected: interaction.selected,
+      onTap: interaction.onTap,
+      onLongPress: interaction.onLongPress,
     );
   }
 }

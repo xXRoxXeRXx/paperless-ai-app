@@ -1,12 +1,11 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_messenger.dart';
 import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/instance/instance_error.dart';
-import '../../../core/share/share_service.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_menu_button.dart';
@@ -17,7 +16,6 @@ import 'document_delete_feedback.dart';
 import 'document_detail_controller.dart';
 import 'document_details_view.dart';
 import 'document_file_view.dart';
-import 'document_selection.dart';
 
 enum _MenuAction { download, share, openInOtherApp, delete }
 
@@ -26,7 +24,7 @@ enum _MenuAction { download, share, openInOtherApp, delete }
 /// "open in another app" and (when permitted) delete in the app bar's
 /// overflow menu and, when the Capabilities allow it, a Document Chat
 /// about it.
-class DocumentDetailScreen extends ConsumerStatefulWidget {
+class DocumentDetailScreen extends ConsumerWidget {
   const DocumentDetailScreen({
     super.key,
     required this.documentId,
@@ -39,132 +37,112 @@ class DocumentDetailScreen extends ConsumerStatefulWidget {
   /// own back button leaves both, so this one has none.
   final bool besideList;
 
-  @override
-  ConsumerState<DocumentDetailScreen> createState() =>
-      _DocumentDetailScreenState();
-}
+  Future<void> _download(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final outcome = await ref
+        .read(documentDetailControllerProvider(documentId).notifier)
+        .download(fallbackName: l10n.detailFallbackFileName('$documentId'));
+    final message = switch (outcome) {
+      DownloadOutcome.saved => l10n.detailDownloadSaved,
+      DownloadOutcome.failed => l10n.detailDownloadFailed,
+      DownloadOutcome.cancelled || DownloadOutcome.unavailable => null,
+    };
+    if (message != null && messenger.mounted) {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
 
-class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
-  bool _busy = false;
-
-  int get _id => widget.documentId;
-
-  SharedFile? _sharedFile(AppLocalizations l10n) {
-    final file = ref.read(documentFileProvider(_id)).value;
-    if (file == null) return null;
-    return sharedDocumentFile(
-      file: file,
-      fallbackName: l10n.detailFallbackFileName('$_id'),
-      detail: ref.read(documentDetailProvider(_id)).value,
+  Future<void> _handOver(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool share,
+  }) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final controller = ref.read(
+      documentDetailControllerProvider(documentId).notifier,
     );
-  }
-
-  Future<void> _download() async {
-    final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final shared = _sharedFile(l10n);
-    if (shared == null) return;
-    final service = ref.read(shareServiceProvider);
-    setState(() => _busy = true);
-    String? message;
-    try {
-      if (await service.save(shared)) {
-        message = l10n.detailDownloadSaved;
-      }
-    } catch (_) {
-      message = l10n.detailDownloadFailed;
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-    if (message != null) {
+    final fallbackName = l10n.detailFallbackFileName('$documentId');
+    final outcome = share
+        ? await controller.share(fallbackName: fallbackName)
+        : await controller.openInOtherApp(fallbackName: fallbackName);
+    final message = switch (outcome) {
+      HandOverOutcome.noApp => l10n.detailNoAppToOpen,
+      HandOverOutcome.failed => l10n.detailHandOverFailed,
+      HandOverOutcome.completed || HandOverOutcome.unavailable => null,
+    };
+    if (message != null && messenger.mounted) {
       messenger.showSnackBar(SnackBar(content: Text(message)));
     }
   }
 
-  Future<void> _handOver({required bool share}) async {
+  Future<void> _delete(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final shared = _sharedFile(l10n);
-    if (shared == null) return;
-    final service = ref.read(shareServiceProvider);
-    setState(() => _busy = true);
-    String? message;
-    try {
-      if (share) {
-        await service.share(shared);
-      } else if (!await service.openInOtherApp(shared)) {
-        message = l10n.detailNoAppToOpen;
-      }
-    } catch (_) {
-      message = l10n.detailHandOverFailed;
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-    if (message != null) {
-      messenger.showSnackBar(SnackBar(content: Text(message)));
-    }
-  }
-
-  Future<void> _delete() async {
-    final l10n = AppLocalizations.of(context);
-    final title = ref.read(documentDetailProvider(_id)).value?.title;
+    final title = ref.read(documentDetailProvider(documentId)).value?.title;
     final confirmed = await confirmDocumentDelete(context, title: title);
-    if (!confirmed || !mounted) return;
+    if (!confirmed || !context.mounted) return;
     final messenger = ref.read(appMessengerProvider);
     final localMessenger = ScaffoldMessenger.of(context);
-    final deleter = ref.read(documentDeleterProvider);
-    final wasSelected = ref.read(documentSelectionProvider) == _id;
-    setState(() => _busy = true);
-    final outcome = await deleter.delete(_id);
-    if (mounted) setState(() => _busy = false);
-    switch (outcome) {
+    final result = await ref
+        .read(documentDetailControllerProvider(documentId).notifier)
+        .delete();
+    if (result == null) return;
+    switch (result.outcome) {
       case DocumentDeleted():
-        if (!wasSelected && mounted && context.canPop()) context.pop();
-        messenger.show((l10n) => documentDeleteMessage(l10n, outcome));
+        if (!result.wasSelected && context.mounted && context.canPop()) {
+          context.pop();
+        }
+        messenger.show((l10n) => documentDeleteMessage(l10n, result.outcome));
       case DocumentDeleteFailed():
-        if (mounted) {
+        if (localMessenger.mounted) {
           localMessenger.showSnackBar(
-            SnackBar(content: Text(documentDeleteMessage(l10n, outcome))),
+            SnackBar(
+              content: Text(documentDeleteMessage(l10n, result.outcome)),
+            ),
           );
         }
     }
   }
 
-  void _onMenuAction(_MenuAction action) => switch (action) {
-    _MenuAction.download => _download(),
-    _MenuAction.share => _handOver(share: true),
-    _MenuAction.openInOtherApp => _handOver(share: false),
-    _MenuAction.delete => _delete(),
-  };
+  void _onMenuAction(BuildContext context, WidgetRef ref, _MenuAction action) =>
+      switch (action) {
+        _MenuAction.download => _download(context, ref),
+        _MenuAction.share => _handOver(context, ref, share: true),
+        _MenuAction.openInOtherApp => _handOver(context, ref, share: false),
+        _MenuAction.delete => _delete(context, ref),
+      };
 
-  void _openChat() => context.push(AppRoutes.documentChat(_id));
+  void _openChat(BuildContext context) =>
+      context.push(AppRoutes.documentChat(documentId));
 
-  void _showDetails() => showAppBottomSheet(
+  void _showDetails(BuildContext context) => showAppBottomSheet(
     context,
     initialSize: 0.6,
     builder: (context, scroll) =>
-        DocumentDetailsView(documentId: _id, scroll: scroll),
+        DocumentDetailsView(documentId: documentId, scroll: scroll),
   );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final detail = ref.watch(documentDetailProvider(_id));
-    final file = ref.watch(documentFileProvider(_id));
+    final detail = ref.watch(documentDetailProvider(documentId));
+    final file = ref.watch(documentFileProvider(documentId));
+    final busy = ref.watch(documentDetailControllerProvider(documentId));
     final gone = _isGone(detail.error);
-    final canHandOver = file.hasValue && !_busy;
+    final canHandOver = file.hasValue && !busy;
     final caps = ref.watch(capabilitiesProvider).value;
     final canChat = caps?.documentChat.isAvailable ?? false;
     final canDelete =
         !gone &&
-        !_busy &&
+        !busy &&
         detail.hasValue &&
         (caps?.canDeleteDocument(libraryId: detail.value!.libraryId) ?? false);
-    final menuEnabled = !_busy && (file.hasValue || canDelete);
+    final menuEnabled = !busy && (file.hasValue || canDelete);
 
     return Scaffold(
       appBar: AppBar(
-        automaticallyImplyLeading: !widget.besideList,
+        automaticallyImplyLeading: !besideList,
         title: Text(
           detail.value?.title ?? l10n.documentsTitle,
           overflow: TextOverflow.ellipsis,
@@ -174,13 +152,13 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
             AppIconButton(
               tooltip: l10n.chatAskAboutDocument,
               icon: Icons.forum_outlined,
-              onPressed: _openChat,
+              onPressed: () => _openChat(context),
             ),
           if (!gone)
             AppIconButton(
               tooltip: l10n.detailDetails,
               icon: Icons.info_outline,
-              onPressed: _showDetails,
+              onPressed: () => _showDetails(context),
             ),
           AppActionMenuButton<_MenuAction>(
             tooltip: l10n.detailMoreActions,
@@ -211,7 +189,7 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
                   icon: Icons.delete_outline,
                 ),
             ],
-            onSelected: _onMenuAction,
+            onSelected: (action) => _onMenuAction(context, ref, action),
           ),
         ],
       ),
@@ -224,10 +202,10 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
                 message: l10n.detailNotAvailableBody,
               )
             : DocumentFileView(
-                documentId: _id,
+                documentId: documentId,
                 file: file,
                 onOpenInOtherApp: canHandOver
-                    ? () => _handOver(share: false)
+                    ? () => _handOver(context, ref, share: false)
                     : null,
               ),
       ),

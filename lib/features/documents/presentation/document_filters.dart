@@ -1,6 +1,4 @@
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../../core/capabilities/capabilities.dart';
 import '../data/document_facets.dart';
@@ -110,14 +108,4 @@ class FilterOptions {
         },
     ].join(' / ');
   }
-}
-
-/// A range of days such as `May 1, 2026 – Sep 30, 2026`, in the app's
-/// language; an open end shows as `…`.
-String formatDayRange(BuildContext context, DayRange range) {
-  final format = DateFormat.yMMMd(
-    Localizations.localeOf(context).toLanguageTag(),
-  );
-  String day(DateTime? d) => d == null ? '…' : format.format(d);
-  return '${day(range.from)} – ${day(range.to)}';
 }

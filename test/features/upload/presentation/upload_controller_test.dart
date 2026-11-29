@@ -1,10 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/capabilities/capabilities.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/logging/app_log.dart';
+import 'package:paperless_ai/core/upload/pending_upload_store.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_controller.dart';
 
+import '../../../support/fake_app_log_store.dart';
 import '../../../support/fake_credential_store.dart';
 import '../../../support/fake_document_picker.dart';
 import '../../../support/fake_instance.dart';
@@ -154,4 +158,56 @@ void main() {
     expect(afterUpload.metadata.documentTypeId, isNull);
     expect(afterUpload.items, hasLength(2));
   });
+
+  test(
+    'catches and logs PendingUploadStore write failures without throwing',
+    () async {
+      final logStore = FakeAppLogStore();
+      final container = testContainer(
+        instance: instance,
+        store: FakeCredentialStore(
+          Credentials(
+            url: InstanceUrl.parse(FakeInstance.baseUrl),
+            apiKey: FakeInstance.validKey,
+          ),
+        ),
+        logs: logStore,
+        overrides: [
+          pendingUploadStoreProvider.overrideWithValue(
+            _FailingWritePendingUploadStore(),
+          ),
+        ],
+      );
+      await container.read(connectionControllerProvider.future);
+      await container.read(capabilitiesProvider.future);
+      container.listen(uploadControllerProvider, (_, _) {});
+
+      final controller = container.read(uploadControllerProvider.notifier);
+      controller.addFiles([fakeUploadFile('A.pdf')]);
+      await controller.uploadAll();
+      // Let the unawaited _keepPending and logger complete.
+      await Future<void>.delayed(Duration.zero);
+
+      final entries = await logStore.readAll();
+      expect(
+        entries.any(
+          (e) =>
+              e.level == AppLogLevel.warning &&
+              e.tag == 'upload' &&
+              e.detail!.contains('disk full'),
+        ),
+        isTrue,
+      );
+    },
+  );
+}
+
+class _FailingWritePendingUploadStore implements PendingUploadStore {
+  @override
+  Future<List<PendingUpload>> read() async => const [];
+
+  @override
+  Future<void> write(List<PendingUpload> pending) async {
+    throw Exception('disk full');
+  }
 }
