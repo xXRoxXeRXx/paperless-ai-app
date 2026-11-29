@@ -531,7 +531,7 @@ void main() {
       );
     });
 
-    test('returns raw non-UTF-8 binary bytes untouched on 2xx', () async {
+    test('does not decode body text on 2xx binary responses', () async {
       final rawBytes = Uint8List.fromList([0xFF, 0xFE, 0x00, 0x80, 0x25, 0x50]);
       final client = InstanceClient(
         url: InstanceUrl.parse(FakeInstance.baseUrl),
@@ -541,6 +541,7 @@ void main() {
           contentType: 'application/pdf',
           bytes: rawBytes,
         ),
+        decodeErrorBytes: (_) => fail('must not decode body text on 2xx'),
       );
 
       final file = await client.getBinary('/api/documents/42/file');

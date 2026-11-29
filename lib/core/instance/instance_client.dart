@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../credentials/credentials.dart';
@@ -45,7 +46,9 @@ class InstanceClient {
     Duration timeout = const Duration(seconds: 15),
     this._onError,
     DateTime Function()? now,
+    @visibleForTesting String Function(List<int> bytes)? decodeErrorBytes,
   }) : _now = now ?? DateTime.now,
+       _decodeErrorBytes = decodeErrorBytes ?? _defaultDecodeErrorBytes,
        _dio = Dio(
          BaseOptions(
            connectTimeout: timeout,
@@ -77,6 +80,7 @@ class InstanceClient {
   final InstanceUrl url;
   final Dio _dio;
   final DateTime Function() _now;
+  final String Function(List<int> bytes) _decodeErrorBytes;
   final void Function(String method, String path, InstanceError error)?
   _onError;
   final _permissionErrors = StreamController<InstanceError>.broadcast();
@@ -320,7 +324,7 @@ class InstanceClient {
   /// or streamed responses, so an oversized error payload cannot exhaust memory.
   static const _maxErrorBodyBytes = 64 * 1024;
 
-  static String _decodeErrorBytes(List<int> data) {
+  static String _defaultDecodeErrorBytes(List<int> data) {
     final slice = data.length <= _maxErrorBodyBytes
         ? data
         : data is Uint8List
