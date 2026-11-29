@@ -155,7 +155,8 @@ class AppLockController extends AsyncNotifier<AppLockState> {
     _backgroundSince = null;
     final current = state.value;
     if (since == null || current == null || !current.settings.enabled) return;
-    if (_now().difference(since) < current.settings.timeout) return;
+    final elapsed = _now().difference(since);
+    if (!elapsed.isNegative && elapsed < current.settings.timeout) return;
     state = AsyncData(current.copyWith(locked: true));
     final check = _recheckDevice();
     _deviceCheck = check;

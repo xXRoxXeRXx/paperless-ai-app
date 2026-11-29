@@ -164,6 +164,30 @@ void main() {
     expect(authenticator.prompts, 2);
   });
 
+  testWidgets('a backwards clock jump in the background locks the app', (
+    tester,
+  ) async {
+    final authenticator = FakeDeviceAuthenticator();
+    final clock = FakeClock();
+    await _start(
+      tester,
+      authenticator: authenticator,
+      clock: clock,
+      preferences: await lockedPreferences(timeout: const Duration(minutes: 5)),
+    );
+    expect(_home, findsOneWidget);
+    expect(authenticator.prompts, 1);
+
+    authenticator.succeeds = false;
+    _leaveApp(tester);
+    clock.advance(-const Duration(minutes: 1));
+    await _returnToApp(tester);
+
+    expect(_lockScreen, findsOneWidget);
+    expect(_home, findsNothing);
+    expect(authenticator.prompts, 2);
+  });
+
   testWidgets('the device PIN screen sending the app to the background does '
       'not lock it again', (tester) async {
     final authenticator = FakeDeviceAuthenticator();
