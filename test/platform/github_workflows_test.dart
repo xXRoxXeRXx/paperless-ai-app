@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+const _pinnedRefPattern = r'@[0-9a-f]{40}\s+#\s+v\d+(?:\.\d+)*';
+
 List<File> _workflowFiles() {
   final dir = Directory('.github/workflows');
   return dir
@@ -38,7 +40,8 @@ void main() {
 
     final usesLine = RegExp(r'^\s*-?\s*uses:\s*(.+)$');
     final pinnedAction = RegExp(
-      r'^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*@[0-9a-f]{40}\s+#\s+v\d+(?:\.\d+)*$',
+      r'^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*'
+      '$_pinnedRefPattern\$',
     );
 
     var checkedCount = 0;
@@ -78,5 +81,63 @@ void main() {
       File('.github/workflows/ci.yml'),
     );
     expect(ciPermissions, equals(['contents: read']));
+  });
+
+  test('release workflow attests build provenance for the release APK', () {
+    final releaseFile = File('.github/workflows/release.yml');
+    final releasePermissions = _topLevelPermissions(releaseFile);
+    expect(
+      releasePermissions,
+      containsAll([
+        'contents: write',
+        'id-token: write',
+        'attestations: write',
+      ]),
+    );
+
+    final content = releaseFile.readAsStringSync();
+    expect(
+      content,
+      matches(
+        RegExp(
+          r'uses:\s*actions/attest-build-provenance'
+          '$_pinnedRefPattern'
+          r'\r?\n\s+with:\r?\n'
+          r'\s+subject-path:\s*release-artifacts/paperless-ai-\$\{\{\s*github\.ref_name\s*\}\}-android\.apk',
+        ),
+      ),
+    );
+  });
+
+  test('release workflow generates and attaches a CycloneDX SBOM', () {
+    final content = File('.github/workflows/release.yml').readAsStringSync();
+    const sbomFileName = r'paperless-ai-${{ github.ref_name }}-sbom.cdx.json';
+
+    expect(
+      content,
+      matches(
+        RegExp(
+          r'uses:\s*anchore/sbom-action'
+          '$_pinnedRefPattern'
+          r'\r?\n\s+with:\r?\n'
+          r'(?:\s+\S.*\r?\n)*?'
+          r'\s+format:\s*cyclonedx-json\b',
+        ),
+      ),
+    );
+    expect(content, contains('output-file: $sbomFileName'));
+    expect(content, contains('upload-release-assets: false'));
+    expect(
+      content,
+      matches(
+        RegExp(
+          r'uses:\s*softprops/action-gh-release'
+          '$_pinnedRefPattern'
+          r'\r?\n[\s\S]*?files:\s*\|\r?\n'
+          r'(?:\s+\S.*\r?\n)*?'
+          '\\s+${RegExp.escape('release-artifacts/$sbomFileName')}',
+        ),
+      ),
+    );
   });
 }

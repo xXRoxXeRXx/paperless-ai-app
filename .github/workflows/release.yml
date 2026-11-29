@@ -7,6 +7,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   build-android-release:
@@ -66,6 +68,14 @@ jobs:
           flutter analyze
           flutter test
 
+      - name: Generate CycloneDX SBOM
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          format: cyclonedx-json
+          output-file: paperless-ai-${{ github.ref_name }}-sbom.cdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
       - name: Build universal Android APK
         run: flutter build apk --release
 
@@ -73,7 +83,13 @@ jobs:
         run: |
           mkdir -p release-artifacts
           cp build/app/outputs/flutter-apk/app-release.apk "release-artifacts/paperless-ai-${GITHUB_REF_NAME}-android.apk"
-          (cd release-artifacts && sha256sum "paperless-ai-${GITHUB_REF_NAME}-android.apk" > SHA256SUMS.txt)
+          mv "paperless-ai-${GITHUB_REF_NAME}-sbom.cdx.json" release-artifacts/
+          (cd release-artifacts && sha256sum "paperless-ai-${GITHUB_REF_NAME}-android.apk" "paperless-ai-${GITHUB_REF_NAME}-sbom.cdx.json" > SHA256SUMS.txt)
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: release-artifacts/paperless-ai-${{ github.ref_name }}-android.apk
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
@@ -82,4 +98,5 @@ jobs:
           prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
             release-artifacts/paperless-ai-${{ github.ref_name }}-android.apk
+            release-artifacts/paperless-ai-${{ github.ref_name }}-sbom.cdx.json
             release-artifacts/SHA256SUMS.txt
