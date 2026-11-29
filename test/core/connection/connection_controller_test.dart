@@ -10,8 +10,10 @@ import 'package:paperless_ai/core/instance/instance_auth.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/instance/session_info.dart';
+import 'package:paperless_ai/core/logging/app_log.dart';
 import 'package:paperless_ai/core/upload/pending_upload_store.dart';
 
+import '../../support/fake_app_log_store.dart';
 import '../../support/fake_chat_history_store.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_install_marker.dart';
@@ -26,6 +28,7 @@ void main() {
   late FakeInstallMarker marker;
   late FakeChatHistoryStore history;
   late FakePendingUploadStore pendingUploads;
+  late FakeAppLogStore logs;
 
   final credentials = Credentials(
     url: InstanceUrl.parse(FakeInstance.baseUrl),
@@ -39,6 +42,7 @@ void main() {
     marker: marker,
     history: history,
     pendingUploads: pendingUploads,
+    logs: logs,
   );
 
   bool isSignOutRequest(RequestOptions request) =>
@@ -60,6 +64,7 @@ void main() {
     marker = FakeInstallMarker();
     history = FakeChatHistoryStore();
     pendingUploads = FakePendingUploadStore();
+    logs = FakeAppLogStore();
   });
 
   test('starts disconnected when nothing is stored', () async {
@@ -85,10 +90,21 @@ void main() {
     },
   );
 
-  test('first launch after an install wipes leftover credentials, cache and '
-      'chat history', () async {
+  test('first launch after an install wipes leftover credentials, cache, '
+      'chat history, pending uploads and logs', () async {
     store.stored = credentials;
     history.records['archive-1'] = '{}';
+    pendingUploads.uploads = [
+      const PendingUpload(documentId: 1000, fileName: 'Letter.pdf'),
+    ];
+    logs.entries.add(
+      AppLogEntry(
+        timestamp: DateTime.utc(2026, 11, 29, 12),
+        level: AppLogLevel.info,
+        tag: 'app',
+        message: 'previous install',
+      ),
+    );
     marker = FakeInstallMarker.freshInstall();
     final container = makeContainer();
 
@@ -98,6 +114,9 @@ void main() {
     expect(store.stored, isNull);
     expect(cache.clears, 1);
     expect(history.records, isEmpty);
+    expect(pendingUploads.uploads, isEmpty);
+    expect(logs.entries, isEmpty);
+    expect(logs.clears, 1);
     expect(marker.launched, isTrue);
   });
 
@@ -699,6 +718,73 @@ void main() {
           container.read(connectionControllerProvider).value,
           isA<Disconnected>(),
         );
+      },
+    );
+  });
+
+  group('transient InstanceClient error logging', () {
+    test('checkInstance logs network errors to AppLogger', () async {
+      instance.networkFailure = FakeNetworkFailure.timeout;
+      final container = makeContainer();
+      await container.read(connectionControllerProvider.future);
+
+      await expectLater(
+        container
+            .read(connectionControllerProvider.notifier)
+            .checkInstance(credentials.url),
+        throwsA(isA<TimeoutError>()),
+      );
+
+      expect(logs.entries, hasLength(1));
+      final entry = logs.entries.single;
+      expect(entry.level, AppLogLevel.error);
+      expect(entry.tag, 'instance');
+      expect(entry.message, 'GET /api/session failed (TimeoutError)');
+    });
+
+    test('signIn logs auth failures to AppLogger without password', () async {
+      final container = makeContainer();
+      await container.read(connectionControllerProvider.future);
+
+      await expectLater(
+        container
+            .read(connectionControllerProvider.notifier)
+            .signIn(
+              url: credentials.url,
+              username: FakeInstance.validUsername,
+              password: 'wrong-password',
+            ),
+        throwsA(isA<InvalidCredentialsError>()),
+      );
+
+      expect(logs.entries, hasLength(1));
+      final entry = logs.entries.single;
+      expect(entry.level, AppLogLevel.warning);
+      expect(entry.tag, 'instance');
+      expect(entry.message, 'POST /api/auth/token failed (UnauthorizedError)');
+      expect(entry.message, isNot(contains('wrong-password')));
+    });
+
+    test(
+      'connect logs connection failures to AppLogger without API Key',
+      () async {
+        instance.serverErrorStatus = 503;
+        final container = makeContainer();
+        await container.read(connectionControllerProvider.future);
+
+        await expectLater(
+          container
+              .read(connectionControllerProvider.notifier)
+              .connect(credentials),
+          throwsA(isA<InternalError>()),
+        );
+
+        expect(logs.entries, hasLength(1));
+        final entry = logs.entries.single;
+        expect(entry.level, AppLogLevel.error);
+        expect(entry.tag, 'instance');
+        expect(entry.message, 'GET /api/session failed (InternalError)');
+        expect(entry.message, isNot(contains(FakeInstance.validKey)));
       },
     );
   });

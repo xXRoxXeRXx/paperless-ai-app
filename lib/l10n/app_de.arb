@@ -368,6 +368,8 @@
   "logsEmptyBody": "Fehler und wichtige App-Ereignisse werden hier lokal protokolliert – ohne Zugangsdaten oder Dokumentinhalte.",
   "logsNoErrorsTitle": "Keine Fehler protokolliert",
   "logsNoErrorsBody": "In den aktuellen Logs wurden keine Fehler gefunden.",
+  "logsLoadFailedTitle": "Logs konnten nicht geladen werden",
+  "logsLoadFailedBody": "Die lokale Protokolldatei konnte nicht gelesen werden. Versuche es erneut.",
   "connectionRoleAdmin": "Administrator",
   "connectionRoleMember": "Mitglied",
   "connectionLibraries": "Bibliotheken",

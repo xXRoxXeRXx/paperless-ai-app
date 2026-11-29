@@ -7,9 +7,13 @@ class FakeAppLogStore implements AppLogStore {
 
   final List<AppLogEntry> entries;
   int clears = 0;
+  Object? readError;
 
   @override
-  Future<List<AppLogEntry>> readAll() async => List.unmodifiable(entries);
+  Future<List<AppLogEntry>> readAll() async {
+    if (readError != null) throw readError!;
+    return List.unmodifiable(entries);
+  }
 
   @override
   Future<void> append(AppLogEntry entry) async {

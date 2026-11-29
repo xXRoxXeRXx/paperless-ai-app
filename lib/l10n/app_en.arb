@@ -1662,6 +1662,14 @@
   "@logsNoErrorsBody": {
     "description": "Empty state explanation when filtering App logs to errors only."
   },
+  "logsLoadFailedTitle": "Could not load logs",
+  "@logsLoadFailedTitle": {
+    "description": "Error state title on the App logs screen when reading local logs fails."
+  },
+  "logsLoadFailedBody": "The local log file could not be read. Try again.",
+  "@logsLoadFailedBody": {
+    "description": "Error state explanation on the App logs screen when reading local logs fails."
+  },
   "connectionRoleAdmin": "Administrator",
   "@connectionRoleAdmin": {
     "description": "Label for an administrator user role on the Instance."

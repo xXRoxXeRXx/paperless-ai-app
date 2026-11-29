@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Lock the app on return from background if the system clock moved backwards.
 - Revoke freshly issued API Keys on the Instance when post-sign-in verification fails.
 - Preserve entered upload draft metadata (title, date, Library, tags, correspondent, and document type) when navigating away from the upload form or receiving additional shared files.
+- Clear pending uploads on fresh reinstall alongside other local Instance stores, record transient sign-in and connection errors in App logs, and show a retryable error state on the App logs screen when reading local logs fails.
 
 ## [0.1.0] - Initial Beta
 

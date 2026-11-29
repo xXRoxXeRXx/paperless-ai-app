@@ -716,6 +716,39 @@ void main() {
       expect(find.text('No logs yet'), findsOneWidget);
     });
 
+    testWidgets('App logs screen shows an error state with retry when loading '
+        'logs fails', (tester) async {
+      final logs = FakeAppLogStore([
+        AppLogEntry(
+          timestamp: DateTime.utc(2026, 11, 29, 12, 0),
+          level: AppLogLevel.info,
+          tag: 'connection',
+          message: 'Recovered entry',
+        ),
+      ])..readError = StateError('disk read failed');
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        logs: logs,
+        store: FakeCredentialStore(fakeInstanceCredentials),
+      );
+      await openSettings(tester);
+
+      await scrollTo(tester, find.text('App logs'));
+      await tester.tap(find.text('App logs'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Could not load logs'), findsOneWidget);
+      expect(find.text('No logs yet'), findsNothing);
+      expect(find.text('Try again'), findsOneWidget);
+
+      logs.readError = null;
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Recovered entry'), findsOneWidget);
+    });
+
     testWidgets('the licence opens the licences of the app and the packages '
         'it uses, with the notice that the app is unofficial', (tester) async {
       await pumpTestApp(

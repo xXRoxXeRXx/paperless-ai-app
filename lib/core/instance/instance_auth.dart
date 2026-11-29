@@ -99,7 +99,7 @@ class InstanceAuth {
         'username': username,
         'password': password,
         'deviceName': deviceName,
-      }, quiet: true);
+      });
     } on UnauthorizedError {
       throw const InvalidCredentialsError();
     } on ForbiddenError catch (e) {
@@ -137,7 +137,7 @@ class InstanceAuth {
       json = await _client.postJson('/api/auth/token', {
         'ticket': ticket,
         'code': code,
-      }, quiet: true);
+      });
     } on UnauthorizedError catch (e) {
       throw _mapTwoFactorErrorCode(e.code) ?? const InvalidTwoFactorCodeError();
     } on ForbiddenError catch (e) {
@@ -179,5 +179,5 @@ class InstanceAuth {
 
   /// `DELETE /api/auth/token`: revokes the active API Key on the Instance.
   /// Accepts any 2xx response (including 204 No Content).
-  Future<void> signOut() => _client.delete('/api/auth/token', quiet: true);
+  Future<void> signOut() => _client.delete('/api/auth/token');
 }

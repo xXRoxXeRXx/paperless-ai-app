@@ -50,6 +50,7 @@ class _AppLogsScreenState extends ConsumerState<AppLogsScreen> {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     await Clipboard.setData(ClipboardData(text: _buildExport(entries)));
+    if (!mounted) return;
     messenger.showSnackBar(SnackBar(content: Text(l10n.logsCopied)));
   }
 
@@ -70,6 +71,7 @@ class _AppLogsScreenState extends ConsumerState<AppLogsScreen> {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     await ref.read(appLogsProvider.notifier).clear();
+    if (!mounted) return;
     messenger.showSnackBar(SnackBar(content: Text(l10n.logsCleared)));
   }
 
@@ -112,8 +114,10 @@ class _AppLogsScreenState extends ConsumerState<AppLogsScreen> {
         child: state.when(
           loading: () => const AppStateView.loading(),
           error: (_, _) => AppStateView.error(
-            title: l10n.logsEmptyTitle,
-            message: l10n.logsEmptyBody,
+            title: l10n.logsLoadFailedTitle,
+            message: l10n.logsLoadFailedBody,
+            actionLabel: l10n.tryAgain,
+            onAction: () => ref.invalidate(appLogsProvider),
           ),
           data: (_) {
             if (!hasEntries) {

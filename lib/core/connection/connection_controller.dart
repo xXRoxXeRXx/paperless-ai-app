@@ -46,16 +46,23 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
         : Connected(credentials: stored);
   }
 
-  /// On the first launch after an install, deletes credentials, cache and
-  /// chat history that an earlier install left behind (the iOS Keychain
-  /// survives an uninstall), so a reinstall never reconnects silently.
-  Future<void> _wipeLeftoversFromEarlierInstall() async {
-    final marker = ref.read(installMarkerProvider);
-    if (await marker.hasLaunched()) return;
+  /// Clears every local Instance store so reinstalls and disconnects wipe the
+  /// exact same data.
+  Future<void> _clearLocalData() async {
     await ref.read(credentialStoreProvider).clear();
     await ref.read(appCacheProvider).clear();
     await ref.read(chatHistoryStoreProvider).clear();
+    await ref.read(pendingUploadStoreProvider).write(const []);
     await ref.read(appLoggerProvider).clear();
+  }
+
+  /// On the first launch after an install, deletes local Instance data that
+  /// an earlier install left behind (the iOS Keychain survives an uninstall),
+  /// so a reinstall never reconnects silently.
+  Future<void> _wipeLeftoversFromEarlierInstall() async {
+    final marker = ref.read(installMarkerProvider);
+    if (await marker.hasLaunched()) return;
+    await _clearLocalData();
     await marker.markLaunched();
   }
 
@@ -66,6 +73,23 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     final client = InstanceClient(
       url: url,
       httpAdapter: ref.read(instanceHttpAdapterProvider),
+      onError: _instanceErrorLogger(ref.read(appLoggerProvider)),
+    );
+    try {
+      return await run(client);
+    } finally {
+      client.close();
+    }
+  }
+
+  Future<T> _withCredentialsClient<T>(
+    Credentials credentials,
+    Future<T> Function(InstanceClient client) run,
+  ) async {
+    final client = InstanceClient.forCredentials(
+      credentials,
+      httpAdapter: ref.read(instanceHttpAdapterProvider),
+      onError: _instanceErrorLogger(ref.read(appLoggerProvider)),
     );
     try {
       return await run(client);
@@ -149,23 +173,19 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     Credentials credentials, {
     required bool revokeOnFailure,
   }) async {
-    final SessionInfo session;
-    final client = InstanceClient.forCredentials(
-      credentials,
-      httpAdapter: ref.read(instanceHttpAdapterProvider),
-    );
-    try {
-      session = await InstanceAuth(client).fetchUsableSession();
-      await ScopeProbe(client).checkReadAccess();
-      await ref.read(credentialStoreProvider).write(credentials);
-    } on Object {
-      if (revokeOnFailure) {
-        await _signOutBestEffort(client);
+    final session = await _withCredentialsClient(credentials, (client) async {
+      try {
+        final session = await InstanceAuth(client).fetchUsableSession();
+        await ScopeProbe(client).checkReadAccess();
+        await ref.read(credentialStoreProvider).write(credentials);
+        return session;
+      } on Object {
+        if (revokeOnFailure) {
+          await _signOutBestEffort(client);
+        }
+        rethrow;
       }
-      rethrow;
-    } finally {
-      client.close();
-    }
+    });
 
     state = AsyncData(Connected(credentials: credentials, session: session));
     await ref
@@ -182,21 +202,9 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   Future<void> disconnect() async {
     final status = state.value;
     if (status is Connected) {
-      final client = InstanceClient.forCredentials(
-        status.credentials,
-        httpAdapter: ref.read(instanceHttpAdapterProvider),
-      );
-      try {
-        await _signOutBestEffort(client);
-      } finally {
-        client.close();
-      }
+      await _withCredentialsClient(status.credentials, _signOutBestEffort);
     }
-    await ref.read(credentialStoreProvider).clear();
-    await ref.read(appCacheProvider).clear();
-    await ref.read(chatHistoryStoreProvider).clear();
-    await ref.read(pendingUploadStoreProvider).write(const []);
-    await ref.read(appLoggerProvider).clear();
+    await _clearLocalData();
     state = const AsyncData(Disconnected());
   }
 }
@@ -213,6 +221,18 @@ final connectedInstanceUrlProvider = Provider<String?>((ref) {
   return status is Connected ? status.credentials.url.toString() : null;
 });
 
+void Function(String method, String path, InstanceError error)
+_instanceErrorLogger(AppLogger logger) => (method, path, error) {
+  final level = switch (error) {
+    InternalError() ||
+    UnreachableError() ||
+    CertificateError() ||
+    TimeoutError() => AppLogLevel.error,
+    _ => AppLogLevel.warning,
+  };
+  logger.log(level, 'instance', '$method $path failed (${error.runtimeType})');
+};
+
 /// The Instance client for the current connection, or null when
 /// disconnected. Rebuilt (and the old one closed) when the connection
 /// changes. Feature code talks to the Instance only through this.
@@ -223,20 +243,7 @@ final instanceClientProvider = Provider<InstanceClient?>((ref) {
   final client = InstanceClient.forCredentials(
     status.credentials,
     httpAdapter: ref.watch(instanceHttpAdapterProvider),
-    onError: (method, path, error) {
-      final level = switch (error) {
-        InternalError() ||
-        UnreachableError() ||
-        CertificateError() ||
-        TimeoutError() => AppLogLevel.error,
-        _ => AppLogLevel.warning,
-      };
-      logger.log(
-        level,
-        'instance',
-        '$method $path failed (${error.runtimeType})',
-      );
-    },
+    onError: _instanceErrorLogger(logger),
   );
   ref.onDispose(client.close);
   return client;
