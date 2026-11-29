@@ -68,10 +68,10 @@ class UploadItemRow extends ConsumerWidget {
     final controller = ref.read(uploadControllerProvider.notifier);
     final openable = _openableId;
     return AppListItem(
-      leadingIcon: _icon,
-      leadingIconTone: item.stage.isProblem
-          ? AppIconTone.error
-          : AppIconTone.primary,
+      leading: AppListLeading.tonalIcon(
+        _icon,
+        tone: item.stage.isProblem ? AppIconTone.error : AppIconTone.primary,
+      ),
       title: item.fileName,
       subtitle: _statusText(l10n),
       isThreeLine: true,
@@ -92,10 +92,12 @@ class UploadItemRow extends ConsumerWidget {
               ),
             ),
       trailing: item.canRetry
-          ? AppButton(
-              label: l10n.tryAgain,
-              style: AppButtonStyle.text,
-              onPressed: () => controller.retry(item.id),
+          ? AppListTrailing.widget(
+              AppButton(
+                label: l10n.tryAgain,
+                style: AppButtonStyle.text,
+                onPressed: () => controller.retry(item.id),
+              ),
             )
           : null,
     );

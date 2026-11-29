@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'app_list_item.dart';
 import 'app_tonal_icon.dart';
 
 /// A list row with an on/off switch. Feature code uses this wrapper, never
@@ -31,7 +30,11 @@ class AppSwitchListItem extends StatelessWidget {
   Widget build(BuildContext context) => SwitchListTile(
     title: Text(title),
     subtitle: subtitle == null ? null : Text(subtitle!),
-    secondary: leadingIconWidget(leadingIcon, leadingIconTone),
+    secondary: switch ((leadingIcon, leadingIconTone)) {
+      (final icon?, final tone?) => AppTonalIcon(icon, tone: tone),
+      (final icon?, null) => Icon(icon),
+      _ => null,
+    },
     value: value,
     onChanged: onChanged,
   );

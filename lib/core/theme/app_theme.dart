@@ -190,7 +190,6 @@ abstract final class AppTheme {
         selectionColor: colors.primary.withValues(alpha: 0.22),
         selectionHandleColor: colors.primary,
       ),
-      extensions: const [AppThemeTokens.standard],
     );
   }
 
@@ -258,45 +257,4 @@ abstract final class AppTheme {
       ),
     );
   }
-}
-
-/// Tokens Material's [ThemeData] has no slot for (motion), exposed through
-/// the theme so widgets read them with `context.tokens`.
-@immutable
-class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
-  const AppThemeTokens({
-    required this.motionShort,
-    required this.motionMedium,
-    required this.springCurve,
-  });
-
-  static const standard = AppThemeTokens(
-    motionShort: AppMotionTokens.short,
-    motionMedium: AppMotionTokens.medium,
-    springCurve: AppMotionTokens.springy,
-  );
-
-  final Duration motionShort;
-  final Duration motionMedium;
-  final Curve springCurve;
-
-  @override
-  AppThemeTokens copyWith({
-    Duration? motionShort,
-    Duration? motionMedium,
-    Curve? springCurve,
-  }) => AppThemeTokens(
-    motionShort: motionShort ?? this.motionShort,
-    motionMedium: motionMedium ?? this.motionMedium,
-    springCurve: springCurve ?? this.springCurve,
-  );
-
-  @override
-  AppThemeTokens lerp(AppThemeTokens? other, double t) =>
-      t < 0.5 ? this : (other ?? this);
-}
-
-extension AppThemeContext on BuildContext {
-  AppThemeTokens get tokens =>
-      Theme.of(this).extension<AppThemeTokens>() ?? AppThemeTokens.standard;
 }

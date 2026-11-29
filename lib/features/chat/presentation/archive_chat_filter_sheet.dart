@@ -118,7 +118,7 @@ class ArchiveChatFilterSheet extends ConsumerWidget {
           subtitle: filters.created.isAny
               ? l10n.filterAnyTime
               : formatDayRange(context, filters.created),
-          leadingIcon: Icons.event,
+          leading: const AppListLeading.icon(Icons.event),
           onTap: pickRange,
         ),
       ],

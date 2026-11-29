@@ -3,8 +3,7 @@ import 'package:material_ui/material_ui.dart';
 /// Visual weight of an [AppButton], from most to least emphasis.
 enum AppButtonStyle { filled, tonal, text }
 
-/// Button. Feature code uses this wrapper, never Material's buttons
-/// directly (see `app_segmented_choice.dart` for the rule).
+/// Button. Feature code uses this wrapper, never Material's buttons directly.
 class AppButton extends StatelessWidget {
   const AppButton({
     super.key,

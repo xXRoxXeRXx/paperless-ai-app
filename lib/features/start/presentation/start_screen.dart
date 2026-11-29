@@ -38,23 +38,31 @@ class StartScreen extends StatelessWidget {
                   AppSegmentedList(
                     children: [
                       AppListItem(
-                        leadingIcon: Icons.description_outlined,
-                        leadingIconTone: AppIconTone.secondary,
+                        leading: const AppListLeading.tonalIcon(
+                          Icons.description_outlined,
+                          tone: AppIconTone.secondary,
+                        ),
                         title: l10n.startHighlightDocuments,
                       ),
                       AppListItem(
-                        leadingIcon: Icons.document_scanner_outlined,
-                        leadingIconTone: AppIconTone.secondary,
+                        leading: const AppListLeading.tonalIcon(
+                          Icons.document_scanner_outlined,
+                          tone: AppIconTone.secondary,
+                        ),
                         title: l10n.startHighlightScan,
                       ),
                       AppListItem(
-                        leadingIcon: Icons.auto_awesome_outlined,
-                        leadingIconTone: AppIconTone.secondary,
+                        leading: const AppListLeading.tonalIcon(
+                          Icons.auto_awesome_outlined,
+                          tone: AppIconTone.secondary,
+                        ),
                         title: l10n.startHighlightSearch,
                       ),
                       AppListItem(
-                        leadingIcon: Icons.forum_outlined,
-                        leadingIconTone: AppIconTone.secondary,
+                        leading: const AppListLeading.tonalIcon(
+                          Icons.forum_outlined,
+                          tone: AppIconTone.secondary,
+                        ),
                         title: l10n.startHighlightChat,
                       ),
                     ],

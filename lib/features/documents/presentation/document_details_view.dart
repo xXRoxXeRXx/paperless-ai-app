@@ -246,13 +246,17 @@ class _DocumentTextFieldState extends State<_DocumentTextField> {
     final textScaler = MediaQuery.textScalerOf(context);
 
     return AppListItem(
-      leadingIcon: Icons.subject,
-      leadingIconTone: AppIconTone.primary,
+      leading: const AppListLeading.tonalIcon(
+        Icons.subject,
+        tone: AppIconTone.primary,
+      ),
       title: l10n.detailDocumentText,
-      trailing: AppIconButton(
-        tooltip: l10n.detailCopyText,
-        icon: Icons.copy_outlined,
-        onPressed: () => _copy(content),
+      trailing: AppListTrailing.widget(
+        AppIconButton(
+          tooltip: l10n.detailCopyText,
+          icon: Icons.copy_outlined,
+          onPressed: () => _copy(content),
+        ),
       ),
       below: Padding(
         padding: const EdgeInsets.only(top: AppSpacingTokens.xs),
@@ -318,8 +322,7 @@ class _Field extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AppListItem(
-    leadingIcon: icon,
-    leadingIconTone: tone,
+    leading: AppListLeading.tonalIcon(icon, tone: tone),
     title: label,
     subtitle: below == null ? (value ?? '–') : null,
     monospaceSubtitle: monospace,

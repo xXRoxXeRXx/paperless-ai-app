@@ -214,25 +214,33 @@ class _UploadBodyState extends ConsumerState<_UploadBody> {
             children: [
               for (final file in form.draft)
                 AppListItem(
-                  leadingIcon: _fileIcon(file),
-                  leadingIconTone: AppIconTone.primary,
+                  leading: AppListLeading.tonalIcon(
+                    _fileIcon(file),
+                    tone: AppIconTone.primary,
+                  ),
                   title: file.name,
-                  singleLine: true,
-                  trailing: AppIconButton(
-                    icon: Icons.close,
-                    tooltip: l10n.uploadRemoveFile,
-                    onPressed: () => _controller.removeFile(file),
+                  titleMaxLines: 1,
+                  trailing: AppListTrailing.widget(
+                    AppIconButton(
+                      icon: Icons.close,
+                      tooltip: l10n.uploadRemoveFile,
+                      onPressed: () => _controller.removeFile(file),
+                    ),
                   ),
                 ),
               AppListItem(
-                leadingIcon: Icons.attach_file,
-                leadingIconTone: AppIconTone.primary,
+                leading: const AppListLeading.tonalIcon(
+                  Icons.attach_file,
+                  tone: AppIconTone.primary,
+                ),
                 title: l10n.uploadChooseFiles,
                 onTap: _pickFiles,
               ),
               AppListItem(
-                leadingIcon: Icons.document_scanner_outlined,
-                leadingIconTone: AppIconTone.primary,
+                leading: const AppListLeading.tonalIcon(
+                  Icons.document_scanner_outlined,
+                  tone: AppIconTone.primary,
+                ),
                 title: l10n.uploadScan,
                 onTap: () => startScan(context, ref),
               ),
@@ -301,18 +309,22 @@ class _UploadBodyState extends ConsumerState<_UploadBody> {
       AppSegmentedList(
         children: [
           AppListItem(
-            leadingIcon: Icons.event_outlined,
-            leadingIconTone: AppIconTone.primary,
+            leading: const AppListLeading.tonalIcon(
+              Icons.event_outlined,
+              tone: AppIconTone.primary,
+            ),
             title: l10n.uploadDateLabel,
             subtitle: created == null
                 ? l10n.uploadNotSet
                 : DateFormat.yMMMd(locale).format(created),
             trailing: created == null
                 ? null
-                : AppIconButton(
-                    icon: Icons.close,
-                    tooltip: l10n.uploadClearDate,
-                    onPressed: () => _controller.setCreated(null),
+                : AppListTrailing.widget(
+                    AppIconButton(
+                      icon: Icons.close,
+                      tooltip: l10n.uploadClearDate,
+                      onPressed: () => _controller.setCreated(null),
+                    ),
                   ),
             onTap: () => _pickDate(created),
           ),
@@ -330,13 +342,15 @@ class _UploadBodyState extends ConsumerState<_UploadBody> {
             ),
           if (availableMetadata.tags.isNotEmpty)
             AppListItem(
-              leadingIcon: Icons.sell_outlined,
-              leadingIconTone: AppIconTone.primary,
+              leading: const AppListLeading.tonalIcon(
+                Icons.sell_outlined,
+                tone: AppIconTone.primary,
+              ),
               title: l10n.uploadTagsLabel,
               subtitle: chosenTags.isEmpty
                   ? l10n.uploadNotSet
                   : chosenTags.join(', '),
-              trailingIcon: Icons.chevron_right,
+              trailing: const AppListTrailing.icon(Icons.chevron_right),
               onTap: () => _pickTags(availableMetadata.tags),
             ),
           if (availableMetadata.correspondents.isNotEmpty)

@@ -11,10 +11,27 @@ import '../../support/fake_instance.dart';
 import '../../support/test_app.dart';
 import '../../support/app_shell.dart';
 
-final _urlField = find.byKey(const Key('connect.url'));
-final _usernameField = find.byKey(const Key('connect.username'));
-final _passwordField = find.byKey(const Key('connect.password'));
-final _twoFactorField = find.byKey(const Key('connect.twoFactorCode'));
+Finder _textFieldLabeled(String en, [String? de]) => find.byWidgetPredicate(
+  (w) =>
+      w is TextField &&
+      (w.decoration?.labelText == en ||
+          (de != null && w.decoration?.labelText == de)),
+  description: 'TextField labeled "$en"',
+);
+
+final _urlField = _textFieldLabeled('Instance URL', 'Adresse der Instanz');
+final _usernameField = _textFieldLabeled('Username', 'Benutzername');
+final _passwordField = _textFieldLabeled('Password', 'Passwort');
+final _twoFactorField = _textFieldLabeled(
+  'Verification code',
+  'Bestätigungscode',
+);
+
+AppIconTone _leadingTone(WidgetTester tester, Finder row) => tester
+    .widget<AppTonalIcon>(
+      find.descendant(of: row, matching: find.byType(AppTonalIcon)),
+    )
+    .tone;
 
 Future<void> _openConnectFlow(WidgetTester tester) async {
   await tester.tap(find.text('Connect to an Instance'));
@@ -245,10 +262,7 @@ void main() {
       expect(_usernameField, findsNothing);
       final failure = find.widgetWithText(AppListItem, 'Could not connect');
       expect(failure, findsOneWidget);
-      expect(
-        tester.widget<AppListItem>(failure).leadingIconTone,
-        AppIconTone.error,
-      );
+      expect(_leadingTone(tester, failure), AppIconTone.error);
       expect(find.textContaining(message), findsOneWidget);
       expect(instance.requests, hasLength(1));
       expect(instance.requests.single.uri.path, '/api/session');
@@ -331,10 +345,7 @@ void main() {
       expect(find.text('Step 2 of 2'), findsOneWidget);
       final failure = find.widgetWithText(AppListItem, 'Could not sign in');
       expect(failure, findsOneWidget);
-      expect(
-        tester.widget<AppListItem>(failure).leadingIconTone,
-        AppIconTone.error,
-      );
+      expect(_leadingTone(tester, failure), AppIconTone.error);
       expect(find.textContaining(message), findsOneWidget);
       expect(store.stored, isNull);
     });
@@ -576,7 +587,14 @@ void main() {
         );
         expect(failure, findsOneWidget);
         expect(
-          tester.widget<AppListItem>(failure).leadingIconTone,
+          tester
+              .widget<AppTonalIcon>(
+                find.descendant(
+                  of: failure,
+                  matching: find.byType(AppTonalIcon),
+                ),
+              )
+              .tone,
           AppIconTone.error,
         );
         expect(
@@ -617,7 +635,14 @@ void main() {
         );
         expect(failure, findsOneWidget);
         expect(
-          tester.widget<AppListItem>(failure).leadingIconTone,
+          tester
+              .widget<AppTonalIcon>(
+                find.descendant(
+                  of: failure,
+                  matching: find.byType(AppTonalIcon),
+                ),
+              )
+              .tone,
           AppIconTone.error,
         );
         expect(find.textContaining('session has expired'), findsOneWidget);
@@ -665,7 +690,14 @@ void main() {
         );
         expect(failure, findsOneWidget);
         expect(
-          tester.widget<AppListItem>(failure).leadingIconTone,
+          tester
+              .widget<AppTonalIcon>(
+                find.descendant(
+                  of: failure,
+                  matching: find.byType(AppTonalIcon),
+                ),
+              )
+              .tone,
           AppIconTone.error,
         );
         expect(

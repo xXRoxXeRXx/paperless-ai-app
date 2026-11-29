@@ -30,19 +30,23 @@ class AboutSettings extends ConsumerWidget {
     return SettingsGroup(
       children: [
         AppListItem(
-          leadingIcon: Icons.receipt_long_outlined,
-          leadingIconTone: AppIconTone.secondary,
+          leading: const AppListLeading.tonalIcon(
+            Icons.receipt_long_outlined,
+            tone: AppIconTone.secondary,
+          ),
           title: l10n.logsTitle,
           subtitle: l10n.logsSettingsSubtitle,
-          trailingIcon: Icons.chevron_right,
+          trailing: const AppListTrailing.icon(Icons.chevron_right),
           onTap: () => context.push(AppRoutes.logs),
         ),
         AppListItem(
-          leadingIcon: Icons.bug_report_outlined,
-          leadingIconTone: AppIconTone.secondary,
+          leading: const AppListLeading.tonalIcon(
+            Icons.bug_report_outlined,
+            tone: AppIconTone.secondary,
+          ),
           title: l10n.aboutReportIssue,
           subtitle: l10n.aboutReportIssueSubtitle,
-          trailingIcon: Icons.open_in_new,
+          trailing: const AppListTrailing.icon(Icons.open_in_new),
           onTap: () => ref
               .read(linkOpenerProvider)
               .open(
@@ -53,20 +57,24 @@ class AboutSettings extends ConsumerWidget {
               ),
         ),
         AppListItem(
-          leadingIcon: Icons.code,
-          leadingIconTone: AppIconTone.secondary,
+          leading: const AppListLeading.tonalIcon(
+            Icons.code,
+            tone: AppIconTone.secondary,
+          ),
           title: l10n.aboutSourceCode,
           subtitle: sourceRepositoryUrl,
-          trailingIcon: Icons.open_in_new,
+          trailing: const AppListTrailing.icon(Icons.open_in_new),
           onTap: () =>
               ref.read(linkOpenerProvider).open(Uri.parse(sourceRepositoryUrl)),
         ),
         AppListItem(
-          leadingIcon: Icons.gavel_outlined,
-          leadingIconTone: AppIconTone.secondary,
+          leading: const AppListLeading.tonalIcon(
+            Icons.gavel_outlined,
+            tone: AppIconTone.secondary,
+          ),
           title: l10n.aboutLicence,
           subtitle: l10n.aboutLicenceName,
-          trailingIcon: Icons.chevron_right,
+          trailing: const AppListTrailing.icon(Icons.chevron_right),
           // Also lists the licences of the packages the app uses.
           onTap: () => showAppLicencePage(
             context,

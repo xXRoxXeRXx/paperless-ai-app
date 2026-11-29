@@ -11,7 +11,7 @@ import '../appearance_sheet.dart';
 import '../settings_group.dart';
 
 /// One row summing up the theme mode and accent in use; it opens the
-/// appearance sheet, the same one as on the Start screen.
+/// appearance sheet.
 class AppearanceSettings extends ConsumerWidget {
   const AppearanceSettings({super.key});
 
@@ -27,11 +27,13 @@ class AppearanceSettings extends ConsumerWidget {
     return SettingsGroup(
       children: [
         AppListItem(
-          leadingIcon: Icons.palette_outlined,
-          leadingIconTone: AppIconTone.primary,
+          leading: const AppListLeading.tonalIcon(
+            Icons.palette_outlined,
+            tone: AppIconTone.primary,
+          ),
           title: l10n.themeSectionTitle,
           subtitle: l10n.appearanceSummary(mode, accent),
-          trailingIcon: Icons.chevron_right,
+          trailing: const AppListTrailing.icon(Icons.chevron_right),
           onTap: () => showAppearanceSheet(context),
         ),
       ],

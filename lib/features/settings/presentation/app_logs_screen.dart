@@ -197,10 +197,9 @@ class _LogEntryRow extends StatelessWidget {
       AppLogLevel.info => (Icons.info_outline, AppIconTone.secondary),
     };
     return AppListItem(
-      leadingIcon: icon,
-      leadingIconTone: tone,
+      leading: AppListLeading.tonalIcon(icon, tone: tone),
       overline: entry.tag,
-      trailingText: time,
+      trailing: AppListTrailing.text(time),
       title: entry.message,
       subtitle: entry.detail,
       monospaceSubtitle: entry.detail != null,

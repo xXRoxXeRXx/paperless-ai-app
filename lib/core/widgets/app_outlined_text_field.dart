@@ -13,7 +13,6 @@ class AppOutlinedTextField extends StatefulWidget {
     super.key,
     required this.controller,
     required this.label,
-    this.fieldKey,
     this.hint,
     this.helper,
     this.error,
@@ -30,9 +29,6 @@ class AppOutlinedTextField extends StatefulWidget {
 
   final TextEditingController controller;
   final String label;
-
-  /// Key of the inner [TextField], for finding it in tests.
-  final Key? fieldKey;
   final String? hint;
   final String? helper;
 
@@ -93,7 +89,6 @@ class _AppOutlinedTextFieldState extends State<AppOutlinedTextField> {
     }
 
     return TextField(
-      key: widget.fieldKey,
       controller: widget.controller,
       enabled: widget.enabled,
       style: widget.monospace

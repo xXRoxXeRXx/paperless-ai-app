@@ -63,8 +63,10 @@ class ChatEmptyView extends StatelessWidget {
                 children: [
                   for (final prompt in prompts)
                     AppListItem(
-                      leadingIcon: prompt.icon,
-                      leadingIconTone: AppIconTone.secondary,
+                      leading: AppListLeading.tonalIcon(
+                        prompt.icon,
+                        tone: AppIconTone.secondary,
+                      ),
                       title: prompt.text,
                       onTap: () => onAsk(prompt.text),
                     ),

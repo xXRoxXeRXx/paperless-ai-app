@@ -68,17 +68,17 @@ void main() {
     await tester.tap(find.text('Connect to an Instance'));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.byKey(const Key('connect.url')),
+      find.widgetWithText(TextField, 'Instance URL'),
       FakeInstance.baseUrl,
     );
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.byKey(const Key('connect.username')),
+      find.widgetWithText(TextField, 'Username'),
       FakeInstance.validUsername,
     );
     await tester.enterText(
-      find.byKey(const Key('connect.password')),
+      find.widgetWithText(TextField, 'Password'),
       FakeInstance.validPassword,
     );
     final signInButton = find.widgetWithText(FilledButton, 'Sign in');

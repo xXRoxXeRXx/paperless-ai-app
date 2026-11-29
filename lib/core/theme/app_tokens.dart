@@ -14,10 +14,7 @@ abstract final class AppShapeTokens {
   static const small = 8.0;
   static const medium = 12.0;
   static const large = 16.0;
-  static const largeIncreased = 20.0;
   static const extraLarge = 28.0;
-  static const extraLargeIncreased = 32.0;
-  static const extraExtraLarge = 48.0;
   static const full = 999.0;
 }
 
@@ -42,7 +39,6 @@ abstract final class AppSpacingTokens {
 abstract final class AppMotionTokens {
   static const short = Duration(milliseconds: 150);
   static const medium = Duration(milliseconds: 300);
-  static const long = Duration(milliseconds: 500);
 
   /// One round of a calm, repeating pulse, such as dots that show work
   /// in progress.
@@ -80,9 +76,6 @@ abstract final class AppSizeTokens {
   /// the round check on a Document card in multi-select (as wide as a
   /// Material 3 checkbox outline).
   static const selectionOutline = 2.0;
-
-  /// Diameter of a colour swatch in the accent picker.
-  static const swatch = 36.0;
 
   /// Width of a 1dp divider line, such as the one above the navigation bar.
   static const hairline = 1.0;

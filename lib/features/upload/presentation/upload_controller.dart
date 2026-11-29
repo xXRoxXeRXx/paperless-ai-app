@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/capabilities/capabilities.dart';
@@ -8,7 +9,6 @@ import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/session_info.dart';
 import '../../../core/upload/pending_upload_store.dart';
 import '../data/upload_repository.dart';
-import 'pending_upload_keeper.dart';
 import 'poll_schedule.dart';
 import 'upload_item.dart';
 
@@ -23,7 +23,7 @@ export 'upload_item.dart';
 /// foreground ([PollSchedule]), and checked again as soon as it returns
 /// there; repeated errors slow the polling down and then stop it until the
 /// user asks. Documents still processing are kept in the
-/// [PendingUploadStore] ([PendingUploadKeeper]) and checked again on the
+/// [PendingUploadStore] and checked again on the
 /// next start. It lives as long as the connection,
 /// so the results stay when the form is closed.
 class UploadController extends Notifier<UploadFormState> {
@@ -33,7 +33,8 @@ class UploadController extends Notifier<UploadFormState> {
   final _random = Random.secure();
   var _nextId = 0;
   late PollSchedule _schedule;
-  late PendingUploadKeeper _keeper;
+  late PendingUploadStore _store;
+  List<PendingUpload> _kept = const [];
   bool _polling = false;
   bool _sending = false;
   Future<void>? _restoring;
@@ -48,7 +49,8 @@ class UploadController extends Notifier<UploadFormState> {
       onDue: () => unawaited(_poll()),
     );
     ref.onDispose(schedule.dispose);
-    _keeper = PendingUploadKeeper(ref.read(pendingUploadStoreProvider));
+    _store = ref.read(pendingUploadStoreProvider);
+    _kept = const [];
     _restoring = repository == null ? null : _restore();
     return const UploadFormState();
   }
@@ -56,7 +58,7 @@ class UploadController extends Notifier<UploadFormState> {
   /// Takes up the Documents still processing when the app last ended and
   /// checks their Processing Status again.
   Future<void> _restore() async {
-    final kept = await _keeper.read();
+    final kept = _kept = await _store.read();
     if (!ref.mounted || kept.isEmpty) return;
     state = state.copyWith(
       items: [
@@ -69,18 +71,22 @@ class UploadController extends Notifier<UploadFormState> {
     unawaited(_poll());
   }
 
-  /// Keeps the Documents still processing for the next app start.
+  /// Keeps the Documents still processing for the next app start, writing
+  /// only when they changed.
   Future<void> _keepPending() async {
     await _restoring;
     if (!ref.mounted) return;
-    await _keeper.keep([
+    final pending = [
       for (final item in state.items)
         if (item.pendingOnInstance)
           PendingUpload(
             documentId: item.storedDocumentId!,
             fileName: item.fileName,
           ),
-    ]);
+    ];
+    if (listEquals(pending, _kept)) return;
+    _kept = pending;
+    await _store.write(pending);
   }
 
   /// Adds [files] to the files waiting to be sent. Every way into the

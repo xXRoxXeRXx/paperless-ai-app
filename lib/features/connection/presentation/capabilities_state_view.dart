@@ -38,14 +38,18 @@ class CapabilitiesStateView extends ConsumerWidget {
         child: AppSegmentedList(
           children: [
             AppListItem(
-              leadingIcon: Icons.error_outline,
-              leadingIconTone: AppIconTone.error,
+              leading: const AppListLeading.tonalIcon(
+                Icons.error_outline,
+                tone: AppIconTone.error,
+              ),
               title: l10n.capabilitiesCheckFailed,
               subtitle: errorText(l10n, state.error),
             ),
             AppListItem(
-              leadingIcon: Icons.refresh,
-              leadingIconTone: AppIconTone.secondary,
+              leading: const AppListLeading.tonalIcon(
+                Icons.refresh,
+                tone: AppIconTone.secondary,
+              ),
               title: l10n.capabilitiesCheckAgain,
               onTap: () => ref.read(capabilitiesProvider.notifier).recheck(),
             ),
@@ -61,11 +65,13 @@ class CapabilitiesStateView extends ConsumerWidget {
       child: AppSegmentedList(
         children: [
           AppListItem(
-            leading: const SizedBox.square(
-              dimension: AppSizeTokens.tonalIcon,
-              child: Padding(
-                padding: EdgeInsets.all(AppSpacingTokens.sm),
-                child: CircularProgressIndicator(),
+            leading: const AppListLeading.widget(
+              SizedBox.square(
+                dimension: AppSizeTokens.tonalIcon,
+                child: Padding(
+                  padding: EdgeInsets.all(AppSpacingTokens.sm),
+                  child: CircularProgressIndicator(),
+                ),
               ),
             ),
             title: l10n.homeCapabilitiesChecking,

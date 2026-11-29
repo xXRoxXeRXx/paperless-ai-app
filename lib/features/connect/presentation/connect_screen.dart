@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/instance/instance_url.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_list_item.dart';
@@ -121,8 +120,10 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
       AppSegmentedList(
         children: [
           AppListItem(
-            leadingIcon: Icons.dns_outlined,
-            leadingIconTone: AppIconTone.secondary,
+            leading: const AppListLeading.tonalIcon(
+              Icons.dns_outlined,
+              tone: AppIconTone.secondary,
+            ),
             title: l10n.connectUrlLabel,
             subtitle: url.toString(),
             monospaceSubtitle: true,
@@ -142,11 +143,13 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
         AppSegmentedList(
           children: [
             AppListItem(
-              leading: const SizedBox.square(
-                dimension: AppSizeTokens.tonalIcon,
-                child: Padding(
-                  padding: EdgeInsets.all(AppSpacingTokens.sm),
-                  child: CircularProgressIndicator(),
+              leading: const AppListLeading.widget(
+                SizedBox.square(
+                  dimension: AppSizeTokens.tonalIcon,
+                  child: Padding(
+                    padding: EdgeInsets.all(AppSpacingTokens.sm),
+                    child: CircularProgressIndicator(),
+                  ),
                 ),
               ),
               title: busyTitle,
@@ -162,8 +165,10 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
         AppSegmentedList(
           children: [
             AppListItem(
-              leadingIcon: Icons.error_outline,
-              leadingIconTone: AppIconTone.error,
+              leading: const AppListLeading.tonalIcon(
+                Icons.error_outline,
+                tone: AppIconTone.error,
+              ),
               title: errorTitle,
               subtitle: instanceErrorText(l10n, error),
             ),
@@ -179,7 +184,6 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
         Text(l10n.connectUrlTitle, style: theme.textTheme.headlineSmall),
         const SizedBox(height: AppSpacingTokens.lg),
         AppOutlinedTextField(
-          fieldKey: const Key('connect.url'),
           controller: _urlController,
           label: l10n.connectUrlLabel,
           hint: 'https://paperless-ai.example.com',
@@ -222,7 +226,6 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           AppOutlinedTextField(
-            fieldKey: const Key('connect.username'),
             controller: _usernameController,
             label: l10n.connectUsernameLabel,
             error: flow.usernameMissing ? l10n.connectUsernameEmpty : null,
@@ -235,7 +238,6 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
           ),
           const SizedBox(height: AppSpacingTokens.md),
           AppOutlinedTextField(
-            fieldKey: const Key('connect.password'),
             controller: _passwordController,
             label: l10n.connectPasswordLabel,
             helper: l10n.connectSignInHelp,
@@ -279,7 +281,6 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     _urlSummary(l10n, flow.url),
     const SizedBox(height: AppSpacingTokens.lg),
     AppOutlinedTextField(
-      fieldKey: const Key('connect.twoFactorCode'),
       controller: _twoFactorController,
       label: l10n.connectTwoFactorCodeLabel,
       helper: l10n.connectTwoFactorHelp,
@@ -343,7 +344,6 @@ class _StepIndicator extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
-    final duration = context.tokens.motionMedium;
     final labelStyle = Theme.of(context).textTheme.labelMedium;
 
     bool done(ConnectStage step) => step.index < current.index;
@@ -351,7 +351,7 @@ class _StepIndicator extends StatelessWidget {
     Widget dot(ConnectStage step) {
       final filled = done(step) || step == current;
       return AnimatedContainer(
-        duration: duration,
+        duration: AppMotionTokens.medium,
         width: AppSizeTokens.stepDot,
         height: AppSizeTokens.stepDot,
         alignment: Alignment.center,
@@ -377,7 +377,7 @@ class _StepIndicator extends StatelessWidget {
 
     Widget bar({required bool reached}) => Expanded(
       child: AnimatedContainer(
-        duration: duration,
+        duration: AppMotionTokens.medium,
         height: AppSizeTokens.stepBar,
         margin: const EdgeInsets.symmetric(horizontal: AppSpacingTokens.xs),
         decoration: BoxDecoration(

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/app_theme.dart';
+import '../theme/app_tokens.dart';
 
 /// One destination of an [AppNavigationBar].
 class AppNavigationDestination {
@@ -35,7 +35,7 @@ class AppNavigationBar extends StatelessWidget {
   Widget build(BuildContext context) => NavigationBar(
     selectedIndex: selectedIndex,
     onDestinationSelected: onSelected,
-    animationDuration: context.tokens.motionMedium,
+    animationDuration: AppMotionTokens.medium,
     destinations: [
       for (final destination in destinations)
         NavigationDestination(

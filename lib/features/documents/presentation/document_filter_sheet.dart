@@ -126,7 +126,7 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
         AppListItem(
           title: l10n.filterCreated,
           subtitle: _rangeText(l10n, query.created),
-          leadingIcon: Icons.event,
+          leading: const AppListLeading.icon(Icons.event),
           onTap: () => _pickRange(
             query.created,
             (q, range) => q.copyWith(created: range),
@@ -135,7 +135,7 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
         AppListItem(
           title: l10n.filterAdded,
           subtitle: _rangeText(l10n, query.added),
-          leadingIcon: Icons.add_circle_outline,
+          leading: const AppListLeading.icon(Icons.add_circle_outline),
           onTap: () =>
               _pickRange(query.added, (q, range) => q.copyWith(added: range)),
         ),

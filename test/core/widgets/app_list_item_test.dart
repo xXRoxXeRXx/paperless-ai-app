@@ -6,49 +6,63 @@ import 'package:paperless_ai/core/widgets/app_switch_list_item.dart';
 import 'package:paperless_ai/core/widgets/app_tonal_icon.dart';
 
 void main() {
-  testWidgets('the leading icon can carry its own color', (tester) async {
+  testWidgets('renders a plain leading icon', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Material(
           child: AppListItem(
-            title: 'Upload',
-            leadingIcon: Icons.block,
-            leadingIconColor: Colors.red,
+            title: 'Created',
+            leading: AppListLeading.icon(Icons.event),
           ),
         ),
       ),
     );
 
-    expect(tester.widget<Icon>(find.byIcon(Icons.block)).color, Colors.red);
+    expect(find.byIcon(Icons.event), findsOneWidget);
   });
 
-  testWidgets('a list item without inset lines up with the content', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: Material(child: AppListItem(title: 'Instance', inset: false)),
-      ),
-    );
-
-    expect(tester.getTopLeft(find.text('Instance')).dx, 0);
-  });
-
-  testWidgets('a leading widget takes the place of the icon', (tester) async {
+  testWidgets('renders a custom leading widget', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Material(
           child: AppListItem(
             title: 'Invoice',
-            leadingIcon: Icons.block,
-            leading: SizedBox(key: Key('thumbnail')),
+            leading: AppListLeading.widget(SizedBox(key: Key('thumbnail'))),
           ),
         ),
       ),
     );
 
     expect(find.byKey(const Key('thumbnail')), findsOneWidget);
-    expect(find.byIcon(Icons.block), findsNothing);
+  });
+
+  testWidgets('renders trailing icon, text, or widget', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Material(
+          child: Column(
+            children: [
+              AppListItem(
+                title: 'Settings',
+                trailing: AppListTrailing.icon(Icons.chevron_right),
+              ),
+              AppListItem(
+                title: 'Invoice',
+                trailing: AppListTrailing.text('Today'),
+              ),
+              AppListItem(
+                title: 'Upload',
+                trailing: AppListTrailing.widget(SizedBox(key: Key('action'))),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byIcon(Icons.chevron_right), findsOneWidget);
+    expect(find.text('Today'), findsOneWidget);
+    expect(find.byKey(const Key('action')), findsOneWidget);
   });
 
   group('tonal leading icon', () {
@@ -84,8 +98,10 @@ void main() {
         tester,
         const AppListItem(
           title: 'Disconnect',
-          leadingIcon: Icons.link_off,
-          leadingIconTone: AppIconTone.error,
+          leading: AppListLeading.tonalIcon(
+            Icons.link_off,
+            tone: AppIconTone.error,
+          ),
         ),
       );
 
@@ -120,8 +136,7 @@ void main() {
           tester,
           AppListItem(
             title: 'x',
-            leadingIcon: Icons.tag,
-            leadingIconTone: tone,
+            leading: AppListLeading.tonalIcon(Icons.tag, tone: tone),
           ),
         );
         expect(circle(tester, Icons.tag).$2, fill);

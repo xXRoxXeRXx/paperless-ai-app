@@ -70,7 +70,11 @@ void main() {
       final row = find.widgetWithText(AppListItem, highlight);
       expect(row, findsOneWidget, reason: highlight);
       expect(
-        tester.widget<AppListItem>(row).leadingIconTone,
+        tester
+            .widget<AppTonalIcon>(
+              find.descendant(of: row, matching: find.byType(AppTonalIcon)),
+            )
+            .tone,
         AppIconTone.secondary,
       );
       expect(

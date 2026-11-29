@@ -69,7 +69,11 @@ void main() {
       'Could not check what this Instance allows',
     );
     expect(
-      tester.widget<AppListItem>(failure).leadingIconTone,
+      tester
+          .widget<AppTonalIcon>(
+            find.descendant(of: failure, matching: find.byType(AppTonalIcon)),
+          )
+          .tone,
       AppIconTone.error,
       reason: 'the failure is a row like on the Instance page',
     );

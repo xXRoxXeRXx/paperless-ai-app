@@ -41,22 +41,28 @@ class AppChoiceListItem<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final value = this.value;
+    final leading = switch ((leadingIcon, leadingIconTone)) {
+      (final icon?, final tone?) => AppListLeading.tonalIcon(icon, tone: tone),
+      (final icon?, null) => AppListLeading.icon(icon),
+      _ => null,
+    };
     return AppListItem(
-      leadingIcon: leadingIcon,
-      leadingIconTone: leadingIconTone,
+      leading: leading,
       title: title,
       subtitle: value == null ? null : label(value),
       trailing: value == null
           ? null
-          : AppMenuButton<T>(
-              icon: Icons.expand_more,
-              tooltip: tooltip,
-              options: [
-                for (final choice in {...choices, value})
-                  AppMenuOption(value: choice, label: label(choice)),
-              ],
-              selected: value,
-              onSelected: onSelected,
+          : AppListTrailing.widget(
+              AppMenuButton<T>(
+                icon: Icons.expand_more,
+                tooltip: tooltip,
+                options: [
+                  for (final choice in {...choices, value})
+                    AppMenuOption(value: choice, label: label(choice)),
+                ],
+                selected: value,
+                onSelected: onSelected,
+              ),
             ),
     );
   }

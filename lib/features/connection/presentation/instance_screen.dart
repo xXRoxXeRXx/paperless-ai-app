@@ -1,29 +1,266 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/capabilities/capabilities.dart';
+import '../../../core/capabilities/capabilities_text.dart';
+import '../../../core/connection/connection_controller.dart';
+import '../../../core/instance/instance_error_text.dart';
+import '../../../core/instance/session_info.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_list_item.dart';
+import '../../../core/widgets/app_segmented_list.dart';
+import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import 'instance_details.dart';
+import '../../home/presentation/user_avatar.dart';
 
-/// The connected Instance: its address, archive mode, version and user,
-/// with a way to check again. Opened from the Instance row of Settings.
-class InstanceScreen extends StatelessWidget {
+/// The connected account and Instance: account header, Instance details
+/// (address, archive mode, Paperless-AI version), detected Capabilities,
+/// and a "check again" action. Opened from the Instance row of Settings.
+///
+/// The Instance does not tell when a key expires, so no expiry is shown.
+class InstanceScreen extends ConsumerWidget {
   const InstanceScreen({super.key});
 
+  static const _tone = AppIconTone.secondary;
+
+  String _accessText(AppLocalizations l10n, Access access) => switch (access) {
+    Access.available => l10n.capabilityAvailable,
+    Access.disabledOnInstance => l10n.capabilityDisabledOnInstance,
+    Access.missingPermission => l10n.capabilityMissingPermission,
+    Access.noWritableLibrary => l10n.capabilityNoWritableLibrary,
+  };
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(AppLocalizations.of(context).connectionInstance),
-    ),
-    body: SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacingTokens.md,
-          AppSpacingTokens.sm,
-          AppSpacingTokens.md,
-          AppSpacingTokens.lg,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final url = ref.watch(connectedInstanceUrlProvider) ?? '';
+    final state = ref.watch(capabilitiesProvider);
+    final failed = state.hasError && !state.isLoading;
+    final caps = state.value;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.connectionInstance)),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacingTokens.md,
+            AppSpacingTokens.sm,
+            AppSpacingTokens.md,
+            AppSpacingTokens.lg,
+          ),
+          children: [
+            if (caps != null && caps.userName != null) ...[
+              _AccountHeader(caps: caps),
+              const SizedBox(height: AppSpacingTokens.lg),
+            ],
+            AppSegmentedList(
+              children: [
+                AppListItem(
+                  leading: const AppListLeading.tonalIcon(
+                    Icons.dns_outlined,
+                    tone: _tone,
+                  ),
+                  title: l10n.connectionInstance,
+                  subtitle: url,
+                  monospaceSubtitle: true,
+                ),
+                if (failed)
+                  AppListItem(
+                    leading: const AppListLeading.tonalIcon(
+                      Icons.error_outline,
+                      tone: AppIconTone.error,
+                    ),
+                    title: l10n.capabilitiesCheckFailed,
+                    subtitle: errorText(l10n, state.error),
+                  )
+                else if (caps != null) ...[
+                  AppListItem(
+                    leading: const AppListLeading.tonalIcon(
+                      Icons.inventory_2_outlined,
+                      tone: _tone,
+                    ),
+                    title: l10n.connectionArchiveMode,
+                    subtitle: archiveModeText(l10n, caps.archiveMode),
+                  ),
+                  AppListItem(
+                    leading: const AppListLeading.tonalIcon(
+                      Icons.tag,
+                      tone: _tone,
+                    ),
+                    title: l10n.connectionVersion,
+                    subtitle: caps.instanceVersion,
+                    monospaceSubtitle: true,
+                  ),
+                ] else if (state.isLoading)
+                  AppListItem(
+                    leading: const AppListLeading.tonalIcon(
+                      Icons.hourglass_empty,
+                      tone: _tone,
+                    ),
+                    title: l10n.homeCapabilitiesChecking,
+                  ),
+              ],
+            ),
+            if (caps != null) ...[
+              const SizedBox(height: AppSpacingTokens.lg),
+              AppSegmentedList(
+                children: [
+                  AppListItem(
+                    leading: AppListLeading.tonalIcon(
+                      Icons.forum_outlined,
+                      tone: caps.archiveChat.isAvailable
+                          ? AppIconTone.primary
+                          : _tone,
+                    ),
+                    title: l10n.homeArchiveChat,
+                    subtitle: _accessText(l10n, caps.archiveChat),
+                  ),
+                  AppListItem(
+                    leading: AppListLeading.tonalIcon(
+                      Icons.chat_bubble_outline,
+                      tone: caps.documentChat.isAvailable
+                          ? AppIconTone.primary
+                          : _tone,
+                    ),
+                    title: l10n.chatDocumentTitle,
+                    subtitle: _accessText(l10n, caps.documentChat),
+                  ),
+                  AppListItem(
+                    leading: AppListLeading.tonalIcon(
+                      Icons.upload_file_outlined,
+                      tone: caps.upload.isAvailable
+                          ? AppIconTone.primary
+                          : _tone,
+                    ),
+                    title: l10n.uploadTitle,
+                    subtitle: _accessText(l10n, caps.upload),
+                  ),
+                  AppListItem(
+                    leading: AppListLeading.tonalIcon(
+                      Icons.calendar_month_outlined,
+                      tone: caps.calendar.isAvailable
+                          ? AppIconTone.primary
+                          : _tone,
+                    ),
+                    title: l10n.calendarTitle,
+                    subtitle: _accessText(l10n, caps.calendar),
+                  ),
+                  AppListItem(
+                    leading: AppListLeading.tonalIcon(
+                      Icons.delete_outline,
+                      tone: caps.canDelete ? AppIconTone.primary : _tone,
+                    ),
+                    title: l10n.detailDelete,
+                    subtitle: caps.canDelete
+                        ? l10n.capabilityAvailable
+                        : l10n.capabilityMissingPermission,
+                  ),
+                  if (caps.hasLibraries)
+                    AppListItem(
+                      leading: AppListLeading.tonalIcon(
+                        Icons.library_books_outlined,
+                        tone: caps.libraries.isNotEmpty
+                            ? AppIconTone.primary
+                            : _tone,
+                      ),
+                      title: l10n.connectionLibraries,
+                      subtitle: caps.libraries.isEmpty
+                          ? l10n.connectionLibrariesNone
+                          : caps.libraries.map((l) => l.name).join(', '),
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: AppSpacingTokens.lg),
+            AppSegmentedList(
+              children: [
+                AppListItem(
+                  leading: const AppListLeading.tonalIcon(
+                    Icons.refresh,
+                    tone: _tone,
+                  ),
+                  title: l10n.capabilitiesCheckAgain,
+                  enabled: !state.isLoading,
+                  onTap: () =>
+                      ref.read(capabilitiesProvider.notifier).recheck(),
+                ),
+              ],
+            ),
+          ],
         ),
-        children: const [InstanceDetails()],
       ),
-    ),
-  );
+    );
+  }
+}
+
+class _AccountHeader extends StatelessWidget {
+  const _AccountHeader({required this.caps});
+
+  final Capabilities caps;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final roleLabel = switch (caps.userRole) {
+      UserRole.admin => l10n.connectionRoleAdmin,
+      UserRole.member => l10n.connectionRoleMember,
+      null => null,
+    };
+    final showHandle =
+        caps.displayName != null &&
+        caps.username != null &&
+        caps.displayName != caps.username;
+
+    return AppCard(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacingTokens.md),
+        child: Row(
+          children: [
+            const UserAvatarCircle(size: AppSizeTokens.fab),
+            const SizedBox(width: AppSpacingTokens.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    caps.userName!,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: AppTypeTokens.emphasis,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (showHandle) ...[
+                    const SizedBox(height: AppSpacingTokens.xxs),
+                    Text(
+                      '@${caps.username}',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        fontFamily: AppTypeTokens.monospaceFamily,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                  if (roleLabel != null) ...[
+                    const SizedBox(height: AppSpacingTokens.xs),
+                    Text(
+                      roleLabel,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: scheme.primary,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

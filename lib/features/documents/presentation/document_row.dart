@@ -105,13 +105,13 @@ class DocumentListRow extends ConsumerWidget {
     }
 
     return AppListItem(
-      leading: leading,
+      leading: AppListLeading.widget(leading),
       overline: correspondent,
       title: title,
       titleMaxLines: 1,
-      trailingText: created == null
+      trailing: created == null
           ? null
-          : documentShortDate(context, created!, now),
+          : AppListTrailing.text(documentShortDate(context, created!, now)),
       subtitle: hasSnippet || tagNames.isEmpty ? null : tagNames.join(' · '),
       subtitleMaxLines: 2,
       below: hasSnippet

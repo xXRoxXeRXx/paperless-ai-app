@@ -27,12 +27,15 @@ class ConnectionSettings extends ConsumerWidget {
     return SettingsGroup(
       children: [
         AppListItem(
-          leading: const UserAvatarCircle(size: AppSizeTokens.tonalIcon),
+          leading: const AppListLeading.widget(
+            UserAvatarCircle(size: AppSizeTokens.tonalIcon),
+          ),
           title: userName ?? l10n.connectionInstance,
           subtitle: url,
           monospaceSubtitle: true,
-          singleLine: true,
-          trailingIcon: Icons.chevron_right,
+          titleMaxLines: 1,
+          subtitleMaxLines: 1,
+          trailing: const AppListTrailing.icon(Icons.chevron_right),
           onTap: () => context.push(AppRoutes.instance),
         ),
         const _SignOutRow(),
@@ -67,8 +70,10 @@ class _SignOutRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     return AppListItem(
-      leadingIcon: Icons.logout,
-      leadingIconTone: AppIconTone.error,
+      leading: const AppListLeading.tonalIcon(
+        Icons.logout,
+        tone: AppIconTone.error,
+      ),
       title: l10n.disconnectButton,
       subtitle: l10n.disconnectSubtitle,
       onTap: () => _confirmSignOut(context, ref),

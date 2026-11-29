@@ -27,27 +27,12 @@ Future<void> showAppearanceSheet(BuildContext context) {
               ),
             ),
             const SizedBox(height: AppSpacingTokens.md),
-            const AppearanceControls(),
+            const ThemeModeSelector(),
+            const SizedBox(height: AppSpacingTokens.lg),
+            const AccentPicker(),
           ],
         ),
       );
     },
-  );
-}
-
-/// Theme mode and the five accent swatches: the appearance choices of
-/// the [showAppearanceSheet]. Choices apply and persist at once.
-class AppearanceControls extends StatelessWidget {
-  const AppearanceControls({super.key});
-
-  @override
-  Widget build(BuildContext context) => const Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      ThemeModeSelector(),
-      SizedBox(height: AppSpacingTokens.lg),
-      AccentPicker(),
-    ],
   );
 }

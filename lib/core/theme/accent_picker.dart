@@ -89,7 +89,6 @@ class _Swatch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final tokens = context.tokens;
     final preview = AppTheme.colorScheme(
       Theme.of(context).brightness,
       accent,
@@ -109,7 +108,7 @@ class _Swatch extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(AppSpacingTokens.xs),
           child: AnimatedContainer(
-            duration: tokens.motionMedium,
+            duration: AppMotionTokens.medium,
             // Not springy: an overshoot would make the padding negative.
             curve: AppMotionTokens.standard,
             width: AppSizeTokens.tonalIcon,
@@ -137,8 +136,8 @@ class _Swatch extends StatelessWidget {
                       color: preview.onPrimary,
                     ),
                   AnimatedScale(
-                    duration: tokens.motionMedium,
-                    curve: tokens.springCurve,
+                    duration: AppMotionTokens.medium,
+                    curve: AppMotionTokens.springy,
                     scale: selected ? 1 : 0,
                     child: Icon(
                       Icons.check,

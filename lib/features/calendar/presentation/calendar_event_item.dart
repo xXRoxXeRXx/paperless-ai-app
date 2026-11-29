@@ -28,11 +28,16 @@ class CalendarEventItem extends ConsumerWidget {
     final when = calendarRelativeDayText(l10n, days);
     final document = event.documentTitle ?? l10n.calendarUntitledDocument;
     return AppListItem(
-      leading: CalendarDayBadge(day: event.day, isToday: days == 0),
+      leading: AppListLeading.widget(
+        CalendarDayBadge(day: event.day, isToday: days == 0),
+      ),
       title: event.title,
-      trailingText: event.time == null ? when : '$when · ${event.time}',
+      trailing: AppListTrailing.text(
+        event.time == null ? when : '$when · ${event.time}',
+      ),
       subtitle: '${calendarKindText(l10n, event.kind)} · $document',
-      singleLine: true,
+      titleMaxLines: 1,
+      subtitleMaxLines: 1,
       onTap: () => context.push(AppRoutes.documentDetail(event.documentId)),
     );
   }
