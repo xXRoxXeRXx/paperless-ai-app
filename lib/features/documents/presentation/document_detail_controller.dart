@@ -35,11 +35,16 @@ SharedFile sharedDocumentFile({
   String? originalExtension;
   final dot = base.lastIndexOf('.');
   if (original != null && dot > 0) {
-    originalExtension = base.substring(dot + 1);
+    final candidate = base.substring(dot + 1);
+    // The Instance controls this text: only a short alphanumeric extension
+    // may reach the file name.
+    if (RegExp(r'^[A-Za-z0-9]{1,10}$').hasMatch(candidate)) {
+      originalExtension = candidate;
+    }
     base = base.substring(0, dot);
   }
   base = base.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1F]'), '_').trim();
-  if (base.isEmpty) base = fallbackName;
+  if (base.isEmpty || RegExp(r'^\.+$').hasMatch(base)) base = fallbackName;
   final extension = file.extension ?? originalExtension;
   return SharedFile(
     bytes: file.bytes,

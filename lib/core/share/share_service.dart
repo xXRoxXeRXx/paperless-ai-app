@@ -1,6 +1,6 @@
-import 'dart:io';
-import 'dart:typed_data';
+﻿import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:open_filex/open_filex.dart';
@@ -49,18 +49,40 @@ class DeviceShareService implements ShareService {
 
   final Future<Directory> Function() _directory;
 
-  Future<File> _write(SharedFile file) async {
+  /// Writes [file] into the shared folder, replacing its previous content.
+  /// The name is reduced to a plain file name, and the target must stay
+  /// inside the folder; throws a [FileSystemException] otherwise.
+  @visibleForTesting
+  Future<File> write(SharedFile file) async {
+    final name = file.name
+        .split(RegExp(r'[\\/]'))
+        .where((part) => part.isNotEmpty)
+        .lastOrNull
+        ?.replaceAll(RegExp(r'[:*?"<>|\x00-\x1F]'), '_')
+        .trim();
+    if (name == null || name.isEmpty || RegExp(r'^\.+$').hasMatch(name)) {
+      throw FileSystemException('Invalid file name', file.name);
+    }
     final directory = await _directory();
     if (await directory.exists()) await directory.delete(recursive: true);
     await directory.create(recursive: true);
-    final out = File('${directory.path}${Platform.pathSeparator}${file.name}');
+    final root = await directory.resolveSymbolicLinks();
+    final out = File('$root${Platform.pathSeparator}$name');
+    final parent = await out.parent.resolveSymbolicLinks();
+    if (parent != root ||
+        !out.absolute.path.startsWith('$root${Platform.pathSeparator}')) {
+      throw FileSystemException(
+        'File name leaves the shared folder',
+        file.name,
+      );
+    }
     await out.writeAsBytes(file.bytes, flush: true);
     return out;
   }
 
   @override
   Future<void> share(SharedFile file) async {
-    final written = await _write(file);
+    final written = await write(file);
     await SharePlus.instance.share(
       ShareParams(
         files: [XFile(written.path, mimeType: file.mimeType, name: file.name)],
@@ -75,7 +97,7 @@ class DeviceShareService implements ShareService {
 
   @override
   Future<bool> openInOtherApp(SharedFile file) async {
-    final written = await _write(file);
+    final written = await write(file);
     final result = await OpenFilex.open(written.path, type: file.mimeType);
     return switch (result.type) {
       ResultType.done => true,
@@ -104,3 +126,4 @@ final shareServiceProvider = Provider<ShareService>(
     },
   ),
 );
+
