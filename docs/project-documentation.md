@@ -1,0 +1,623 @@
+# Project Documentation
+
+A complete technical description of the Paperless-AI Mobile App: what it does, how it is built, how data flows through it, and how to work on it. It complements the shorter, focused documents next to it:
+
+| Document | Covers |
+|---|---|
+| [README.md](../README.md) | Features, requirements, quick start |
+| [GLOSSARY.md](../GLOSSARY.md) | Domain vocabulary (use these terms everywhere) |
+| [docs/adr/](adr/) | Architecture Decision Records |
+| [docs/design.md](design.md) | UI rules: Material 3 tokens, components, patterns |
+| [docs/ios-share-extension.md](ios-share-extension.md) | One-time Xcode setup for the iOS Share Extension |
+| [CONTRIBUTING.md](../CONTRIBUTING.md) | Contribution workflow and conventions |
+| [SECURITY.md](../SECURITY.md) | Vulnerability reporting and security notes |
+
+Capitalized domain terms (Instance, Document, Library, Capabilities, …) are used exactly as defined in the glossary.
+
+## Contents
+
+1. [Purpose and scope](#1-purpose-and-scope)
+2. [Technology stack](#2-technology-stack)
+3. [Repository layout](#3-repository-layout)
+4. [Architecture](#4-architecture)
+5. [App start and routing](#5-app-start-and-routing)
+6. [Connection and authentication](#6-connection-and-authentication)
+7. [The Instance client](#7-the-instance-client)
+8. [Capabilities](#8-capabilities)
+9. [Paperless-AI API reference](#9-paperless-ai-api-reference)
+10. [Features](#10-features)
+11. [Data kept on the device](#11-data-kept-on-the-device)
+12. [Security and privacy](#12-security-and-privacy)
+13. [Localization](#13-localization)
+14. [Theme and design system](#14-theme-and-design-system)
+15. [Testing](#15-testing)
+16. [Build, CI and release](#16-build-ci-and-release)
+17. [Platform specifics](#17-platform-specifics)
+18. [Working on the code](#18-working-on-the-code)
+
+---
+
+## 1. Purpose and scope
+
+The app is an unofficial community client for [Paperless-AI](https://github.com/clusterzx/paperless-ai) on Android and iOS. It connects to exactly one self-hosted **Instance** at a time and lets the user:
+
+- browse, filter, search (keyword and semantic) and view **Documents**,
+- ask questions across the whole archive (**Archive Chat**) or about one Document (**Document Chat**), with cited **Sources**,
+- upload PDFs and images (picker, share sheet, camera scanner) and follow their **Processing Status**,
+- see dates found in Documents (**Calendar**),
+- protect the app with the device's biometrics / screen lock.
+
+**Out of scope by decision:** talking to Paperless-ngx directly. The app uses only the Instance's own `/api/*` surface; in **Companion Mode** the Instance forwards to Paperless-ngx behind the same endpoints ([ADR 0001](adr/0001-talk-only-to-paperless-ai-api.md)).
+
+**Server requirements:** Paperless-AI **4.8.0 or newer** (`minimumInstanceVersion` in `lib/core/instance/instance_version.dart`; native app sign-in via `POST /api/auth/token` first appears there), reachable over **HTTPS**, with first-time setup completed.
+
+**Device requirements:** Android 8.0 (API 26, `minSdk = 26`) or iOS 15.0.
+
+---
+
+## 2. Technology stack
+
+| Area | Choice | Notes |
+|---|---|---|
+| Framework | Flutter 3.50 (stable), Dart `^3.14.0` | CI pins `3.50.1` |
+| UI widgets | `material_ui`, `cupertino_ui` | The unbundled Material/Cupertino packages, not the SDK-internal ones |
+| State management | `flutter_riverpod` 3 | `Provider`, `Notifier`, `AsyncNotifier`; no code generation |
+| Routing | `go_router` 18 | One router, `StatefulShellRoute` for tabs |
+| HTTP | `dio` 5 | Wrapped exclusively by `InstanceClient` |
+| Secure storage | `flutter_secure_storage` | Keychain (iOS) / Keystore-backed (Android) |
+| Preferences | `shared_preferences` (`SharedPreferencesAsync`) | Settings, install marker, pending uploads |
+| PDF rendering | `pdfrx` | In-app PDF viewer |
+| Markdown | `flutter_markdown_plus`, `markdown` | Chat answers |
+| Scanner | `flutter_doc_scanner` | ML Kit (Android), VisionKit (iOS) |
+| Files in/out | `file_picker`, `receive_sharing_intent`, `share_plus`, `open_filex` | |
+| Device auth | `local_auth` (+ `_android`, `_darwin`) | App lock |
+| Colour | `dynamic_color` | Android 12+ wallpaper seed |
+| Misc | `device_info_plus`, `package_info_plus`, `path_provider`, `url_launcher`, `intl` | |
+| Lints | `flutter_lints` 6 | `analysis_options.yaml` |
+
+Fonts (Roboto, Roboto Mono) and the brand logo are bundled under `assets/` with their licences; they are registered with Flutter's licence registry in `lib/app/bundled_licences.dart`.
+
+---
+
+## 3. Repository layout
+
+```
+lib/
+├── main.dart                  Entry point: error hooks → log file, ProviderScope
+├── app/                       Root widget, router, messenger, bundled licences
+├── core/                      Cross-feature building blocks (no screens)
+│   ├── instance/              THE network layer: InstanceClient, errors, URL, paging, session
+│   ├── connection/            ConnectionController + instanceClientProvider
+│   ├── capabilities/          Capability detection and derivation
+│   ├── credentials/           Credentials model + secure store
+│   ├── cache/                 Disk LRU cache for thumbnails and files
+│   ├── chat_history/          On-device store for past chats
+│   ├── upload/                UploadFile, picker, share intake, pending-upload store
+│   ├── scan/                  Document scanner + camera permission seams
+│   ├── lock/                  App lock settings, device authenticator, app-switcher privacy
+│   ├── logging/               Local diagnostic log (JSONL ring buffer)
+│   ├── preferences/           PreferenceStore + EnumPreference helper
+│   ├── theme/                 Tokens, light/dark theme, accent, theme mode
+│   ├── widgets/               App* wrappers around Material components
+│   └── app_info, clock, format, install, links, share, unset.dart
+├── features/<feature>/
+│   ├── data/                  Repositories and models (talk to InstanceClient)
+│   └── presentation/          Screens, widgets, controllers (Riverpod notifiers)
+└── l10n/                      app_en.arb, app_de.arb (+ generated/, git-ignored)
+
+test/                          Mirrors lib/; test/support/ holds fakes and helpers
+android/, ios/                 Platform projects (method channels, manifest, Share Extension)
+assets/brand, assets/fonts     Bundled logo and fonts with licences
+docs/                          This documentation, ADRs, design rules
+.github/                       CI and release workflows, issue templates
+```
+
+Features: `app_lock`, `calendar`, `chat`, `connect`, `connection` (Instance info screen), `documents`, `home` (Overview), `scan`, `settings`, `shell` (tab scaffold), `start`, `upload`.
+
+---
+
+## 4. Architecture
+
+### 4.1 Layers
+
+```mermaid
+flowchart TD
+    UI["Screens & widgets<br/>features/*/presentation"] --> CTRL["Controllers<br/>Notifier / AsyncNotifier"]
+    CTRL --> REPO["Repositories<br/>features/*/data"]
+    CTRL --> CAPS["capabilitiesProvider"]
+    REPO --> CLIENT["instanceClientProvider<br/>InstanceClient"]
+    CAPS --> CLIENT
+    CLIENT -->|"HTTPS + x-api-key"| INSTANCE[("Paperless-AI Instance")]
+    REPO --> CACHE["AppCache"]
+    CTRL --> STORES["Device stores<br/>chat history, preferences,<br/>pending uploads, logs"]
+    CONN["ConnectionController"] --> CREDS["CredentialStore"]
+    CONN -.builds.-> CLIENT
+```
+
+Rules that hold across the codebase:
+
+1. **Only `lib/core/instance/` talks to the network.** Feature code obtains the client via `instanceClientProvider` (directly or through a repository provider) and never imports `dio`.
+2. **Repositories are null while disconnected.** Every `xxxRepositoryProvider` returns `null` without a connection and is rebuilt when the connection changes, so no request can leak to a previous Instance.
+3. **Features decide from `Capabilities`, never from archive mode or scopes directly** (see [§8](#8-capabilities)).
+4. **Every device dependency is a seam**: an `abstract interface class` plus a `Provider` holding the real implementation. Tests override the provider with a fake (see [§15](#15-testing)).
+5. **UI uses the `App*` wrappers** in `lib/core/widgets/`, never Material widgets directly ([design.md](design.md)).
+6. **No hard-coded user-visible strings**; everything comes from `AppLocalizations`.
+
+### 4.2 Riverpod conventions
+
+- Global providers are top-level `final` variables next to the class they expose.
+- Long-lived, connection-scoped state (upload queue, Archive Chat) lives in `Notifier`s that `ref.watch` a repository provider; a new connection therefore resets them automatically.
+- `AsyncNotifierProvider(retry: (_, _) => null)` is used where failures are shown with an explicit "check again" action instead of automatic retries (Capabilities).
+- Sequential writes to device stores are serialized with a simple future queue (`_serial` / `_serially`) so concurrent operations never interleave (cache, log store, chat history).
+
+### 4.3 Seams at a glance
+
+| Seam (interface) | Real implementation | Provider |
+|---|---|---|
+| HTTP adapter | dio's IO adapter (`null`) | `instanceHttpAdapterProvider` |
+| `CredentialStore` | `SecureCredentialStore` | `credentialStoreProvider` |
+| `AppCache` | `DiskAppCache` | `appCacheProvider` |
+| `ChatHistoryStore` | `FileChatHistoryStore` | `chatHistoryStoreProvider` |
+| `PendingUploadStore` | `SharedPreferencesPendingUploadStore` | `pendingUploadStoreProvider` |
+| `PreferenceStore` | `SharedPreferenceStore` | `preferenceStoreProvider` |
+| `InstallMarker` | `SharedPreferencesInstallMarker` | `installMarkerProvider` |
+| `AppLogStore` | `FileAppLogStore` | `appLogStoreProvider` |
+| `DocumentPicker` | `DeviceDocumentPicker` | `documentPickerProvider` |
+| `ShareIntake` | `DeviceShareIntake` | `shareIntakeProvider` |
+| `DocumentScanner` | `DeviceDocumentScanner` | `documentScannerProvider` |
+| `CameraPermission` | `DeviceCameraPermission` | `cameraPermissionProvider` |
+| `DeviceAuthenticator` | `LocalAuthDeviceAuthenticator` | `deviceAuthenticatorProvider` |
+| `AppSwitcherPrivacy` | `DeviceAppSwitcherPrivacy` | `appSwitcherPrivacyProvider` |
+| Clock | `DateTime.now` | `nowProvider` |
+
+Further seams exist for link opening and sharing (`core/links`, `core/share`) and device name (`core/app_info`).
+
+---
+
+## 5. App start and routing
+
+### 5.1 Start sequence
+
+1. `main()` registers bundled licences, creates the `FileAppLogStore`, and hooks `FlutterError.onError` and `PlatformDispatcher.onError` so uncaught errors land in the local log.
+2. `ProviderScope` wraps `PaperlessAiApp` (`lib/app/app.dart`), which wires theme (accent + dynamic seed), theme mode, localization delegates, the router, and the `AppLockGate`. It also watches `sharedFilesInboxProvider` so share-sheet files are received for the whole app lifetime.
+3. The router starts on `/loading` while `ConnectionController.build()` runs:
+   - On the **first launch after an install** (`InstallMarker` missing) it wipes leftover credentials, cache, chat history and logs. The iOS Keychain survives uninstall; this prevents a reinstall from silently reconnecting.
+   - It reads stored credentials and becomes `Connected` (without a network call) or `Disconnected`.
+4. `capabilitiesProvider` then detects Capabilities in the background (see [§8](#8-capabilities)).
+
+### 5.2 Routes
+
+Defined once in `AppRoutes` (`lib/app/router.dart`); features never hard-code paths.
+
+| Path | Screen | Access |
+|---|---|---|
+| `/loading` | Spinner | While credentials are read |
+| `/` | `StartScreen` | Disconnected only |
+| `/connect` | `ConnectScreen` | Disconnected only |
+| `/settings`, `/settings/logs` | `SettingsScreen`, `AppLogsScreen` | Always |
+| `/home` | `HomeScreen` (Overview) — tab 1 | Connected |
+| `/home/instance` | `InstanceScreen` | Connected |
+| `/home/chats` | `ChatHistoryScreen` | Connected |
+| `/home/upload` | `UploadScreen` (open via `uploadEntryProvider`) | Connected |
+| `/home/documents` | `DocumentsScreen` — tab 2 | Connected |
+| `/home/documents/:id` | `DocumentDetailScreen` | Connected; malformed id → list |
+| `/home/documents/:id/chat` | `DocumentChatScreen` | Connected |
+| `/home/chat` | `ArchiveChatScreen` — tab 3 | Connected |
+| `/home/calendar` | `CalendarScreen` — tab 4 | Connected |
+
+The four tabs are branches of a `StatefulShellRoute.indexedStack` rendered by `AppShell` with a bottom `AppNavigationBar`; each tab keeps its own stack and scroll position, and tapping the active tab returns to its root. Detail pages use `parentNavigatorKey: rootKey`, so they cover the whole shell.
+
+### 5.3 Redirect rules
+
+The router listens to `connectionControllerProvider` and re-evaluates on each change:
+
+```mermaid
+stateDiagram-v2
+    [*] --> Loading
+    Loading --> Start: no credentials
+    Loading --> Home: credentials found
+    Start --> Connect
+    Connect --> Home: sign-in OK
+    Home --> Start: disconnect
+```
+
+- Connection still loading → `/loading`.
+- `/settings*` → always allowed.
+- Connected and on a public route (`/loading`, `/`, `/connect`) → `/home`.
+- Disconnected and on a connected route → `/`.
+
+---
+
+## 6. Connection and authentication
+
+### 6.1 Connect flow (`features/connect`)
+
+A two-step flow in `ConnectScreen`:
+
+1. **Instance URL.** `InstanceUrl.parse` normalizes input (adds `https://` if no scheme, trims trailing slashes) and rejects `http://` (`InsecureUrlError`), whitespace, query, fragment or user-info (`InvalidUrlError`). `ConnectionController.checkInstance` then calls `GET /api/session` without authentication and verifies: it is Paperless-AI, version ≥ 4.8.0, setup complete.
+2. **Sign-in.** Username and password are sent to `POST /api/auth/token` together with the device name (`deviceNameProvider`), without `scopes`, so the Instance grants its default app scopes and issues a personal **API Key**.
+   - If the Instance answers `twoFactor: true`, the screen shows an inline code prompt. The transient `ticket` is kept only in widget state; `verifyTwoFactor` exchanges ticket + code for the API Key.
+   - Password and ticket are never persisted.
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant C as ConnectScreen
+    participant CC as ConnectionController
+    participant I as Instance
+    U->>C: URL
+    C->>CC: checkInstance(url)
+    CC->>I: GET /api/session
+    I-->>CC: version, archive, setupRequired
+    U->>C: username + password
+    C->>CC: signIn(...)
+    CC->>I: POST /api/auth/token
+    alt 2FA required
+        I-->>CC: {twoFactor, ticket}
+        U->>C: code
+        C->>CC: verifyTwoFactor(ticket, code)
+        CC->>I: POST /api/auth/token {ticket, code}
+    end
+    I-->>CC: {token}
+    CC->>I: GET /api/session (x-api-key) + read probe
+    CC->>CC: store URL + API Key, state = Connected
+```
+
+### 6.2 Connection check
+
+`ConnectionController.connect(credentials)` runs `fetchUsableSession()` (reachable + supported + authenticated) and `checkReadAccess()` (the key must have the `read` scope). Only if both pass are the credentials written to the `CredentialStore` and the state switched to `Connected`. Errors are thrown as `InstanceError`s and shown by the screen (`instance_error_text.dart` maps them to localized messages).
+
+### 6.3 Disconnect
+
+`ConnectionController.disconnect()`:
+
+1. best-effort revokes the API Key (`DELETE /api/auth/token`), never blocking on failure,
+2. clears credentials, the `AppCache`, the chat history, the pending-upload list and the local logs,
+3. switches to `Disconnected` → the router returns to `/`.
+
+### 6.4 Client lifecycle
+
+`instanceClientProvider` builds one `InstanceClient` per `Connected` state (with an `onError` hook that writes sanitized log entries) and closes it when the connection changes. All repository providers watch it.
+
+---
+
+## 7. The Instance client
+
+`lib/core/instance/instance_client.dart` is the only code that performs network I/O.
+
+### 7.1 Guarantees
+
+- **HTTPS only.** It accepts an `InstanceUrl`, which cannot hold `http://`.
+- **No redirects** (`followRedirects: false`): a 3xx is treated as `NotPaperlessAiError`, preventing silent downgrades or login-page captures.
+- **API Key only in the `x-api-key` header**, never in URLs (thumbnails and files are fetched as bytes, not image URLs). No logging interceptor is installed.
+- **15 s** connect/send/receive timeout; chat streams allow **60 s** of silence (the Instance sends a keep-alive every 15 s).
+- **Every failure becomes an `InstanceError`**; the rest of the app never sees dio or socket exceptions.
+
+### 7.2 Error model (`instance_error.dart`)
+
+| Error | Cause |
+|---|---|
+| `InvalidUrlError`, `InsecureUrlError` | URL input rejected |
+| `UnreachableError` | DNS/TCP failure, broken stream |
+| `CertificateError` | TLS handshake failed |
+| `TimeoutError` | No answer in time |
+| `UnauthorizedError` | 401: key invalid, expired or revoked |
+| `InvalidCredentialsError`, `PasswordSignInDisabledError` | Sign-in failures |
+| `InvalidTwoFactorCodeError`, `TwoFactorTicketExpiredError`, `TwoFactorLockedError` | 2FA failures |
+| `MissingScopeError(scope)` | 403 `scope_missing` (scope parsed from the message) |
+| `ForbiddenError(code)` | Other 403 |
+| `NotFoundError` | 404 |
+| `ConflictError` | 409 (feature off, wrong archive mode) |
+| `RateLimitedError(retryAfter)` | 429, `Retry-After` in seconds or HTTP date |
+| `BadRequestError` | Other 4xx |
+| `InternalError` | 5xx |
+| `NotPaperlessAiError` | Non-JSON, HTML, redirect, malformed answer |
+| `UnsupportedVersionError` | Instance older than 4.8.0 |
+| `InstanceNotSetUpError` | Setup not completed |
+
+None of them carries the API Key, so they are safe to log and display.
+
+### 7.3 Request helpers
+
+| Method | Use |
+|---|---|
+| `getJson`, `postJson`, `delete` | Plain JSON calls |
+| `getPage<T>` | Cursor-paged lists: always sends `limit`, passes `cursor` back unchanged; the query must stay identical across pages (a cursor from another sort is rejected as `invalid_cursor`) |
+| `getBinary` | Thumbnails and files; returns bytes + content type |
+| `postMultipart` | Upload with fields, files, extra headers (`Idempotency-Key`) and send progress |
+| `postEventStream` | Server-sent events (chat); cancelling the subscription closes the connection and stops the Instance |
+| `probeScopes` | Side-effect-free scope probes (see §8) |
+
+**Quiet requests** (Capability detection, sign-in) do not announce permission errors. All other `MissingScopeError`/`ForbiddenError`s are published on `permissionErrors`, which triggers a Capability re-check.
+
+---
+
+## 8. Capabilities
+
+`lib/core/capabilities/capabilities.dart`. Features must read `capabilitiesProvider` instead of inspecting the archive mode or scopes.
+
+### 8.1 Detection
+
+`CapabilitiesController` runs on app start, after each connect, on `recheck()`, and whenever the client reports a permission error:
+
+1. `GET /api/session` (authenticated) → version, archive mode, `features.rag`, `features.calendar`, user.
+2. **Scope probes**, sequential, each designed to be rejected by the Instance *after* its scope check and *before* doing anything:
+   - `read`: `GET /api/documents?limit=1&count=false`
+   - `chat`: `POST /api/rag/search {}`
+   - `upload`: `POST /api/documents/upload {}`
+   - `delete`: `DELETE /api/documents/-1`
+   A 400/404/success means the scope is present; `MissingScopeError` means it is not.
+3. `GET /api/libraries` if the archive has Libraries and the key can read.
+
+### 8.2 Derivation
+
+Each function gets an `Access` value: `available`, `missingPermission`, `disabledOnInstance`, or `noWritableLibrary`.
+
+| Capability | Rule |
+|---|---|
+| `canRead` | `read` scope |
+| `canDelete` / `canDeleteDocument(libraryId)` | `delete` scope; with Libraries also write access (editor/owner/admin) to that Library |
+| `documentChat` | `chat` scope |
+| `archiveChat` | `chat` scope **and** `features.rag` on the Instance |
+| `upload` | `upload` scope; with Libraries at least one writable Library |
+| `calendar` | `read` scope **and** `features.calendar` |
+| `hasLibraries`, `libraries`, `uploadLibraries` | Built-in Archive only |
+| Semantic search | `chat` scope (`semanticSearchAvailableProvider`) |
+
+The UI hides or explains unavailable functions (`capabilities_text.dart`, `CapabilitiesStateView`, `ChatUnavailableView`).
+
+---
+
+## 9. Paperless-AI API reference
+
+Every endpoint the app calls (all relative to the Instance URL, all with `x-api-key` once connected):
+
+| Method & path | Purpose | Caller |
+|---|---|---|
+| `GET /api/session` | Discovery: version, archive mode, features, user, authenticated | `InstanceClient` |
+| `POST /api/auth/token` | Sign in (username/password/deviceName) or complete 2FA (ticket/code) | `InstanceClient` |
+| `DELETE /api/auth/token` | Revoke the API Key on disconnect | `InstanceClient` |
+| `GET /api/libraries` | Readable Libraries and the user's role in each | `InstanceClient` |
+| `GET /api/documents` | Cursor-paged Document list (`sort`, `q`, `tags`/`tagsAll`/`tagsNone`, `correspondent`, `documentType`, `createdFrom/To`, `addedFrom/To`, `library`, `limit`, `cursor`) | `DocumentsRepository` |
+| `GET /api/documents/facets` | Counts behind filter options for the current query | `DocumentsRepository` |
+| `GET /api/documents/:id` | Document detail; also Processing Status polling | `DocumentsRepository`, `UploadRepository` |
+| `GET /api/documents/:id/file` | Original file bytes | `DocumentsRepository` |
+| `GET /api/documents/:id/thumb` | Thumbnail bytes | `DocumentsRepository` |
+| `DELETE /api/documents/:id` | Delete a Document | `DocumentsRepository` |
+| `POST /api/documents/upload` | Multipart upload, one file per request, `Idempotency-Key` header | `UploadRepository` |
+| `GET /api/metadata` | Names of tags, correspondents, document types | `DocumentsRepository` |
+| `POST /api/rag/search` | Semantic search `{query}` | `DocumentsRepository` |
+| `POST /api/rag/chat` | Archive Chat (SSE) `{question, history, filters?}` | `ChatRepository` |
+| `GET /api/rag/filters` | Allowed Archive Chat filter values | `ChatRepository` |
+| `POST /api/chat/document/:id` | Document Chat (SSE) `{message, history}` | `ChatRepository` |
+| `GET /api/calendar` | Dates found in Documents (`from=YYYY-MM-DD`) | `CalendarRepository` |
+| `GET /api/users/:id/avatar` | Profile picture (path from session, fetched as bytes) | Overview avatar |
+
+---
+
+## 10. Features
+
+### 10.1 Overview (`features/home`)
+
+The first tab. A floating search app bar (logo mark, `OverviewSearch`, `UserAvatar` that opens Settings) over a greeting, recent Documents, upcoming Calendar dates and recent chats. The avatar bytes come through the Instance client; without a picture it shows initials on `primaryContainer`.
+
+### 10.2 Documents (`features/documents`)
+
+- **Query model.** `DocumentQuery` is an immutable value (sort, keyword text, `TagFilter` with any/all/none, correspondents, document types, created/added `DayRange`, Library). Any change restarts paging from the first page because cursors are query-bound. Changing the Library drops tag/correspondent/type filters, since those ids are namespaced per Library.
+- **List.** `DocumentListController` loads pages of 25 via `getPage`; list or grid view (`DocumentViewMode`, persisted as preference `documents_view_mode`).
+- **Filters.** `AppFilterSheet` with categories Tags | Correspondent | Document type | Date, option counts from `/api/documents/facets`, names from `/api/metadata`.
+- **Semantic search.** `POST /api/rag/search`, no paging or filters; results shown with snippets (`SnippetText` renders `<mark>` highlights as text, never HTML). Requires the `chat` scope.
+- **Detail.** Metadata, tags (tapping filters the list), PDF viewer (`pdfrx`) or image, share / open in another app, Document Chat entry, delete (with confirmation, only if `canDeleteDocument`).
+- **Multi-select.** Long-press starts selecting several Documents to delete them together (`document_multiselect.dart`); the selection resets when the connection or query changes.
+- **Caching.** Thumbnails (`thumb/<id>`) and files (`file/<id>`) go read-through the `AppCache`; reopening a Document is instant.
+- **Split view.** From `AppBreakpoints.expanded` width on, the open Document is shown beside the list (selected row/card styling, see design.md).
+
+### 10.3 Chat (`features/chat`)
+
+**Transport.** Both chats stream server-sent events. `parseChatEvents` turns text chunks into typed `ChatEvent`s, joining split events, skipping comments (`: ping`), unknown fields/types and malformed JSON:
+
+| Event | Meaning |
+|---|---|
+| `ChatStatus(message)` | Transient progress text ("Searching…"), replaced by the next status or the answer |
+| `ChatSources([...])` | Archive Chat only, once before the text: cited Documents with number, title, snippet, score |
+| `ChatDelta(text)` | Next piece of the answer (Markdown) |
+| `ChatDone` | Answer complete |
+| `ChatStreamError(message)` | Instance failed while answering (free text) |
+
+**Controllers.** `ChatController` (abstract) holds one conversation: ask, stop (cancels the stream → closes the connection), regenerate the latest answer, load/continue from history. Up to `ChatRepository.maxHistory` (50) earlier successful turns are sent with each question. `ArchiveChatController` adds filters (date range, correspondent, document type — no tags, the endpoint does not support them); `DocumentChatController` is a `NotifierProvider.family` keyed by Document id and not disposed when unwatched, so returning to a Document continues its conversation.
+
+**Sources.** Answers cite `[n]`; sources render as action chips that open the Document.
+
+**History.** Every ended answer is saved via `ChatHistoryController` to the `ChatHistoryStore` (one JSON file per conversation). Failed answers are not saved; a regenerate replaces the saved answer only once the new one succeeds. The history screen lists Archive and Document Chats, newest first, with delete / delete all. Disconnecting deletes the entire history.
+
+### 10.4 Upload (`features/upload`)
+
+**Entry points.** File picker (`DocumentPicker`, PDFs and images), share sheet (`ShareIntake` → `SharedFilesInbox`), and camera scan (`scan_capture.dart`). All of them end in `UploadEntry.open(files)`, which adds files to the draft and pushes `/home/upload`. Shares that arrive before the app is connected wait in the inbox and open after connecting.
+
+**Form.** Optional title, created date, tags, correspondent, document type and (Built-in Archive) target Library from `uploadLibraries`. Changing the Library clears Library-scoped metadata.
+
+**Queue (`UploadController`).**
+
+- Files are sent **one per request, sequentially**, each with a random 128-bit `Idempotency-Key`; per-file progress is shown.
+- Results: `UploadStored(id)`, `UploadDuplicate`, `UploadRejected`, `UploadFailed`, `UploadForwarded` (Companion Mode — nothing to follow).
+- **Retry** reuses the same key. If the previous attempt failed without an answer (timeout/unreachable), a `duplicate` result naming a Document is treated as the stored file itself.
+- **Processing Status** (Built-in Archive with `read`): polled every 3 s via `GET /api/documents/:id`, only while the app is in the foreground (`PollSchedule`), immediately on resume; failed checks back off exponentially and eventually stop until the user retries. 404 or missing scope stops tracking.
+- Documents still processing are kept in the `PendingUploadStore` and checked again on next start.
+- The controller lives as long as the connection, so results survive closing the form.
+
+### 10.5 Camera scanner (`features/scan`, `core/scan`)
+
+`DeviceDocumentScanner` uses the system scanner (ML Kit on Android, VisionKit on iOS) with edge detection and perspective correction, up to 100 pages per session, and returns one PDF which is read into memory and deleted from disk. Before the first iOS camera prompt the app explains why it needs the camera; if access is denied it offers the system settings (`paperless_ai/camera` channel). On Android the Play-services scanner handles the permission itself.
+
+### 10.6 Calendar (`features/calendar`)
+
+`GET /api/calendar` returns dates (appointments, due dates, deadlines) each tied to a Document. Shown as Upcoming / Past (button group), grouped by month, each with a day badge and the source Document. Available only with `read` scope and date recognition switched on at the Instance.
+
+### 10.7 Settings (`features/settings`)
+
+Groups: connection (Instance page with address, archive mode, version, user; disconnect), appearance (theme mode System/Light/Dark, accent System/iris/ocean/emerald/amber/rose — preferences `theme_mode`, `accent`), app lock, about (version, source repository, licences), and **local logs** (`AppLogsScreen`: view, copy/share with a diagnostic header, clear).
+
+### 10.8 App lock (`features/app_lock`, `core/lock`)
+
+- Off by default. Turning it on requires a successful device authentication, so nobody can enable a lock they cannot open.
+- Biometrics with device-PIN fallback (not biometric-only).
+- Re-locks after the chosen background time: immediately, 1, 5 or 15 min (default 1 min). The system prompt itself sending the app to background does not count.
+- If the device has no screen lock, the app opens unlocked and marks the lock as inactive (the owner is never locked out).
+- While locked or inactive in the switcher, `AppLockGate` paints a cover; on Android 13+ the recents screenshot is disabled via the `paperless_ai/app_lock` channel.
+
+---
+
+## 11. Data kept on the device
+
+| Data | Where | Lifetime |
+|---|---|---|
+| Instance URL + API Key | Keychain (`first_unlock_this_device`) / Android encrypted storage | Until disconnect; wiped on first launch after reinstall |
+| Thumbnails, Document files | `<cache dir>/instance_cache/`, LRU, 500 MB cap (`DiskAppCache.defaultLimitBytes`) | Until evicted or disconnect |
+| Chat history | `<support dir>/chat_history/<id>.json`, atomic write (tmp + rename), excluded from iCloud backup | Until deleted or disconnect |
+| Pending uploads (id + file name) | Shared preferences `pending_uploads` | Until processed or disconnect |
+| Settings (theme, accent, view mode, app lock) | Shared preferences | Until uninstall |
+| Install marker | Shared preferences `has_launched` | Until uninstall |
+| Diagnostic log | `<support dir>/app_logs.jsonl`, max 500 entries, messages ≤ 300 / details ≤ 1200 chars | Until cleared or disconnect |
+
+Android sets `android:allowBackup="false"`; iOS excludes the chat-history directory from backups via the `paperless_ai/backup` channel.
+
+---
+
+## 12. Security and privacy
+
+- **Transport:** HTTPS enforced at the type level (`InstanceUrl`), no redirects followed, TLS errors reported as `CertificateError` (no user override).
+- **Credentials:** only URL and the issued API Key are stored, in secure storage. Passwords and 2FA tickets live only in memory. `Credentials.toString()`, `SignInSuccess.toString()` and similar redact secrets.
+- **Key in headers only:** never in URLs, cache keys or logs; images are fetched as bytes.
+- **Least privilege:** the app asks for default app scopes and hides what the key cannot do; it re-checks Capabilities whenever the Instance refuses a request.
+- **Revocation:** disconnect revokes the API Key on the Instance and wipes all local data.
+- **Reinstall safety:** the install marker prevents reuse of Keychain leftovers.
+- **Logs:** the logger records method, path and error type, never headers, bodies, keys or Document content; entries are truncated.
+- **Rendering:** snippets and chat content are treated as text/Markdown; HTML from the Instance is never rendered.
+- **App switcher:** content hidden when the lock is on.
+- **Android permissions:** only `INTERNET`; storage/media read permissions pulled in by plugins are removed in the manifest.
+
+See [SECURITY.md](../SECURITY.md) for reporting vulnerabilities.
+
+---
+
+## 13. Localization
+
+- ARB files: `lib/l10n/app_en.arb` (template) and `app_de.arb`. Config in `l10n.yaml`; output in `lib/l10n/generated/` (generated by `flutter pub get`, excluded from analysis).
+- The app follows the device language and falls back to English (`resolveLocale` in `app.dart`); tests can force a locale via `PaperlessAiApp(locale:)`.
+- Delegates are listed explicitly because `material_ui`/`cupertino_ui` widgets need their own localization delegates, not the SDK ones.
+- To add a string: add the key to **both** ARB files, run `flutter pub get`, use `AppLocalizations.of(context).<key>`.
+- Messages the Instance sends (chat status texts, stream errors) are English and shown as they are.
+
+---
+
+## 14. Theme and design system
+
+The UI follows native Material 3 ([ADR 0002](adr/0002-native-material-3.md)); the full rulebook is [design.md](design.md). In code:
+
+- `core/theme/app_tokens.dart` — spacing, shapes, sizes and component tokens, each documented with the Jetpack Compose token it comes from.
+- `core/theme/accent_tokens.dart`, `accent_controller.dart` — accent presets and the System (dynamic colour) option.
+- `core/theme/app_theme.dart` — builds light and dark `ThemeData` once from the seed (`DynamicSchemeVariant.tonalSpot`).
+- `core/widgets/` — the `App*` wrappers every screen must use.
+
+---
+
+## 15. Testing
+
+Run with `flutter test`; CI runs it on every push and PR.
+
+### 15.1 Layout
+
+`test/` mirrors `lib/` (`core/`, `features/`, `app/`) plus `test/platform/` (checks on `AndroidManifest.xml`, app-lock and camera platform wiring) and `test/support/`.
+
+### 15.2 Fakes at the seams
+
+Tests replace the real world only at the seams listed in [§4.3](#43-seams-at-a-glance):
+
+- **`FakeInstance`** (`test/support/fake_instance.dart`) is a dio `HttpClientAdapter` that simulates a Paperless-AI Instance: archive mode (Built-in / Companion), API Keys with scopes, users, Libraries, rate limits, network failures (unreachable, certificate, timeout), upload outcomes, SSE chat streams. Because it sits below `InstanceClient`, tests exercise the real client, error mapping and parsing.
+- In-memory fakes for every device store and platform service (`fake_credential_store.dart`, `fake_app_cache.dart`, `fake_chat_history_store.dart`, `fake_document_scanner.dart`, `fake_share_intake.dart`, `fake_app_lock.dart`, …).
+
+### 15.3 Helpers
+
+- `testContainer(...)` builds a `ProviderContainer` with all connection-relevant fakes installed and disposes it after the test — for controller/repository tests.
+- `test_app.dart`, `app_shell.dart`, `archive_chat.dart` pump the real app or parts of it for widget tests.
+
+Prefer tests through public behaviour (controllers, screens) with fakes at the seams over mocking internal classes.
+
+---
+
+## 16. Build, CI and release
+
+### 16.1 Local
+
+```sh
+flutter pub get      # dependencies + l10n generation
+flutter analyze
+flutter test
+flutter run
+```
+
+### 16.2 CI (`.github/workflows/ci.yml`)
+
+On every push and pull request: Flutter 3.50.1 on Ubuntu → `pub get` → `analyze` → `test`.
+
+### 16.3 Release (`.github/workflows/release.yml`)
+
+Triggered by tags `v*`:
+
+1. Verifies the four signing secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`).
+2. Writes the keystore and `android/key.properties`.
+3. Runs analyze + test, builds a universal release APK.
+4. Publishes a GitHub Release with `paperless-ai-<tag>-android.apk` and `SHA256SUMS.txt`, auto-generated notes; tags containing `-` become pre-releases.
+
+Without `android/key.properties`, local release builds fall back to the debug key. iOS builds are made locally in Xcode.
+
+### 16.4 Versioning
+
+`pubspec.yaml` `version: <semver>+<build>`; user-facing changes go under `## [Unreleased]` in [CHANGELOG.md](../CHANGELOG.md) (Keep a Changelog, SemVer).
+
+---
+
+## 17. Platform specifics
+
+### 17.1 Android
+
+- Package / application id `io.github.xxroxxerxx.paperless_ai`, `minSdk 26`, `targetSdk` from Flutter.
+- `MainActivity` is a `FlutterFragmentActivity` (required by `local_auth`) and registers two method channels:
+  - `paperless_ai/app_lock` → `hidePreview(bool)` toggles the recents screenshot (Android 13+).
+  - `paperless_ai/camera` → `openSettings` opens the app's system settings page.
+- Intent filters receive `SEND` / `SEND_MULTIPLE` for `application/pdf` and `image/*`.
+- `allowBackup="false"`.
+
+### 17.2 iOS
+
+- Deployment target iOS 15.0.
+- `AppDelegate.swift` registers:
+  - `paperless_ai/backup` → `excludeFromBackup(path)` sets `isExcludedFromBackup` for the chat-history directory.
+  - `paperless_ai/camera` → camera permission status/request/open settings.
+- `NSFaceIDUsageDescription`, camera and photo-library usage descriptions in `Info.plist`.
+- **Share Extension:** source files are committed under `ios/ShareExtension/`, but the Xcode target must be added once on a Mac — see [ios-share-extension.md](ios-share-extension.md). App Group: `group.io.github.xxroxxerxx.paperlessAi`.
+
+---
+
+## 18. Working on the code
+
+### 18.1 Adding a feature
+
+1. Check the [glossary](../GLOSSARY.md) for the right terms and the [ADRs](adr/) for constraints.
+2. Create `lib/features/<name>/data/` with a repository that takes `InstanceClient` and a provider returning `null` while disconnected.
+3. If the function depends on a scope or Instance switch, add it to `Capabilities.derive` and gate the UI on it.
+4. Add screens and controllers under `presentation/`; register routes in `AppRoutes` and the router.
+5. Build the UI from `core/widgets/` wrappers following [design.md](design.md); add strings to both ARB files.
+6. If a new device API is needed, add a seam (interface + provider) in `core/` and a fake in `test/support/`.
+7. Extend `FakeInstance` for new endpoints and write tests through the controllers/screens.
+8. Run `flutter analyze` and `flutter test`; add a CHANGELOG entry for user-facing changes.
+
+### 18.2 Adding an API call
+
+- Add a method to the feature repository that calls `getJson` / `postJson` / `getPage` / `getBinary` / `postMultipart` / `postEventStream`.
+- Parse defensively with `tryParse` factories that return `null` on unexpected shapes and throw `NotPaperlessAiError` when the whole answer is unusable.
+- Map endpoint-specific error codes to specific `InstanceError`s inside the client only when the UI must react differently.
+
+### 18.3 Issues and triage
+
+Issues live in GitHub Issues (`gh` CLI); see [agents/issue-tracker.md](agents/issue-tracker.md) and the triage labels in [agents/triage-labels.md](agents/triage-labels.md).

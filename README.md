@@ -12,8 +12,8 @@ An **unofficial community mobile client** for [Paperless-AI](https://github.com/
 
 ## Features
 
-- **Secure Connection & Capabilities**: Connects over HTTPS using an API Key stored in the platform Keychain / Keystore, automatically detects the Instance's Capabilities, and only shows features supported by your server and key. Optional biometric app lock.
-- **Browse & Search Documents**: Filter, sort, and scope Documents to a Library; run keyword or semantic search; view PDFs and metadata; share or open files in other apps; configurable local cache for thumbnails and recently opened files (500 MB default).
+- **Secure Connection & Capabilities**: Signs in over HTTPS with your Paperless-AI username and password (including two-factor authentication); the Instance issues a personal API Key that is stored in the platform Keychain / Keystore, while the password is never saved. Automatically detects the Instance's Capabilities, and only shows features supported by your server and key. Optional biometric app lock.
+- **Browse & Search Documents**: Filter, sort, and scope Documents to a Library; run keyword or semantic search; view PDFs and metadata; share or open files in other apps; local cache for thumbnails and recently opened files (up to 500 MB, least recently used entries removed first).
 - **Archive Chat & Document Chat**: Stream answers across your whole archive (optionally filtered by date range, correspondent, and document type) or ask questions about a single Document, with clickable cited Sources and local-only chat history (automatically cleared on disconnect).
 - **Upload & Share Intake**: Upload multiple PDFs or images with optional title, date, tags, correspondent, document type, and target Library; share files directly from other apps into Paperless-AI; per-file progress, idempotent retries, and foreground Processing Status tracking.
 - **Camera Document Scanner**: Scan paper documents with automatic edge detection and perspective correction, reorder/retake/delete pages, and assemble them into a single PDF ready for upload.
@@ -22,7 +22,7 @@ An **unofficial community mobile client** for [Paperless-AI](https://github.com/
 ## Requirements
 
 - **Android** 8.0 (API 26) or later, or **iOS** 15.0 or later
-- A self-hosted **Paperless-AI Instance** running **v4.5.0 or later**, reachable over **HTTPS**, with an **API Key**
+- A self-hosted **Paperless-AI Instance** running **v4.8.0 or later**, reachable over **HTTPS**, with first-time setup completed and a user account that may sign in with a password
 
 ## Installation
 
@@ -70,6 +70,7 @@ The iOS Share Extension source files are included in the repository; adding the 
 
 ## Documentation & Community
 
+- Full project documentation (architecture, API, data, testing, release): [docs/project-documentation.md](docs/project-documentation.md)
 - Domain vocabulary: [GLOSSARY.md](GLOSSARY.md)
 - Architecture Decision Records: [docs/adr/](docs/adr/)
 - Design guidelines: [docs/design.md](docs/design.md)

@@ -10,9 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.1.0] - Initial Beta
 
 ### Added
-- HTTPS Instance connection with API Key stored in platform Keychain / Keystore and automatic Capability detection.
+- HTTPS Instance connection with username/password sign-in (including two-factor authentication); the issued API Key is stored in platform Keychain / Keystore, with automatic Capability detection.
 - Dashboard with quick search, archive status, and recent chat access.
-- Document browser with sorting, filtering, Library scoping, keyword and semantic search, PDF viewer, external sharing, and configurable local cache (500 MB default).
+- Document browser with sorting, filtering, Library scoping, keyword and semantic search, PDF viewer, external sharing, and local cache (up to 500 MB).
 - Streaming Archive Chat (with optional date range, correspondent, and document type filters) and per-Document Chat with cited Sources and local-only history.
 - Multi-file PDF and image upload with metadata fields, idempotent retries, share-sheet intake, and foreground Processing Status tracking.
 - Camera document scanner with edge detection, perspective correction, page reordering/retake, and on-device PDF assembly.
