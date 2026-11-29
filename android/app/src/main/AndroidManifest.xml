@@ -15,6 +15,7 @@
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:fullBackupContent="false"
+        android:usesCleartextTraffic="false"
         tools:replace="android:fullBackupContent"
         tools:remove="android:dataExtractionRules">
         <!-- The document scanner plugin brings its own backup rules; the
