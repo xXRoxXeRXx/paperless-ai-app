@@ -463,7 +463,7 @@ Groups: connection (Instance page with address, archive mode, version, user; dis
 - Biometrics with device-PIN fallback (not biometric-only).
 - Re-locks after the chosen background time: immediately, 1, 5 or 15 min (default 1 min). The system prompt itself sending the app to background does not count.
 - If the device has no screen lock, the app opens unlocked and marks the lock as inactive (the owner is never locked out).
-- While locked or inactive in the switcher, `AppLockGate` paints a cover; on Android 13+ the recents screenshot is disabled via the `paperless_ai/app_lock` channel.
+- While locked or inactive in the switcher, `AppLockGate` paints a cover; on Android, the `paperless_ai/app_lock` channel disables the recents screenshot on Android 13+ and toggles `FLAG_SECURE` on Android 8–12.
 
 ---
 
@@ -583,7 +583,7 @@ Without `android/key.properties`, local release builds fall back to the debug ke
 
 - Package / application id `io.github.xxroxxerxx.paperless_ai`, `minSdk 26`, `targetSdk` from Flutter.
 - `MainActivity` is a `FlutterFragmentActivity` (required by `local_auth`) and registers two method channels:
-  - `paperless_ai/app_lock` → `hidePreview(bool)` toggles the recents screenshot (Android 13+).
+  - `paperless_ai/app_lock` → `hidePreview(bool)` toggles the recents screenshot (Android 13+) or `FLAG_SECURE` (Android 8–12).
   - `paperless_ai/camera` → `openSettings` opens the app's system settings page.
 - Intent filters receive `SEND` / `SEND_MULTIPLE` for `application/pdf` and `image/*`.
 - `allowBackup="false"`.

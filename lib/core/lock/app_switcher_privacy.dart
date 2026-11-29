@@ -11,10 +11,10 @@ abstract interface class AppSwitcherPrivacy {
 
 /// [AppSwitcherPrivacy] of the device.
 ///
-/// On Android 13 and later the `paperless_ai/app_lock` channel in
-/// MainActivity.kt turns the recents screenshot off; older Android
-/// versions and iOS rely on the cover `AppLockGate` paints while the app
-/// is inactive.
+/// On Android the `paperless_ai/app_lock` channel in MainActivity.kt disables
+/// the recents screenshot on Android 13+ and toggles `FLAG_SECURE` on Android
+/// 8-12; iOS relies on the cover `AppLockGate` paints while the app is
+/// inactive.
 class DeviceAppSwitcherPrivacy implements AppSwitcherPrivacy {
   const DeviceAppSwitcherPrivacy();
 

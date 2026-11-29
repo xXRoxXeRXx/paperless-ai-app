@@ -27,5 +27,13 @@ void main() {
     );
     expect(activity, contains('"paperless_ai/app_lock"'));
     expect(activity, contains('setRecentsScreenshotEnabled'));
+    expect(
+      activity,
+      contains('window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)'),
+    );
+    expect(
+      activity,
+      contains('window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)'),
+    );
   });
 }

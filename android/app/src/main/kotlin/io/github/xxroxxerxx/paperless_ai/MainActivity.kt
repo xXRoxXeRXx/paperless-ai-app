@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -21,9 +22,9 @@ class MainActivity : FlutterFragmentActivity() {
 
     /**
      * Keeps the app's content out of the recents screen while the app lock
-     * is on (Android 13 and later; older versions rely on the cover the app
-     * paints). Paired with `DeviceAppSwitcherPrivacy` in
-     * lib/core/lock/app_switcher_privacy.dart.
+     * is on: uses `setRecentsScreenshotEnabled` on Android 13+ and
+     * `FLAG_SECURE` on Android 8-12. Paired with `DeviceAppSwitcherPrivacy`
+     * in lib/core/lock/app_switcher_privacy.dart.
      */
     private fun registerAppLockChannel(flutterEngine: FlutterEngine) {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "paperless_ai/app_lock")
@@ -33,6 +34,10 @@ class MainActivity : FlutterFragmentActivity() {
                         val hidden = call.arguments as? Boolean ?: false
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             setRecentsScreenshotEnabled(!hidden)
+                        } else if (hidden) {
+                            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        } else {
+                            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                         }
                         result.success(null)
                     }

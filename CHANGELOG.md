@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Enforce `FLAG_SECURE` on Android 8–12 when app lock preview hiding is enabled, preventing OS recents snapshots and screenshots.
+
 ## [0.1.0] - Initial Beta
 
 ### Added
