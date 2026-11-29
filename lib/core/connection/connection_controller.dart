@@ -5,9 +5,11 @@ import '../cache/app_cache.dart';
 import '../chat_history/chat_history_store.dart';
 import '../credentials/credential_store.dart';
 import '../credentials/credentials.dart';
+import '../instance/instance_auth.dart';
 import '../instance/instance_client.dart';
 import '../instance/instance_error.dart';
 import '../instance/instance_url.dart';
+import '../instance/scope_probe.dart';
 import '../instance/session_info.dart';
 import '../install/install_marker.dart';
 import '../logging/app_log.dart';
@@ -75,8 +77,10 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   /// Checks that [url] reaches a supported, set-up Paperless-AI Instance
   /// without authenticating. Throws an [InstanceError] otherwise; does not
   /// change connection state or store credentials.
-  Future<SessionInfo> checkInstance(InstanceUrl url) =>
-      _withClient(url, (client) => client.fetchReachableSession());
+  Future<SessionInfo> checkInstance(InstanceUrl url) => _withClient(
+    url,
+    (client) => InstanceAuth(client).fetchReachableSession(),
+  );
 
   /// Signs in to [url] with [username] and [password] using this device's
   /// resolved name, then verifies the issued API Key, stores only [url] and
@@ -90,11 +94,9 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     final deviceName = await ref.read(deviceNameProvider.future);
     final result = await _withClient(
       url,
-      (client) => client.signIn(
-        username: username,
-        password: password,
-        deviceName: deviceName,
-      ),
+      (client) => InstanceAuth(
+        client,
+      ).signIn(username: username, password: password, deviceName: deviceName),
     );
     if (result case SignInSuccess(:final apiKey)) {
       await connect(Credentials(url: url, apiKey: apiKey));
@@ -113,7 +115,8 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   }) async {
     final result = await _withClient(
       url,
-      (client) => client.verifyTwoFactor(ticket: ticket, code: code),
+      (client) =>
+          InstanceAuth(client).verifyTwoFactor(ticket: ticket, code: code),
     );
     await connect(Credentials(url: url, apiKey: result.apiKey));
   }
@@ -121,7 +124,7 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   /// Runs the connection check against the Instance and, when it passes,
   /// stores [credentials] and switches to [Connected].
   ///
-  /// The check: [InstanceClient.fetchUsableSession] passes and the key may
+  /// The check: [InstanceAuth.fetchUsableSession] passes and the key may
   /// read Documents. Throws an [InstanceError] otherwise; nothing is
   /// stored then.
   Future<void> connect(Credentials credentials) async {
@@ -130,8 +133,8 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
       httpAdapter: ref.read(instanceHttpAdapterProvider),
     );
     try {
-      final session = await client.fetchUsableSession();
-      await client.checkReadAccess();
+      final session = await InstanceAuth(client).fetchUsableSession();
+      await ScopeProbe(client).checkReadAccess();
 
       await ref.read(credentialStoreProvider).write(credentials);
       state = AsyncData(Connected(credentials: credentials, session: session));
@@ -157,7 +160,7 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
         httpAdapter: ref.read(instanceHttpAdapterProvider),
       );
       try {
-        await client.signOut();
+        await InstanceAuth(client).signOut();
       } on Object catch (_) {
         // Best-effort Instance sign-out: never block local disconnect.
       } finally {

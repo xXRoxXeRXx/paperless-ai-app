@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../connection/connection_controller.dart';
+import '../instance/instance_auth.dart';
 import '../instance/instance_client.dart';
 import '../instance/library.dart';
+import '../instance/scope_probe.dart';
 import '../instance/session_info.dart';
 
 export '../instance/library.dart' show Library, LibraryRole;
@@ -196,11 +198,12 @@ class CapabilitiesController extends AsyncNotifier<Capabilities?> {
   }
 
   static Future<Capabilities> _detect(InstanceClient client) async {
-    final session = await client.fetchUsableSession();
-    final scopes = await client.probeScopes();
+    final probe = ScopeProbe(client);
+    final session = await InstanceAuth(client).fetchUsableSession();
+    final scopes = await probe.probeScopes();
 
     final libraries = session.archive!.hasLibraries && scopes.read
-        ? await client.fetchLibraries()
+        ? await probe.fetchLibraries()
         : const <Library>[];
 
     return Capabilities.derive(

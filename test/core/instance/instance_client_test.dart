@@ -1,8 +1,13 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/instance/instance_auth.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
+import 'package:paperless_ai/core/instance/scope_probe.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/instance/library.dart';
@@ -29,7 +34,7 @@ void main() {
         FakeLibrary(id: 4, name: 'Archive'),
       ];
 
-      final libraries = await clientFor().fetchLibraries();
+      final libraries = await ScopeProbe(clientFor()).fetchLibraries();
 
       expect(libraries.map((l) => (l.id, l.name, l.role)), [
         (1, 'Household', LibraryRole.editor),
@@ -48,7 +53,7 @@ void main() {
         client.permissionErrors.listen(announced.add);
 
         await expectLater(
-          client.fetchLibraries(),
+          ScopeProbe(client).fetchLibraries(),
           throwsA(isA<MissingScopeError>()),
         );
         await pumpEventQueue();
@@ -61,7 +66,7 @@ void main() {
     test(
       'reads version, archive mode and chat from a Built-in Archive',
       () async {
-        final session = await clientFor().fetchSession();
+        final session = await InstanceAuth(clientFor()).fetchSession();
 
         expect(session.version, '4.8.0');
         expect(session.authenticated, isTrue);
@@ -77,7 +82,7 @@ void main() {
         ..archiveMode = FakeArchiveMode.paperless
         ..ragEnabled = false;
 
-      final session = await clientFor().fetchSession();
+      final session = await InstanceAuth(clientFor()).fetchSession();
 
       expect(session.archive?.mode, ArchiveMode.companion);
       expect(session.archive?.hasLibraries, isFalse);
@@ -85,14 +90,15 @@ void main() {
     });
 
     test('reports an unknown key as not authenticated', () async {
-      final session = await clientFor(key: 'pai_zzzz9999_wrongwrongwrongwrong')
-          .fetchSession();
+      final session = await InstanceAuth(
+        clientFor(key: 'pai_zzzz9999_wrongwrongwrongwrong'),
+      ).fetchSession();
 
       expect(session.authenticated, isFalse);
     });
 
     test('sends the key only in the x-api-key header over HTTPS', () async {
-      await clientFor().fetchSession();
+      await InstanceAuth(clientFor()).fetchSession();
       await clientFor().getJson('/api/documents');
 
       for (final request in instance.requests) {
@@ -107,14 +113,17 @@ void main() {
     test('a host that is not Paperless-AI is reported as such', () async {
       instance.notPaperlessAi = true;
 
-      expect(clientFor().fetchSession(), throwsA(isA<NotPaperlessAiError>()));
+      expect(
+        InstanceAuth(clientFor()).fetchSession(),
+        throwsA(isA<NotPaperlessAiError>()),
+      );
     });
 
     test('a redirect to a login page is not followed', () async {
       instance.redirectsToLogin = true;
 
       await expectLater(
-        clientFor().fetchSession(),
+        InstanceAuth(clientFor()).fetchSession(),
         throwsA(isA<NotPaperlessAiError>()),
       );
       expect(instance.requests, hasLength(1));
@@ -128,7 +137,7 @@ void main() {
           httpAdapter: instance,
         );
 
-        final session = await client.fetchReachableSession();
+        final session = await InstanceAuth(client).fetchReachableSession();
 
         expect(session.version, '4.8.0');
         expect(session.authenticated, isFalse);
@@ -148,7 +157,7 @@ void main() {
       );
 
       await expectLater(
-        client.fetchReachableSession(),
+        InstanceAuth(client).fetchReachableSession(),
         throwsA(
           isA<UnsupportedVersionError>()
               .having((e) => e.found, 'found', '4.7.9')
@@ -167,7 +176,7 @@ void main() {
         );
 
         await expectLater(
-          client.fetchReachableSession(),
+          InstanceAuth(client).fetchReachableSession(),
           throwsA(isA<InstanceNotSetUpError>()),
         );
       },
@@ -216,11 +225,60 @@ void main() {
       );
     });
 
+    test(
+      'HTTP-date Retry-After is measured against the injected clock',
+      () async {
+        final now = DateTime.utc(2026, 1, 1, 12);
+        final client = InstanceClient(
+          url: InstanceUrl.parse(FakeInstance.baseUrl),
+          apiKey: FakeInstance.validKey,
+          httpAdapter: _RetryAfterAdapter(
+            HttpDate.format(now.add(const Duration(seconds: 90))),
+          ),
+          now: () => now,
+        );
+
+        await expectLater(
+          client.getJson('/api/documents'),
+          throwsA(
+            isA<RateLimitedError>().having(
+              (e) => e.retryAfter,
+              'retryAfter',
+              const Duration(seconds: 90),
+            ),
+          ),
+        );
+      },
+    );
+
+    test('HTTP-date Retry-After in the past waits one second', () async {
+      final now = DateTime.utc(2026, 1, 1, 12);
+      final client = InstanceClient(
+        url: InstanceUrl.parse(FakeInstance.baseUrl),
+        apiKey: FakeInstance.validKey,
+        httpAdapter: _RetryAfterAdapter(
+          HttpDate.format(now.subtract(const Duration(minutes: 5))),
+        ),
+        now: () => now,
+      );
+
+      await expectLater(
+        client.getJson('/api/documents'),
+        throwsA(
+          isA<RateLimitedError>().having(
+            (e) => e.retryAfter,
+            'retryAfter',
+            const Duration(seconds: 1),
+          ),
+        ),
+      );
+    });
+
     test('5xx is an internal error', () async {
       instance.serverErrorStatus = 502;
 
       expect(
-        clientFor().fetchSession(),
+        InstanceAuth(clientFor()).fetchSession(),
         throwsA(
           isA<InternalError>().having((e) => e.statusCode, 'statusCode', 502),
         ),
@@ -256,19 +314,28 @@ void main() {
     test('unreachable host', () async {
       instance.networkFailure = FakeNetworkFailure.unreachable;
 
-      expect(clientFor().fetchSession(), throwsA(isA<UnreachableError>()));
+      expect(
+        InstanceAuth(clientFor()).fetchSession(),
+        throwsA(isA<UnreachableError>()),
+      );
     });
 
     test('certificate problem', () async {
       instance.networkFailure = FakeNetworkFailure.certificate;
 
-      expect(clientFor().fetchSession(), throwsA(isA<CertificateError>()));
+      expect(
+        InstanceAuth(clientFor()).fetchSession(),
+        throwsA(isA<CertificateError>()),
+      );
     });
 
     test('timeout', () async {
       instance.networkFailure = FakeNetworkFailure.timeout;
 
-      expect(clientFor().fetchSession(), throwsA(isA<TimeoutError>()));
+      expect(
+        InstanceAuth(clientFor()).fetchSession(),
+        throwsA(isA<TimeoutError>()),
+      );
     });
   });
 
@@ -555,7 +622,7 @@ void main() {
     );
 
     test('POST /api/auth/token sends username, password and deviceName without scopes', () async {
-      final result = await unauthenticatedClient().signIn(
+      final result = await InstanceAuth(unauthenticatedClient()).signIn(
         username: FakeInstance.validUsername,
         password: FakeInstance.validPassword,
         deviceName: 'Pixel 8',
@@ -580,7 +647,7 @@ void main() {
 
     test('wrong credentials throw InvalidCredentialsError', () async {
       await expectLater(
-        unauthenticatedClient().signIn(
+        InstanceAuth(unauthenticatedClient()).signIn(
           username: FakeInstance.validUsername,
           password: 'wrong-password',
           deviceName: 'Pixel 8',
@@ -595,7 +662,7 @@ void main() {
         instance.passwordLoginEnabled = false;
 
         await expectLater(
-          unauthenticatedClient().signIn(
+          InstanceAuth(unauthenticatedClient()).signIn(
             username: FakeInstance.validUsername,
             password: FakeInstance.validPassword,
             deviceName: 'Pixel 8',
@@ -613,7 +680,7 @@ void main() {
           ..signInRetryAfterSeconds = 45;
 
         await expectLater(
-          unauthenticatedClient().signIn(
+          InstanceAuth(unauthenticatedClient()).signIn(
             username: FakeInstance.validUsername,
             password: FakeInstance.validPassword,
             deviceName: 'Pixel 8',
@@ -632,7 +699,7 @@ void main() {
     test('returns SignInTwoFactorRequired with redacted ticket when 2FA is enabled', () async {
       instance.twoFactorRequired = true;
 
-      final result = await unauthenticatedClient().signIn(
+      final result = await InstanceAuth(unauthenticatedClient()).signIn(
         username: FakeInstance.validUsername,
         password: FakeInstance.validPassword,
         deviceName: 'Pixel 8',
@@ -646,16 +713,17 @@ void main() {
 
     test('verifyTwoFactor sends ticket and code to POST /api/auth/token and returns issued API Key', () async {
       instance.twoFactorRequired = true;
-      final challenge = await unauthenticatedClient().signIn(
+      final challenge = await InstanceAuth(unauthenticatedClient()).signIn(
         username: FakeInstance.validUsername,
         password: FakeInstance.validPassword,
         deviceName: 'Pixel 8',
       ) as SignInTwoFactorRequired;
 
-      final verified = await unauthenticatedClient().verifyTwoFactor(
-        ticket: challenge.ticket,
-        code: FakeInstance.validTwoFactorCode,
-      );
+      final verified = await InstanceAuth(unauthenticatedClient())
+          .verifyTwoFactor(
+            ticket: challenge.ticket,
+            code: FakeInstance.validTwoFactorCode,
+          );
 
       expect(verified.apiKey, isNotEmpty);
       expect(verified.toString(), isNot(contains(verified.apiKey)));
@@ -671,24 +739,23 @@ void main() {
 
     test('verifyTwoFactor throws InvalidTwoFactorCodeError on wrong code and allows retry', () async {
       instance.twoFactorRequired = true;
-      final challenge = await unauthenticatedClient().signIn(
+      final challenge = await InstanceAuth(unauthenticatedClient()).signIn(
         username: FakeInstance.validUsername,
         password: FakeInstance.validPassword,
         deviceName: 'Pixel 8',
       ) as SignInTwoFactorRequired;
 
       await expectLater(
-        unauthenticatedClient().verifyTwoFactor(
-          ticket: challenge.ticket,
-          code: '000000',
-        ),
+        InstanceAuth(unauthenticatedClient())
+            .verifyTwoFactor(ticket: challenge.ticket, code: '000000'),
         throwsA(isA<InvalidTwoFactorCodeError>()),
       );
 
-      final verified = await unauthenticatedClient().verifyTwoFactor(
-        ticket: challenge.ticket,
-        code: FakeInstance.validTwoFactorCode,
-      );
+      final verified = await InstanceAuth(unauthenticatedClient())
+          .verifyTwoFactor(
+            ticket: challenge.ticket,
+            code: FakeInstance.validTwoFactorCode,
+          );
       expect(verified.apiKey, isNotEmpty);
     });
 
@@ -696,7 +763,7 @@ void main() {
       'verifyTwoFactor throws TwoFactorTicketExpiredError when ticket expired',
       () async {
         instance.twoFactorRequired = true;
-        final challenge = await unauthenticatedClient().signIn(
+        final challenge = await InstanceAuth(unauthenticatedClient()).signIn(
           username: FakeInstance.validUsername,
           password: FakeInstance.validPassword,
           deviceName: 'Pixel 8',
@@ -704,7 +771,7 @@ void main() {
         instance.twoFactorTicketExpired = true;
 
         await expectLater(
-          unauthenticatedClient().verifyTwoFactor(
+          InstanceAuth(unauthenticatedClient()).verifyTwoFactor(
             ticket: challenge.ticket,
             code: FakeInstance.validTwoFactorCode,
           ),
@@ -717,24 +784,20 @@ void main() {
       instance
         ..twoFactorRequired = true
         ..twoFactorMaxAttempts = 2;
-      final challenge = await unauthenticatedClient().signIn(
+      final challenge = await InstanceAuth(unauthenticatedClient()).signIn(
         username: FakeInstance.validUsername,
         password: FakeInstance.validPassword,
         deviceName: 'Pixel 8',
       ) as SignInTwoFactorRequired;
 
       await expectLater(
-        unauthenticatedClient().verifyTwoFactor(
-          ticket: challenge.ticket,
-          code: '000000',
-        ),
+        InstanceAuth(unauthenticatedClient())
+            .verifyTwoFactor(ticket: challenge.ticket, code: '000000'),
         throwsA(isA<InvalidTwoFactorCodeError>()),
       );
       await expectLater(
-        unauthenticatedClient().verifyTwoFactor(
-          ticket: challenge.ticket,
-          code: '111111',
-        ),
+        InstanceAuth(unauthenticatedClient())
+            .verifyTwoFactor(ticket: challenge.ticket, code: '111111'),
         throwsA(isA<TwoFactorLockedError>()),
       );
     });
@@ -743,7 +806,7 @@ void main() {
       'verifyTwoFactor throws RateLimitedError with retryAfter on HTTP 429',
       () async {
         instance.twoFactorRequired = true;
-        final challenge = await unauthenticatedClient().signIn(
+        final challenge = await InstanceAuth(unauthenticatedClient()).signIn(
           username: FakeInstance.validUsername,
           password: FakeInstance.validPassword,
           deviceName: 'Pixel 8',
@@ -753,7 +816,7 @@ void main() {
           ..signInRetryAfterSeconds = 30;
 
         await expectLater(
-          unauthenticatedClient().verifyTwoFactor(
+          InstanceAuth(unauthenticatedClient()).verifyTwoFactor(
             ticket: challenge.ticket,
             code: FakeInstance.validTwoFactorCode,
           ),
@@ -775,7 +838,7 @@ void main() {
       () async {
         final client = clientFor();
 
-        await client.signOut();
+        await InstanceAuth(client).signOut();
 
         final request = instance.requests.single;
         expect(request.method, 'DELETE');
@@ -793,7 +856,7 @@ void main() {
       instance.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {});
       final client = clientFor();
 
-      await client.signOut();
+      await InstanceAuth(client).signOut();
 
       expect(instance.keys.containsKey(FakeInstance.validKey), isFalse);
     });
@@ -802,7 +865,8 @@ void main() {
       'unknown or already-revoked API Key throws UnauthorizedError',
       () async {
         await expectLater(
-          clientFor(key: 'pai_zzzz9999_wrongwrongwrongwrong').signOut(),
+          InstanceAuth(clientFor(key: 'pai_zzzz9999_wrongwrongwrongwrong'))
+              .signOut(),
           throwsA(isA<UnauthorizedError>()),
         );
       },
@@ -812,16 +876,43 @@ void main() {
       instance.failRequest = (r) =>
           r.method == 'DELETE' && r.uri.path == '/api/auth/token' ? 404 : null;
 
-      await expectLater(clientFor().signOut(), throwsA(isA<NotFoundError>()));
+      await expectLater(
+        InstanceAuth(clientFor()).signOut(),
+        throwsA(isA<NotFoundError>()),
+      );
     });
 
     test('network failure throws UnreachableError', () async {
       instance.networkFailure = FakeNetworkFailure.unreachable;
 
       await expectLater(
-        clientFor().signOut(),
+        InstanceAuth(clientFor()).signOut(),
         throwsA(isA<UnreachableError>()),
       );
     });
   });
+}
+
+/// Answers every request with 429 and the given `Retry-After` header.
+class _RetryAfterAdapter implements HttpClientAdapter {
+  _RetryAfterAdapter(this.retryAfter);
+
+  final String retryAfter;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async => ResponseBody.fromString(
+    '{}',
+    429,
+    headers: {
+      Headers.contentTypeHeader: ['application/json'],
+      'retry-after': [retryAfter],
+    },
+  );
+
+  @override
+  void close({bool force = false}) {}
 }
