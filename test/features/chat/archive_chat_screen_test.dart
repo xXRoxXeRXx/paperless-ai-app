@@ -58,8 +58,10 @@ void main() {
   ) async {
     tester.view.padding = const FakeViewPadding(top: 24);
     addTearDown(tester.view.resetPadding);
-    final longAnswer = List.generate(30, (i) => 'Line ${i + 1} of the answer.')
-        .join('\n\n');
+    final longAnswer = List.generate(
+      30,
+      (i) => 'Line ${i + 1} of the answer.',
+    ).join('\n\n');
     final instance = FakeInstance()
       ..chatChunks = [FakeSse.delta(longAnswer), FakeSse.done()];
     await openArchiveChat(tester, instance);

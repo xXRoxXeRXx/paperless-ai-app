@@ -13,11 +13,7 @@ import 'semantic_search_controller.dart';
 /// The semantic search results, most relevant first, with the prompt,
 /// loading, empty and error states. Results open the Document on tap.
 class SemanticResultsView extends ConsumerWidget {
-  const SemanticResultsView({
-    super.key,
-    this.scroll,
-    this.onDocumentTap,
-  });
+  const SemanticResultsView({super.key, this.scroll, this.onDocumentTap});
 
   final ScrollController? scroll;
   final ValueChanged<int>? onDocumentTap;

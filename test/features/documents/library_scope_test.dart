@@ -163,10 +163,7 @@ void main() {
 
     await tester.tap(find.text('Connect to an Instance'));
     await tester.pumpAndSettle();
-    await tester.enterText(
-      _fieldLabeled('Instance URL'),
-      FakeInstance.baseUrl,
-    );
+    await tester.enterText(_fieldLabeled('Instance URL'), FakeInstance.baseUrl);
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     await tester.enterText(

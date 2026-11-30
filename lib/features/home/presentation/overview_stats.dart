@@ -180,7 +180,7 @@ class _StatTile extends StatelessWidget {
     final (valueText, valueColor) = switch (count) {
       AsyncData(:final value) => (
         '${value.approximate ? '~' : ''}'
-        '${NumberFormat.decimalPattern(locale).format(value.value)}',
+            '${NumberFormat.decimalPattern(locale).format(value.value)}',
         colors.onSurface,
       ),
       AsyncError() => ('—', colors.onSurfaceVariant),
@@ -200,7 +200,11 @@ class _StatTile extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(icon, size: AppSizeTokens.iconSmall, color: colors.primary),
+                Icon(
+                  icon,
+                  size: AppSizeTokens.iconSmall,
+                  color: colors.primary,
+                ),
                 const SizedBox(width: AppSpacingTokens.xs),
                 Expanded(
                   child: Align(
