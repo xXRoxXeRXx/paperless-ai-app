@@ -26,7 +26,7 @@ m3.material.io renders with JavaScript and cannot be read by a fetch. Take value
 ### Lists
 
 - Short lists are an `AppSegmentedList`: every row on its own `surfaceContainer` surface, 2dp apart, 16dp corners at the group's outer ends and 4dp between rows. Lazy, paged lists wrap each built row the same way with `appListSegment(index:, count:, child:)`; a short group inside a scrolling list or sheet uses `appListSegments(rows)`. Segments lie on whole physical pixels: each `AppListSegment` is laid out on whole pixels and moved onto the screen's pixel grid (`PixelSnapped`), and the 2dp gap is rounded to whole pixels; at a fractional pixel ratio (2.625) the 12dp gutter and 2dp gaps would otherwise put segment edges and row text between pixels, where they render soft.
-- A long but fixed set of rows on a page (a form) is a `SingleChildScrollView` with a `Column`, not a `ListView`; in a sheet the rows go into `AppSheetLayout` as `appListSegments` groups.
+- A long but fixed set of rows on a page (a form) is a `SingleChildScrollView` with a `Column`, not a `ListView`; the Upload screen is the exception: its rows (the sent files, the chosen files, the details) grow with the files, so it is a `ListView` with `listPagePadding`; in a sheet the rows go into `AppSheetLayout` as `appListSegments` groups.
 - Pages with lists, the Overview and Settings included, have a 12dp side gutter (`listPagePadding`, `AppSpacingTokens.smd`); headers above a list (search bar, chips) keep 16dp.
 - Rows are `AppListItem`s on the Material 3 row sizes:
   - **Two-line** (recent chats, past chats): `titleMaxLines: 1` and `subtitleMaxLines: 1`, title then kind and day, each ending in an ellipsis.
@@ -106,3 +106,5 @@ States inside a page of other content are rows instead, as on the Instance page:
 ### Deleting from a list
 
 Swipe the row away, then offer Undo in a SnackBar. Add a screen-reader action too, since swiping is not accessible.
+
+The exception is a delete the Instance cannot take back, such as a Document: swiping it (or its screen-reader action) first asks in a confirmation dialog (confirmDocumentDelete), the row only goes once the user confirms and the Instance has deleted it, and the outcome is a plain SnackBar without Undo.
