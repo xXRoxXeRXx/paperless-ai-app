@@ -454,7 +454,7 @@ The first tab. A floating search app bar (a full-width `OverviewSearch` with the
 
 ### 10.7 Settings (`features/settings`)
 
-Groups: connection (Instance page with address, archive mode, version, user; disconnect), appearance (theme mode System/Light/Dark, accent System/iris/ocean/emerald/amber/rose — preferences `theme_mode`, `accent`), app lock, about (version, source repository, licences), and **local logs** (`AppLogsScreen`: view, copy/share with a diagnostic header, clear).
+Groups: connection (Instance page with address, archive mode, version, user; disconnect), appearance (theme mode System/Light/Dark, accent System/iris/ocean/emerald/amber/rose — preferences `theme_mode`, `accent`), app lock, about (a **Report Issue** row that opens a GitHub issue prefilled with the app version, platform and Instance version — no logs or personal data; source repository; licences), and **local logs** (`AppLogsScreen`: view, copy/share with a diagnostic header, clear).
 
 ### 10.8 App lock (`features/app_lock`, `core/lock`)
 
