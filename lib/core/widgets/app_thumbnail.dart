@@ -15,14 +15,6 @@ class AppThumbnail extends StatelessWidget {
     : _clip = true,
       _alignment = Alignment.center;
 
-  /// A larger preview, where the image itself matters, such as a scanned
-  /// page under review.
-  const AppThumbnail.large({super.key, this.bytes})
-    : width = 72,
-      height = 96,
-      _clip = true,
-      _alignment = Alignment.center;
-
   /// The square leading image of a Material 3 list item.
   const AppThumbnail.listImage({super.key, this.bytes})
     : width = AppListTokens.leadingImage,

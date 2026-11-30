@@ -22,7 +22,7 @@ An **unofficial community mobile client** for [Paperless-AI](https://github.com/
 - **Browse & Search Documents**: Filter, sort, and scope Documents to a Library; run keyword or semantic search; view PDFs and metadata; share or open files in other apps; local cache for thumbnails and recently opened files (up to 500 MB, least recently used entries removed first).
 - **Archive Chat & Document Chat**: Stream answers across your whole archive (optionally filtered by date range, correspondent, and document type) or ask questions about a single Document, with clickable cited Sources and local-only chat history (automatically cleared on disconnect).
 - **Upload & Share Intake**: Upload multiple PDFs or images with optional title, date, tags, correspondent, document type, and target Library; share files directly from other apps into Paperless-AI; per-file progress, idempotent retries, and foreground Processing Status tracking.
-- **Camera Document Scanner**: Scan paper documents with automatic edge detection and perspective correction, reorder/retake/delete pages, and assemble them into a single PDF ready for upload.
+- **Camera Document Scanner**: Scan paper documents with the system scanner (ML Kit on Android, VisionKit on iOS), which handles edge detection, perspective correction, and reviewing, reordering, retaking and deleting pages, and hands back a single PDF ready for upload.
 - **Themes & Localization**: Native Material 3 design with Light, Dark, and System themes, plus English and German translations following the device language.
 
 ## Requirements
@@ -68,7 +68,7 @@ The iOS Share Extension source files are included in the repository; adding the 
 - `lib/core/instance/` — The single layer that talks to a Paperless-AI Instance (HTTPS, API Key header, errors, cursor paging)
 - `lib/core/connection/`, `lib/core/capabilities/` — Connection state and Capability detection
 - `lib/core/upload/` — Upload queue intake, file picker, and share-intent seams
-- `lib/core/scan/` — Document scanner, camera permission seams, and PDF assembly
+- `lib/core/scan/` — Document scanner (system scanner seam) and camera permission seams
 - `lib/core/theme/` — Design tokens, Material 3 light/dark themes, and theme mode ([docs/design.md](docs/design.md))
 - `lib/core/widgets/` — Shared UI wrappers used across features
 - `lib/features/<feature>/` — Feature modules (connection, dashboard, documents, chat, upload, settings)

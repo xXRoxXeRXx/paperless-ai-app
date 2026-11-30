@@ -36,6 +36,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Document browser with sorting, filtering, Library scoping, keyword and semantic search, PDF viewer, external sharing, and local cache (up to 500 MB).
 - Streaming Archive Chat (with optional date range, correspondent, and document type filters) and per-Document Chat with cited Sources and local-only history.
 - Multi-file PDF and image upload with metadata fields, idempotent retries, share-sheet intake, and foreground Processing Status tracking.
-- Camera document scanner with edge detection, perspective correction, page reordering/retake, and on-device PDF assembly.
+- Camera document scanner through the system scanner (ML Kit / VisionKit): edge detection, perspective correction, page review and PDF assembly happen there; the app uploads the resulting PDF.
 - Biometric app lock, Light/Dark/System themes (Material 3), and English + German localization.
 - GitHub Actions CI (`flutter analyze`, `flutter test`) and tag-triggered Android release workflow.
