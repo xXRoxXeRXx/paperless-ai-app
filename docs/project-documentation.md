@@ -406,6 +406,7 @@ The first tab. A floating search app bar (a full-width `OverviewSearch` with the
 - **Filters.** `AppFilterSheet` with categories Tags | Correspondent | Document type | Date, option counts from `/api/documents/facets`, names from `/api/metadata`.
 - **Semantic search.** `POST /api/rag/search`, no paging or filters; results shown with snippets (`SnippetText` renders `<mark>` highlights as text, never HTML). Requires the `chat` scope.
 - **Detail.** Metadata, tags (tapping filters the list), PDF viewer (`pdfrx`) or image, share / open in another app, Document Chat entry, delete (with confirmation, only if `canDeleteDocument`).
+- **Swipe to delete.** In the list, swiping a Document row towards the end (or the screen-reader action "Delete") asks for confirmation and then deletes it, only if `canDeleteDocument` for its Library; it is off while selecting several (`document_list_view.dart`).
 - **Multi-select.** Long-press starts selecting several Documents to delete them together (`document_multiselect.dart`); the selection resets when the connection or query changes.
 - **Caching.** Thumbnails (`thumb/<id>`) and files (`file/<id>`) go read-through the `AppCache`; reopening a Document is instant.
 - **Split view.** From `AppBreakpoints.expanded` width on, the open Document is shown beside the list (selected row/card styling, see design.md).
