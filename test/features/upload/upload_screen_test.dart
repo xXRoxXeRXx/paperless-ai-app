@@ -8,6 +8,7 @@ import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/widgets/app_list_item.dart';
 import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
+import 'package:paperless_ai/core/widgets/app_sheet_layout.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_controller.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_entry.dart';
 
@@ -685,8 +686,10 @@ void main() {
       await tester.tap(find.text('Invoice'));
       await tester.tap(find.text('Tax'));
       await tester.pumpAndSettle();
-      await tester.tapAt(const Offset(10, 10));
+      expect(find.byType(AppSheetLayout), findsOneWidget);
+      await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
+      expect(find.byType(AppSheetLayout), findsNothing);
 
       final row = find.ancestor(
         of: find.text('Tags'),

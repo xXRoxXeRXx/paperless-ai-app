@@ -22,6 +22,7 @@ import '../../../core/widgets/app_menu_button.dart';
 import '../../../core/widgets/app_outlined_text_field.dart';
 import '../../../core/widgets/app_section_heading.dart';
 import '../../../core/widgets/app_segmented_list.dart';
+import '../../../core/widgets/app_sheet_layout.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -142,16 +143,23 @@ class _UploadBodyState extends ConsumerState<_UploadBody> {
         final chosen = ref.watch(
           uploadControllerProvider.select((form) => form.metadata.tagIds),
         );
-        return ListView(
-          controller: scroll,
-          children: [
+        return AppSheetLayout(
+          title: AppLocalizations.of(context).uploadTagsLabel,
+          scroll: scroll,
+          actions: [
+            AppButton(
+              label: AppLocalizations.of(context).filterDone,
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ],
+          children: appListSegments([
             for (final tag in tags)
               AppCheckListItem(
                 title: tag.name,
                 checked: chosen.contains(tag.id),
                 onChanged: (_) => _controller.toggleTag(tag.id),
               ),
-          ],
+          ]),
         );
       },
     ),
