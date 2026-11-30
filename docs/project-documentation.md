@@ -397,7 +397,7 @@ Every endpoint the app calls (all relative to the Instance URL, all with `x-api-
 
 ### 10.1 Overview (`features/home`)
 
-The first tab. A floating search app bar (logo mark, `OverviewSearch`, `UserAvatar` that opens Settings) over a greeting, recent Documents, upcoming Calendar dates and recent chats. The avatar bytes come through the Instance client; without a picture it shows initials on `primaryContainer`.
+The first tab. A floating search app bar (a full-width `OverviewSearch` with the `UserAvatar` inside its trailing edge, which opens Settings) over a greeting, recent Documents, upcoming Calendar dates and recent chats. The avatar bytes come through the Instance client; without a picture it shows initials on `primaryContainer`.
 
 ### 10.2 Documents (`features/documents`)
 
