@@ -15,6 +15,7 @@ import 'package:paperless_ai/features/chat/data/saved_chat.dart';
 import 'package:paperless_ai/features/chat/presentation/document_chat_screen.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../../support/fake_app_cache.dart';
 import '../../support/fake_chat_history_store.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';

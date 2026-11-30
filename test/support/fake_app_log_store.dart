@@ -18,9 +18,6 @@ class FakeAppLogStore implements AppLogStore {
   @override
   Future<void> append(AppLogEntry entry) async {
     entries.add(entry);
-    if (entries.length > FileAppLogStore.defaultMaxEntries) {
-      entries.removeAt(0);
-    }
   }
 
   @override

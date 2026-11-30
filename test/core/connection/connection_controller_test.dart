@@ -14,6 +14,7 @@ import 'package:paperless_ai/core/install/install_marker.dart';
 import 'package:paperless_ai/core/logging/app_log.dart';
 import 'package:paperless_ai/core/upload/pending_upload_store.dart';
 
+import '../../support/fake_app_cache.dart';
 import '../../support/fake_app_log_store.dart';
 import '../../support/fake_chat_history_store.dart';
 import '../../support/fake_credential_store.dart';

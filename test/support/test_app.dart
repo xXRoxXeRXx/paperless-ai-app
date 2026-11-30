@@ -22,6 +22,7 @@ import 'package:paperless_ai/core/theme/accent_controller.dart';
 import 'package:paperless_ai/core/upload/document_picker.dart';
 import 'package:paperless_ai/core/upload/share_intake.dart';
 
+import 'fake_app_cache.dart';
 import 'fake_app_lock.dart';
 import 'fake_app_log_store.dart';
 import 'fake_chat_history_store.dart';

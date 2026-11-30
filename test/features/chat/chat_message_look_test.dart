@@ -1,24 +1,14 @@
 import 'dart:async';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:paperless_ai/core/theme/accent_controller.dart';
 import 'package:paperless_ai/core/theme/app_tokens.dart';
 import 'package:paperless_ai/core/widgets/app_brand.dart';
 import 'package:paperless_ai/features/chat/presentation/chat_conversation_view.dart';
 
 import '../../support/archive_chat.dart';
 import '../../support/fake_instance.dart';
-
-/// Switches the app to [accent], as the user would in the Settings.
-Future<void> _pickAccent(WidgetTester tester, AppAccent accent) async {
-  final container = ProviderScope.containerOf(
-    tester.element(find.byType(ChatConversationView)),
-  );
-  await container.read(accentControllerProvider.notifier).select(accent);
-  await tester.pumpAndSettle();
-}
+import '../../support/fake_preference_store.dart';
 
 void _useLightMode(WidgetTester tester) {
   tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
@@ -31,8 +21,9 @@ void main() {
     _useLightMode(tester);
     final instance = FakeInstance()
       ..chatChunks = [FakeSse.delta('Yes.'), FakeSse.done()];
-    await openArchiveChat(tester, instance);
-    await _pickAccent(tester, AppAccent.ocean);
+    final preferences = FakePreferenceStore()
+      ..values['accent'] = AppAccent.ocean.name;
+    await openArchiveChat(tester, instance, preferences: preferences);
 
     await sendChatQuestion(tester, 'Is it paid?');
     await tester.pumpAndSettle();

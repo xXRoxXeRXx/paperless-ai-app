@@ -1,15 +1,12 @@
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/widgets/app_menu_chip.dart';
 import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
-import 'package:paperless_ai/features/documents/presentation/document_list_controller.dart';
-import 'package:paperless_ai/features/documents/presentation/documents_screen.dart';
 
+import '../../support/app_shell.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/test_app.dart';
@@ -96,9 +93,8 @@ void main() {
     await _openDocuments(tester, instance);
     await _chooseLibrary(tester, from: 'All libraries', to: 'Household');
 
-    ProviderScope.containerOf(tester.element(find.byType(DocumentsScreen)))
-        .read(documentQueryProvider.notifier)
-        .update((q) => q.copyWith(text: 'invoice'));
+    await tester.enterText(find.byType(TextField), 'invoice');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
 
     expect(find.text('Invoice power'), findsOneWidget);
@@ -152,18 +148,61 @@ void main() {
     final instance = _withTwoLibraries();
     await _openDocuments(tester, instance);
     await _chooseLibrary(tester, from: 'All libraries', to: 'Family');
-    final container = ProviderScope.containerOf(
-      tester.element(find.byType(DocumentsScreen)),
-    );
 
-    await tester.runAsync(
-      () => container.read(connectionControllerProvider.notifier).disconnect(),
+    await openTab(tester, 'Overview');
+    await openSettings(tester);
+    await tester.scrollUntilVisible(
+      find.text('Sign out'),
+      300,
+      scrollable: find.byType(Scrollable).first,
     );
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Sign out'));
     await tester.pumpAndSettle();
 
-    expect(container.read(documentQueryProvider).libraryId, isNull);
+    await tester.tap(find.text('Connect to an Instance'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      _fieldLabeled('Instance URL'),
+      FakeInstance.baseUrl,
+    );
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      _fieldLabeled('Username'),
+      FakeInstance.validUsername,
+    );
+    await tester.enterText(
+      _fieldLabeled('Password'),
+      FakeInstance.validPassword,
+    );
+    final signIn = find.widgetWithText(FilledButton, 'Sign in');
+    await tester.ensureVisible(signIn);
+    await tester.pumpAndSettle();
+    await tester.tap(signIn);
+    await tester.pumpAndSettle();
+
+    await openTab(tester, 'Documents');
+
+    expect(find.text('All libraries'), findsOneWidget);
+    expect(find.text('Electricity bill'), findsOneWidget);
+    expect(find.text('School report'), findsOneWidget);
+    expect(
+      instance.requests
+          .where(_isPage)
+          .last
+          .uri
+          .queryParameters
+          .containsKey('library'),
+      isFalse,
+    );
   });
 }
+
+Finder _fieldLabeled(String label) => find.byWidgetPredicate(
+  (w) => w is TextField && w.decoration?.labelText == label,
+);
 
 Future<void> _chooseLibrary(
   WidgetTester tester, {

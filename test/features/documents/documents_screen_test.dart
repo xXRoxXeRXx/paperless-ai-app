@@ -5,6 +5,7 @@ import 'package:paperless_ai/core/widgets/app_thumbnail.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 
+import '../../support/fake_app_cache.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/test_app.dart';
@@ -204,6 +205,36 @@ void main() {
     final pages = instance.requests.where(_isPage).toList();
     expect(pages, hasLength(2));
     expect(pages.last.uri.queryParameters['cursor'], isNotNull);
+  });
+
+  testWidgets('Companion Mode page cursors never show a Document twice', (
+    tester,
+  ) async {
+    final instance = FakeInstance()
+      ..archiveMode = FakeArchiveMode.paperless
+      ..documents = [for (var id = 1; id <= 30; id++) FakeDocument(id)];
+
+    await _openDocuments(tester, instance);
+    // A new Document shifts every page by one, like in Paperless-ngx.
+    instance.documents = [const FakeDocument(99), ...instance.documents];
+
+    await tester.scrollUntilVisible(
+      find.text('Document 29'),
+      300,
+      scrollable: find
+          .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Document 25'), findsOneWidget);
+    expect(
+      instance.requests.where(_isPage).last.uri.queryParameters['cursor'],
+      'p2',
+    );
   });
 
   testWidgets('pull to refresh shows newly added Documents', (tester) async {

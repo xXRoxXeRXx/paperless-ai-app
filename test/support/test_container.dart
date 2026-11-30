@@ -11,6 +11,7 @@ import 'package:paperless_ai/core/logging/app_log.dart';
 import 'package:paperless_ai/core/preferences/preference_store.dart';
 import 'package:paperless_ai/core/share/share_service.dart';
 
+import 'fake_app_cache.dart';
 import 'fake_app_lock.dart';
 import 'fake_app_log_store.dart';
 import 'fake_chat_history_store.dart';

@@ -10,6 +10,7 @@ import 'package:paperless_ai/core/theme/app_theme.dart';
 import 'package:paperless_ai/core/theme/app_tokens.dart';
 
 import '../../support/app_shell.dart';
+import '../../support/fake_app_cache.dart';
 import '../../support/fake_app_log_store.dart';
 import '../../support/fake_chat_history_store.dart';
 import '../../support/fake_credential_store.dart';

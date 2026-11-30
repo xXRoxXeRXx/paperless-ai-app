@@ -1,6 +1,3 @@
-import 'dart:typed_data';
-
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
@@ -8,7 +5,6 @@ import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/logging/app_log.dart';
 import 'package:paperless_ai/core/scan/camera_permission.dart';
 import 'package:paperless_ai/core/scan/document_scanner.dart';
-import 'package:paperless_ai/features/upload/presentation/upload_controller.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_screen.dart';
 
 import '../../support/app_shell.dart';
@@ -50,33 +46,30 @@ Future<void> _scanFromHome(
   );
 }
 
-/// The files waiting in the upload form.
-List<UploadFile> _draft(WidgetTester tester) =>
-    ProviderScope.containerOf(tester.element(find.byType(UploadScreen)))
-        .read(uploadControllerProvider)
-        .draft;
-
-Future<Uint8List> _bytesOf(UploadFile file) async {
-  final chunks = await file.openRead().toList();
-  return Uint8List.fromList([for (final c in chunks) ...c]);
-}
-
 void main() {
   testWidgets('a scanned PDF arrives directly in the upload form', (
     tester,
   ) async {
+    final instance = FakeInstance();
     final scanner = FakeDocumentScanner([fakeScannedPdf]);
     final clock = FakeClock()..now = DateTime(2026, 11, 26, 9, 42);
-    await _scanFromHome(tester, scanner: scanner, clock: clock);
+    await _scanFromHome(
+      tester,
+      instance: instance,
+      scanner: scanner,
+      clock: clock,
+    );
 
     expect(find.byType(UploadScreen), findsOneWidget);
-    final draft = _draft(tester);
-    expect(draft, hasLength(1));
-    expect(draft.single.name, 'Scan 2026-11-26 0942.pdf');
-    expect(draft.single.mimeType, 'application/pdf');
-    final pdf = await tester.runAsync(() => _bytesOf(draft.single));
-    expect(pdf, fakeScannedPdf);
     expect(find.text('Scan 2026-11-26 0942.pdf'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('upload-start')));
+    await tester.pumpAndSettle();
+
+    final upload = instance.uploads.single;
+    expect(upload.fileName, 'Scan 2026-11-26 0942.pdf');
+    expect(upload.contentType, 'application/pdf');
+    expect(upload.length, fakeScannedPdf.length);
   });
 
   testWidgets('German: the PDF of a scan gets a German name', (tester) async {
@@ -90,7 +83,7 @@ void main() {
     );
 
     expect(find.byType(UploadScreen), findsOneWidget);
-    expect(_draft(tester).single.name, 'Scan vom 2026-11-26 0942.pdf');
+    expect(find.text('Scan vom 2026-11-26 0942.pdf'), findsOneWidget);
   });
 
   testWidgets('a cancelled scan stays on home', (tester) async {
@@ -130,18 +123,19 @@ void main() {
   testWidgets('a scan started in the upload form adds its PDF to that form', (
     tester,
   ) async {
+    final clock = FakeClock()..now = DateTime(2026, 11, 26, 9, 42);
     await pumpTestApp(
       tester,
       locale: const Locale('en'),
       store: FakeCredentialStore(_credentials),
+      clock: clock,
     );
     await openFromAddDocumentFab(tester, 'Upload file');
 
     await tester.tap(find.text('Scan paper'));
     await tester.pumpAndSettle();
 
-    expect(_draft(tester), hasLength(1));
-    expect(_draft(tester).single.name, endsWith('.pdf'));
+    expect(find.text('Scan 2026-11-26 0942.pdf'), findsOneWidget);
     // Only one upload form: going back returns to home.
     await tester.pageBack();
     await tester.pumpAndSettle();

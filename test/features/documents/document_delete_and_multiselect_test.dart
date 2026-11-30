@@ -5,6 +5,7 @@ import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/features/documents/presentation/document_detail_screen.dart';
 import 'package:paperless_ai/features/upload/presentation/add_document_fab.dart';
 
+import '../../support/fake_app_cache.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/test_app.dart';
