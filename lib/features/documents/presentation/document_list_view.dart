@@ -1,4 +1,3 @@
-import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,6 +7,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_list_footer.dart';
 import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_state_view.dart';
+import '../../../core/widgets/app_swipe_to_delete.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/document.dart';
 import '../data/document_query.dart';
@@ -161,38 +161,16 @@ class _DocumentListRowItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tile = DocumentListRow.fromRow(
-      row: row,
-      selectionMode: isMultiselect,
-      canSelect: canDelete,
-    );
-
-    if (!canDelete || isMultiselect) return tile;
-
     final l10n = AppLocalizations.of(context);
-    final colors = Theme.of(context).colorScheme;
-    return Semantics(
-      customSemanticsActions: {
-        CustomSemanticsAction(label: l10n.detailDelete): () =>
-            _confirmAndDelete(context, ref),
-      },
-      child: Dismissible(
-        key: ValueKey('document-dismiss-${row.id}'),
-        direction: DismissDirection.endToStart,
-        confirmDismiss: (_) => _confirmAndDelete(context, ref),
-        background: ColoredBox(
-          color: colors.error,
-          child: Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(
-                end: AppSpacingTokens.lg,
-              ),
-              child: Icon(Icons.delete_outline, color: colors.onError),
-            ),
-          ),
-        ),
-        child: tile,
+    return AppSwipeToDelete(
+      dismissKey: ValueKey('document-dismiss-${row.id}'),
+      actionLabel: l10n.detailDelete,
+      enabled: canDelete && !isMultiselect,
+      onDelete: () => _confirmAndDelete(context, ref),
+      child: DocumentListRow.fromRow(
+        row: row,
+        selectionMode: isMultiselect,
+        canSelect: canDelete,
       ),
     );
   }

@@ -1,4 +1,3 @@
-import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,9 +6,10 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_list_item.dart';
-import '../../../core/widgets/app_state_view.dart';
-import '../../../l10n/generated/app_localizations.dart';
 import '../../../core/widgets/app_segmented_list.dart';
+import '../../../core/widgets/app_state_view.dart';
+import '../../../core/widgets/app_swipe_to_delete.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import 'chat_history_controller.dart';
 import 'open_saved_chat.dart';
 import 'saved_chat_kind.dart';
@@ -132,39 +132,19 @@ class _PastChat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final colors = Theme.of(context).colorScheme;
     final (:icon, :tone, :label) = savedChatKind(context, chat);
-    return Semantics(
-      customSemanticsActions: {
-        CustomSemanticsAction(label: l10n.chatDelete): () {
-          onDelete();
-        },
-      },
-      child: Dismissible(
-        key: ValueKey(chat.key),
-        direction: DismissDirection.endToStart,
-        confirmDismiss: (_) => onDelete(),
-        background: ColoredBox(
-          color: colors.error,
-          child: Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(
-                end: AppSpacingTokens.lg,
-              ),
-              child: Icon(Icons.delete_outline, color: colors.onError),
-            ),
-          ),
-        ),
-        child: AppListItem(
-          leading: AppListLeading.tonalIcon(icon, tone: tone),
-          title: chat.title,
-          subtitle: label,
-          titleMaxLines: 1,
-          subtitleMaxLines: 1,
-          trailing: const AppListTrailing.icon(Icons.chevron_right),
-          onTap: onOpen,
-        ),
+    return AppSwipeToDelete(
+      dismissKey: ValueKey(chat.key),
+      actionLabel: l10n.chatDelete,
+      onDelete: onDelete,
+      child: AppListItem(
+        leading: AppListLeading.tonalIcon(icon, tone: tone),
+        title: chat.title,
+        subtitle: label,
+        titleMaxLines: 1,
+        subtitleMaxLines: 1,
+        trailing: const AppListTrailing.icon(Icons.chevron_right),
+        onTap: onOpen,
       ),
     );
   }
