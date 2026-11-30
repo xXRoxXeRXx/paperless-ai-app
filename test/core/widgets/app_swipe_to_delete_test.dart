@@ -4,32 +4,81 @@ import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/theme/app_theme.dart';
 import 'package:paperless_ai/core/widgets/app_swipe_to_delete.dart';
 
+Future<void> _pumpSwipeRow(
+  WidgetTester tester, {
+  required String title,
+  required Future<bool> Function() onDelete,
+  String actionLabel = 'Delete item',
+  bool enabled = true,
+  bool removeOnConfirm = false,
+  ThemeData? theme,
+}) async {
+  var removed = false;
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: theme ?? AppTheme.light(),
+      home: Scaffold(
+        body: StatefulBuilder(
+          builder: (context, setState) {
+            if (removed) return const SizedBox.shrink();
+            return AppSwipeToDelete(
+              dismissKey: ValueKey(title),
+              actionLabel: actionLabel,
+              enabled: enabled,
+              onDelete: () async {
+                final confirmed = await onDelete();
+                if (confirmed && removeOnConfirm) {
+                  setState(() => removed = true);
+                }
+                return confirmed;
+              },
+              child: ListTile(title: Text(title)),
+            );
+          },
+        ),
+      ),
+    ),
+  );
+}
+
+bool _hasCustomAction(WidgetTester tester, String label) {
+  final node = tester.getSemantics(find.byType(AppSwipeToDelete));
+  final actionId = CustomSemanticsAction.getIdentifier(
+    CustomSemanticsAction(label: label),
+  );
+  return node.getSemanticsData().customSemanticsActionIds?.contains(actionId) ??
+      false;
+}
+
+void _performCustomAction(WidgetTester tester, String label) {
+  final node = tester.getSemantics(find.byType(AppSwipeToDelete));
+  final actionId = CustomSemanticsAction.getIdentifier(
+    CustomSemanticsAction(label: label),
+  );
+  tester.binding.performSemanticsAction(
+    SemanticsActionEvent(
+      type: SemanticsAction.customAction,
+      viewId: tester.view.viewId,
+      nodeId: node.id,
+      arguments: actionId,
+    ),
+  );
+}
+
 void main() {
   testWidgets(
     'end-to-start swipe invokes onDelete and dismisses when confirmed',
     (tester) async {
       var deleteCalls = 0;
 
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light(),
-          home: Scaffold(
-            body: StatefulBuilder(
-              builder: (context, setState) {
-                if (deleteCalls > 0) return const SizedBox.shrink();
-                return AppSwipeToDelete(
-                  dismissKey: const ValueKey('item-1'),
-                  actionLabel: 'Delete item',
-                  onDelete: () async {
-                    setState(() => deleteCalls++);
-                    return true;
-                  },
-                  child: const ListTile(title: Text('Invoice')),
-                );
-              },
-            ),
-          ),
-        ),
+      await _pumpSwipeRow(
+        tester,
+        title: 'Invoice',
+        removeOnConfirm: true,
+        onDelete: () async {
+          deleteCalls++;
+          return true;
+        },
       );
 
       await tester.drag(find.text('Invoice'), const Offset(-500, 0));
@@ -45,21 +94,13 @@ void main() {
   ) async {
     var deleteCalls = 0;
 
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light(),
-        home: Scaffold(
-          body: AppSwipeToDelete(
-            dismissKey: const ValueKey('item-2'),
-            actionLabel: 'Delete item',
-            onDelete: () async {
-              deleteCalls++;
-              return false;
-            },
-            child: const ListTile(title: Text('Contract')),
-          ),
-        ),
-      ),
+    await _pumpSwipeRow(
+      tester,
+      title: 'Contract',
+      onDelete: () async {
+        deleteCalls++;
+        return false;
+      },
     );
 
     await tester.drag(find.text('Contract'), const Offset(-500, 0));
@@ -75,37 +116,19 @@ void main() {
     final semantics = tester.ensureSemantics();
     var deleteCalls = 0;
 
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light(),
-        home: Scaffold(
-          body: AppSwipeToDelete(
-            dismissKey: const ValueKey('item-3'),
-            actionLabel: 'Delete chat',
-            onDelete: () async {
-              deleteCalls++;
-              return true;
-            },
-            child: const ListTile(title: Text('Archive question')),
-          ),
-        ),
-      ),
+    await _pumpSwipeRow(
+      tester,
+      title: 'Archive question',
+      actionLabel: 'Delete chat',
+      onDelete: () async {
+        deleteCalls++;
+        return true;
+      },
     );
 
-    final node = tester.getSemantics(find.byType(AppSwipeToDelete));
-    final actionId = CustomSemanticsAction.getIdentifier(
-      const CustomSemanticsAction(label: 'Delete chat'),
-    );
-    expect(
-      node.getSemanticsData().customSemanticsActionIds,
-      contains(actionId),
-    );
+    expect(_hasCustomAction(tester, 'Delete chat'), isTrue);
 
-    tester
-        .renderObject(find.byType(AppSwipeToDelete))
-        .owner!
-        .semanticsOwner!
-        .performAction(node.id, SemanticsAction.customAction, actionId);
+    _performCustomAction(tester, 'Delete chat');
     await tester.pumpAndSettle();
 
     expect(deleteCalls, 1);
@@ -117,31 +140,16 @@ void main() {
   ) async {
     final semantics = tester.ensureSemantics();
 
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light(),
-        home: Scaffold(
-          body: AppSwipeToDelete(
-            dismissKey: const ValueKey('item-4'),
-            actionLabel: 'Delete item',
-            enabled: false,
-            onDelete: () async => true,
-            child: const ListTile(title: Text('Read-only')),
-          ),
-        ),
-      ),
+    await _pumpSwipeRow(
+      tester,
+      title: 'Read-only',
+      enabled: false,
+      onDelete: () async => true,
     );
 
     expect(find.text('Read-only'), findsOneWidget);
     expect(find.byType(Dismissible), findsNothing);
-    final node = tester.getSemantics(find.byType(AppSwipeToDelete));
-    final actionId = CustomSemanticsAction.getIdentifier(
-      const CustomSemanticsAction(label: 'Delete item'),
-    );
-    expect(
-      node.getSemanticsData().customSemanticsActionIds,
-      isNot(contains(actionId)),
-    );
+    expect(_hasCustomAction(tester, 'Delete item'), isFalse);
     semantics.dispose();
   });
 
@@ -150,18 +158,11 @@ void main() {
   ) async {
     final theme = AppTheme.light();
 
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: theme,
-        home: Scaffold(
-          body: AppSwipeToDelete(
-            dismissKey: const ValueKey('item-5'),
-            actionLabel: 'Delete item',
-            onDelete: () async => false,
-            child: const ListTile(title: Text('Receipt')),
-          ),
-        ),
-      ),
+    await _pumpSwipeRow(
+      tester,
+      title: 'Receipt',
+      theme: theme,
+      onDelete: () async => false,
     );
 
     final gesture = await tester.startGesture(
