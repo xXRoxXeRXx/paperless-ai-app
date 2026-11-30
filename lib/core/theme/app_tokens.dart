@@ -91,6 +91,10 @@ abstract final class AppSizeTokens {
   /// Thickness of the bar joining the dots of a step indicator.
   static const stepBar = 2.0;
 
+  /// Size of the large brand mark that heads the welcome screen
+  /// (`StartScreen`).
+  static const brandMarkLarge = 64.0;
+
   /// Diameter of a floating action button, such as the one adding
   /// Documents (`AddDocumentFab`).
   static const fab = 56.0;

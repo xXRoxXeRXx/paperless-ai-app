@@ -99,7 +99,7 @@ class _Welcome extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        const AppBrandMark(size: 64),
+        const AppBrandMark(size: AppSizeTokens.brandMarkLarge),
         const SizedBox(height: AppSpacingTokens.lg),
         Text(
           l10n.startWelcome,
