@@ -43,6 +43,7 @@ _Avoid_: Features, permissions, feature flags
 **Calendar**:
 The appointments, due dates and deadlines the Instance found in Documents, each tied to the Document it comes from. Available only when the Instance has date recognition switched on.
 _Avoid_: Events, reminders, agenda
+In code, one entry is a CalendarEvent (and CalendarEventItem, UpcomingEvents), mirroring the events field of the Instance's calendar API. That is an accepted internal name; UI copy and prose still say Calendar, never Events.
 
 **Processing Status**:
 Whether an uploaded Document is still pending, processed, failed or skipped on the Instance.
