@@ -122,11 +122,10 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
 /// The list with its controls.
 ///
 /// Built from slots so each control lives in its own file: the search
-/// header (keyword and semantic search, filters), the Library scope bar
-/// and the sort button change the shared query; the list follows it.
-/// In semantic mode the results replace the list, and sort and Library,
-/// which the semantic search cannot apply, are hidden; a note says the
-/// search covers every Library.
+/// header (keyword search, the button to the semantic search sheet,
+/// filters), the Library scope bar and the sort button change the shared
+/// query; the list follows it. Semantic search lives in its own bottom
+/// sheet and does not change the list.
 class _DocumentListPane extends ConsumerWidget {
   const _DocumentListPane({this.onLeave});
 
