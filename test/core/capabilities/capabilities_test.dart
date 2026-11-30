@@ -80,6 +80,31 @@ void main() {
     );
   }
 
+  test('the Processing Status of an upload can be followed only in the '
+      'Built-in Archive with read access', () async {
+    final builtIn = await capabilitiesOnStart(makeContainer());
+    expect(builtIn!.canTrackProcessing, isTrue);
+  });
+
+  test('Companion Mode returns no Document to follow', () async {
+    instance.archiveMode = FakeArchiveMode.paperless;
+
+    final caps = await capabilitiesOnStart(makeContainer());
+
+    expect(caps!.canTrackProcessing, isFalse);
+  });
+
+  test(
+    'a key without the read scope cannot follow Processing Status',
+    () async {
+      useKey(const FakeApiKey(scopes: {'upload'}));
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canTrackProcessing, isFalse);
+    },
+  );
+
   test('a key with chat but no upload scope may chat only', () async {
     useKey(const FakeApiKey(scopes: {'read', 'chat'}));
 

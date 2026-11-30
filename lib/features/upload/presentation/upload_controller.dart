@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/instance/instance_error.dart';
-import '../../../core/instance/session_info.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/upload/pending_upload_store.dart';
 import '../data/upload_repository.dart';
@@ -275,14 +274,8 @@ class UploadController extends Notifier<UploadFormState> {
     }
   }
 
-  /// Processing Status can be followed in the Built-in Archive with read
-  /// access; Companion Mode returns no Document to follow.
-  bool _canTrack() {
-    final caps = ref.read(capabilitiesProvider).value;
-    return caps != null &&
-        caps.archiveMode == ArchiveMode.builtIn &&
-        caps.canRead;
-  }
+  bool _canTrack() =>
+      ref.read(capabilitiesProvider).value?.canTrackProcessing ?? false;
 
   /// Schedules the next check while any Document is processing. After
   /// failed checks it waits twice as long for each.

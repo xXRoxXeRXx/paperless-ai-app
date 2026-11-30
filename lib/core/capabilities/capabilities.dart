@@ -136,6 +136,11 @@ class Capabilities {
   /// The key may delete Documents (`delete` scope).
   final bool canDelete;
 
+  /// The Processing Status of an uploaded Document can be followed: the
+  /// Built-in Archive returns the stored Document and the key may read it.
+  /// Companion Mode returns no Document to follow.
+  bool get canTrackProcessing => archiveMode == ArchiveMode.builtIn && canRead;
+
   /// Whether the user may delete a Document belonging to [libraryId].
   /// Needs the `delete` scope; in the Built-in Archive with Libraries,
   /// the user must also have write access (`editor`, `owner`, or admin)
