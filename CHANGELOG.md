@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-30
+
+### Changed
+- Standardize swipe-to-delete behavior across the Documents and Chat History lists using a shared `AppSwipeToDelete` wrapper, and align the Start screen brand mark with the `brandMarkLarge` token.
+- Derive upload Processing Status tracking directly from `Capabilities.canTrackProcessing`, remove unused `TagMatch` modes, and tighten internal test surfaces.
+- Update GitHub Actions workflows to Node 24 action versions and align design documentation and `GLOSSARY.md` with the current app behavior.
+
+### Fixed
+- Use the standard bottom sheet layout and segmented list in the Upload tag picker sheet.
+
 ## [0.2.0] - 2026-11-29
 
 ### Added
