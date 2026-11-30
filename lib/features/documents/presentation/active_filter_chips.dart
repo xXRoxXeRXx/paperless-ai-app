@@ -55,14 +55,12 @@ class ActiveFilterChips extends ConsumerWidget {
     DocumentFilterOptions options,
   ) {
     final (:tags, :correspondents, :documentTypes) = options;
-    final match = query.tags.match;
     return [
       for (final id in query.tags.ids)
-        _Chip(switch (match) {
-          TagMatch.any => l10n.filterChipTagAny(tags.label(id)),
-          TagMatch.all => l10n.filterChipTagAll(tags.label(id)),
-          TagMatch.none => l10n.filterChipTagNone(tags.label(id)),
-        }, (q) => q.copyWith(tags: q.tags.toggled(id, picked: false))),
+        _Chip(
+          l10n.filterChipTagAny(tags.label(id)),
+          (q) => q.copyWith(tags: q.tags.toggled(id, picked: false)),
+        ),
       for (final id in query.correspondentIds)
         _Chip(
           l10n.filterChipCorrespondent(correspondents.label(id)),

@@ -931,24 +931,6 @@
       }
     }
   },
-  "filterChipTagAll": "All tags: {name}",
-  "@filterChipTagAll": {
-    "description": "Active filter chip: tag matched with all.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "filterChipTagNone": "Without: {name}",
-  "@filterChipTagNone": {
-    "description": "Active filter chip: tag excluded.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "filterCorrespondent": "Correspondent",
   "@filterCorrespondent": {
     "description": "Filter sheet: button of the category button group that lists the correspondents."

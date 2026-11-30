@@ -208,8 +208,6 @@
   "filterDone": "Fertig",
   "filterRemove": "Filter entfernen",
   "filterChipTagAny": "Ein Tag: {name}",
-  "filterChipTagAll": "Alle Tags: {name}",
-  "filterChipTagNone": "Ohne: {name}",
   "filterCorrespondent": "Korrespondent",
   "filterDocumentType": "Dokumenttyp",
   "filterChipCorrespondent": "Von: {name}",

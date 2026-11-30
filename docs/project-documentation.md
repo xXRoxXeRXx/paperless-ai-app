@@ -376,7 +376,7 @@ Every endpoint the app calls (all relative to the Instance URL, all with `x-api-
 | `POST /api/auth/token` | Sign in (username/password/deviceName) or complete 2FA (ticket/code) | `InstanceClient` |
 | `DELETE /api/auth/token` | Revoke the API Key on disconnect | `InstanceClient` |
 | `GET /api/libraries` | Readable Libraries and the user's role in each | `InstanceClient` |
-| `GET /api/documents` | Cursor-paged Document list (`sort`, `q`, `tags`/`tagsAll`/`tagsNone`, `correspondent`, `documentType`, `createdFrom/To`, `addedFrom/To`, `library`, `limit`, `cursor`) | `DocumentsRepository` |
+| `GET /api/documents` | Cursor-paged Document list (`sort`, `q`, `tags`, `correspondent`, `documentType`, `createdFrom/To`, `addedFrom/To`, `library`, `limit`, `cursor`) | `DocumentsRepository` |
 | `GET /api/documents/facets` | Counts behind filter options for the current query | `DocumentsRepository` |
 | `GET /api/documents/:id` | Document detail; also Processing Status polling | `DocumentsRepository`, `UploadRepository` |
 | `GET /api/documents/:id/file` | Original file bytes | `DocumentsRepository` |

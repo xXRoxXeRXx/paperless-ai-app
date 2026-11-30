@@ -52,52 +52,31 @@ class DocumentSort {
   int get hashCode => Object.hash(field, descending);
 }
 
-/// How the picked tags narrow the list.
-enum TagMatch {
-  /// Documents with at least one of them (`tags`).
-  any('tags'),
-
-  /// Documents with every one of them (`tagsAll`).
-  all('tagsAll'),
-
-  /// Documents with none of them (`tagsNone`).
-  none('tagsNone');
-
-  const TagMatch(this.param);
-
-  /// The Instance's parameter for tags matched this way.
-  final String param;
-}
-
-/// The tag filter: the picked tag ids and how they match. One match for
-/// all of them; the filter sheet picks tags with [TagMatch.any].
+/// The tag filter: the picked tag ids. Documents match when they carry at
+/// least one of them (the Instance's `tags` parameter).
 @immutable
 class TagFilter {
-  const TagFilter(this.ids, {this.match = TagMatch.any});
+  const TagFilter(this.ids);
 
   /// No tag picked.
   static const empty = TagFilter([]);
 
   final List<int> ids;
-  final TagMatch match;
 
   bool get isEmpty => ids.isEmpty;
 
   /// The filter with tag [id] picked or not; [empty] once no tag is left.
   TagFilter toggled(int id, {required bool picked}) {
     final rest = toggleId(ids, id, picked: picked);
-    return rest.isEmpty ? empty : TagFilter(rest, match: match);
+    return rest.isEmpty ? empty : TagFilter(rest);
   }
-
-  /// The same tags matched by [match].
-  TagFilter matching(TagMatch match) => TagFilter(ids, match: match);
 
   @override
   bool operator ==(Object other) =>
-      other is TagFilter && other.match == match && listEquals(other.ids, ids);
+      other is TagFilter && listEquals(other.ids, ids);
 
   @override
-  int get hashCode => Object.hash(match, Object.hashAll(ids));
+  int get hashCode => Object.hashAll(ids);
 }
 
 /// Which Documents the list shows and in which order: sort, keyword
@@ -181,7 +160,7 @@ class DocumentQuery {
     return {
       'sort': sort.param,
       if (trimmed.isNotEmpty) 'q': trimmed,
-      if (!tags.isEmpty) tags.match.param: ids(tags.ids),
+      if (!tags.isEmpty) 'tags': ids(tags.ids),
       if (correspondentIds.isNotEmpty) 'correspondent': ids(correspondentIds),
       if (documentTypeIds.isNotEmpty) 'documentType': ids(documentTypeIds),
       if (created.from case final from?) 'createdFrom': DayRange.format(from),

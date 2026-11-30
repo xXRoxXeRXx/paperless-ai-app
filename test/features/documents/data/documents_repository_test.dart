@@ -70,16 +70,6 @@ void main() {
       });
     });
 
-    test('tags matching all or none go in their own parameter', () {
-      Map<String, String> sent(TagMatch match) =>
-          DocumentQuery(tags: TagFilter(const [9, 2], match: match))
-              .toQueryParameters()
-            ..remove('sort');
-
-      expect(sent(TagMatch.all), {'tagsAll': '9,2'});
-      expect(sent(TagMatch.none), {'tagsNone': '9,2'});
-    });
-
     test('queries with the same values are equal', () {
       expect(
         const DocumentQuery(tags: TagFilter([1, 2])),
