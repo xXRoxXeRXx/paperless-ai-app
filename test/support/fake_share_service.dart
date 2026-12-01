@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:paperless_ai/core/share/share_service.dart';
 
 /// Records what the app handed to other apps (device seam).
@@ -52,6 +54,34 @@ class FakeShareService implements ShareService {
     if (!confirmSave) return false;
     saved.add(file);
     return true;
+  }
+
+  @override
+  Future<File> createTempFile(String name) async {
+    final dir = Directory.systemTemp.createTempSync('fake_share_');
+    return File('${dir.path}${Platform.pathSeparator}$name');
+  }
+
+  @override
+  Future<bool> saveFile(
+    File file, {
+    required String name,
+    required String mimeType,
+  }) async {
+    try {
+      if (failure != null) throw failure!;
+      if (!confirmSave) return false;
+      final bytes = file.readAsBytesSync();
+      saved.add(SharedFile(bytes: bytes, name: name, mimeType: mimeType));
+      return true;
+    } finally {
+      try {
+        if (file.existsSync()) file.deleteSync();
+      } catch (_) {}
+      try {
+        if (file.parent.existsSync()) file.parent.deleteSync();
+      } catch (_) {}
+    }
   }
 
   @override

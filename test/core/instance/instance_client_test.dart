@@ -1014,6 +1014,110 @@ void main() {
       );
     });
   });
+
+  group('downloadStream', () {
+    late Directory tempDir;
+
+    setUp(() async {
+      tempDir = await Directory.systemTemp.createTemp('download_stream_test');
+    });
+
+    tearDown(() async {
+      if (await tempDir.exists()) await tempDir.delete(recursive: true);
+    });
+
+    test(
+      'streams response chunks to target file and parses filename',
+      () async {
+        final chunks = StreamController<Uint8List>();
+        instance
+          ..zipDownloadStream = chunks
+          ..zipDownloadFileName = 'documents-2026-12-01.zip';
+        final target = File('${tempDir.path}${Platform.pathSeparator}out.zip');
+        final progress = <(int, int)>[];
+
+        final future = clientFor().downloadStream(
+          '/api/documents/download',
+          target: target,
+          query: {'ids': '1,2', 'original': 'true'},
+          onProgress: (received, total) => progress.add((received, total)),
+        );
+
+        chunks.add(Uint8List.fromList([1, 2, 3]));
+        await Future<void>.delayed(Duration.zero);
+        chunks.add(Uint8List.fromList([4, 5]));
+        await chunks.close();
+
+        final result = await future;
+        expect(result.file.path, target.path);
+        expect(result.contentType, 'application/zip');
+        expect(result.fileName, 'documents-2026-12-01.zip');
+        expect(await target.readAsBytes(), [1, 2, 3, 4, 5]);
+        expect(progress, [(3, -1), (5, -1)]);
+      },
+    );
+
+    test('cancelling mid-stream deletes partial file and throws '
+        'InstanceRequestCancelled', () async {
+      final chunks = StreamController<Uint8List>();
+      instance.zipDownloadStream = chunks;
+      final target = File(
+        '${tempDir.path}${Platform.pathSeparator}partial.zip',
+      );
+      final token = InstanceCancelToken();
+      final firstChunk = Completer<void>();
+
+      final future = clientFor().downloadStream(
+        '/api/documents/download',
+        target: target,
+        query: {'ids': '1,2'},
+        cancelToken: token,
+        onProgress: (_, _) {
+          if (!firstChunk.isCompleted) firstChunk.complete();
+        },
+      );
+
+      chunks.add(Uint8List.fromList([1, 2, 3]));
+      await firstChunk.future;
+      token.cancel();
+
+      await expectLater(future, throwsA(isA<InstanceRequestCancelled>()));
+      expect(target.existsSync(), isFalse);
+      expect(instance.zipDownloadCancellations, 1);
+    });
+
+    test('non-2xx error maps to InstanceError and leaves no file', () async {
+      final target = File('${tempDir.path}${Platform.pathSeparator}err.zip');
+
+      await expectLater(
+        clientFor().downloadStream('/api/documents/download', target: target),
+        throwsA(isA<BadRequestError>()),
+      );
+      expect(target.existsSync(), isFalse);
+    });
+
+    test(
+      'HTML response throws NotPaperlessAiError and leaves no file',
+      () async {
+        final target = File('${tempDir.path}${Platform.pathSeparator}html.zip');
+        final client = InstanceClient(
+          url: InstanceUrl.parse(FakeInstance.baseUrl),
+          apiKey: FakeInstance.validKey,
+          httpAdapter: _FixedResponseAdapter.bytes(
+            statusCode: 200,
+            contentType: 'text/html; charset=utf-8',
+            bytes: Uint8List.fromList('<html>login</html>'.codeUnits),
+          ),
+        );
+
+        await expectLater(
+          client.downloadStream('/api/documents/download', target: target),
+          throwsA(isA<NotPaperlessAiError>()),
+        );
+        expect(target.existsSync(), isFalse);
+      },
+    );
+  });
 }
 
 /// Answers every request with 429 and the given `Retry-After` header.

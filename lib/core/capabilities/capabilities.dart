@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../connection/connection_controller.dart';
 import '../instance/instance_auth.dart';
 import '../instance/instance_client.dart';
+import '../instance/instance_version.dart';
 import '../instance/library.dart';
 import '../instance/scope_probe.dart';
 import '../instance/session_info.dart';
@@ -172,6 +173,11 @@ class Capabilities {
   /// Built-in Archive returns the stored Document and the key may read it.
   /// Companion Mode returns no Document to follow.
   bool get canTrackProcessing => archiveMode == ArchiveMode.builtIn && canRead;
+
+  /// Whether the Instance supports bulk ZIP downloads (`GET /api/documents/download`,
+  /// Paperless-AI 4.8.1+) and the API Key may read Documents.
+  bool get canDownloadZip =>
+      canRead && isVersionAtLeast(instanceVersion, bulkDownloadMinimumVersion);
 
   /// Whether the user may delete a Document belonging to [libraryId].
   /// Needs the `delete` scope; in the Built-in Archive with Libraries,

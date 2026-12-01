@@ -24,6 +24,40 @@ class InstanceBinary {
   final String? contentType;
 }
 
+/// A binary response streamed directly to [file] on disk.
+class InstanceDownloadedFile {
+  const InstanceDownloadedFile({
+    required this.file,
+    this.contentType,
+    this.fileName,
+  });
+
+  final File file;
+
+  /// The `Content-Type` header without parameters, for example
+  /// `application/zip`.
+  final String? contentType;
+
+  /// The filename from `Content-Disposition`, if present.
+  final String? fileName;
+}
+
+/// Cancels an in-flight streamed download from [InstanceClient].
+class InstanceCancelToken {
+  final CancelToken _dioToken = CancelToken();
+
+  bool get isCancelled => _dioToken.isCancelled;
+
+  void cancel() {
+    if (!_dioToken.isCancelled) _dioToken.cancel();
+  }
+}
+
+/// Thrown when a caller cancels an in-flight [InstanceClient] download.
+class InstanceRequestCancelled implements Exception {
+  const InstanceRequestCancelled();
+}
+
 /// The HTTP seam under every [InstanceClient]. Null means dio's real
 /// network adapter; tests override it with a fake Instance.
 final instanceHttpAdapterProvider = Provider<HttpClientAdapter?>((ref) => null);
@@ -182,6 +216,171 @@ class InstanceClient {
         method: 'GET',
         path: path,
       );
+
+  /// `GET` a binary resource and stream it directly into [target] on disk,
+  /// avoiding loading large archives into memory.
+  ///
+  /// [onProgress] receives `(receivedBytes, totalBytes)` as chunks arrive;
+  /// `totalBytes` is `-1` when the Instance omits `Content-Length`.
+  ///
+  /// Cancelling [cancelToken] aborts the stream, removes any partial [target],
+  /// and throws [InstanceRequestCancelled]. Any other failure removes the
+  /// partial [target] and throws the matching [InstanceError].
+  Future<InstanceDownloadedFile> downloadStream(
+    String path, {
+    required File target,
+    Map<String, String>? query,
+    InstanceCancelToken? cancelToken,
+    void Function(int received, int total)? onProgress,
+    Duration receiveTimeout = const Duration(minutes: 5),
+  }) async {
+    if (cancelToken?.isCancelled ?? false) {
+      throw const InstanceRequestCancelled();
+    }
+    final response = await _guard(
+      () async {
+        final response = await _call<ResponseBody>(
+          'GET',
+          path,
+          query: query,
+          responseType: ResponseType.stream,
+          headers: {'accept': '*/*'},
+          receiveTimeout: receiveTimeout,
+          cancelToken: cancelToken?._dioToken,
+        );
+        if (!_isSuccess(response.statusCode ?? 0)) {
+          _expectSuccess(response, await _readErrorText(response.data));
+        }
+        final contentType = response.headers.value(Headers.contentTypeHeader);
+        if (contentType?.contains('text/html') ?? false) {
+          await response.data?.stream.listen(null).cancel();
+          throw const NotPaperlessAiError();
+        }
+        return response;
+      },
+      method: 'GET',
+      path: path,
+    );
+
+    if (cancelToken?.isCancelled ?? false) {
+      await response.data?.stream.listen(null).cancel();
+      throw const InstanceRequestCancelled();
+    }
+
+    final contentType = response.headers
+        .value(Headers.contentTypeHeader)
+        ?.split(';')
+        .first
+        .trim();
+    final contentLength =
+        int.tryParse(
+          response.headers.value(Headers.contentLengthHeader) ?? '',
+        ) ??
+        -1;
+    final fileName = _parseContentDispositionFileName(
+      response.headers.value('content-disposition'),
+    );
+
+    final IOSink sink;
+    try {
+      sink = target.openWrite();
+    } catch (_) {
+      await response.data?.stream.listen(null).cancel();
+      rethrow;
+    }
+    final completer = Completer<void>();
+    var received = 0;
+    StreamSubscription<Uint8List>? subscription;
+
+    void finishWithError(Object error, [StackTrace? stack]) {
+      if (!completer.isCompleted) {
+        completer.completeError(error, stack);
+      }
+    }
+
+    // Observe sink errors (for example ENOSPC) while chunks are streaming so
+    // they do not become unhandled async errors before sink.flush().
+    sink.done.catchError((Object error, StackTrace stack) {
+      finishWithError(error, stack);
+    });
+
+    subscription = response.data!.stream.listen(
+      (chunk) {
+        if (cancelToken?.isCancelled ?? false) {
+          finishWithError(const InstanceRequestCancelled());
+          return;
+        }
+        sink.add(chunk);
+        received += chunk.length;
+        onProgress?.call(received, contentLength);
+      },
+      onError: (Object error, StackTrace stack) {
+        if (cancelToken?.isCancelled ?? false) {
+          finishWithError(const InstanceRequestCancelled(), stack);
+        } else {
+          final mapped = error is DioException
+              ? _mapException(error)
+              : const UnreachableError();
+          _onError?.call('GET', path, mapped);
+          finishWithError(mapped, stack);
+        }
+      },
+      onDone: () {
+        if (!completer.isCompleted) completer.complete();
+      },
+      cancelOnError: true,
+    );
+
+    cancelToken?._dioToken.whenCancel.then((_) {
+      subscription?.cancel();
+      finishWithError(const InstanceRequestCancelled());
+    });
+
+    try {
+      await completer.future;
+      await sink.flush();
+      await sink.close();
+      return InstanceDownloadedFile(
+        file: target,
+        contentType: contentType,
+        fileName: fileName,
+      );
+    } catch (_) {
+      await subscription.cancel();
+      try {
+        await sink.close();
+      } catch (_) {}
+      try {
+        if (await target.exists()) await target.delete();
+      } catch (_) {}
+      rethrow;
+    }
+  }
+
+  static String? _parseContentDispositionFileName(String? header) {
+    if (header == null || header.isEmpty) return null;
+    final utf8Match = RegExp(
+      r"filename\*\s*=\s*UTF-8''([^;\r\n]+)",
+      caseSensitive: false,
+    ).firstMatch(header);
+    if (utf8Match != null) {
+      try {
+        return Uri.decodeComponent(utf8Match.group(1)!.trim());
+      } on ArgumentError {
+        // Fall back to plain filename parameter.
+      }
+    }
+    final quotedMatch = RegExp(
+      r'filename\s*=\s*"([^"]+)"',
+      caseSensitive: false,
+    ).firstMatch(header);
+    if (quotedMatch != null) return quotedMatch.group(1)!.trim();
+    final bareMatch = RegExp(
+      r'filename\s*=\s*([^;\r\n]+)',
+      caseSensitive: false,
+    ).firstMatch(header);
+    return bareMatch?.group(1)?.trim();
+  }
 
   /// `POST` a JSON body. Returns the decoded body. See [getJson] for
   /// [quiet].
@@ -453,6 +652,9 @@ class InstanceClient {
         ),
       );
     } on DioException catch (e) {
+      if (e.type == DioExceptionType.cancel) {
+        throw const InstanceRequestCancelled();
+      }
       throw _mapException(e);
     }
   }

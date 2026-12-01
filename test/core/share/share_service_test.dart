@@ -77,4 +77,103 @@ void main() {
 
     expect(shared.existsSync(), isFalse);
   });
+
+  group('createTempFile and saveFile', () {
+    test(
+      'createTempFile sanitizes name and stays inside shared downloads folder',
+      () async {
+        final temp = await service.createTempFile(
+          '../documents-2026-12-01.zip',
+        );
+        final downloads = Directory(
+          '${shared.path}${Platform.pathSeparator}downloads',
+        );
+        expect(
+          await temp.parent.resolveSymbolicLinks(),
+          await downloads.resolveSymbolicLinks(),
+        );
+        expect(temp.path.endsWith('documents-2026-12-01.zip'), isTrue);
+      },
+    );
+
+    test(
+      'saveFile hands file to saver and deletes temp file on success',
+      () async {
+        String? savedName;
+        Uint8List? savedBytes;
+        String? savedMime;
+        final savingService = DeviceShareService(
+          directory: () async => shared,
+          savePicker:
+              ({required fileName, required bytes, required mimeType}) async {
+                savedName = fileName;
+                savedBytes = bytes;
+                savedMime = mimeType;
+                return true;
+              },
+        );
+        final temp = await savingService.createTempFile('archive.zip');
+        await temp.writeAsBytes([0x50, 0x4B, 0x05, 0x06]);
+
+        final saved = await savingService.saveFile(
+          temp,
+          name: 'documents-2026-12-01.zip',
+          mimeType: 'application/zip',
+        );
+
+        expect(saved, isTrue);
+        expect(savedName, 'documents-2026-12-01.zip');
+        expect(savedBytes, [0x50, 0x4B, 0x05, 0x06]);
+        expect(savedMime, 'application/zip');
+        expect(temp.existsSync(), isFalse);
+      },
+    );
+
+    test(
+      'saveFile deletes temp file even when user cancels or saver throws',
+      () async {
+        final cancellingService = DeviceShareService(
+          directory: () async => shared,
+          savePicker: ({
+            required fileName,
+            required bytes,
+            required mimeType,
+          }) async => false,
+        );
+        final temp1 = await cancellingService.createTempFile('c1.zip');
+        await temp1.writeAsBytes([1, 2, 3]);
+
+        expect(
+          await cancellingService.saveFile(
+            temp1,
+            name: 'c1.zip',
+            mimeType: 'application/zip',
+          ),
+          isFalse,
+        );
+        expect(temp1.existsSync(), isFalse);
+
+        final failingService = DeviceShareService(
+          directory: () async => shared,
+          savePicker: ({
+            required fileName,
+            required bytes,
+            required mimeType,
+          }) async => throw const FileSystemException('disk full'),
+        );
+        final temp2 = await failingService.createTempFile('c2.zip');
+        await temp2.writeAsBytes([4, 5, 6]);
+
+        await expectLater(
+          failingService.saveFile(
+            temp2,
+            name: 'c2.zip',
+            mimeType: 'application/zip',
+          ),
+          throwsA(isA<FileSystemException>()),
+        );
+        expect(temp2.existsSync(), isFalse);
+      },
+    );
+  });
 }

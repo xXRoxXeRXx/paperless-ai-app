@@ -2,14 +2,22 @@
 /// (`POST /api/auth/token`, `DELETE /api/auth/token`) first appears in 4.8.0.
 const minimumInstanceVersion = '4.8.0';
 
+/// Oldest Paperless-AI version that supports bulk ZIP download
+/// (`GET /api/documents/download`).
+const bulkDownloadMinimumVersion = '4.8.1';
+
 /// Whether [version] (for example `4.8.0` or `4.9.0-beta.1`) is at least
 /// [minimumInstanceVersion]. Unparseable versions are not supported.
-bool isSupportedVersion(String version) {
+bool isSupportedVersion(String version) =>
+    isVersionAtLeast(version, minimumInstanceVersion);
+
+/// Whether [version] is at least [minimum]. Unparseable versions return false.
+bool isVersionAtLeast(String version, String minimum) {
   final found = _parse(version);
-  if (found == null) return false;
-  final minimum = _parse(minimumInstanceVersion)!;
+  final min = _parse(minimum);
+  if (found == null || min == null) return false;
   for (var i = 0; i < 3; i++) {
-    if (found[i] != minimum[i]) return found[i] > minimum[i];
+    if (found[i] != min[i]) return found[i] > min[i];
   }
   return true;
 }

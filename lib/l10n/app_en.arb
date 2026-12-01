@@ -1808,6 +1808,40 @@
   "@documentsDeleteAllFailed": {
     "description": "Document list multiselect: snackbar shown when deleting every selected Document failed."
   },
+  "documentsDownloadSelected": "Download selected",
+  "@documentsDownloadSelected": {
+    "description": "Document list multiselect: tooltip of the button that downloads all selected Documents as a ZIP archive."
+  },
+  "documentsDownloadingZip": "Downloading ZIP…",
+  "@documentsDownloadingZip": {
+    "description": "Document list multiselect: app bar title while a ZIP archive of the selected Documents is being downloaded."
+  },
+  "documentsDownloadCancel": "Cancel download",
+  "@documentsDownloadCancel": {
+    "description": "Document list multiselect: tooltip of the button that cancels an in-progress ZIP download."
+  },
+  "documentsDownloadSaved": "Archive saved.",
+  "@documentsDownloadSaved": {
+    "description": "Document list multiselect: snackbar shown after saving the downloaded ZIP archive."
+  },
+  "documentsDownloadFailed": "Could not download the selected documents: {reason}",
+  "@documentsDownloadFailed": {
+    "description": "Document list multiselect: snackbar shown when downloading or saving the selected Documents as a ZIP archive failed.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "documentsDownloadTooMany": "At most {limit} documents can be downloaded at once.",
+  "@documentsDownloadTooMany": {
+    "description": "Document list multiselect: snackbar shown when more Documents are selected than the Instance allows in one ZIP archive.",
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
   "chatOpenLinkConfirmTitle": "Open link in browser?",
   "@chatOpenLinkConfirmTitle": {
     "description": "Confirmation dialog title before opening a link from a chat answer in the system browser."

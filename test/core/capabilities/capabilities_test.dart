@@ -339,4 +339,43 @@ void main() {
       },
     );
   });
+
+  group('bulk ZIP download capability', () {
+    test('is available on Paperless-AI 4.8.1+ with read scope', () async {
+      instance.version = '4.8.1';
+      useKey(const FakeApiKey(scopes: {'read'}));
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canDownloadZip, isTrue);
+    });
+
+    test('is available in Companion Mode on 4.8.1+ with read scope', () async {
+      instance
+        ..version = '4.9.0-beta.1'
+        ..archiveMode = FakeArchiveMode.paperless;
+      useKey(const FakeApiKey(scopes: {'read'}));
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canDownloadZip, isTrue);
+    });
+
+    test('is unavailable on Paperless-AI older than 4.8.1', () async {
+      instance.version = '4.8.0';
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canDownloadZip, isFalse);
+    });
+
+    test('is unavailable without read scope even on 4.8.1+', () async {
+      instance.version = '4.8.1';
+      useKey(const FakeApiKey(scopes: {'upload'}));
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canDownloadZip, isFalse);
+    });
+  });
 }

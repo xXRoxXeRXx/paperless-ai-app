@@ -41,52 +41,111 @@ abstract interface class ShareService {
   /// false when the user cancelled; throws when saving failed.
   Future<bool> save(SharedFile file);
 
+  /// Allocates a staging file inside the isolated temporary folder for
+  /// streaming a download (such as a multi-Document ZIP) to disk.
+  Future<File> createTempFile(String name);
+
+  /// Saves a streamed [file] on disk through the system "Save as" dialog,
+  /// deleting the temporary [file] once done (whether saved, cancelled, or
+  /// failed).
+  Future<bool> saveFile(
+    File file, {
+    required String name,
+    required String mimeType,
+  });
+
   /// Deletes any handed-over files kept on the device.
   Future<void> clear();
 }
+
+typedef SaveFilePicker = Future<bool> Function({
+  required String fileName,
+  required Uint8List bytes,
+  required String mimeType,
+});
 
 /// [ShareService] with the platform share sheet and file opener. The file
 /// is written to an isolated sub-folder of the platform cache directory
 /// first; each hand-over replaces the previous file and [clear] removes it.
 class DeviceShareService implements ShareService {
-  DeviceShareService({required this._directory});
+  DeviceShareService({
+    required this._directory,
+    @visibleForTesting SaveFilePicker? savePicker,
+  }) : _savePicker = savePicker ?? _defaultSavePicker;
 
   final Future<Directory> Function() _directory;
+  final SaveFilePicker _savePicker;
+
+  static Future<bool> _defaultSavePicker({
+    required String fileName,
+    required Uint8List bytes,
+    required String mimeType,
+  }) async {
+    final uri = await FilePicker.saveFile(
+      fileName: fileName,
+      bytes: bytes,
+      mimeType: mimeType,
+    );
+    return uri != null;
+  }
 
   /// Runs every directory operation after the previous one, so a [write]
   /// and a [clear] never race.
   final _queue = SerialQueue();
 
-  /// Writes [file] into the shared folder, replacing its previous content.
-  /// The name is reduced to a plain file name, and the target must stay
-  /// inside the folder; throws a [FileSystemException] otherwise.
-  @visibleForTesting
-  Future<File> write(SharedFile file) => _queue.run(() async {
-    final name = file.name
+  static String _sanitizeFileName(String raw) {
+    final name = raw
         .split(RegExp(r'[\\/]'))
         .where((part) => part.isNotEmpty)
         .lastOrNull
         ?.replaceAll(RegExp(r'[:*?"<>|\x00-\x1F]'), '_')
         .trim();
     if (name == null || name.isEmpty || RegExp(r'^\.+$').hasMatch(name)) {
-      throw FileSystemException('Invalid file name', file.name);
+      throw FileSystemException('Invalid file name', raw);
     }
-    final directory = await _directory();
-    if (await directory.exists()) await directory.delete(recursive: true);
+    return name;
+  }
+
+  Future<File> _prepareTarget(
+    String rawName, {
+    required bool resetFiles,
+    String? subDir,
+  }) async {
+    final name = _sanitizeFileName(rawName);
+    final base = await _directory();
+    final directory = subDir == null
+        ? base
+        : Directory('${base.path}${Platform.pathSeparator}$subDir');
+    if (resetFiles && await directory.exists()) {
+      await for (final entity in directory.list()) {
+        if (entity is File) await entity.delete();
+      }
+    }
     await directory.create(recursive: true);
     final root = await directory.resolveSymbolicLinks();
     final out = File('$root${Platform.pathSeparator}$name');
     final parent = await out.parent.resolveSymbolicLinks();
     if (parent != root ||
         !out.absolute.path.startsWith('$root${Platform.pathSeparator}')) {
-      throw FileSystemException(
-        'File name leaves the shared folder',
-        file.name,
-      );
+      throw FileSystemException('File name leaves the shared folder', rawName);
     }
+    return out;
+  }
+
+  /// Writes [file] into the shared folder, replacing its previous content.
+  /// The name is reduced to a plain file name, and the target must stay
+  /// inside the folder; throws a [FileSystemException] otherwise.
+  @visibleForTesting
+  Future<File> write(SharedFile file) => _queue.run(() async {
+    final out = await _prepareTarget(file.name, resetFiles: true);
     await out.writeAsBytes(file.bytes, flush: true);
     return out;
   });
+
+  @override
+  Future<File> createTempFile(String name) => _queue.run(
+    () => _prepareTarget(name, resetFiles: false, subDir: 'downloads'),
+  );
 
   @override
   Future<void> share(SharedFile file) async {
@@ -115,13 +174,33 @@ class DeviceShareService implements ShareService {
   }
 
   @override
-  Future<bool> save(SharedFile file) async {
-    final uri = await FilePicker.saveFile(
-      fileName: file.name,
-      bytes: file.bytes,
-      mimeType: file.mimeType,
-    );
-    return uri != null;
+  Future<bool> save(SharedFile file) => _savePicker(
+    fileName: file.name,
+    bytes: file.bytes,
+    mimeType: file.mimeType,
+  );
+
+  @override
+  Future<bool> saveFile(
+    File file, {
+    required String name,
+    required String mimeType,
+  }) async {
+    try {
+      final safeName = _sanitizeFileName(name);
+      final bytes = await file.readAsBytes();
+      return await _savePicker(
+        fileName: safeName,
+        bytes: bytes,
+        mimeType: mimeType,
+      );
+    } finally {
+      await _queue.run(() async {
+        try {
+          if (await file.exists()) await file.delete();
+        } catch (_) {}
+      });
+    }
   }
 
   @override

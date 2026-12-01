@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
@@ -100,5 +102,21 @@ void main() {
       throwsA(isA<NotFoundError>()),
     );
     expect(cache.entries, isEmpty);
+  });
+
+  test('downloadZip requests GET /api/documents/download with ids and original=true', () async {
+    final tempDir = await Directory.systemTemp.createTemp('repo_zip_test');
+    addTearDown(() => tempDir.delete(recursive: true));
+    final target = File('${tempDir.path}${Platform.pathSeparator}docs.zip');
+
+    final result = await repository().downloadZip([12, 34], target: target);
+
+    expect(result.file.path, target.path);
+    expect(result.fileName, instance.zipDownloadFileName);
+    expect(await target.readAsBytes(), instance.zipDownloadBytes);
+    final req = instance.requests.single;
+    expect(req.method, 'GET');
+    expect(req.uri.path, '/api/documents/download');
+    expect(req.uri.queryParameters, {'ids': '12,34', 'original': 'true'});
   });
 }

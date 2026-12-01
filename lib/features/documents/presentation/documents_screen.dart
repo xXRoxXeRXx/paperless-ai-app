@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/capabilities/capabilities.dart';
+import '../../../core/clock/iso_day.dart';
+import '../../../core/clock/now.dart';
+import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_back_button.dart';
 import '../../../core/widgets/app_edge_to_edge_scaffold.dart';
@@ -93,8 +96,8 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
           onPopWithResult: (_) {
             if (detail != null) {
               _pagesKey.currentState?.maybePop();
-            } else if (!ref.read(documentMultiselectProvider).isDeleting) {
-              ref.read(documentMultiselectProvider.notifier).clear();
+            } else {
+              ref.read(documentMultiselectProvider.notifier).dismissOrCancel();
             }
           },
           child: Navigator(
@@ -133,6 +136,30 @@ class _DocumentListPane extends ConsumerWidget {
   /// pages; null where the app bar finds back on its own.
   final VoidCallback? onLeave;
 
+  Future<void> _downloadSelected(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final multiselect = ref.read(documentMultiselectProvider);
+    if (!multiselect.isActive || multiselect.isBusy) return;
+
+    final day = formatIsoDay(ref.read(nowProvider)());
+    final outcome = await ref
+        .read(documentMultiselectProvider.notifier)
+        .downloadSelected(fallbackFileName: 'documents-$day.zip');
+    if (outcome == null || !messenger.mounted) return;
+    final message = switch (outcome) {
+      ZipDownloadSaved() => l10n.documentsDownloadSaved,
+      ZipDownloadTooMany(:final limit) => l10n.documentsDownloadTooMany(limit),
+      ZipDownloadFailed(:final error) => l10n.documentsDownloadFailed(
+        errorText(l10n, error),
+      ),
+      ZipDownloadCancelled() => null,
+    };
+    if (message != null) {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
   Future<void> _confirmAndDeleteSelected(
     BuildContext context,
     WidgetRef ref,
@@ -141,7 +168,7 @@ class _DocumentListPane extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     final multiselect = ref.read(documentMultiselectProvider);
     final ids = multiselect.selectedIds;
-    if (ids.isEmpty || multiselect.isDeleting) return;
+    if (ids.isEmpty || multiselect.isBusy) return;
 
     final title = ids.length == 1
         ? ref
@@ -179,14 +206,25 @@ class _DocumentListPane extends ConsumerWidget {
       documentListProvider.select((s) => s.value?.items),
     );
 
-    final deletableIds = [
+    final canDownloadZip = caps?.canDownloadZip ?? false;
+    final canDeleteAny = caps?.canDelete ?? false;
+    final deletableIds = {
       if (loadedItems != null)
         for (final item in loadedItems)
           if (caps?.canDeleteDocument(libraryId: item.libraryId) ?? false)
             item.id,
+    };
+    final selectableIds = [
+      if (loadedItems != null)
+        for (final item in loadedItems)
+          if (canDownloadZip || deletableIds.contains(item.id)) item.id,
     ];
     final allSelected =
-        deletableIds.isNotEmpty && deletableIds.every(multiselect.isSelected);
+        selectableIds.isNotEmpty && selectableIds.every(multiselect.isSelected);
+    final allSelectedDeletable =
+        canDeleteAny &&
+        multiselect.selectedIds.isNotEmpty &&
+        multiselect.selectedIds.every(deletableIds.contains);
 
     final appBarSliver = multiselect.isActive
         ? SliverAppBar(
@@ -194,20 +232,27 @@ class _DocumentListPane extends ConsumerWidget {
             systemOverlayStyle: overlayStyle,
             leading: AppIconButton(
               icon: Icons.close,
-              tooltip: l10n.documentsSelectionClose,
+              tooltip: multiselect.isDownloading
+                  ? l10n.documentsDownloadCancel
+                  : l10n.documentsSelectionClose,
               onPressed: multiselect.isDeleting
                   ? null
-                  : () =>
-                        ref.read(documentMultiselectProvider.notifier).clear(),
+                  : () => ref
+                        .read(documentMultiselectProvider.notifier)
+                        .dismissOrCancel(),
             ),
-            title: Text(l10n.documentsSelectedCount(multiselect.count)),
+            title: Text(
+              multiselect.isDownloading
+                  ? l10n.documentsDownloadingZip
+                  : l10n.documentsSelectedCount(multiselect.count),
+            ),
             actions: [
               AppIconButton(
                 icon: allSelected ? Icons.deselect : Icons.select_all,
                 tooltip: allSelected
                     ? l10n.documentsDeselectAll
                     : l10n.documentsSelectAll,
-                onPressed: multiselect.isDeleting || deletableIds.isEmpty
+                onPressed: multiselect.isBusy || selectableIds.isEmpty
                     ? null
                     : () {
                         final controller = ref.read(
@@ -216,22 +261,35 @@ class _DocumentListPane extends ConsumerWidget {
                         if (allSelected) {
                           controller.clear();
                         } else {
-                          controller.selectAll(deletableIds);
+                          controller.selectAll(selectableIds);
                         }
                       },
               ),
-              AppIconButton(
-                icon: Icons.delete_outline,
-                tooltip: l10n.documentsDeleteSelected,
-                onPressed: multiselect.isDeleting
-                    ? null
-                    : () => _confirmAndDeleteSelected(context, ref),
-              ),
+              if (canDownloadZip)
+                AppIconButton(
+                  icon: Icons.download_outlined,
+                  tooltip: l10n.documentsDownloadSelected,
+                  onPressed: multiselect.isBusy
+                      ? null
+                      : () => _downloadSelected(context, ref),
+                ),
+              if (canDeleteAny)
+                AppIconButton(
+                  icon: Icons.delete_outline,
+                  tooltip: l10n.documentsDeleteSelected,
+                  onPressed: multiselect.isBusy || !allSelectedDeletable
+                      ? null
+                      : () => _confirmAndDeleteSelected(context, ref),
+                ),
             ],
-            bottom: multiselect.isDeleting
-                ? const PreferredSize(
-                    preferredSize: Size.fromHeight(4),
-                    child: LinearProgressIndicator(),
+            bottom: multiselect.isBusy
+                ? PreferredSize(
+                    preferredSize: const Size.fromHeight(4),
+                    child: LinearProgressIndicator(
+                      value: multiselect.isDownloading
+                          ? multiselect.downloadProgress
+                          : null,
+                    ),
                   )
                 : null,
           )
@@ -252,8 +310,8 @@ class _DocumentListPane extends ConsumerWidget {
     return PopScope(
       canPop: !multiselect.isActive,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && multiselect.isActive && !multiselect.isDeleting) {
-          ref.read(documentMultiselectProvider.notifier).clear();
+        if (!didPop && multiselect.isActive) {
+          ref.read(documentMultiselectProvider.notifier).dismissOrCancel();
         }
       },
       child: AppEdgeToEdgeScaffold(
@@ -314,7 +372,7 @@ class _DocumentListPane extends ConsumerWidget {
                   ),
                 ),
                 SliverIgnorePointer(
-                  ignoring: multiselect.isDeleting,
+                  ignoring: multiselect.isBusy,
                   sliver: const DocumentListSliver(),
                 ),
               ],

@@ -1,21 +1,63 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 
 import '../../../core/connection/connection_controller.dart';
+import '../../../core/instance/instance_client.dart';
+import '../../../core/share/share_service.dart';
+import '../data/documents_repository.dart';
 import 'document_delete.dart';
 import 'document_list_controller.dart';
+
+/// Outcome of downloading the selected Documents as a ZIP archive.
+sealed class ZipDownloadOutcome {
+  const ZipDownloadOutcome();
+}
+
+/// The ZIP archive was downloaded and saved by the user.
+final class ZipDownloadSaved extends ZipDownloadOutcome {
+  const ZipDownloadSaved();
+}
+
+/// The user cancelled either the download or the system Save-as dialog.
+final class ZipDownloadCancelled extends ZipDownloadOutcome {
+  const ZipDownloadCancelled();
+}
+
+/// More Documents were selected than the Instance allows in one ZIP archive.
+final class ZipDownloadTooMany extends ZipDownloadOutcome {
+  const ZipDownloadTooMany(this.limit);
+
+  final int limit;
+}
+
+/// Downloading or saving the ZIP archive failed.
+final class ZipDownloadFailed extends ZipDownloadOutcome {
+  const ZipDownloadFailed(this.error);
+
+  final Object error;
+}
 
 /// State of multiselect mode in the Document list and grid.
 class DocumentMultiselectState {
   const DocumentMultiselectState({
     this.selectedIds = const {},
     this.isDeleting = false,
+    this.isDownloading = false,
+    this.downloadProgress,
   });
 
   final Set<int> selectedIds;
   final bool isDeleting;
+  final bool isDownloading;
+
+  /// `0.0..1.0` when the Instance sent `Content-Length`, null while
+  /// indeterminate.
+  final double? downloadProgress;
 
   bool get isActive => selectedIds.isNotEmpty;
+  bool get isBusy => isDeleting || isDownloading;
   int get count => selectedIds.length;
   bool isSelected(int id) => selectedIds.contains(id);
 }
@@ -23,23 +65,29 @@ class DocumentMultiselectState {
 /// Manages multiselect mode in the Document overview. Resets automatically
 /// when the connection or query changes.
 class DocumentMultiselectController extends Notifier<DocumentMultiselectState> {
+  InstanceCancelToken? _downloadCancel;
+
   @override
   DocumentMultiselectState build() {
     ref.watch(instanceClientProvider);
     ref.watch(documentQueryProvider);
+    ref.onDispose(() {
+      _downloadCancel?.cancel();
+      _downloadCancel = null;
+    });
     return const DocumentMultiselectState();
   }
 
   /// Starts multiselect mode with [id] selected.
   void start(int id) {
-    if (state.isDeleting) return;
+    if (state.isBusy) return;
     state = DocumentMultiselectState(selectedIds: {id});
   }
 
   /// Toggles [id] in the current selection. Exits multiselect automatically
   /// when the last selected Document is deselected.
   void toggle(int id) {
-    if (state.isDeleting) return;
+    if (state.isBusy) return;
     final next = Set<int>.of(state.selectedIds);
     if (!next.remove(id)) {
       next.add(id);
@@ -47,24 +95,107 @@ class DocumentMultiselectController extends Notifier<DocumentMultiselectState> {
     state = DocumentMultiselectState(selectedIds: next);
   }
 
-  /// Selects all [ids] (for example every currently loaded deletable Document).
+  /// Selects all [ids] (for example every currently loaded selectable Document).
   void selectAll(Iterable<int> ids) {
-    if (state.isDeleting) return;
+    if (state.isBusy) return;
     state = DocumentMultiselectState(selectedIds: Set<int>.of(ids));
   }
 
   /// Clears the selection and exits multiselect mode.
   void clear() {
-    if (state.isDeleting) return;
+    if (state.isBusy) return;
     state = const DocumentMultiselectState();
+  }
+
+  /// Cancels an in-flight ZIP download, if any.
+  void cancelDownload() {
+    _downloadCancel?.cancel();
+  }
+
+  /// Cancels an in-flight ZIP download, or exits multiselect when idle.
+  void dismissOrCancel() {
+    if (state.isDownloading) {
+      cancelDownload();
+    } else if (!state.isBusy) {
+      clear();
+    }
+  }
+
+  /// Streams the selected Documents as a ZIP archive of their original files
+  /// to a temporary file and hands it off through [ShareService.saveFile].
+  ///
+  /// Exits multiselect on save; keeps the selection on cancel or failure.
+  /// Returns null when nothing is selected or another bulk action is running.
+  Future<ZipDownloadOutcome?> downloadSelected({
+    required String fallbackFileName,
+  }) async {
+    if (!state.isActive || state.isBusy) return null;
+    final ids = state.selectedIds.toList();
+    if (ids.length > DocumentsRepository.maxZipDocuments) {
+      return const ZipDownloadTooMany(DocumentsRepository.maxZipDocuments);
+    }
+    final repository = ref.read(documentsRepositoryProvider);
+    if (repository == null) {
+      return ZipDownloadFailed(StateError('Not connected'));
+    }
+    final shareService = ref.read(shareServiceProvider);
+    final cancel = InstanceCancelToken();
+    _downloadCancel = cancel;
+    state = DocumentMultiselectState(
+      selectedIds: state.selectedIds,
+      isDownloading: true,
+    );
+
+    File? tempFile;
+    try {
+      tempFile = await shareService.createTempFile(fallbackFileName);
+      final downloaded = await repository.downloadZip(
+        ids,
+        target: tempFile,
+        cancelToken: cancel,
+        onProgress: (received, total) {
+          if (!ref.mounted || !state.isDownloading || total <= 0) return;
+          state = DocumentMultiselectState(
+            selectedIds: state.selectedIds,
+            isDownloading: true,
+            downloadProgress: (received / total).clamp(0.0, 1.0),
+          );
+        },
+      );
+      final saved = await shareService.saveFile(
+        downloaded.file,
+        name: downloaded.fileName ?? fallbackFileName,
+        mimeType: downloaded.contentType ?? 'application/zip',
+      );
+      tempFile = null;
+      if (saved) {
+        if (ref.mounted) state = const DocumentMultiselectState();
+        return const ZipDownloadSaved();
+      }
+      return const ZipDownloadCancelled();
+    } on InstanceRequestCancelled {
+      return const ZipDownloadCancelled();
+    } catch (error) {
+      return ZipDownloadFailed(error);
+    } finally {
+      if (identical(_downloadCancel, cancel)) _downloadCancel = null;
+      if (ref.mounted && state.isDownloading) {
+        state = DocumentMultiselectState(selectedIds: state.selectedIds);
+      }
+      if (tempFile != null) {
+        try {
+          if (await tempFile.exists()) await tempFile.delete();
+        } catch (_) {}
+      }
+    }
   }
 
   /// Permanently deletes the selected Documents best-effort. Selection
   /// changes are ignored meanwhile; afterwards only the Documents that
   /// failed stay selected, so multiselect ends when all succeed. Null when
-  /// nothing is selected or a delete is already running.
+  /// nothing is selected or another bulk action is running.
   Future<BatchDeleteResult?> deleteSelected() async {
-    if (!state.isActive || state.isDeleting) return null;
+    if (!state.isActive || state.isBusy) return null;
     final ids = state.selectedIds.toList();
     state = DocumentMultiselectState(
       selectedIds: state.selectedIds,

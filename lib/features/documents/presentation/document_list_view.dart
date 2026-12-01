@@ -109,6 +109,7 @@ class DocumentListSliver extends ConsumerWidget {
             final row = loaded.items[index];
             final canDelete =
                 caps?.canDeleteDocument(libraryId: row.libraryId) ?? false;
+            final canSelect = canDelete || (caps?.canDownloadZip ?? false);
             return appListSegment(
               index: index,
               count: loaded.items.length,
@@ -116,6 +117,7 @@ class DocumentListSliver extends ConsumerWidget {
                 key: ValueKey(row.id),
                 row: row,
                 canDelete: canDelete,
+                canSelect: canSelect,
                 isMultiselect: isMultiselect,
               ),
             );
@@ -135,11 +137,13 @@ class _DocumentListRowItem extends ConsumerWidget {
     super.key,
     required this.row,
     required this.canDelete,
+    required this.canSelect,
     required this.isMultiselect,
   });
 
   final DocumentRow row;
   final bool canDelete;
+  final bool canSelect;
   final bool isMultiselect;
 
   /// Confirms and deletes the Document; true once it is gone, which lets
@@ -170,7 +174,7 @@ class _DocumentListRowItem extends ConsumerWidget {
       child: DocumentListRow.fromRow(
         row: row,
         selectionMode: isMultiselect,
-        canSelect: canDelete,
+        canSelect: canSelect,
       ),
     );
   }
@@ -239,11 +243,13 @@ class _DocumentGridSliver extends StatelessWidget {
                   final canDelete =
                       caps?.canDeleteDocument(libraryId: row.libraryId) ??
                       false;
+                  final canSelect =
+                      canDelete || (caps?.canDownloadZip ?? false);
                   return DocumentCard(
                     key: ValueKey(row.id),
                     row: row,
                     selectionMode: isMultiselect,
-                    canSelect: canDelete,
+                    canSelect: canSelect,
                   );
                 },
               ),

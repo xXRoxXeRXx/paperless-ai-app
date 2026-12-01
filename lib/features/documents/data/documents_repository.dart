@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,6 +25,9 @@ class DocumentsRepository {
   /// How many Documents one list page holds, unless a caller asks for
   /// another number.
   static const pageSize = 25;
+
+  /// Maximum number of Documents the Instance includes in one ZIP download.
+  static const maxZipDocuments = 1000;
 
   final InstanceClient _client;
   final AppCache _cache;
@@ -80,6 +84,21 @@ class DocumentsRepository {
     await _cache.remove('file/$id');
     await _cache.remove('thumb/$id');
   }
+
+  /// `GET /api/documents/download?ids=...&original=true`: streams a ZIP
+  /// archive of the original uploaded files for [ids] directly into [target].
+  Future<InstanceDownloadedFile> downloadZip(
+    List<int> ids, {
+    required File target,
+    InstanceCancelToken? cancelToken,
+    void Function(int received, int total)? onProgress,
+  }) => _client.downloadStream(
+    '/api/documents/download',
+    target: target,
+    query: {'ids': ids.join(','), 'original': 'true'},
+    cancelToken: cancelToken,
+    onProgress: onProgress,
+  );
 
   /// The file of Document [id], from the [AppCache] when it holds it,
   /// otherwise from the Instance (and then cached, so reopening is

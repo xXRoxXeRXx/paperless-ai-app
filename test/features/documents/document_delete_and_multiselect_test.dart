@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
@@ -8,6 +11,7 @@ import 'package:paperless_ai/features/upload/presentation/add_document_fab.dart'
 import '../../support/fake_app_cache.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
+import '../../support/fake_share_service.dart';
 import '../../support/test_app.dart';
 
 final _credentials = Credentials(
@@ -15,10 +19,25 @@ final _credentials = Credentials(
   apiKey: FakeInstance.validKey,
 );
 
+/// Lets Dio's stream dispatch timers and dart:io file writes finish in
+/// widget tests.
+Future<void> _settleIo(WidgetTester tester) async {
+  for (var i = 0; i < 25; i++) {
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump(const Duration(milliseconds: 20));
+    if (find.byType(LinearProgressIndicator).evaluate().isEmpty) break;
+  }
+  await tester.pumpAndSettle();
+}
+
 Future<void> _openDocuments(
   WidgetTester tester,
   FakeInstance instance, {
   FakeAppCache? cache,
+  FakeShareService? share,
   Size? screenSize,
 }) async {
   if (screenSize != null) {
@@ -30,6 +49,7 @@ Future<void> _openDocuments(
     tester,
     instance: instance,
     cache: cache,
+    share: share,
     store: FakeCredentialStore(_credentials),
   );
   await tester.tap(find.text('Documents'));
@@ -389,6 +409,180 @@ void main() {
 
       expect(find.byType(DocumentDetailScreen), findsNothing);
       expect(find.text('No document open'), findsOneWidget);
+    });
+  });
+
+  group('multiselect ZIP download in the Document overview', () {
+    testWidgets('hides Download selected on Paperless-AI older than 4.8.1', (
+      tester,
+    ) async {
+      final instance = FakeInstance(version: '4.8.0')
+        ..documents = const [FakeDocument(1, title: 'Doc A')];
+
+      await _openDocuments(tester, instance);
+      await tester.longPress(find.text('Doc A'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('1 selected'), findsOneWidget);
+      expect(find.byTooltip('Download selected'), findsNothing);
+      expect(find.byTooltip('Delete selected'), findsOneWidget);
+    });
+
+    testWidgets(
+      'read-only key on 4.8.1+ can select Documents and download original files as ZIP',
+      (tester) async {
+        final share = FakeShareService();
+        final instance = FakeInstance(version: '4.8.1')
+          ..keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'read'})
+          ..documents = const [
+            FakeDocument(10, title: 'Tax 2025'),
+            FakeDocument(20, title: 'Invoice 2025'),
+          ];
+
+        await _openDocuments(tester, instance, share: share);
+
+        await tester.longPress(find.text('Tax 2025'));
+        await tester.pumpAndSettle();
+        expect(find.text('1 selected'), findsOneWidget);
+        expect(find.byTooltip('Delete selected'), findsNothing);
+        expect(find.byTooltip('Download selected'), findsOneWidget);
+
+        await tester.tap(find.text('Invoice 2025'));
+        await tester.pumpAndSettle();
+        expect(find.text('2 selected'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Download selected'));
+        await _settleIo(tester);
+
+        expect(share.saved, hasLength(1));
+        expect(share.saved.single.name, instance.zipDownloadFileName);
+        expect(share.saved.single.mimeType, 'application/zip');
+        expect(share.saved.single.bytes, instance.zipDownloadBytes);
+
+        final downloadReq = instance.requests.singleWhere(
+          (r) => r.uri.path == '/api/documents/download',
+        );
+        expect(downloadReq.method, 'GET');
+        expect(downloadReq.uri.queryParameters['original'], 'true');
+        expect(downloadReq.uri.queryParameters['ids']!.split(',').toSet(), {
+          '10',
+          '20',
+        });
+
+        expect(find.text('Archive saved.'), findsOneWidget);
+        expect(find.text('2 selected'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'on 4.8.1+ with mixed Libraries, read-only Documents are selectable for '
+      'ZIP download while Delete stays disabled when a read-only Document is picked',
+      (tester) async {
+        final instance = FakeInstance(version: '4.8.1')
+          ..libraries = const [
+            FakeLibrary(id: 1, name: 'Personal', role: 'owner'),
+            FakeLibrary(id: 2, name: 'Shared', role: 'viewer'),
+          ]
+          ..documents = const [
+            FakeDocument(1, title: 'Doc A', libraryId: 1),
+            FakeDocument(2, title: 'Readonly B', libraryId: 2),
+          ];
+
+        await _openDocuments(tester, instance);
+
+        await tester.longPress(find.text('Doc A'));
+        await tester.pumpAndSettle();
+        expect(find.text('1 selected'), findsOneWidget);
+
+        // Selecting a read-only Document succeeds on 4.8.1+.
+        await tester.tap(find.text('Readonly B'));
+        await tester.pumpAndSettle();
+        expect(find.text('2 selected'), findsOneWidget);
+
+        // Delete is disabled because Readonly B cannot be deleted.
+        final deleteButton = tester.widget<IconButton>(
+          find.ancestor(
+            of: find.byIcon(Icons.delete_outline),
+            matching: find.byType(IconButton),
+          ),
+        );
+        expect(deleteButton.onPressed, isNull);
+      },
+    );
+
+    testWidgets('cancelling an in-progress ZIP download keeps selection and '
+        'saves nothing', (tester) async {
+      final share = FakeShareService();
+      final stream = StreamController<Uint8List>();
+      final instance = FakeInstance(version: '4.8.1')
+        ..zipDownloadStream = stream
+        ..documents = const [FakeDocument(1, title: 'Large Doc')];
+
+      await _openDocuments(tester, instance, share: share);
+      await tester.longPress(find.text('Large Doc'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Download selected'));
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      stream.add(Uint8List.fromList([1, 2, 3]));
+      await tester.pump(const Duration(milliseconds: 20));
+
+      expect(find.text('Downloading ZIP…'), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Cancel download'));
+      await _settleIo(tester);
+
+      expect(instance.zipDownloadCancellations, 1);
+      expect(share.saved, isEmpty);
+      expect(find.text('1 selected'), findsOneWidget);
+      expect(find.text('Archive saved.'), findsNothing);
+    });
+
+    testWidgets(
+      'failed ZIP download keeps selection and shows error snackbar',
+      (tester) async {
+        final share = FakeShareService();
+        final instance = FakeInstance(version: '4.8.1')
+          ..documents = const [FakeDocument(1, title: 'Doc A')]
+          ..failRequest = (r) =>
+              r.uri.path == '/api/documents/download' ? 500 : null;
+
+        await _openDocuments(tester, instance, share: share);
+        await tester.longPress(find.text('Doc A'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byTooltip('Download selected'));
+        await _settleIo(tester);
+
+        expect(share.saved, isEmpty);
+        expect(find.text('1 selected'), findsOneWidget);
+        expect(
+          find.textContaining('Could not download the selected documents:'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('cancelling Save-as dialog keeps selection with no snackbar', (
+      tester,
+    ) async {
+      final share = FakeShareService()..confirmSave = false;
+      final instance = FakeInstance(version: '4.8.1')
+        ..documents = const [FakeDocument(1, title: 'Doc A')];
+
+      await _openDocuments(tester, instance, share: share);
+      await tester.longPress(find.text('Doc A'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Download selected'));
+      await _settleIo(tester);
+
+      expect(share.saved, isEmpty);
+      expect(find.text('1 selected'), findsOneWidget);
+      expect(find.text('Archive saved.'), findsNothing);
     });
   });
 }

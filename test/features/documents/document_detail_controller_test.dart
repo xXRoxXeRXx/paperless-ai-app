@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -38,6 +39,17 @@ class _FakeShareService implements ShareService {
 
   @override
   Future<void> shareText(String text) async {}
+
+  @override
+  Future<File> createTempFile(String name) =>
+      throw UnimplementedError('createTempFile');
+
+  @override
+  Future<bool> saveFile(
+    File file, {
+    required String name,
+    required String mimeType,
+  }) => throw UnimplementedError('saveFile');
 
   @override
   Future<void> clear() async {}
