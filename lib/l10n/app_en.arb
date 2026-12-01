@@ -317,6 +317,15 @@
       }
     }
   },
+  "errorServiceUnavailable": "The Instance or its connected archive is temporarily unavailable ({status}). Try again later.",
+  "@errorServiceUnavailable": {
+    "description": "Error: HTTP 502, 503 or 504, for example when a reverse proxy or Paperless-ngx in Companion Mode is unreachable.",
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
   "errorNotPaperlessAi": "This address does not look like Paperless-AI. Check the URL, and that no login page sits in front of it.",
   "@errorNotPaperlessAi": {
     "description": "Error: response is not a Paperless-AI API."

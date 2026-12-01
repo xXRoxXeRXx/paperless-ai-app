@@ -510,6 +510,25 @@ void main() {
       expect(find.text('Any tag: Grades'), findsNothing);
     });
   });
+
+  testWidgets('approximate facet counts show a ~ prefix in the filter sheet', (
+    tester,
+  ) async {
+    final instance = _instance()
+      ..archiveMode = FakeArchiveMode.paperless
+      ..facetsApproximate = true;
+    await _openDocuments(tester, instance);
+    await _openFilters(tester);
+
+    await _expectCount(tester, 'Invoice', '~2');
+    await _expectCount(tester, 'Tax', '~1');
+
+    await _category(tester, 'Correspondent');
+    await _expectCount(tester, 'City Council', '~2');
+
+    await _category(tester, 'Document type');
+    await _expectCount(tester, 'Letter', '~1');
+  });
 }
 
 Future<void> _chooseLibrary(

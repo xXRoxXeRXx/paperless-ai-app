@@ -71,6 +71,7 @@
   "errorRateLimited": "Zu viele Anfragen mit diesem API-Schlüssel. Versuche es in {seconds, plural, =1{1 Sekunde} other{{seconds} Sekunden}} erneut.",
   "errorRateLimitedNoDelay": "Zu viele Anfragen mit diesem API-Schlüssel. Versuche es gleich noch einmal.",
   "errorInternal": "Die Instanz hat einen internen Fehler gemeldet ({status}). Versuche es später erneut.",
+  "errorServiceUnavailable": "Die Instanz oder das angebundene Archiv ist vorübergehend nicht erreichbar ({status}). Versuche es später erneut.",
   "errorNotPaperlessAi": "Diese Adresse sieht nicht nach Paperless-AI aus. Prüfe die URL und ob eine Anmeldeseite davorgeschaltet ist.",
   "errorUnsupportedVersion": "Diese Instanz läuft mit Paperless-AI {found}. Die App benötigt Paperless-AI {minimum} oder neuer.",
   "errorNotSetUp": "Diese Instanz ist noch nicht fertig eingerichtet. Schließe die Einrichtung zuerst im Browser ab.",

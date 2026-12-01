@@ -60,11 +60,12 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
       range.isAny ? l10n.filterAnyTime : formatDayRange(context, range);
 
   /// One option per item: its name, its Library when several are shown,
-  /// and its count from [facetCount].
+  /// and its count from [facetCount] (prefixed with `~` when [approximate]).
   List<AppFilterOption> _options(
     FilterOptions options, {
     required List<int> picked,
     required int? Function(int id)? facetCount,
+    required bool approximate,
     required DocumentQuery Function(DocumentQuery q, int id, bool checked)
     toggle,
   }) => [
@@ -72,9 +73,13 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
       AppFilterOption(
         name: item.name,
         subtitle: options.libraryOf(item),
-        trailingText: options
-            .countFor(item, facetCount?.call(item.id))
-            ?.toString(),
+        trailingText: switch (options.countFor(
+          item,
+          facetCount?.call(item.id),
+        )) {
+          final count? => '${approximate ? '~' : ''}$count',
+          null => null,
+        },
         checked: picked.contains(item.id),
         onChanged: (checked) => _update((q) => toggle(q, item.id, checked)),
       ),
@@ -88,6 +93,7 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
       documentFilterOptionsProvider,
     );
     final facets = ref.watch(documentFacetsProvider).value;
+    final approximate = facets?.approximate ?? false;
 
     return AppFilterSheet(
       scroll: widget.scroll,
@@ -102,6 +108,7 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
           tags,
           picked: query.tags.ids,
           facetCount: facets?.tagCount,
+          approximate: approximate,
           toggle: (q, id, checked) =>
               q.copyWith(tags: q.tags.toggled(id, picked: checked)),
         ),
@@ -109,6 +116,7 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
           correspondents,
           picked: query.correspondentIds,
           facetCount: facets?.correspondentCount,
+          approximate: approximate,
           toggle: (q, id, checked) => q.copyWith(
             correspondentIds: toggleId(q.correspondentIds, id, picked: checked),
           ),
@@ -117,6 +125,7 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
           documentTypes,
           picked: query.documentTypeIds,
           facetCount: facets?.documentTypeCount,
+          approximate: approximate,
           toggle: (q, id, checked) => q.copyWith(
             documentTypeIds: toggleId(q.documentTypeIds, id, picked: checked),
           ),

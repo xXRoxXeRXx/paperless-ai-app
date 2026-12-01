@@ -24,6 +24,9 @@ String instanceErrorText(AppLocalizations l10n, InstanceError error) =>
         retryAfter.inSeconds,
       ),
       RateLimitedError() => l10n.errorRateLimitedNoDelay,
+      InternalError(:final statusCode)
+          when statusCode == 502 || statusCode == 503 || statusCode == 504 =>
+        l10n.errorServiceUnavailable(statusCode),
       InternalError(:final statusCode) => l10n.errorInternal(statusCode),
       NotPaperlessAiError() => l10n.errorNotPaperlessAi,
       UnsupportedVersionError(:final found, :final minimum) =>

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Indicate approximate filter facet counts with a `~` prefix in the Document filter sheet (for example in Companion Mode on large archives).
+- Show a dedicated temporarily-unavailable message for HTTP 502, 503, and 504 responses so upstream outages (such as Paperless-ngx behind Paperless-AI in Companion Mode) are clearly reported.
+
 ## [0.3.0] - 2026-11-30
 
 ### Changed

@@ -294,6 +294,10 @@ class FakeInstance implements HttpClientAdapter {
   /// Default two-factor verification code accepted by `POST /api/auth/token`.
   static const validTwoFactorCode = '123456';
 
+  /// When true, `GET /api/documents/facets` marks counts as approximate
+  /// (Companion Mode on large archives).
+  bool facetsApproximate = false;
+
   /// The Documents `GET /api/documents` lists, in this order, cursor-paged.
   List<FakeDocument> documents = const [
     FakeDocument(42, title: 'Invoice ACME 2026-10'),
@@ -1298,6 +1302,7 @@ class FakeInstance implements HttpClientAdapter {
       'correspondents': counts(matching.map((d) => d.correspondent)),
       'documentTypes': counts(matching.map((d) => d.documentType)),
       'total': matching.length,
+      if (facetsApproximate) 'approximate': true,
     });
   }
 

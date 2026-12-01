@@ -28,7 +28,18 @@ An **unofficial community mobile client** for [Paperless-AI](https://github.com/
 ## Requirements
 
 - **Android** 8.0 (API 26) or later, or **iOS** 15.0 or later
-- A self-hosted **Paperless-AI Instance** running **v4.8.0 or later**, reachable over **HTTPS**, with first-time setup completed and a user account that may sign in with a password
+- A self-hosted **Paperless-AI Instance** running **v4.8.0 or later** (in either **Built-in Archive** or **Companion Mode**), reachable over **HTTPS**, with first-time setup completed and a user account that may sign in with a password
+
+### Archive Modes
+
+The app supports both **Built-in Archive** and **Companion Mode** (Paperless-AI 4.8+ running on top of Paperless-ngx) and adapts automatically from the Instance's Capabilities. All traffic goes exclusively through Paperless-AI's `/api/*` endpoints.
+
+| Area | Built-in Archive | Companion Mode |
+| --- | --- | --- |
+| **Libraries** | Supported (scoping, upload target selection, per-Library access) | Not applicable; Library controls are hidden |
+| **Uploads** | Foreground Processing Status tracking and resumption across restarts | Forwarded to Paperless-ngx without Processing Status tracking |
+| **Filter counts** | Exact counts | May be approximate on large archives (shown with `~`) |
+| **Paperless-ngx-only features** | — | Out of scope (Storage Paths, Custom Fields, Workflows, metadata editing) |
 
 ## Installation
 
