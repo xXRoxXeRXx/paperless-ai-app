@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 
 /// A one-line Material 3 search bar with a leading search icon and a clear
@@ -31,8 +32,9 @@ class AppSearchField extends StatelessWidget {
   /// when clearing only empties the field.
   final VoidCallback? onCleared;
 
-  /// Container fill colour. When null, Material 3's `SearchBar` default
-  /// (`surfaceContainerHigh`) is used.
+  /// Container fill colour. When null, [AppSurfaceRoles.inputPillSurface] is
+  /// used (`surfaceContainerLowest` in light mode, `surfaceContainerHigh` in
+  /// dark mode).
   final Color? backgroundColor;
 
   /// Optional leading widget replacing the default search icon (for example
@@ -60,9 +62,9 @@ class AppSearchField extends StatelessWidget {
         autoFocus: autoFocus,
         textInputAction: TextInputAction.search,
         onSubmitted: onSubmitted,
-        backgroundColor: backgroundColor == null
-            ? null
-            : WidgetStatePropertyAll(backgroundColor),
+        backgroundColor: WidgetStatePropertyAll(
+          backgroundColor ?? theme.colorScheme.inputPillSurface,
+        ),
         // Flat, as in a Material 3 search app bar: no shadow lifting it
         // off the page.
         elevation: const WidgetStatePropertyAll(0),

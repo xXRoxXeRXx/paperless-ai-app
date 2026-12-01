@@ -66,7 +66,7 @@ void main() {
     expect(_radius(tester, 'Correspondent'), BorderRadius.circular(8));
     expect(_surface(tester, 'Document type').shape, const StadiumBorder());
 
-    expect(_surface(tester, 'Tags').color, scheme.surfaceContainer);
+    expect(_surface(tester, 'Tags').color, scheme.itemSurface);
     expect(
       tester.widget<Text>(find.text('Tags')).style?.color ??
           DefaultTextStyle.of(tester.element(find.text('Tags'))).style.color,

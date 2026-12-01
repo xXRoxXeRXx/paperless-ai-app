@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/theme/app_theme.dart';
 import 'package:paperless_ai/core/theme/app_tokens.dart';
 import 'package:paperless_ai/core/widgets/app_message_field.dart';
 
@@ -40,7 +41,7 @@ void main() {
           .ancestor(of: find.byType(TextField), matching: find.byType(Material))
           .first,
     );
-    expect(pill.color, colors.surfaceContainerHigh);
+    expect(pill.color, colors.inputPillSurface);
     expect(pill.elevation, 0);
     final shape = pill.shape! as StadiumBorder;
     expect(shape.side, BorderSide.none);

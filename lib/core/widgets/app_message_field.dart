@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 import 'app_icon_button.dart';
 
@@ -62,7 +63,7 @@ class _AppMessageFieldState extends State<AppMessageField> {
         inputDecorationTheme: const InputDecorationThemeData(),
       ),
       child: Material(
-        color: theme.colorScheme.surfaceContainerHigh,
+        color: theme.colorScheme.inputPillSurface,
         shape: const StadiumBorder(),
         elevation: 0,
         clipBehavior: Clip.antiAlias,

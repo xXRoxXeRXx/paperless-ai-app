@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:paperless_ai/core/theme/app_theme.dart';
 import 'package:paperless_ai/core/widgets/app_brand.dart';
 import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
 import 'package:paperless_ai/features/documents/presentation/documents_search_header.dart';
@@ -362,7 +363,7 @@ void main() {
         find.descendant(of: searchBarFinder, matching: find.byIcon(Icons.menu)),
         findsOneWidget,
       );
-      expect(bar.backgroundColor?.resolve({}), colors.surfaceContainer);
+      expect(bar.backgroundColor?.resolve({}), colors.itemSurface);
       expect(
         tester.getTopLeft(field).dy,
         lessThan(tester.getTopLeft(find.text('Good morning anna')).dy),

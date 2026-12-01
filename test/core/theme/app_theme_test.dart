@@ -35,11 +35,18 @@ void main() {
             c.onSurfaceVariant,
             c.surfaceContainer,
           ),
+          'onSurface on itemSurface': (c.onSurface, c.itemSurface),
+          'onSurfaceVariant on itemSurface': (
+            c.onSurfaceVariant,
+            c.itemSurface,
+          ),
+          'onSurface on cardSurface': (c.onSurface, c.cardSurface),
           'onSurface on surfaceContainerHighest': (
             c.onSurface,
             c.surfaceContainerHighest,
           ),
           'onSurface on canvas': (c.onSurface, theme.scaffoldBackgroundColor),
+          'primary on itemSurface': (c.primary, c.itemSurface),
           'primary on surfaceContainer': (c.primary, c.surfaceContainer),
           'primary on canvas': (c.primary, theme.scaffoldBackgroundColor),
           'onError on error': (c.onError, c.error),
@@ -47,6 +54,7 @@ void main() {
             c.onErrorContainer,
             c.errorContainer,
           ),
+          'error on itemSurface': (c.error, c.itemSurface),
           'error on surfaceContainer': (c.error, c.surfaceContainer),
         };
         for (final MapEntry(key: name, value: (fg, bg)) in pairs.entries) {
@@ -61,25 +69,39 @@ void main() {
   }
 
   for (final brightness in Brightness.values) {
-    test('${brightness.name} mode puts pages on Material 3 surface', () {
+    test('${brightness.name} mode keeps view items lighter than the page '
+        'background (Gmail / Material 3 Expressive hierarchy)', () {
       final theme = AppTheme.build(brightness, AppAccent.iris);
       final c = theme.colorScheme;
+      final canvasLum = theme.scaffoldBackgroundColor.computeLuminance();
 
-      expect(theme.scaffoldBackgroundColor, c.surface);
-      expect(c.surfaceContainer, isNot(c.surface));
-      expect(c.surfaceContainerHighest, isNot(c.surface));
+      expect(theme.scaffoldBackgroundColor, c.pageBackground);
+      expect(c.itemSurface.computeLuminance(), greaterThan(canvasLum));
+      expect(c.cardSurface.computeLuminance(), greaterThan(canvasLum));
+      expect(c.inputPillSurface.computeLuminance(), greaterThan(canvasLum));
+      expect(
+        c.itemSurface.computeLuminance(),
+        greaterThan(c.sheetSurface.computeLuminance()),
+      );
     });
   }
 
-  testWidgets('the app bar is surface, surfaceContainer once scrolled under, '
-      'with a titleLarge title', (tester) async {
-    final theme = AppTheme.light();
-    final c = theme.colorScheme;
-    final background = theme.appBarTheme.backgroundColor! as WidgetStateColor;
+  testWidgets('the app bar matches pageBackground at rest and shifts to '
+      'scrolledAppBar once scrolled under, with a titleLarge title', (
+    tester,
+  ) async {
+    for (final brightness in Brightness.values) {
+      final theme = AppTheme.build(brightness, AppAccent.iris);
+      final c = theme.colorScheme;
+      final background = theme.appBarTheme.backgroundColor! as WidgetStateColor;
 
-    expect(background.resolve({}), c.surface);
-    expect(background.resolve({WidgetState.scrolledUnder}), c.surfaceContainer);
-    expect(theme.appBarTheme.titleTextStyle, isNull);
+      expect(background.resolve({}), c.pageBackground);
+      expect(
+        background.resolve({WidgetState.scrolledUnder}),
+        c.scrolledAppBar,
+      );
+      expect(theme.appBarTheme.titleTextStyle, isNull);
+    }
   });
 
   test('buttons are Material 3 small buttons: 40dp, 16dp padding', () {

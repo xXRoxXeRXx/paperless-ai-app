@@ -106,6 +106,6 @@ class _Cover extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ColoredBox(
     key: const Key('appLock.cover'),
-    color: Theme.of(context).colorScheme.surface,
+    color: Theme.of(context).scaffoldBackgroundColor,
   );
 }

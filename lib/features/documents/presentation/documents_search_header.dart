@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_search_field.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -57,7 +58,7 @@ class _DocumentsSearchHeaderState extends ConsumerState<DocumentsSearchHeader> {
       onSubmitted: _search,
       onCleared: () => _search(''),
       // Same container colour as the Overview search bar.
-      backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
+      backgroundColor: Theme.of(context).colorScheme.itemSurface,
       leading: showMenu ? const AppShellMenuButton() : null,
       trailing: [
         if (semanticAvailable)

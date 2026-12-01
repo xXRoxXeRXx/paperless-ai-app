@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 
 /// One button of an [AppButtonGroup].
@@ -148,7 +149,7 @@ class _GroupButtonState extends State<_GroupButton> {
             backgroundColor: WidgetStateProperty.resolveWith(
               (states) => states.contains(WidgetState.selected)
                   ? scheme.primary
-                  : scheme.surfaceContainer,
+                  : scheme.itemSurface,
             ),
             foregroundColor: WidgetStateProperty.resolveWith(content),
             overlayColor: WidgetStateProperty.resolveWith((states) {

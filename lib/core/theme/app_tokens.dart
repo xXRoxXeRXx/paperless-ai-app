@@ -237,8 +237,9 @@ abstract final class AppMenuTokens {
 /// (`ConnectedButtonGroupSmallTokens`, `ButtonSmallTokens`,
 /// `ButtonGroupDefaults` and `ToggleButtonDefaults`; `docs/design.md`,
 /// Button groups). Colours are the colour roles of a filled toggle button
-/// (`FilledButtonTokens`): unselected buttons on `surfaceContainer` with
-/// `onSurfaceVariant` labels, the selected one on `primary` with
+/// (`FilledButtonTokens`): unselected buttons on `itemSurface`
+/// (`surfaceContainerLowest` in light mode, `surfaceContainer` in dark mode)
+/// with `onSurfaceVariant` labels, the selected one on `primary` with
 /// `onPrimary`. Labels are `labelLarge`.
 abstract final class AppButtonGroupTokens {
   /// Height of a button (`ContainerHeight`); its touch target is 48dp.
@@ -265,7 +266,8 @@ abstract final class AppButtonGroupTokens {
 
 /// The Material 3 filled card, as Jetpack Compose `FilledCardTokens`
 /// gives it (`docs/design.md`, Cards). Colours are colour roles: the
-/// container on `surfaceContainerHighest`; while selected it takes the
+/// container on `cardSurface` (`surfaceContainerLowest` in light mode,
+/// `surfaceContainerHighest` in dark mode); while selected it takes the
 /// selected list item's `secondaryContainer` with `onSecondaryContainer`
 /// content, so a list and a grid show the open Document alike.
 abstract final class AppCardTokens {
@@ -291,9 +293,10 @@ abstract final class AppCardTokens {
 
 /// The Material 3 (Expressive) list, as Jetpack Compose `ListTokens`
 /// gives it (`docs/design.md`, Lists). Colours are colour roles: a
-/// segment on `surfaceContainer` (as in Compose's `SegmentedListItems`
-/// sample, on the `surface` page), a selected item on `secondaryContainer`
-/// with every text and icon in `onSecondaryContainer`.
+/// segment on `itemSurface` (`surfaceContainerLowest` on the
+/// `surfaceContainer` page in light mode, `surfaceContainer` on the `surface`
+/// page in dark mode), a selected item on `secondaryContainer` with every
+/// text and icon in `onSecondaryContainer`.
 abstract final class AppListTokens {
   /// Radius of a segmented list's outer corners (`ContainerShape`,
   /// `CornerLarge`).

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_search_field.dart';
 import '../../../core/widgets/user_avatar.dart';
@@ -47,9 +48,8 @@ class _OverviewSearchState extends ConsumerState<OverviewSearch> {
       hint: l10n.searchHint,
       clearTooltip: l10n.searchClear,
       onSubmitted: _search,
-      // The search field of a Material 3 search app bar
-      // (`AppBarTokens.SearchContainerColor`).
-      backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
+      // The search field of a Material 3 search app bar.
+      backgroundColor: Theme.of(context).colorScheme.itemSurface,
       leading: openMenu == null ? null : const AppShellMenuButton(),
       trailing: [
         AppIconButton.widget(

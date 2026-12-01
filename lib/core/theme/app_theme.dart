@@ -2,6 +2,44 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_tokens.dart';
 
+/// Surface colour roles for the Gmail / Material 3 Expressive hierarchy,
+/// where elevated view items sit lighter than the page canvas in both modes:
+///
+/// - **Light mode:** `surfaceContainer` canvas and bottom sheets with
+///   `surfaceContainerLowest` (white) list segments, cards, search bars,
+///   message field and unselected connected buttons.
+/// - **Dark mode:** `surface` canvas and `surfaceContainerLow` bottom sheets
+///   with `surfaceContainer` list segments, app-bar search bars and unselected
+///   connected buttons, `surfaceContainerHigh` input pills, and
+///   `surfaceContainerHighest` filled cards.
+extension AppSurfaceRoles on ColorScheme {
+  bool get _isLight => brightness == Brightness.light;
+
+  /// Page canvas (`Scaffold.backgroundColor`) and resting app bar.
+  Color get pageBackground => _isLight ? surfaceContainer : surface;
+
+  /// App bar once content scrolls under it.
+  Color get scrolledAppBar =>
+      _isLight ? surfaceContainerHigh : surfaceContainer;
+
+  /// Surface of segmented list items, app-bar search bars and unselected
+  /// connected button-group items.
+  Color get itemSurface =>
+      _isLight ? surfaceContainerLowest : surfaceContainer;
+
+  /// Surface of filled cards (`AppCard`).
+  Color get cardSurface =>
+      _isLight ? surfaceContainerLowest : surfaceContainerHighest;
+
+  /// Surface of standalone input pills (`AppSearchField`, `AppMessageField`).
+  Color get inputPillSurface =>
+      _isLight ? surfaceContainerLowest : surfaceContainerHigh;
+
+  /// Surface of modal bottom sheets (darker than [itemSurface] so lists and
+  /// search fields inside sheets stand out).
+  Color get sheetSurface => _isLight ? surfaceContainer : surfaceContainerLow;
+}
+
 /// Builds the app's light and dark [ThemeData] from Material 3's seed-based
 /// colour system and the tokens in `app_tokens.dart` and `accent_tokens.dart`.
 ///
@@ -69,20 +107,21 @@ abstract final class AppTheme {
     );
 
     return base.copyWith(
+      scaffoldBackgroundColor: colors.pageBackground,
       textTheme: text,
       dividerColor: colors.outlineVariant,
       dividerTheme: DividerThemeData(
         color: colors.outlineVariant,
         thickness: 1,
       ),
-      // The Material 3 small app bar (Compose `AppBarTokens`,
-      // `AppBarSmallTokens`): `surface`, `surfaceContainer` once content
-      // scrolls under it, the title in Material's default `titleLarge`.
+      // The Material 3 small app bar: `pageBackground` at rest,
+      // `scrolledAppBar` once content scrolls under it, the title in
+      // Material's default `titleLarge`.
       appBarTheme: AppBarTheme(
         backgroundColor: WidgetStateColor.resolveWith(
           (states) => states.contains(WidgetState.scrolledUnder)
-              ? colors.surfaceContainer
-              : colors.surface,
+              ? colors.scrolledAppBar
+              : colors.pageBackground,
         ),
         foregroundColor: colors.onSurface,
         surfaceTintColor: Colors.transparent,
@@ -169,8 +208,8 @@ abstract final class AppTheme {
         insetPadding: const EdgeInsets.all(AppSnackBarTokens.margin),
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: colors.surfaceContainerLow,
-        modalBackgroundColor: colors.surfaceContainerLow,
+        backgroundColor: colors.sheetSurface,
+        modalBackgroundColor: colors.sheetSurface,
         surfaceTintColor: Colors.transparent,
       ),
       dialogTheme: DialogThemeData(
