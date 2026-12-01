@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_brand.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_navigation_bar.dart';
 import '../../../core/widgets/app_navigation_rail.dart';
@@ -173,6 +174,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           alpha: AppNavigationRailTokens.scrimOpacity,
         ),
         drawer: AppModalNavigationRail(
+          header: const AppWordmark(),
           closeTooltip: l10n.navMenuClose,
           semanticLabel: l10n.navMenuLabel,
           onClose: _closeMenu,

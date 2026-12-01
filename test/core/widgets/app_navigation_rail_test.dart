@@ -79,4 +79,41 @@ void main() {
     await tester.tap(find.byTooltip('Close navigation menu'));
     expect(closed, 1);
   });
+
+  testWidgets('uses 3/4 width on phone screens and renders optional header', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      wrap(
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AppModalNavigationRail(
+            header: const Text('Paperless-AI'),
+            closeTooltip: 'Close navigation menu',
+            semanticLabel: 'Navigation menu',
+            onClose: () {},
+            destinations: [
+              AppNavigationRailDestination(
+                label: 'Settings',
+                icon: Icons.settings_outlined,
+                onSelected: () {},
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final railSize = tester.getSize(find.byType(AppModalNavigationRail));
+    expect(railSize.width, 300.0);
+    expect(find.text('Paperless-AI'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Paperless-AI')).dx,
+      lessThan(tester.getTopLeft(find.byTooltip('Close navigation menu')).dx),
+    );
+  });
 }

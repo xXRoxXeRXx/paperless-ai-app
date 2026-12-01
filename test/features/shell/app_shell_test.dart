@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:paperless_ai/core/upload/upload_queue_store.dart';
+import 'package:paperless_ai/core/widgets/app_brand.dart';
 import 'package:paperless_ai/core/widgets/app_navigation_rail.dart';
 
 import '../../support/app_shell.dart';
@@ -169,6 +170,13 @@ void main() {
     await tester.tap(find.byTooltip('Open navigation menu'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Close navigation menu'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AppModalNavigationRail),
+        matching: find.byType(AppWordmark),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Settings'), findsOneWidget);
 
     // Close it via its header collapse button.

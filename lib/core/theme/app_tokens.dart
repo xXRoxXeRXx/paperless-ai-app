@@ -365,6 +365,10 @@ abstract final class AppNavigationRailTokens {
   static const minWidth = 220.0;
   static const maxWidth = 360.0;
 
+  /// Target share of the screen width (3/4 on phones), clamped between
+  /// [minWidth] and [maxWidth] while respecting [endClearance].
+  static const widthFraction = 0.75;
+
   /// Minimum space left free beside the modal rail on narrow screens so the
   /// scrim remains tappable.
   static const endClearance = 56.0;

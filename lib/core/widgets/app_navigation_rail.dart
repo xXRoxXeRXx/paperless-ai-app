@@ -41,12 +41,16 @@ class AppNavigationRailDestination {
 class AppModalNavigationRail extends StatelessWidget {
   const AppModalNavigationRail({
     super.key,
+    this.header,
     required this.destinations,
     required this.closeTooltip,
     required this.semanticLabel,
     required this.onClose,
   });
 
+  /// Optional leading header shown at the top of the rail beside the close
+  /// button (for example `AppWordmark`).
+  final Widget? header;
   final List<AppNavigationRailDestination> destinations;
   final String closeTooltip;
   final String semanticLabel;
@@ -64,17 +68,23 @@ class AppModalNavigationRail extends StatelessWidget {
         screenWidth - AppNavigationRailTokens.endClearance,
       ),
     );
+    final width = (screenWidth * AppNavigationRailTokens.widthFraction).clamp(
+      AppNavigationRailTokens.minWidth,
+      maxWidth,
+    );
+    final closeButton = AppIconButton(
+      icon: Icons.menu_open,
+      tooltip: closeTooltip,
+      onPressed: onClose,
+    );
 
     return Semantics(
       scopesRoute: true,
       namesRoute: true,
       explicitChildNodes: true,
       label: semanticLabel,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          minWidth: AppNavigationRailTokens.minWidth,
-          maxWidth: maxWidth,
-        ),
+      child: SizedBox(
+        width: width,
         child: Material(
           color: colors.surfaceContainer,
           elevation: AppNavigationRailTokens.modalElevation,
@@ -93,53 +103,65 @@ class AppModalNavigationRail extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: SafeArea(
             right: false,
-            child: IntrinsicWidth(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      // Aligns the 48dp icon button with the 20dp horizontal
-                      // inset of the items below (12dp internal icon inset +
-                      // 8dp = 20dp to the icon's leading edge).
-                      start: AppSpacingTokens.sm,
-                      end: AppNavigationRailTokens.horizontalPadding,
-                      top: AppSpacingTokens.xs,
-                      bottom: AppNavigationRailTokens.headerBottomGap,
-                    ),
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: AppIconButton(
-                        icon: Icons.menu_open,
-                        tooltip: closeTooltip,
-                        onPressed: onClose,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsetsDirectional.only(
-                        start: AppNavigationRailTokens.horizontalPadding,
-                        end: AppNavigationRailTokens.horizontalPadding,
-                        bottom: AppSpacingTokens.md,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (var i = 0; i < destinations.length; i++) ...[
-                            if (i > 0)
-                              const SizedBox(
-                                height: AppNavigationRailTokens.itemVerticalGap,
-                              ),
-                            _RailItem(destination: destinations[i]),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: header != null
+                      ? const EdgeInsetsDirectional.only(
+                          start: AppNavigationRailTokens.horizontalPadding,
+                          // Aligns the 48dp icon button with the 20dp trailing
+                          // inset of the items below (12dp internal icon inset
+                          // + 8dp = 20dp to the icon's trailing edge).
+                          end: AppSpacingTokens.sm,
+                          top: AppSpacingTokens.xs,
+                          bottom: AppNavigationRailTokens.headerBottomGap,
+                        )
+                      : const EdgeInsetsDirectional.only(
+                          // Aligns the 48dp icon button with the 20dp horizontal
+                          // inset of the items below (12dp internal icon inset +
+                          // 8dp = 20dp to the icon's leading edge).
+                          start: AppSpacingTokens.sm,
+                          end: AppNavigationRailTokens.horizontalPadding,
+                          top: AppSpacingTokens.xs,
+                          bottom: AppNavigationRailTokens.headerBottomGap,
+                        ),
+                  child: header != null
+                      ? Row(
+                          children: [
+                            Expanded(child: header!),
+                            const SizedBox(width: AppSpacingTokens.sm),
+                            closeButton,
                           ],
+                        )
+                      : Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: closeButton,
+                        ),
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: AppNavigationRailTokens.horizontalPadding,
+                      end: AppNavigationRailTokens.horizontalPadding,
+                      bottom: AppSpacingTokens.md,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 0; i < destinations.length; i++) ...[
+                          if (i > 0)
+                            const SizedBox(
+                              height: AppNavigationRailTokens.itemVerticalGap,
+                            ),
+                          _RailItem(destination: destinations[i]),
                         ],
-                      ),
+                      ],
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -188,7 +210,6 @@ class _RailItem extends StatelessWidget {
                 horizontal: AppNavigationRailTokens.itemHorizontalPadding,
               ),
               child: Row(
-                mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
                     selected
@@ -198,8 +219,7 @@ class _RailItem extends StatelessWidget {
                     color: iconColor,
                   ),
                   const SizedBox(width: AppNavigationRailTokens.iconLabelGap),
-                  Flexible(
-                    fit: FlexFit.loose,
+                  Expanded(
                     child: Text(
                       destination.label,
                       maxLines: 1,
