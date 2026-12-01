@@ -16,11 +16,15 @@ class DocumentFileView extends ConsumerWidget {
     required this.documentId,
     required this.file,
     this.onOpenInOtherApp,
+    this.searchOpen = false,
+    this.onCloseSearch,
   });
 
   final int documentId;
   final AsyncValue<DocumentFile> file;
   final VoidCallback? onOpenInOtherApp;
+  final bool searchOpen;
+  final VoidCallback? onCloseSearch;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -51,6 +55,8 @@ class DocumentFileView extends ConsumerWidget {
         key: ValueKey('pdf-$documentId'),
         sourceName: 'document-$documentId',
         bytes: loaded.bytes,
+        searchOpen: searchOpen,
+        onCloseSearch: onCloseSearch,
       );
     }
     if (loaded.isImage) {

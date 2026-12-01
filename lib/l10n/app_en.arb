@@ -871,6 +871,38 @@
   "@detailNextPage": {
     "description": "PDF viewer: go to the next page."
   },
+  "detailSearchInDocument": "Search in document",
+  "@detailSearchInDocument": {
+    "description": "PDF viewer: open or type in the in-document text search."
+  },
+  "detailSearchClear": "Clear search",
+  "@detailSearchClear": {
+    "description": "PDF viewer: clear the in-document search text."
+  },
+  "detailSearchClose": "Close search",
+  "@detailSearchClose": {
+    "description": "PDF viewer: close the in-document search bar."
+  },
+  "detailSearchMatchOf": "{current} / {total}",
+  "@detailSearchMatchOf": {
+    "description": "PDF viewer: the active match position and total match count.",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "detailSearchPreviousMatch": "Previous match",
+  "@detailSearchPreviousMatch": {
+    "description": "PDF viewer: jump to the previous search match."
+  },
+  "detailSearchNextMatch": "Next match",
+  "@detailSearchNextMatch": {
+    "description": "PDF viewer: jump to the next search match."
+  },
   "libraryFilterAll": "All libraries",
   "@libraryFilterAll": {
     "description": "Library filter above the Document list: browse every readable Library."

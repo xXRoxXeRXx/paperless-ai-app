@@ -133,6 +133,12 @@ abstract final class AppOpacityTokens {
 
   /// Material 3 disabled content opacity (38%).
   static const disabledContent = 0.38;
+
+  /// Translucent fill for non-active text search matches painted over a PDF page.
+  static const pdfSearchMatch = 0.32;
+
+  /// Translucent fill for the active text search match painted over a PDF page.
+  static const pdfSearchActiveMatch = 0.52;
 }
 
 /// Ready-made radii built from [AppShapeTokens].

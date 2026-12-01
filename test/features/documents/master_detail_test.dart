@@ -127,6 +127,24 @@ void main() {
         findsOneWidget,
       );
     });
+
+    testWidgets('opening another Document closes an open in-PDF search bar', (
+      tester,
+    ) async {
+      await _openDocuments(tester, _instanceWith(3), size: _tabletLandscape);
+
+      await tester.tap(find.text('Document 1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Search in document'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('pdf-search-bar')), findsOneWidget);
+
+      await tester.tap(find.text('Document 2'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('pdf-search-bar')), findsNothing);
+    });
   });
 
   group('on a tablet, the list marks', () {

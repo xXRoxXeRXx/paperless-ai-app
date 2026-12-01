@@ -824,4 +824,52 @@ void main() {
       );
     });
   });
+
+  group('in-PDF search', () {
+    testWidgets('shows search button for a PDF and opens/closes the search bar', (
+      tester,
+    ) async {
+      final instance = FakeInstance()
+        ..documents = const [FakeDocument(42, title: 'Contract')];
+
+      await _openDocument(tester, instance, title: 'Contract');
+
+      expect(find.byTooltip('Search in document'), findsOneWidget);
+      expect(find.byKey(const ValueKey('pdf-search-bar')), findsNothing);
+
+      await tester.tap(find.byTooltip('Search in document'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('pdf-search-bar')), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Close search'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('pdf-search-bar')), findsNothing);
+    });
+
+    testWidgets('hides search button for an image document', (tester) async {
+      final instance = FakeInstance()
+        ..documents = const [
+          FakeDocument(7, title: 'Receipt photo', mimeType: 'image/png'),
+        ];
+
+      await _openDocument(tester, instance, title: 'Receipt photo');
+
+      expect(find.byTooltip('Search in document'), findsNothing);
+    });
+
+    testWidgets('configures PDF viewer with match highlighting callback and '
+        'themed highlight colours', (tester) async {
+      final instance = FakeInstance()
+        ..documents = const [FakeDocument(42, title: 'Contract')];
+
+      await _openDocument(tester, instance, title: 'Contract');
+
+      final viewer = tester.widget<PdfViewer>(find.byType(PdfViewer));
+      expect(viewer.params.pagePaintCallbacks, isNotEmpty);
+      expect(viewer.params.matchTextColor, isNotNull);
+      expect(viewer.params.activeMatchTextColor, isNotNull);
+    });
+  });
 }

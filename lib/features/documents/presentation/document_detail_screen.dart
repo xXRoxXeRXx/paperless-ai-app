@@ -19,12 +19,12 @@ import 'document_file_view.dart';
 
 enum _MenuAction { download, share, openInOtherApp, delete }
 
-/// One Document: the file edge to edge in an in-app viewer, its metadata
-/// and extracted text in a sheet from the app bar, with download, share,
-/// "open in another app" and (when permitted) delete in the app bar's
-/// overflow menu and, when the Capabilities allow it, a Document Chat
-/// about it.
-class DocumentDetailScreen extends ConsumerWidget {
+/// One Document: the file edge to edge in an in-app viewer (with in-document
+/// search for PDFs), its metadata and extracted text in a sheet from the app
+/// bar, with download, share, "open in another app" and (when permitted)
+/// delete in the app bar's overflow menu and, when the Capabilities allow it,
+/// a Document Chat about it.
+class DocumentDetailScreen extends ConsumerStatefulWidget {
   const DocumentDetailScreen({
     super.key,
     required this.documentId,
@@ -37,12 +37,30 @@ class DocumentDetailScreen extends ConsumerWidget {
   /// own back button leaves both, so this one has none.
   final bool besideList;
 
-  Future<void> _download(BuildContext context, WidgetRef ref) async {
+  @override
+  ConsumerState<DocumentDetailScreen> createState() =>
+      _DocumentDetailScreenState();
+}
+
+class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
+  bool _searchOpen = false;
+
+  @override
+  void didUpdateWidget(DocumentDetailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.documentId != widget.documentId && _searchOpen) {
+      _searchOpen = false;
+    }
+  }
+
+  Future<void> _download(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final outcome = await ref
-        .read(documentDetailControllerProvider(documentId).notifier)
-        .download(fallbackName: l10n.detailFallbackFileName('$documentId'));
+        .read(documentDetailControllerProvider(widget.documentId).notifier)
+        .download(
+          fallbackName: l10n.detailFallbackFileName('${widget.documentId}'),
+        );
     final message = switch (outcome) {
       DownloadOutcome.saved => l10n.detailDownloadSaved,
       DownloadOutcome.failed => l10n.detailDownloadFailed,
@@ -53,17 +71,13 @@ class DocumentDetailScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _handOver(
-    BuildContext context,
-    WidgetRef ref, {
-    required bool share,
-  }) async {
+  Future<void> _handOver(BuildContext context, {required bool share}) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final controller = ref.read(
-      documentDetailControllerProvider(documentId).notifier,
+      documentDetailControllerProvider(widget.documentId).notifier,
     );
-    final fallbackName = l10n.detailFallbackFileName('$documentId');
+    final fallbackName = l10n.detailFallbackFileName('${widget.documentId}');
     final outcome = share
         ? await controller.share(fallbackName: fallbackName)
         : await controller.openInOtherApp(fallbackName: fallbackName);
@@ -77,15 +91,18 @@ class DocumentDetailScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _delete(BuildContext context, WidgetRef ref) async {
+  Future<void> _delete(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
-    final title = ref.read(documentDetailProvider(documentId)).value?.title;
+    final title = ref
+        .read(documentDetailProvider(widget.documentId))
+        .value
+        ?.title;
     final confirmed = await confirmDocumentDelete(context, title: title);
     if (!confirmed || !context.mounted) return;
     final messenger = ref.read(appMessengerProvider);
     final localMessenger = ScaffoldMessenger.of(context);
     final result = await ref
-        .read(documentDetailControllerProvider(documentId).notifier)
+        .read(documentDetailControllerProvider(widget.documentId).notifier)
         .delete();
     if (result == null) return;
     switch (result.outcome) {
@@ -105,32 +122,39 @@ class DocumentDetailScreen extends ConsumerWidget {
     }
   }
 
-  void _onMenuAction(BuildContext context, WidgetRef ref, _MenuAction action) =>
+  void _onMenuAction(BuildContext context, _MenuAction action) =>
       switch (action) {
-        _MenuAction.download => _download(context, ref),
-        _MenuAction.share => _handOver(context, ref, share: true),
-        _MenuAction.openInOtherApp => _handOver(context, ref, share: false),
-        _MenuAction.delete => _delete(context, ref),
+        _MenuAction.download => _download(context),
+        _MenuAction.share => _handOver(context, share: true),
+        _MenuAction.openInOtherApp => _handOver(context, share: false),
+        _MenuAction.delete => _delete(context),
       };
 
   void _openChat(BuildContext context) =>
-      context.push(AppRoutes.documentChat(documentId));
+      context.push(AppRoutes.documentChat(widget.documentId));
 
   void _showDetails(BuildContext context) => showAppBottomSheet(
     context,
     initialSize: 0.6,
     builder: (context, scroll) =>
-        DocumentDetailsView(documentId: documentId, scroll: scroll),
+        DocumentDetailsView(documentId: widget.documentId, scroll: scroll),
   );
 
+  void _toggleSearch() => setState(() => _searchOpen = !_searchOpen);
+
+  void _closeSearch() {
+    if (_searchOpen) setState(() => _searchOpen = false);
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final detail = ref.watch(documentDetailProvider(documentId));
-    final file = ref.watch(documentFileProvider(documentId));
-    final busy = ref.watch(documentDetailControllerProvider(documentId));
+    final detail = ref.watch(documentDetailProvider(widget.documentId));
+    final file = ref.watch(documentFileProvider(widget.documentId));
+    final busy = ref.watch(documentDetailControllerProvider(widget.documentId));
     final gone = _isGone(detail.error);
     final canHandOver = file.hasValue && !busy;
+    final canSearch = !gone && (file.value?.isPdf ?? false);
     final caps = ref.watch(capabilitiesProvider).value;
     final canChat = caps?.documentChat.isAvailable ?? false;
     final canDelete =
@@ -142,12 +166,18 @@ class DocumentDetailScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        automaticallyImplyLeading: !besideList,
+        automaticallyImplyLeading: !widget.besideList,
         title: Text(
           detail.value?.title ?? l10n.documentsTitle,
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
+          if (canSearch)
+            AppIconButton(
+              tooltip: l10n.detailSearchInDocument,
+              icon: Icons.search,
+              onPressed: _toggleSearch,
+            ),
           if (canChat)
             AppIconButton(
               tooltip: l10n.chatAskAboutDocument,
@@ -189,7 +219,7 @@ class DocumentDetailScreen extends ConsumerWidget {
                   icon: Icons.delete_outline,
                 ),
             ],
-            onSelected: (action) => _onMenuAction(context, ref, action),
+            onSelected: (action) => _onMenuAction(context, action),
           ),
         ],
       ),
@@ -202,10 +232,12 @@ class DocumentDetailScreen extends ConsumerWidget {
                 message: l10n.detailNotAvailableBody,
               )
             : DocumentFileView(
-                documentId: documentId,
+                documentId: widget.documentId,
                 file: file,
+                searchOpen: _searchOpen && canSearch,
+                onCloseSearch: _closeSearch,
                 onOpenInOtherApp: canHandOver
-                    ? () => _handOver(context, ref, share: false)
+                    ? () => _handOver(context, share: false)
                     : null,
               ),
       ),

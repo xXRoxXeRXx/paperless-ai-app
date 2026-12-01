@@ -6,19 +6,29 @@ import 'package:pdfrx/pdfrx.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import 'document_pdf_search_bar.dart';
 
 /// A PDF in memory: pinch or double-tap to zoom, scroll through the pages,
-/// and step page by page with the bar at the bottom.
+/// search text with match highlighting, and step page by page with the bar
+/// at the bottom.
 class DocumentPdfView extends StatefulWidget {
   const DocumentPdfView({
     super.key,
     required this.sourceName,
     required this.bytes,
+    this.searchOpen = false,
+    this.onCloseSearch,
   });
 
   /// Identifies the document to the PDF engine's cache.
   final String sourceName;
   final Uint8List bytes;
+
+  /// Whether the in-document search bar is shown over the PDF.
+  final bool searchOpen;
+
+  /// Called when the user closes the search bar.
+  final VoidCallback? onCloseSearch;
 
   @override
   State<DocumentPdfView> createState() => _DocumentPdfViewState();
@@ -26,14 +36,36 @@ class DocumentPdfView extends StatefulWidget {
 
 class _DocumentPdfViewState extends State<DocumentPdfView> {
   final _controller = PdfViewerController();
+  late final PdfrxSearchSession _searchSession;
   int? _pageCount;
   int _page = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchSession = PdfrxSearchSession(_controller, currentPage: () => _page);
+  }
+
+  @override
+  void didUpdateWidget(DocumentPdfView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.searchOpen && !widget.searchOpen) {
+      _searchSession.reset();
+    }
+  }
+
+  @override
+  void dispose() {
+    _searchSession.dispose();
+    super.dispose();
+  }
 
   void _goTo(int page) => _controller.goToPage(pageNumber: page);
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final colors = Theme.of(context).colorScheme;
     final count = _pageCount;
     return Stack(
       children: [
@@ -44,9 +76,16 @@ class _DocumentPdfViewState extends State<DocumentPdfView> {
           params: PdfViewerParams(
             // The pages fill the body edge to edge on this role, not the
             // engine's grey.
-            backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
+            backgroundColor: colors.surfaceContainer,
             // Flat, as Material 3 surfaces are: no shadow around a page.
             pageDropShadow: null,
+            matchTextColor: colors.secondary.withValues(
+              alpha: AppOpacityTokens.pdfSearchMatch,
+            ),
+            activeMatchTextColor: colors.primary.withValues(
+              alpha: AppOpacityTokens.pdfSearchActiveMatch,
+            ),
+            pagePaintCallbacks: [_searchSession.pageTextMatchPaintCallback],
             onViewerReady: (document, controller) {
               if (!mounted) return;
               setState(() {
@@ -59,6 +98,16 @@ class _DocumentPdfViewState extends State<DocumentPdfView> {
             },
           ),
         ),
+        if (widget.searchOpen)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: DocumentPdfSearchBar(
+              session: _searchSession,
+              onClose: widget.onCloseSearch ?? () {},
+            ),
+          ),
         if (count != null && count > 1)
           Positioned(
             left: 0,
