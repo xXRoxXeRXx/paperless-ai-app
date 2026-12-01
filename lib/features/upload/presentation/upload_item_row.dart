@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,14 +7,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/router.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'upload_controller.dart';
 
-/// One sent file: progress while sending, then its result, a retry when
-/// it failed, and the way to the Document once it is ready.
+/// One entry in the Uploads status list: progress while uploading, status or
+/// error details, per-item cancel/retry/remove controls, and tap-to-open once
+/// a Document id is available.
 class UploadItemRow extends ConsumerWidget {
   const UploadItemRow({super.key, required this.item});
 
@@ -32,20 +35,13 @@ class UploadItemRow extends ConsumerWidget {
       UploadRejected(:final reason?) => l10n.uploadRejectedReason(reason),
       _ => l10n.uploadRejected,
     },
-    UploadStage.failed => switch (item.error) {
-      final error? => errorText(l10n, error),
-      null => l10n.uploadFailed,
+    UploadStage.failed => switch ((item.error, item.result, item.persistedError)) {
+      (final error?, _, _) => errorText(l10n, error),
+      (null, UploadFailed(:final reason?), _) => l10n.uploadFailedReason(reason),
+      (null, _, final msg?) when msg.isNotEmpty => msg,
+      _ => l10n.uploadFailed,
     },
     UploadStage.forwarded => l10n.uploadForwarded,
-  };
-
-  /// The Document to open: a processed upload, or the one that already
-  /// held a duplicate.
-  int? get _openableId => switch (item.result) {
-    UploadStored(:final documentId) when item.stage == UploadStage.processed =>
-      documentId,
-    UploadDuplicate(:final documentId) => documentId,
-    _ => null,
   };
 
   IconData get _icon => switch (item.stage) {
@@ -62,11 +58,52 @@ class UploadItemRow extends ConsumerWidget {
     UploadStage.failed => Icons.error_outline,
   };
 
+  AppListTrailing? _buildTrailing(
+    AppLocalizations l10n,
+    UploadController controller,
+  ) {
+    if (item.canCancel) {
+      return AppListTrailing.widget(
+        AppIconButton(
+          icon: Icons.close,
+          tooltip: l10n.uploadCancel,
+          onPressed: () => unawaited(controller.cancel(item.id)),
+        ),
+      );
+    }
+    final removeButton = item.canRemove
+        ? AppIconButton(
+            icon: Icons.close,
+            tooltip: l10n.uploadRemove,
+            onPressed: () => unawaited(controller.remove(item.id)),
+          )
+        : null;
+    if (item.canRetry) {
+      return AppListTrailing.widget(
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppIconButton(
+              icon: Icons.refresh,
+              tooltip: l10n.tryAgain,
+              onPressed: () => unawaited(controller.retry(item.id)),
+            ),
+            ?removeButton,
+          ],
+        ),
+      );
+    }
+    if (removeButton != null) {
+      return AppListTrailing.widget(removeButton);
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final controller = ref.read(uploadControllerProvider.notifier);
-    final openable = _openableId;
+    final openable = item.openableDocumentId;
     return AppListItem(
       leading: AppListLeading.tonalIcon(
         _icon,
@@ -75,31 +112,16 @@ class UploadItemRow extends ConsumerWidget {
       title: item.fileName,
       subtitle: _statusText(l10n),
       isThreeLine: true,
+      onTap: openable == null
+          ? null
+          : () => context.push(AppRoutes.documentDetail(openable)),
       below: item.sending
           ? Padding(
               padding: const EdgeInsets.only(top: AppSpacingTokens.sm),
               child: LinearProgressIndicator(value: item.progress),
             )
-          : openable == null
-          ? null
-          : Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: AppButton(
-                label: l10n.uploadOpenDocument,
-                style: AppButtonStyle.text,
-                onPressed: () =>
-                    context.push(AppRoutes.documentDetail(openable)),
-              ),
-            ),
-      trailing: item.canRetry
-          ? AppListTrailing.widget(
-              AppButton(
-                label: l10n.tryAgain,
-                style: AppButtonStyle.text,
-                onPressed: () => controller.retry(item.id),
-              ),
-            )
           : null,
+      trailing: _buildTrailing(l10n, controller),
     );
   }
 }

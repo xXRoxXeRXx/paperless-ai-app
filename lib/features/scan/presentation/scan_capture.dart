@@ -23,7 +23,7 @@ Future<void> startScan(BuildContext context, WidgetRef ref) async {
   final stamp = DateFormat('yyyy-MM-dd HHmm').format(ref.read(nowProvider)());
   final name = AppLocalizations.of(context).scanFileName(stamp);
   final file = UploadFile.fromBytes(pdf, name: '$name.pdf');
-  ref.read(uploadEntryProvider).open([file]);
+  unawaited(ref.read(uploadEntryProvider).enqueue([file]));
 }
 
 /// Opens the scanner and returns the captured PDF; `null` when the user

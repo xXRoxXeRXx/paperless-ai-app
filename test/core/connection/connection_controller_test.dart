@@ -12,7 +12,7 @@ import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/instance/session_info.dart';
 import 'package:paperless_ai/core/install/install_marker.dart';
 import 'package:paperless_ai/core/logging/app_log.dart';
-import 'package:paperless_ai/core/upload/pending_upload_store.dart';
+import 'package:paperless_ai/core/upload/upload_queue_store.dart';
 
 import '../../support/fake_app_cache.dart';
 import '../../support/fake_app_log_store.dart';
@@ -21,6 +21,7 @@ import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/fake_preference_store.dart';
 import '../../support/fake_share_service.dart';
+import '../../support/fake_upload_staging_store.dart';
 import '../../support/test_container.dart';
 
 void main() {
@@ -30,6 +31,7 @@ void main() {
   late FakeShareService share;
   late FakeChatHistoryStore history;
   late FakePreferenceStore preferences;
+  late FakeUploadStagingStore uploadStaging;
   late FakeAppLogStore logs;
 
   final credentials = Credentials(
@@ -44,6 +46,7 @@ void main() {
     share: share,
     history: history,
     preferences: preferences,
+    uploadStaging: uploadStaging,
     logs: logs,
   );
 
@@ -66,6 +69,7 @@ void main() {
     share = FakeShareService();
     history = FakeChatHistoryStore();
     preferences = FakePreferenceStore();
+    uploadStaging = FakeUploadStagingStore();
     logs = FakeAppLogStore();
   });
 
@@ -97,8 +101,15 @@ void main() {
     preferences = FakePreferenceStore.freshInstall();
     store.stored = credentials;
     history.records['archive-1'] = '{}';
-    await PendingUploadStore(preferences)
-        .write(const [PendingUpload(documentId: 1000, fileName: 'Letter.pdf')]);
+    await UploadQueueStore(preferences).write(const [
+      PersistedUploadItem(
+        id: 'u1',
+        fileName: 'Letter.pdf',
+        kind: PersistedUploadKind.processing,
+        createdAtMs: 1000,
+        documentId: 1000,
+      ),
+    ]);
     logs.entries.add(
       AppLogEntry(
         timestamp: DateTime.utc(2026, 11, 29, 12),
@@ -116,7 +127,8 @@ void main() {
     expect(cache.clears, 1);
     expect(share.clears, 1);
     expect(history.records, isEmpty);
-    expect(await PendingUploadStore(preferences).read(), isEmpty);
+    expect(await UploadQueueStore(preferences).read(), isEmpty);
+    expect(uploadStaging.clears, 1);
     expect(logs.entries, isEmpty);
     expect(logs.clears, 1);
     expect(await InstallMarker(preferences).hasLaunched(), isTrue);
@@ -272,8 +284,15 @@ void main() {
       'uploads kept for the next start', () async {
     store.stored = credentials;
     history.records['archive-1'] = '{}';
-    await PendingUploadStore(preferences)
-        .write(const [PendingUpload(documentId: 1000, fileName: 'Letter.pdf')]);
+    await UploadQueueStore(preferences).write(const [
+      PersistedUploadItem(
+        id: 'u1',
+        fileName: 'Letter.pdf',
+        kind: PersistedUploadKind.processing,
+        createdAtMs: 1000,
+        documentId: 1000,
+      ),
+    ]);
     final container = makeContainer();
     await container.read(connectionControllerProvider.future);
 
@@ -283,7 +302,8 @@ void main() {
     expect(cache.clears, 1);
     expect(share.clears, 1);
     expect(history.records, isEmpty);
-    expect(await PendingUploadStore(preferences).read(), isEmpty);
+    expect(await UploadQueueStore(preferences).read(), isEmpty);
+    expect(uploadStaging.clears, 1);
     expect(
       container.read(connectionControllerProvider).value,
       isA<Disconnected>(),
@@ -298,8 +318,14 @@ void main() {
       () async {
         store.stored = credentials;
         history.records['archive-1'] = '{}';
-        await PendingUploadStore(preferences).write(const [
-          PendingUpload(documentId: 1000, fileName: 'Letter.pdf'),
+        await UploadQueueStore(preferences).write(const [
+          PersistedUploadItem(
+            id: 'u1',
+            fileName: 'Letter.pdf',
+            kind: PersistedUploadKind.processing,
+            createdAtMs: 1000,
+            documentId: 1000,
+          ),
         ]);
 
         var localStateIntactDuringSignOut = false;
@@ -310,7 +336,7 @@ void main() {
                 cache.clears == 0 &&
                 share.clears == 0 &&
                 history.records.isNotEmpty &&
-                preferences.values.containsKey(PendingUploadStore.key);
+                preferences.values.containsKey(UploadQueueStore.key);
           }
           return null;
         };
@@ -330,7 +356,8 @@ void main() {
         expect(cache.clears, 1);
         expect(share.clears, 1);
         expect(history.records, isEmpty);
-        expect(await PendingUploadStore(preferences).read(), isEmpty);
+        expect(await UploadQueueStore(preferences).read(), isEmpty);
+    expect(uploadStaging.clears, 1);
         expect(
           container.read(connectionControllerProvider).value,
           isA<Disconnected>(),
@@ -355,8 +382,14 @@ void main() {
         () async {
           store.stored = credentials;
           history.records['archive-1'] = '{}';
-          await PendingUploadStore(preferences).write(const [
-            PendingUpload(documentId: 1000, fileName: 'Letter.pdf'),
+          await UploadQueueStore(preferences).write(const [
+            PersistedUploadItem(
+              id: 'u1',
+              fileName: 'Letter.pdf',
+              kind: PersistedUploadKind.processing,
+              createdAtMs: 1000,
+              documentId: 1000,
+            ),
           ]);
           configure(instance);
           final container = makeContainer();
@@ -371,7 +404,8 @@ void main() {
           expect(cache.clears, 1);
           expect(share.clears, 1);
           expect(history.records, isEmpty);
-          expect(await PendingUploadStore(preferences).read(), isEmpty);
+          expect(await UploadQueueStore(preferences).read(), isEmpty);
+    expect(uploadStaging.clears, 1);
           expect(
             container.read(connectionControllerProvider).value,
             isA<Disconnected>(),

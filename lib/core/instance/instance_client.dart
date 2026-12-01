@@ -42,7 +42,7 @@ class InstanceDownloadedFile {
   final String? fileName;
 }
 
-/// Cancels an in-flight streamed download from [InstanceClient].
+/// Cancels an in-flight streamed download or multipart upload on [InstanceClient].
 class InstanceCancelToken {
   final CancelToken _dioToken = CancelToken();
 
@@ -53,7 +53,7 @@ class InstanceCancelToken {
   }
 }
 
-/// Thrown when a caller cancels an in-flight [InstanceClient] download.
+/// Thrown when a caller cancels an in-flight [InstanceClient] request.
 class InstanceRequestCancelled implements Exception {
   const InstanceRequestCancelled();
 }
@@ -398,15 +398,22 @@ class InstanceClient {
   ///
   /// [headers] are added to the request, for example an
   /// `Idempotency-Key`. [onSendProgress] reports the bytes sent so far
-  /// and the total.
+  /// and the total. Cancelling [cancelToken] aborts the upload and throws
+  /// [InstanceRequestCancelled].
   Future<Object?> postMultipart(
     String path, {
     Map<String, List<String>> fields = const {},
     required List<(String field, UploadFile file)> files,
     Map<String, String> headers = const {},
+    InstanceCancelToken? cancelToken,
     void Function(int sent, int total)? onSendProgress,
+    Duration sendTimeout = const Duration(minutes: 5),
+    Duration receiveTimeout = const Duration(minutes: 5),
   }) => _guard(
     () async {
+      if (cancelToken?.isCancelled ?? false) {
+        throw const InstanceRequestCancelled();
+      }
       final form = FormData();
       for (final MapEntry(:key, :value) in fields.entries) {
         for (final v in value) {
@@ -431,6 +438,9 @@ class InstanceClient {
         path,
         body: form,
         headers: headers,
+        sendTimeout: sendTimeout,
+        receiveTimeout: receiveTimeout,
+        cancelToken: cancelToken?._dioToken,
         onSendProgress: onSendProgress,
       );
       return _checkedJson(response);
@@ -630,6 +640,7 @@ class InstanceClient {
     Object? body,
     ResponseType? responseType,
     Map<String, Object?>? headers,
+    Duration? sendTimeout,
     Duration? receiveTimeout,
     CancelToken? cancelToken,
     ProgressCallback? onSendProgress,
@@ -648,6 +659,7 @@ class InstanceClient {
               : Headers.jsonContentType,
           responseType: responseType,
           headers: headers,
+          sendTimeout: sendTimeout,
           receiveTimeout: receiveTimeout,
         ),
       );

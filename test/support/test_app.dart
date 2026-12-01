@@ -21,6 +21,7 @@ import 'package:paperless_ai/core/share/share_service.dart';
 import 'package:paperless_ai/core/theme/accent_controller.dart';
 import 'package:paperless_ai/core/upload/document_picker.dart';
 import 'package:paperless_ai/core/upload/share_intake.dart';
+import 'package:paperless_ai/core/upload/upload_staging_store.dart';
 
 import 'fake_app_cache.dart';
 import 'fake_app_lock.dart';
@@ -34,6 +35,7 @@ import 'fake_instance.dart';
 import 'fake_preference_store.dart';
 import 'fake_share_intake.dart';
 import 'fake_share_service.dart';
+import 'fake_upload_staging_store.dart';
 
 /// Pumps the whole app with fakes at both seams (Instance HTTP and device).
 /// [clock] is the current time the app sees, which a test can move on;
@@ -48,6 +50,7 @@ Future<void> pumpTestApp(
   FakeChatHistoryStore? history,
   FakeDocumentPicker? picker,
   FakeShareIntake? shareIntake,
+  FakeUploadStagingStore? uploadStaging,
   FakeDocumentScanner? scanner,
   FakeCameraPermission? camera,
   FakeDeviceAuthenticator? authenticator,
@@ -82,6 +85,9 @@ Future<void> pumpTestApp(
           picker ?? FakeDocumentPicker(),
         ),
         shareIntakeProvider.overrideWithValue(shareIntake ?? FakeShareIntake()),
+        uploadStagingStoreProvider.overrideWithValue(
+          uploadStaging ?? FakeUploadStagingStore(),
+        ),
         documentScannerProvider.overrideWithValue(
           scanner ?? FakeDocumentScanner(),
         ),

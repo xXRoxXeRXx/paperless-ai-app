@@ -5,11 +5,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/capabilities/capabilities.dart';
+import '../../../core/clock/now.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/logging/app_log.dart';
-import '../../../core/upload/pending_upload_store.dart';
-import '../../documents/data/document_metadata.dart';
-import '../../documents/presentation/document_list_controller.dart';
+import '../../../core/upload/upload_queue_store.dart';
+import '../../../core/upload/upload_staging_store.dart';
 import '../data/upload_repository.dart';
 import 'poll_schedule.dart';
 import 'upload_item.dart';
@@ -17,198 +17,237 @@ import 'upload_item.dart';
 export '../data/upload_repository.dart';
 export 'upload_item.dart';
 
-/// Sends files to the Instance one after the other, keeps each file's
-/// result, retries a failed file with its idempotency key, and in the
-/// Built-in Archive follows the Processing Status of stored Documents.
-///
-/// The Processing Status is polled only while the app is in the
-/// foreground ([PollSchedule]), and checked again as soon as it returns
-/// there; repeated errors slow the polling down and then stop it until the
-/// user asks. Documents still processing are kept in the
-/// [PendingUploadStore] and checked again on the
-/// next start. It lives as long as the connection,
-/// so the results stay when the form is closed.
-class UploadController extends Notifier<UploadFormState> {
+/// Manages the persistent sequential upload queue: stages files on disk, sends
+/// them one by one with an `Idempotency-Key`, supports per-item cancellation
+/// and retries, tracks Built-in Archive Processing Status in the foreground,
+/// and keeps a lightweight history of completed items across restarts.
+class UploadController extends Notifier<UploadQueueState> {
   /// How often a pending Processing Status is checked.
   static const pollInterval = Duration(seconds: 3);
 
+  /// Maximum number of completed history entries kept across restarts.
+  static const maxCompletedHistory = 50;
+
   final _random = Random.secure();
-  var _nextId = 0;
   late PollSchedule _schedule;
-  late PendingUploadStore _store;
-  List<PendingUpload> _kept = const [];
+  late UploadQueueStore _store;
+  late UploadStagingStore _staging;
+  List<PersistedUploadItem> _persisted = const [];
+  final Map<String, InstanceCancelToken> _cancelTokens = {};
   bool _polling = false;
   bool _sending = false;
   Future<void>? _restoring;
 
   @override
-  UploadFormState build() {
-    // A new connection starts with an empty form.
+  UploadQueueState build() {
+    // A new connection starts with a fresh controller instance and restores
+    // whatever belongs to the connected Instance.
     final repository = ref.watch(uploadRepositoryProvider);
     _sending = false;
+    _cancelTokens.clear();
     final schedule = _schedule = PollSchedule(
-      onResume: () => unawaited(_poll()),
+      onResume: () {
+        unawaited(_poll());
+        unawaited(_sendWaiting());
+      },
       onDue: () => unawaited(_poll()),
     );
-    ref.onDispose(schedule.dispose);
-    _store = ref.read(pendingUploadStoreProvider);
-    _kept = const [];
+    ref.onDispose(() {
+      schedule.dispose();
+      for (final token in _cancelTokens.values) {
+        token.cancel();
+      }
+      _cancelTokens.clear();
+    });
+    _store = ref.read(uploadQueueStoreProvider);
+    _staging = ref.read(uploadStagingStoreProvider);
+    _persisted = const [];
     _restoring = repository == null ? null : _restore();
-    return const UploadFormState();
+    return const UploadQueueState();
   }
 
-  /// Takes up the Documents still processing when the app last ended and
-  /// checks their Processing Status again.
+  /// Restores persisted queue items and lightweight history on app start,
+  /// resuming any waiting/interrupted uploads and processing status polls.
   Future<void> _restore() async {
-    final kept = _kept = await _store.read();
-    if (!ref.mounted || kept.isEmpty) return;
+    final stored = _persisted = await _store.read();
+    if (!ref.mounted || stored.isEmpty) return;
+
+    final restored = <UploadItem>[];
+    for (final entry in stored) {
+      final path = entry.stagedPath;
+      final stagedExists = path != null && await _staging.exists(path);
+      if (!ref.mounted) return;
+      restored.add(
+        UploadItem.fromPersisted(
+          entry,
+          staging: _staging,
+          stagedExists: stagedExists,
+        ),
+      );
+    }
+
+    if (!ref.mounted) return;
+    final existingIds = {for (final item in state.items) item.id};
     state = state.copyWith(
       items: [
-        for (final pending in kept) UploadItem.restored(_nextId++, pending),
         ...state.items,
+        for (final item in restored)
+          if (!existingIds.contains(item.id)) item,
       ],
     );
-    // Not awaited: the check ends by keeping what is still pending, which
-    // waits for this restore.
     unawaited(_poll());
+    unawaited(_sendWaiting());
   }
 
-  /// Keeps the Documents still processing for the next app start, writing
-  /// only when they changed.
-  Future<void> _keepPending() async {
+  /// Stages [files] into app-owned storage, appends them to the queue, and
+  /// starts sending immediately.
+  Future<void> enqueue(List<UploadFile> files) async {
+    if (files.isEmpty) return;
     await _restoring;
     if (!ref.mounted) return;
-    final pending = [
-      for (final item in state.items)
-        if (item.pendingOnInstance)
-          PendingUpload(
-            documentId: item.storedDocumentId!,
-            fileName: item.fileName,
+
+    final now = ref.read(nowProvider)();
+    final added = <UploadItem>[];
+    for (final file in files) {
+      final id = _newId();
+      final key = _newKey();
+      try {
+        final staged = await _staging.stage(id, file);
+        if (!ref.mounted) {
+          unawaited(_staging.delete(staged.path));
+          return;
+        }
+        added.add(
+          UploadItem.toSend(
+            id: id,
+            createdAt: now,
+            request: UploadRequest(
+              file: _staging.openStaged(staged),
+              idempotencyKey: key,
+              stagedPath: staged.path,
+            ),
           ),
-    ];
-    if (listEquals(pending, _kept)) return;
-    try {
-      await _store.write(pending);
-      _kept = pending;
-    } on Object catch (error) {
-      if (ref.mounted) {
+        );
+      } on Object catch (error) {
+        if (!ref.mounted) return;
         unawaited(
           ref
               .read(appLoggerProvider)
               .warning(
                 'upload',
-                'Failed to persist pending uploads',
+                'Failed to stage upload file',
                 detail: '$error',
               ),
         );
+        added.add(
+          UploadItem(
+            id: id,
+            fileName: file.name,
+            createdAt: now,
+            error: error,
+          ),
+        );
       }
     }
+
+    if (added.isEmpty || !ref.mounted) return;
+    state = state.copyWith(items: _trimHistory([...state.items, ...added]));
+    unawaited(_persist());
+    unawaited(_sendWaiting());
   }
 
-  /// Adds [files] to the files waiting to be sent. Every way into the
-  /// upload form (file picker, share menu, camera scan) ends here.
-  void addFiles(List<UploadFile> files) {
-    if (files.isEmpty) return;
-    state = state.copyWith(draft: [...state.draft, ...files]);
-  }
-
-  /// Takes [file] out of the files waiting to be sent.
-  void removeFile(UploadFile file) {
-    state = state.copyWith(draft: [...state.draft]..remove(file));
-  }
-
-  /// Sets the title for the draft files.
-  void setTitle(String title) {
-    if (title == state.metadata.title) return;
-    state = state.copyWith(metadata: state.metadata.copyWith(title: title));
-  }
-
-  /// Sets or clears the creation date for the draft files.
-  void setCreated(DateTime? created) {
-    state = state.copyWith(metadata: state.metadata.copyWith(created: created));
-  }
-
-  /// Sets or clears the correspondent for the draft files.
-  void setCorrespondent(int? id) {
-    state = state.copyWith(
-      metadata: state.metadata.copyWith(
-        correspondentId: id,
-        correspondentName: null,
-      ),
-    );
-  }
-
-  /// Sets or clears the document type for the draft files.
-  void setDocumentType(int? id) {
-    state = state.copyWith(
-      metadata: state.metadata.copyWith(
-        documentTypeId: id,
-        documentTypeName: null,
-      ),
-    );
-  }
-
-  /// Adds or removes tag [id] on the draft files.
-  void toggleTag(int id) {
-    state = state.copyWith(metadata: state.metadata.toggleTag(id));
-  }
-
-  /// Chooses Library [id] for the draft files; changing Library clears tags,
-  /// correspondent and document type because those belong to one Library.
-  void selectLibrary(int? id) {
-    state = state.copyWith(metadata: state.metadata.inLibrary(id));
-  }
-
-  /// Sends every file of the draft with the draft metadata, one after the
-  /// other, then clears the draft and its metadata.
-  Future<void> uploadAll() async {
-    if (state.draft.isEmpty) return;
-    final draftFiles = state.draft;
-    var metadata = state.metadata;
-    if (metadata.needsNameResolution) {
-      final catalog =
-          ref.read(documentMetadataProvider).value ??
-          await ref
-              .read(documentMetadataProvider.future)
-              .catchError((_) => DocumentMetadata.empty);
-      if (!ref.mounted) return;
-      metadata = metadata.resolvedWith(catalog.inLibrary(metadata.libraryId));
+  /// Cancels a waiting or currently uploading item and deletes its staged file.
+  Future<void> cancel(String id) async {
+    final item = _item(id);
+    if (item == null || !item.canCancel) return;
+    _cancelTokens.remove(id)?.cancel();
+    final stagedPath = item.request?.stagedPath;
+    _removeFromState(id);
+    if (stagedPath != null) {
+      unawaited(_deleteStaged(stagedPath));
     }
-    final items = [
-      for (final file in draftFiles)
-        UploadItem.toSend(
-          _nextId++,
-          UploadRequest(
-            file: file,
-            metadata: metadata,
-            idempotencyKey: _newKey(),
-          ),
-        ),
-    ];
-    state = UploadFormState(items: [...state.items, ...items]);
-    await _sendWaiting();
+    await _persist();
   }
 
-  /// Sends the failed file [id] again, with the same idempotency key, or
+  /// Removes a non-active item (failed, rejected, completed, etc.) from the
+  /// queue and deletes any staged file still on disk.
+  Future<void> remove(String id) async {
+    final item = _item(id);
+    if (item == null || !item.canRemove) return;
+    final stagedPath = item.request?.stagedPath;
+    _removeFromState(id);
+    if (stagedPath != null) {
+      unawaited(_deleteStaged(stagedPath));
+    }
+    await _persist();
+  }
+
+  /// Sends the failed item [id] again with the same idempotency key, or
   /// checks its Processing Status again when that failed.
-  Future<void> retry(int id) async {
+  Future<void> retry(String id) async {
     final item = _item(id);
     if (item == null || !item.canRetry) return;
-    if (item.stage == UploadStage.statusUnknown) {
-      _update(id, (i) => i.copyWith(checkFailures: 0));
+    final wasStatusUnknown = item.stage == UploadStage.statusUnknown;
+    _update(id, _resetForRetry);
+    unawaited(_persist());
+    if (wasStatusUnknown) {
       await _poll();
-      return;
+    } else {
+      await _sendWaiting();
     }
-    _update(
-      id,
-      (i) => i.copyWith(
-        progress: 0,
-        result: null,
-        error: null,
-        afterLostAnswer: i.afterLostAnswer || _answerMayBeLost(i.error),
-      ),
+  }
+
+  /// Retries every retryable failed or status-unknown item in the queue.
+  Future<void> retryAllFailed() async {
+    var hasUploadToSend = false;
+    var hasStatusToPoll = false;
+    final nextItems = <UploadItem>[];
+    for (final item in state.items) {
+      if (!item.canRetry) {
+        nextItems.add(item);
+        continue;
+      }
+      if (item.stage == UploadStage.statusUnknown) {
+        hasStatusToPoll = true;
+      } else {
+        hasUploadToSend = true;
+      }
+      nextItems.add(_resetForRetry(item));
+    }
+    if (!hasUploadToSend && !hasStatusToPoll) return;
+    state = state.copyWith(items: nextItems);
+    unawaited(_persist());
+    if (hasStatusToPoll) unawaited(_poll());
+    if (hasUploadToSend) await _sendWaiting();
+  }
+
+  static UploadItem _resetForRetry(UploadItem item) {
+    if (item.stage == UploadStage.statusUnknown) {
+      return item.copyWith(checkFailures: 0);
+    }
+    return item.copyWith(
+      progress: 0,
+      result: null,
+      error: null,
+      persistedFailed: false,
+      persistedError: null,
+      afterLostAnswer: item.afterLostAnswer || _answerMayBeLost(item.error),
     );
-    await _sendWaiting();
+  }
+
+  /// Checks the Processing Status of pending Documents now, for example
+  /// when the Uploads screen opens.
+  Future<void> checkStatusNow() => _poll();
+
+  /// Removes all completed items (active and problem items stay).
+  Future<void> clearCompleted() async {
+    final remaining = [
+      for (final item in state.items)
+        if (!item.isCompleted) item,
+    ];
+    if (remaining.length == state.items.length) return;
+    state = state.copyWith(items: remaining);
+    await _persist();
   }
 
   /// The attempt that failed with [error] got no answer, so it may have
@@ -221,26 +260,11 @@ class UploadController extends Notifier<UploadFormState> {
     _ => true,
   };
 
-  /// Checks the Processing Status of pending Documents now, for example
-  /// when the upload form opens again.
-  Future<void> checkStatusNow() => _poll();
-
-  /// Forgets the files that are finished; files still being sent or
-  /// processed stay.
-  void clearFinished() {
-    state = state.copyWith(
-      items: [
-        for (final item in state.items)
-          if (!item.finished) item,
-      ],
-    );
-  }
-
   Future<void> _sendWaiting() async {
     if (_sending) return;
     _sending = true;
     try {
-      while (ref.mounted) {
+      while (ref.mounted && _schedule.isForeground) {
         final next = state.items.where((i) => i.waiting).firstOrNull;
         if (next == null) break;
         await _send(next);
@@ -254,17 +278,26 @@ class UploadController extends Notifier<UploadFormState> {
     final repository = ref.read(uploadRepositoryProvider);
     final request = item.request;
     if (repository == null || request == null) return;
+
+    final cancelToken = InstanceCancelToken();
+    _cancelTokens[item.id] = cancelToken;
     _update(item.id, (i) => i.copyWith(sending: true, progress: 0));
+    unawaited(_persist());
+
     try {
       var result = await repository.upload(
         request.file,
-        request.metadata,
         idempotencyKey: request.idempotencyKey,
+        cancelToken: cancelToken,
         onProgress: (sent) {
-          if (ref.mounted) _update(item.id, (i) => i.copyWith(progress: sent));
+          if (ref.mounted && _item(item.id) != null) {
+            _update(item.id, (i) => i.copyWith(progress: sent));
+          }
         },
       );
-      if (!ref.mounted) return;
+      _cancelTokens.remove(item.id);
+      if (!ref.mounted || _item(item.id) == null) return;
+
       // The lost attempt stored the file: the Instance names it as a
       // duplicate of itself. Followed like any stored file.
       if (item.afterLostAnswer) {
@@ -272,23 +305,54 @@ class UploadController extends Notifier<UploadFormState> {
           result = UploadStored(documentId);
         }
       }
+
+      final keepFile = result is UploadFailed;
       final track = result is UploadStored && _canTrack();
       _update(
         item.id,
         (i) => i.copyWith(
+          request: keepFile ? i.request : null,
           sending: false,
           progress: 1,
           result: result,
           tracking: track,
         ),
       );
-      if (track) {
-        _schedulePoll();
-        unawaited(_keepPending());
+      if (!keepFile && request.stagedPath != null) {
+        unawaited(_deleteStaged(request.stagedPath!));
       }
+      state = state.copyWith(items: _trimHistory(state.items));
+      if (track) _schedulePoll();
+      unawaited(_persist());
+    } on InstanceRequestCancelled {
+      _cancelTokens.remove(item.id);
+      // Item was already removed by cancel().
     } on Object catch (error) {
-      if (!ref.mounted) return;
-      _update(item.id, (i) => i.copyWith(sending: false, error: error));
+      _cancelTokens.remove(item.id);
+      if (!ref.mounted || _item(item.id) == null) return;
+      final lostAnswer = _answerMayBeLost(error);
+      if (!_schedule.isForeground && lostAnswer) {
+        // Socket dropped while backgrounded: re-queue for automatic resume
+        // when the app returns to the foreground.
+        _update(
+          item.id,
+          (i) => i.copyWith(
+            sending: false,
+            progress: 0,
+            afterLostAnswer: true,
+          ),
+        );
+      } else {
+        _update(
+          item.id,
+          (i) => i.copyWith(
+            sending: false,
+            error: error,
+            afterLostAnswer: i.afterLostAnswer || lostAnswer,
+          ),
+        );
+      }
+      unawaited(_persist());
     }
   }
 
@@ -320,30 +384,98 @@ class UploadController extends Notifier<UploadFormState> {
         try {
           final status = await repository.fetchStatus(id);
           if (!ref.mounted) return;
-          _update(item.id, (i) => i.copyWith(status: status, checkFailures: 0));
+          if (_item(item.id) != null) {
+            _update(
+              item.id,
+              (i) => i.copyWith(status: status, checkFailures: 0),
+            );
+          }
         } on InstanceError catch (error) {
           if (!ref.mounted) return;
-          _update(
-            item.id,
-            (i) => error is NotFoundError || error is MissingScopeError
-                // Gone, or no longer readable: nothing left to follow.
-                ? i.copyWith(tracking: false)
-                // Unreachable for now: tried again later, then given up.
-                : i.copyWith(checkFailures: i.checkFailures + 1),
-          );
+          if (_item(item.id) != null) {
+            _update(
+              item.id,
+              (i) => error is NotFoundError || error is MissingScopeError
+                  // Gone, or no longer readable: nothing left to follow.
+                  ? i.copyWith(tracking: false)
+                  // Unreachable for now: tried again later, then given up.
+                  : i.copyWith(checkFailures: i.checkFailures + 1),
+            );
+          }
         }
       }
     } finally {
       _polling = false;
     }
     if (!ref.mounted) return;
+    state = state.copyWith(items: _trimHistory(state.items));
     _schedulePoll();
-    await _keepPending();
+    await _persist();
   }
 
-  UploadItem? _item(int id) => state.items.where((i) => i.id == id).firstOrNull;
+  Future<void> _persist() async {
+    await _restoring;
+    if (!ref.mounted) return;
+    final snapshot = [for (final item in state.items) item.toPersisted()];
+    if (listEquals(snapshot, _persisted)) return;
+    try {
+      await _store.write(snapshot);
+      _persisted = snapshot;
+    } on Object catch (error) {
+      if (ref.mounted) {
+        unawaited(
+          ref
+              .read(appLoggerProvider)
+              .warning(
+                'upload',
+                'Failed to persist upload queue',
+                detail: '$error',
+              ),
+        );
+      }
+    }
+  }
 
-  void _update(int id, UploadItem Function(UploadItem) change) {
+  Future<void> _deleteStaged(String path) async {
+    try {
+      await _staging.delete(path);
+    } on Object catch (error) {
+      if (ref.mounted) {
+        unawaited(
+          ref
+              .read(appLoggerProvider)
+              .warning(
+                'upload',
+                'Failed to delete staged upload file',
+                detail: '$error',
+              ),
+        );
+      }
+    }
+  }
+
+  /// Caps the completed history at [maxCompletedHistory] newest items while
+  /// never dropping active or problem items.
+  List<UploadItem> _trimHistory(List<UploadItem> items) {
+    final completed = [
+      for (final item in items)
+        if (item.isCompleted) item,
+    ];
+    if (completed.length <= maxCompletedHistory) return items;
+    completed.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final keepCompletedIds = {
+      for (final item in completed.take(maxCompletedHistory)) item.id,
+    };
+    return [
+      for (final item in items)
+        if (!item.isCompleted || keepCompletedIds.contains(item.id)) item,
+    ];
+  }
+
+  UploadItem? _item(String id) =>
+      state.items.where((i) => i.id == id).firstOrNull;
+
+  void _update(String id, UploadItem Function(UploadItem) change) {
     state = state.copyWith(
       items: [
         for (final item in state.items) item.id == id ? change(item) : item,
@@ -351,12 +483,25 @@ class UploadController extends Notifier<UploadFormState> {
     );
   }
 
-  String _newKey() => [
-    for (var i = 0; i < 16; i++)
+  void _removeFromState(String id) {
+    state = state.copyWith(
+      items: [
+        for (final item in state.items)
+          if (item.id != id) item,
+      ],
+    );
+  }
+
+  String _newId() => _randomHex(12);
+
+  String _newKey() => _randomHex(16);
+
+  String _randomHex(int bytes) => [
+    for (var i = 0; i < bytes; i++)
       _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
   ].join();
 }
 
-/// The upload form's state for the current connection.
+/// The upload queue's state for the current connection.
 final uploadControllerProvider =
-    NotifierProvider<UploadController, UploadFormState>(UploadController.new);
+    NotifierProvider<UploadController, UploadQueueState>(UploadController.new);

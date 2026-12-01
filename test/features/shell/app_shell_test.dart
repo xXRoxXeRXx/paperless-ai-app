@@ -1,10 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:paperless_ai/core/upload/upload_queue_store.dart';
+import 'package:paperless_ai/core/widgets/app_navigation_rail.dart';
+
 import '../../support/app_shell.dart';
 import '../../support/fake_chat_history_store.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
+import '../../support/fake_preference_store.dart';
 import '../../support/test_app.dart';
 
 Future<void> _startConnected(
@@ -12,11 +16,13 @@ Future<void> _startConnected(
   FakeInstance instance, {
   Locale locale = const Locale('en'),
   FakeChatHistoryStore? history,
+  FakePreferenceStore? preferences,
 }) => pumpTestApp(
   tester,
   locale: locale,
   instance: instance,
   history: history,
+  preferences: preferences,
   store: FakeCredentialStore(fakeInstanceCredentials),
 );
 
@@ -248,8 +254,58 @@ void main() {
     await tester.tap(find.byTooltip('Open navigation menu'));
     await tester.pumpAndSettle();
 
+    expect(find.text('Uploads'), findsNothing);
     expect(find.text('Metadata'), findsNothing);
     expect(find.text('Trash'), findsNothing);
     expect(find.text('Settings'), findsOneWidget);
+  });
+
+  testWidgets('modal navigation rail places Uploads at the top with badge and '
+      'shows status dot on menu button when uploads are failed', (
+    tester,
+  ) async {
+    final preferences = FakePreferenceStore();
+    await UploadQueueStore(preferences).write(const [
+      PersistedUploadItem(
+        id: 'fail-1',
+        fileName: 'Broken.pdf',
+        kind: PersistedUploadKind.failed,
+        createdAtMs: 1000,
+      ),
+      PersistedUploadItem(
+        id: 'done-1',
+        fileName: 'Done.pdf',
+        kind: PersistedUploadKind.processed,
+        createdAtMs: 2000,
+        documentId: 1,
+      ),
+    ]);
+    await _startConnected(
+      tester,
+      FakeInstance(),
+      preferences: preferences,
+    );
+
+    // Menu button shows status dot while a failed upload exists.
+    expect(find.byKey(const Key('appShellMenuStatusDot')), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pumpAndSettle();
+
+    final uploadsY = tester.getTopLeft(find.text('Uploads')).dy;
+    final metadataY = tester.getTopLeft(find.text('Metadata')).dy;
+    expect(uploadsY, lessThan(metadataY));
+    // Only the failed upload counts in the badge (not the completed one).
+    expect(
+      find.descendant(
+        of: find.byType(AppModalNavigationRail),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Uploads'));
+    await tester.pumpAndSettle();
+    expect(find.text('Broken.pdf'), findsOneWidget);
   });
 }

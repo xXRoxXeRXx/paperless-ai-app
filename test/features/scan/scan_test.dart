@@ -47,9 +47,8 @@ Future<void> _scanFromHome(
 }
 
 void main() {
-  testWidgets('a scanned PDF arrives directly in the upload form', (
-    tester,
-  ) async {
+  testWidgets('a scanned PDF uploads directly and stays on home with a snackbar',
+      (tester) async {
     final instance = FakeInstance();
     final scanner = FakeDocumentScanner([fakeScannedPdf]);
     final clock = FakeClock()..now = DateTime(2026, 11, 26, 9, 42);
@@ -60,11 +59,8 @@ void main() {
       clock: clock,
     );
 
-    expect(find.byType(UploadScreen), findsOneWidget);
-    expect(find.text('Scan 2026-11-26 0942.pdf'), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('upload-start')));
-    await tester.pumpAndSettle();
+    expect(find.byType(UploadScreen), findsNothing);
+    expect(find.text('Uploading 1 file…'), findsOneWidget);
 
     final upload = instance.uploads.single;
     expect(upload.fileName, 'Scan 2026-11-26 0942.pdf');
@@ -73,17 +69,19 @@ void main() {
   });
 
   testWidgets('German: the PDF of a scan gets a German name', (tester) async {
+    final instance = FakeInstance();
     final scanner = FakeDocumentScanner([fakeScannedPdf]);
     final clock = FakeClock()..now = DateTime(2026, 11, 26, 9, 42);
     await _scanFromHome(
       tester,
+      instance: instance,
       scanner: scanner,
       clock: clock,
       locale: const Locale('de'),
     );
 
-    expect(find.byType(UploadScreen), findsOneWidget);
-    expect(find.text('Scan vom 2026-11-26 0942.pdf'), findsOneWidget);
+    expect(find.byType(UploadScreen), findsNothing);
+    expect(instance.uploads.single.fileName, 'Scan vom 2026-11-26 0942.pdf');
   });
 
   testWidgets('a cancelled scan stays on home', (tester) async {
@@ -120,36 +118,44 @@ void main() {
     },
   );
 
-  testWidgets('a scan started in the upload form adds its PDF to that form', (
+  testWidgets('a scan started from the Uploads empty state uploads its PDF', (
     tester,
   ) async {
+    final instance = FakeInstance();
     final clock = FakeClock()..now = DateTime(2026, 11, 26, 9, 42);
     await pumpTestApp(
       tester,
       locale: const Locale('en'),
+      instance: instance,
       store: FakeCredentialStore(_credentials),
       clock: clock,
     );
-    await openFromAddDocumentFab(tester, 'Upload file');
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Uploads'));
+    await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Scan paper'));
+    await tester.tap(find.text('Scan document'));
     await tester.pumpAndSettle();
 
     expect(find.text('Scan 2026-11-26 0942.pdf'), findsOneWidget);
-    // Only one upload form: going back returns to home.
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    expect(find.byType(UploadScreen), findsNothing);
+    expect(instance.uploads.single.fileName, 'Scan 2026-11-26 0942.pdf');
   });
 
   group('camera permission', () {
     testWidgets('is explained before the system asks for it', (tester) async {
+      final instance = FakeInstance();
       final scanner = FakeDocumentScanner();
       final camera = FakeCameraPermission(
         CameraAccess.notAsked,
         CameraAccess.granted,
       );
-      await _scanFromHome(tester, scanner: scanner, camera: camera);
+      await _scanFromHome(
+        tester,
+        instance: instance,
+        scanner: scanner,
+        camera: camera,
+      );
 
       expect(find.text('Camera access'), findsOneWidget);
       expect(camera.requests, 0);
@@ -160,7 +166,7 @@ void main() {
 
       expect(camera.requests, 1);
       expect(scanner.scans, 1);
-      expect(find.byType(UploadScreen), findsOneWidget);
+      expect(instance.uploads, hasLength(1));
     });
 
     testWidgets('is not asked for when the user cancels the explanation', (

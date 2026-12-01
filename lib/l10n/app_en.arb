@@ -1311,9 +1311,63 @@
   "@chatFilterNoOptions": {
     "description": "Archive Chat filter sheet: shown under Correspondent or Document type when the Instance lists no value for it."
   },
-  "uploadTitle": "Upload",
+  "uploadTitle": "Uploads",
   "@uploadTitle": {
-    "description": "Upload form: screen title."
+    "description": "Uploads status screen title and Navigation Rail destination label."
+  },
+  "uploadsEmptyTitle": "No uploads yet",
+  "@uploadsEmptyTitle": {
+    "description": "Uploads screen: empty state title."
+  },
+  "uploadsEmptyMessage": "Uploaded files and scans appear here with their status.",
+  "@uploadsEmptyMessage": {
+    "description": "Uploads screen: empty state explanation."
+  },
+  "uploadsActiveHeading": "Active & failed",
+  "@uploadsActiveHeading": {
+    "description": "Uploads screen: heading above active and failed uploads."
+  },
+  "uploadsCompletedHeading": "Completed",
+  "@uploadsCompletedHeading": {
+    "description": "Uploads screen: heading above completed uploads."
+  },
+  "uploadClearCompleted": "Clear completed",
+  "@uploadClearCompleted": {
+    "description": "Uploads screen: button that clears completed upload history."
+  },
+  "uploadRetryAll": "Retry all",
+  "@uploadRetryAll": {
+    "description": "Uploads screen: button that retries all failed uploads."
+  },
+  "uploadCancel": "Cancel upload",
+  "@uploadCancel": {
+    "description": "Uploads screen: tooltip of the button that cancels a waiting or active upload."
+  },
+  "uploadRemove": "Remove",
+  "@uploadRemove": {
+    "description": "Uploads screen: tooltip of the button that removes an item from the upload list."
+  },
+  "uploadStartedMessage": "{count, plural, =1{Uploading 1 file…} other{Uploading {count} files…}}",
+  "@uploadStartedMessage": {
+    "description": "Snackbar shown after picking, scanning, or sharing files to upload.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "uploadViewAction": "View",
+  "@uploadViewAction": {
+    "description": "Snackbar action that opens the Uploads screen."
+  },
+  "uploadFailedReason": "Upload failed: {reason}",
+  "@uploadFailedReason": {
+    "description": "Upload result: the Instance failed to store the file, with its reason.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
   },
   "uploadFilesHeading": "Files",
   "@uploadFilesHeading": {

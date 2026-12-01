@@ -10,40 +10,82 @@ import '../../../core/widgets/app_navigation_bar.dart';
 import '../../../core/widgets/app_navigation_rail.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../documents/presentation/document_selection.dart';
+import '../../upload/presentation/upload_controller.dart';
 
-/// Exposes [AppShell]'s modal expanded navigation rail to descendant tabs.
+/// Exposes [AppShell]'s modal expanded navigation rail to descendant tabs,
+/// along with whether the menu button should display an upload status dot.
 ///
 /// Each top-level tab owns its own inner [Scaffold], so tabs use
 /// [AppShellMenu.maybeOpen] (or [AppShellMenuButton]) instead of
 /// `Scaffold.of(context).openDrawer()`.
 class AppShellMenu extends InheritedWidget {
-  const AppShellMenu({super.key, required this.open, required super.child});
+  const AppShellMenu({
+    super.key,
+    required this.open,
+    this.showStatusDot = false,
+    this.statusIsError = false,
+    required super.child,
+  });
 
   final VoidCallback open;
+  final bool showStatusDot;
+  final bool statusIsError;
 
   /// Returns a callback that opens the shell's modal navigation rail, or
   /// `null` when rendered outside [AppShell] (for example in isolated tests).
   static VoidCallback? maybeOpen(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AppShellMenu>()?.open;
 
+  static AppShellMenu? _maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AppShellMenu>();
+
   @override
-  bool updateShouldNotify(AppShellMenu oldWidget) => open != oldWidget.open;
+  bool updateShouldNotify(AppShellMenu oldWidget) =>
+      open != oldWidget.open ||
+      showStatusDot != oldWidget.showStatusDot ||
+      statusIsError != oldWidget.statusIsError;
 }
 
 /// Standard menu button that opens the [AppShell]'s modal expanded navigation
-/// rail. Returns null-safe nothing when used outside [AppShell].
+/// rail. Displays a subtle status dot when uploads are active or failed.
+/// Returns null-safe nothing when used outside [AppShell].
 class AppShellMenuButton extends StatelessWidget {
   const AppShellMenuButton({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final open = AppShellMenu.maybeOpen(context);
-    if (open == null) return const SizedBox.shrink();
+    final menu = AppShellMenu._maybeOf(context);
+    if (menu == null) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
-    return AppIconButton(
+    final colors = Theme.of(context).colorScheme;
+    final button = AppIconButton(
       icon: Icons.menu,
       tooltip: l10n.navMenuOpen,
-      onPressed: open,
+      onPressed: menu.open,
+    );
+    if (!menu.showStatusDot) return button;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        button,
+        PositionedDirectional(
+          top: AppNavigationRailTokens.menuStatusDotInset,
+          end: AppNavigationRailTokens.menuStatusDotInset,
+          child: IgnorePointer(
+            child: ExcludeSemantics(
+              child: Container(
+                key: const Key('appShellMenuStatusDot'),
+                width: AppNavigationRailTokens.menuStatusDotSize,
+                height: AppNavigationRailTokens.menuStatusDotSize,
+                decoration: BoxDecoration(
+                  color: menu.statusIsError ? colors.error : colors.primary,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -70,6 +112,11 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   void _closeMenu() => _scaffoldKey.currentState?.closeDrawer();
 
+  void _openUploads() {
+    _closeMenu();
+    context.push(AppRoutes.upload);
+  }
+
   void _openSettings() {
     _closeMenu();
     context.push(AppRoutes.settings);
@@ -89,12 +136,27 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
+    final canUpload = ref.watch(
+      capabilitiesProvider.select((c) => c.value?.upload.isAvailable ?? false),
+    );
     final showMetadata = ref.watch(
       capabilitiesProvider.select((c) => c.value?.canRead ?? false),
     );
     final showTrash = ref.watch(
       capabilitiesProvider.select((c) => c.value?.trash.isAvailable ?? false),
     );
+    // Watching uploadControllerProvider here also ensures persisted uploads
+    // restore and resume automatically as soon as the connected shell mounts.
+    final uploadBadge = ref.watch(
+      uploadControllerProvider.select(
+        (q) => (
+          count: q.badgeCount,
+          hasError: q.hasError,
+          hasItems: q.items.isNotEmpty,
+        ),
+      ),
+    );
+    final showUploads = canUpload || uploadBadge.hasItems;
     // Let a Document opened in the Documents tab keep the leading-edge back
     // swipe gesture (iOS) instead of opening the modal rail over it.
     final hasOpenDocument =
@@ -102,6 +164,8 @@ class _AppShellState extends ConsumerState<AppShell> {
         ref.watch(documentSelectionProvider) != null;
     return AppShellMenu(
       open: _openMenu,
+      showStatusDot: uploadBadge.count > 0,
+      statusIsError: uploadBadge.hasError,
       child: Scaffold(
         key: _scaffoldKey,
         drawerEnableOpenDragGesture: !hasOpenDocument,
@@ -113,6 +177,15 @@ class _AppShellState extends ConsumerState<AppShell> {
           semanticLabel: l10n.navMenuLabel,
           onClose: _closeMenu,
           destinations: [
+            if (showUploads)
+              AppNavigationRailDestination(
+                label: l10n.uploadTitle,
+                icon: Icons.cloud_upload_outlined,
+                selectedIcon: Icons.cloud_upload,
+                badgeCount: uploadBadge.count,
+                badgeIsError: uploadBadge.hasError,
+                onSelected: _openUploads,
+              ),
             if (showMetadata)
               AppNavigationRailDestination(
                 label: l10n.metadataTitle,

@@ -26,6 +26,9 @@ class PollSchedule {
   var _foreground = true;
   Timer? _timer;
 
+  /// True while the app is in the foreground.
+  bool get isForeground => _foreground;
+
   /// Runs [onDue] after [delay], unless the app is in the background or a
   /// check is scheduled already.
   void schedule(Duration delay) {

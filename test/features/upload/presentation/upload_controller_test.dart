@@ -1,213 +1,321 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/capabilities/capabilities.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/logging/app_log.dart';
-import 'package:paperless_ai/core/upload/pending_upload_store.dart';
+import 'package:paperless_ai/core/upload/upload_queue_store.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_controller.dart';
 
 import '../../../support/fake_app_log_store.dart';
 import '../../../support/fake_credential_store.dart';
-import '../../../support/fake_document_picker.dart';
 import '../../../support/fake_instance.dart';
+import '../../../support/fake_preference_store.dart';
+import '../../../support/fake_upload_staging_store.dart';
 import '../../../support/test_container.dart';
+
+UploadFile _pdf(String name) => UploadFile.fromBytes(
+  Uint8List.fromList(utf8.encode('%PDF-1.4 $name')),
+  name: name,
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  late FakeInstance instance;
 
-  Future<ProviderContainer> connected() async {
+  final credentials = Credentials(
+    url: InstanceUrl.parse(FakeInstance.baseUrl),
+    apiKey: FakeInstance.validKey,
+  );
+
+  Future<ProviderContainer> connectedContainer({
+    FakeInstance? instance,
+    FakePreferenceStore? preferences,
+    FakeUploadStagingStore? staging,
+    FakeAppLogStore? logs,
+    List<Override> overrides = const [],
+  }) async {
     final container = testContainer(
       instance: instance,
-      store: FakeCredentialStore(
-        Credentials(
-          url: InstanceUrl.parse(FakeInstance.baseUrl),
-          apiKey: FakeInstance.validKey,
-        ),
-      ),
+      store: FakeCredentialStore(credentials),
+      preferences: preferences,
+      uploadStaging: staging,
+      logs: logs,
+      overrides: overrides,
     );
     await container.read(connectionControllerProvider.future);
-    container.listen(uploadControllerProvider, (_, _) {});
+    await container.read(capabilitiesProvider.future);
     return container;
   }
 
-  setUp(() {
-    instance = FakeInstance();
-  });
+  test('stages, uploads sequentially, deletes staged file on success, and '
+      'persists lightweight history', () async {
+    final instance = FakeInstance();
+    final preferences = FakePreferenceStore();
+    final staging = FakeUploadStagingStore();
+    final container = await connectedContainer(
+      instance: instance,
+      preferences: preferences,
+      staging: staging,
+    );
 
-  test('updates title, created date, correspondent, and document type on '
-      'draft metadata', () async {
-    final container = await connected();
     final controller = container.read(uploadControllerProvider.notifier);
-    final date = DateTime(2026, 4, 15);
+    await controller.enqueue([_pdf('One.pdf'), _pdf('Two.pdf')]);
+    // Wait for async queue drain and persistence.
+    await Future<void>.delayed(const Duration(milliseconds: 50));
 
-    controller
-      ..setTitle('Electricity bill')
-      ..setCreated(date)
-      ..setCorrespondent(3)
-      ..setDocumentType(2);
+    final state = container.read(uploadControllerProvider);
+    expect(state.items.map((i) => i.fileName), ['One.pdf', 'Two.pdf']);
+    expect(state.items.every((i) => i.stage == UploadStage.processing), isTrue);
+    expect(staging.files, isEmpty, reason: 'staged files deleted after upload');
 
-    var metadata = container.read(uploadControllerProvider).metadata;
-    expect(metadata.title, 'Electricity bill');
-    expect(metadata.created, date);
-    expect(metadata.correspondentId, 3);
-    expect(metadata.documentTypeId, 2);
-
-    controller
-      ..setCreated(null)
-      ..setCorrespondent(null)
-      ..setDocumentType(null);
-
-    metadata = container.read(uploadControllerProvider).metadata;
-    expect(metadata.title, 'Electricity bill');
-    expect(metadata.created, isNull);
-    expect(metadata.correspondentId, isNull);
-    expect(metadata.documentTypeId, isNull);
+    final persisted = await UploadQueueStore(preferences).read();
+    expect(persisted, hasLength(2));
+    expect(
+      persisted.every((p) => p.kind == PersistedUploadKind.processing),
+      isTrue,
+    );
+    expect(persisted.every((p) => p.stagedPath == null), isTrue);
   });
 
-  test('toggles tags without duplicates', () async {
-    final container = await connected();
+  test('keeps staged file on failure, preserves afterLostAnswer across '
+      'restart, and promotes lost-answer duplicate to stored on retry',
+      () async {
+    final instance = FakeInstance()..loseNextUploadAnswer = true;
+    final preferences = FakePreferenceStore();
+    final staging = FakeUploadStagingStore();
+    final container = await connectedContainer(
+      instance: instance,
+      preferences: preferences,
+      staging: staging,
+    );
+
     final controller = container.read(uploadControllerProvider.notifier);
+    await controller.enqueue([_pdf('Lost.pdf')]);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
 
-    controller
-      ..toggleTag(5)
-      ..toggleTag(7);
-    expect(container.read(uploadControllerProvider).metadata.tagIds, [5, 7]);
+    var item = container.read(uploadControllerProvider).items.single;
+    expect(item.stage, UploadStage.failed);
+    expect(item.afterLostAnswer, isTrue);
+    expect(staging.files, hasLength(1), reason: 'staged file kept for retry');
 
-    controller.toggleTag(5);
-    expect(container.read(uploadControllerProvider).metadata.tagIds, [7]);
+    // Simulate an app restart before the user taps Retry.
+    final restarted = await connectedContainer(
+      instance: instance,
+      preferences: preferences,
+      staging: staging,
+    );
+    restarted.read(uploadControllerProvider);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
 
-    controller.toggleTag(5);
-    expect(container.read(uploadControllerProvider).metadata.tagIds, [7, 5]);
+    item = restarted.read(uploadControllerProvider).items.single;
+    expect(item.stage, UploadStage.failed);
+    expect(item.afterLostAnswer, isTrue);
+
+    await restarted.read(uploadControllerProvider.notifier).retry(item.id);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    item = restarted.read(uploadControllerProvider).items.single;
+    expect(item.stage, UploadStage.processing);
+    expect(item.storedDocumentId, isNotNull);
+    expect(staging.files, isEmpty);
+    expect(instance.uploads.map((u) => u.idempotencyKey).toSet(), hasLength(1));
   });
 
-  test('switching Library clears Library-scoped metadata while keeping title '
-      'and created date', () async {
-    final container = await connected();
-    final controller = container.read(uploadControllerProvider.notifier);
-    final date = DateTime(2026, 4, 15);
+  test('restores interrupted sending item as waiting with afterLostAnswer and '
+      'auto-resumes on startup', () async {
+    final instance = FakeInstance();
+    final preferences = FakePreferenceStore();
+    final staging = FakeUploadStagingStore();
+    final staged = await staging.stage('u1', _pdf('Resume.pdf'));
+    await UploadQueueStore(preferences).write([
+      PersistedUploadItem(
+        id: 'u1',
+        fileName: 'Resume.pdf',
+        kind: PersistedUploadKind.sending,
+        createdAtMs: 1000,
+        stagedPath: staged.path,
+        mimeType: staged.mimeType,
+        fileLength: staged.length,
+        idempotencyKey: 'key-resume',
+      ),
+    ]);
 
-    controller
-      ..selectLibrary(1)
-      ..setTitle('Tax return')
-      ..setCreated(date)
-      ..toggleTag(5)
-      ..setCorrespondent(3)
-      ..setDocumentType(2);
+    final container = await connectedContainer(
+      instance: instance,
+      preferences: preferences,
+      staging: staging,
+    );
+    container.read(uploadControllerProvider);
+    await Future<void>.delayed(const Duration(milliseconds: 80));
 
-    // Selecting the same Library is a no-op.
-    controller.selectLibrary(1);
-    var metadata = container.read(uploadControllerProvider).metadata;
-    expect(metadata.libraryId, 1);
-    expect(metadata.tagIds, [5]);
-    expect(metadata.correspondentId, 3);
-    expect(metadata.documentTypeId, 2);
-
-    // Switching to another Library clears tags, correspondent, and document type.
-    controller.selectLibrary(4);
-    metadata = container.read(uploadControllerProvider).metadata;
-    expect(metadata.libraryId, 4);
-    expect(metadata.title, 'Tax return');
-    expect(metadata.created, date);
-    expect(metadata.tagIds, isEmpty);
-    expect(metadata.correspondentId, isNull);
-    expect(metadata.documentTypeId, isNull);
+    expect(instance.uploads.single.idempotencyKey, 'key-resume');
+    final item = container.read(uploadControllerProvider).items.single;
+    expect(item.stage, UploadStage.processing);
+    expect(staging.files, isEmpty);
   });
 
-  test('addFiles preserves draft metadata and uploadAll sends it then clears '
-      'both draft and metadata', () async {
-    final container = await connected();
-    final controller = container.read(uploadControllerProvider.notifier);
+  test('does not auto-retry failed items on restart, but manual retry works',
+      () async {
+    final instance = FakeInstance();
+    final preferences = FakePreferenceStore();
+    final staging = FakeUploadStagingStore();
+    final staged = await staging.stage('u1', _pdf('Failed.pdf'));
+    await UploadQueueStore(preferences).write([
+      PersistedUploadItem(
+        id: 'u1',
+        fileName: 'Failed.pdf',
+        kind: PersistedUploadKind.failed,
+        createdAtMs: 1000,
+        stagedPath: staged.path,
+        mimeType: staged.mimeType,
+        fileLength: staged.length,
+        idempotencyKey: 'key-failed',
+      ),
+    ]);
 
-    controller
-      ..addFiles([fakeUploadFile('A.pdf')])
-      ..setTitle('Receipt')
-      ..selectLibrary(4)
-      ..toggleTag(5)
-      ..setCorrespondent(3)
-      ..addFiles([fakeUploadFile('B.pdf')]);
-
-    final beforeUpload = container.read(uploadControllerProvider);
-    expect(beforeUpload.draft.map((f) => f.name), ['A.pdf', 'B.pdf']);
-    expect(beforeUpload.metadata.title, 'Receipt');
-    expect(beforeUpload.metadata.libraryId, 4);
-    expect(beforeUpload.metadata.tagIds, [5]);
-    expect(beforeUpload.metadata.correspondentId, 3);
-
-    await controller.uploadAll();
-
-    expect(instance.uploads, hasLength(2));
-    for (final upload in instance.uploads) {
-      expect(upload.fields, {
-        'title': ['Receipt'],
-        'tags': ['Invoice'],
-        'correspondent': ['ACME Corp'],
-        'libraryId': ['4'],
-      });
-    }
-
-    final afterUpload = container.read(uploadControllerProvider);
-    expect(afterUpload.draft, isEmpty);
-    expect(afterUpload.metadata.title, isNull);
-    expect(afterUpload.metadata.created, isNull);
-    expect(afterUpload.metadata.libraryId, isNull);
-    expect(afterUpload.metadata.tagIds, isEmpty);
-    expect(afterUpload.metadata.correspondentId, isNull);
-    expect(afterUpload.metadata.documentTypeId, isNull);
-    expect(afterUpload.items, hasLength(2));
-  });
-
-  test(
-    'catches and logs PendingUploadStore write failures without throwing',
-    () async {
-      final logStore = FakeAppLogStore();
-      final container = testContainer(
+      final container = await connectedContainer(
         instance: instance,
-        store: FakeCredentialStore(
-          Credentials(
-            url: InstanceUrl.parse(FakeInstance.baseUrl),
-            apiKey: FakeInstance.validKey,
-          ),
-        ),
-        logs: logStore,
-        overrides: [
-          pendingUploadStoreProvider.overrideWithValue(
-            _FailingWritePendingUploadStore(),
-          ),
-        ],
+        preferences: preferences,
+        staging: staging,
       );
-      await container.read(connectionControllerProvider.future);
-      await container.read(capabilitiesProvider.future);
-      container.listen(uploadControllerProvider, (_, _) {});
+      container.read(uploadControllerProvider);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
 
-      final controller = container.read(uploadControllerProvider.notifier);
-      controller.addFiles([fakeUploadFile('A.pdf')]);
-      await controller.uploadAll();
-      // Let the unawaited _keepPending and logger complete.
-      await Future<void>.delayed(Duration.zero);
+      expect(instance.uploads, isEmpty);
+      final item = container.read(uploadControllerProvider).items.single;
+      expect(item.stage, UploadStage.failed);
+      expect(item.canRetry, isTrue);
 
-      final entries = await logStore.readAll();
+      await container.read(uploadControllerProvider.notifier).retry(item.id);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      expect(instance.uploads.single.idempotencyKey, 'key-failed');
       expect(
-        entries.any(
-          (e) =>
-              e.level == AppLogLevel.warning &&
-              e.tag == 'upload' &&
-              e.detail!.contains('disk full'),
-        ),
-        isTrue,
+        container.read(uploadControllerProvider).items.single.stage,
+        UploadStage.processing,
       );
     },
   );
+
+  test('cancel removes waiting item and deletes its staged file', () async {
+    final instance = FakeInstance();
+    final staging = FakeUploadStagingStore();
+    final gate = Completer<void>();
+    instance.uploadGate = gate;
+    final container = await connectedContainer(
+      instance: instance,
+      staging: staging,
+    );
+
+    final controller = container.read(uploadControllerProvider.notifier);
+    await controller.enqueue([_pdf('First.pdf'), _pdf('Second.pdf')]);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    final items = container.read(uploadControllerProvider).items;
+    expect(items[0].stage, UploadStage.sending);
+    expect(items[1].stage, UploadStage.waiting);
+
+    await controller.cancel(items[1].id);
+    expect(
+      container.read(uploadControllerProvider).items.map((i) => i.fileName),
+      ['First.pdf'],
+    );
+    expect(staging.files, hasLength(1));
+
+    gate.complete();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(instance.uploads.map((u) => u.fileName), ['First.pdf']);
+    expect(staging.files, isEmpty);
+  });
+
+  test('retryAllFailed retries all failed items and clearCompleted removes '
+      'only completed items', () async {
+    final instance = FakeInstance()
+      ..uploadOutcome = (_) => FakeUploadOutcome.failed;
+    final container = await connectedContainer(instance: instance);
+    final controller = container.read(uploadControllerProvider.notifier);
+
+    await controller.enqueue([_pdf('A.pdf'), _pdf('B.pdf')]);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    expect(container.read(uploadControllerProvider).retryableFailedCount, 2);
+    expect(container.read(uploadControllerProvider).hasError, isTrue);
+
+    instance.uploadOutcome = (_) => FakeUploadOutcome.stored;
+    instance.archiveMode = FakeArchiveMode.paperless;
+    await controller.retryAllFailed();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    final afterRetry = container.read(uploadControllerProvider);
+    expect(afterRetry.badgeCount, 0);
+    expect(afterRetry.completedItems, hasLength(2));
+
+    await controller.clearCompleted();
+    expect(container.read(uploadControllerProvider).items, isEmpty);
+  });
+
+  test('caps completed history at 50 items', () async {
+    final instance = FakeInstance()..archiveMode = FakeArchiveMode.paperless;
+    final container = await connectedContainer(instance: instance);
+    final controller = container.read(uploadControllerProvider.notifier);
+
+    await controller.enqueue([for (var i = 0; i < 55; i++) _pdf('Doc$i.pdf')]);
+    for (
+      var i = 0;
+      i < 50 && container.read(uploadControllerProvider).badgeCount > 0;
+      i++
+    ) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+
+    expect(
+      container.read(uploadControllerProvider).completedItems,
+      hasLength(UploadController.maxCompletedHistory),
+    );
+  });
+
+  test('logs a warning when persisting the upload queue fails', () async {
+    final logs = FakeAppLogStore();
+    final container = await connectedContainer(
+      logs: logs,
+      overrides: [
+        uploadQueueStoreProvider.overrideWithValue(_FailingUploadQueueStore()),
+      ],
+    );
+
+    await container.read(uploadControllerProvider.notifier).enqueue([
+      _pdf('Report.pdf'),
+    ]);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    final entries = await logs.readAll();
+    expect(
+      entries.any(
+        (e) =>
+            e.level == AppLogLevel.warning &&
+            e.tag == 'upload' &&
+            e.message == 'Failed to persist upload queue',
+      ),
+      isTrue,
+    );
+  });
 }
 
-class _FailingWritePendingUploadStore implements PendingUploadStore {
+class _FailingUploadQueueStore implements UploadQueueStore {
   @override
-  Future<List<PendingUpload>> read() async => const [];
+  Future<List<PersistedUploadItem>> read() async => const [];
 
   @override
-  Future<void> write(List<PendingUpload> pending) async {
-    throw Exception('disk full');
+  Future<void> write(List<PersistedUploadItem> items) async {
+    throw StateError('storage full');
   }
+
+  @override
+  Future<void> clear() async {}
 }

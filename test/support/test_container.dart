@@ -10,6 +10,7 @@ import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/logging/app_log.dart';
 import 'package:paperless_ai/core/preferences/preference_store.dart';
 import 'package:paperless_ai/core/share/share_service.dart';
+import 'package:paperless_ai/core/upload/upload_staging_store.dart';
 
 import 'fake_app_cache.dart';
 import 'fake_app_lock.dart';
@@ -19,6 +20,7 @@ import 'fake_credential_store.dart';
 import 'fake_instance.dart';
 import 'fake_preference_store.dart';
 import 'fake_share_service.dart';
+import 'fake_upload_staging_store.dart';
 
 /// A [ProviderContainer] with fakes at both seams (Instance HTTP and the
 /// device stores a connection touches), disposed after the test. Pass a
@@ -30,6 +32,7 @@ ProviderContainer testContainer({
   FakeShareService? share,
   FakeChatHistoryStore? history,
   FakePreferenceStore? preferences,
+  FakeUploadStagingStore? uploadStaging,
   FakeAppLogStore? logs,
   FakeClock? clock,
   String deviceName = 'Pixel 8',
@@ -47,6 +50,9 @@ ProviderContainer testContainer({
       ),
       preferenceStoreProvider.overrideWithValue(
         preferences ?? FakePreferenceStore(),
+      ),
+      uploadStagingStoreProvider.overrideWithValue(
+        uploadStaging ?? FakeUploadStagingStore(),
       ),
       appLogStoreProvider.overrideWithValue(logs ?? FakeAppLogStore()),
       nowProvider.overrideWithValue(time.call),

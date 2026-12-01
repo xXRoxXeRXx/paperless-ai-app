@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show lerpDouble;
 
 import 'package:material_ui/material_ui.dart';
@@ -91,7 +92,7 @@ class _FabMenuState extends ConsumerState<_FabMenu>
 
   void _upload() {
     _close();
-    ref.read(uploadEntryProvider).open();
+    unawaited(ref.read(uploadEntryProvider).pickAndUpload());
   }
 
   void _scan() {

@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Dedicated **Uploads** destination at the top of the modal navigation rail with a live badge for active/failed uploads, a subtle status dot on the menu button, per-item cancel/retry/remove actions, and a persistent upload queue with local file staging across app restarts.
 - Multi-select **Download** action on the Documents overview to download selected Documents (original files) as a single `.zip` archive with progress and cancellation on Paperless-AI 4.8.1+ Instances.
 - Metadata management screen accessible from the modal navigation rail (above Trash) to browse, search, create, rename/edit (including tag colours), and delete Tags, Correspondents, and Document Types, respecting Library scoping and `Capabilities`.
 - Trash (Recycle Bin) view accessible from the modal navigation rail (Built-in Archive) to inspect soft-deleted Documents with deletion metadata, restore single or multiple Documents, permanently delete Documents, or empty Trash with confirmation.
@@ -16,11 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Jump directly to the cited page and highlight the cited passage when opening a PDF Document from a Chat Source.
 
 ### Changed
+- Streamlined file upload, document scanning, and share-sheet intake to upload directly without a manual metadata form (showing a brief Snackbar with a "View" action to open the Uploads status screen).
 - Indicate approximate filter facet counts with a `~` prefix in the Document filter sheet (for example in Companion Mode on large archives).
 - Show a dedicated temporarily-unavailable message for HTTP 502, 503, and 504 responses so upstream outages (such as Paperless-ngx behind Paperless-AI in Companion Mode) are clearly reported.
-
-### Fixed
-- Send upload metadata using Paperless-AI 4.8+'s expected form fields (`tags`, `correspondent`, and `documentType` as names, and `libraryId` for the Library ID) instead of numeric IDs and `document_type`/`library`.
 
 ## [0.3.0] - 2026-11-30
 

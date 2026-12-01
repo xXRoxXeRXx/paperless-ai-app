@@ -53,7 +53,7 @@ class SharedFilesInbox {
     if (!connected || !location.startsWith(AppRoutes.home)) return;
     final files = List.of(_waiting);
     _waiting.clear();
-    _ref.read(uploadEntryProvider).open(files);
+    unawaited(_ref.read(uploadEntryProvider).enqueue(files));
   }
 }
 

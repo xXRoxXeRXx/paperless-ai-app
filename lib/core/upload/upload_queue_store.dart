@@ -1,0 +1,229 @@
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../preferences/preference_store.dart';
+
+/// Persisted lifecycle state of one upload queue item.
+enum PersistedUploadKind {
+  waiting,
+  sending,
+  processing,
+  stored,
+  processed,
+  processingFailed,
+  processingSkipped,
+  statusUnknown,
+  duplicate,
+  rejected,
+  failed,
+  forwarded;
+
+  static PersistedUploadKind? tryParse(Object? raw) {
+    if (raw is! String) return null;
+    for (final value in values) {
+      if (value.name == raw) return value;
+    }
+    return null;
+  }
+}
+
+/// Persisted snapshot of one upload queue item across app restarts.
+class PersistedUploadItem {
+  const PersistedUploadItem({
+    required this.id,
+    required this.fileName,
+    required this.kind,
+    required this.createdAtMs,
+    this.stagedPath,
+    this.mimeType,
+    this.fileLength,
+    this.idempotencyKey,
+    this.documentId,
+    this.errorMessage,
+    this.afterLostAnswer = false,
+  });
+
+  /// Stable local id, also used as the staged file name.
+  final String id;
+  final String fileName;
+  final PersistedUploadKind kind;
+  final int createdAtMs;
+
+  /// Present only while the file is still staged on disk (`waiting`, `sending`,
+  /// or retryable `failed`).
+  final String? stagedPath;
+  final String? mimeType;
+  final int? fileLength;
+  final String? idempotencyKey;
+  final int? documentId;
+  final String? errorMessage;
+  final bool afterLostAnswer;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'fileName': fileName,
+    'kind': kind.name,
+    'createdAtMs': createdAtMs,
+    if (stagedPath != null) 'stagedPath': stagedPath,
+    if (mimeType != null) 'mimeType': mimeType,
+    if (fileLength != null) 'fileLength': fileLength,
+    if (idempotencyKey != null) 'idempotencyKey': idempotencyKey,
+    if (documentId != null) 'documentId': documentId,
+    if (errorMessage != null) 'errorMessage': errorMessage,
+    if (afterLostAnswer) 'afterLostAnswer': true,
+  };
+
+  static PersistedUploadItem? tryParse(Object? json) {
+    if (json is! Map) return null;
+    final id = json['id'];
+    final fileName = json['fileName'];
+    final kind = PersistedUploadKind.tryParse(json['kind']);
+    final createdAtMs = json['createdAtMs'];
+    if (id is! String ||
+        fileName is! String ||
+        kind == null ||
+        createdAtMs is! int) {
+      return null;
+    }
+    return PersistedUploadItem(
+      id: id,
+      fileName: fileName,
+      kind: kind,
+      createdAtMs: createdAtMs,
+      stagedPath: json['stagedPath'] is String
+          ? json['stagedPath'] as String
+          : null,
+      mimeType: json['mimeType'] is String ? json['mimeType'] as String : null,
+      fileLength: json['fileLength'] is int ? json['fileLength'] as int : null,
+      idempotencyKey: json['idempotencyKey'] is String
+          ? json['idempotencyKey'] as String
+          : null,
+      documentId: json['documentId'] is int ? json['documentId'] as int : null,
+      errorMessage: json['errorMessage'] is String
+          ? json['errorMessage'] as String
+          : null,
+      afterLostAnswer: json['afterLostAnswer'] == true,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is PersistedUploadItem &&
+      other.id == id &&
+      other.fileName == fileName &&
+      other.kind == kind &&
+      other.createdAtMs == createdAtMs &&
+      other.stagedPath == stagedPath &&
+      other.mimeType == mimeType &&
+      other.fileLength == fileLength &&
+      other.idempotencyKey == idempotencyKey &&
+      other.documentId == documentId &&
+      other.errorMessage == errorMessage &&
+      other.afterLostAnswer == afterLostAnswer;
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    fileName,
+    kind,
+    createdAtMs,
+    stagedPath,
+    mimeType,
+    fileLength,
+    idempotencyKey,
+    documentId,
+    errorMessage,
+    afterLostAnswer,
+  );
+}
+
+/// Persists the upload queue and lightweight status history in
+/// [PreferenceStore] across app restarts.
+class UploadQueueStore {
+  const UploadQueueStore(this._prefs);
+
+  static const key = 'upload_queue';
+  static const legacyPendingKey = 'pending_uploads';
+
+  final PreferenceStore _prefs;
+
+  /// Reads persisted items; transparently migrates legacy `pending_uploads`
+  /// entries from older app versions if present.
+  Future<List<PersistedUploadItem>> read() async {
+    final raw = await _prefs.getString(key);
+    if (raw != null) {
+      return _decode(raw);
+    }
+    final legacyRaw = await _prefs.getString(legacyPendingKey);
+    if (legacyRaw == null) return const [];
+    final migrated = _decodeLegacy(legacyRaw);
+    await _prefs.remove(legacyPendingKey);
+    if (migrated.isNotEmpty) {
+      await write(migrated);
+    }
+    return migrated;
+  }
+
+  /// Replaces the persisted queue with [items].
+  Future<void> write(List<PersistedUploadItem> items) async {
+    await _prefs.remove(legacyPendingKey);
+    if (items.isEmpty) {
+      await _prefs.remove(key);
+    } else {
+      await _prefs.setString(
+        key,
+        jsonEncode([for (final item in items) item.toJson()]),
+      );
+    }
+  }
+
+  /// Clears all persisted upload queue data (including legacy entries).
+  Future<void> clear() async {
+    await _prefs.remove(key);
+    await _prefs.remove(legacyPendingKey);
+  }
+
+  List<PersistedUploadItem> _decode(String raw) {
+    final Object? json;
+    try {
+      json = jsonDecode(raw);
+    } on FormatException {
+      return const [];
+    }
+    if (json is! List) return const [];
+    return [for (final entry in json) ?PersistedUploadItem.tryParse(entry)];
+  }
+
+  List<PersistedUploadItem> _decodeLegacy(String raw) {
+    final Object? json;
+    try {
+      json = jsonDecode(raw);
+    } on FormatException {
+      return const [];
+    }
+    if (json is! List) return const [];
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final items = <PersistedUploadItem>[];
+    for (var i = 0; i < json.length; i++) {
+      final entry = json[i];
+      if (entry case {'id': final int docId, 'name': final String name}) {
+        items.add(
+          PersistedUploadItem(
+            id: 'legacy-$docId-$i',
+            fileName: name,
+            kind: PersistedUploadKind.processing,
+            createdAtMs: now - i,
+            documentId: docId,
+          ),
+        );
+      }
+    }
+    return items;
+  }
+}
+
+/// The upload queue store, backed by [preferenceStoreProvider].
+final uploadQueueStoreProvider = Provider<UploadQueueStore>(
+  (ref) => UploadQueueStore(ref.watch(preferenceStoreProvider)),
+);

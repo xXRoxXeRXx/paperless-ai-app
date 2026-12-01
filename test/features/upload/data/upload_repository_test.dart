@@ -27,20 +27,12 @@ void main() {
 
   setUp(() => instance = FakeInstance());
 
-  test('sends the file as multipart with the metadata and the '
-      'Idempotency-Key, and reports the stored Document', () async {
+  test('sends the file as multipart with the Idempotency-Key and reports the '
+      'stored Document', () async {
     final progress = <double>[];
 
     final result = await repository().upload(
       _pdf('Letter.pdf'),
-      UploadMetadata(
-        title: 'Electricity bill',
-        created: DateTime(2026, 11, 3),
-        tagNames: const ['Invoice', 'Tax'],
-        correspondentName: 'ACME Corp',
-        documentTypeName: 'Bill',
-        libraryId: 1,
-      ),
       idempotencyKey: 'key-1',
       onProgress: progress.add,
     );
@@ -52,25 +44,23 @@ void main() {
     expect(upload.fileName, 'Letter.pdf');
     expect(upload.contentType, 'application/pdf');
     expect(upload.idempotencyKey, 'key-1');
-    expect(upload.fields, {
-      'title': ['Electricity bill'],
-      'created': ['2026-11-03'],
-      'tags': ['Invoice', 'Tax'],
-      'correspondent': ['ACME Corp'],
-      'documentType': ['Bill'],
-      'libraryId': ['1'],
-    });
+    expect(upload.fields, isEmpty);
     expect(progress.last, 1.0);
   });
 
-  test('sends no metadata fields that were left empty', () async {
-    await repository().upload(
-      _pdf('a.pdf'),
-      const UploadMetadata(),
-      idempotencyKey: 'k',
-    );
+  test('cancelling the token before upload throws InstanceRequestCancelled',
+      () async {
+    final token = InstanceCancelToken()..cancel();
 
-    expect(instance.uploads.single.fields, isEmpty);
+    await expectLater(
+      repository().upload(
+        _pdf('a.pdf'),
+        idempotencyKey: 'k',
+        cancelToken: token,
+      ),
+      throwsA(isA<InstanceRequestCancelled>()),
+    );
+    expect(instance.uploads, isEmpty);
   });
 
   test('reports a duplicate with the existing Document', () async {
@@ -78,7 +68,6 @@ void main() {
 
     final result = await repository().upload(
       _pdf('a.pdf'),
-      const UploadMetadata(),
       idempotencyKey: 'k',
     );
 
@@ -91,7 +80,6 @@ void main() {
 
     final result = await repository().upload(
       _pdf('a.pdf'),
-      const UploadMetadata(),
       idempotencyKey: 'k',
     );
 
@@ -104,7 +92,6 @@ void main() {
 
     final result = await repository().upload(
       _pdf('a.pdf'),
-      const UploadMetadata(),
       idempotencyKey: 'k',
     );
 
@@ -116,7 +103,6 @@ void main() {
 
     final result = await repository().upload(
       _pdf('a.pdf'),
-      const UploadMetadata(),
       idempotencyKey: 'k',
     );
 
@@ -129,16 +115,11 @@ void main() {
     final before = instance.documents.length;
 
     await expectLater(
-      repository().upload(
-        _pdf('a.pdf'),
-        const UploadMetadata(),
-        idempotencyKey: 'same',
-      ),
+      repository().upload(_pdf('a.pdf'), idempotencyKey: 'same'),
       throwsA(isA<UnreachableError>()),
     );
     final retried = await repository().upload(
       _pdf('a.pdf'),
-      const UploadMetadata(),
       idempotencyKey: 'same',
     );
 
@@ -159,11 +140,7 @@ void main() {
     instance.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'read'});
 
     await expectLater(
-      repository().upload(
-        _pdf('a.pdf'),
-        const UploadMetadata(),
-        idempotencyKey: 'k',
-      ),
+      repository().upload(_pdf('a.pdf'), idempotencyKey: 'k'),
       throwsA(isA<MissingScopeError>()),
     );
   });

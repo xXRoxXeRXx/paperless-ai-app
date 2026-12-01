@@ -19,7 +19,11 @@ class AppStateView extends StatelessWidget {
     this.icon,
     this.badge,
     this.actionLabel,
+    this.actionIcon,
     this.onAction,
+    this.secondaryActionLabel,
+    this.secondaryActionIcon,
+    this.onSecondaryAction,
   }) : _kind = _Kind.plain;
 
   /// Something failed: an icon in `error`, the [title], the reason in
@@ -32,6 +36,10 @@ class AppStateView extends StatelessWidget {
     this.onAction,
   }) : icon = Icons.error_outline,
        badge = null,
+       actionIcon = Icons.refresh,
+       secondaryActionLabel = null,
+       secondaryActionIcon = null,
+       onSecondaryAction = null,
        _kind = _Kind.error;
 
   /// Loading for the first time: a centred progress indicator.
@@ -41,7 +49,11 @@ class AppStateView extends StatelessWidget {
       icon = null,
       badge = null,
       actionLabel = null,
+      actionIcon = null,
       onAction = null,
+      secondaryActionLabel = null,
+      secondaryActionIcon = null,
+      onSecondaryAction = null,
       _kind = _Kind.loading;
 
   final String? title;
@@ -49,7 +61,11 @@ class AppStateView extends StatelessWidget {
   final IconData? icon;
   final String? badge;
   final String? actionLabel;
+  final IconData? actionIcon;
   final VoidCallback? onAction;
+  final String? secondaryActionLabel;
+  final IconData? secondaryActionIcon;
+  final VoidCallback? onSecondaryAction;
   final _Kind _kind;
 
   @override
@@ -110,11 +126,28 @@ class AppStateView extends StatelessWidget {
               ],
               if (actionLabel != null && onAction != null) ...[
                 const SizedBox(height: AppSpacingTokens.lg),
-                AppButton(
-                  label: actionLabel,
-                  icon: _kind == _Kind.error ? Icons.refresh : null,
-                  style: AppButtonStyle.tonal,
-                  onPressed: onAction,
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: AppSpacingTokens.sm,
+                  runSpacing: AppSpacingTokens.sm,
+                  children: [
+                    AppButton(
+                      label: actionLabel,
+                      icon: actionIcon,
+                      style: secondaryActionLabel != null
+                          ? AppButtonStyle.filled
+                          : AppButtonStyle.tonal,
+                      onPressed: onAction,
+                    ),
+                    if (secondaryActionLabel != null &&
+                        onSecondaryAction != null)
+                      AppButton(
+                        label: secondaryActionLabel!,
+                        icon: secondaryActionIcon,
+                        style: AppButtonStyle.tonal,
+                        onPressed: onSecondaryAction,
+                      ),
+                  ],
                 ),
               ],
             ],

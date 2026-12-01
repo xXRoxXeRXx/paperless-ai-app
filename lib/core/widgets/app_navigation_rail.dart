@@ -12,6 +12,8 @@ class AppNavigationRailDestination {
     required this.icon,
     this.selectedIcon,
     this.selected = false,
+    this.badgeCount = 0,
+    this.badgeIsError = false,
     required this.onSelected,
   });
 
@@ -19,6 +21,12 @@ class AppNavigationRailDestination {
   final IconData icon;
   final IconData? selectedIcon;
   final bool selected;
+
+  /// Optional count shown as a trailing badge when greater than 0.
+  final int badgeCount;
+
+  /// Highlights the trailing badge in the error color scheme when true.
+  final bool badgeIsError;
   final VoidCallback onSelected;
 }
 
@@ -201,11 +209,47 @@ class _RailItem extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (destination.badgeCount > 0) ...[
+                    const SizedBox(width: AppSpacingTokens.sm),
+                    _RailBadge(
+                      count: destination.badgeCount,
+                      isError: destination.badgeIsError,
+                    ),
+                  ],
                 ],
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _RailBadge extends StatelessWidget {
+  const _RailBadge({required this.count, required this.isError});
+
+  final int count;
+  final bool isError;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final background = isError ? colors.error : colors.primaryContainer;
+    final foreground = isError ? colors.onError : colors.onPrimaryContainer;
+    final label = count > 99 ? '99+' : '$count';
+    return Container(
+      constraints: const BoxConstraints(
+        minWidth: AppNavigationRailTokens.badgeMinWidth,
+        minHeight: AppNavigationRailTokens.badgeMinHeight,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacingTokens.xs),
+      alignment: Alignment.center,
+      decoration: ShapeDecoration(color: background, shape: const StadiumBorder()),
+      child: Text(
+        label,
+        style: theme.textTheme.labelSmall?.copyWith(color: foreground),
       ),
     );
   }

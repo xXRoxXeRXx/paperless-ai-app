@@ -409,6 +409,19 @@ abstract final class AppNavigationRailTokens {
 
   /// Vertical space between items (`ItemVerticalSpace`, `Space50`).
   static const itemVerticalGap = AppSpacingTokens.xs;
+
+  /// Minimum width and height of a trailing count badge pill inside an
+  /// expanded rail item (`BadgeTokens.LargeSize`).
+  static const badgeMinWidth = 24.0;
+  static const badgeMinHeight = 20.0;
+
+  /// Diameter of the small status dot shown on `AppShellMenuButton` when
+  /// uploads are active or failed (`BadgeTokens.Size`, 6–8 dp).
+  static const menuStatusDotSize = 8.0;
+
+  /// Top and trailing inset positioning the status dot at the corner of the
+  /// 24 dp menu icon inside the 48 dp `AppIconButton`.
+  static const menuStatusDotInset = 10.0;
 }
 
 /// Curated tag colour presets and swatch contrast tokens for the Metadata

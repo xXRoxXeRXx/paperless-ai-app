@@ -14,7 +14,8 @@ import '../instance/session_info.dart';
 import '../install/install_marker.dart';
 import '../logging/app_log.dart';
 import '../share/share_service.dart';
-import '../upload/pending_upload_store.dart';
+import '../upload/upload_queue_store.dart';
+import '../upload/upload_staging_store.dart';
 
 /// Whether the app is connected to an Instance.
 sealed class ConnectionStatus {
@@ -54,7 +55,8 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     await ref.read(appCacheProvider).clear();
     await ref.read(shareServiceProvider).clear();
     await ref.read(chatHistoryStoreProvider).clear();
-    await ref.read(pendingUploadStoreProvider).write(const []);
+    await ref.read(uploadQueueStoreProvider).clear();
+    await ref.read(uploadStagingStoreProvider).clear();
     await ref.read(appLoggerProvider).clear();
   }
 

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/app_shell.dart';
 import '../../support/fake_credential_store.dart';
+import '../../support/fake_document_picker.dart';
 import '../../support/fake_document_scanner.dart';
 import '../../support/fake_instance.dart';
 import '../../support/test_app.dart';
@@ -11,11 +12,13 @@ import '../../support/test_app.dart';
 Future<void> _startConnected(
   WidgetTester tester,
   FakeInstance instance, {
+  FakeDocumentPicker? picker,
   FakeDocumentScanner? scanner,
   Locale locale = const Locale('en'),
 }) => pumpTestApp(
   tester,
   locale: locale,
+  picker: picker,
   scanner: scanner,
   instance: instance,
   store: FakeCredentialStore(fakeInstanceCredentials),
@@ -73,18 +76,19 @@ void main() {
     expect(addDocumentFabBackdrop, findsNothing);
   });
 
-  testWidgets('"Upload file" closes it and opens the upload form', (
-    tester,
-  ) async {
-    await _startConnected(tester, FakeInstance());
+  testWidgets('"Upload file" closes the menu, opens the file picker and '
+      'uploads selected files directly', (tester) async {
+    final instance = FakeInstance();
+    final picker = FakeDocumentPicker([fakeUploadFile('Bill.pdf')]);
+    await _startConnected(tester, instance, picker: picker);
 
     await openFromAddDocumentFab(tester, 'Upload file');
 
-    expect(find.text('Choose files'), findsOneWidget);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
     expect(find.text('Upload file'), findsNothing, reason: 'closed again');
     expect(addDocumentFabBackdrop, findsNothing);
+    expect(find.text('Uploading 1 file…'), findsOneWidget);
+    expect(instance.uploads.single.fileName, 'Bill.pdf');
+    expect(addDocumentFab, findsOneWidget, reason: 'stays on Overview');
   });
 
   testWidgets('"Scan document" closes it and starts a scan', (tester) async {
@@ -153,8 +157,15 @@ void main() {
     testWidgets('the same FAB menu offers scanning and uploading', (
       tester,
     ) async {
+      final instance = _instanceWith(3);
       final scanner = FakeDocumentScanner([]);
-      await _startConnected(tester, _instanceWith(3), scanner: scanner);
+      final picker = FakeDocumentPicker([fakeUploadFile('Doc.pdf')]);
+      await _startConnected(
+        tester,
+        instance,
+        picker: picker,
+        scanner: scanner,
+      );
       await openTab(tester, 'Documents');
 
       expect(addDocumentFab, findsOneWidget);
@@ -162,7 +173,7 @@ void main() {
       expect(scanner.scans, 1);
 
       await openFromAddDocumentFab(tester, 'Upload file');
-      expect(find.text('Choose files'), findsOneWidget);
+      expect(instance.uploads.single.fileName, 'Doc.pdf');
     });
 
     testWidgets('the end of the list scrolls clear of the button', (
