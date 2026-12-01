@@ -17,6 +17,7 @@ import '../features/settings/presentation/app_logs_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
 import '../features/shell/presentation/app_shell.dart';
 import '../features/start/presentation/start_screen.dart';
+import '../features/trash/presentation/trash_screen.dart';
 import '../features/upload/presentation/upload_screen.dart';
 
 /// Route paths, kept in one place so features never hard-code locations.
@@ -53,6 +54,9 @@ abstract final class AppRoutes {
   /// The upload form. Open it through `uploadEntryProvider`, which also
   /// hands it the files.
   static const upload = '/home/upload';
+
+  /// Soft-deleted Documents in the Instance's Trash (Built-in Archive).
+  static const trash = '/home/trash';
 
   /// Settings. Reachable with and without a connection (from the Overview's
   /// user avatar while connected, or the app bar button while disconnected).
@@ -151,6 +155,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: 'upload',
                     parentNavigatorKey: rootKey,
                     builder: (context, state) => const UploadScreen(),
+                  ),
+                  GoRoute(
+                    path: 'trash',
+                    parentNavigatorKey: rootKey,
+                    builder: (context, state) => const TrashScreen(),
                   ),
                 ],
               ),

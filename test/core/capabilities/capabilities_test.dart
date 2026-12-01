@@ -205,4 +205,70 @@ void main() {
       throwsA(isA<UnauthorizedError>()),
     );
   });
+
+  group('trash Capabilities', () {
+    test('Built-in Archive with full key allows trash, restore and purge '
+        'by Library role', () async {
+      instance.libraries = const [
+        FakeLibrary(id: 1, name: 'Owned', role: 'owner'),
+        FakeLibrary(id: 2, name: 'Edited', role: 'editor'),
+        FakeLibrary(id: 3, name: 'Viewed', role: 'viewer'),
+      ];
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.trash, Access.available);
+      expect(caps.canRestoreDocument(libraryId: 1), isTrue);
+      expect(caps.canRestoreDocument(libraryId: 2), isTrue);
+      expect(caps.canRestoreDocument(libraryId: 3), isFalse);
+      expect(caps.canPurgeDocument(libraryId: 1), isTrue);
+      expect(caps.canPurgeDocument(libraryId: 2), isFalse);
+      expect(caps.canPurgeDocument(libraryId: 3), isFalse);
+    });
+
+    test('Companion Mode disables trash', () async {
+      instance.archiveMode = FakeArchiveMode.paperless;
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.trash, Access.disabledOnInstance);
+      expect(caps.canRestoreDocument(), isFalse);
+      expect(caps.canPurgeDocument(), isFalse);
+    });
+
+    test(
+      'read-only key can view trash but neither restore nor purge',
+      () async {
+        useKey(const FakeApiKey(scopes: {'read'}));
+
+        final caps = await capabilitiesOnStart(makeContainer());
+
+        expect(caps!.trash, Access.available);
+        expect(caps.canRestoreDocument(libraryId: 1), isFalse);
+        expect(caps.canPurgeDocument(libraryId: 1), isFalse);
+      },
+    );
+
+    test('key without read scope lacks permission for trash', () async {
+      useKey(const FakeApiKey(scopes: {'write', 'delete'}));
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.trash, Access.missingPermission);
+      expect(caps.canRestoreDocument(libraryId: 1), isFalse);
+      expect(caps.canPurgeDocument(libraryId: 1), isFalse);
+    });
+
+    test('admin with null Library role may restore and purge', () async {
+      useKey(const FakeApiKey(scopes: FakeApiKey.allScopes, role: 'admin'));
+      instance.libraries = const [
+        FakeLibrary(id: 1, name: 'Archive', role: null),
+      ];
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canRestoreDocument(libraryId: 1), isTrue);
+      expect(caps.canPurgeDocument(libraryId: 1), isTrue);
+    });
+  });
 }

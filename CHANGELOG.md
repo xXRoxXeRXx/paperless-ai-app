@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Trash (Recycle Bin) view accessible from the modal navigation rail (Built-in Archive) to inspect soft-deleted Documents with deletion metadata, restore single or multiple Documents, permanently delete Documents, or empty Trash with confirmation.
 - Material 3 Expressive modal expanded navigation rail (`AppModalNavigationRail`) accessible from all top-level tabs and via edge swipe, starting with Settings as its first destination.
 - In-document text search for PDFs in Document detail with match highlighting, match count (`1 / N`), and previous/next match navigation.
 - Jump directly to the cited page and highlight the cited passage when opening a PDF Document from a Chat Source.

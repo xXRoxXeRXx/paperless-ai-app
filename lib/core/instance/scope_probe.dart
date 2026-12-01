@@ -6,6 +6,7 @@ import 'library.dart';
 class KeyScopes {
   const KeyScopes({
     required this.read,
+    required this.write,
     required this.chat,
     required this.upload,
     required this.delete,
@@ -13,6 +14,9 @@ class KeyScopes {
 
   /// May read Documents (`read` scope).
   final bool read;
+
+  /// May change Documents and restore them from Trash (`write` scope).
+  final bool write;
 
   /// May use the AI chat (`chat` scope).
   final bool chat;
@@ -43,10 +47,12 @@ class ScopeProbe {
     ];
   }
 
-  /// Probes the `read`, `chat`, `upload` and `delete` scopes, one after the
-  /// other so a failure (429, network) keeps its [InstanceError] type.
+  /// Probes the `read`, `write`, `chat`, `upload` and `delete` scopes, one
+  /// after the other so a failure (429, network) keeps its [InstanceError]
+  /// type.
   Future<KeyScopes> probeScopes() async => KeyScopes(
     read: await _probeRead(),
+    write: await _probeWrite(),
     chat: await _probeChat(),
     upload: await _probeUpload(),
     delete: await _probeDelete(),
@@ -64,6 +70,22 @@ class ScopeProbe {
     query: {'limit': '1', 'count': 'false'},
     quiet: quiet,
   );
+
+  /// Whether the key may change Documents and restore them from Trash
+  /// (`write` scope). Sends an empty bulk request that the Instance rejects
+  /// before changing anything; falls back to `false` when the endpoint is
+  /// unavailable on the Instance.
+  Future<bool> _probeWrite() async {
+    try {
+      return await _probe(
+        () => _client.postJson('/api/documents/bulk', const {}, quiet: true),
+      );
+    } on NotFoundError {
+      return false;
+    } on ConflictError {
+      return false;
+    }
+  }
 
   /// Whether the key may use the AI chat (`chat` scope). Sends an empty
   /// search that the Instance rejects before running it.

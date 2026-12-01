@@ -9,12 +9,20 @@ enum ArchiveMode {
 
 /// What `GET /api/session` says about the archive.
 class ArchiveInfo {
-  const ArchiveInfo({required this.mode, required this.hasLibraries});
+  const ArchiveInfo({
+    required this.mode,
+    required this.hasLibraries,
+    this.hasTrash = false,
+  });
 
   final ArchiveMode mode;
 
   /// `archive.capabilities.libraries`: true only for the Built-in Archive.
   final bool hasLibraries;
+
+  /// `archive.capabilities.trash == 'native'`: true only when the Instance
+  /// manages its own Trash (Built-in Archive).
+  final bool hasTrash;
 }
 
 /// A user's role on the Instance.
@@ -124,6 +132,7 @@ class SessionInfo {
           mode: mode,
           hasLibraries:
               capabilities is Map && capabilities['libraries'] == true,
+          hasTrash: capabilities is Map && capabilities['trash'] == 'native',
         );
       }
     }

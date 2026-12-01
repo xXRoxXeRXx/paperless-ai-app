@@ -41,10 +41,13 @@ class Capabilities {
     required this.documentChat,
     required this.upload,
     required this.hasLibraries,
+    this.canWrite = false,
     this.canDelete = false,
     this.calendar = Access.disabledOnInstance,
+    this.trash = Access.disabledOnInstance,
     this.libraries = const [],
     this.uploadLibraries = const [],
+    this.ownerLibraries = const [],
     this.username,
     this.displayName,
     this.avatarUrl,
@@ -67,6 +70,8 @@ class Capabilities {
         l.role == LibraryRole.editor ||
         l.role == LibraryRole.owner ||
         (l.role == null && isAdmin);
+    bool owned(Library l) =>
+        l.role == LibraryRole.owner || (l.role == null && isAdmin);
 
     final Access upload;
     if (!scopes.upload) {
@@ -80,6 +85,11 @@ class Capabilities {
     final documentChat = scopes.chat
         ? Access.available
         : Access.missingPermission;
+    final trash = !archive.hasTrash
+        ? Access.disabledOnInstance
+        : scopes.read
+        ? Access.available
+        : Access.missingPermission;
     return Capabilities(
       archiveMode: archive.mode,
       instanceVersion: session.version,
@@ -88,6 +98,7 @@ class Capabilities {
       avatarUrl: session.user?.avatarUrl,
       userRole: session.user?.role,
       canRead: scopes.read,
+      canWrite: scopes.write,
       canDelete: scopes.delete,
       archiveChat: session.ragEnabled
           ? documentChat
@@ -99,10 +110,14 @@ class Capabilities {
           : session.calendarEnabled
           ? Access.available
           : Access.disabledOnInstance,
+      trash: trash,
       hasLibraries: archive.hasLibraries,
       libraries: archive.hasLibraries ? libraries : const [],
       uploadLibraries: archive.hasLibraries
           ? libraries.where(writable).toList()
+          : const [],
+      ownerLibraries: archive.hasLibraries
+          ? libraries.where(owned).toList()
           : const [],
     );
   }
@@ -133,6 +148,9 @@ class Capabilities {
   /// The key may read Documents (`read` scope).
   final bool canRead;
 
+  /// The key may change Documents and restore them from Trash (`write` scope).
+  final bool canWrite;
+
   /// The key may delete Documents (`delete` scope).
   final bool canDelete;
 
@@ -145,11 +163,29 @@ class Capabilities {
   /// Needs the `delete` scope; in the Built-in Archive with Libraries,
   /// the user must also have write access (`editor`, `owner`, or admin)
   /// to that Library.
-  bool canDeleteDocument({int? libraryId}) {
-    if (!canDelete) return false;
+  bool canDeleteDocument({int? libraryId}) =>
+      canDelete && _hasLibraryAccess(uploadLibraries, libraryId);
+
+  /// Whether the user may restore a trashed Document belonging to [libraryId].
+  /// Needs native Trash, the `write` scope, and (with Libraries) write access
+  /// (`editor`, `owner`, or admin) to that Library.
+  bool canRestoreDocument({int? libraryId}) =>
+      trash.isAvailable &&
+      canWrite &&
+      _hasLibraryAccess(uploadLibraries, libraryId);
+
+  /// Whether the user may permanently delete a trashed Document belonging to
+  /// [libraryId]. Needs native Trash, the `delete` scope, and (with Libraries)
+  /// owner access (`owner`, or admin) to that Library.
+  bool canPurgeDocument({int? libraryId}) =>
+      trash.isAvailable &&
+      canDelete &&
+      _hasLibraryAccess(ownerLibraries, libraryId);
+
+  bool _hasLibraryAccess(List<Library> allowed, int? libraryId) {
     if (!hasLibraries) return true;
-    if (libraryId == null) return uploadLibraries.isNotEmpty;
-    return uploadLibraries.any((l) => l.id == libraryId);
+    if (libraryId == null) return allowed.isNotEmpty;
+    return allowed.any((l) => l.id == libraryId);
   }
 
   /// Archive Chat needs the `chat` scope and chat switched on.
@@ -164,6 +200,9 @@ class Capabilities {
   /// The Calendar: needs the `read` scope and date recognition switched on.
   final Access calendar;
 
+  /// The Trash: needs native Trash (Built-in Archive) and the `read` scope.
+  final Access trash;
+
   /// The Instance has Libraries (Built-in Archive). Library controls appear
   /// only when this is true.
   final bool hasLibraries;
@@ -173,6 +212,9 @@ class Capabilities {
 
   /// The [libraries] the user may add Documents to.
   final List<Library> uploadLibraries;
+
+  /// The [libraries] the user owns (may permanently delete trashed Documents).
+  final List<Library> ownerLibraries;
 }
 
 /// Detects the [Capabilities] of the current connection.

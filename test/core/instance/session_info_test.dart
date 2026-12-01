@@ -65,4 +65,42 @@ void main() {
       });
     }
   });
+
+  group('SessionInfo.tryParse archive.hasTrash', () {
+    test('is true when archive.capabilities.trash is "native"', () {
+      final session = SessionInfo.tryParse({
+        ..._sessionJson(),
+        'archive': {
+          'mode': 'builtin',
+          'capabilities': {'libraries': true, 'trash': 'native'},
+        },
+      });
+
+      expect(session?.archive?.hasTrash, isTrue);
+    });
+
+    test('is false when archive.capabilities.trash is "external"', () {
+      final session = SessionInfo.tryParse({
+        ..._sessionJson(),
+        'archive': {
+          'mode': 'paperless',
+          'capabilities': {'libraries': false, 'trash': 'external'},
+        },
+      });
+
+      expect(session?.archive?.hasTrash, isFalse);
+    });
+
+    test('is false when archive.capabilities.trash is absent', () {
+      final session = SessionInfo.tryParse({
+        ..._sessionJson(),
+        'archive': {
+          'mode': 'builtin',
+          'capabilities': {'libraries': true},
+        },
+      });
+
+      expect(session?.archive?.hasTrash, isFalse);
+    });
+  });
 }

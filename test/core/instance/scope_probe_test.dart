@@ -26,6 +26,7 @@ void main() {
     final scopes = await probeWith(FakeApiKey.allScopes).probeScopes();
 
     expect(scopes.read, isTrue);
+    expect(scopes.write, isTrue);
     expect(scopes.chat, isTrue);
     expect(scopes.upload, isTrue);
     expect(scopes.delete, isTrue);
@@ -35,6 +36,7 @@ void main() {
     final scopes = await probeWith({'read', 'chat'}).probeScopes();
 
     expect(scopes.read, isTrue);
+    expect(scopes.write, isFalse);
     expect(scopes.chat, isTrue);
     expect(scopes.upload, isFalse);
     expect(scopes.delete, isFalse);
@@ -46,6 +48,20 @@ void main() {
     expect(scopes.read, isFalse);
     expect(scopes.chat, isTrue);
   });
+
+  test(
+    'probeScopes treats 404/409 on bulk endpoint as missing write',
+    () async {
+      instance.failRequest = (options) =>
+          options.uri.path == '/api/documents/bulk' ? 404 : null;
+
+      final scopes = await probeWith(FakeApiKey.allScopes).probeScopes();
+
+      expect(scopes.read, isTrue);
+      expect(scopes.write, isFalse);
+      expect(scopes.delete, isTrue);
+    },
+  );
 
   test('checkReadAccess passes for a key that may read', () async {
     await probeWith({'read'}).checkReadAccess();

@@ -1868,5 +1868,210 @@
   "homeStatsUpcomingWeek": "Due (7d)",
   "@homeStatsUpcomingWeek": {
     "description": "Compact label on the Overview archive stats tile showing upcoming Calendar dates in the next 7 days."
+  },
+  "trashTitle": "Trash",
+  "@trashTitle": {
+    "description": "Title of the Trash screen and its navigation rail destination."
+  },
+  "trashEmptyTitle": "Trash is empty",
+  "@trashEmptyTitle": {
+    "description": "Empty-state headline when there are no Documents in Trash."
+  },
+  "trashEmptyBody": "Deleted documents stay here before they are permanently removed and can be restored.",
+  "@trashEmptyBody": {
+    "description": "Empty-state explanation on the Trash screen."
+  },
+  "trashLoadFailedTitle": "Could not load trash",
+  "@trashLoadFailedTitle": {
+    "description": "Error-state headline when loading Trash fails."
+  },
+  "trashRefreshFailed": "Could not refresh trash: {reason}",
+  "@trashRefreshFailed": {
+    "description": "Snackbar shown when pull-to-refresh on Trash fails.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "trashUnavailable": "Trash is not available on this Instance.",
+  "@trashUnavailable": {
+    "description": "State message when the Instance does not support native Trash."
+  },
+  "trashMissingPermission": "Your API Key does not have permission to view Trash.",
+  "@trashMissingPermission": {
+    "description": "State message when the API Key lacks the read scope required for Trash."
+  },
+  "trashRestore": "Restore",
+  "@trashRestore": {
+    "description": "Action label to restore a single trashed Document."
+  },
+  "trashRestoreSelected": "Restore selected",
+  "@trashRestoreSelected": {
+    "description": "Tooltip for restoring all selected trashed Documents."
+  },
+  "trashDeleteForever": "Delete forever",
+  "@trashDeleteForever": {
+    "description": "Action label to permanently delete a trashed Document."
+  },
+  "trashDeleteSelectedForever": "Delete selected forever",
+  "@trashDeleteSelectedForever": {
+    "description": "Tooltip for permanently deleting all selected trashed Documents."
+  },
+  "trashEmptyAction": "Empty trash",
+  "@trashEmptyAction": {
+    "description": "Menu action to permanently delete all purgeable Documents in Trash."
+  },
+  "trashEmptyConfirmTitle": "Empty trash?",
+  "@trashEmptyConfirmTitle": {
+    "description": "Confirmation dialog headline before emptying Trash."
+  },
+  "trashEmptyConfirmBody": "All {count, plural, =1{1 document} other{{count} documents}} in Trash will be permanently deleted from your Instance. This cannot be undone.",
+  "@trashEmptyConfirmBody": {
+    "description": "Confirmation dialog body before emptying Trash.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trashPurgeConfirmTitle": "Delete document forever?",
+  "@trashPurgeConfirmTitle": {
+    "description": "Confirmation dialog headline before permanently deleting one Document."
+  },
+  "trashPurgeConfirmBody": "\"{title}\" will be permanently deleted from your Instance. This cannot be undone.",
+  "@trashPurgeConfirmBody": {
+    "description": "Confirmation dialog body before permanently deleting one Document.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "trashPurgeManyConfirmTitle": "Delete {count} documents forever?",
+  "@trashPurgeManyConfirmTitle": {
+    "description": "Confirmation dialog headline before permanently deleting several Documents.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trashPurgeManyConfirmBody": "These {count} documents will be permanently deleted from your Instance. This cannot be undone.",
+  "@trashPurgeManyConfirmBody": {
+    "description": "Confirmation dialog body before permanently deleting several Documents.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trashRestoredMany": "{count, plural, =1{1 document restored.} other{{count} documents restored.}}",
+  "@trashRestoredMany": {
+    "description": "Snackbar confirming that one or more Documents were restored from Trash.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trashRestorePartialFailure": "{restored} of {total} documents restored, {failed} failed.",
+  "@trashRestorePartialFailure": {
+    "description": "Snackbar when some Documents were restored and others failed.",
+    "placeholders": {
+      "restored": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "trashRestoreFailed": "Could not restore: {reason}",
+  "@trashRestoreFailed": {
+    "description": "Snackbar when restoring a Document fails.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "trashRestoreAllFailed": "Could not restore the selected documents.",
+  "@trashRestoreAllFailed": {
+    "description": "Snackbar when none of the selected Documents could be restored."
+  },
+  "trashPurgedMany": "{count, plural, =1{1 document deleted forever.} other{{count} documents deleted forever.}}",
+  "@trashPurgedMany": {
+    "description": "Snackbar confirming that one or more Documents were permanently deleted.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trashPurgePartialFailure": "{purged} of {total} documents deleted forever, {failed} failed.",
+  "@trashPurgePartialFailure": {
+    "description": "Snackbar when some Documents were permanently deleted and others failed.",
+    "placeholders": {
+      "purged": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "trashPurgeFailed": "Could not delete forever: {reason}",
+  "@trashPurgeFailed": {
+    "description": "Snackbar when permanently deleting a Document fails.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "trashPurgeAllFailed": "Could not permanently delete the selected documents.",
+  "@trashPurgeAllFailed": {
+    "description": "Snackbar when none of the selected Documents could be permanently deleted."
+  },
+  "trashDeletedOn": "Deleted {date}",
+  "@trashDeletedOn": {
+    "description": "Metadata line showing when a Document was deleted.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "trashDeletedByOn": "Deleted {date} by {user}",
+  "@trashDeletedByOn": {
+    "description": "Metadata line showing when and by whom a Document was deleted.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "user": {
+        "type": "String"
+      }
+    }
+  },
+  "trashAutoPurgeOn": "Removed {date}",
+  "@trashAutoPurgeOn": {
+    "description": "Metadata fragment showing when a trashed Document will be purged automatically.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "trashItemActionsTooltip": "Document actions",
+  "@trashItemActionsTooltip": {
+    "description": "Tooltip for the per-row overflow action menu on the Trash screen."
   }
 }

@@ -178,4 +178,39 @@ void main() {
 
     expect(find.text('Appearance'), findsOneWidget);
   });
+
+  testWidgets('modal navigation rail shows Trash in Built-in Archive and '
+      'opens it', (tester) async {
+    final instance = FakeInstance()
+      ..trashedDocuments = [
+        FakeTrashedDocument(
+          const FakeDocument(10, title: 'Deleted Invoice'),
+          deletedAt: DateTime.utc(2026, 11, 20).millisecondsSinceEpoch,
+          deletedBy: 'anna',
+        ),
+      ];
+    await _startConnected(tester, instance);
+
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Trash'), findsOneWidget);
+
+    await tester.tap(find.text('Trash'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Deleted Invoice'), findsOneWidget);
+  });
+
+  testWidgets('modal navigation rail hides Trash in Companion Mode', (
+    tester,
+  ) async {
+    final instance = FakeInstance(archiveMode: FakeArchiveMode.paperless);
+    await _startConnected(tester, instance);
+
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Trash'), findsNothing);
+    expect(find.text('Settings'), findsOneWidget);
+  });
 }

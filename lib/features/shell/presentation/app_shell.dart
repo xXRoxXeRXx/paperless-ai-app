@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
+import '../../../core/capabilities/capabilities.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_navigation_bar.dart';
@@ -74,10 +75,18 @@ class _AppShellState extends ConsumerState<AppShell> {
     context.push(AppRoutes.settings);
   }
 
+  void _openTrash() {
+    _closeMenu();
+    context.push(AppRoutes.trash);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
+    final showTrash = ref.watch(
+      capabilitiesProvider.select((c) => c.value?.trash.isAvailable ?? false),
+    );
     // Let a Document opened in the Documents tab keep the leading-edge back
     // swipe gesture (iOS) instead of opening the modal rail over it.
     final hasOpenDocument =
@@ -96,6 +105,13 @@ class _AppShellState extends ConsumerState<AppShell> {
           semanticLabel: l10n.navMenuLabel,
           onClose: _closeMenu,
           destinations: [
+            if (showTrash)
+              AppNavigationRailDestination(
+                label: l10n.trashTitle,
+                icon: Icons.delete_outline,
+                selectedIcon: Icons.delete,
+                onSelected: _openTrash,
+              ),
             AppNavigationRailDestination(
               label: l10n.settingsTitle,
               icon: Icons.settings_outlined,
