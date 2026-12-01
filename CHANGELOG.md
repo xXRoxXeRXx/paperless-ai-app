@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - In-document text search for PDFs in Document detail with match highlighting, match count (`1 / N`), and previous/next match navigation.
+- Jump directly to the cited page and highlight the cited passage when opening a PDF Document from a Chat Source.
 
 ### Changed
 - Indicate approximate filter facet counts with a `~` prefix in the Document filter sheet (for example in Companion Mode on large archives).

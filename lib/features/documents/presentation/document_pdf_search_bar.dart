@@ -14,7 +14,12 @@ abstract interface class PdfSearchSession implements Listenable {
   int? get currentIndex;
   bool get isSearching;
 
-  void search(String query, {bool immediately = false});
+  void search(
+    Pattern pattern, {
+    bool immediately = false,
+    int? startPageNumber,
+    bool goToFirstMatch = true,
+  });
   void reset();
   Future<void> nextMatch();
   Future<void> previousMatch();
@@ -46,17 +51,22 @@ class PdfrxSearchSession implements PdfSearchSession {
   ) => _session.pageTextMatchPaintCallback(canvas, pageRect, page);
 
   @override
-  void search(String query, {bool immediately = false}) {
-    if (query.isEmpty) {
+  void search(
+    Pattern pattern, {
+    bool immediately = false,
+    int? startPageNumber,
+    bool goToFirstMatch = true,
+  }) {
+    if (pattern is String && pattern.isEmpty) {
       _session.resetTextSearch();
       return;
     }
     _session.startTextSearch(
-      query,
+      pattern,
       caseInsensitive: true,
-      goToFirstMatch: true,
+      goToFirstMatch: goToFirstMatch,
       searchImmediately: immediately,
-      startPageNumber: currentPage?.call(),
+      startPageNumber: startPageNumber ?? currentPage?.call(),
     );
   }
 

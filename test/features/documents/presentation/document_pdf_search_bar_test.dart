@@ -30,8 +30,13 @@ class _FakePdfSearchSession extends ChangeNotifier implements PdfSearchSession {
   }
 
   @override
-  void search(String query, {bool immediately = false}) {
-    searches.add((query: query, immediately: immediately));
+  void search(
+    Pattern pattern, {
+    bool immediately = false,
+    int? startPageNumber,
+    bool goToFirstMatch = true,
+  }) {
+    searches.add((query: pattern.toString(), immediately: immediately));
   }
 
   @override

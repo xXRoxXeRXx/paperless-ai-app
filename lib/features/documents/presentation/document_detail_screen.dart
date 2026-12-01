@@ -11,6 +11,7 @@ import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_menu_button.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../data/document_passage.dart';
 import 'document_delete.dart';
 import 'document_delete_feedback.dart';
 import 'document_detail_controller.dart';
@@ -29,6 +30,7 @@ class DocumentDetailScreen extends ConsumerStatefulWidget {
     super.key,
     required this.documentId,
     this.besideList = false,
+    this.passage,
   });
 
   final int documentId;
@@ -36,6 +38,9 @@ class DocumentDetailScreen extends ConsumerStatefulWidget {
   /// Shown beside the Document list on a wide screen, where the list's
   /// own back button leaves both, so this one has none.
   final bool besideList;
+
+  /// Optional passage from a Chat Source to jump to and highlight in a PDF.
+  final DocumentPassage? passage;
 
   @override
   ConsumerState<DocumentDetailScreen> createState() =>
@@ -234,6 +239,7 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
             : DocumentFileView(
                 documentId: widget.documentId,
                 file: file,
+                passage: widget.passage,
                 searchOpen: _searchOpen && canSearch,
                 onCloseSearch: _closeSearch,
                 onOpenInOtherApp: canHandOver

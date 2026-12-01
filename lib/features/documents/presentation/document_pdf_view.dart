@@ -6,16 +6,19 @@ import 'package:pdfrx/pdfrx.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../data/document_passage.dart';
+import 'document_pdf_passage.dart';
 import 'document_pdf_search_bar.dart';
 
 /// A PDF in memory: pinch or double-tap to zoom, scroll through the pages,
-/// search text with match highlighting, and step page by page with the bar
-/// at the bottom.
+/// search text with match highlighting, jump to a Chat Source passage, and
+/// step page by page with the bar at the bottom.
 class DocumentPdfView extends StatefulWidget {
   const DocumentPdfView({
     super.key,
     required this.sourceName,
     required this.bytes,
+    this.passage,
     this.searchOpen = false,
     this.onCloseSearch,
   });
@@ -23,6 +26,9 @@ class DocumentPdfView extends StatefulWidget {
   /// Identifies the document to the PDF engine's cache.
   final String sourceName;
   final Uint8List bytes;
+
+  /// Optional Chat Source passage to jump to and highlight once loaded.
+  final DocumentPassage? passage;
 
   /// Whether the in-document search bar is shown over the PDF.
   final bool searchOpen;
@@ -37,6 +43,7 @@ class DocumentPdfView extends StatefulWidget {
 class _DocumentPdfViewState extends State<DocumentPdfView> {
   final _controller = PdfViewerController();
   late final PdfrxSearchSession _searchSession;
+  late final PdfPassageNavigator _passageNavigator;
   int? _pageCount;
   int _page = 1;
 
@@ -44,18 +51,30 @@ class _DocumentPdfViewState extends State<DocumentPdfView> {
   void initState() {
     super.initState();
     _searchSession = PdfrxSearchSession(_controller, currentPage: () => _page);
+    _passageNavigator = PdfPassageNavigator(
+      session: _searchSession,
+      goToPage: _goTo,
+    );
   }
 
   @override
   void didUpdateWidget(DocumentPdfView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.searchOpen && !widget.searchOpen) {
+    if (!oldWidget.searchOpen && widget.searchOpen) {
+      _passageNavigator.cancel();
+    } else if (oldWidget.searchOpen && !widget.searchOpen) {
       _searchSession.reset();
+    }
+    if (oldWidget.passage != widget.passage &&
+        widget.passage != null &&
+        _pageCount != null) {
+      _passageNavigator.apply(widget.passage!, pageCount: _pageCount!);
     }
   }
 
   @override
   void dispose() {
+    _passageNavigator.cancel();
     _searchSession.dispose();
     super.dispose();
   }
@@ -88,10 +107,15 @@ class _DocumentPdfViewState extends State<DocumentPdfView> {
             pagePaintCallbacks: [_searchSession.pageTextMatchPaintCallback],
             onViewerReady: (document, controller) {
               if (!mounted) return;
+              final pages = document.pages.length;
               setState(() {
-                _pageCount = document.pages.length;
+                _pageCount = pages;
                 _page = controller.pageNumber ?? 1;
               });
+              final passage = widget.passage;
+              if (passage != null) {
+                _passageNavigator.apply(passage, pageCount: pages);
+              }
             },
             onPageChanged: (page) {
               if (page != null && mounted) setState(() => _page = page);

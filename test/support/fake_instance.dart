@@ -223,6 +223,7 @@ class FakeSemanticSource {
     this.documentType,
     this.created = '2026-10-03',
     this.tags = const [],
+    this.page,
   });
 
   final int documentId;
@@ -235,6 +236,7 @@ class FakeSemanticSource {
   final String? documentType;
   final String? created;
   final List<String> tags;
+  final int? page;
 }
 
 /// A tag, correspondent or document type of a [FakeInstance], listed by
@@ -1509,6 +1511,7 @@ abstract final class FakeSse {
           'tags': s.tags,
           'snippet': s.snippet,
           'score': s.score,
+          'page': ?s.page,
           'url': '${FakeInstance.baseUrl}/documents/${s.documentId}',
         },
     ],

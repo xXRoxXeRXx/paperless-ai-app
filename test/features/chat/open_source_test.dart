@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/features/documents/data/document_passage.dart';
+import 'package:paperless_ai/features/documents/presentation/document_pdf_view.dart';
 
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
@@ -302,6 +304,67 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Dokument nicht verfügbar'), findsOneWidget);
+    });
+  });
+
+  group('Source passage handoff to DocumentDetailScreen', () {
+    testWidgets('opening a PDF Source passes its page and snippet passage '
+        'to DocumentPdfView', (tester) async {
+      const citedSource = FakeSemanticSource(
+        8,
+        title: 'Water bill',
+        score: 0.81,
+        snippet: 'Annual water <mark>consumption</mark> 40 EUR',
+        page: 3,
+      );
+      final instance = FakeInstance()
+        ..documents = const [FakeDocument(8, title: 'Water bill 2026')]
+        ..chatChunks = [
+          FakeSse.sources(const [citedSource]),
+          FakeSse.delta('You paid 40 EUR [1].'),
+          FakeSse.done(),
+        ];
+
+      await _askArchive(tester, instance);
+
+      await tester.tap(find.text('Water bill'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open document'));
+      await tester.pumpAndSettle();
+
+      final pdfView = tester.widget<DocumentPdfView>(
+        find.byType(DocumentPdfView),
+      );
+      expect(
+        pdfView.passage,
+        const DocumentPassage(
+          page: 3,
+          snippet: 'Annual water <mark>consumption</mark> 40 EUR',
+        ),
+      );
+    });
+
+    testWidgets('opening an image Source degrades cleanly to the image viewer', (
+      tester,
+    ) async {
+      final instance = _instanceAnswering(
+        documents: const [
+          FakeDocument(8, title: 'Receipt photo', mimeType: 'image/png'),
+        ],
+      );
+
+      await _askArchive(tester, instance);
+
+      await tester.tap(find.text('Water bill'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open document'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('document-image-viewer')),
+        findsOneWidget,
+      );
+      expect(find.byType(DocumentPdfView), findsNothing);
     });
   });
 }

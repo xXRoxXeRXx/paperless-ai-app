@@ -15,6 +15,7 @@ class ChatSource {
     this.tags = const [],
     this.snippet = '',
     this.score = 0,
+    this.page,
   });
 
   /// The marker the answer cites this Source with, as `[number]`.
@@ -33,6 +34,9 @@ class ChatSource {
   /// Relevance; higher is more relevant.
   final double score;
 
+  /// Optional 1-based PDF page number when provided by the Instance.
+  final int? page;
+
   /// Parses one source; null when [json] lacks a marker or document id.
   static ChatSource? tryParse(Object? json) {
     if (json is! Map) return null;
@@ -44,6 +48,8 @@ class ChatSource {
     final created = text('created');
     final tags = json['tags'];
     final score = json['score'];
+    final rawPage = json['page'] ?? json['pageNumber'] ?? json['page_number'];
+    final page = rawPage is int && rawPage > 0 ? rawPage : null;
     return ChatSource(
       number: number,
       documentId: id,
@@ -58,6 +64,7 @@ class ChatSource {
       ],
       snippet: text('snippet') ?? '',
       score: score is num ? score.toDouble() : 0,
+      page: page,
     );
   }
 
@@ -72,6 +79,7 @@ class ChatSource {
     'tags': tags,
     'snippet': snippet,
     'score': score,
+    'page': ?page,
   };
 
   @override
@@ -85,7 +93,8 @@ class ChatSource {
       other.created == created &&
       listEquals(other.tags, tags) &&
       other.snippet == snippet &&
-      other.score == score;
+      other.score == score &&
+      other.page == page;
 
   @override
   int get hashCode => Object.hash(
@@ -98,6 +107,7 @@ class ChatSource {
     Object.hashAll(tags),
     snippet,
     score,
+    page,
   );
 
   @override

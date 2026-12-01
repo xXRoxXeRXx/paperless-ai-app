@@ -5,6 +5,7 @@ import '../../../core/instance/instance_error_text.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/document_file.dart';
+import '../data/document_passage.dart';
 import 'document_detail_controller.dart';
 import 'document_pdf_view.dart';
 
@@ -16,6 +17,7 @@ class DocumentFileView extends ConsumerWidget {
     required this.documentId,
     required this.file,
     this.onOpenInOtherApp,
+    this.passage,
     this.searchOpen = false,
     this.onCloseSearch,
   });
@@ -23,6 +25,7 @@ class DocumentFileView extends ConsumerWidget {
   final int documentId;
   final AsyncValue<DocumentFile> file;
   final VoidCallback? onOpenInOtherApp;
+  final DocumentPassage? passage;
   final bool searchOpen;
   final VoidCallback? onCloseSearch;
 
@@ -55,6 +58,7 @@ class DocumentFileView extends ConsumerWidget {
         key: ValueKey('pdf-$documentId'),
         sourceName: 'document-$documentId',
         bytes: loaded.bytes,
+        passage: passage,
         searchOpen: searchOpen,
         onCloseSearch: onCloseSearch,
       );

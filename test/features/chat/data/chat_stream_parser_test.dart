@@ -139,4 +139,22 @@ void main() {
     expect(received, [const ChatDelta('A')]);
     expect(cancelled, isTrue);
   });
+
+  test('parses optional positive page number from source payload and '
+      'preserves it through toJson', () async {
+    final events = await _parse([
+      'data: {"type":"sources","sources":['
+          '{"n":1,"documentId":10,"title":"A","page":3},'
+          '{"n":2,"documentId":11,"title":"B","pageNumber":5},'
+          '{"n":3,"documentId":12,"title":"C","page_number":7},'
+          '{"n":4,"documentId":13,"title":"D","page":0},'
+          '{"n":5,"documentId":14,"title":"E","page":-2}'
+          ']}\n\n',
+    ]);
+
+    final sources = (events.single as ChatSources).sources;
+    expect(sources.map((s) => s.page), [3, 5, 7, null, null]);
+    expect(ChatSource.tryParse(sources.first.toJson()), sources.first);
+    expect(sources[3].toJson().containsKey('page'), isFalse);
+  });
 }

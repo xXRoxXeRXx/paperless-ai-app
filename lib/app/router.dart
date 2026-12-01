@@ -9,6 +9,7 @@ import '../features/chat/presentation/chat_history_screen.dart';
 import '../features/chat/presentation/document_chat_screen.dart';
 import '../features/connect/presentation/connect_screen.dart';
 import '../features/connection/presentation/instance_screen.dart';
+import '../features/documents/data/document_passage.dart';
 import '../features/documents/presentation/document_detail_screen.dart';
 import '../features/documents/presentation/documents_screen.dart';
 import '../features/home/presentation/home_screen.dart';
@@ -167,8 +168,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                     // A malformed id is no Document: back to the list.
                     redirect: (context, state) =>
                         _documentId(state) == null ? AppRoutes.documents : null,
-                    builder: (context, state) =>
-                        DocumentDetailScreen(documentId: _documentId(state)!),
+                    builder: (context, state) => DocumentDetailScreen(
+                      documentId: _documentId(state)!,
+                      passage: state.extra is DocumentPassage
+                          ? state.extra as DocumentPassage
+                          : null,
+                    ),
                     routes: [
                       GoRoute(
                         path: 'chat',

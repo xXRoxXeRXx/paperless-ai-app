@@ -10,13 +10,23 @@ import '../../../core/widgets/app_selectable_area.dart';
 import '../../../core/widgets/date_format.dart';
 import '../../../core/widgets/snippet_text.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../documents/data/document_passage.dart';
 import '../data/chat_event.dart';
 import 'chat_answer_text.dart';
 
-/// Opens the Document of [source] on top of the conversation, so going
-/// back returns to the same place in it.
-void openSource(BuildContext context, ChatSource source) =>
-    context.push(AppRoutes.documentDetail(source.documentId));
+/// Opens the Document of [source] on top of the conversation, passing its
+/// page and passage so a PDF opens at the cited location, and going back
+/// returns to the same place in the conversation.
+void openSource(BuildContext context, ChatSource source) {
+  final passage = DocumentPassage(
+    page: source.page,
+    snippet: source.snippet.trim().isEmpty ? null : source.snippet,
+  );
+  context.push(
+    AppRoutes.documentDetail(source.documentId),
+    extra: passage.isEmpty ? null : passage,
+  );
+}
 
 /// Shows [source] in a sheet over the conversation: its title,
 /// correspondent, date and whole passage, so the user can check the
