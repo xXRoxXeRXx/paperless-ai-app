@@ -7,12 +7,17 @@ import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/processing_status.dart';
 import '../../../core/unset.dart';
 import '../../../core/upload/upload_file.dart';
+import '../../documents/data/document_metadata.dart';
 
 export '../../../core/instance/processing_status.dart' show ProcessingStatus;
 export '../../../core/upload/upload_file.dart';
 
-/// The optional metadata a Document is uploaded with. Ids are those of
-/// `GET /api/metadata` and `GET /api/libraries`.
+/// The optional metadata a Document is uploaded with.
+///
+/// The form tracks chosen items by id (from `GET /api/metadata` and
+/// `GET /api/libraries`); `POST /api/documents/upload` expects tag,
+/// correspondent and document type **names** (`tags`, `correspondent`,
+/// `documentType`) and the Library id as `libraryId`.
 class UploadMetadata {
   const UploadMetadata({
     this.title,
@@ -21,6 +26,9 @@ class UploadMetadata {
     this.correspondentId,
     this.documentTypeId,
     this.libraryId,
+    this.tagNames = const [],
+    this.correspondentName,
+    this.documentTypeName,
   });
 
   final String? title;
@@ -34,6 +42,18 @@ class UploadMetadata {
   /// Built-in Archive only: the Library to store the Document in.
   final int? libraryId;
 
+  /// Resolved names sent to `POST /api/documents/upload`.
+  final List<String> tagNames;
+  final String? correspondentName;
+  final String? documentTypeName;
+
+  /// True when any chosen id still needs its name looked up from
+  /// [DocumentMetadata] before sending.
+  bool get needsNameResolution =>
+      (tagIds.isNotEmpty && tagNames.isEmpty) ||
+      (correspondentId != null && correspondentName == null) ||
+      (documentTypeId != null && documentTypeName == null);
+
   /// A copy with the given fields changed; the nullable ones are cleared
   /// by an explicit null.
   UploadMetadata copyWith({
@@ -43,6 +63,9 @@ class UploadMetadata {
     Object? correspondentId = unset,
     Object? documentTypeId = unset,
     Object? libraryId = unset,
+    List<String>? tagNames,
+    Object? correspondentName = unset,
+    Object? documentTypeName = unset,
   }) => UploadMetadata(
     title: identical(title, unset) ? this.title : title as String?,
     created: identical(created, unset) ? this.created : created as DateTime?,
@@ -54,6 +77,13 @@ class UploadMetadata {
         ? this.documentTypeId
         : documentTypeId as int?,
     libraryId: identical(libraryId, unset) ? this.libraryId : libraryId as int?,
+    tagNames: tagNames ?? this.tagNames,
+    correspondentName: identical(correspondentName, unset)
+        ? this.correspondentName
+        : correspondentName as String?,
+    documentTypeName: identical(documentTypeName, unset)
+        ? this.documentTypeName
+        : documentTypeName as String?,
   );
 
   /// The same metadata in Library [id]: tags, correspondent and document
@@ -70,20 +100,53 @@ class UploadMetadata {
               if (t != id) t,
           ]
         : [...tagIds, id],
+    tagNames: const [],
   );
+
+  /// Resolves chosen [tagIds], [correspondentId], and [documentTypeId] to
+  /// their names in [catalog] so [toFields] sends the names the Instance
+  /// expects.
+  UploadMetadata resolvedWith(DocumentMetadata catalog) {
+    String? findName(List<MetadataItem> items, int? id) {
+      if (id == null) return null;
+      for (final item in items) {
+        if (item.id == id) return item.name;
+      }
+      return null;
+    }
+
+    return copyWith(
+      tagNames: tagNames.isNotEmpty
+          ? tagNames
+          : [for (final id in tagIds) ?findName(catalog.tags, id)],
+      correspondentName:
+          correspondentName ??
+          findName(catalog.correspondents, correspondentId),
+      documentTypeName:
+          documentTypeName ?? findName(catalog.documentTypes, documentTypeId),
+    );
+  }
 
   /// The form fields of `POST /api/documents/upload`; empty ones are left
   /// out.
   Map<String, List<String>> toFields() {
     final title = this.title?.trim();
     final created = this.created;
+    final correspondent = correspondentName?.trim();
+    final documentType = documentTypeName?.trim();
+    final tags = [
+      for (final name in tagNames)
+        if (name.trim().isNotEmpty) name.trim(),
+    ];
     return {
       if (title != null && title.isNotEmpty) 'title': [title],
       if (created != null) 'created': [DayRange.format(created)],
-      if (tagIds.isNotEmpty) 'tags': [for (final id in tagIds) '$id'],
-      if (correspondentId != null) 'correspondent': ['$correspondentId'],
-      if (documentTypeId != null) 'document_type': ['$documentTypeId'],
-      if (libraryId != null) 'library': ['$libraryId'],
+      if (tags.isNotEmpty) 'tags': tags,
+      if (correspondent != null && correspondent.isNotEmpty)
+        'correspondent': [correspondent],
+      if (documentType != null && documentType.isNotEmpty)
+        'documentType': [documentType],
+      if (libraryId != null) 'libraryId': ['$libraryId'],
     };
   }
 }

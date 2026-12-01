@@ -1183,20 +1183,34 @@ class FakeInstance implements HttpClientAdapter {
       case FakeUploadOutcome.stored:
         final id = _nextDocumentId++;
         String? one(String field) => fields[field]?.firstOrNull;
+        final libraryId = int.tryParse(one('libraryId') ?? '');
+        int? findId(List<FakeMetadataItem> items, String? name) {
+          if (name == null || name.isEmpty) return null;
+          for (final item in items) {
+            if (item.name == name &&
+                (libraryId == null ||
+                    item.libraryId == null ||
+                    item.libraryId == libraryId)) {
+              return item.id;
+            }
+          }
+          return null;
+        }
+
         documents = [
           ...documents,
           FakeDocument(
             id,
             title: one('title') ?? name.replaceFirst(RegExp(r'\.[^.]*$'), ''),
             created: one('created'),
-            correspondent: int.tryParse(one('correspondent') ?? ''),
-            documentType: int.tryParse(one('document_type') ?? ''),
+            correspondent: findId(correspondents, one('correspondent')),
+            documentType: findId(documentTypes, one('documentType')),
             tags: [
-              for (final t in fields['tags'] ?? <String>[]) ?int.tryParse(t),
+              for (final t in fields['tags'] ?? <String>[]) ?findId(tags, t),
             ],
             mimeType: file.contentType?.mimeType ?? 'application/pdf',
             status: uploadedStatus,
-            libraryId: int.tryParse(one('library') ?? ''),
+            libraryId: libraryId,
             originalFileName: name,
           ),
         ];

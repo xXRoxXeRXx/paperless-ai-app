@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Indicate approximate filter facet counts with a `~` prefix in the Document filter sheet (for example in Companion Mode on large archives).
 - Show a dedicated temporarily-unavailable message for HTTP 502, 503, and 504 responses so upstream outages (such as Paperless-ngx behind Paperless-AI in Companion Mode) are clearly reported.
 
+### Fixed
+- Send upload metadata using Paperless-AI 4.8+'s expected form fields (`tags`, `correspondent`, and `documentType` as names, and `libraryId` for the Library ID) instead of numeric IDs and `document_type`/`library`.
+
 ## [0.3.0] - 2026-11-30
 
 ### Changed

@@ -394,7 +394,7 @@ void main() {
       findsOneWidget,
     );
     expect(_statusChecks(instance), 0);
-    expect(instance.uploads.single.fields.containsKey('library'), isFalse);
+    expect(instance.uploads.single.fields.containsKey('libraryId'), isFalse);
   });
 
   testWidgets('the Built-in Archive offers the Libraries the user may add '
@@ -422,8 +422,8 @@ void main() {
 
     expect(instance.uploads.single.fields, {
       'title': ['Electricity bill'],
-      'correspondent': ['3'],
-      'library': ['4'],
+      'correspondent': ['ACME Corp'],
+      'libraryId': ['4'],
     });
   });
 
@@ -435,7 +435,7 @@ void main() {
     await _chooseFiles(tester);
     await _upload(tester);
 
-    expect(instance.uploads.single.fields.containsKey('library'), isFalse);
+    expect(instance.uploads.single.fields.containsKey('libraryId'), isFalse);
   });
 
   testWidgets('a Built-in Archive without Libraries offers no Library', (
@@ -447,7 +447,7 @@ void main() {
 
     expect(find.text('Library'), findsNothing);
     await _upload(tester);
-    expect(instance.uploads.single.fields.containsKey('library'), isFalse);
+    expect(instance.uploads.single.fields.containsKey('libraryId'), isFalse);
   });
 
   testWidgets('a key without upload permission gets the form explained '
@@ -548,9 +548,9 @@ void main() {
       await _upload(tester);
       expect(instance.uploads.single.fields, {
         'title': ['Electricity bill'],
-        'tags': ['5'],
-        'correspondent': ['3'],
-        'library': ['4'],
+        'tags': ['Invoice'],
+        'correspondent': ['ACME Corp'],
+        'libraryId': ['4'],
       });
     },
   );
@@ -593,8 +593,8 @@ void main() {
     for (final upload in instance.uploads) {
       expect(upload.fields, {
         'title': ['Quarterly report'],
-        'correspondent': ['3'],
-        'library': ['4'],
+        'correspondent': ['ACME Corp'],
+        'libraryId': ['4'],
       });
     }
   });
@@ -700,7 +700,7 @@ void main() {
         findsOneWidget,
       );
       await _upload(tester);
-      expect(instance.uploads.single.fields['tags'], ['5', '7']);
+      expect(instance.uploads.single.fields['tags'], ['Invoice', 'Tax']);
     });
 
     testWidgets('each sent file is a row of a segmented list', (tester) async {

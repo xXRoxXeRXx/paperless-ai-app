@@ -8,6 +8,8 @@ import '../../../core/capabilities/capabilities.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/upload/pending_upload_store.dart';
+import '../../documents/data/document_metadata.dart';
+import '../../documents/presentation/document_list_controller.dart';
 import '../data/upload_repository.dart';
 import 'poll_schedule.dart';
 import 'upload_item.dart';
@@ -129,14 +131,20 @@ class UploadController extends Notifier<UploadFormState> {
   /// Sets or clears the correspondent for the draft files.
   void setCorrespondent(int? id) {
     state = state.copyWith(
-      metadata: state.metadata.copyWith(correspondentId: id),
+      metadata: state.metadata.copyWith(
+        correspondentId: id,
+        correspondentName: null,
+      ),
     );
   }
 
   /// Sets or clears the document type for the draft files.
   void setDocumentType(int? id) {
     state = state.copyWith(
-      metadata: state.metadata.copyWith(documentTypeId: id),
+      metadata: state.metadata.copyWith(
+        documentTypeId: id,
+        documentTypeName: null,
+      ),
     );
   }
 
@@ -155,9 +163,19 @@ class UploadController extends Notifier<UploadFormState> {
   /// other, then clears the draft and its metadata.
   Future<void> uploadAll() async {
     if (state.draft.isEmpty) return;
-    final metadata = state.metadata;
+    final draftFiles = state.draft;
+    var metadata = state.metadata;
+    if (metadata.needsNameResolution) {
+      final catalog =
+          ref.read(documentMetadataProvider).value ??
+          await ref
+              .read(documentMetadataProvider.future)
+              .catchError((_) => DocumentMetadata.empty);
+      if (!ref.mounted) return;
+      metadata = metadata.resolvedWith(catalog.inLibrary(metadata.libraryId));
+    }
     final items = [
-      for (final file in state.draft)
+      for (final file in draftFiles)
         UploadItem.toSend(
           _nextId++,
           UploadRequest(

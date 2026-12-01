@@ -36,9 +36,9 @@ void main() {
       UploadMetadata(
         title: 'Electricity bill',
         created: DateTime(2026, 11, 3),
-        tagIds: const [5, 7],
-        correspondentId: 3,
-        documentTypeId: 1,
+        tagNames: const ['Invoice', 'Tax'],
+        correspondentName: 'ACME Corp',
+        documentTypeName: 'Bill',
         libraryId: 1,
       ),
       idempotencyKey: 'key-1',
@@ -55,10 +55,10 @@ void main() {
     expect(upload.fields, {
       'title': ['Electricity bill'],
       'created': ['2026-11-03'],
-      'tags': ['5', '7'],
-      'correspondent': ['3'],
-      'document_type': ['1'],
-      'library': ['1'],
+      'tags': ['Invoice', 'Tax'],
+      'correspondent': ['ACME Corp'],
+      'documentType': ['Bill'],
+      'libraryId': ['1'],
     });
     expect(progress.last, 1.0);
   });

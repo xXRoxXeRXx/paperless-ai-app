@@ -142,9 +142,9 @@ void main() {
     for (final upload in instance.uploads) {
       expect(upload.fields, {
         'title': ['Receipt'],
-        'tags': ['5'],
-        'correspondent': ['3'],
-        'library': ['4'],
+        'tags': ['Invoice'],
+        'correspondent': ['ACME Corp'],
+        'libraryId': ['4'],
       });
     }
 
