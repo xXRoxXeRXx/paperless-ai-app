@@ -423,7 +423,7 @@ void main() {
       expect(find.text('4.8.0'), findsOneWidget);
       expect(find.text('Archive Chat'), findsOneWidget);
       expect(find.text('Document Chat'), findsOneWidget);
-      expect(find.text('Upload'), findsOneWidget);
+      expect(find.text('Uploads'), findsOneWidget);
       expect(find.text('Calendar'), findsOneWidget);
       expect(find.text('Delete'), findsOneWidget);
       expect(find.text('Libraries'), findsOneWidget);
