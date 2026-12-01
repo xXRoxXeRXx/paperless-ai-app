@@ -153,4 +153,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(_selectedTab(tester), 1);
   });
+
+  testWidgets('modal expanded navigation rail opens Settings and closes', (
+    tester,
+  ) async {
+    await _startConnected(tester, FakeInstance());
+
+    // Open the modal navigation rail from the Overview menu button.
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Close navigation menu'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
+
+    // Close it via its header collapse button.
+    await tester.tap(find.byTooltip('Close navigation menu'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Close navigation menu'), findsNothing);
+
+    // Open again and navigate to Settings.
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Appearance'), findsOneWidget);
+  });
 }

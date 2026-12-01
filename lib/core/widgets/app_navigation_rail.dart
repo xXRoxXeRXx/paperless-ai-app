@@ -1,0 +1,212 @@
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../theme/app_tokens.dart';
+import 'app_icon_button.dart';
+
+/// One destination in an [AppModalNavigationRail].
+class AppNavigationRailDestination {
+  const AppNavigationRailDestination({
+    required this.label,
+    required this.icon,
+    this.selectedIcon,
+    this.selected = false,
+    required this.onSelected,
+  });
+
+  final String label;
+  final IconData icon;
+  final IconData? selectedIcon;
+  final bool selected;
+  final VoidCallback onSelected;
+}
+
+/// Material 3 (Expressive) modal expanded navigation rail, built from the
+/// Compose tokens in [AppNavigationRailTokens] (`NavigationRailExpandedTokens`,
+/// `NavigationRailHorizontalItemTokens`, `NavigationRailBaselineItemTokens`,
+/// `NavigationRailColorTokens`, `WideNavigationRail.kt`).
+///
+/// Replaces the deprecated Material 3 navigation drawer. Intended to be hosted
+/// in `Scaffold.drawer` so the scaffold provides native edge-swipe gestures,
+/// system back dismissal and modal scrim (`AppNavigationRailTokens.scrimOpacity`).
+class AppModalNavigationRail extends StatelessWidget {
+  const AppModalNavigationRail({
+    super.key,
+    required this.destinations,
+    required this.closeTooltip,
+    required this.semanticLabel,
+    required this.onClose,
+  });
+
+  final List<AppNavigationRailDestination> destinations;
+  final String closeTooltip;
+  final String semanticLabel;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final maxWidth = math.max(
+      AppNavigationRailTokens.minWidth,
+      math.min(
+        AppNavigationRailTokens.maxWidth,
+        screenWidth - AppNavigationRailTokens.endClearance,
+      ),
+    );
+
+    return Semantics(
+      scopesRoute: true,
+      namesRoute: true,
+      explicitChildNodes: true,
+      label: semanticLabel,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minWidth: AppNavigationRailTokens.minWidth,
+          maxWidth: maxWidth,
+        ),
+        child: Material(
+          color: colors.surfaceContainer,
+          elevation: AppNavigationRailTokens.modalElevation,
+          surfaceTintColor: Colors.transparent,
+          shadowColor: colors.shadow,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadiusDirectional.only(
+              topEnd: Radius.circular(
+                AppNavigationRailTokens.modalContainerRadius,
+              ),
+              bottomEnd: Radius.circular(
+                AppNavigationRailTokens.modalContainerRadius,
+              ),
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: SafeArea(
+            right: false,
+            child: IntrinsicWidth(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      // Aligns the 48dp icon button with the 20dp horizontal
+                      // inset of the items below (12dp internal icon inset +
+                      // 8dp = 20dp to the icon's leading edge).
+                      start: AppSpacingTokens.sm,
+                      end: AppNavigationRailTokens.horizontalPadding,
+                      top: AppSpacingTokens.xs,
+                      bottom: AppNavigationRailTokens.headerBottomGap,
+                    ),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: AppIconButton(
+                        icon: Icons.menu_open,
+                        tooltip: closeTooltip,
+                        onPressed: onClose,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsetsDirectional.only(
+                        start: AppNavigationRailTokens.horizontalPadding,
+                        end: AppNavigationRailTokens.horizontalPadding,
+                        bottom: AppSpacingTokens.md,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (var i = 0; i < destinations.length; i++) ...[
+                            if (i > 0)
+                              const SizedBox(
+                                height: AppNavigationRailTokens.itemVerticalGap,
+                              ),
+                            _RailItem(destination: destinations[i]),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RailItem extends StatelessWidget {
+  const _RailItem({required this.destination});
+
+  final AppNavigationRailDestination destination;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final selected = destination.selected;
+    final iconColor = selected
+        ? colors.onSecondaryContainer
+        : colors.onSurfaceVariant;
+    final labelColor = selected ? colors.secondary : colors.onSurfaceVariant;
+    final stateLayer = colors.onSecondaryContainer;
+    const shape = StadiumBorder();
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? colors.secondaryContainer : Colors.transparent,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          customBorder: shape,
+          hoverColor: stateLayer.withValues(alpha: 0.08),
+          focusColor: stateLayer.withValues(alpha: 0.10),
+          splashColor: stateLayer.withValues(alpha: 0.10),
+          highlightColor: stateLayer.withValues(alpha: 0.10),
+          onTap: destination.onSelected,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: AppNavigationRailTokens.itemHeight,
+            ),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: AppNavigationRailTokens.itemHorizontalPadding,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    selected
+                        ? (destination.selectedIcon ?? destination.icon)
+                        : destination.icon,
+                    size: AppNavigationRailTokens.iconSize,
+                    color: iconColor,
+                  ),
+                  const SizedBox(width: AppNavigationRailTokens.iconLabelGap),
+                  Flexible(
+                    fit: FlexFit.loose,
+                    child: Text(
+                      destination.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: labelColor,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

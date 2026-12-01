@@ -14,6 +14,7 @@ class AppSearchField extends StatelessWidget {
     this.onSubmitted,
     this.onCleared,
     this.backgroundColor,
+    this.leading,
     this.trailing = const [],
     this.autoFocus = false,
   });
@@ -33,6 +34,10 @@ class AppSearchField extends StatelessWidget {
   /// Container fill colour. When null, Material 3's `SearchBar` default
   /// (`surfaceContainerHigh`) is used.
   final Color? backgroundColor;
+
+  /// Optional leading widget replacing the default search icon (for example
+  /// a menu button opening the modal navigation rail).
+  final Widget? leading;
 
   /// Optional trailing actions shown after the clear button.
   final List<Widget> trailing;
@@ -61,10 +66,13 @@ class AppSearchField extends StatelessWidget {
         // Flat, as in a Material 3 search app bar: no shadow lifting it
         // off the page.
         elevation: const WidgetStatePropertyAll(0),
-        padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: AppSpacingTokens.md),
+        padding: WidgetStatePropertyAll(
+          EdgeInsetsDirectional.only(
+            start: leading != null ? AppSpacingTokens.xs : AppSpacingTokens.md,
+            end: AppSpacingTokens.md,
+          ),
         ),
-        leading: const Icon(Icons.search),
+        leading: leading ?? const Icon(Icons.search),
         trailing: [
           ValueListenableBuilder<TextEditingValue>(
             valueListenable: controller,

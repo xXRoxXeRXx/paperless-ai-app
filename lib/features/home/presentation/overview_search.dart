@@ -8,6 +8,7 @@ import '../../../core/widgets/app_search_field.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../documents/presentation/document_list_controller.dart';
+import '../../shell/presentation/app_shell.dart';
 
 /// The full-width search bar in the Overview's app bar, with the user avatar
 /// inside its trailing edge. Submitting words searches the Documents with
@@ -40,6 +41,7 @@ class _OverviewSearchState extends ConsumerState<OverviewSearch> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final openMenu = AppShellMenu.maybeOpen(context);
     return AppSearchField(
       controller: _text,
       hint: l10n.searchHint,
@@ -48,6 +50,7 @@ class _OverviewSearchState extends ConsumerState<OverviewSearch> {
       // The search field of a Material 3 search app bar
       // (`AppBarTokens.SearchContainerColor`).
       backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
+      leading: openMenu == null ? null : const AppShellMenuButton(),
       trailing: [
         AppIconButton.widget(
           tooltip: l10n.settingsTitle,

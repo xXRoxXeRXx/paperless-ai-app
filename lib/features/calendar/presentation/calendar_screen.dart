@@ -12,6 +12,7 @@ import '../../../core/widgets/app_section_heading.dart';
 import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../shell/presentation/app_shell.dart';
 import '../data/calendar_schedule.dart';
 import 'calendar_event_item.dart';
 import 'calendar_providers.dart';
@@ -53,16 +54,20 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             Access.noWritableLibrary => null,
           };
 
+    final menuLeading = AppShellMenu.maybeOpen(context) == null
+        ? null
+        : const AppShellMenuButton();
+
     if (capabilities.isLoading) {
       return Scaffold(
-        appBar: AppBar(title: Text(l10n.calendarTitle)),
+        appBar: AppBar(leading: menuLeading, title: Text(l10n.calendarTitle)),
         body: const AppStateView.loading(),
       );
     }
 
     if (unavailable != null) {
       return Scaffold(
-        appBar: AppBar(title: Text(l10n.calendarTitle)),
+        appBar: AppBar(leading: menuLeading, title: Text(l10n.calendarTitle)),
         body: AppStateView(
           icon: Icons.calendar_month_outlined,
           title: l10n.calendarTitle,
@@ -76,7 +81,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final today = ref.watch(nowProvider)();
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.calendarTitle)),
+      appBar: AppBar(leading: menuLeading, title: Text(l10n.calendarTitle)),
       body: switch (events) {
         AsyncValue(value: final all?) => AppRefresh(
           onRefresh: _refresh,

@@ -346,3 +346,64 @@ abstract final class AppIconButtonTokens {
   /// Space on either side of the icon (`DefaultLeadingSpace`, `Space75`).
   static const xSmallPadding = 6.0;
 }
+
+/// The Material 3 (Expressive) modal expanded navigation rail, as Jetpack
+/// Compose Material 3 gives it (`NavigationRailExpandedTokens`,
+/// `NavigationRailHorizontalItemTokens`, `NavigationRailBaselineItemTokens`,
+/// `NavigationRailCollapsedTokens`, `NavigationRailColorTokens`, `ScrimTokens`,
+/// `WideNavigationRail.kt`; `docs/design.md`, Navigation rail). Colours are
+/// colour roles: the modal container on `surfaceContainer`, the active
+/// indicator on `secondaryContainer` with `onSecondaryContainer` icon and
+/// `secondary` label, inactive items in `onSurfaceVariant`, scrim in `scrim`
+/// at 32%.
+abstract final class AppNavigationRailTokens {
+  /// Narrowest and widest an expanded rail grows (`ContainerWidthMinimum`,
+  /// `ContainerWidthMaximum`).
+  static const minWidth = 220.0;
+  static const maxWidth = 360.0;
+
+  /// Minimum space left free beside the modal rail on narrow screens so the
+  /// scrim remains tappable.
+  static const endClearance = 56.0;
+
+  /// Corner radius of the modal container's trailing edge
+  /// (`ModalContainerShape`, `CornerLarge`).
+  static const modalContainerRadius = AppShapeTokens.large;
+
+  /// Shadow elevation of the modal container (`ModalContainerElevation`,
+  /// elevation level 2).
+  static const modalElevation = 3.0;
+
+  /// Opacity of the scrim behind the modal rail
+  /// (`ScrimTokens.ContainerOpacity`).
+  static const scrimOpacity = 0.32;
+
+  /// Horizontal inset of the header and items inside the rail
+  /// (`WNRItemHorizontalPadding`).
+  static const horizontalPadding = 20.0;
+
+  /// Space between the header and the first item.
+  static const headerBottomGap = AppSpacingTokens.md;
+
+  /// Height of an expanded horizontal item and its active pill indicator
+  /// (`ActiveIndicatorHeight`).
+  static const itemHeight = 56.0;
+
+  /// Corner radius of an item's active indicator (`ActiveIndicatorShape`,
+  /// `CornerFull`).
+  static const itemRadius = AppShapeTokens.full;
+
+  /// Leading and trailing padding inside an item (`FullWidthLeadingSpace`,
+  /// `FullWidthTrailingSpace`, `Space200`).
+  static const itemHorizontalPadding = AppSpacingTokens.md;
+
+  /// Horizontal gap between an item's icon and its label (`IconLabelSpace`,
+  /// `Space100`).
+  static const iconLabelGap = AppSpacingTokens.sm;
+
+  /// Size of an item's icon (`IconSize`).
+  static const iconSize = AppSizeTokens.icon;
+
+  /// Vertical space between items (`ItemVerticalSpace`, `Space50`).
+  static const itemVerticalGap = AppSpacingTokens.xs;
+}

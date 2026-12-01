@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_search_field.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../shell/presentation/app_shell.dart';
 import 'document_list_controller.dart';
 import 'semantic_search_controller.dart';
 import 'semantic_search_sheet.dart';
@@ -11,7 +12,12 @@ import 'semantic_search_sheet.dart';
 /// The keyword search field in the Documents app bar, with an inline button
 /// to open the semantic (RAG) search sheet when the Capabilities allow it.
 class DocumentsSearchHeader extends ConsumerStatefulWidget {
-  const DocumentsSearchHeader({super.key});
+  const DocumentsSearchHeader({super.key, this.showMenuButton = true});
+
+  /// Whether to replace the leading search icon with the shell's modal
+  /// navigation rail menu button (suppressed when a back button already sits
+  /// beside the search bar).
+  final bool showMenuButton;
 
   @override
   ConsumerState<DocumentsSearchHeader> createState() =>
@@ -42,6 +48,8 @@ class _DocumentsSearchHeaderState extends ConsumerState<DocumentsSearchHeader> {
     });
     final l10n = AppLocalizations.of(context);
     final semanticAvailable = ref.watch(semanticSearchAvailableProvider);
+    final showMenu =
+        widget.showMenuButton && AppShellMenu.maybeOpen(context) != null;
     return AppSearchField(
       controller: _text,
       hint: l10n.searchHint,
@@ -50,6 +58,7 @@ class _DocumentsSearchHeaderState extends ConsumerState<DocumentsSearchHeader> {
       onCleared: () => _search(''),
       // Same container colour as the Overview search bar.
       backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
+      leading: showMenu ? const AppShellMenuButton() : null,
       trailing: [
         if (semanticAvailable)
           AppIconButton(

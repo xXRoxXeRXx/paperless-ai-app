@@ -20,6 +20,18 @@
   "@navCalendar": {
     "description": "Label of the bottom navigation tab with the Calendar."
   },
+  "navMenuOpen": "Open navigation menu",
+  "@navMenuOpen": {
+    "description": "Tooltip of the menu icon button that opens the modal navigation rail."
+  },
+  "navMenuClose": "Close navigation menu",
+  "@navMenuClose": {
+    "description": "Tooltip of the button inside the modal navigation rail that closes it."
+  },
+  "navMenuLabel": "Navigation menu",
+  "@navMenuLabel": {
+    "description": "Screen-reader label for the modal expanded navigation rail."
+  },
   "startWelcome": "Welcome to Paperless-AI",
   "@startWelcome": {
     "description": "Headline on the start screen."

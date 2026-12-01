@@ -242,7 +242,9 @@ class _DocumentListPane extends ConsumerWidget {
             child: Row(
               children: [
                 if (onLeave != null) AppBackButton(onPressed: onLeave!),
-                const Expanded(child: DocumentsSearchHeader()),
+                Expanded(
+                  child: DocumentsSearchHeader(showMenuButton: onLeave == null),
+                ),
               ],
             ),
           );

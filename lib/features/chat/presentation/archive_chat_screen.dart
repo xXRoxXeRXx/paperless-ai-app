@@ -8,6 +8,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_edge_to_edge_scaffold.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../shell/presentation/app_shell.dart';
 import 'archive_chat_filter_chips.dart';
 import 'archive_chat_filter_sheet.dart';
 import 'chat_controller.dart';
@@ -72,8 +73,21 @@ class ArchiveChatScreen extends ConsumerWidget {
                 ),
               ],
             ),
-      // Sticky top-right actions over the scrolling conversation.
+      // Sticky top-start menu trigger and top-right actions over the scrolling
+      // conversation.
       overlays: [
+        if (AppShellMenu.maybeOpen(context) != null)
+          PositionedDirectional(
+            top: statusBarHeight + AppSpacingTokens.xs,
+            start: AppSpacingTokens.xs,
+            child: Material(
+              color: theme.scaffoldBackgroundColor.withValues(
+                alpha: AppOpacityTokens.statusBarScrim,
+              ),
+              borderRadius: BorderRadius.circular(AppShapeTokens.full),
+              child: const AppShellMenuButton(),
+            ),
+          ),
         PositionedDirectional(
           top: statusBarHeight + AppSpacingTokens.xs,
           end: AppSpacingTokens.xs,

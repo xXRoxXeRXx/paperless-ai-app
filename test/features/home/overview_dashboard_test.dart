@@ -359,10 +359,7 @@ void main() {
       final colors = Theme.of(tester.element(searchBarFinder)).colorScheme;
       expect(bar.elevation?.resolve({}), 0);
       expect(
-        find.descendant(
-          of: searchBarFinder,
-          matching: find.byIcon(Icons.search),
-        ),
+        find.descendant(of: searchBarFinder, matching: find.byIcon(Icons.menu)),
         findsOneWidget,
       );
       expect(bar.backgroundColor?.resolve({}), colors.surfaceContainer);
