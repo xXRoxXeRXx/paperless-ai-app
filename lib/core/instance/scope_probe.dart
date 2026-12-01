@@ -10,6 +10,7 @@ class KeyScopes {
     required this.chat,
     required this.upload,
     required this.delete,
+    this.metadata = false,
   });
 
   /// May read Documents (`read` scope).
@@ -26,6 +27,10 @@ class KeyScopes {
 
   /// May delete Documents (`delete` scope).
   final bool delete;
+
+  /// May create, edit and delete tags, correspondents and document types
+  /// (`metadata` scope).
+  final bool metadata;
 }
 
 /// Capability-detection requests (scope probes, Libraries) on top of an
@@ -47,15 +52,16 @@ class ScopeProbe {
     ];
   }
 
-  /// Probes the `read`, `write`, `chat`, `upload` and `delete` scopes, one
-  /// after the other so a failure (429, network) keeps its [InstanceError]
-  /// type.
+  /// Probes the `read`, `write`, `chat`, `upload`, `delete` and `metadata`
+  /// scopes, one after the other so a failure (429, network) keeps its
+  /// [InstanceError] type.
   Future<KeyScopes> probeScopes() async => KeyScopes(
     read: await _probeRead(),
     write: await _probeWrite(),
     chat: await _probeChat(),
     upload: await _probeUpload(),
     delete: await _probeDelete(),
+    metadata: await _probeMetadata(),
   );
 
   /// Checks the key may read Documents (`read` scope), without changing
@@ -108,6 +114,22 @@ class ScopeProbe {
       // Not found is only answered after the scope check passed.
     }
   });
+
+  /// Whether the key may manage tags, correspondents and document types
+  /// (`metadata` scope). Sends an empty create request that the Instance
+  /// rejects before creating anything; falls back to `false` when the endpoint
+  /// is unavailable on the Instance.
+  Future<bool> _probeMetadata() async {
+    try {
+      return await _probe(
+        () => _client.postJson('/api/tags', const {}, quiet: true),
+      );
+    } on NotFoundError {
+      return false;
+    } on ConflictError {
+      return false;
+    }
+  }
 
   /// Runs a side-effect-free scope probe: the Instance checks the scope
   /// before it validates the request, so a 400 (or success) means the key

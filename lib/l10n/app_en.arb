@@ -2073,5 +2073,212 @@
   "trashItemActionsTooltip": "Document actions",
   "@trashItemActionsTooltip": {
     "description": "Tooltip for the per-row overflow action menu on the Trash screen."
+  },
+  "metadataTitle": "Metadata",
+  "@metadataTitle": {
+    "description": "Screen title and navigation rail label for managing tags, correspondents and document types."
+  },
+  "metadataTabTags": "Tags",
+  "@metadataTabTags": {
+    "description": "Metadata category button for tags."
+  },
+  "metadataTabCorrespondents": "Correspondents",
+  "@metadataTabCorrespondents": {
+    "description": "Metadata category button for correspondents."
+  },
+  "metadataTabDocumentTypes": "Document types",
+  "@metadataTabDocumentTypes": {
+    "description": "Metadata category button for document types."
+  },
+  "metadataMissingPermission": "Your API Key does not have permission to read metadata.",
+  "@metadataMissingPermission": {
+    "description": "Message when the API Key lacks the read scope for metadata."
+  },
+  "metadataLoadFailedTitle": "Could not load metadata",
+  "@metadataLoadFailedTitle": {
+    "description": "Error state title when loading metadata fails."
+  },
+  "metadataRefreshFailed": "Could not refresh metadata: {reason}",
+  "@metadataRefreshFailed": {
+    "description": "Snackbar when pull-to-refresh fails on the Metadata screen.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "metadataEmptyTagsTitle": "No tags yet",
+  "@metadataEmptyTagsTitle": {
+    "description": "Empty state title when there are no tags."
+  },
+  "metadataEmptyCorrespondentsTitle": "No correspondents yet",
+  "@metadataEmptyCorrespondentsTitle": {
+    "description": "Empty state title when there are no correspondents."
+  },
+  "metadataEmptyDocumentTypesTitle": "No document types yet",
+  "@metadataEmptyDocumentTypesTitle": {
+    "description": "Empty state title when there are no document types."
+  },
+  "metadataEmptyBody": "Create entries here to organise your documents.",
+  "@metadataEmptyBody": {
+    "description": "Empty state body on the Metadata screen when the user can create entries."
+  },
+  "metadataEmptyReadOnlyBody": "No entries are available in this view.",
+  "@metadataEmptyReadOnlyBody": {
+    "description": "Empty state body on the Metadata screen when the user cannot create entries."
+  },
+  "metadataNoMatches": "No matching entries.",
+  "@metadataNoMatches": {
+    "description": "Empty search state on the Metadata screen."
+  },
+  "metadataDocumentCount": "{count, plural, =0{0 documents} =1{1 document} other{{count} documents}}",
+  "@metadataDocumentCount": {
+    "description": "Supporting text showing how many documents use a tag, correspondent or document type.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "metadataAddTag": "New tag",
+  "@metadataAddTag": {
+    "description": "Tooltip and sheet title for creating a tag."
+  },
+  "metadataAddCorrespondent": "New correspondent",
+  "@metadataAddCorrespondent": {
+    "description": "Tooltip and sheet title for creating a correspondent."
+  },
+  "metadataAddDocumentType": "New document type",
+  "@metadataAddDocumentType": {
+    "description": "Tooltip and sheet title for creating a document type."
+  },
+  "metadataEditTag": "Edit tag",
+  "@metadataEditTag": {
+    "description": "Sheet title for editing a tag."
+  },
+  "metadataEditCorrespondent": "Edit correspondent",
+  "@metadataEditCorrespondent": {
+    "description": "Sheet title for editing a correspondent."
+  },
+  "metadataEditDocumentType": "Edit document type",
+  "@metadataEditDocumentType": {
+    "description": "Sheet title for editing a document type."
+  },
+  "metadataEditAction": "Edit",
+  "@metadataEditAction": {
+    "description": "Overflow menu action to edit a metadata entry."
+  },
+  "metadataDeleteAction": "Delete",
+  "@metadataDeleteAction": {
+    "description": "Overflow menu action and confirm button to delete a metadata entry."
+  },
+  "metadataItemActionsTooltip": "Entry actions",
+  "@metadataItemActionsTooltip": {
+    "description": "Tooltip for the per-row overflow action menu on the Metadata screen."
+  },
+  "metadataNameLabel": "Name",
+  "@metadataNameLabel": {
+    "description": "Label of the name field in the metadata create/edit sheet."
+  },
+  "metadataColorHeading": "Colour",
+  "@metadataColorHeading": {
+    "description": "Section heading for picking a tag colour."
+  },
+  "metadataColorNone": "No colour",
+  "@metadataColorNone": {
+    "description": "Accessibility label for clearing a tag's colour."
+  },
+  "metadataColorPreset": "Colour {hex}",
+  "@metadataColorPreset": {
+    "description": "Accessibility label for a colour swatch in the tag editor.",
+    "placeholders": {
+      "hex": {
+        "type": "String"
+      }
+    }
+  },
+  "metadataLibraryHeading": "Library",
+  "@metadataLibraryHeading": {
+    "description": "Section heading for choosing the target Library when creating a metadata entry."
+  },
+  "metadataSave": "Save",
+  "@metadataSave": {
+    "description": "Primary button label in the metadata edit sheet."
+  },
+  "metadataCreate": "Create",
+  "@metadataCreate": {
+    "description": "Primary button label in the metadata create sheet."
+  },
+  "metadataCreated": "“{name}” created.",
+  "@metadataCreated": {
+    "description": "Snackbar after creating a metadata entry.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "metadataUpdated": "“{name}” saved.",
+  "@metadataUpdated": {
+    "description": "Snackbar after updating a metadata entry.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "metadataDeleted": "“{name}” deleted.",
+  "@metadataDeleted": {
+    "description": "Snackbar after deleting a metadata entry.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "metadataDeleteFailed": "Could not delete “{name}”: {reason}",
+  "@metadataDeleteFailed": {
+    "description": "Snackbar when deleting a metadata entry fails.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "metadataDeleteTagTitle": "Delete tag?",
+  "@metadataDeleteTagTitle": {
+    "description": "Confirmation dialog title for deleting a tag."
+  },
+  "metadataDeleteCorrespondentTitle": "Delete correspondent?",
+  "@metadataDeleteCorrespondentTitle": {
+    "description": "Confirmation dialog title for deleting a correspondent."
+  },
+  "metadataDeleteDocumentTypeTitle": "Delete document type?",
+  "@metadataDeleteDocumentTypeTitle": {
+    "description": "Confirmation dialog title for deleting a document type."
+  },
+  "metadataDeleteConfirmBody": "“{name}” will be permanently deleted from your Instance.",
+  "@metadataDeleteConfirmBody": {
+    "description": "Confirmation dialog body when deleting a metadata entry with zero documents.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "metadataDeleteConfirmUsedBody": "“{name}” is used by {count, plural, =1{1 document} other{{count} documents}}. Deleting it removes it from those documents on your Instance.",
+  "@metadataDeleteConfirmUsedBody": {
+    "description": "Confirmation dialog body when deleting a metadata entry used by one or more documents.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

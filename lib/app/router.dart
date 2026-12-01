@@ -13,6 +13,7 @@ import '../features/documents/data/document_passage.dart';
 import '../features/documents/presentation/document_detail_screen.dart';
 import '../features/documents/presentation/documents_screen.dart';
 import '../features/home/presentation/home_screen.dart';
+import '../features/metadata/presentation/metadata_screen.dart';
 import '../features/settings/presentation/app_logs_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
 import '../features/shell/presentation/app_shell.dart';
@@ -54,6 +55,9 @@ abstract final class AppRoutes {
   /// The upload form. Open it through `uploadEntryProvider`, which also
   /// hands it the files.
   static const upload = '/home/upload';
+
+  /// Tags, correspondents and document types management.
+  static const metadata = '/home/metadata';
 
   /// Soft-deleted Documents in the Instance's Trash (Built-in Archive).
   static const trash = '/home/trash';
@@ -155,6 +159,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: 'upload',
                     parentNavigatorKey: rootKey,
                     builder: (context, state) => const UploadScreen(),
+                  ),
+                  GoRoute(
+                    path: 'metadata',
+                    parentNavigatorKey: rootKey,
+                    builder: (context, state) => const MetadataScreen(),
                   ),
                   GoRoute(
                     path: 'trash',

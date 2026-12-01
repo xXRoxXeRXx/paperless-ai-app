@@ -188,6 +188,11 @@ class InstanceClient {
   Future<Object?> postJson(String path, Object? body, {bool quiet = false}) =>
       _send('POST', path, body: body, quiet: quiet);
 
+  /// `PATCH` a JSON body. Returns the decoded body. See [getJson] for
+  /// [quiet].
+  Future<Object?> patchJson(String path, Object? body, {bool quiet = false}) =>
+      _send('PATCH', path, body: body, quiet: quiet);
+
   /// `POST` a `multipart/form-data` body: [fields] (a field with several
   /// values is sent once per value) and each of [files] under its field
   /// name. Returns the decoded JSON answer.

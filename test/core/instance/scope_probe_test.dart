@@ -30,6 +30,7 @@ void main() {
     expect(scopes.chat, isTrue);
     expect(scopes.upload, isTrue);
     expect(scopes.delete, isTrue);
+    expect(scopes.metadata, isTrue);
   });
 
   test('probeScopes reports only the scopes the key has', () async {
@@ -40,6 +41,7 @@ void main() {
     expect(scopes.chat, isTrue);
     expect(scopes.upload, isFalse);
     expect(scopes.delete, isFalse);
+    expect(scopes.metadata, isFalse);
   });
 
   test('probeScopes reports a key without read as missing read', () async {
@@ -60,6 +62,21 @@ void main() {
       expect(scopes.read, isTrue);
       expect(scopes.write, isFalse);
       expect(scopes.delete, isTrue);
+    },
+  );
+
+  test(
+    'probeScopes treats 404/409 on tags endpoint as missing metadata',
+    () async {
+      instance.failRequest = (options) =>
+          options.method == 'POST' && options.uri.path == '/api/tags'
+          ? 404
+          : null;
+
+      final scopes = await probeWith(FakeApiKey.allScopes).probeScopes();
+
+      expect(scopes.read, isTrue);
+      expect(scopes.metadata, isFalse);
     },
   );
 

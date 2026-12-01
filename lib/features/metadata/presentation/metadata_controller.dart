@@ -1,0 +1,102 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../documents/presentation/document_list_controller.dart';
+import '../data/metadata_repository.dart';
+
+/// Loads and mutates one [MetadataKind] collection from the Instance and keeps
+/// Document metadata and list views in sync after writes.
+class MetadataListController extends AsyncNotifier<List<MetadataItem>> {
+  MetadataListController(this.kind);
+
+  final MetadataKind kind;
+
+  @override
+  Future<List<MetadataItem>> build() async {
+    final repository = ref.watch(metadataRepositoryProvider);
+    if (repository == null) return const [];
+    return repository.fetch(kind);
+  }
+
+  /// Reloads this collection from the Instance. Throws on failure so
+  /// pull-to-refresh can report it while keeping the currently shown list.
+  Future<void> refresh() async {
+    final repository = ref.read(metadataRepositoryProvider);
+    if (repository == null) return;
+    final items = await repository.fetch(kind);
+    if (ref.mounted) state = AsyncData(items);
+  }
+
+  /// Creates an entry, reloads the list and invalidates Document metadata.
+  Future<MetadataItem> create({
+    required String name,
+    int? libraryId,
+    String? colorHex,
+  }) async {
+    final repository = _requireRepository();
+    final created = await repository.create(
+      kind,
+      name: name,
+      libraryId: libraryId,
+      colorHex: colorHex,
+    );
+    await _afterMutation(repository, invalidateDocuments: false);
+    return created;
+  }
+
+  /// Updates an existing entry, reloads the list and invalidates Document
+  /// metadata and list views so renamed items show up everywhere.
+  Future<void> updateItem(
+    int id, {
+    required String name,
+    String? colorHex,
+    bool clearColor = false,
+  }) async {
+    final repository = _requireRepository();
+    await repository.update(
+      kind,
+      id,
+      name: name,
+      colorHex: colorHex,
+      clearColor: clearColor,
+    );
+    await _afterMutation(repository, invalidateDocuments: true);
+  }
+
+  /// Deletes an entry, reloads the list and invalidates Document metadata and
+  /// list views.
+  Future<void> deleteItem(int id) async {
+    final repository = _requireRepository();
+    await repository.delete(kind, id);
+    await _afterMutation(repository, invalidateDocuments: true);
+  }
+
+  MetadataRepository _requireRepository() {
+    final repository = ref.read(metadataRepositoryProvider);
+    if (repository == null) throw StateError('Not connected');
+    return repository;
+  }
+
+  Future<void> _afterMutation(
+    MetadataRepository repository, {
+    required bool invalidateDocuments,
+  }) async {
+    if (!ref.mounted) return;
+    ref.invalidate(documentMetadataProvider);
+    if (invalidateDocuments) {
+      ref.invalidate(documentListProvider);
+    }
+    try {
+      final items = await repository.fetch(kind);
+      if (ref.mounted) state = AsyncData(items);
+    } catch (_) {
+      if (ref.mounted) ref.invalidateSelf();
+    }
+  }
+}
+
+/// The loaded items of one [MetadataKind] across all readable Libraries.
+final metadataItemsProvider = AsyncNotifierProvider.autoDispose
+    .family<MetadataListController, List<MetadataItem>, MetadataKind>(
+      MetadataListController.new,
+      retry: (_, _) => null,
+    );

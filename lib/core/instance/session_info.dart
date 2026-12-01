@@ -13,6 +13,7 @@ class ArchiveInfo {
     required this.mode,
     required this.hasLibraries,
     this.hasTrash = false,
+    this.canManageMetadata = true,
   });
 
   final ArchiveMode mode;
@@ -23,6 +24,10 @@ class ArchiveInfo {
   /// `archive.capabilities.trash == 'native'`: true only when the Instance
   /// manages its own Trash (Built-in Archive).
   final bool hasTrash;
+
+  /// `archive.capabilities.manageMetadata`: whether the Instance supports
+  /// creating, editing and deleting tags, correspondents and document types.
+  final bool canManageMetadata;
 }
 
 /// A user's role on the Instance.
@@ -133,6 +138,8 @@ class SessionInfo {
           hasLibraries:
               capabilities is Map && capabilities['libraries'] == true,
           hasTrash: capabilities is Map && capabilities['trash'] == 'native',
+          canManageMetadata:
+              capabilities is! Map || capabilities['manageMetadata'] != false,
         );
       }
     }

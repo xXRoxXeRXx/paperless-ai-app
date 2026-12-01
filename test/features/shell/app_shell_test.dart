@@ -210,6 +210,45 @@ void main() {
     await tester.tap(find.byTooltip('Open navigation menu'));
     await tester.pumpAndSettle();
 
+    expect(find.text('Metadata'), findsOneWidget);
+    expect(find.text('Trash'), findsNothing);
+    expect(find.text('Settings'), findsOneWidget);
+  });
+
+  testWidgets(
+    'modal navigation rail places Metadata above Trash and opens it',
+    (tester) async {
+      final instance = FakeInstance()
+        ..tags = const [FakeMetadataItem(5, 'Invoice', libraryId: 1)];
+      await _startConnected(tester, instance);
+
+      await tester.tap(find.byTooltip('Open navigation menu'));
+      await tester.pumpAndSettle();
+
+      final metadataY = tester.getTopLeft(find.text('Metadata')).dy;
+      final trashY = tester.getTopLeft(find.text('Trash')).dy;
+      final settingsY = tester.getTopLeft(find.text('Settings')).dy;
+      expect(metadataY, lessThan(trashY));
+      expect(trashY, lessThan(settingsY));
+
+      await tester.tap(find.text('Metadata'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Invoice'), findsOneWidget);
+    },
+  );
+
+  testWidgets('modal navigation rail hides Metadata without read scope', (
+    tester,
+  ) async {
+    final instance = FakeInstance()
+      ..keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'chat'});
+    await _startConnected(tester, instance);
+
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Metadata'), findsNothing);
     expect(find.text('Trash'), findsNothing);
     expect(find.text('Settings'), findsOneWidget);
   });

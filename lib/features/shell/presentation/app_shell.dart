@@ -75,6 +75,11 @@ class _AppShellState extends ConsumerState<AppShell> {
     context.push(AppRoutes.settings);
   }
 
+  void _openMetadata() {
+    _closeMenu();
+    context.push(AppRoutes.metadata);
+  }
+
   void _openTrash() {
     _closeMenu();
     context.push(AppRoutes.trash);
@@ -84,6 +89,9 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
+    final showMetadata = ref.watch(
+      capabilitiesProvider.select((c) => c.value?.canRead ?? false),
+    );
     final showTrash = ref.watch(
       capabilitiesProvider.select((c) => c.value?.trash.isAvailable ?? false),
     );
@@ -105,6 +113,13 @@ class _AppShellState extends ConsumerState<AppShell> {
           semanticLabel: l10n.navMenuLabel,
           onClose: _closeMenu,
           destinations: [
+            if (showMetadata)
+              AppNavigationRailDestination(
+                label: l10n.metadataTitle,
+                icon: Icons.label_outlined,
+                selectedIcon: Icons.label,
+                onSelected: _openMetadata,
+              ),
             if (showTrash)
               AppNavigationRailDestination(
                 label: l10n.trashTitle,

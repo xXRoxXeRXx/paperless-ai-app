@@ -271,4 +271,72 @@ void main() {
       expect(caps.canPurgeDocument(libraryId: 1), isTrue);
     });
   });
+
+  group('metadata management', () {
+    test('Built-in Archive with full key gates metadata writes by Library '
+        'role', () async {
+      instance.libraries = const [
+        FakeLibrary(id: 1, name: 'Owned', role: 'owner'),
+        FakeLibrary(id: 2, name: 'Edited', role: 'editor'),
+        FakeLibrary(id: 3, name: 'Viewed', role: 'viewer'),
+      ];
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canManageMetadata, isTrue);
+      expect(caps.canManageMetadataItem(), isTrue);
+      expect(caps.canManageMetadataItem(libraryId: 1), isTrue);
+      expect(caps.canManageMetadataItem(libraryId: 2), isTrue);
+      expect(caps.canManageMetadataItem(libraryId: 3), isFalse);
+    });
+
+    test(
+      'Companion Mode with metadata scope allows managing metadata',
+      () async {
+        instance.archiveMode = FakeArchiveMode.paperless;
+
+        final caps = await capabilitiesOnStart(makeContainer());
+
+        expect(caps!.canManageMetadata, isTrue);
+        expect(caps.canManageMetadataItem(), isTrue);
+      },
+    );
+
+    test('read-only key cannot manage metadata', () async {
+      useKey(const FakeApiKey(scopes: {'read'}));
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canRead, isTrue);
+      expect(caps.canManageMetadata, isFalse);
+      expect(caps.canManageMetadataItem(libraryId: 1), isFalse);
+    });
+
+    test(
+      'Built-in Archive with only viewer Libraries cannot create metadata',
+      () async {
+        instance.libraries = const [
+          FakeLibrary(id: 3, name: 'Viewed', role: 'viewer'),
+        ];
+
+        final caps = await capabilitiesOnStart(makeContainer());
+
+        expect(caps!.canManageMetadata, isTrue);
+        expect(caps.canManageMetadataItem(), isFalse);
+        expect(caps.canManageMetadataItem(libraryId: 3), isFalse);
+      },
+    );
+
+    test(
+      'disables metadata writes when archive reports manageMetadata false',
+      () async {
+        instance.manageMetadata = false;
+
+        final caps = await capabilitiesOnStart(makeContainer());
+
+        expect(caps!.canManageMetadata, isFalse);
+        expect(caps.canManageMetadataItem(libraryId: 1), isFalse);
+      },
+    );
+  });
 }

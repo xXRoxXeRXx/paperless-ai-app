@@ -43,6 +43,7 @@ class Capabilities {
     required this.hasLibraries,
     this.canWrite = false,
     this.canDelete = false,
+    this.canManageMetadata = false,
     this.calendar = Access.disabledOnInstance,
     this.trash = Access.disabledOnInstance,
     this.libraries = const [],
@@ -100,6 +101,7 @@ class Capabilities {
       canRead: scopes.read,
       canWrite: scopes.write,
       canDelete: scopes.delete,
+      canManageMetadata: archive.canManageMetadata && scopes.metadata,
       archiveChat: session.ragEnabled
           ? documentChat
           : Access.disabledOnInstance,
@@ -153,6 +155,18 @@ class Capabilities {
 
   /// The key may delete Documents (`delete` scope).
   final bool canDelete;
+
+  /// The Instance supports managing metadata and the key has the `metadata`
+  /// scope. Use [canManageMetadataItem] to also check Library write access.
+  final bool canManageMetadata;
+
+  /// Whether the user may create, rename or delete a tag, correspondent or
+  /// document type belonging to [libraryId]. Needs [canManageMetadata]; in
+  /// the Built-in Archive with Libraries, the user must also have write access
+  /// (`editor`, `owner`, or admin) to that Library (or at least one Library
+  /// when [libraryId] is null).
+  bool canManageMetadataItem({int? libraryId}) =>
+      canManageMetadata && _hasLibraryAccess(uploadLibraries, libraryId);
 
   /// The Processing Status of an uploaded Document can be followed: the
   /// Built-in Archive returns the stored Document and the key may read it.

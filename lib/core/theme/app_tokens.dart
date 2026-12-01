@@ -410,3 +410,30 @@ abstract final class AppNavigationRailTokens {
   /// Vertical space between items (`ItemVerticalSpace`, `Space50`).
   static const itemVerticalGap = AppSpacingTokens.xs;
 }
+
+/// Curated tag colour presets and swatch contrast tokens for the Metadata
+/// tag editor.
+abstract final class AppTagColorTokens {
+  /// Curated `#rrggbb` tag colour presets offered when creating or editing
+  /// a tag.
+  static const presets = <Color>[
+    Color(0xFFEF4444), // red
+    Color(0xFFF97316), // orange
+    Color(0xFFF59E0B), // amber
+    Color(0xFF22C55E), // green
+    Color(0xFF14B8A6), // teal
+    Color(0xFF06B6D4), // cyan
+    Color(0xFF3B82F6), // blue
+    Color(0xFF6366F1), // indigo
+    Color(0xFF8B5CF6), // violet
+    Color(0xFFEC4899), // pink
+    Color(0xFF64748B), // slate
+    Color(0xFFA6CEE3), // light blue
+  ];
+
+  /// Checkmark colour on dark tag swatches.
+  static const lightForeground = Color(0xFFFFFFFF);
+
+  /// Checkmark colour on light tag swatches.
+  static const darkForeground = Color(0xFF000000);
+}
