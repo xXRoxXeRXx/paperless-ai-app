@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Glyph: Material Icons "search" by Google, as in the app; see the Material Icons licence. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="1.6667"
+        android:scaleY="1.6667"
+        android:translateX="34"
+        android:translateY="34">
+        <path
+            android:fillColor="@color/shortcut_icon_foreground"
+            android:pathData="M15.516 14.016H14.719L14.438 13.734C15.422 12.609 15.984 11.109 15.984 9.516C15.984 5.906 13.078 3 9.516 3C5.906 3 3 5.906 3 9.516C3 13.078 5.906 15.984 9.516 15.984C11.109 15.984 12.609 15.422 13.734 14.438L14.016 14.719V15.516L18.984 20.484L20.484 18.984L15.516 14.016ZM9.516 14.016C7.031 14.016 5.016 12 5.016 9.516C5.016 7.031 7.031 5.016 9.516 5.016C12 5.016 14.016 7.031 14.016 9.516C14.016 12 12 14.016 9.516 14.016Z" />
+    </group>
+</vector>

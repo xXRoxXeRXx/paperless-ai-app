@@ -16,6 +16,7 @@ import 'package:paperless_ai/core/links/link_opener.dart';
 import 'package:paperless_ai/core/lock/device_authenticator.dart';
 import 'package:paperless_ai/core/logging/app_log.dart';
 import 'package:paperless_ai/core/share/share_service.dart';
+import 'package:paperless_ai/core/shortcuts/app_shortcuts.dart';
 import 'package:paperless_ai/core/theme/accent_controller.dart';
 import 'package:paperless_ai/core/upload/document_picker.dart';
 import 'package:paperless_ai/core/upload/share_intake.dart';
@@ -24,6 +25,7 @@ import 'fake_account_stores.dart';
 import 'fake_app_cache.dart';
 import 'fake_app_lock.dart';
 import 'fake_app_log_store.dart';
+import 'fake_app_shortcuts.dart';
 import 'fake_chat_history_store.dart';
 import 'fake_credential_store.dart';
 import 'fake_document_picker.dart';
@@ -49,6 +51,7 @@ Future<void> pumpTestApp(
   FakeChatHistoryStore? history,
   FakeDocumentPicker? picker,
   FakeShareIntake? shareIntake,
+  FakeAppShortcuts? shortcuts,
   FakeUploadStagingStore? uploadStaging,
   FakeDocumentScanner? scanner,
   FakeCameraPermission? camera,
@@ -87,6 +90,7 @@ Future<void> pumpTestApp(
           picker ?? FakeDocumentPicker(),
         ),
         shareIntakeProvider.overrideWithValue(shareIntake ?? FakeShareIntake()),
+        appShortcutsProvider.overrideWithValue(shortcuts ?? FakeAppShortcuts()),
         documentScannerProvider.overrideWithValue(
           scanner ?? FakeDocumentScanner(),
         ),

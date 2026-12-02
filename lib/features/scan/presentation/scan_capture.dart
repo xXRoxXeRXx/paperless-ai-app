@@ -14,11 +14,34 @@ import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../upload/presentation/upload_entry.dart';
 
+/// True while a scan runs, from the camera explanation to the scanner
+/// closing.
+class ScanInProgress extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void start() => state = true;
+
+  void finish() => state = false;
+}
+
+/// Whether a scan runs now, app-wide.
+final scanInProgressProvider = NotifierProvider<ScanInProgress, bool>(
+  ScanInProgress.new,
+);
+
 /// Scans paper with the system document scanner and hands the resulting PDF
 /// to the upload form. Nothing happens when the user cancels or the camera
-/// may not be used.
+/// may not be used, nor while another scan runs.
 Future<void> startScan(BuildContext context, WidgetRef ref) async {
-  final pdf = await _captureScan(context, ref);
+  if (ref.read(scanInProgressProvider)) return;
+  final scan = ref.read(scanInProgressProvider.notifier)..start();
+  final Uint8List? pdf;
+  try {
+    pdf = await _captureScan(context, ref);
+  } finally {
+    scan.finish();
+  }
   if (pdf == null || !context.mounted) return;
   final stamp = DateFormat('yyyy-MM-dd HHmm').format(ref.read(nowProvider)());
   final name = AppLocalizations.of(context).scanFileName(stamp);

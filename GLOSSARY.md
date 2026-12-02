@@ -57,6 +57,10 @@ _Avoid_: Upload state, OCR state
 One sign-in of the app: an Instance together with the API Key of one user there. The app can keep several Accounts on the device and works with one, the active Account, at a time; each keeps its own local data.
 _Avoid_: Profile, login, connection
 
+**Shortcut**:
+An action offered on the app icon (a long-press on Android and iOS) that opens one workflow directly: scanning paper, searching Documents or the Archive Chat. Shortcuts follow the active Account's Capabilities and always wait behind the app lock.
+_Avoid_: Quick action, app action, home screen action
+
 **API Key**:
 A personal, revocable credential issued by an Instance that authorises the app to act with a limited set of permissions.
 _Avoid_: Token, password

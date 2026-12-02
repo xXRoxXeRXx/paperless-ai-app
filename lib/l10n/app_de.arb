@@ -550,5 +550,8 @@
   "documentsBulkApply": "Anwenden",
   "documentsBulkEdited": "{count, plural, =1{1 Dokument geändert.} other{{count} Dokumente geändert.}}",
   "documentsBulkEditPartialFailure": "{failed} von {total} Dokumenten konnten nicht geändert werden. {reason}",
-  "documentsBulkEditFailed": "Die Dokumente konnten nicht geändert werden. {reason}"
+  "documentsBulkEditFailed": "Die Dokumente konnten nicht geändert werden. {reason}",
+  "shortcutScanPaper": "Papier scannen",
+  "shortcutSearchDocuments": "Dokumente durchsuchen",
+  "shortcutArchiveChat": "Archiv-Chat"
 }

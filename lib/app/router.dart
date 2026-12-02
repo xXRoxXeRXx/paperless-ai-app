@@ -18,6 +18,7 @@ import '../features/metadata/presentation/metadata_screen.dart';
 import '../features/settings/presentation/app_logs_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
 import '../features/shell/presentation/app_shell.dart';
+import '../features/shortcuts/presentation/launch_runner.dart';
 import '../features/start/presentation/start_screen.dart';
 import '../features/trash/presentation/trash_screen.dart';
 import '../features/upload/presentation/upload_screen.dart';
@@ -144,8 +145,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       // navigation stack; pages opened from a tab (Document Detail,
       // Document Chat, past chats, upload, ...) cover the whole shell.
       StatefulShellRoute.indexedStack(
+        // Shortcuts open their target from here, once the shell is up.
         builder: (context, state, navigationShell) =>
-            AppShell(navigationShell: navigationShell),
+            LaunchRunner(child: AppShell(navigationShell: navigationShell)),
         branches: [
           StatefulShellBranch(
             routes: [
