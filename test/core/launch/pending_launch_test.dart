@@ -1,37 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
-import 'package:paperless_ai/core/credentials/credential_store.dart';
-import 'package:paperless_ai/core/credentials/credentials.dart';
-import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/launch/pending_launch.dart';
 import 'package:paperless_ai/core/shortcuts/app_shortcuts.dart';
 
 import '../../support/fake_credential_store.dart';
-import '../../support/fake_instance.dart';
 import '../../support/test_container.dart';
 
 const _scan = ShortcutLaunch(AppShortcut.scanPaper);
-const _bobKey = 'pai_bbbb2222_B0bB0bB0bB0bB0bB0bB0bB0b';
-
-/// Anna (active) and Bob, at the same Instance.
-FakeCredentialStore _twoAccounts() {
-  final url = InstanceUrl.parse(FakeInstance.baseUrl);
-  return FakeCredentialStore()
-    ..accounts = AccountList(
-      accounts: [
-        Account(
-          id: 'a1',
-          credentials: Credentials(url: url, apiKey: FakeInstance.validKey),
-        ),
-        Account(
-          id: 'b2',
-          credentials: Credentials(url: url, apiKey: _bobKey),
-        ),
-      ],
-      activeId: 'a1',
-    );
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -72,7 +47,7 @@ void main() {
   test(
     'a target is dropped when another Account becomes active first',
     () async {
-      final container = testContainer(store: _twoAccounts());
+      final container = testContainer(store: twoAccountsStore());
       await container.read(connectionControllerProvider.future);
       container.read(pendingLaunchProvider.notifier).request(_scan);
 

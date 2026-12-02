@@ -49,3 +49,28 @@ class FakeCredentialStore implements CredentialStore {
   @override
   Future<void> clear() async => accounts = AccountList.empty;
 }
+
+/// Bob's API Key at the [FakeInstance]; add it to its `keys` to use it.
+const fakeBobApiKey = 'pai_bbbb2222_B0bB0bB0bB0bB0bB0bB0bB0b';
+
+/// Two Accounts at the [FakeInstance]: Anna (`a1`, active, with
+/// [FakeInstance.validKey]) and Bob (`b2`, with [fakeBobApiKey]).
+FakeCredentialStore twoAccountsStore() {
+  final url = InstanceUrl.parse(FakeInstance.baseUrl);
+  return FakeCredentialStore()
+    ..accounts = AccountList(
+      accounts: [
+        Account(
+          id: 'a1',
+          credentials: Credentials(url: url, apiKey: FakeInstance.validKey),
+          username: 'anna',
+        ),
+        Account(
+          id: 'b2',
+          credentials: Credentials(url: url, apiKey: fakeBobApiKey),
+          username: 'bob',
+        ),
+      ],
+      activeId: 'a1',
+    );
+}

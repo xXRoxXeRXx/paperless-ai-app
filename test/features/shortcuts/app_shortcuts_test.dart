@@ -1,14 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:paperless_ai/core/credentials/credential_store.dart';
-import 'package:paperless_ai/core/credentials/credentials.dart';
-import 'package:paperless_ai/core/instance/instance_url.dart';
-
-import '../../support/app_shell.dart';
 import '../../support/fake_app_shortcuts.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
+import '../../support/sign_in.dart';
 import '../../support/test_app.dart';
 
 /// Starts connected to an Instance that allows everything.
@@ -83,7 +79,7 @@ void main() {
     final shortcuts = FakeAppShortcuts();
     await _start(tester, shortcuts);
 
-    await _signOut(tester);
+    await signOutFromSettings(tester);
 
     expect(find.text('Connect to an Instance'), findsOneWidget);
     expect(shortcuts.items, isEmpty);
@@ -100,10 +96,10 @@ void main() {
       instance: FakeInstance(
         keys: {
           FakeInstance.validKey: const FakeApiKey(username: 'anna'),
-          _bobKey: FakeApiKey(username: 'bob', scopes: readOnly),
+          fakeBobApiKey: FakeApiKey(username: 'bob', scopes: readOnly),
         },
       ),
-      store: _twoAccounts(),
+      store: twoAccountsStore(),
       shortcuts: shortcuts,
     );
     expect(shortcuts.titles, contains('Scan paper'));
@@ -115,38 +111,32 @@ void main() {
 
     expect(shortcuts.titles, ['Search Documents', 'Archive Chat']);
   });
-}
 
-const _bobKey = 'pai_bbbb2222_B0bB0bB0bB0bB0bB0bB0bB0b';
-
-/// Anna (active) and Bob, at the same Instance.
-FakeCredentialStore _twoAccounts() {
-  final url = InstanceUrl.parse(FakeInstance.baseUrl);
-  return FakeCredentialStore()
-    ..accounts = AccountList(
-      accounts: [
-        Account(
-          id: 'a1',
-          credentials: Credentials(url: url, apiKey: FakeInstance.validKey),
-          username: 'anna',
-        ),
-        Account(
-          id: 'b2',
-          credentials: Credentials(url: url, apiKey: _bobKey),
-          username: 'bob',
-        ),
-      ],
-      activeId: 'a1',
+  testWidgets('while the Capabilities of the next Account are unknown, the '
+      'app icon offers no Shortcuts', (tester) async {
+    final shortcuts = FakeAppShortcuts();
+    final instance = FakeInstance(
+      keys: {
+        FakeInstance.validKey: const FakeApiKey(username: 'anna'),
+        fakeBobApiKey: const FakeApiKey(username: 'bob'),
+      },
     );
-}
+    await pumpTestApp(
+      tester,
+      locale: const Locale('en'),
+      instance: instance,
+      store: twoAccountsStore(),
+      shortcuts: shortcuts,
+    );
+    expect(shortcuts.items, isNotEmpty);
 
-/// Signs out of the active Account from Settings.
-Future<void> _signOut(WidgetTester tester) async {
-  await openSettings(tester);
-  final signOut = find.text('Sign out');
-  await tester.scrollUntilVisible(signOut, 100);
-  await tester.tap(signOut);
-  await tester.pumpAndSettle();
-  await tester.tap(find.widgetWithText(TextButton, 'Sign out'));
-  await tester.pumpAndSettle();
+    // Bob's Capabilities cannot be detected.
+    instance.networkFailure = FakeNetworkFailure.unreachable;
+    await tester.tap(find.byTooltip('Accounts'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('bob'));
+    await tester.pumpAndSettle();
+
+    expect(shortcuts.items, isEmpty);
+  });
 }

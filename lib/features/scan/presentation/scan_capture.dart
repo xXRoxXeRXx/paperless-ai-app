@@ -20,7 +20,9 @@ class ScanInProgress extends Notifier<bool> {
   @override
   bool build() => false;
 
-  void set(bool running) => state = running;
+  void start() => state = true;
+
+  void finish() => state = false;
 }
 
 /// Whether a scan runs now, app-wide.
@@ -32,14 +34,13 @@ final scanInProgressProvider = NotifierProvider<ScanInProgress, bool>(
 /// to the upload form. Nothing happens when the user cancels or the camera
 /// may not be used, nor while another scan runs.
 Future<void> startScan(BuildContext context, WidgetRef ref) async {
-  final running = ref.read(scanInProgressProvider.notifier);
   if (ref.read(scanInProgressProvider)) return;
-  running.set(true);
+  final scan = ref.read(scanInProgressProvider.notifier)..start();
   final Uint8List? pdf;
   try {
     pdf = await _captureScan(context, ref);
   } finally {
-    running.set(false);
+    scan.finish();
   }
   if (pdf == null || !context.mounted) return;
   final stamp = DateFormat('yyyy-MM-dd HHmm').format(ref.read(nowProvider)());

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/clock/now.dart';
+import '../../../core/launch/pending_launch.dart';
 import '../../../core/lock/app_lock_settings.dart';
 import '../../../core/lock/app_switcher_privacy.dart';
 import '../../../core/lock/device_authenticator.dart';
@@ -102,6 +103,10 @@ class AppLockController extends AsyncNotifier<AppLockState> {
     if (current == null || !current.locked || _authenticating) return;
     if (await _authenticate(prompt)) {
       state = AsyncData(state.requireValue.copyWith(locked: false));
+    } else {
+      // What a Shortcut asked to open was meant for right now; it does not
+      // open by surprise on some later unlock.
+      ref.read(pendingLaunchProvider.notifier).drop();
     }
   }
 

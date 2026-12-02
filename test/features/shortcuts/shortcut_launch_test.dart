@@ -12,6 +12,7 @@ import '../../support/fake_app_shortcuts.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_document_scanner.dart';
 import '../../support/fake_instance.dart';
+import '../../support/sign_in.dart';
 import '../../support/test_app.dart';
 
 final _archiveChat = find.byType(ArchiveChatScreen);
@@ -46,8 +47,23 @@ void main() {
     expect(_archiveChat, findsOneWidget);
   });
 
-  testWidgets('with the app lock on, a Shortcut waits behind the lock and '
-      'opens its target only once unlocked', (tester) async {
+  testWidgets('with the app lock on, a Shortcut opens its target once '
+      'unlocked', (tester) async {
+    await pumpTestApp(
+      tester,
+      locale: const Locale('en'),
+      store: FakeCredentialStore(fakeInstanceCredentials),
+      authenticator: FakeDeviceAuthenticator(),
+      preferences: await lockedPreferences(),
+      shortcuts: FakeAppShortcuts(launchedWith: AppShortcut.archiveChat),
+    );
+
+    expect(_lockScreen, findsNothing);
+    expect(_archiveChat, findsOneWidget);
+  });
+
+  testWidgets('a cancelled unlock drops the Shortcut: unlocking later opens '
+      'the app where it was', (tester) async {
     final authenticator = FakeDeviceAuthenticator(succeeds: false);
     await pumpTestApp(
       tester,
@@ -57,16 +73,35 @@ void main() {
       preferences: await lockedPreferences(),
       shortcuts: FakeAppShortcuts(launchedWith: AppShortcut.archiveChat),
     );
-
     expect(_lockScreen, findsOneWidget);
-    expect(_archiveChat, findsNothing);
 
     authenticator.succeeds = true;
     await tester.tap(find.text('Unlock'));
     await tester.pumpAndSettle();
 
     expect(_lockScreen, findsNothing);
-    expect(_archiveChat, findsOneWidget);
+    expect(overviewScreen, findsOneWidget);
+    expect(_archiveChat, findsNothing);
+  });
+
+  testWidgets('a Shortcut used while Settings are open is dropped', (
+    tester,
+  ) async {
+    final shortcuts = FakeAppShortcuts();
+    await pumpTestApp(
+      tester,
+      locale: const Locale('en'),
+      store: FakeCredentialStore(fakeInstanceCredentials),
+      shortcuts: shortcuts,
+    );
+    await openSettings(tester);
+
+    shortcuts.use(AppShortcut.archiveChat);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+
+    expect(_archiveChat, findsNothing);
   });
 
   testWidgets('without an Account a Shortcut is dropped: signing in later '
@@ -79,7 +114,7 @@ void main() {
     );
     expect(find.text('Connect to an Instance'), findsOneWidget);
 
-    await _signIn(tester);
+    await signInFromStart(tester);
 
     expect(overviewScreen, findsOneWidget);
     expect(_archiveChat, findsNothing);
@@ -106,8 +141,10 @@ void main() {
   testWidgets('with the app lock on, the scanner opens only once unlocked', (
     tester,
   ) async {
-    final authenticator = FakeDeviceAuthenticator(succeeds: false);
     final scanner = FakeDocumentScanner();
+    int? scansWhileLocked;
+    final authenticator = FakeDeviceAuthenticator()
+      ..whilePrompting = () async => scansWhileLocked = scanner.scans;
     await pumpTestApp(
       tester,
       locale: const Locale('en'),
@@ -118,13 +155,7 @@ void main() {
       shortcuts: FakeAppShortcuts(launchedWith: AppShortcut.scanPaper),
     );
 
-    expect(_lockScreen, findsOneWidget);
-    expect(scanner.scans, 0);
-
-    authenticator.succeeds = true;
-    await tester.tap(find.text('Unlock'));
-    await tester.pumpAndSettle();
-
+    expect(scansWhileLocked, 0);
     expect(scanner.scans, 1);
   });
 
@@ -218,28 +249,3 @@ bool _searchFocused(WidgetTester tester) => tester
     .hasFocus;
 
 final _lockScreen = find.byKey(const Key('appLock.screen'));
-
-/// Signs in to the [FakeInstance] from the start screen.
-Future<void> _signIn(WidgetTester tester) async {
-  await tester.tap(find.text('Connect to an Instance'));
-  await tester.pumpAndSettle();
-  await tester.enterText(
-    find.widgetWithText(TextField, 'Instance URL'),
-    FakeInstance.baseUrl,
-  );
-  await tester.tap(find.text('Next'));
-  await tester.pumpAndSettle();
-  await tester.enterText(
-    find.widgetWithText(TextField, 'Username'),
-    FakeInstance.validUsername,
-  );
-  await tester.enterText(
-    find.widgetWithText(TextField, 'Password'),
-    FakeInstance.validPassword,
-  );
-  final signInButton = find.widgetWithText(FilledButton, 'Sign in');
-  await tester.ensureVisible(signInButton);
-  await tester.pumpAndSettle();
-  await tester.tap(signInButton);
-  await tester.pumpAndSettle();
-}

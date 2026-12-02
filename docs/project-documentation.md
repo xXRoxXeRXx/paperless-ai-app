@@ -230,8 +230,8 @@ stateDiagram-v2
 
 A redirect cannot keep a target across `/loading`, so Shortcuts on the app icon never navigate directly:
 
-1. `AppShortcutsScope` (`features/shortcuts`, wraps the app) publishes the Shortcuts the active Account's Capabilities allow (none while disconnected or before Capabilities are known), localized, and hands each used Shortcut to `pendingLaunchProvider` (`core/launch`).
-2. `PendingLaunchController` keeps one `LaunchTarget`. It drops it when the connection settles on anything but `Connected`, or when another Account becomes active first.
+1. `AppShortcutsScope` (`features/shortcuts`, wraps the app) publishes the Shortcuts the active Account's Capabilities allow (none while disconnected, or while Capabilities are being detected or failed), localized, and hands each used Shortcut to `pendingLaunchProvider` (`core/launch`).
+2. `PendingLaunchController` keeps one `LaunchTarget`. It drops it when the connection settles on anything but `Connected`, when another Account becomes active first, or when an unlock is cancelled or fails. A Shortcut used while Settings show (outside the App Shell) is dropped as well.
 3. `LaunchRunner` wraps the App Shell, so it runs only while connected. It opens the target once the app is in the foreground and the app lock is unlocked, and ignores it while a dialog, sheet or scan is open.
 
 ---

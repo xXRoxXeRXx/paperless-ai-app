@@ -39,11 +39,11 @@ class PendingLaunchController extends Notifier<LaunchTarget?> {
       if (state == null || next.isLoading && !next.hasValue) return;
       final status = next.value;
       if (next.hasError || status is! Connected) {
-        _drop();
+        drop();
       } else if (_accountId == null) {
         _accountId = status.account.id;
       } else if (_accountId != status.account.id) {
-        _drop();
+        drop();
       }
     });
     return null;
@@ -64,11 +64,12 @@ class PendingLaunchController extends Notifier<LaunchTarget?> {
   /// Hands out the waiting target and forgets it.
   LaunchTarget? take() {
     final target = state;
-    _drop();
+    drop();
     return target;
   }
 
-  void _drop() {
+  /// Forgets the waiting target, such as when the user did not unlock.
+  void drop() {
     _accountId = null;
     state = null;
   }
