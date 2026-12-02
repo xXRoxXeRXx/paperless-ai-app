@@ -197,6 +197,25 @@ class Capabilities {
   bool get canDownloadZip =>
       canRead && isVersionAtLeast(instanceVersion, bulkDownloadMinimumVersion);
 
+  /// Whether the Instance supports Document Notes (Built-in Archive,
+  /// Paperless-AI 4.8.1+) and the API Key may read Documents.
+  bool get canReadNotes =>
+      archiveMode == ArchiveMode.builtIn &&
+      canRead &&
+      isVersionAtLeast(instanceVersion, notesMinimumVersion);
+
+  /// Whether the user may add a note to a Document belonging to [libraryId].
+  /// Needs [canReadNotes], the `write` scope, and (with Libraries) write access
+  /// (`editor`, `owner`, or admin) to that Library.
+  bool canAddNote({int? libraryId}) =>
+      canReadNotes && canWrite && _hasLibraryAccess(uploadLibraries, libraryId);
+
+  /// Whether the user may delete a note for which the Instance reported
+  /// [noteCanDelete]. Needs [canReadNotes], the `write` scope, and
+  /// [noteCanDelete].
+  bool canDeleteNote({required bool noteCanDelete}) =>
+      canReadNotes && canWrite && noteCanDelete;
+
   /// Whether the user may change the metadata of a Document belonging to
   /// [libraryId] (title, date, correspondent, document type, tags,
   /// Library). Needs the `write` scope; in the Built-in Archive with

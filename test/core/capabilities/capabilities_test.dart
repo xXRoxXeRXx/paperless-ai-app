@@ -469,4 +469,78 @@ void main() {
       expect(caps!.canEditDocument(libraryId: 1), isFalse);
     });
   });
+
+  group('Document Notes', () {
+    setUp(() => instance.version = '4.8.1');
+
+    test('Built-in Archive 4.8.1+ allows reading notes and gates adding by '
+        'Library role', () async {
+      instance.libraries = const [
+        FakeLibrary(id: 1, name: 'Owned', role: 'owner'),
+        FakeLibrary(id: 2, name: 'Edited', role: 'editor'),
+        FakeLibrary(id: 3, name: 'Viewed', role: 'viewer'),
+      ];
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canReadNotes, isTrue);
+      expect(caps.canAddNote(libraryId: 1), isTrue);
+      expect(caps.canAddNote(libraryId: 2), isTrue);
+      expect(caps.canAddNote(libraryId: 3), isFalse);
+      expect(caps.canDeleteNote(noteCanDelete: true), isTrue);
+      expect(caps.canDeleteNote(noteCanDelete: false), isFalse);
+    });
+
+    test('admin with null Library role may add notes', () async {
+      useKey(const FakeApiKey(scopes: FakeApiKey.allScopes, role: 'admin'));
+      instance.libraries = const [
+        FakeLibrary(id: 1, name: 'Archive', role: null),
+      ];
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canReadNotes, isTrue);
+      expect(caps.canAddNote(libraryId: 1), isTrue);
+    });
+
+    test('read-only key can read notes but neither add nor delete', () async {
+      useKey(const FakeApiKey(scopes: {'read'}));
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canReadNotes, isTrue);
+      expect(caps.canAddNote(libraryId: 1), isFalse);
+      expect(caps.canDeleteNote(noteCanDelete: true), isFalse);
+    });
+
+    test('hidden without the read scope', () async {
+      useKey(const FakeApiKey(scopes: {'write'}));
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canReadNotes, isFalse);
+      expect(caps.canAddNote(libraryId: 1), isFalse);
+      expect(caps.canDeleteNote(noteCanDelete: true), isFalse);
+    });
+
+    test('hidden on Paperless-AI older than 4.8.1', () async {
+      instance.version = '4.8.0';
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canReadNotes, isFalse);
+      expect(caps.canAddNote(libraryId: 1), isFalse);
+      expect(caps.canDeleteNote(noteCanDelete: true), isFalse);
+    });
+
+    test('hidden in Companion Mode even on 4.8.1+', () async {
+      instance.archiveMode = FakeArchiveMode.paperless;
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canReadNotes, isFalse);
+      expect(caps.canAddNote(), isFalse);
+      expect(caps.canDeleteNote(noteCanDelete: true), isFalse);
+    });
+  });
 }

@@ -2659,5 +2659,75 @@
   "shortcutArchiveChat": "Archive Chat",
   "@shortcutArchiveChat": {
     "description": "Shortcut on the app icon (long-press) that opens the Archive Chat. Keep it short."
+  },
+  "notesTitle": "Notes",
+  "@notesTitle": {
+    "description": "Document detail app bar tooltip and Notes sheet title."
+  },
+  "notesNewSection": "New note",
+  "@notesNewSection": {
+    "description": "Notes sheet: section heading above the note composer."
+  },
+  "notesFieldLabel": "Note",
+  "@notesFieldLabel": {
+    "description": "Notes sheet: label of the multiline note text field."
+  },
+  "notesFieldHint": "Write a note…",
+  "@notesFieldHint": {
+    "description": "Notes sheet: hint inside the note text field."
+  },
+  "notesAdd": "Add note",
+  "@notesAdd": {
+    "description": "Notes sheet: button that submits a new note."
+  },
+  "notesAdded": "Note added.",
+  "@notesAdded": {
+    "description": "Notes sheet: snackbar after a note was added."
+  },
+  "notesAddFailed": "Could not add the note: {reason}",
+  "@notesAddFailed": {
+    "description": "Notes sheet: snackbar when adding a note failed.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "notesDelete": "Delete note",
+  "@notesDelete": {
+    "description": "Notes sheet: tooltip of the delete icon button on a note."
+  },
+  "notesDeleteConfirmTitle": "Delete note?",
+  "@notesDeleteConfirmTitle": {
+    "description": "Notes sheet: confirmation dialog title before deleting a note."
+  },
+  "notesDeleteConfirmBody": "This note will be permanently deleted from your Instance.",
+  "@notesDeleteConfirmBody": {
+    "description": "Notes sheet: confirmation dialog body before deleting a note."
+  },
+  "notesDeleted": "Note deleted.",
+  "@notesDeleted": {
+    "description": "Notes sheet: snackbar after a note was deleted."
+  },
+  "notesDeleteFailed": "Could not delete the note: {reason}",
+  "@notesDeleteFailed": {
+    "description": "Notes sheet: snackbar when deleting a note failed.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "notesEmptyTitle": "No notes yet",
+  "@notesEmptyTitle": {
+    "description": "Notes sheet: empty state title when a Document has no notes."
+  },
+  "notesEmptyBody": "Notes are searchable across your archive.",
+  "@notesEmptyBody": {
+    "description": "Notes sheet: empty state explanation when a Document has no notes."
+  },
+  "notesLoadFailed": "Could not load the notes",
+  "@notesLoadFailed": {
+    "description": "Notes sheet: error state title when loading notes failed."
   }
 }

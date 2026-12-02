@@ -13,6 +13,7 @@ import 'document_detail.dart';
 import 'document_facets.dart';
 import 'document_file.dart';
 import 'document_metadata.dart';
+import 'document_note.dart';
 import 'document_query.dart';
 import 'document_update.dart';
 import 'semantic_match.dart';
@@ -144,6 +145,33 @@ class DocumentsRepository {
   /// working at once.
   Future<void> revokeShareLink(int id) =>
       _client.delete('/api/share-links/$id');
+
+  /// `GET /api/documents/<id>/notes`: the notes on Document [documentId],
+  /// newest first (Built-in Archive, Paperless-AI 4.8.1+).
+  Future<List<DocumentNote>> fetchNotes(int documentId) async {
+    final json = await _client.getJson('/api/documents/$documentId/notes');
+    return _parseNotes(json);
+  }
+
+  /// `POST /api/documents/<id>/notes`: adds a note with [text] to Document
+  /// [documentId] and returns the updated list of notes.
+  Future<List<DocumentNote>> addNote(int documentId, String text) async {
+    final json = await _client.postJson('/api/documents/$documentId/notes', {
+      'text': text,
+    });
+    if (json is! List) throw const NotPaperlessAiError();
+    return _parseNotes(json);
+  }
+
+  /// `DELETE /api/documents/<id>/notes/<noteId>`: deletes one note from
+  /// Document [documentId].
+  Future<void> deleteNote(int documentId, int noteId) =>
+      _client.delete('/api/documents/$documentId/notes/$noteId');
+
+  static List<DocumentNote> _parseNotes(Object? json) => [
+    if (json is List)
+      for (final item in json) ?DocumentNote.tryParse(item),
+  ];
 
   /// `DELETE /api/documents/<id>`: permanently deletes one Document on the
   /// Instance and removes its cached file and thumbnail from the device.

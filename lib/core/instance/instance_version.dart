@@ -6,6 +6,10 @@ const minimumInstanceVersion = '4.8.0';
 /// (`GET /api/documents/download`).
 const bulkDownloadMinimumVersion = '4.8.1';
 
+/// Oldest Paperless-AI version that supports Document Notes
+/// (`GET /api/documents/:id/notes`).
+const notesMinimumVersion = '4.8.1';
+
 /// Whether [version] (for example `4.8.0` or `4.9.0-beta.1`) is at least
 /// [minimumInstanceVersion]. Unparseable versions are not supported.
 bool isSupportedVersion(String version) =>

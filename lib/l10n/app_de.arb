@@ -553,5 +553,20 @@
   "documentsBulkEditFailed": "Die Dokumente konnten nicht geändert werden. {reason}",
   "shortcutScanPaper": "Papier scannen",
   "shortcutSearchDocuments": "Dokumente durchsuchen",
-  "shortcutArchiveChat": "Archiv-Chat"
+  "shortcutArchiveChat": "Archiv-Chat",
+  "notesTitle": "Notizen",
+  "notesNewSection": "Neue Notiz",
+  "notesFieldLabel": "Notiz",
+  "notesFieldHint": "Notiz schreiben…",
+  "notesAdd": "Notiz hinzufügen",
+  "notesAdded": "Notiz hinzugefügt.",
+  "notesAddFailed": "Notiz konnte nicht hinzugefügt werden: {reason}",
+  "notesDelete": "Notiz löschen",
+  "notesDeleteConfirmTitle": "Notiz löschen?",
+  "notesDeleteConfirmBody": "Diese Notiz wird dauerhaft von deiner Instanz gelöscht.",
+  "notesDeleted": "Notiz gelöscht.",
+  "notesDeleteFailed": "Notiz konnte nicht gelöscht werden: {reason}",
+  "notesEmptyTitle": "Noch keine Notizen",
+  "notesEmptyBody": "Notizen werden in der Archivsuche gefunden.",
+  "notesLoadFailed": "Notizen konnten nicht geladen werden"
 }

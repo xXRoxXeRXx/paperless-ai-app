@@ -372,6 +372,7 @@ Each function gets an `Access` value: `available`, `missingPermission`, `disable
 | `upload` | `upload` scope; with Libraries at least one writable Library |
 | `calendar` | `read` scope **and** `features.calendar` |
 | `shareLinksAvailable` / `canShareLinks(libraryId)` | Built-in Archive, `archive.shareLinks` (Paperless-AI 4.8.1+, switched on), `read` **and** `write` scopes; with Libraries also write access (editor/owner/admin) to that Library |
+| `canReadNotes` / `canAddNote(libraryId)` / `canDeleteNote` | Built-in Archive on Paperless-AI 4.8.1+ with `read` scope; adding also requires `write` scope and Library write access (editor/owner/admin); deleting requires `write` scope and Instance-reported `note.canDelete` |
 | `hasLibraries`, `libraries`, `uploadLibraries` | Built-in Archive only |
 | Semantic search | `chat` scope (`semanticSearchAvailableProvider`) |
 
@@ -400,6 +401,9 @@ Every endpoint the app calls (all relative to the Instance URL, all with `x-api-
 | `GET /api/documents/:id/share-links` | Share Links of a Document | `DocumentsRepository` |
 | `POST /api/documents/:id/share-links` | Create a Share Link `{expiresInDays \| expiresAt: null, fileVersion}` | `DocumentsRepository` |
 | `DELETE /api/share-links/:id` | Revoke a Share Link | `DocumentsRepository` |
+| `GET /api/documents/:id/notes` | List notes on a Document (Built-in Archive, 4.8.1+) | `DocumentsRepository` |
+| `POST /api/documents/:id/notes` | Add a note `{text}` (returns the updated notes list) | `DocumentsRepository` |
+| `DELETE /api/documents/:id/notes/:noteId` | Delete one note | `DocumentsRepository` |
 | `POST /api/documents/upload` | Multipart upload, one file per request, `Idempotency-Key` header | `UploadRepository` |
 | `GET /api/metadata` | Names of tags, correspondents, document types | `DocumentsRepository` |
 | `POST /api/rag/search` | Semantic search `{query}` | `DocumentsRepository` |
@@ -425,6 +429,7 @@ The first tab. A floating search app bar (a full-width `OverviewSearch` with the
 - **Semantic search.** `POST /api/rag/search`, no paging or filters; results shown with snippets (`SnippetText` renders `<mark>` highlights as text, never HTML). Requires the `chat` scope.
 - **Detail.** Metadata, tags (tapping filters the list), PDF viewer (`pdfrx`) or image, share / open in another app, Document Chat entry, delete (with confirmation, only if `canDeleteDocument`).
 - **Share Links.** Only if `canShareLinks` for the Document's Library: a sheet (`ShareLinksSheet`, `shareLinksProvider`) creates links (1 day, 7 days by default, 30 days, 1 year or until revoked; archived PDF or original file when `has_archive`), lists them with status, downloads, last access and creator, and copies, shares (`ShareService.shareText`, not for expired links) or revokes them after confirmation. Links without an `http(s)` URL are dropped.
+- **Document Notes.** Built-in Archive on Paperless-AI 4.8.1+ (`canReadNotes`): an app bar action with a `Badge.count` from `note_count` opens `DocumentNotesSheet` (`documentNotesProvider`) to read notes newest first with selectable text, add notes when `canAddNote` holds for the Document's Library, and delete notes with confirmation when `canDeleteNote` holds, keeping `documentDetailProvider` in sync.
 - **Swipe to delete.** In the list, swiping a Document row towards the end (or the screen-reader action "Delete") asks for confirmation and then deletes it, only if `canDeleteDocument` for its Library; it is off while selecting several (`document_list_view.dart`).
 - **Multi-select.** Long-press starts selecting several Documents to delete them together (`document_multiselect.dart`); the selection resets when the connection or query changes.
 - **Caching.** Thumbnails (`thumb/<id>`) and files (`file/<id>`) go read-through the `AppCache`; reopening a Document is instant.

@@ -24,6 +24,9 @@ class AppOutlinedTextField extends StatefulWidget {
     this.autofillHints,
     this.keyboardType,
     this.textInputAction,
+    this.minLines,
+    this.maxLines = 1,
+    this.maxLength,
     this.onSubmitted,
   });
 
@@ -50,6 +53,9 @@ class AppOutlinedTextField extends StatefulWidget {
   final Iterable<String>? autofillHints;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
+  final int? minLines;
+  final int? maxLines;
+  final int? maxLength;
   final ValueChanged<String>? onSubmitted;
 
   @override
@@ -104,6 +110,9 @@ class _AppOutlinedTextFieldState extends State<AppOutlinedTextField> {
       autofillHints: widget.autofillHints,
       keyboardType: widget.keyboardType,
       textInputAction: widget.textInputAction,
+      minLines: widget.obscureText ? 1 : widget.minLines,
+      maxLines: widget.obscureText ? 1 : widget.maxLines,
+      maxLength: widget.maxLength,
       onSubmitted: widget.onSubmitted,
       decoration: InputDecoration(
         labelText: widget.label,

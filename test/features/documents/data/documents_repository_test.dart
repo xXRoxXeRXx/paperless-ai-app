@@ -317,4 +317,61 @@ void main() {
       },
     );
   });
+
+  group('Document Notes', () {
+    setUp(() {
+      instance
+        ..version = '4.8.1'
+        ..documents = const [FakeDocument(42)];
+    });
+
+    test('lists the notes of a Document', () async {
+      instance.noteRecords[42] = [
+        {
+          'id': 2,
+          'text': 'Follow-up call scheduled',
+          'createdAt': 1732900000000,
+          'author': 'Bob',
+          'canDelete': false,
+        },
+        {
+          'id': 1,
+          'text': 'Paid by bank transfer',
+          'createdAt': 1732800000000,
+          'user': {'id': 2, 'username': 'alice', 'displayName': 'Alice'},
+          'author': 'Alice',
+          'canDelete': true,
+        },
+      ];
+
+      final notes = await repository().fetchNotes(42);
+
+      expect(notes, hasLength(2));
+      expect(notes[0].id, 2);
+      expect(notes[0].author, 'Bob');
+      expect(notes[0].canDelete, isFalse);
+      expect(notes[1].id, 1);
+      expect(notes[1].text, 'Paid by bank transfer');
+      expect(notes[1].author, 'Alice');
+      expect(notes[1].canDelete, isTrue);
+    });
+
+    test('adds a note and returns the updated list', () async {
+      final notes = await repository().addNote(42, 'Paid on 2 April');
+
+      expect(instance.noteRequests.single, {'text': 'Paid on 2 April'});
+      expect(notes, hasLength(1));
+      expect(notes.single.text, 'Paid on 2 April');
+      expect(notes.single.canDelete, isTrue);
+    });
+
+    test('deletes a note', () async {
+      final repo = repository();
+      final created = await repo.addNote(42, 'Temporary note');
+
+      await repo.deleteNote(42, created.single.id);
+
+      expect(await repo.fetchNotes(42), isEmpty);
+    });
+  });
 }

@@ -18,6 +18,7 @@ class DocumentDetail extends DocumentRow {
     this.originalFileName,
     this.content,
     this.hasArchive = false,
+    this.noteCount,
   });
 
   /// The name of the file as it was uploaded, for example `scan.pdf`.
@@ -30,6 +31,10 @@ class DocumentDetail extends DocumentRow {
   /// Share Link may hand out either.
   final bool hasArchive;
 
+  /// `note_count`: number of notes on the Document (Paperless-AI 4.8.1+
+  /// Built-in Archive); null when absent.
+  final int? noteCount;
+
   /// Parses the detail; null when [json] has no id.
   static DocumentDetail? tryParse(Object? json) {
     final row = DocumentRow.tryParse(json);
@@ -38,6 +43,7 @@ class DocumentDetail extends DocumentRow {
     final name = map['original_file_name'];
     final rawContent = map['content'];
     final trimmedContent = rawContent is String ? rawContent.trim() : null;
+    final rawNoteCount = map['note_count'];
     return DocumentDetail(
       id: row.id,
       title: row.title,
@@ -55,6 +61,7 @@ class DocumentDetail extends DocumentRow {
           ? trimmedContent
           : null,
       hasArchive: map['has_archive'] == true,
+      noteCount: rawNoteCount is int && rawNoteCount >= 0 ? rawNoteCount : null,
     );
   }
 }

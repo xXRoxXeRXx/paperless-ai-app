@@ -18,6 +18,7 @@ import 'document_detail_controller.dart';
 import 'document_details_view.dart';
 import 'document_edit_sheet.dart';
 import 'document_file_view.dart';
+import 'document_notes_sheet.dart';
 import 'share_links_sheet.dart';
 
 enum _MenuAction { edit, download, share, shareLinks, openInOtherApp, delete }
@@ -153,6 +154,13 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
         DocumentDetailsView(documentId: widget.documentId, scroll: scroll),
   );
 
+  void _showNotes(BuildContext context) => showAppBottomSheet(
+    context,
+    initialSize: 0.6,
+    builder: (context, scroll) =>
+        DocumentNotesSheet(documentId: widget.documentId, scroll: scroll),
+  );
+
   void _showShareLinks(BuildContext context) => showAppBottomSheet(
     context,
     builder: (context, scroll) =>
@@ -176,6 +184,8 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
     final canSearch = !gone && (file.value?.isPdf ?? false);
     final caps = ref.watch(capabilitiesProvider).value;
     final canChat = caps?.documentChat.isAvailable ?? false;
+    final canNotes = !gone && (caps?.canReadNotes ?? false);
+    final noteCount = detail.value?.noteCount ?? 0;
     final canDelete =
         !gone &&
         !busy &&
@@ -211,6 +221,16 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
               tooltip: l10n.chatAskAboutDocument,
               icon: Icons.forum_outlined,
               onPressed: () => _openChat(context),
+            ),
+          if (canNotes)
+            AppIconButton.widget(
+              tooltip: l10n.notesTitle,
+              icon: Badge.count(
+                count: noteCount,
+                isLabelVisible: noteCount > 0,
+                child: const Icon(Icons.sticky_note_2_outlined),
+              ),
+              onPressed: () => _showNotes(context),
             ),
           if (!gone)
             AppIconButton(
