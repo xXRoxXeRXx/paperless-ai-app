@@ -9,6 +9,7 @@ import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/logging/app_log.dart';
 import 'package:paperless_ai/core/notifications/local_notifications.dart';
+import 'package:paperless_ai/core/pinned_documents/pinned_documents_store.dart';
 import 'package:paperless_ai/core/preferences/preference_store.dart';
 import 'package:paperless_ai/core/share/share_service.dart';
 import 'package:paperless_ai/core/upload/upload_staging_store.dart';
@@ -21,6 +22,7 @@ import 'fake_chat_history_store.dart';
 import 'fake_credential_store.dart';
 import 'fake_instance.dart';
 import 'fake_local_notifications.dart';
+import 'fake_pinned_documents_store.dart';
 import 'fake_preference_store.dart';
 import 'fake_share_service.dart';
 import 'fake_upload_staging_store.dart';
@@ -38,6 +40,7 @@ ProviderContainer testContainer({
   FakeShareService? share,
   FakeLocalNotifications? notifications,
   FakeChatHistoryStore? history,
+  FakePinnedDocumentsStore? pinnedDocuments,
   FakePreferenceStore? preferences,
   FakeUploadStagingStore? uploadStaging,
   FakeAppLogStore? logs,
@@ -54,6 +57,7 @@ ProviderContainer testContainer({
       ...accountStoreOverrides(
         cache: cache,
         history: history,
+        pinnedDocuments: pinnedDocuments,
         uploadStaging: uploadStaging,
         accountStores: accountStores,
       ),
@@ -79,11 +83,13 @@ ProviderContainer testContainer({
 List<Override> accountStoreOverrides({
   FakeAppCache? cache,
   FakeChatHistoryStore? history,
+  FakePinnedDocumentsStore? pinnedDocuments,
   FakeUploadStagingStore? uploadStaging,
   FakeAccountStores? accountStores,
 }) {
   final sharedCache = cache ?? FakeAppCache();
   final sharedHistory = history ?? FakeChatHistoryStore();
+  final sharedPinned = pinnedDocuments ?? FakePinnedDocumentsStore();
   final sharedStaging = uploadStaging ?? FakeUploadStagingStore();
   return [
     appCacheForAccountProvider.overrideWith(
@@ -91,6 +97,9 @@ List<Override> accountStoreOverrides({
     ),
     chatHistoryStoreForAccountProvider.overrideWith(
       (ref, id) => accountStores?.historyOf(id) ?? sharedHistory,
+    ),
+    pinnedDocumentsStoreForAccountProvider.overrideWith(
+      (ref, id) => accountStores?.pinnedDocumentsOf(id) ?? sharedPinned,
     ),
     uploadStagingStoreForAccountProvider.overrideWith(
       (ref, id) => accountStores?.uploadStagingOf(id) ?? sharedStaging,

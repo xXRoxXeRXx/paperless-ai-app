@@ -1,5 +1,6 @@
 import 'fake_app_cache.dart';
 import 'fake_chat_history_store.dart';
+import 'fake_pinned_documents_store.dart';
 import 'fake_upload_staging_store.dart';
 
 /// Separate fakes of the device stores that hold one Account's data, one
@@ -8,6 +9,7 @@ import 'fake_upload_staging_store.dart';
 class FakeAccountStores {
   final Map<String, FakeAppCache> caches = {};
   final Map<String, FakeChatHistoryStore> histories = {};
+  final Map<String, FakePinnedDocumentsStore> pinnedDocuments = {};
   final Map<String, FakeUploadStagingStore> uploadStagings = {};
 
   FakeAppCache cacheOf(String accountId) =>
@@ -15,6 +17,9 @@ class FakeAccountStores {
 
   FakeChatHistoryStore historyOf(String accountId) =>
       histories.putIfAbsent(accountId, FakeChatHistoryStore.new);
+
+  FakePinnedDocumentsStore pinnedDocumentsOf(String accountId) =>
+      pinnedDocuments.putIfAbsent(accountId, FakePinnedDocumentsStore.new);
 
   FakeUploadStagingStore uploadStagingOf(String accountId) =>
       uploadStagings.putIfAbsent(accountId, FakeUploadStagingStore.new);

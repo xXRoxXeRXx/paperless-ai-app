@@ -587,5 +587,12 @@
   "calendarAddToCalendar": "Zum Kalender hinzufügen",
   "calendarAddFailed": "Der Termin konnte nicht an eine Kalender-App übergeben werden",
   "reminderLeadDays": "{count, plural, =1{1 Tag vorher} other{{count} Tage vorher}}",
-  "calendarIcsDescription": "Aus dem Dokument: {document}"
+  "calendarIcsDescription": "Aus dem Dokument: {document}",
+  "homePinnedDocuments": "Angeheftete Dokumente",
+  "detailPin": "An Übersicht anheften",
+  "detailUnpin": "Von Übersicht lösen",
+  "detailPinned": "Für den schnellen Offline-Zugriff angeheftet",
+  "detailUnpinned": "Von angehefteten Dokumenten entfernt",
+  "detailPinFailed": "Dokument konnte nicht offline gespeichert werden",
+  "pinnedUnpinAction": "Lösen"
 }

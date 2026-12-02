@@ -12,6 +12,7 @@ import '../../upload/presentation/add_document_fab.dart';
 import 'overview_greeting.dart';
 import 'overview_search.dart';
 import 'overview_stats.dart';
+import 'pinned_documents.dart';
 import 'recent_chats.dart';
 import 'recent_documents.dart';
 import 'upcoming_events.dart';
@@ -70,6 +71,7 @@ class HomeScreen extends ConsumerWidget {
                 sliver: SliverList.list(
                   children: [
                     const OverviewGreeting(),
+                    const PinnedDocuments(),
                     CapabilitiesStateView(
                       builder: (context, capabilities) => Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,

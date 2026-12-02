@@ -8,6 +8,7 @@ import '../data/documents_repository.dart';
 import 'document_detail_controller.dart';
 import 'document_list_controller.dart';
 import 'document_selection.dart';
+import 'pinned_documents_controller.dart';
 import 'semantic_search_controller.dart';
 
 /// Outcome of deleting several Documents at once.
@@ -108,6 +109,11 @@ class DocumentDeleter {
       } catch (_) {
         // The Document is gone either way; a Document Chat left on the
         // device is harmless and must not report the delete as failed.
+      }
+      try {
+        await _ref.read(pinnedDocumentsProvider.notifier).unpin(id);
+      } catch (_) {
+        // Best-effort cleanup; must not report the delete as failed.
       }
     }
     return const DocumentDeleted();

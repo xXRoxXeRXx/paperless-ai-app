@@ -8,6 +8,7 @@ import '../../../core/connection/connection_controller.dart';
 import '../../../core/instance/cursor_page.dart';
 import '../../../core/instance/instance_client.dart';
 import '../../../core/instance/instance_error.dart';
+import '../../../core/pinned_documents/pinned_documents_store.dart';
 import 'document.dart';
 import 'document_detail.dart';
 import 'document_facets.dart';
@@ -23,7 +24,11 @@ import 'share_link.dart';
 /// thumbnails. Everything goes through [InstanceClient]; thumbnails are
 /// kept in the [AppCache].
 class DocumentsRepository {
-  DocumentsRepository({required this._client, required this._cache});
+  DocumentsRepository({
+    required this._client,
+    required this._cache,
+    this._pinnedDocuments,
+  });
 
   /// How many Documents one list page holds, unless a caller asks for
   /// another number.
@@ -34,6 +39,7 @@ class DocumentsRepository {
 
   final InstanceClient _client;
   final AppCache _cache;
+  final PinnedDocumentsStore? _pinnedDocuments;
 
   /// One page of `GET /api/documents` for [query]. Pass the previous
   /// page's [CursorPage.nextCursor] as [cursor] with the same [query].
@@ -196,31 +202,38 @@ class DocumentsRepository {
     onProgress: onProgress,
   );
 
-  /// The file of Document [id], from the [AppCache] when it holds it,
-  /// otherwise from the Instance (and then cached, so reopening is
-  /// instant).
+  /// The file of Document [id], from the [AppCache] or offline pinned store
+  /// when available, otherwise from the Instance (and then cached, so
+  /// reopening is instant).
   Future<DocumentFile> file(int id) async {
     final (:bytes, :contentType) = await _readThrough(
       'file/$id',
       '/api/documents/$id/file',
+      readPinned: () => _pinnedDocuments?.readFile(id),
     );
     return DocumentFile.fromBytes(bytes, contentType: contentType);
   }
 
-  /// The thumbnail of Document [id], from the [AppCache] when it holds it,
-  /// otherwise from the Instance (and then cached).
-  Future<Uint8List> thumbnail(int id) async =>
-      (await _readThrough('thumb/$id', '/api/documents/$id/thumb')).bytes;
+  /// The thumbnail of Document [id], from the [AppCache] or offline pinned
+  /// store when available, otherwise from the Instance (and then cached).
+  Future<Uint8List> thumbnail(int id) async => (await _readThrough(
+    'thumb/$id',
+    '/api/documents/$id/thumb',
+    readPinned: () => _pinnedDocuments?.readThumbnail(id),
+  )).bytes;
 
-  /// The bytes cached under [key], or else those at [path] on the
-  /// Instance, which are then cached. The content type is known only for
-  /// bytes that came from the Instance.
+  /// The bytes cached under [key], or kept offline for a pinned Document, or
+  /// else those at [path] on the Instance, which are then cached. The content
+  /// type is known only for bytes that came from the Instance.
   Future<({Uint8List bytes, String? contentType})> _readThrough(
     String key,
-    String path,
-  ) async {
+    String path, {
+    Future<Uint8List?>? Function()? readPinned,
+  }) async {
     final cached = await _cache.read(key);
     if (cached != null) return (bytes: cached, contentType: null);
+    final pinned = await readPinned?.call();
+    if (pinned != null) return (bytes: pinned, contentType: null);
     final file = await _client.getBinary(path);
     await _cache.write(key, file.bytes);
     return (bytes: file.bytes, contentType: file.contentType);
@@ -234,5 +247,6 @@ final documentsRepositoryProvider = Provider<DocumentsRepository?>((ref) {
   return DocumentsRepository(
     client: client,
     cache: ref.watch(appCacheProvider),
+    pinnedDocuments: ref.watch(pinnedDocumentsStoreProvider),
   );
 });

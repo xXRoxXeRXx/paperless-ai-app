@@ -34,6 +34,7 @@ import 'fake_document_scanner.dart';
 import 'fake_link_opener.dart';
 import 'fake_instance.dart';
 import 'fake_local_notifications.dart';
+import 'fake_pinned_documents_store.dart';
 import 'fake_preference_store.dart';
 import 'fake_share_intake.dart';
 import 'fake_share_service.dart';
@@ -51,6 +52,7 @@ Future<void> pumpTestApp(
   FakeAppCache? cache,
   FakeShareService? share,
   FakeChatHistoryStore? history,
+  FakePinnedDocumentsStore? pinnedDocuments,
   FakeDocumentPicker? picker,
   FakeShareIntake? shareIntake,
   FakeAppShortcuts? shortcuts,
@@ -85,6 +87,7 @@ Future<void> pumpTestApp(
         ...accountStoreOverrides(
           cache: cache,
           history: history,
+          pinnedDocuments: pinnedDocuments,
           uploadStaging: uploadStaging,
           accountStores: accountStores,
         ),

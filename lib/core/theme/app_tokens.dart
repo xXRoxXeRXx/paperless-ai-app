@@ -289,6 +289,11 @@ abstract final class AppCardTokens {
 
   /// Aspect ratio of a card's top media preview (4:3).
   static const mediaAspectRatio = 4 / 3;
+
+  /// Width of a compact card in the Overview's horizontal Pinned Documents
+  /// strip: fits roughly two and a third cards on a phone so horizontal
+  /// scrolling is immediately visible.
+  static const pinnedCardWidth = 148.0;
 }
 
 /// The Material 3 (Expressive) list, as Jetpack Compose `ListTokens`

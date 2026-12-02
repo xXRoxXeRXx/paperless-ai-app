@@ -18,10 +18,20 @@ import 'document_detail_controller.dart';
 import 'document_details_view.dart';
 import 'document_edit_sheet.dart';
 import 'document_file_view.dart';
+import 'document_list_controller.dart';
 import 'document_notes_sheet.dart';
+import 'pinned_documents_controller.dart';
 import 'share_links_sheet.dart';
 
-enum _MenuAction { edit, download, share, shareLinks, openInOtherApp, delete }
+enum _MenuAction {
+  togglePin,
+  edit,
+  download,
+  share,
+  shareLinks,
+  openInOtherApp,
+  delete,
+}
 
 /// One Document: the file edge to edge in an in-app viewer (with in-document
 /// search for PDFs), its metadata and extracted text in a sheet from the app
@@ -130,8 +140,49 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
     }
   }
 
+  Future<void> _togglePin(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final notifier = ref.read(pinnedDocumentsProvider.notifier);
+    final isPinned = ref.read(isDocumentPinnedProvider(widget.documentId));
+
+    if (isPinned) {
+      await notifier.unpin(widget.documentId);
+      if (messenger.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(l10n.detailUnpinned)));
+      }
+      return;
+    }
+
+    final detail = ref.read(documentDetailProvider(widget.documentId)).value;
+    final file = ref.read(documentFileProvider(widget.documentId)).value;
+    final metadata = ref.read(documentMetadataProvider).value;
+    final correspondent = detail?.correspondentId == null
+        ? null
+        : metadata?.correspondentName(
+            detail!.correspondentId!,
+            libraryId: detail.libraryId,
+          );
+    final title =
+        detail?.title ?? l10n.detailFallbackFileName('${widget.documentId}');
+
+    final outcome = await notifier.pin(
+      widget.documentId,
+      title: title,
+      correspondent: correspondent,
+      fileBytes: file?.bytes,
+    );
+    if (!messenger.mounted) return;
+    final message = switch (outcome) {
+      PinOutcome.pinned => l10n.detailPinned,
+      PinOutcome.failed => l10n.detailPinFailed,
+    };
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+
   void _onMenuAction(BuildContext context, _MenuAction action) =>
       switch (action) {
+        _MenuAction.togglePin => _togglePin(context),
         _MenuAction.edit => showDocumentEditSheet(
           context,
           ref,
@@ -178,9 +229,12 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
     final l10n = AppLocalizations.of(context);
     final detail = ref.watch(documentDetailProvider(widget.documentId));
     final file = ref.watch(documentFileProvider(widget.documentId));
+    final pinned = ref.watch(pinnedDocumentProvider(widget.documentId));
+    final isPinned = pinned != null;
     final busy = ref.watch(documentDetailControllerProvider(widget.documentId));
     final gone = _isGone(detail.error);
     final canHandOver = file.hasValue && !busy;
+    final canPin = isPinned || (!gone && (file.hasValue || detail.hasValue));
     final canSearch = !gone && (file.value?.isPdf ?? false);
     final caps = ref.watch(capabilitiesProvider).value;
     final canChat = caps?.documentChat.isAvailable ?? false;
@@ -200,13 +254,14 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
         detail.hasValue &&
         (caps?.canEditDocument(libraryId: detail.value!.libraryId) ?? false);
     final menuEnabled =
-        !busy && (file.hasValue || canDelete || canShareLinks || canEdit);
+        !busy &&
+        (canPin || file.hasValue || canDelete || canShareLinks || canEdit);
 
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: !widget.besideList,
         title: Text(
-          detail.value?.title ?? l10n.documentsTitle,
+          detail.value?.title ?? pinned?.title ?? l10n.documentsTitle,
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
@@ -242,6 +297,12 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
             tooltip: l10n.detailMoreActions,
             enabled: menuEnabled,
             options: [
+              if (canPin)
+                AppMenuOption(
+                  value: _MenuAction.togglePin,
+                  label: isPinned ? l10n.detailUnpin : l10n.detailPin,
+                  icon: isPinned ? Icons.push_pin : Icons.push_pin_outlined,
+                ),
               if (canEdit)
                 AppMenuOption(
                   value: _MenuAction.edit,

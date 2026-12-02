@@ -2818,5 +2818,33 @@
         "type": "String"
       }
     }
+  },
+  "homePinnedDocuments": "Pinned documents",
+  "@homePinnedDocuments": {
+    "description": "Overview: heading above the horizontal strip of pinned Documents."
+  },
+  "detailPin": "Pin to overview",
+  "@detailPin": {
+    "description": "Document detail overflow menu: pin the Document to the Overview and save it for offline reading."
+  },
+  "detailUnpin": "Unpin from overview",
+  "@detailUnpin": {
+    "description": "Document detail overflow menu: remove the Document from the Overview's pinned strip and delete its offline copy."
+  },
+  "detailPinned": "Pinned for quick offline access",
+  "@detailPinned": {
+    "description": "Snackbar after pinning a Document."
+  },
+  "detailUnpinned": "Removed from pinned documents",
+  "@detailUnpinned": {
+    "description": "Snackbar after unpinning a Document."
+  },
+  "detailPinFailed": "Could not save document for offline access",
+  "@detailPinFailed": {
+    "description": "Snackbar when pinning a Document fails because its file could not be downloaded or saved."
+  },
+  "pinnedUnpinAction": "Unpin",
+  "@pinnedUnpinAction": {
+    "description": "Tooltip of the button on a pinned Document card on the Overview that unpins it."
   }
 }

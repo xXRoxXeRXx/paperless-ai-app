@@ -1,0 +1,113 @@
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/clock/now.dart';
+import '../../../core/pinned_documents/pinned_documents_store.dart';
+import '../data/documents_repository.dart';
+
+/// Result of pinning a Document for quick access and offline reading.
+enum PinOutcome { pinned, failed }
+
+/// Owns the active Account's pinned Documents: loads them from
+/// [PinnedDocumentsStore], pins a Document together with its offline file and
+/// thumbnail, and unpins it.
+class PinnedDocumentsController extends AsyncNotifier<List<PinnedDocument>> {
+  @override
+  Future<List<PinnedDocument>> build() {
+    final store = ref.watch(pinnedDocumentsStoreProvider);
+    return store.readAll();
+  }
+
+  /// Pins Document [documentId] and saves its file and thumbnail for offline
+  /// reading. Uses [fileBytes] when already loaded; otherwise downloads them
+  /// through [DocumentsRepository]. Returns [PinOutcome.failed] when the file
+  /// cannot be obtained.
+  Future<PinOutcome> pin(
+    int documentId, {
+    required String title,
+    String? correspondent,
+    Uint8List? fileBytes,
+  }) async {
+    final store = ref.read(pinnedDocumentsStoreProvider);
+    final repository = ref.read(documentsRepositoryProvider);
+
+    var resolvedFileBytes = fileBytes;
+    if (resolvedFileBytes == null) {
+      if (repository == null) return PinOutcome.failed;
+      try {
+        final file = await repository.file(documentId);
+        resolvedFileBytes = file.bytes;
+      } on Object {
+        return PinOutcome.failed;
+      }
+    }
+
+    Uint8List? thumbBytes;
+    if (repository != null) {
+      try {
+        thumbBytes = await repository.thumbnail(documentId);
+      } on Object {
+        // Thumbnails are optional; the Document file is still available offline.
+      }
+    }
+
+    final entry = PinnedDocument(
+      documentId: documentId,
+      title: title,
+      correspondent: correspondent,
+      pinnedAt: ref.read(nowProvider)().toUtc(),
+    );
+
+    try {
+      await store.save(
+        entry,
+        fileBytes: resolvedFileBytes,
+        thumbnailBytes: thumbBytes,
+      );
+    } on Object {
+      return PinOutcome.failed;
+    }
+
+    if (ref.mounted) {
+      state = AsyncData(await store.readAll());
+    }
+    return PinOutcome.pinned;
+  }
+
+  /// Unpins Document [documentId] and deletes its offline file and thumbnail.
+  Future<void> unpin(int documentId) async {
+    final store = ref.read(pinnedDocumentsStoreProvider);
+    await store.remove(documentId);
+    if (ref.mounted) {
+      final current = state.value;
+      if (current != null) {
+        state = AsyncData([
+          for (final existing in current)
+            if (existing.documentId != documentId) existing,
+        ]);
+      }
+    }
+  }
+}
+
+/// The active Account's pinned Documents, most recently pinned first.
+final pinnedDocumentsProvider =
+    AsyncNotifierProvider<PinnedDocumentsController, List<PinnedDocument>>(
+      PinnedDocumentsController.new,
+    );
+
+/// The pinned entry for Document [id], or null when it is not pinned.
+final pinnedDocumentProvider = Provider.family<PinnedDocument?, int>((ref, id) {
+  final pinned = ref.watch(pinnedDocumentsProvider).value;
+  if (pinned == null) return null;
+  for (final entry in pinned) {
+    if (entry.documentId == id) return entry;
+  }
+  return null;
+});
+
+/// Whether Document [id] is currently pinned for the active Account.
+final isDocumentPinnedProvider = Provider.family<bool, int>(
+  (ref, id) => ref.watch(pinnedDocumentProvider(id)) != null,
+);
