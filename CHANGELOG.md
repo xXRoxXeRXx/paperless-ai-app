@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-02
+
 ### Added
 - **Two-column Overview layout** on tablets and landscape screens (`>= 840dp`): arranges pinned and recent Documents beside upcoming Calendar dates and recent chats in a unified scrollable view, while centring the Overview search bar at reading width.
 - **Pinned Documents** on the Overview: pin a Document from its overflow menu to keep it in a compact horizontal quick-access strip on the Overview together with an offline copy of its file and thumbnail (stored per Account in persistent app storage, excluded from device backups, and removed when unpinned, deleted, or signing out).
