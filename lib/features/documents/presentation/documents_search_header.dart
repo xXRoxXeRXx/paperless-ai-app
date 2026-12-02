@@ -95,9 +95,16 @@ class _DocumentsSearchHeaderState extends ConsumerState<DocumentsSearchHeader> {
     if (ref.read(documentsSearchFocusRequestProvider)) _takeFocus();
   }
 
-  void _publishDraft() => ref
-      .read(documentsSearchDraftProvider.notifier)
-      ._edit(_focus.hasFocus ? _text.text : null);
+  /// Whether a picked Recent Search is letting go of the focus, so the
+  /// words it puts in the field offer no Recent Searches meanwhile.
+  bool _lettingGo = false;
+
+  void _publishDraft() {
+    if (!_focus.hasFocus) _lettingGo = false;
+    ref
+        .read(documentsSearchDraftProvider.notifier)
+        ._edit(_focus.hasFocus && !_lettingGo ? _text.text : null);
+  }
 
   /// Focuses the field once it shows, which opens the keyboard.
   void _takeFocus() {
@@ -131,6 +138,7 @@ class _DocumentsSearchHeaderState extends ConsumerState<DocumentsSearchHeader> {
           .read(documentsSearchDraftProvider.notifier)
           ._takePicked();
       if (picked == null) return;
+      _lettingGo = true;
       _text.text = picked;
       _focus.unfocus();
     });

@@ -76,10 +76,7 @@ void main() {
 
       final badge = tester.widget<Badge>(find.byType(Badge));
       expect(badge.isLabelVisible, isTrue);
-      expect(
-        find.descendant(of: find.byType(Badge), matching: find.text('2')),
-        findsOneWidget,
-      );
+      expect(find.descendant(of: find.byType(Badge), matching: find.text('2')), findsOneWidget);
     });
 
     testWidgets('is hidden on Paperless-AI 4.8.0', (tester) async {
@@ -121,10 +118,7 @@ void main() {
       final addButton = find.widgetWithText(FilledButton, 'Add note');
       expect(tester.widget<FilledButton>(addButton).onPressed, isNull);
 
-      await tester.enterText(
-        find.byType(TextField),
-        '  Paid by bank transfer  ',
-      );
+      await tester.enterText(find.byType(TextField), '  Paid by bank transfer  ');
       await tester.pump();
       expect(tester.widget<FilledButton>(addButton).onPressed, isNotNull);
 
@@ -135,10 +129,7 @@ void main() {
       expect(find.text('No notes yet'), findsNothing);
       expect(find.text('Paid by bank transfer'), findsOneWidget);
       expect(find.text('Note added.'), findsOneWidget);
-      expect(
-        tester.widget<TextField>(find.byType(TextField)).controller!.text,
-        isEmpty,
-      );
+      expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
       expect(find.byType(AppSelectableArea), findsOneWidget);
       final badge = tester.widget<Badge>(find.byType(Badge));
       expect(badge.isLabelVisible, isTrue);
@@ -227,8 +218,8 @@ void main() {
       await _openNotes(tester);
       instance.failRequest = (request) =>
           request.method == 'POST' && request.uri.path.endsWith('/notes')
-          ? 500
-          : null;
+              ? 500
+              : null;
 
       await tester.enterText(find.byType(TextField), 'Will fail');
       await tester.pump();
@@ -236,10 +227,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.textContaining('Could not add the note'), findsOneWidget);
-      expect(
-        tester.widget<TextField>(find.byType(TextField)).controller!.text,
-        'Will fail',
-      );
+      expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'Will fail');
     });
   });
 }

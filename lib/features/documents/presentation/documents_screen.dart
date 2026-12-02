@@ -361,8 +361,8 @@ class _DocumentListPane extends ConsumerWidget {
                         onPick: (query) => searchRecentKeywords(ref, query),
                       ),
                     ),
-                  ),
-                if (recents.isEmpty)
+                  )
+                else ...[
                   SliverToBoxAdapter(
                     child: IgnorePointer(
                       ignoring: multiselect.isActive,
@@ -401,11 +401,11 @@ class _DocumentListPane extends ConsumerWidget {
                       ),
                     ),
                   ),
-                if (recents.isEmpty)
                   SliverIgnorePointer(
                     ignoring: multiselect.isBusy,
                     sliver: const DocumentListSliver(),
                   ),
+                ],
               ],
             ),
           ),

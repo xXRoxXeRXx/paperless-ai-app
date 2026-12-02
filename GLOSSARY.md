@@ -63,7 +63,8 @@ _Avoid_: Quick action, app action, home screen action
 
 **Recent Search**:
 A search the user submitted earlier on this device, keyword or semantic, offered again to repeat it with one tap. Recent Searches belong to the active Account, never leave the device, and are deleted on sign-out.
-_Avoid_: Search history entry, saved search, suggestion
+_Avoid_: Saved search, search suggestion
+In code, the Recent Searches of an Account are its search history (SearchHistoryStore, searchHistoryProvider).
 
 **API Key**:
 A personal, revocable credential issued by an Instance that authorises the app to act with a limited set of permissions.
