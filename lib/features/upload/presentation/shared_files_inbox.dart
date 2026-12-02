@@ -20,9 +20,9 @@ class SharedFilesInbox {
     unawaited(intake.initialFiles().then(_receive));
 
     final router = _ref.read(routerProvider);
-    router.routerDelegate.addListener(_deliver);
+    router.routerDelegate.addListener(_deliverLater);
     _ref.onDispose(() {
-      router.routerDelegate.removeListener(_deliver);
+      router.routerDelegate.removeListener(_deliverLater);
       unawaited(_subscription.cancel());
     });
   }
@@ -44,6 +44,11 @@ class SharedFilesInbox {
     _waiting.addAll(supported);
     _deliver();
   }
+
+  /// The router moves while the new connection is still being handed to
+  /// the providers that depend on it; delivering right then could stage
+  /// the files with the client of the previous connection.
+  void _deliverLater() => scheduleMicrotask(_deliver);
 
   /// Opens the waiting files once the router shows a connected screen.
   void _deliver() {
