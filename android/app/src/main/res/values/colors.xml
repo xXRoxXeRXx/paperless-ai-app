@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#FFFFFF</color>
+    <!-- App icon Shortcuts: the Iris accent where the system has no
+         dynamic colour (Android 8 to 11). -->
+    <color name="shortcut_icon_background">#E5DEFF</color>
+    <color name="shortcut_icon_foreground">#5B3FF3</color>
 </resources>

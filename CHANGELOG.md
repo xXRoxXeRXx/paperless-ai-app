@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- **Shortcuts** on the app icon (long-press): *Scan paper*, *Search Documents* and *Archive Chat* open their workflow directly. Only what the active Account's Capabilities allow is offered, and with the app lock on a Shortcut opens only after unlocking.
+- **Shortcuts** on the app icon (long-press): *Scan paper*, *Search Documents* and *Archive Chat*, each with its icon in the app's accent (the system colour on Android 12+), open their workflow directly. Only what the active Account's Capabilities allow is offered, and with the app lock on a Shortcut opens only after unlocking.
 - **Several Accounts**: tap the user avatar on the Overview to see every Account on the device, switch to another one, or add one (another Instance, or another user on the same Instance). Each Account keeps its own cached files, chat history and uploads; signing out removes only the active Account and continues with the next one.
 - **Edit details** of a Document from its overflow menu: change the title, created date, correspondent, document type, tags and (Built-in Archive) Library, where the API Key has the `write` scope and write access to the Library.
 - Multi-select **Edit selected** menu on the Documents overview to add or remove tags and set the correspondent or document type of all selected Documents at once; Documents that could not be changed stay selected.

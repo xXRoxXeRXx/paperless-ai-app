@@ -4,9 +4,15 @@ import 'package:quick_actions/quick_actions.dart';
 /// The Shortcuts the app offers on its icon (a long-press on Android and
 /// iOS).
 enum AppShortcut {
-  scanPaper,
-  searchDocuments,
-  archiveChat;
+  scanPaper('shortcut_scan_paper'),
+  searchDocuments('shortcut_search_documents'),
+  archiveChat('shortcut_archive_chat');
+
+  const AppShortcut(this.icon);
+
+  /// The native image the app icon menu shows beside the title: an
+  /// Android drawable and an iOS asset catalog image of this name.
+  final String icon;
 
   /// The id the platform hands back when the Shortcut is used.
   String get type => name;
@@ -66,7 +72,11 @@ class DeviceAppShortcuts implements AppShortcuts {
       ? _plugin.clearShortcutItems()
       : _plugin.setShortcutItems([
           for (final item in items)
-            ShortcutItem(type: item.shortcut.type, localizedTitle: item.title),
+            ShortcutItem(
+              type: item.shortcut.type,
+              localizedTitle: item.title,
+              icon: item.shortcut.icon,
+            ),
         ]);
 }
 
