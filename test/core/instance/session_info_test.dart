@@ -103,4 +103,30 @@ void main() {
       expect(session?.archive?.hasTrash, isFalse);
     });
   });
+  group('SessionInfo.tryParse archive.shareLinks', () {
+    SessionInfo? parse(Map<String, Object?> archive) =>
+        SessionInfo.tryParse({..._sessionJson(), 'archive': archive});
+
+    test('is true when the Built-in Archive reports shareLinks: true', () {
+      final session = parse({
+        'mode': 'builtin',
+        'capabilities': {'libraries': true},
+        'shareLinks': true,
+      });
+
+      expect(session?.archive?.shareLinks, isTrue);
+    });
+
+    test('is false when shareLinks is false', () {
+      final session = parse({'mode': 'builtin', 'shareLinks': false});
+
+      expect(session?.archive?.shareLinks, isFalse);
+    });
+
+    test('is false when shareLinks is absent (Paperless-AI 4.8.0)', () {
+      final session = parse({'mode': 'builtin'});
+
+      expect(session?.archive?.shareLinks, isFalse);
+    });
+  });
 }

@@ -45,6 +45,10 @@ The appointments, due dates and deadlines the Instance found in Documents, each 
 _Avoid_: Events, reminders, agenda
 In code, one entry is a CalendarEvent (and CalendarEventItem, UpcomingEvents), mirroring the events field of the Instance's calendar API. That is an accepted internal name; UI copy and prose still say Calendar, never Events.
 
+**Share Link**:
+A secret, public URL through which people without an account may open one Document of the Built-in Archive, until it expires or is revoked.
+_Avoid_: Public link, share URL
+
 **Processing Status**:
 Whether an uploaded Document is still pending, processed, failed or skipped on the Instance.
 _Avoid_: Upload state, OCR state

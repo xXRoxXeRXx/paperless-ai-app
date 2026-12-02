@@ -17,14 +17,15 @@ import 'document_delete_feedback.dart';
 import 'document_detail_controller.dart';
 import 'document_details_view.dart';
 import 'document_file_view.dart';
+import 'share_links_sheet.dart';
 
-enum _MenuAction { download, share, openInOtherApp, delete }
+enum _MenuAction { download, share, shareLinks, openInOtherApp, delete }
 
 /// One Document: the file edge to edge in an in-app viewer (with in-document
 /// search for PDFs), its metadata and extracted text in a sheet from the app
-/// bar, with download, share, "open in another app" and (when permitted)
-/// delete in the app bar's overflow menu and, when the Capabilities allow it,
-/// a Document Chat about it.
+/// bar, with download, share, Share Links (when permitted), "open in another
+/// app" and (when permitted) delete in the app bar's overflow menu and, when
+/// the Capabilities allow it, a Document Chat about it.
 class DocumentDetailScreen extends ConsumerStatefulWidget {
   const DocumentDetailScreen({
     super.key,
@@ -131,6 +132,7 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
       switch (action) {
         _MenuAction.download => _download(context),
         _MenuAction.share => _handOver(context, share: true),
+        _MenuAction.shareLinks => _showShareLinks(context),
         _MenuAction.openInOtherApp => _handOver(context, share: false),
         _MenuAction.delete => _delete(context),
       };
@@ -143,6 +145,12 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
     initialSize: 0.6,
     builder: (context, scroll) =>
         DocumentDetailsView(documentId: widget.documentId, scroll: scroll),
+  );
+
+  void _showShareLinks(BuildContext context) => showAppBottomSheet(
+    context,
+    builder: (context, scroll) =>
+        ShareLinksSheet(documentId: widget.documentId, scroll: scroll),
   );
 
   void _toggleSearch() => setState(() => _searchOpen = !_searchOpen);
@@ -167,7 +175,11 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
         !busy &&
         detail.hasValue &&
         (caps?.canDeleteDocument(libraryId: detail.value!.libraryId) ?? false);
-    final menuEnabled = !busy && (file.hasValue || canDelete);
+    final canShareLinks =
+        !gone &&
+        detail.hasValue &&
+        (caps?.canShareLinks(libraryId: detail.value!.libraryId) ?? false);
+    final menuEnabled = !busy && (file.hasValue || canDelete || canShareLinks);
 
     return Scaffold(
       appBar: AppBar(
@@ -211,6 +223,12 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
                 icon: Icons.share_outlined,
                 enabled: canHandOver,
               ),
+              if (canShareLinks)
+                AppMenuOption(
+                  value: _MenuAction.shareLinks,
+                  label: l10n.shareLinks,
+                  icon: Icons.link,
+                ),
               AppMenuOption(
                 value: _MenuAction.openInOtherApp,
                 label: l10n.detailOpenInOtherApp,

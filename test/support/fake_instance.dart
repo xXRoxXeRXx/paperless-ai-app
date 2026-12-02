@@ -155,6 +155,7 @@ class FakeDocument {
     this.snippet,
     this.hasThumbnail = true,
     this.content,
+    this.hasArchive = false,
     String? originalFileName,
   }) : title = title ?? 'Document $id',
        originalFileName = originalFileName ?? 'scan_$id.pdf';
@@ -192,6 +193,9 @@ class FakeDocument {
   /// The name of the uploaded file.
   final String originalFileName;
 
+  /// `has_archive`: an archived PDF exists beside the original file.
+  final bool hasArchive;
+
   FakeDocument withStatus(String? status) => FakeDocument(
     id,
     title: title,
@@ -207,6 +211,7 @@ class FakeDocument {
     snippet: snippet,
     hasThumbnail: hasThumbnail,
     content: content,
+    hasArchive: hasArchive,
     originalFileName: originalFileName,
   );
 }
@@ -426,6 +431,22 @@ class FakeInstance implements HttpClientAdapter {
 
   /// Whether `archive.capabilities.manageMetadata` is true.
   bool manageMetadata = true;
+
+  /// `archive.shareLinks` (Paperless-AI 4.8.1+); null leaves it out, as
+  /// 4.8.0 does. Creating a Share Link needs it true.
+  bool? shareLinks;
+
+  /// The Share Links of all Documents, as `ShareLinkInfo` JSON, newest
+  /// first, as `GET /api/documents/<id>/share-links` lists them.
+  List<Map<String, Object?>> shareLinkRecords = [];
+
+  /// The bodies of `POST /api/documents/<id>/share-links`, in order.
+  final List<Object?> shareLinkRequests = [];
+
+  /// The clock behind `createdAt` and `expiresAt` of new Share Links.
+  DateTime shareLinkNow = DateTime.utc(2026, 12, 1, 9);
+
+  int _nextShareLinkId = 1;
 
   int _nextMetadataId = 100;
 
@@ -883,6 +904,7 @@ class FakeInstance implements HttpClientAdapter {
         'manageMetadata': manageMetadata,
       },
       'trashUrl': null,
+      'shareLinks': ?shareLinks,
     },
     FakeArchiveMode.paperless => {
       'mode': 'paperless',
@@ -898,6 +920,7 @@ class FakeInstance implements HttpClientAdapter {
         'manageMetadata': manageMetadata,
       },
       'trashUrl': 'https://paperless.example/trash',
+      'shareLinks': ?shareLinks,
     },
   };
 
@@ -941,9 +964,77 @@ class FakeInstance implements HttpClientAdapter {
       return _json(200, {
         ...fake._row(document, searched: false),
         'content': document.content,
+        'has_archive': document.hasArchive,
         'url': '/documents/${document.id}',
         'role': null,
       });
+    }),
+    _Route('GET', r'/api/documents/(\d+)/share-links', 'read', (
+      fake,
+      options,
+      m,
+    ) {
+      final denied = fake._shareLinkAccess(options, int.parse(m.group(1)!));
+      if (denied != null) return denied;
+      final id = int.parse(m.group(1)!);
+      return _json(200, [
+        for (final link in fake.shareLinkRecords)
+          if (link['documentId'] == id) link,
+      ]);
+    }),
+    _Route('POST', r'/api/documents/(\d+)/share-links', 'write', (
+      fake,
+      options,
+      m,
+    ) {
+      final id = int.parse(m.group(1)!);
+      final denied = fake._shareLinkAccess(options, id);
+      if (denied != null) return denied;
+      if (fake.shareLinks != true) {
+        return _json(403, {
+          'error': 'Share links are switched off',
+          'code': 'share_links_off',
+        });
+      }
+      final body = options.data;
+      fake.shareLinkRequests.add(body);
+      if (body is! Map) return _json(400, {'error': 'Invalid body'});
+      final days = body['expiresInDays'];
+      final at = body['expiresAt'];
+      if ((days != null && at != null) ||
+          (days != null && (days is! int || days < 1 || days > 3650))) {
+        return _json(400, {'error': 'Invalid expiry', 'code': 'bad_expiry'});
+      }
+      final now = fake.shareLinkNow.millisecondsSinceEpoch;
+      final linkId = fake._nextShareLinkId++;
+      final link = <String, Object?>{
+        'id': linkId,
+        'documentId': id,
+        'url': '${FakeInstance.baseUrl}/share/slug$linkId',
+        'createdAt': now,
+        'createdBy': fake.keys[_presentedKey(options)]?.username,
+        'expiresAt': days is int ? now + days * 86400000 : at,
+        'expired': false,
+        'fileVersion': body['fileVersion'] ?? 'archive',
+        'downloads': 0,
+        'lastAccessAt': null,
+      };
+      fake.shareLinkRecords = [link, ...fake.shareLinkRecords];
+      return _json(201, link);
+    }),
+    _Route('DELETE', r'/api/share-links/(\d+)', 'write', (fake, options, m) {
+      final id = int.parse(m.group(1)!);
+      final link = fake.shareLinkRecords
+          .where((l) => l['id'] == id)
+          .firstOrNull;
+      if (link == null) return _json(404, {'error': 'Share link not found'});
+      final denied = fake._shareLinkAccess(options, link['documentId']! as int);
+      if (denied != null) return denied;
+      fake.shareLinkRecords = [
+        for (final l in fake.shareLinkRecords)
+          if (l['id'] != id) l,
+      ];
+      return _json(200, {'ok': true});
     }),
     _Route('GET', r'/api/trash', 'read', (fake, options, _) {
       if (fake.archiveMode != FakeArchiveMode.builtin) {
@@ -1668,6 +1759,20 @@ class FakeInstance implements HttpClientAdapter {
       case 'document-types':
         documentTypes = items;
     }
+  }
+
+  /// Null when the caller may manage the Share Links of Document [id]
+  /// (Built-in Archive, write access to its Library); else the answer.
+  ResponseBody? _shareLinkAccess(RequestOptions options, int id) {
+    if (archiveMode != FakeArchiveMode.builtin) {
+      return _json(409, {'error': 'Share links need the built-in archive'});
+    }
+    final document = _document(id);
+    if (document == null) return _json(404, {'error': 'Document not found'});
+    if (!_canEditMetadataLibrary(options, _libraryOf(document))) {
+      return _json(403, {'error': 'Forbidden'});
+    }
+    return null;
   }
 
   bool _canEditMetadataLibrary(RequestOptions options, int? libraryId) {

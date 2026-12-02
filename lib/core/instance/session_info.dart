@@ -14,6 +14,7 @@ class ArchiveInfo {
     required this.hasLibraries,
     this.hasTrash = false,
     this.canManageMetadata = true,
+    this.shareLinks = false,
   });
 
   final ArchiveMode mode;
@@ -28,6 +29,11 @@ class ArchiveInfo {
   /// `archive.capabilities.manageMetadata`: whether the Instance supports
   /// creating, editing and deleting tags, correspondents and document types.
   final bool canManageMetadata;
+
+  /// `archive.shareLinks`: the Instance lets Documents be shared through
+  /// public Share Links (Built-in Archive, Paperless-AI 4.8.1+, switched on
+  /// in its settings). Absent on older Instances, so false there.
+  final bool shareLinks;
 }
 
 /// A user's role on the Instance.
@@ -140,6 +146,7 @@ class SessionInfo {
           hasTrash: capabilities is Map && capabilities['trash'] == 'native',
           canManageMetadata:
               capabilities is! Map || capabilities['manageMetadata'] != false,
+          shareLinks: archiveJson['shareLinks'] == true,
         );
       }
     }

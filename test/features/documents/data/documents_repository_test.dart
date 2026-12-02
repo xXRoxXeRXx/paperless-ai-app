@@ -6,6 +6,7 @@ import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/features/documents/data/document_query.dart';
 import 'package:paperless_ai/features/documents/data/documents_repository.dart';
+import 'package:paperless_ai/features/documents/data/share_link.dart';
 
 import '../../../support/fake_app_cache.dart';
 import '../../../support/fake_instance.dart';
@@ -118,5 +119,128 @@ void main() {
     expect(req.method, 'GET');
     expect(req.uri.path, '/api/documents/download');
     expect(req.uri.queryParameters, {'ids': '12,34', 'original': 'true'});
+  });
+  group('Share Links', () {
+    setUp(() {
+      instance
+        ..shareLinks = true
+        ..documents = const [FakeDocument(42, hasArchive: true)];
+    });
+
+    test('the detail says whether an archived PDF exists', () async {
+      expect((await repository().fetchDocument(42)).hasArchive, isTrue);
+
+      instance.documents = const [FakeDocument(42)];
+      expect((await repository().fetchDocument(42)).hasArchive, isFalse);
+    });
+
+    test('lists the Share Links of a Document', () async {
+      instance.shareLinkRecords = [
+        {
+          'id': 7,
+          'documentId': 42,
+          'url': 'https://fake.instance/share/abc',
+          'createdAt': 1732800000000,
+          'createdBy': 'alice',
+          'expiresAt': 1733404800000,
+          'expired': false,
+          'fileVersion': 'original',
+          'downloads': 2,
+          'lastAccessAt': 1732810000000,
+        },
+        {
+          'id': 8,
+          'documentId': 43,
+          'url': 'https://fake.instance/share/other',
+          'createdAt': 1732800000000,
+        },
+      ];
+
+      final links = await repository().fetchShareLinks(42);
+
+      expect(links, hasLength(1));
+      final link = links.single;
+      expect(link.id, 7);
+      expect(link.documentId, 42);
+      expect(link.url, 'https://fake.instance/share/abc');
+      expect(link.createdAt, DateTime.utc(2024, 11, 28, 13, 20));
+      expect(link.createdBy, 'alice');
+      expect(link.expiresAt, DateTime.utc(2024, 12, 5, 13, 20));
+      expect(link.expired, isFalse);
+      expect(link.fileVersion, ShareLinkFileVersion.original);
+      expect(link.downloads, 2);
+      expect(link.lastAccessAt, isNotNull);
+    });
+
+    test('leaves out links without an http(s) URL', () {
+      expect(
+        ShareLink.tryParse({
+          'id': 1,
+          'documentId': 42,
+          'url': 'javascript:alert(1)',
+          'createdAt': 1,
+        }),
+        isNull,
+      );
+    });
+
+    test('a link without expiry is valid until revoked', () {
+      final link = ShareLink.tryParse({
+        'id': 1,
+        'documentId': 42,
+        'url': 'https://fake.instance/share/x',
+        'createdAt': 1,
+        'expiresAt': null,
+      })!;
+
+      expect(link.expiresAt, isNull);
+      expect(link.expired, isFalse);
+      expect(link.fileVersion, ShareLinkFileVersion.archive);
+      expect(link.downloads, 0);
+    });
+
+    test('creates a link that expires after some days', () async {
+      final link = await repository().createShareLink(
+        42,
+        expiresInDays: 7,
+        fileVersion: ShareLinkFileVersion.original,
+      );
+
+      expect(instance.shareLinkRequests.single, {
+        'expiresInDays': 7,
+        'fileVersion': 'original',
+      });
+      expect(link.documentId, 42);
+      expect(link.fileVersion, ShareLinkFileVersion.original);
+      expect(link.expiresAt, DateTime.utc(2026, 12, 8, 9));
+    });
+
+    test('creates a link valid until revoked', () async {
+      final link = await repository().createShareLink(42);
+
+      expect(instance.shareLinkRequests.single, {
+        'expiresAt': null,
+        'fileVersion': 'archive',
+      });
+      expect(link.expiresAt, isNull);
+    });
+
+    test('creating fails when share links are switched off', () {
+      instance.shareLinks = false;
+
+      expect(
+        repository().createShareLink(42, expiresInDays: 7),
+        throwsA(isA<ForbiddenError>()),
+      );
+    });
+
+    test('revokes a link', () async {
+      final repo = repository();
+      final link = await repo.createShareLink(42, expiresInDays: 1);
+
+      await repo.revokeShareLink(link.id);
+
+      expect(await repo.fetchShareLinks(42), isEmpty);
+    });
   });
 }

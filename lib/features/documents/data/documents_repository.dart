@@ -15,6 +15,7 @@ import 'document_file.dart';
 import 'document_metadata.dart';
 import 'document_query.dart';
 import 'semantic_match.dart';
+import 'share_link.dart';
 
 /// Reads Documents from the Instance: list pages, metadata names and
 /// thumbnails. Everything goes through [InstanceClient]; thumbnails are
@@ -76,6 +77,44 @@ class DocumentsRepository {
     if (detail == null) throw const NotPaperlessAiError();
     return detail;
   }
+
+  /// `GET /api/documents/<id>/share-links`: the Share Links of Document
+  /// [documentId], newest first.
+  Future<List<ShareLink>> fetchShareLinks(int documentId) async {
+    final json = await _client.getJson(
+      '/api/documents/$documentId/share-links',
+    );
+    return [
+      if (json is List)
+        for (final item in json) ?ShareLink.tryParse(item),
+    ];
+  }
+
+  /// `POST /api/documents/<id>/share-links`: a new Share Link to
+  /// [fileVersion] of Document [documentId] that stops working after
+  /// [expiresInDays] days, or works until revoked when null.
+  Future<ShareLink> createShareLink(
+    int documentId, {
+    int? expiresInDays,
+    ShareLinkFileVersion fileVersion = ShareLinkFileVersion.archive,
+  }) async {
+    final link = ShareLink.tryParse(
+      await _client.postJson('/api/documents/$documentId/share-links', {
+        if (expiresInDays != null)
+          'expiresInDays': expiresInDays
+        else
+          'expiresAt': null,
+        'fileVersion': fileVersion.name,
+      }),
+    );
+    if (link == null) throw const NotPaperlessAiError();
+    return link;
+  }
+
+  /// `DELETE /api/share-links/<id>`: revokes a Share Link, so it stops
+  /// working at once.
+  Future<void> revokeShareLink(int id) =>
+      _client.delete('/api/share-links/$id');
 
   /// `DELETE /api/documents/<id>`: permanently deletes one Document on the
   /// Instance and removes its cached file and thumbnail from the device.

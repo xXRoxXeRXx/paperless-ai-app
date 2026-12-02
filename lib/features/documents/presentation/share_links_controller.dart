@@ -1,0 +1,70 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../data/documents_repository.dart';
+import '../data/share_link.dart';
+
+/// How long a new Share Link works.
+enum ShareLinkExpiry {
+  oneDay(1),
+  sevenDays(7),
+  thirtyDays(30),
+  oneYear(365),
+  untilRevoked(null);
+
+  const ShareLinkExpiry(this.days);
+
+  /// Days until the link stops working; null when it works until revoked.
+  final int? days;
+}
+
+/// The Share Links of one Document, newest first. Creating and revoking
+/// update the list in place; they throw the Instance's error on failure.
+class ShareLinksController extends AsyncNotifier<List<ShareLink>> {
+  ShareLinksController(this.documentId);
+
+  final int documentId;
+
+  DocumentsRepository get _repository {
+    final repository = ref.read(documentsRepositoryProvider);
+    if (repository == null) throw StateError('Not connected');
+    return repository;
+  }
+
+  @override
+  Future<List<ShareLink>> build() {
+    final repository = ref.watch(documentsRepositoryProvider);
+    if (repository == null) throw StateError('Not connected');
+    return repository.fetchShareLinks(documentId);
+  }
+
+  /// Creates a link to [fileVersion] that works for [expiry].
+  Future<void> create({
+    required ShareLinkExpiry expiry,
+    required ShareLinkFileVersion fileVersion,
+  }) async {
+    final link = await _repository.createShareLink(
+      documentId,
+      expiresInDays: expiry.days,
+      fileVersion: fileVersion,
+    );
+    if (!ref.mounted) return;
+    state = AsyncData([link, ...?state.value]);
+  }
+
+  /// Revokes the link [id], so it stops working at once.
+  Future<void> revoke(int id) async {
+    await _repository.revokeShareLink(id);
+    if (!ref.mounted) return;
+    state = AsyncData([
+      for (final link in state.value ?? const <ShareLink>[])
+        if (link.id != id) link,
+    ]);
+  }
+}
+
+/// The [ShareLinksController] of one Document.
+final shareLinksProvider = AsyncNotifierProvider.autoDispose
+    .family<ShareLinksController, List<ShareLink>, int>(
+      ShareLinksController.new,
+      retry: (_, _) => null,
+    );

@@ -45,6 +45,7 @@ class Capabilities {
     this.canWrite = false,
     this.canDelete = false,
     this.canManageMetadata = false,
+    this.shareLinksAvailable = false,
     this.calendar = Access.disabledOnInstance,
     this.trash = Access.disabledOnInstance,
     this.libraries = const [],
@@ -103,6 +104,11 @@ class Capabilities {
       canWrite: scopes.write,
       canDelete: scopes.delete,
       canManageMetadata: archive.canManageMetadata && scopes.metadata,
+      shareLinksAvailable:
+          archive.mode == ArchiveMode.builtIn &&
+          archive.shareLinks &&
+          scopes.read &&
+          scopes.write,
       archiveChat: session.ragEnabled
           ? documentChat
           : Access.disabledOnInstance,
@@ -160,6 +166,18 @@ class Capabilities {
   /// The Instance supports managing metadata and the key has the `metadata`
   /// scope. Use [canManageMetadataItem] to also check Library write access.
   final bool canManageMetadata;
+
+  /// The Instance offers Share Links (Built-in Archive, switched on) and the
+  /// key has the `read` and `write` scopes. Use [canShareLinks] to also
+  /// check Library write access.
+  final bool shareLinksAvailable;
+
+  /// Whether the user may list, create and revoke the Share Links of a
+  /// Document belonging to [libraryId]. Needs [shareLinksAvailable]; with Libraries,
+  /// the user must also have write access (`editor`, `owner`, or admin) to
+  /// that Library.
+  bool canShareLinks({int? libraryId}) =>
+      shareLinksAvailable && _hasLibraryAccess(uploadLibraries, libraryId);
 
   /// Whether the user may create, rename or delete a tag, correspondent or
   /// document type belonging to [libraryId]. Needs [canManageMetadata]; in

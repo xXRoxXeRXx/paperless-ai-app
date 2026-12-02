@@ -17,6 +17,7 @@ class DocumentDetail extends DocumentRow {
     super.libraryId,
     this.originalFileName,
     this.content,
+    this.hasArchive = false,
   });
 
   /// The name of the file as it was uploaded, for example `scan.pdf`.
@@ -24,6 +25,10 @@ class DocumentDetail extends DocumentRow {
 
   /// The extracted text of the Document; null when empty or not yet extracted.
   final String? content;
+
+  /// `has_archive`: an archived PDF exists beside the original file, so a
+  /// Share Link may hand out either.
+  final bool hasArchive;
 
   /// Parses the detail; null when [json] has no id.
   static DocumentDetail? tryParse(Object? json) {
@@ -49,6 +54,7 @@ class DocumentDetail extends DocumentRow {
       content: trimmedContent != null && trimmedContent.isNotEmpty
           ? trimmedContent
           : null,
+      hasArchive: map['has_archive'] == true,
     );
   }
 }

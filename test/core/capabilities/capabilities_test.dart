@@ -378,4 +378,70 @@ void main() {
       expect(caps!.canDownloadZip, isFalse);
     });
   });
+  group('Share Links', () {
+    setUp(() => instance.shareLinks = true);
+
+    test('Built-in Archive with share links allows them in writable '
+        'Libraries only', () async {
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canShareLinks(libraryId: 1), isTrue); // editor
+      expect(caps.canShareLinks(libraryId: 3), isFalse); // viewer
+    });
+
+    test('an owner and an admin may share', () async {
+      instance.libraries = const [
+        FakeLibrary(id: 1, name: 'Household', role: 'owner'),
+        FakeLibrary(id: 3, name: 'Family'),
+      ];
+      final caps = await capabilitiesOnStart(makeContainer());
+      expect(caps!.canShareLinks(libraryId: 1), isTrue);
+      expect(caps.canShareLinks(libraryId: 3), isFalse);
+
+      useKey(const FakeApiKey(role: 'admin'));
+      final admin = await capabilitiesOnStart(makeContainer());
+      expect(admin!.canShareLinks(libraryId: 3), isTrue);
+    });
+
+    test(
+      'hidden when the Instance does not report share links (4.8.0)',
+      () async {
+        instance.shareLinks = null;
+
+        final caps = await capabilitiesOnStart(makeContainer());
+
+        expect(caps!.canShareLinks(libraryId: 1), isFalse);
+      },
+    );
+
+    test('hidden when share links are switched off on the Instance', () async {
+      instance.shareLinks = false;
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canShareLinks(libraryId: 1), isFalse);
+    });
+
+    test('hidden in Companion Mode', () async {
+      instance.archiveMode = FakeArchiveMode.paperless;
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canShareLinks(), isFalse);
+    });
+
+    for (final missing in ['read', 'write']) {
+      test('hidden without the $missing scope', () async {
+        useKey(
+          FakeApiKey(
+            scopes: {'read', 'write', 'upload', 'chat'}..remove(missing),
+          ),
+        );
+
+        final caps = await capabilitiesOnStart(makeContainer());
+
+        expect(caps!.canShareLinks(libraryId: 1), isFalse);
+      });
+    }
+  });
 }

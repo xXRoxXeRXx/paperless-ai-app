@@ -338,9 +338,10 @@ None of them carries the API Key, so they are safe to log and display.
 
 `CapabilitiesController` runs on app start, after each connect, on `recheck()`, and whenever the client reports a permission error:
 
-1. `GET /api/session` (authenticated) → version, archive mode, `features.rag`, `features.calendar`, user.
+1. `GET /api/session` (authenticated) → version, archive mode, `archive.shareLinks`, `features.rag`, `features.calendar`, user.
 2. **Scope probes**, sequential, each designed to be rejected by the Instance *after* its scope check and *before* doing anything:
    - `read`: `GET /api/documents?limit=1&count=false`
+   - `write`: `POST /api/documents/bulk {}` (404/409 count as missing)
    - `chat`: `POST /api/rag/search {}`
    - `upload`: `POST /api/documents/upload {}`
    - `delete`: `DELETE /api/documents/-1`
@@ -359,6 +360,7 @@ Each function gets an `Access` value: `available`, `missingPermission`, `disable
 | `archiveChat` | `chat` scope **and** `features.rag` on the Instance |
 | `upload` | `upload` scope; with Libraries at least one writable Library |
 | `calendar` | `read` scope **and** `features.calendar` |
+| `shareLinksAvailable` / `canShareLinks(libraryId)` | Built-in Archive, `archive.shareLinks` (Paperless-AI 4.8.1+, switched on), `read` **and** `write` scopes; with Libraries also write access (editor/owner/admin) to that Library |
 | `hasLibraries`, `libraries`, `uploadLibraries` | Built-in Archive only |
 | Semantic search | `chat` scope (`semanticSearchAvailableProvider`) |
 
@@ -382,6 +384,9 @@ Every endpoint the app calls (all relative to the Instance URL, all with `x-api-
 | `GET /api/documents/:id/file` | Original file bytes | `DocumentsRepository` |
 | `GET /api/documents/:id/thumb` | Thumbnail bytes | `DocumentsRepository` |
 | `DELETE /api/documents/:id` | Delete a Document | `DocumentsRepository` |
+| `GET /api/documents/:id/share-links` | Share Links of a Document | `DocumentsRepository` |
+| `POST /api/documents/:id/share-links` | Create a Share Link `{expiresInDays \| expiresAt: null, fileVersion}` | `DocumentsRepository` |
+| `DELETE /api/share-links/:id` | Revoke a Share Link | `DocumentsRepository` |
 | `POST /api/documents/upload` | Multipart upload, one file per request, `Idempotency-Key` header | `UploadRepository` |
 | `GET /api/metadata` | Names of tags, correspondents, document types | `DocumentsRepository` |
 | `POST /api/rag/search` | Semantic search `{query}` | `DocumentsRepository` |
@@ -406,6 +411,7 @@ The first tab. A floating search app bar (a full-width `OverviewSearch` with the
 - **Filters.** `AppFilterSheet` with categories Tags | Correspondent | Document type | Date, option counts from `/api/documents/facets`, names from `/api/metadata`.
 - **Semantic search.** `POST /api/rag/search`, no paging or filters; results shown with snippets (`SnippetText` renders `<mark>` highlights as text, never HTML). Requires the `chat` scope.
 - **Detail.** Metadata, tags (tapping filters the list), PDF viewer (`pdfrx`) or image, share / open in another app, Document Chat entry, delete (with confirmation, only if `canDeleteDocument`).
+- **Share Links.** Only if `canShareLinks` for the Document's Library: a sheet (`ShareLinksSheet`, `shareLinksProvider`) creates links (1 day, 7 days by default, 30 days, 1 year or until revoked; archived PDF or original file when `has_archive`), lists them with status, downloads, last access and creator, and copies, shares (`ShareService.shareText`, not for expired links) or revokes them after confirmation. Links without an `http(s)` URL are dropped.
 - **Swipe to delete.** In the list, swiping a Document row towards the end (or the screen-reader action "Delete") asks for confirmation and then deletes it, only if `canDeleteDocument` for its Library; it is off while selecting several (`document_list_view.dart`).
 - **Multi-select.** Long-press starts selecting several Documents to delete them together (`document_multiselect.dart`); the selection resets when the connection or query changes.
 - **Caching.** Thumbnails (`thumb/<id>`) and files (`file/<id>`) go read-through the `AppCache`; reopening a Document is instant.

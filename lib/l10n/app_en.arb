@@ -2368,5 +2368,182 @@
         "type": "int"
       }
     }
+  },
+  "shareLinks": "Share links",
+  "@shareLinks": {
+    "description": "Document detail: overflow menu action and sheet title for public Share Links of a Document."
+  },
+  "shareLinksNew": "New link",
+  "@shareLinksNew": {
+    "description": "Share links sheet: heading above the options for a new Share Link."
+  },
+  "shareLinksExisting": "Links",
+  "@shareLinksExisting": {
+    "description": "Share links sheet: heading above the existing Share Links."
+  },
+  "shareLinksExpiry": "Valid for",
+  "@shareLinksExpiry": {
+    "description": "Share links sheet: row choosing how long a new Share Link works."
+  },
+  "shareLinksExpiryOneDay": "1 day",
+  "@shareLinksExpiryOneDay": {
+    "description": "Share links sheet: expiry choice."
+  },
+  "shareLinksExpirySevenDays": "7 days",
+  "@shareLinksExpirySevenDays": {
+    "description": "Share links sheet: expiry choice."
+  },
+  "shareLinksExpiryThirtyDays": "30 days",
+  "@shareLinksExpiryThirtyDays": {
+    "description": "Share links sheet: expiry choice."
+  },
+  "shareLinksExpiryOneYear": "1 year",
+  "@shareLinksExpiryOneYear": {
+    "description": "Share links sheet: expiry choice."
+  },
+  "shareLinksExpiryUntilRevoked": "Until revoked",
+  "@shareLinksExpiryUntilRevoked": {
+    "description": "Share links sheet: expiry choice for a link that never expires."
+  },
+  "shareLinksFileVersion": "File",
+  "@shareLinksFileVersion": {
+    "description": "Share links sheet: row choosing which file a new Share Link hands out."
+  },
+  "shareLinksFileArchive": "Archived PDF",
+  "@shareLinksFileArchive": {
+    "description": "Share links sheet: file version choice."
+  },
+  "shareLinksFileOriginal": "Original file",
+  "@shareLinksFileOriginal": {
+    "description": "Share links sheet: file version choice and indicator on a link."
+  },
+  "shareLinksCreate": "Create link",
+  "@shareLinksCreate": {
+    "description": "Share links sheet: button creating a new Share Link."
+  },
+  "shareLinksCreated": "Link created.",
+  "@shareLinksCreated": {
+    "description": "Share links sheet: snackbar after a Share Link was created."
+  },
+  "shareLinksCreateFailed": "Could not create the link: {reason}",
+  "@shareLinksCreateFailed": {
+    "description": "Share links sheet: snackbar when creating failed.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "shareLinksEmptyTitle": "Not shared",
+  "@shareLinksEmptyTitle": {
+    "description": "Share links sheet: no Share Link exists for the Document."
+  },
+  "shareLinksEmptyBody": "Nobody can open this document through a link.",
+  "@shareLinksEmptyBody": {
+    "description": "Share links sheet: explanation when no Share Link exists."
+  },
+  "shareLinksLoadFailed": "Could not load the links",
+  "@shareLinksLoadFailed": {
+    "description": "Share links sheet: error title when listing failed."
+  },
+  "shareLinksValidUntil": "Valid until {date}",
+  "@shareLinksValidUntil": {
+    "description": "Share links sheet: status of a link with an expiry date.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "Dec 8, 2026"
+      }
+    }
+  },
+  "shareLinksValidUntilRevoked": "Valid until revoked",
+  "@shareLinksValidUntilRevoked": {
+    "description": "Share links sheet: status of a link without expiry."
+  },
+  "shareLinksExpired": "Expired",
+  "@shareLinksExpired": {
+    "description": "Share links sheet: status of an expired link."
+  },
+  "shareLinksDownloads": "{count, plural, =0{No downloads} =1{1 download} other{{count} downloads}}",
+  "@shareLinksDownloads": {
+    "description": "Share links sheet: how often the file was downloaded through a link.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shareLinksLastAccess": "last opened {date}",
+  "@shareLinksLastAccess": {
+    "description": "Share links sheet: when a link was last opened, after the download count.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "Dec 1, 2026"
+      }
+    }
+  },
+  "shareLinksCreatedBy": "Created by {name}",
+  "@shareLinksCreatedBy": {
+    "description": "Share links sheet: who created a link.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "alice"
+      }
+    }
+  },
+  "shareLinksActions": "Link actions",
+  "@shareLinksActions": {
+    "description": "Share links sheet: tooltip of a link's action menu."
+  },
+  "shareLinksCopy": "Copy link",
+  "@shareLinksCopy": {
+    "description": "Share links sheet: copy a link's URL to the clipboard."
+  },
+  "shareLinksCopied": "Link copied.",
+  "@shareLinksCopied": {
+    "description": "Share links sheet: snackbar after a link was copied."
+  },
+  "shareLinksShare": "Share link",
+  "@shareLinksShare": {
+    "description": "Share links sheet: share a link's URL through the system share sheet."
+  },
+  "shareLinksRevoke": "Revoke",
+  "@shareLinksRevoke": {
+    "description": "Share links sheet: revoke a link."
+  },
+  "shareLinksRevokeConfirmTitle": "Revoke link?",
+  "@shareLinksRevokeConfirmTitle": {
+    "description": "Share links sheet: confirmation dialog title before revoking."
+  },
+  "shareLinksRevokeConfirmBody": "The link stops working at once for everyone who has it.",
+  "@shareLinksRevokeConfirmBody": {
+    "description": "Share links sheet: confirmation dialog body before revoking."
+  },
+  "shareLinksRevoked": "Link revoked.",
+  "@shareLinksRevoked": {
+    "description": "Share links sheet: snackbar after a link was revoked."
+  },
+  "shareLinksRevokeFailed": "Could not revoke the link: {reason}",
+  "@shareLinksRevokeFailed": {
+    "description": "Share links sheet: snackbar when revoking failed.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "shareLinksShareFailed": "Could not share the link.",
+  "@shareLinksShareFailed": {
+    "description": "Share links sheet: snackbar when handing the link to the share sheet failed."
+  },
+  "shareLinksExpiryTooltip": "Choose how long the link works",
+  "@shareLinksExpiryTooltip": {
+    "description": "Share links sheet: names the button that opens the expiry choices."
+  },
+  "shareLinksFileVersionTooltip": "Choose the file",
+  "@shareLinksFileVersionTooltip": {
+    "description": "Share links sheet: names the button that opens the file version choices."
   }
 }
