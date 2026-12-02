@@ -16,14 +16,15 @@ import 'document_delete.dart';
 import 'document_delete_feedback.dart';
 import 'document_detail_controller.dart';
 import 'document_details_view.dart';
+import 'document_edit_sheet.dart';
 import 'document_file_view.dart';
 import 'share_links_sheet.dart';
 
-enum _MenuAction { download, share, shareLinks, openInOtherApp, delete }
+enum _MenuAction { edit, download, share, shareLinks, openInOtherApp, delete }
 
 /// One Document: the file edge to edge in an in-app viewer (with in-document
 /// search for PDFs), its metadata and extracted text in a sheet from the app
-/// bar, with download, share, Share Links (when permitted), "open in another
+/// bar, with Edit details (when permitted), download, share, Share Links (when permitted), "open in another
 /// app" and (when permitted) delete in the app bar's overflow menu and, when
 /// the Capabilities allow it, a Document Chat about it.
 class DocumentDetailScreen extends ConsumerStatefulWidget {
@@ -130,6 +131,11 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
 
   void _onMenuAction(BuildContext context, _MenuAction action) =>
       switch (action) {
+        _MenuAction.edit => showDocumentEditSheet(
+          context,
+          ref,
+          widget.documentId,
+        ),
         _MenuAction.download => _download(context),
         _MenuAction.share => _handOver(context, share: true),
         _MenuAction.shareLinks => _showShareLinks(context),
@@ -179,7 +185,12 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
         !gone &&
         detail.hasValue &&
         (caps?.canShareLinks(libraryId: detail.value!.libraryId) ?? false);
-    final menuEnabled = !busy && (file.hasValue || canDelete || canShareLinks);
+    final canEdit =
+        !gone &&
+        detail.hasValue &&
+        (caps?.canEditDocument(libraryId: detail.value!.libraryId) ?? false);
+    final menuEnabled =
+        !busy && (file.hasValue || canDelete || canShareLinks || canEdit);
 
     return Scaffold(
       appBar: AppBar(
@@ -211,6 +222,12 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
             tooltip: l10n.detailMoreActions,
             enabled: menuEnabled,
             options: [
+              if (canEdit)
+                AppMenuOption(
+                  value: _MenuAction.edit,
+                  label: l10n.editDetails,
+                  icon: Icons.edit_outlined,
+                ),
               AppMenuOption(
                 value: _MenuAction.download,
                 label: l10n.detailDownload,

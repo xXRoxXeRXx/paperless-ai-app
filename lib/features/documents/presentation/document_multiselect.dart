@@ -6,8 +6,10 @@ import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/instance/instance_client.dart';
 import '../../../core/share/share_service.dart';
+import '../data/document_update.dart';
 import '../data/documents_repository.dart';
 import 'document_delete.dart';
+import 'document_editor.dart';
 import 'document_list_controller.dart';
 
 /// Outcome of downloading the selected Documents as a ZIP archive.
@@ -45,6 +47,7 @@ class DocumentMultiselectState {
     this.selectedIds = const {},
     this.isDeleting = false,
     this.isDownloading = false,
+    this.isEditing = false,
     this.downloadProgress,
   });
 
@@ -52,12 +55,15 @@ class DocumentMultiselectState {
   final bool isDeleting;
   final bool isDownloading;
 
+  /// A bulk metadata change is running.
+  final bool isEditing;
+
   /// `0.0..1.0` when the Instance sent `Content-Length`, null while
   /// indeterminate.
   final double? downloadProgress;
 
   bool get isActive => selectedIds.isNotEmpty;
-  bool get isBusy => isDeleting || isDownloading;
+  bool get isBusy => isDeleting || isDownloading || isEditing;
   int get count => selectedIds.length;
   bool isSelected(int id) => selectedIds.contains(id);
 }
@@ -206,6 +212,33 @@ class DocumentMultiselectController extends Notifier<DocumentMultiselectState> {
       state = DocumentMultiselectState(selectedIds: Set<int>.of(result.failed));
     }
     return result;
+  }
+
+  /// Applies [edit] to the selected Documents best-effort. Selection
+  /// changes are ignored meanwhile; afterwards only the Documents that
+  /// failed stay selected, so multiselect ends when all succeed. A failed
+  /// request keeps the selection and is thrown. Null when nothing is
+  /// selected or another bulk action is running.
+  Future<DocumentBulkEditResult?> editSelected(DocumentBulkEdit edit) async {
+    if (!state.isActive || state.isBusy) return null;
+    final selected = state.selectedIds;
+    state = DocumentMultiselectState(selectedIds: selected, isEditing: true);
+    try {
+      final result = await ref
+          .read(documentEditorProvider)
+          .bulkEdit(selected.toList(), edit);
+      if (ref.mounted) {
+        state = DocumentMultiselectState(
+          selectedIds: Set<int>.of(result.failed),
+        );
+      }
+      return result;
+    } catch (_) {
+      if (ref.mounted) {
+        state = DocumentMultiselectState(selectedIds: selected);
+      }
+      rethrow;
+    }
   }
 }
 

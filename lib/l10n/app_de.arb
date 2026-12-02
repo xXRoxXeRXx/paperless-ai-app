@@ -531,5 +531,21 @@
   "shareLinksRevokeFailed": "Link konnte nicht widerrufen werden: {reason}",
   "shareLinksShareFailed": "Link konnte nicht geteilt werden.",
   "shareLinksExpiryTooltip": "Gültigkeit wählen",
-  "shareLinksFileVersionTooltip": "Datei wählen"
+  "shareLinksFileVersionTooltip": "Datei wählen",
+  "editDetails": "Details bearbeiten",
+  "editSave": "Speichern",
+  "editSaved": "Änderungen gespeichert.",
+  "editSaveFailed": "Die Änderungen konnten nicht gespeichert werden. {reason}",
+  "editTitleRequired": "Gib einen Titel ein.",
+  "editNone": "Keine",
+  "editLibraryTooltip": "Bibliothek wählen",
+  "documentsEditSelected": "Ausgewählte bearbeiten",
+  "documentsAddTags": "Tags hinzufügen",
+  "documentsRemoveTags": "Tags entfernen",
+  "documentsSetCorrespondent": "Korrespondent festlegen",
+  "documentsSetDocumentType": "Dokumenttyp festlegen",
+  "documentsBulkApply": "Anwenden",
+  "documentsBulkEdited": "{count, plural, =1{1 Dokument geändert.} other{{count} Dokumente geändert.}}",
+  "documentsBulkEditPartialFailure": "{failed} von {total} Dokumenten konnten nicht geändert werden. {reason}",
+  "documentsBulkEditFailed": "Die Dokumente konnten nicht geändert werden. {reason}"
 }

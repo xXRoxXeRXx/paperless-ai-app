@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Edit details** of a Document from its overflow menu: change the title, created date, correspondent, document type, tags and (Built-in Archive) Library, where the API Key has the `write` scope and write access to the Library.
+- Multi-select **Edit selected** menu on the Documents overview to add or remove tags and set the correspondent or document type of all selected Documents at once; Documents that could not be changed stay selected.
 - **Share links** for Documents on Paperless-AI 4.8.1+ (Built-in Archive with share links switched on): create public links valid for 1 day to 1 year or until revoked, to the archived PDF or the original file, and list, copy, share and revoke them from the Document's overflow menu.
 
 ## [0.4.0] - 2026-12-02

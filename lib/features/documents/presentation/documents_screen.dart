@@ -14,6 +14,7 @@ import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../upload/presentation/add_document_fab.dart';
 import 'active_filter_chips.dart';
+import 'document_bulk_edit_button.dart';
 import 'document_delete_feedback.dart';
 import 'document_detail_screen.dart';
 import 'document_filter_sheet.dart';
@@ -217,7 +218,10 @@ class _DocumentListPane extends ConsumerWidget {
     final selectableIds = [
       if (loadedItems != null)
         for (final item in loadedItems)
-          if (canDownloadZip || deletableIds.contains(item.id)) item.id,
+          if (canDownloadZip ||
+              deletableIds.contains(item.id) ||
+              (caps?.canEditDocument(libraryId: item.libraryId) ?? false))
+            item.id,
     ];
     final allSelected =
         selectableIds.isNotEmpty && selectableIds.every(multiselect.isSelected);
@@ -265,6 +269,7 @@ class _DocumentListPane extends ConsumerWidget {
                         }
                       },
               ),
+              const DocumentBulkEditButton(),
               if (canDownloadZip)
                 AppIconButton(
                   icon: Icons.download_outlined,

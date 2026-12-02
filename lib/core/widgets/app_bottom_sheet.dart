@@ -24,14 +24,15 @@ Future<void> showCompactAppBottomSheet(
 
 /// Shows [builder]'s content in a modal sheet from the bottom that can
 /// grow to most of the screen and scrolls. It opens at [initialSize], a
-/// share of the screen height. Feature code uses this, never Material's
-/// sheet functions directly.
-Future<void> showAppBottomSheet(
+/// share of the screen height, and completes with what the sheet was
+/// closed with (null when dismissed). Feature code uses this, never
+/// Material's sheet functions directly.
+Future<T?> showAppBottomSheet<T>(
   BuildContext context, {
   required Widget Function(BuildContext context, ScrollController scroll)
   builder,
   double initialSize = 0.75,
-}) => showModalBottomSheet<void>(
+}) => showModalBottomSheet<T>(
   context: context,
   // Above the App Shell's navigation bar, not inside the tab.
   useRootNavigator: true,

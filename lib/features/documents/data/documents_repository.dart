@@ -14,6 +14,7 @@ import 'document_facets.dart';
 import 'document_file.dart';
 import 'document_metadata.dart';
 import 'document_query.dart';
+import 'document_update.dart';
 import 'semantic_match.dart';
 import 'share_link.dart';
 
@@ -76,6 +77,34 @@ class DocumentsRepository {
     );
     if (detail == null) throw const NotPaperlessAiError();
     return detail;
+  }
+
+  /// `PATCH /api/documents/<id>`: changes the metadata of one Document and
+  /// returns it as the Instance stored it.
+  Future<DocumentDetail> updateDocument(int id, DocumentUpdate update) async {
+    final json = await _client.patchJson('/api/documents/$id', update.toJson());
+    final detail = DocumentDetail.tryParse(
+      json is Map ? json['document'] : null,
+    );
+    if (detail == null) throw const NotPaperlessAiError();
+    return detail;
+  }
+
+  /// `POST /api/documents/bulk` (`action: 'edit'`): applies [edit] to every
+  /// Document in [ids] best-effort; the result names those that failed.
+  Future<DocumentBulkEditResult> bulkEdit(
+    List<int> ids,
+    DocumentBulkEdit edit,
+  ) async {
+    if (ids.isEmpty) {
+      return const DocumentBulkEditResult(succeeded: [], failed: []);
+    }
+    final json = await _client.postJson('/api/documents/bulk', {
+      'ids': ids,
+      'action': 'edit',
+      'edit': edit.toJson(),
+    });
+    return DocumentBulkEditResult.parse(ids, json);
   }
 
   /// `GET /api/documents/<id>/share-links`: the Share Links of Document

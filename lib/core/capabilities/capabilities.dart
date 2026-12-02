@@ -197,6 +197,15 @@ class Capabilities {
   bool get canDownloadZip =>
       canRead && isVersionAtLeast(instanceVersion, bulkDownloadMinimumVersion);
 
+  /// Whether the user may change the metadata of a Document belonging to
+  /// [libraryId] (title, date, correspondent, document type, tags,
+  /// Library). Needs the `write` scope; in the Built-in Archive with
+  /// Libraries, the user must also have write access (`editor`, `owner`,
+  /// or admin) to that Library (or at least one Library when [libraryId]
+  /// is null).
+  bool canEditDocument({int? libraryId}) =>
+      canWrite && _hasLibraryAccess(uploadLibraries, libraryId);
+
   /// Whether the user may delete a Document belonging to [libraryId].
   /// Needs the `delete` scope; in the Built-in Archive with Libraries,
   /// the user must also have write access (`editor`, `owner`, or admin)
