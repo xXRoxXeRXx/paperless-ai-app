@@ -9,7 +9,12 @@ class _FakePdfSearchSession extends ChangeNotifier implements PdfSearchSession {
   int? _currentIndex;
   bool _isSearching = false;
   final List<
-    ({Pattern pattern, bool immediately, int? startPageNumber, bool goToFirstMatch})
+    ({
+      Pattern pattern,
+      bool immediately,
+      int? startPageNumber,
+      bool goToFirstMatch,
+    })
   >
   searches = [];
   int resetCalls = 0;

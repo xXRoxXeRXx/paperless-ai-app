@@ -160,12 +160,7 @@ void main() {
       final instance = _instanceWith(3);
       final scanner = FakeDocumentScanner([]);
       final picker = FakeDocumentPicker([fakeUploadFile('Doc.pdf')]);
-      await _startConnected(
-        tester,
-        instance,
-        picker: picker,
-        scanner: scanner,
-      );
+      await _startConnected(tester, instance, picker: picker, scanner: scanner);
       await openTab(tester, 'Documents');
 
       expect(addDocumentFab, findsOneWidget);

@@ -47,26 +47,28 @@ Future<void> _scanFromHome(
 }
 
 void main() {
-  testWidgets('a scanned PDF uploads directly and stays on home with a snackbar',
-      (tester) async {
-    final instance = FakeInstance();
-    final scanner = FakeDocumentScanner([fakeScannedPdf]);
-    final clock = FakeClock()..now = DateTime(2026, 11, 26, 9, 42);
-    await _scanFromHome(
-      tester,
-      instance: instance,
-      scanner: scanner,
-      clock: clock,
-    );
+  testWidgets(
+    'a scanned PDF uploads directly and stays on home with a snackbar',
+    (tester) async {
+      final instance = FakeInstance();
+      final scanner = FakeDocumentScanner([fakeScannedPdf]);
+      final clock = FakeClock()..now = DateTime(2026, 11, 26, 9, 42);
+      await _scanFromHome(
+        tester,
+        instance: instance,
+        scanner: scanner,
+        clock: clock,
+      );
 
-    expect(find.byType(UploadScreen), findsNothing);
-    expect(find.text('Uploading 1 file…'), findsOneWidget);
+      expect(find.byType(UploadScreen), findsNothing);
+      expect(find.text('Uploading 1 file…'), findsOneWidget);
 
-    final upload = instance.uploads.single;
-    expect(upload.fileName, 'Scan 2026-11-26 0942.pdf');
-    expect(upload.contentType, 'application/pdf');
-    expect(upload.length, fakeScannedPdf.length);
-  });
+      final upload = instance.uploads.single;
+      expect(upload.fileName, 'Scan 2026-11-26 0942.pdf');
+      expect(upload.contentType, 'application/pdf');
+      expect(upload.length, fakeScannedPdf.length);
+    },
+  );
 
   testWidgets('German: the PDF of a scan gets a German name', (tester) async {
     final instance = FakeInstance();

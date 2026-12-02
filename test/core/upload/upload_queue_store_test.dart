@@ -58,7 +58,10 @@ void main() {
     expect(items.single.fileName, 'Legacy.pdf');
     expect(items.single.documentId, 99);
     expect(items.single.kind, PersistedUploadKind.processing);
-    expect(prefs.values.containsKey(UploadQueueStore.legacyPendingKey), isFalse);
+    expect(
+      prefs.values.containsKey(UploadQueueStore.legacyPendingKey),
+      isFalse,
+    );
     expect(prefs.values.containsKey(UploadQueueStore.key), isTrue);
   });
 

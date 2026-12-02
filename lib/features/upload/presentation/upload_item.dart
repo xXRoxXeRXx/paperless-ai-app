@@ -33,8 +33,7 @@ enum UploadStage {
   forwarded;
 
   /// Actively uploading or being processed on the Instance.
-  bool get isActive =>
-      this == waiting || this == sending || this == processing;
+  bool get isActive => this == waiting || this == sending || this == processing;
 
   /// Something went wrong that the user should notice.
   bool get isProblem =>
@@ -448,7 +447,8 @@ class UploadQueueState {
         if (item.stage.countsInBadge) item,
     ];
     list.sort((a, b) {
-      final order = _activeSortRank(a.stage).compareTo(_activeSortRank(b.stage));
+      final order = _activeSortRank(a.stage)
+          .compareTo(_activeSortRank(b.stage));
       if (order != 0) return order;
       return b.createdAt.compareTo(a.createdAt);
     });

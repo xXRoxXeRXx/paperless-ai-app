@@ -140,12 +140,7 @@ class UploadController extends Notifier<UploadQueueState> {
               ),
         );
         added.add(
-          UploadItem(
-            id: id,
-            fileName: file.name,
-            createdAt: now,
-            error: error,
-          ),
+          UploadItem(id: id, fileName: file.name, createdAt: now, error: error),
         );
       }
     }
@@ -336,11 +331,7 @@ class UploadController extends Notifier<UploadQueueState> {
         // when the app returns to the foreground.
         _update(
           item.id,
-          (i) => i.copyWith(
-            sending: false,
-            progress: 0,
-            afterLostAnswer: true,
-          ),
+          (i) => i.copyWith(sending: false, progress: 0, afterLostAnswer: true),
         );
       } else {
         _update(

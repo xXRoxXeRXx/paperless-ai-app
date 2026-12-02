@@ -44,22 +44,27 @@ void main() {
     expect(find.text('Receipt.jpg'), findsOneWidget);
   });
 
-  testWidgets('files shared to a closed app upload immediately when it starts',
-      (tester) async {
-    final instance = FakeInstance();
-    await pumpTestApp(
-      tester,
-      locale: const Locale('en'),
-      instance: instance,
-      store: FakeCredentialStore(_credentials),
-      shareIntake: FakeShareIntake(
-        initial: [fakeUploadFile('Letter.pdf'), fakeUploadFile('Scan.png')],
-      ),
-    );
+  testWidgets(
+    'files shared to a closed app upload immediately when it starts',
+    (tester) async {
+      final instance = FakeInstance();
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        instance: instance,
+        store: FakeCredentialStore(_credentials),
+        shareIntake: FakeShareIntake(
+          initial: [fakeUploadFile('Letter.pdf'), fakeUploadFile('Scan.png')],
+        ),
+      );
 
-    expect(instance.uploads.map((u) => u.fileName), ['Letter.pdf', 'Scan.png']);
-    expect(addDocumentFab, findsOneWidget);
-  });
+      expect(instance.uploads.map((u) => u.fileName), [
+        'Letter.pdf',
+        'Scan.png',
+      ]);
+      expect(addDocumentFab, findsOneWidget);
+    },
+  );
 
   testWidgets('files shared before the app is connected wait until it is', (
     tester,

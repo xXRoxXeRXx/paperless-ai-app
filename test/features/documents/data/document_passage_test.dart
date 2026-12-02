@@ -72,25 +72,26 @@ void main() {
 
       expect(patterns.length, 2);
       expect(
-        patterns.first.hasMatch(
-          'The tenant agrees to pay the monthly rent',
-        ),
+        patterns.first.hasMatch('The tenant agrees to pay the monthly rent'),
         isTrue,
       );
       expect(patterns.last.hasMatch('The tenant agrees to'), isTrue);
     });
 
-    test('keeps the contextual excerpt when punctuation touches a mark tag', () {
-      final patterns = passageSearchPatterns(
-        'Annual water <mark>consumption</mark>, 40 EUR due on March 14',
-      );
+    test(
+      'keeps the contextual excerpt when punctuation touches a mark tag',
+      () {
+        final patterns = passageSearchPatterns(
+          'Annual water <mark>consumption</mark>, 40 EUR due on March 14',
+        );
 
-      expect(patterns.length, 2);
-      expect(
-        patterns.first.hasMatch('consumption, 40 EUR due on March 14'),
-        isTrue,
-      );
-      expect(patterns.last.hasMatch('consumption'), isTrue);
-    });
+        expect(patterns.length, 2);
+        expect(
+          patterns.first.hasMatch('consumption, 40 EUR due on March 14'),
+          isTrue,
+        );
+        expect(patterns.last.hasMatch('consumption'), isTrue);
+      },
+    );
   });
 }

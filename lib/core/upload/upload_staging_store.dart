@@ -56,44 +56,43 @@ class FileUploadStagingStore implements UploadStagingStore {
   final _queue = SerialQueue();
 
   @override
-  Future<StagedUploadFile> stage(String id, UploadFile file) => _queue.run(
-    () async {
-      final dir = await _directory();
-      await dir.create(recursive: true);
-      // Every write, because clear() deletes the directory and its exclusion.
-      await _excludeFromBackup(dir);
+  Future<StagedUploadFile> stage(String id, UploadFile file) =>
+      _queue.run(() async {
+        final dir = await _directory();
+        await dir.create(recursive: true);
+        // Every write, because clear() deletes the directory and its exclusion.
+        await _excludeFromBackup(dir);
 
-      final target = File('${dir.path}${Platform.pathSeparator}$id');
-      final tmp = File('${target.path}.tmp');
-      final sink = tmp.openWrite();
-      var written = 0;
-      try {
-        await for (final chunk in file.openRead()) {
-          sink.add(chunk);
-          written += chunk.length;
-        }
-        await sink.flush();
-        await sink.close();
-        if (await target.exists()) await target.delete();
-        await tmp.rename(target.path);
-      } catch (_) {
+        final target = File('${dir.path}${Platform.pathSeparator}$id');
+        final tmp = File('${target.path}.tmp');
+        final sink = tmp.openWrite();
+        var written = 0;
         try {
+          await for (final chunk in file.openRead()) {
+            sink.add(chunk);
+            written += chunk.length;
+          }
+          await sink.flush();
           await sink.close();
-        } catch (_) {}
-        try {
-          if (await tmp.exists()) await tmp.delete();
-        } catch (_) {}
-        rethrow;
-      }
+          if (await target.exists()) await target.delete();
+          await tmp.rename(target.path);
+        } catch (_) {
+          try {
+            await sink.close();
+          } catch (_) {}
+          try {
+            if (await tmp.exists()) await tmp.delete();
+          } catch (_) {}
+          rethrow;
+        }
 
-      return StagedUploadFile(
-        path: target.path,
-        name: file.name,
-        mimeType: file.mimeType,
-        length: written,
-      );
-    },
-  );
+        return StagedUploadFile(
+          path: target.path,
+          name: file.name,
+          mimeType: file.mimeType,
+          length: written,
+        );
+      });
 
   @override
   UploadFile openStaged(StagedUploadFile staged) {

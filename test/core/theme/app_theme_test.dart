@@ -96,10 +96,7 @@ void main() {
       final background = theme.appBarTheme.backgroundColor! as WidgetStateColor;
 
       expect(background.resolve({}), c.pageBackground);
-      expect(
-        background.resolve({WidgetState.scrolledUnder}),
-        c.scrolledAppBar,
-      );
+      expect(background.resolve({WidgetState.scrolledUnder}), c.scrolledAppBar);
       expect(theme.appBarTheme.titleTextStyle, isNull);
     }
   });

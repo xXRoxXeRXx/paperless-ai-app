@@ -48,20 +48,22 @@ void main() {
     expect(progress.last, 1.0);
   });
 
-  test('cancelling the token before upload throws InstanceRequestCancelled',
-      () async {
-    final token = InstanceCancelToken()..cancel();
+  test(
+    'cancelling the token before upload throws InstanceRequestCancelled',
+    () async {
+      final token = InstanceCancelToken()..cancel();
 
-    await expectLater(
-      repository().upload(
-        _pdf('a.pdf'),
-        idempotencyKey: 'k',
-        cancelToken: token,
-      ),
-      throwsA(isA<InstanceRequestCancelled>()),
-    );
-    expect(instance.uploads, isEmpty);
-  });
+      await expectLater(
+        repository().upload(
+          _pdf('a.pdf'),
+          idempotencyKey: 'k',
+          cancelToken: token,
+        ),
+        throwsA(isA<InstanceRequestCancelled>()),
+      );
+      expect(instance.uploads, isEmpty);
+    },
+  );
 
   test('reports a duplicate with the existing Document', () async {
     instance.uploadOutcome = (_) => FakeUploadOutcome.duplicate;

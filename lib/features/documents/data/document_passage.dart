@@ -16,7 +16,8 @@ class DocumentPassage {
 
   /// Whether this passage carries neither a usable page number nor text.
   bool get isEmpty =>
-      (page == null || page! < 1) && (snippet == null || snippet!.trim().isEmpty);
+      (page == null || page! < 1) &&
+      (snippet == null || snippet!.trim().isEmpty);
 
   /// The 1-based page clamped to `1..pageCount`, or null if no valid page is set.
   int? clampedPage(int pageCount) {

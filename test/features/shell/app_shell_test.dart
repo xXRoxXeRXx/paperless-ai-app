@@ -288,11 +288,7 @@ void main() {
         documentId: 1,
       ),
     ]);
-    await _startConnected(
-      tester,
-      FakeInstance(),
-      preferences: preferences,
-    );
+    await _startConnected(tester, FakeInstance(), preferences: preferences);
 
     // Menu button shows status dot while a failed upload exists.
     expect(find.byKey(const Key('appShellMenuStatusDot')), findsOneWidget);

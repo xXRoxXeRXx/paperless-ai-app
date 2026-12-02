@@ -344,27 +344,28 @@ void main() {
       );
     });
 
-    testWidgets('opening an image Source degrades cleanly to the image viewer', (
-      tester,
-    ) async {
-      final instance = _instanceAnswering(
-        documents: const [
-          FakeDocument(8, title: 'Receipt photo', mimeType: 'image/png'),
-        ],
-      );
+    testWidgets(
+      'opening an image Source degrades cleanly to the image viewer',
+      (tester) async {
+        final instance = _instanceAnswering(
+          documents: const [
+            FakeDocument(8, title: 'Receipt photo', mimeType: 'image/png'),
+          ],
+        );
 
-      await _askArchive(tester, instance);
+        await _askArchive(tester, instance);
 
-      await tester.tap(find.text('Water bill'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Open document'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Water bill'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Open document'));
+        await tester.pumpAndSettle();
 
-      expect(
-        find.byKey(const ValueKey('document-image-viewer')),
-        findsOneWidget,
-      );
-      expect(find.byType(DocumentPdfView), findsNothing);
-    });
+        expect(
+          find.byKey(const ValueKey('document-image-viewer')),
+          findsOneWidget,
+        );
+        expect(find.byType(DocumentPdfView), findsNothing);
+      },
+    );
   });
 }

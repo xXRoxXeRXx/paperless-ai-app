@@ -121,9 +121,7 @@ class _UploadsQueueBody extends ConsumerWidget {
         if (activeOrProblem.isNotEmpty) ...[
           Row(
             children: [
-              Expanded(
-                child: AppSectionHeading(l10n.uploadsActiveHeading),
-              ),
+              Expanded(child: AppSectionHeading(l10n.uploadsActiveHeading)),
               if (retryableCount > 1)
                 AppButton(
                   label: l10n.uploadRetryAll,

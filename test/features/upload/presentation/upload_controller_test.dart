@@ -83,49 +83,54 @@ void main() {
     expect(persisted.every((p) => p.stagedPath == null), isTrue);
   });
 
-  test('keeps staged file on failure, preserves afterLostAnswer across '
-      'restart, and promotes lost-answer duplicate to stored on retry',
-      () async {
-    final instance = FakeInstance()..loseNextUploadAnswer = true;
-    final preferences = FakePreferenceStore();
-    final staging = FakeUploadStagingStore();
-    final container = await connectedContainer(
-      instance: instance,
-      preferences: preferences,
-      staging: staging,
-    );
+  test(
+    'keeps staged file on failure, preserves afterLostAnswer across '
+    'restart, and promotes lost-answer duplicate to stored on retry',
+    () async {
+      final instance = FakeInstance()..loseNextUploadAnswer = true;
+      final preferences = FakePreferenceStore();
+      final staging = FakeUploadStagingStore();
+      final container = await connectedContainer(
+        instance: instance,
+        preferences: preferences,
+        staging: staging,
+      );
 
-    final controller = container.read(uploadControllerProvider.notifier);
-    await controller.enqueue([_pdf('Lost.pdf')]);
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+      final controller = container.read(uploadControllerProvider.notifier);
+      await controller.enqueue([_pdf('Lost.pdf')]);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
 
-    var item = container.read(uploadControllerProvider).items.single;
-    expect(item.stage, UploadStage.failed);
-    expect(item.afterLostAnswer, isTrue);
-    expect(staging.files, hasLength(1), reason: 'staged file kept for retry');
+      var item = container.read(uploadControllerProvider).items.single;
+      expect(item.stage, UploadStage.failed);
+      expect(item.afterLostAnswer, isTrue);
+      expect(staging.files, hasLength(1), reason: 'staged file kept for retry');
 
-    // Simulate an app restart before the user taps Retry.
-    final restarted = await connectedContainer(
-      instance: instance,
-      preferences: preferences,
-      staging: staging,
-    );
-    restarted.read(uploadControllerProvider);
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+      // Simulate an app restart before the user taps Retry.
+      final restarted = await connectedContainer(
+        instance: instance,
+        preferences: preferences,
+        staging: staging,
+      );
+      restarted.read(uploadControllerProvider);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
 
-    item = restarted.read(uploadControllerProvider).items.single;
-    expect(item.stage, UploadStage.failed);
-    expect(item.afterLostAnswer, isTrue);
+      item = restarted.read(uploadControllerProvider).items.single;
+      expect(item.stage, UploadStage.failed);
+      expect(item.afterLostAnswer, isTrue);
 
-    await restarted.read(uploadControllerProvider.notifier).retry(item.id);
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+      await restarted.read(uploadControllerProvider.notifier).retry(item.id);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
 
-    item = restarted.read(uploadControllerProvider).items.single;
-    expect(item.stage, UploadStage.processing);
-    expect(item.storedDocumentId, isNotNull);
-    expect(staging.files, isEmpty);
-    expect(instance.uploads.map((u) => u.idempotencyKey).toSet(), hasLength(1));
-  });
+      item = restarted.read(uploadControllerProvider).items.single;
+      expect(item.stage, UploadStage.processing);
+      expect(item.storedDocumentId, isNotNull);
+      expect(staging.files, isEmpty);
+      expect(
+        instance.uploads.map((u) => u.idempotencyKey).toSet(),
+        hasLength(1),
+      );
+    },
+  );
 
   test('restores interrupted sending item as waiting with afterLostAnswer and '
       'auto-resumes on startup', () async {
@@ -160,24 +165,25 @@ void main() {
     expect(staging.files, isEmpty);
   });
 
-  test('does not auto-retry failed items on restart, but manual retry works',
-      () async {
-    final instance = FakeInstance();
-    final preferences = FakePreferenceStore();
-    final staging = FakeUploadStagingStore();
-    final staged = await staging.stage('u1', _pdf('Failed.pdf'));
-    await UploadQueueStore(preferences).write([
-      PersistedUploadItem(
-        id: 'u1',
-        fileName: 'Failed.pdf',
-        kind: PersistedUploadKind.failed,
-        createdAtMs: 1000,
-        stagedPath: staged.path,
-        mimeType: staged.mimeType,
-        fileLength: staged.length,
-        idempotencyKey: 'key-failed',
-      ),
-    ]);
+  test(
+    'does not auto-retry failed items on restart, but manual retry works',
+    () async {
+      final instance = FakeInstance();
+      final preferences = FakePreferenceStore();
+      final staging = FakeUploadStagingStore();
+      final staged = await staging.stage('u1', _pdf('Failed.pdf'));
+      await UploadQueueStore(preferences).write([
+        PersistedUploadItem(
+          id: 'u1',
+          fileName: 'Failed.pdf',
+          kind: PersistedUploadKind.failed,
+          createdAtMs: 1000,
+          stagedPath: staged.path,
+          mimeType: staged.mimeType,
+          fileLength: staged.length,
+          idempotencyKey: 'key-failed',
+        ),
+      ]);
 
       final container = await connectedContainer(
         instance: instance,

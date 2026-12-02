@@ -82,10 +82,7 @@ Future<void> _pumpBar(
       ],
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
-        body: DocumentPdfSearchBar(
-          session: session,
-          onClose: onClose ?? () {},
-        ),
+        body: DocumentPdfSearchBar(session: session, onClose: onClose ?? () {}),
       ),
     ),
   );
@@ -228,26 +225,27 @@ void main() {
     expect(session.searches.last, (query: 'IBAN', immediately: true));
   });
 
-  testWidgets('clearing the query resets the session and hides match controls', (
-    tester,
-  ) async {
-    final session = _FakePdfSearchSession();
-    addTearDown(session.dispose);
+  testWidgets(
+    'clearing the query resets the session and hides match controls',
+    (tester) async {
+      final session = _FakePdfSearchSession();
+      addTearDown(session.dispose);
 
-    await _pumpBar(tester, session);
-    await tester.enterText(find.byType(SearchBar), 'total');
-    await tester.pump();
-    session.setMatches(4, currentIndex: 0);
-    await tester.pump();
+      await _pumpBar(tester, session);
+      await tester.enterText(find.byType(SearchBar), 'total');
+      await tester.pump();
+      session.setMatches(4, currentIndex: 0);
+      await tester.pump();
 
-    expect(find.byKey(const ValueKey('pdf-search-nav-bar')), findsOneWidget);
+      expect(find.byKey(const ValueKey('pdf-search-nav-bar')), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Clear search'));
-    await tester.pump();
+      await tester.tap(find.byTooltip('Clear search'));
+      await tester.pump();
 
-    expect(session.resetCalls, greaterThanOrEqualTo(1));
-    expect(find.byKey(const ValueKey('pdf-search-nav-bar')), findsNothing);
-  });
+      expect(session.resetCalls, greaterThanOrEqualTo(1));
+      expect(find.byKey(const ValueKey('pdf-search-nav-bar')), findsNothing);
+    },
+  );
 
   testWidgets('closing resets the session and calls onClose', (tester) async {
     final session = _FakePdfSearchSession();

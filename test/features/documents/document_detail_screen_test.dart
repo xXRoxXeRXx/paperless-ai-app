@@ -826,27 +826,28 @@ void main() {
   });
 
   group('in-PDF search', () {
-    testWidgets('shows search button for a PDF and opens/closes the search bar', (
-      tester,
-    ) async {
-      final instance = FakeInstance()
-        ..documents = const [FakeDocument(42, title: 'Contract')];
+    testWidgets(
+      'shows search button for a PDF and opens/closes the search bar',
+      (tester) async {
+        final instance = FakeInstance()
+          ..documents = const [FakeDocument(42, title: 'Contract')];
 
-      await _openDocument(tester, instance, title: 'Contract');
+        await _openDocument(tester, instance, title: 'Contract');
 
-      expect(find.byTooltip('Search in document'), findsOneWidget);
-      expect(find.byKey(const ValueKey('pdf-search-bar')), findsNothing);
+        expect(find.byTooltip('Search in document'), findsOneWidget);
+        expect(find.byKey(const ValueKey('pdf-search-bar')), findsNothing);
 
-      await tester.tap(find.byTooltip('Search in document'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Search in document'));
+        await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('pdf-search-bar')), findsOneWidget);
+        expect(find.byKey(const ValueKey('pdf-search-bar')), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Close search'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Close search'));
+        await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('pdf-search-bar')), findsNothing);
-    });
+        expect(find.byKey(const ValueKey('pdf-search-bar')), findsNothing);
+      },
+    );
 
     testWidgets('hides search button for an image document', (tester) async {
       final instance = FakeInstance()

@@ -266,7 +266,10 @@ class _RailBadge extends StatelessWidget {
       ),
       padding: const EdgeInsets.symmetric(horizontal: AppSpacingTokens.xs),
       alignment: Alignment.center,
-      decoration: ShapeDecoration(color: background, shape: const StadiumBorder()),
+      decoration: ShapeDecoration(
+        color: background,
+        shape: const StadiumBorder(),
+      ),
       child: Text(
         label,
         style: theme.textTheme.labelSmall?.copyWith(color: foreground),

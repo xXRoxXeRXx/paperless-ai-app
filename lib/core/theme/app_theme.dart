@@ -24,8 +24,7 @@ extension AppSurfaceRoles on ColorScheme {
 
   /// Surface of segmented list items, app-bar search bars and unselected
   /// connected button-group items.
-  Color get itemSurface =>
-      _isLight ? surfaceContainerLowest : surfaceContainer;
+  Color get itemSurface => _isLight ? surfaceContainerLowest : surfaceContainer;
 
   /// Surface of filled cards (`AppCard`).
   Color get cardSurface =>

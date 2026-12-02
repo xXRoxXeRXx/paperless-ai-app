@@ -357,7 +357,7 @@ void main() {
         expect(share.clears, 1);
         expect(history.records, isEmpty);
         expect(await UploadQueueStore(preferences).read(), isEmpty);
-    expect(uploadStaging.clears, 1);
+        expect(uploadStaging.clears, 1);
         expect(
           container.read(connectionControllerProvider).value,
           isA<Disconnected>(),
@@ -405,7 +405,7 @@ void main() {
           expect(share.clears, 1);
           expect(history.records, isEmpty);
           expect(await UploadQueueStore(preferences).read(), isEmpty);
-    expect(uploadStaging.clears, 1);
+          expect(uploadStaging.clears, 1);
           expect(
             container.read(connectionControllerProvider).value,
             isA<Disconnected>(),

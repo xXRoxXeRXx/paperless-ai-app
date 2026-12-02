@@ -35,9 +35,15 @@ class UploadItemRow extends ConsumerWidget {
       UploadRejected(:final reason?) => l10n.uploadRejectedReason(reason),
       _ => l10n.uploadRejected,
     },
-    UploadStage.failed => switch ((item.error, item.result, item.persistedError)) {
+    UploadStage.failed => switch ((
+      item.error,
+      item.result,
+      item.persistedError,
+    )) {
       (final error?, _, _) => errorText(l10n, error),
-      (null, UploadFailed(:final reason?), _) => l10n.uploadFailedReason(reason),
+      (null, UploadFailed(:final reason?), _) => l10n.uploadFailedReason(
+        reason,
+      ),
       (null, _, final msg?) when msg.isNotEmpty => msg,
       _ => l10n.uploadFailed,
     },
