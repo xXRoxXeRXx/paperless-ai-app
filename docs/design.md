@@ -104,6 +104,10 @@ Empty, not available, failed and first-load states that fill a screen or pane ar
 
 States inside a page of other content are rows instead, as on the Instance page: `CapabilitiesStateView` shows a "checking" row, or the failure as an `error`-toned row followed by a "Check again" row, in an `AppSegmentedList`.
 
+### Bulk editing in multi-select
+
+The multi-select app bar holds Select all, Edit selected (an `AppActionMenuButton` with an edit icon: Add tags, Remove tags, Set correspondent, Set document type), Download and Delete. Edit selected is hidden when the Capabilities allow changing no Document, and disabled while any selected Document may not be changed. Each action opens an `AppOptionPickerSheet` with Apply as its button (Remove tags lists only the tags the selection carries; a single choice offers None to clear); dismissing the sheet changes nothing. The outcome is a plain SnackBar; Documents that could not be changed stay selected.
+
 ### Deleting from a list
 
 Swipe the row away, then offer Undo in a SnackBar. Add a screen-reader action too, since swiping is not accessible.

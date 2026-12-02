@@ -204,7 +204,7 @@ class _DocumentEditFormState extends ConsumerState<_DocumentEditForm> {
       builder: (context, scroll) => AppOptionPickerSheet(
         title: title,
         searchHint: searchHint,
-        options: _names(items),
+        options: distinctNames(items),
         selected: selected,
         multiple: multiple,
         noneLabel: l10n.editNone,
@@ -315,8 +315,3 @@ class _DocumentEditFormState extends ConsumerState<_DocumentEditForm> {
     );
   }
 }
-
-/// The distinct names of [items], in their order.
-List<String> _names(List<MetadataItem> items) => [
-  ...{for (final item in items) item.name},
-];

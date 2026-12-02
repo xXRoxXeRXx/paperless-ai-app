@@ -39,6 +39,12 @@ class MetadataItem {
   }
 }
 
+/// The distinct names of [items], in their order: the same name may stand
+/// for items of several Libraries.
+List<String> distinctNames(Iterable<MetadataItem> items) => [
+  ...{for (final item in items) item.name},
+];
+
 /// A CSS colour such as `#a6cee3`, fully opaque; null for anything else.
 Color? _parseColor(Object? css) {
   final hex = RegExp(r'^#([0-9a-fA-F]{6})$')
