@@ -761,6 +761,25 @@
   "@detailDocumentText": {
     "description": "Document detail: label of the extracted document text in the Details sheet."
   },
+  "detailCustomFieldFallback": "Custom field #{id}",
+  "@detailCustomFieldFallback": {
+    "description": "Document detail: label of a Custom Field value whose definition the Instance did not list.",
+    "placeholders": {
+      "id": {"type": "int"}
+    }
+  },
+  "detailCustomFieldYes": "Yes",
+  "@detailCustomFieldYes": {
+    "description": "Document detail: a boolean Custom Field that is set."
+  },
+  "detailCustomFieldNo": "No",
+  "@detailCustomFieldNo": {
+    "description": "Document detail: a boolean Custom Field that is not set."
+  },
+  "detailOpenLink": "Open link",
+  "@detailOpenLink": {
+    "description": "Document detail: tooltip of the button that opens a URL Custom Field in the browser."
+  },
   "detailShowMore": "Show more",
   "@detailShowMore": {
     "description": "Document detail: expands the collapsed document text preview."

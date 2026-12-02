@@ -8,6 +8,7 @@ import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/widgets/app_button.dart';
 import 'package:paperless_ai/core/widgets/app_list_item.dart';
 import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
+import 'package:paperless_ai/core/widgets/app_selectable_area.dart';
 import 'package:paperless_ai/core/widgets/app_tag_chip.dart';
 import 'package:paperless_ai/core/widgets/app_tonal_icon.dart';
 import 'package:paperless_ai/features/chat/data/chat_message.dart';
@@ -19,6 +20,7 @@ import '../../support/fake_app_cache.dart';
 import '../../support/fake_chat_history_store.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
+import '../../support/fake_link_opener.dart';
 import '../../support/fake_share_service.dart';
 import '../../support/test_app.dart';
 
@@ -36,6 +38,7 @@ Future<void> _openDocument(
   FakeAppCache? cache,
   FakeShareService? share,
   FakeChatHistoryStore? history,
+  FakeLinkOpener? links,
   Locale locale = const Locale('en'),
 }) async {
   await pumpTestApp(
@@ -45,6 +48,7 @@ Future<void> _openDocument(
     cache: cache,
     share: share,
     history: history,
+    links: links,
     store: FakeCredentialStore(_credentials),
   );
   await tester.tap(
@@ -230,6 +234,182 @@ void main() {
     await _openDetails(tester);
 
     expect(find.text('Library'), findsNothing);
+  });
+
+  group('Custom Fields', () {
+    const fields = [
+      FakeCustomField(1, 'Customer number', 'string'),
+      FakeCustomField(2, 'Amount', 'monetary', defaultCurrency: 'EUR'),
+      FakeCustomField(3, 'Paid', 'boolean'),
+      FakeCustomField(
+        4,
+        'Priority',
+        'select',
+        selectOptions: [
+          {'id': 'a1', 'label': 'High'},
+          {'id': 'b2', 'label': 'Low'},
+        ],
+      ),
+      FakeCustomField(5, 'Due', 'date'),
+      FakeCustomField(6, 'Portal', 'url'),
+    ];
+
+    testWidgets('show each value under its field name, formatted by type', (
+      tester,
+    ) async {
+      final instance = FakeInstance()
+        ..customFields = fields
+        ..documents = const [
+          FakeDocument(
+            42,
+            title: 'Contract',
+            customFields: {
+              1: 'C-1017',
+              2: 'EUR1234.50',
+              3: true,
+              4: 'b2',
+              5: '2026-11-30',
+              6: null,
+            },
+          ),
+        ];
+
+      await _openDocument(tester, instance, title: 'Contract');
+      await _openDetails(tester);
+
+      expectRow('Customer number', 'C-1017');
+      expectRow('Amount', '€1,234.50');
+      expectRow('Paid', 'Yes');
+      expectRow('Priority', 'Low');
+      expectRow('Due', 'Nov 30, 2026');
+      expectRow('Portal', '–');
+    });
+
+    testWidgets('read in German', (tester) async {
+      final instance = FakeInstance()
+        ..customFields = fields
+        ..documents = const [
+          FakeDocument(
+            42,
+            title: 'Contract',
+            customFields: {2: 'EUR1234.50', 3: false},
+          ),
+        ];
+
+      await _openDocument(
+        tester,
+        instance,
+        title: 'Contract',
+        locale: const Locale('de'),
+      );
+      await _openDetails(tester);
+
+      expectRow('Amount', '1.234,50\u00a0€');
+      expectRow('Paid', 'Nein');
+    });
+
+    testWidgets('a value without a known definition still shows, named by '
+        'its id', (tester) async {
+      final instance = FakeInstance()
+        ..documents = const [
+          FakeDocument(42, title: 'Contract', customFields: {9: 'kept'}),
+        ];
+
+      await _openDocument(tester, instance, title: 'Contract');
+      await _openDetails(tester);
+
+      expectRow('Custom field #9', 'kept');
+    });
+
+    testWidgets('a Document without Custom Fields shows none of the fields', (
+      tester,
+    ) async {
+      final instance = FakeInstance()
+        ..customFields = fields
+        ..documents = const [FakeDocument(42, title: 'Contract')];
+
+      await _openDocument(tester, instance, title: 'Contract');
+      await _openDetails(tester);
+
+      expect(find.text('Customer number'), findsNothing);
+      expect(find.text('Amount'), findsNothing);
+      expect(find.textContaining('Custom field'), findsNothing);
+    });
+
+    testWidgets("use the definition of the Document's Library", (tester) async {
+      final instance = FakeInstance()
+        ..customFields = const [
+          FakeCustomField(1, 'Elsewhere', 'string', libraryId: 3),
+          FakeCustomField(1, 'Here', 'string', libraryId: 1),
+        ]
+        ..documents = const [
+          FakeDocument(
+            42,
+            title: 'Contract',
+            libraryId: 1,
+            customFields: {1: 'value'},
+          ),
+        ];
+
+      await _openDocument(tester, instance, title: 'Contract');
+      await _openDetails(tester);
+
+      expectRow('Here', 'value');
+      expect(find.text('Elsewhere'), findsNothing);
+    });
+
+    testWidgets('a link opens in the browser', (tester) async {
+      final links = FakeLinkOpener();
+      final instance = FakeInstance()
+        ..customFields = fields
+        ..documents = const [
+          FakeDocument(
+            42,
+            title: 'Contract',
+            customFields: {6: 'https://portal.example.com/c/1017'},
+          ),
+        ];
+
+      await _openDocument(tester, instance, title: 'Contract', links: links);
+      await _openDetails(tester);
+
+      expectRow('Portal', 'https://portal.example.com/c/1017');
+      await tester.tap(
+        find.descendant(
+          of: detailRow('Portal'),
+          matching: find.byTooltip('Open link'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(links.opened, [Uri.parse('https://portal.example.com/c/1017')]);
+    });
+
+    testWidgets('values are selectable so they can be copied', (tester) async {
+      final instance = FakeInstance()
+        ..customFields = fields
+        ..documents = const [
+          FakeDocument(
+            42,
+            title: 'Contract',
+            customFields: {1: 'C-1017', 6: 'https://portal.example.com/c/1017'},
+          ),
+        ];
+
+      await _openDocument(tester, instance, title: 'Contract');
+      await _openDetails(tester);
+
+      for (final value in ['C-1017', 'https://portal.example.com/c/1017']) {
+        expect(
+          find.ancestor(
+            of: find.text(value),
+            matching: find.byType(AppSelectableArea),
+          ),
+          findsOneWidget,
+          reason: '$value is selectable',
+        );
+      }
+    });
   });
 
   testWidgets('tags are assist chips, each with a dot in its own colour', (

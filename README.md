@@ -19,7 +19,7 @@ An **unofficial community mobile client** for [Paperless-AI](https://github.com/
 ## Features
 
 - **Secure Connection & Capabilities**: Signs in over HTTPS with your Paperless-AI username and password (including two-factor authentication); the Instance issues a personal API Key that is stored in the platform Keychain / Keystore, while the password is never saved. Automatically detects the Instance's Capabilities, and only shows features supported by your server and key. Optional biometric app lock.
-- **Browse & Search Documents**: Filter, sort, and scope Documents to a Library; run keyword or semantic search; view PDFs and metadata; share or open files in other apps; local cache for thumbnails and recently opened files (up to 500 MB, least recently used entries removed first).
+- **Browse & Search Documents**: Filter, sort, and scope Documents to a Library; run keyword or semantic search; view PDFs and metadata, including the read-only Custom Fields of a Document; share or open files in other apps; local cache for thumbnails and recently opened files (up to 500 MB, least recently used entries removed first).
 - **Archive Chat & Document Chat**: Stream answers across your whole archive (optionally filtered by date range, correspondent, and document type) or ask questions about a single Document, with clickable cited Sources and local-only chat history (automatically cleared on disconnect).
 - **Upload & Share Intake**: Upload multiple PDFs or images with optional title, date, tags, correspondent, document type, and target Library; share files directly from other apps into Paperless-AI; per-file progress, idempotent retries, and foreground Processing Status tracking.
 - **Camera Document Scanner**: Scan paper documents with the system scanner (ML Kit on Android, VisionKit on iOS), which handles edge detection, perspective correction, and reviewing, reordering, retaking and deleting pages, and hands back a single PDF ready for upload.
@@ -39,7 +39,7 @@ The app supports both **Built-in Archive** and **Companion Mode** (Paperless-AI 
 | **Libraries** | Supported (scoping, upload target selection, per-Library access) | Not applicable; Library controls are hidden |
 | **Uploads** | Foreground Processing Status tracking and resumption across restarts | Forwarded to Paperless-ngx without Processing Status tracking |
 | **Filter counts** | Exact counts | May be approximate on large archives (shown with `~`) |
-| **Paperless-ngx-only features** | — | Out of scope (Storage Paths, Custom Fields, Workflows, metadata editing) |
+| **Paperless-ngx-only features** | — | Out of scope (Storage Paths, Workflows, metadata editing); Custom Fields are shown read-only in both modes |
 
 ## Installation
 
