@@ -355,6 +355,7 @@ Each function gets an `Access` value: `available`, `missingPermission`, `disable
 | Capability | Rule |
 |---|---|
 | `canRead` | `read` scope |
+| `canWrite` / `canEditDocument(libraryId)` | `write` scope; with Libraries also write access (editor/owner/admin) to that Library |
 | `canDelete` / `canDeleteDocument(libraryId)` | `delete` scope; with Libraries also write access (editor/owner/admin) to that Library |
 | `documentChat` | `chat` scope |
 | `archiveChat` | `chat` scope **and** `features.rag` on the Instance |
@@ -383,6 +384,8 @@ Every endpoint the app calls (all relative to the Instance URL, all with `x-api-
 | `GET /api/documents/:id` | Document detail; also Processing Status polling | `DocumentsRepository`, `UploadRepository` |
 | `GET /api/documents/:id/file` | Original file bytes | `DocumentsRepository` |
 | `GET /api/documents/:id/thumb` | Thumbnail bytes | `DocumentsRepository` |
+| `PATCH /api/documents/:id` | Change metadata `{title?, created?, correspondent?, documentType?, tags?, libraryId?}` (names, resolved in the Document's Library; returns `{document}`) | `DocumentsRepository` |
+| `POST /api/documents/bulk` (`action: edit`) | Bulk metadata change `{ids, edit: {addTags?, removeTags?, correspondent?, documentType?}}`; returns `{ok, failed: [{id, error}]}` | `DocumentsRepository` |
 | `DELETE /api/documents/:id` | Delete a Document | `DocumentsRepository` |
 | `GET /api/documents/:id/share-links` | Share Links of a Document | `DocumentsRepository` |
 | `POST /api/documents/:id/share-links` | Create a Share Link `{expiresInDays \| expiresAt: null, fileVersion}` | `DocumentsRepository` |

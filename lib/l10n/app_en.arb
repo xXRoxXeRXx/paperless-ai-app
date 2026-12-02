@@ -2545,5 +2545,95 @@
   "shareLinksFileVersionTooltip": "Choose the file",
   "@shareLinksFileVersionTooltip": {
     "description": "Share links sheet: names the button that opens the file version choices."
+  },
+  "editDetails": "Edit details",
+  "@editDetails": {
+    "description": "Document detail: overflow menu action and sheet title for changing a Document's metadata."
+  },
+  "editSave": "Save",
+  "@editSave": {
+    "description": "Edit details sheet: main button that saves the changed metadata."
+  },
+  "editSaved": "Changes saved.",
+  "@editSaved": {
+    "description": "Edit details sheet: snackbar after the Instance saved the changed metadata."
+  },
+  "editSaveFailed": "Could not save the changes. {reason}",
+  "@editSaveFailed": {
+    "description": "Edit details sheet: snackbar when saving failed; reason explains why.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "editTitleRequired": "Enter a title.",
+  "@editTitleRequired": {
+    "description": "Edit details sheet: error under the title field when it is empty."
+  },
+  "editNone": "None",
+  "@editNone": {
+    "description": "Metadata pickers: the choice (and the shown value) for no correspondent, no document type or no tags."
+  },
+  "editLibraryTooltip": "Choose Library",
+  "@editLibraryTooltip": {
+    "description": "Edit details sheet: tooltip of the menu button choosing the Library the Document belongs to."
+  },
+  "documentsEditSelected": "Edit selected",
+  "@documentsEditSelected": {
+    "description": "Document list multiselect: tooltip of the menu with the bulk metadata actions."
+  },
+  "documentsAddTags": "Add tags",
+  "@documentsAddTags": {
+    "description": "Document list multiselect: bulk action and picker title adding tags to every selected Document."
+  },
+  "documentsRemoveTags": "Remove tags",
+  "@documentsRemoveTags": {
+    "description": "Document list multiselect: bulk action and picker title removing tags from every selected Document."
+  },
+  "documentsSetCorrespondent": "Set correspondent",
+  "@documentsSetCorrespondent": {
+    "description": "Document list multiselect: bulk action and picker title setting the correspondent of every selected Document."
+  },
+  "documentsSetDocumentType": "Set document type",
+  "@documentsSetDocumentType": {
+    "description": "Document list multiselect: bulk action and picker title setting the document type of every selected Document."
+  },
+  "documentsBulkApply": "Apply",
+  "@documentsBulkApply": {
+    "description": "Bulk metadata picker: button that applies the change to the selected Documents."
+  },
+  "documentsBulkEdited": "{count, plural, =1{1 document changed.} other{{count} documents changed.}}",
+  "@documentsBulkEdited": {
+    "description": "Document list multiselect: snackbar after a bulk metadata change succeeded for every selected Document.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "documentsBulkEditPartialFailure": "{failed} of {total} documents could not be changed. {reason}",
+  "@documentsBulkEditPartialFailure": {
+    "description": "Document list multiselect: snackbar when a bulk metadata change failed for some Documents; reason is the Instance's message.",
+    "placeholders": {
+      "failed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "documentsBulkEditFailed": "Could not change the documents. {reason}",
+  "@documentsBulkEditFailed": {
+    "description": "Document list multiselect: snackbar when the bulk metadata change request failed.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
   }
 }

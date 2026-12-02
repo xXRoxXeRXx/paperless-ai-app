@@ -196,6 +196,40 @@ class FakeDocument {
   /// `has_archive`: an archived PDF exists beside the original file.
   final bool hasArchive;
 
+  /// This Document with the given metadata changed, as an edit leaves it.
+  FakeDocument edited({
+    String? title,
+    String? created,
+    Object? correspondent = keep,
+    Object? documentType = keep,
+    List<int>? tags,
+    int? libraryId,
+  }) => FakeDocument(
+    id,
+    title: title ?? this.title,
+    created: created ?? this.created,
+    added: added,
+    correspondent: identical(correspondent, keep)
+        ? this.correspondent
+        : correspondent as int?,
+    documentType: identical(documentType, keep)
+        ? this.documentType
+        : documentType as int?,
+    tags: tags ?? this.tags,
+    mimeType: mimeType,
+    pageCount: pageCount,
+    status: status,
+    libraryId: libraryId ?? this.libraryId,
+    snippet: snippet,
+    hasThumbnail: hasThumbnail,
+    content: content,
+    hasArchive: hasArchive,
+    originalFileName: originalFileName,
+  );
+
+  /// The default of [edited]'s nullable arguments: keeps the value.
+  static const keep = Object();
+
   FakeDocument withStatus(String? status) => FakeDocument(
     id,
     title: title,
@@ -442,6 +476,16 @@ class FakeInstance implements HttpClientAdapter {
 
   /// The bodies of `POST /api/documents/<id>/share-links`, in order.
   final List<Object?> shareLinkRequests = [];
+
+  /// The bodies of `PATCH /api/documents/<id>`, in order.
+  final List<Object?> documentEditRequests = [];
+
+  /// The `edit` objects of `POST /api/documents/bulk` with `action: edit`,
+  /// in order.
+  final List<Object?> bulkEditRequests = [];
+
+  /// Document ids whose change fails with an error message in a bulk edit.
+  Set<int> failEditIds = {};
 
   /// The clock behind `createdAt` and `expiresAt` of new Share Links.
   DateTime shareLinkNow = DateTime.utc(2026, 12, 1, 9);
@@ -1139,7 +1183,11 @@ class FakeInstance implements HttpClientAdapter {
         }
         return _json(200, {'ok': ok, 'failed': failed});
       }
+      if (body['action'] == 'edit') return fake._bulkEdit(options, body);
       return _json(400, {'error': 'Unsupported bulk action'});
+    }),
+    _Route('PATCH', r'/api/documents/(\d+)', 'write', (fake, options, m) {
+      return fake._editDocument(options, int.parse(m.group(1)!));
     }),
     _Route('DELETE', r'/api/documents/(-?\d+)', 'delete', (fake, options, m) {
       final id = int.parse(m.group(1)!);
@@ -1150,23 +1198,8 @@ class FakeInstance implements HttpClientAdapter {
       if (document == null) {
         return _json(404, {'error': 'Document not found'});
       }
-      if (fake.archiveMode == FakeArchiveMode.builtin &&
-          fake.builtinHasLibraries) {
-        final libraryId = fake._libraryOf(document);
-        final library = fake.libraries
-            .where((l) => l.id == libraryId)
-            .firstOrNull;
-        final account = fake.keys[_presentedKey(options)];
-        final isAdmin = account == null || account.role == 'admin';
-        final writable =
-            library != null &&
-            (library.role == 'editor' ||
-                library.role == 'owner' ||
-                (library.role == null && isAdmin));
-        if (!writable) {
-          return _json(403, {'error': 'Forbidden'});
-        }
-      }
+      final denied = fake._denyUnlessWritable(options, document);
+      if (denied != null) return denied;
       fake.documents = [
         for (final d in fake.documents)
           if (d.id != id) d,
@@ -1720,6 +1753,137 @@ class FakeInstance implements HttpClientAdapter {
 
   int? _libraryOf(FakeDocument d) =>
       archiveMode == FakeArchiveMode.builtin ? (d.libraryId ?? 1) : null;
+
+  /// A 403 unless the key may change [document]: with Libraries, it needs
+  /// the editor or owner role (or admin) in the Document's Library.
+  ResponseBody? _denyUnlessWritable(
+    RequestOptions options,
+    FakeDocument document,
+  ) {
+    if (archiveMode != FakeArchiveMode.builtin || !builtinHasLibraries) {
+      return null;
+    }
+    final libraryId = _libraryOf(document);
+    final library = libraries.where((l) => l.id == libraryId).firstOrNull;
+    final account = keys[_presentedKey(options)];
+    final isAdmin = account == null || account.role == 'admin';
+    final writable =
+        library != null &&
+        (library.role == 'editor' ||
+            library.role == 'owner' ||
+            (library.role == null && isAdmin));
+    return writable ? null : _json(403, {'error': 'Forbidden'});
+  }
+
+  /// Puts [document] in place of the Document with its id.
+  void _replace(FakeDocument document) => documents = [
+    for (final d in documents) d.id == document.id ? document : d,
+  ];
+
+  /// The id of the [kind] item called [name], created when missing, as the
+  /// Instance does for names in an edit.
+  int _resolve(String kind, String name) {
+    final items = _metadataList(kind);
+    final found = items.where((i) => i.name == name).firstOrNull;
+    if (found != null) return found.id;
+    final id = items.fold(0, (max, i) => i.id > max ? i.id : max) + 1;
+    _setMetadataList(kind, [...items, FakeMetadataItem(id, name)]);
+    return id;
+  }
+
+  /// The new value of a correspondent or document type field of an edit
+  /// [body]: kept when absent, cleared by null, else the named item.
+  Object? _resolveField(Map<Object?, Object?> body, String field, String kind) {
+    if (!body.containsKey(field)) return FakeDocument.keep;
+    final name = body[field];
+    return name is String && name.trim().isNotEmpty
+        ? _resolve(kind, name)
+        : null;
+  }
+
+  /// `PATCH /api/documents/<id>`: changes the metadata of one Document.
+  ResponseBody _editDocument(RequestOptions options, int id) {
+    final document = _document(id);
+    if (document == null) return _json(404, {'error': 'Document not found'});
+    final denied = _denyUnlessWritable(options, document);
+    if (denied != null) return denied;
+    final body = options.data;
+    documentEditRequests.add(body);
+    if (body is! Map) return _json(400, {'error': 'Invalid body'});
+    final title = body['title'];
+    final created = body['created'];
+    final tags = body['tags'];
+    final libraryId = body['libraryId'];
+    final updated = document.edited(
+      title: title is String && title.trim().isNotEmpty ? title : null,
+      created: created is String ? created : null,
+      correspondent: _resolveField(body, 'correspondent', 'correspondents'),
+      documentType: _resolveField(body, 'documentType', 'document-types'),
+      tags: tags is List
+          ? [
+              for (final name in tags.whereType<String>())
+                _resolve('tags', name),
+            ]
+          : null,
+      libraryId: libraryId is int ? libraryId : null,
+    );
+    _replace(updated);
+    return _json(200, {
+      'document': {
+        ..._row(updated, searched: false),
+        'content': updated.content,
+        'has_archive': updated.hasArchive,
+      },
+      'notes': <String>[],
+      'changed': <String>[],
+    });
+  }
+
+  /// `POST /api/documents/bulk` with `action: edit`.
+  ResponseBody _bulkEdit(RequestOptions options, Map<Object?, Object?> body) {
+    final edit = body['edit'];
+    final rawIds = body['ids'];
+    if (edit is! Map || rawIds is! List) {
+      return _json(400, {'error': 'Nothing to change'});
+    }
+    bulkEditRequests.add(edit);
+    var ok = 0;
+    final failed = <Map<String, Object?>>[];
+    for (final id in rawIds.whereType<int>()) {
+      final document = _document(id);
+      if (document == null) {
+        failed.add({'id': id, 'error': 'Document not found'});
+        continue;
+      }
+      if (failEditIds.contains(id) ||
+          _denyUnlessWritable(options, document) != null) {
+        failed.add({'id': id, 'error': 'Not allowed to change this document'});
+        continue;
+      }
+      final add = edit['addTags'];
+      final remove = edit['removeTags'];
+      final removed = remove is List
+          ? remove.whereType<String>().toSet()
+          : const <String>{};
+      final added = {
+        ...document.tags,
+        if (add is List)
+          for (final name in add.whereType<String>()) _resolve('tags', name),
+      };
+      _replace(
+        document.edited(
+          tags: [
+            for (final id in added)
+              if (!tags.any((t) => t.id == id && removed.contains(t.name))) id,
+          ],
+          correspondent: _resolveField(edit, 'correspondent', 'correspondents'),
+          documentType: _resolveField(edit, 'documentType', 'document-types'),
+        ),
+      );
+      ok++;
+    }
+    return _json(200, {'ok': ok, 'failed': failed, 'ref': 'bulk:fake'});
+  }
 
   /// A list row; the snippet comes only with a keyword search.
   Map<String, Object?> _row(FakeDocument d, {required bool searched}) => {

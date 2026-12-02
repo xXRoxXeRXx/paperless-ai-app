@@ -5,6 +5,7 @@ import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/features/documents/data/document_query.dart';
+import 'package:paperless_ai/features/documents/data/document_update.dart';
 import 'package:paperless_ai/features/documents/data/documents_repository.dart';
 import 'package:paperless_ai/features/documents/data/share_link.dart';
 
@@ -242,5 +243,71 @@ void main() {
 
       expect(await repo.fetchShareLinks(42), isEmpty);
     });
+  });
+
+  group('editing metadata', () {
+    test(
+      'sends only the changed fields, by name, and returns the result',
+      () async {
+        final detail = await repository().updateDocument(
+          42,
+          DocumentUpdate(
+            title: 'Power bill',
+            created: DateTime(2026, 9, 30),
+            correspondent: const MetadataChange(null),
+            tags: const ['Tax'],
+          ),
+        );
+
+        expect(instance.documentEditRequests.single, {
+          'title': 'Power bill',
+          'created': '2026-09-30',
+          'correspondent': null,
+          'tags': ['Tax'],
+        });
+        expect(detail.title, 'Power bill');
+        expect(detail.created, DateTime(2026, 9, 30));
+        expect(detail.correspondentId, isNull);
+        expect(detail.documentTypeId, 1);
+        expect(detail.tagIds, [7]);
+      },
+    );
+
+    test('moves a Document to another Library', () async {
+      await repository().updateDocument(42, const DocumentUpdate(libraryId: 2));
+
+      expect(instance.documentEditRequests.single, {'libraryId': 2});
+    });
+
+    test(
+      'bulk edit sends the change and reports the failed Documents',
+      () async {
+        instance
+          ..documents = const [FakeDocument(1), FakeDocument(2)]
+          ..failEditIds = {2};
+
+        final result = await repository().bulkEdit(
+          [1, 2],
+          const DocumentBulkEdit(
+            addTags: ['Urgent'],
+            removeTags: ['Tax'],
+            documentType: MetadataChange('Bill'),
+          ),
+        );
+
+        expect(instance.bulkEditRequests.single, {
+          'addTags': ['Urgent'],
+          'removeTags': ['Tax'],
+          'documentType': 'Bill',
+        });
+        expect(result.succeeded, [1]);
+        expect(result.failed, [2]);
+        expect(result.firstError, 'Not allowed to change this document');
+        expect(
+          (await repository().fetchDocument(1)).tagIds,
+          unorderedEquals([5, 8]),
+        );
+      },
+    );
   });
 }

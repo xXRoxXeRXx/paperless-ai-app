@@ -444,4 +444,29 @@ void main() {
       });
     }
   });
+
+  group('editing Document metadata', () {
+    test('needs write access to the Library of the Document', () async {
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canEditDocument(libraryId: 1), isTrue); // editor
+      expect(caps.canEditDocument(libraryId: 3), isFalse); // viewer
+    });
+
+    test('Companion Mode allows it with the write scope', () async {
+      instance.archiveMode = FakeArchiveMode.paperless;
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canEditDocument(), isTrue);
+    });
+
+    test('hidden without the write scope', () async {
+      useKey(const FakeApiKey(scopes: {'read', 'upload', 'chat'}));
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canEditDocument(libraryId: 1), isFalse);
+    });
+  });
 }
