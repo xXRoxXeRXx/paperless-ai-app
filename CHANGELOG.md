@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Two-column Overview layout** on tablets and landscape screens (`>= 840dp`): arranges pinned and recent Documents beside upcoming Calendar dates and recent chats in a unified scrollable view, while centring the Overview search bar at reading width.
 - **Pinned Documents** on the Overview: pin a Document from its overflow menu to keep it in a compact horizontal quick-access strip on the Overview together with an offline copy of its file and thumbnail (stored per Account in persistent app storage, excluded from device backups, and removed when unpinned, deleted, or signing out).
 - **Reminders** for Calendar dates: turn them on in Settings to get a notification on this device 1, 3 or 7 days before each upcoming date (at 9 in the morning), and tap it to open the Document. The app asks to allow notifications only when you turn them on. With the app lock on, Reminders say only that a date is coming up, never what it is. They follow the active Account and are removed when you sign out or the Instance stops looking for dates.
 - **Add to calendar** on each Calendar date: hands the date to your calendar app as an iCalendar file through the share sheet (all-day, or an hour from its time), with the Document it comes from in the description. No calendar permission needed.
