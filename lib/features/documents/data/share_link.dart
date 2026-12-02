@@ -25,6 +25,8 @@ class ShareLink {
     this.fileVersion = ShareLinkFileVersion.archive,
     this.downloads = 0,
     this.lastAccessAt,
+    this.documentTitle,
+    this.libraryId,
   });
 
   final int id;
@@ -50,6 +52,14 @@ class ShareLink {
   /// When the link was last opened; null when never.
   final DateTime? lastAccessAt;
 
+  /// Title of the shared Document, populated by `GET /api/share-links`
+  /// (`ShareLinkListItem`); null in per-Document responses.
+  final String? documentTitle;
+
+  /// Library of the shared Document, populated by `GET /api/share-links`
+  /// (`ShareLinkListItem`); null in per-Document responses.
+  final int? libraryId;
+
   /// Parses one `ShareLinkInfo`; null when it lacks an id, a Document, a
   /// creation time or an `http(s)` URL.
   static ShareLink? tryParse(Object? json) {
@@ -68,6 +78,8 @@ class ShareLink {
     }
     final createdBy = json['createdBy'];
     final downloads = json['downloads'];
+    final documentTitle = json['documentTitle'];
+    final libraryId = json['libraryId'];
     return ShareLink(
       id: id,
       documentId: documentId,
@@ -79,6 +91,10 @@ class ShareLink {
       fileVersion: ShareLinkFileVersion.parse(json['fileVersion']),
       downloads: downloads is int && downloads > 0 ? downloads : 0,
       lastAccessAt: _time(json['lastAccessAt']),
+      documentTitle: documentTitle is String && documentTitle.isNotEmpty
+          ? documentTitle
+          : null,
+      libraryId: libraryId is int ? libraryId : null,
     );
   }
 

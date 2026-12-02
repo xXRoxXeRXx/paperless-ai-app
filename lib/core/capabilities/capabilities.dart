@@ -46,6 +46,7 @@ class Capabilities {
     this.canDelete = false,
     this.canManageMetadata = false,
     this.shareLinksAvailable = false,
+    this.shareLinkListAvailable = false,
     this.calendar = Access.disabledOnInstance,
     this.trash = Access.disabledOnInstance,
     this.libraries = const [],
@@ -109,6 +110,7 @@ class Capabilities {
           archive.shareLinks &&
           scopes.read &&
           scopes.write,
+      shareLinkListAvailable: archive.shareLinkList,
       archiveChat: session.ragEnabled
           ? documentChat
           : Access.disabledOnInstance,
@@ -172,12 +174,23 @@ class Capabilities {
   /// check Library write access.
   final bool shareLinksAvailable;
 
+  /// The Instance offers `GET /api/share-links` (Paperless-AI 4.9.0+).
+  /// Use [shareLinksOverview] to check all prerequisites including Library
+  /// write access.
+  final bool shareLinkListAvailable;
+
   /// Whether the user may list, create and revoke the Share Links of a
   /// Document belonging to [libraryId]. Needs [shareLinksAvailable]; with Libraries,
   /// the user must also have write access (`editor`, `owner`, or admin) to
   /// that Library.
   bool canShareLinks({int? libraryId}) =>
       shareLinksAvailable && _hasLibraryAccess(uploadLibraries, libraryId);
+
+  /// Whether the app-wide Share links overview is available: needs
+  /// [shareLinkListAvailable] and everything [canShareLinks] needs (Built-in
+  /// Archive, `archive.shareLinks`, `read` + `write` scopes, and at least one
+  /// writable Library when Libraries are enabled).
+  bool get shareLinksOverview => shareLinkListAvailable && canShareLinks();
 
   /// Whether the user may create, rename or delete a tag, correspondent or
   /// document type belonging to [libraryId]. Needs [canManageMetadata]; in

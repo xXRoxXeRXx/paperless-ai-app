@@ -114,6 +114,21 @@ class DocumentsRepository {
     return DocumentBulkEditResult.parse(ids, json);
   }
 
+  /// `GET /api/share-links`: one page of Share Links across all Documents in
+  /// Libraries the caller may edit, newest first (Built-in Archive,
+  /// Paperless-AI 4.9.0+).
+  Future<CursorPage<ShareLink>> fetchAllShareLinks({
+    bool? expired,
+    String? cursor,
+    int limit = pageSize,
+  }) => _client.getPage(
+    '/api/share-links',
+    parseItem: ShareLink.tryParse,
+    cursor: cursor,
+    limit: limit,
+    query: {if (expired != null) 'expired': '$expired'},
+  );
+
   /// `GET /api/documents/<id>/share-links`: the Share Links of Document
   /// [documentId], newest first.
   Future<List<ShareLink>> fetchShareLinks(int documentId) async {

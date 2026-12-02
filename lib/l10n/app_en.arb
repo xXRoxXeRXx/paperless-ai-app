@@ -2589,6 +2589,48 @@
   "@shareLinksFileVersionTooltip": {
     "description": "Share links sheet: names the button that opens the file version choices."
   },
+  "shareLinksFilterActive": "Active",
+  "@shareLinksFilterActive": {
+    "description": "Share links overview: segmented filter option for active Share Links."
+  },
+  "shareLinksFilterExpired": "Expired",
+  "@shareLinksFilterExpired": {
+    "description": "Share links overview: segmented filter option for expired Share Links."
+  },
+  "shareLinksOverviewEmptyActiveTitle": "No shared documents",
+  "@shareLinksOverviewEmptyActiveTitle": {
+    "description": "Share links overview: empty state title when there are no active Share Links."
+  },
+  "shareLinksOverviewEmptyActiveBody": "Active share links across your libraries appear here.",
+  "@shareLinksOverviewEmptyActiveBody": {
+    "description": "Share links overview: empty state message when there are no active Share Links."
+  },
+  "shareLinksOverviewEmptyExpiredTitle": "No expired links",
+  "@shareLinksOverviewEmptyExpiredTitle": {
+    "description": "Share links overview: empty state title when there are no expired Share Links."
+  },
+  "shareLinksOverviewEmptyExpiredBody": "Share links whose expiry date has passed appear here.",
+  "@shareLinksOverviewEmptyExpiredBody": {
+    "description": "Share links overview: empty state message when there are no expired Share Links."
+  },
+  "shareLinksOverviewRefreshFailed": "Could not refresh the links: {reason}",
+  "@shareLinksOverviewRefreshFailed": {
+    "description": "Share links overview: snackbar when pull-to-refresh failed.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "shareLinksOverviewLoadMoreFailed": "Could not load more links: {reason}",
+  "@shareLinksOverviewLoadMoreFailed": {
+    "description": "Share links overview: footer error when loading the next page failed.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "editDetails": "Edit details",
   "@editDetails": {
     "description": "Document detail: overflow menu action and sheet title for changing a Document's metadata."

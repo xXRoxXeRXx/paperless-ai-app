@@ -133,6 +133,11 @@ class _AppShellState extends ConsumerState<AppShell> {
     context.push(AppRoutes.trash);
   }
 
+  void _openShareLinks() {
+    _closeMenu();
+    context.push(AppRoutes.shareLinks);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -145,6 +150,9 @@ class _AppShellState extends ConsumerState<AppShell> {
     );
     final showTrash = ref.watch(
       capabilitiesProvider.select((c) => c.value?.trash.isAvailable ?? false),
+    );
+    final showShareLinks = ref.watch(
+      capabilitiesProvider.select((c) => c.value?.shareLinksOverview ?? false),
     );
     // Watching uploadControllerProvider here also ensures persisted uploads
     // restore and resume automatically as soon as the connected shell mounts.
@@ -201,6 +209,13 @@ class _AppShellState extends ConsumerState<AppShell> {
                 icon: Icons.delete_outline,
                 selectedIcon: Icons.delete,
                 onSelected: _openTrash,
+              ),
+            if (showShareLinks)
+              AppNavigationRailDestination(
+                label: l10n.shareLinks,
+                icon: Icons.link,
+                selectedIcon: Icons.link,
+                onSelected: _openShareLinks,
               ),
             AppNavigationRailDestination(
               label: l10n.settingsTitle,

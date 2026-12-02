@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Share links overview** across all Documents on Paperless-AI 4.9.0+ (Built-in Archive with share links switched on): open *Share links* from the navigation rail to audit active and expired Share Links across your writable Libraries, open their Document, copy or share active links, and revoke links with confirmation.
+
 ## [0.5.0] - 2026-12-02
 
 ### Added

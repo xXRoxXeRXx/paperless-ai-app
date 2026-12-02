@@ -15,6 +15,7 @@ class ArchiveInfo {
     this.hasTrash = false,
     this.canManageMetadata = true,
     this.shareLinks = false,
+    this.shareLinkList = false,
   });
 
   final ArchiveMode mode;
@@ -34,6 +35,11 @@ class ArchiveInfo {
   /// public Share Links (Built-in Archive, Paperless-AI 4.8.1+, switched on
   /// in its settings). Absent on older Instances, so false there.
   final bool shareLinks;
+
+  /// `archive.shareLinkList`: the Instance offers `GET /api/share-links` to
+  /// list Share Links across all Documents (Built-in Archive, Paperless-AI
+  /// 4.9.0+). Absent on older Instances, so false there.
+  final bool shareLinkList;
 }
 
 /// A user's role on the Instance.
@@ -147,6 +153,7 @@ class SessionInfo {
           canManageMetadata:
               capabilities is! Map || capabilities['manageMetadata'] != false,
           shareLinks: archiveJson['shareLinks'] == true,
+          shareLinkList: archiveJson['shareLinkList'] == true,
         );
       }
     }

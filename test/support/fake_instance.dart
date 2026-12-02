@@ -504,6 +504,10 @@ class FakeInstance implements HttpClientAdapter {
   /// 4.8.0 does. Creating a Share Link needs it true.
   bool? shareLinks;
 
+  /// `archive.shareLinkList` (Paperless-AI 4.9.0+); null leaves it out, as
+  /// 4.8.x does. Listing Share Links across all Documents needs it true.
+  bool? shareLinkList;
+
   /// The Share Links of all Documents, as `ShareLinkInfo` JSON, newest
   /// first, as `GET /api/documents/<id>/share-links` lists them.
   List<Map<String, Object?>> shareLinkRecords = [];
@@ -995,6 +999,7 @@ class FakeInstance implements HttpClientAdapter {
       },
       'trashUrl': null,
       'shareLinks': ?shareLinks,
+      'shareLinkList': ?shareLinkList,
     },
     FakeArchiveMode.paperless => {
       'mode': 'paperless',
@@ -1011,6 +1016,7 @@ class FakeInstance implements HttpClientAdapter {
       },
       'trashUrl': 'https://paperless.example/trash',
       'shareLinks': ?shareLinks,
+      'shareLinkList': ?shareLinkList,
     },
   };
 
@@ -1139,6 +1145,42 @@ class FakeInstance implements HttpClientAdapter {
           if (n['id'] != noteId) n,
       ];
       return _json(200, {'ok': true});
+    }),
+    _Route('GET', r'/api/share-links', 'read', (fake, options, _) {
+      if (fake.archiveMode != FakeArchiveMode.builtin) {
+        return _json(409, {'error': 'Share links need the built-in archive'});
+      }
+      final query = options.uri.queryParameters;
+      final expiredParam = query['expired'];
+      final libraryFilter = int.tryParse(query['libraryId'] ?? '');
+      final matching = <Map<String, Object?>>[];
+      for (final link in fake.shareLinkRecords) {
+        final docId = link['documentId'];
+        if (docId is! int) continue;
+        final doc = fake._document(docId);
+        if (doc == null) continue;
+        final libId = link['libraryId'] as int? ?? fake._libraryOf(doc);
+        if (!fake._canEditMetadataLibrary(options, libId)) continue;
+        if (expiredParam == 'true' && link['expired'] != true) continue;
+        if (expiredParam == 'false' && link['expired'] == true) continue;
+        if (libraryFilter != null && libId != libraryFilter) continue;
+        matching.add({
+          ...link,
+          'documentTitle': link['documentTitle'] ?? doc.title,
+          'libraryId': ?libId,
+        });
+      }
+      final limit = (int.tryParse(query['limit'] ?? '') ?? 25).clamp(1, 250);
+      final start = int.tryParse(query['cursor'] ?? '') ?? 0;
+      final end = (start + limit).clamp(0, matching.length);
+      final page = start >= matching.length
+          ? const <Map<String, Object?>>[]
+          : matching.sublist(start, end);
+      return _json(200, {
+        'count': matching.length,
+        'results': page,
+        'nextCursor': end < matching.length ? '$end' : null,
+      });
     }),
     _Route('GET', r'/api/documents/(\d+)/share-links', 'read', (
       fake,

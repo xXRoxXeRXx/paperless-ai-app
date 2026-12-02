@@ -1,0 +1,152 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/share/share_service.dart';
+import '../../../core/widgets/app_confirm_dialog.dart';
+import '../../../core/widgets/app_list_item.dart';
+import '../../../core/widgets/app_menu_button.dart';
+import '../../../core/widgets/app_tonal_icon.dart';
+import '../../../l10n/generated/app_localizations.dart';
+import '../data/share_link.dart';
+
+/// Actions offered in the menu of a [ShareLinkRow].
+enum ShareLinkAction { copy, share, revoke }
+
+/// Runs copy, share, or confirmed revoke for [link], showing feedback through
+/// [ScaffoldMessenger]. Calls [onRevoke] only after the user confirms.
+Future<void> handleShareLinkAction(
+  BuildContext context,
+  WidgetRef ref,
+  ShareLink link,
+  ShareLinkAction action, {
+  required Future<void> Function() onRevoke,
+}) async {
+  final l10n = AppLocalizations.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  void show(String message) {
+    if (!messenger.mounted) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  switch (action) {
+    case ShareLinkAction.copy:
+      await Clipboard.setData(ClipboardData(text: link.url));
+      show(l10n.shareLinksCopied);
+    case ShareLinkAction.share:
+      try {
+        await ref.read(shareServiceProvider).shareText(link.url);
+      } catch (_) {
+        show(l10n.shareLinksShareFailed);
+      }
+    case ShareLinkAction.revoke:
+      final confirmed = await showAppConfirmDialog(
+        context,
+        title: l10n.shareLinksRevokeConfirmTitle,
+        body: l10n.shareLinksRevokeConfirmBody,
+        confirmLabel: l10n.shareLinksRevoke,
+        icon: Icons.link_off,
+      );
+      if (!confirmed || !context.mounted) return;
+      await onRevoke();
+  }
+}
+
+/// One Share Link row: its URL (and optionally the Document title above it),
+/// status, original-file marker, downloads, last access and creator, with a
+/// menu to copy, share or revoke the link.
+class ShareLinkRow extends StatelessWidget {
+  const ShareLinkRow({
+    super.key,
+    required this.link,
+    required this.enabled,
+    required this.onAction,
+    this.showDocumentTitle = false,
+    this.onTap,
+  });
+
+  final ShareLink link;
+  final bool enabled;
+  final ValueChanged<ShareLinkAction> onAction;
+
+  /// When true (in the app-wide overview), shows [ShareLink.documentTitle] as
+  /// the title and moves the URL to the first subtitle line.
+  final bool showDocumentTitle;
+
+  /// Optional tap handler on the row (for example, opening the Document).
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final format = DateFormat.yMMMd(
+      Localizations.localeOf(context).toLanguageTag(),
+    );
+    String day(DateTime time) => format.format(time.toLocal());
+    final expiresAt = link.expiresAt;
+    final lastAccessAt = link.lastAccessAt;
+    final createdBy = link.createdBy;
+    final documentTitle = showDocumentTitle ? link.documentTitle : null;
+    final status = [
+      if (!link.expired)
+        expiresAt == null
+            ? l10n.shareLinksValidUntilRevoked
+            : l10n.shareLinksValidUntil(day(expiresAt)),
+      if (link.fileVersion == ShareLinkFileVersion.original)
+        l10n.shareLinksFileOriginal,
+    ].join(' · ');
+    final lines = [
+      if (documentTitle != null) link.url,
+      if (status.isNotEmpty) status,
+      [
+        l10n.shareLinksDownloads(link.downloads),
+        if (lastAccessAt != null) l10n.shareLinksLastAccess(day(lastAccessAt)),
+      ].join(' · '),
+      if (createdBy != null) l10n.shareLinksCreatedBy(createdBy),
+    ];
+    final usable = !link.expired;
+    return AppListItem(
+      leading: AppListLeading.tonalIcon(
+        usable ? Icons.link : Icons.link_off,
+        tone: usable ? AppIconTone.primary : AppIconTone.secondary,
+      ),
+      // The expired badge sits in the overline slot, above the title.
+      overline: link.expired ? l10n.shareLinksExpired : null,
+      title: documentTitle ?? link.url,
+      titleMaxLines: 2,
+      subtitle: lines.join('\n'),
+      subtitleMaxLines: lines.length,
+      isThreeLine: true,
+      onTap: onTap,
+      trailing: AppListTrailing.widget(
+        AppActionMenuButton<ShareLinkAction>(
+          tooltip: l10n.shareLinksActions,
+          enabled: enabled,
+          options: [
+            AppMenuOption(
+              value: ShareLinkAction.copy,
+              label: l10n.shareLinksCopy,
+              icon: Icons.content_copy,
+              enabled: usable,
+            ),
+            AppMenuOption(
+              value: ShareLinkAction.share,
+              label: l10n.shareLinksShare,
+              icon: Icons.share_outlined,
+              enabled: usable,
+            ),
+            AppMenuOption(
+              value: ShareLinkAction.revoke,
+              label: l10n.shareLinksRevoke,
+              icon: Icons.link_off,
+            ),
+          ],
+          onSelected: onAction,
+        ),
+      ),
+    );
+  }
+}

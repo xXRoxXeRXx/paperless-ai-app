@@ -374,4 +374,101 @@ void main() {
       expect(await repo.fetchNotes(42), isEmpty);
     });
   });
+
+  group('Share Links overview (GET /api/share-links)', () {
+    setUp(() {
+      instance
+        ..shareLinks = true
+        ..shareLinkList = true
+        ..documents = const [
+          FakeDocument(1, title: 'Tax Return 2025', libraryId: 1),
+          FakeDocument(2, title: 'Rental Contract', libraryId: 1),
+          FakeDocument(3, title: 'Read-only Doc', libraryId: 3),
+        ]
+        ..shareLinkRecords = [
+          {
+            'id': 10,
+            'documentId': 1,
+            'url': 'https://fake.instance/share/a',
+            'createdAt': 1732900000000,
+            'createdBy': 'alice',
+            'expiresAt': 1733500000000,
+            'expired': false,
+            'fileVersion': 'archive',
+            'downloads': 3,
+            'lastAccessAt': 1732950000000,
+          },
+          {
+            'id': 11,
+            'documentId': 2,
+            'url': 'https://fake.instance/share/b',
+            'createdAt': 1732850000000,
+            'createdBy': 'bob',
+            'expiresAt': null,
+            'expired': false,
+            'fileVersion': 'original',
+            'downloads': 0,
+            'lastAccessAt': null,
+          },
+          {
+            'id': 12,
+            'documentId': 1,
+            'url': 'https://fake.instance/share/old',
+            'createdAt': 1732000000000,
+            'createdBy': 'alice',
+            'expiresAt': 1732100000000,
+            'expired': true,
+            'fileVersion': 'archive',
+            'downloads': 1,
+            'lastAccessAt': 1732050000000,
+          },
+          {
+            'id': 13,
+            'documentId': 3,
+            'url': 'https://fake.instance/share/ro',
+            'createdAt': 1732990000000,
+            'createdBy': 'owner',
+            'expiresAt': null,
+            'expired': false,
+            'fileVersion': 'archive',
+            'downloads': 0,
+            'lastAccessAt': null,
+          },
+        ];
+    });
+
+    test('fetches active links with documentTitle, libraryId and cursor paging', () async {
+      final repo = repository();
+
+      final first = await repo.fetchAllShareLinks(expired: false, limit: 1);
+      expect(first.count, 2);
+      expect(first.items, hasLength(1));
+      expect(first.items.single.id, 10);
+      expect(first.items.single.documentTitle, 'Tax Return 2025');
+      expect(first.items.single.libraryId, 1);
+      expect(first.nextCursor, isNotNull);
+
+      final second = await repo.fetchAllShareLinks(
+        expired: false,
+        cursor: first.nextCursor,
+        limit: 1,
+      );
+      expect(second.items, hasLength(1));
+      expect(second.items.single.id, 11);
+      expect(second.items.single.documentTitle, 'Rental Contract');
+      expect(second.items.single.libraryId, 1);
+      expect(second.nextCursor, isNull);
+    });
+
+    test('filters expired links when expired is true', () async {
+      final page = await repository().fetchAllShareLinks(expired: true);
+
+      expect(page.count, 1);
+      expect(page.items, hasLength(1));
+      expect(page.items.single.id, 12);
+      expect(page.items.single.expired, isTrue);
+      expect(page.items.single.documentTitle, 'Tax Return 2025');
+      expect(page.nextCursor, isNull);
+    });
+  });
 }

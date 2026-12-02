@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/documents_repository.dart';
 import '../data/share_link.dart';
+import 'share_links_overview_controller.dart';
 
 /// How long a new Share Link works.
 enum ShareLinkExpiry {
@@ -49,6 +50,7 @@ class ShareLinksController extends AsyncNotifier<List<ShareLink>> {
     );
     if (!ref.mounted) return;
     state = AsyncData([link, ...?state.value]);
+    ref.invalidate(shareLinksOverviewProvider);
   }
 
   /// Revokes the link [id], so it stops working at once.
@@ -59,6 +61,7 @@ class ShareLinksController extends AsyncNotifier<List<ShareLink>> {
       for (final link in state.value ?? const <ShareLink>[])
         if (link.id != id) link,
     ]);
+    ref.invalidate(shareLinksOverviewProvider);
   }
 }
 

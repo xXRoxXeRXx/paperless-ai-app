@@ -1,25 +1,17 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/instance/instance_error_text.dart';
-import '../../../core/share/share_service.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_choice_list_item.dart';
-import '../../../core/widgets/app_confirm_dialog.dart';
-import '../../../core/widgets/app_list_item.dart';
-import '../../../core/widgets/app_menu_button.dart';
 import '../../../core/widgets/app_section_heading.dart';
 import '../../../core/widgets/app_sheet_layout.dart';
 import '../../../core/widgets/app_state_view.dart';
-import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/share_link.dart';
 import 'document_detail_controller.dart';
+import 'share_link_row.dart';
 import 'share_links_controller.dart';
-
-enum _LinkAction { copy, share, revoke }
 
 /// The content of the Share links sheet of one Document: the options for
 /// a new Share Link (how long it works and, when the Document has an
@@ -85,34 +77,19 @@ class _ShareLinksSheetState extends ConsumerState<ShareLinksSheet> {
     );
   }
 
-  Future<void> _onLinkAction(ShareLink link, _LinkAction action) async {
+  Future<void> _onLinkAction(ShareLink link, ShareLinkAction action) {
     final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    switch (action) {
-      case _LinkAction.copy:
-        await Clipboard.setData(ClipboardData(text: link.url));
-        _show(messenger, l10n.shareLinksCopied);
-      case _LinkAction.share:
-        try {
-          await ref.read(shareServiceProvider).shareText(link.url);
-        } catch (_) {
-          _show(messenger, l10n.shareLinksShareFailed);
-        }
-      case _LinkAction.revoke:
-        final confirmed = await showAppConfirmDialog(
-          context,
-          title: l10n.shareLinksRevokeConfirmTitle,
-          body: l10n.shareLinksRevokeConfirmBody,
-          confirmLabel: l10n.shareLinksRevoke,
-          icon: Icons.link_off,
-        );
-        if (!confirmed || !mounted) return;
-        await _run(
-          () => _controller.revoke(link.id),
-          done: l10n.shareLinksRevoked,
-          failed: l10n.shareLinksRevokeFailed,
-        );
-    }
+    return handleShareLinkAction(
+      context,
+      ref,
+      link,
+      action,
+      onRevoke: () => _run(
+        () => _controller.revoke(link.id),
+        done: l10n.shareLinksRevoked,
+        failed: l10n.shareLinksRevokeFailed,
+      ),
+    );
   }
 
   @override
@@ -184,7 +161,7 @@ class _ShareLinksSheetState extends ConsumerState<ShareLinksSheet> {
           ],
           AsyncValue(:final value?) => appListSegments([
             for (final link in value)
-              _ShareLinkRow(
+              ShareLinkRow(
                 link: link,
                 enabled: !_busy,
                 onAction: (action) => _onLinkAction(link, action),
@@ -202,88 +179,6 @@ class _ShareLinksSheetState extends ConsumerState<ShareLinksSheet> {
           _ => [const AppStateView.loading()],
         },
       ],
-    );
-  }
-}
-
-/// One Share Link: its URL, then its status (and the file when it is the
-/// original), its downloads and last access, and who created it.
-class _ShareLinkRow extends StatelessWidget {
-  const _ShareLinkRow({
-    required this.link,
-    required this.enabled,
-    required this.onAction,
-  });
-
-  final ShareLink link;
-  final bool enabled;
-  final ValueChanged<_LinkAction> onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final format = DateFormat.yMMMd(
-      Localizations.localeOf(context).toLanguageTag(),
-    );
-    String day(DateTime time) => format.format(time.toLocal());
-    final expiresAt = link.expiresAt;
-    final lastAccessAt = link.lastAccessAt;
-    final createdBy = link.createdBy;
-    final status = [
-      if (!link.expired)
-        expiresAt == null
-            ? l10n.shareLinksValidUntilRevoked
-            : l10n.shareLinksValidUntil(day(expiresAt)),
-      if (link.fileVersion == ShareLinkFileVersion.original)
-        l10n.shareLinksFileOriginal,
-    ].join(' · ');
-    final lines = [
-      if (status.isNotEmpty) status,
-      [
-        l10n.shareLinksDownloads(link.downloads),
-        if (lastAccessAt != null) l10n.shareLinksLastAccess(day(lastAccessAt)),
-      ].join(' · '),
-      if (createdBy != null) l10n.shareLinksCreatedBy(createdBy),
-    ];
-    final usable = !link.expired;
-    return AppListItem(
-      leading: AppListLeading.tonalIcon(
-        usable ? Icons.link : Icons.link_off,
-        tone: usable ? AppIconTone.primary : AppIconTone.secondary,
-      ),
-      // The expired badge sits above the URL, where nothing else does.
-      overline: link.expired ? l10n.shareLinksExpired : null,
-      title: link.url,
-      titleMaxLines: 2,
-      subtitle: lines.join('\n'),
-      subtitleMaxLines: lines.length,
-      isThreeLine: true,
-      trailing: AppListTrailing.widget(
-        AppActionMenuButton<_LinkAction>(
-          tooltip: l10n.shareLinksActions,
-          enabled: enabled,
-          options: [
-            AppMenuOption(
-              value: _LinkAction.copy,
-              label: l10n.shareLinksCopy,
-              icon: Icons.content_copy,
-              enabled: usable,
-            ),
-            AppMenuOption(
-              value: _LinkAction.share,
-              label: l10n.shareLinksShare,
-              icon: Icons.share_outlined,
-              enabled: usable,
-            ),
-            AppMenuOption(
-              value: _LinkAction.revoke,
-              label: l10n.shareLinksRevoke,
-              icon: Icons.link_off,
-            ),
-          ],
-          onSelected: onAction,
-        ),
-      ),
     );
   }
 }

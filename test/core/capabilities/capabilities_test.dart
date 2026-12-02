@@ -445,6 +445,87 @@ void main() {
     }
   });
 
+  group('Share Links overview', () {
+    setUp(() {
+      instance
+        ..shareLinks = true
+        ..shareLinkList = true;
+    });
+
+    test('available in Built-in Archive with shareLinks, shareLinkList, '
+        'read+write and a writable Library', () async {
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.shareLinksOverview, isTrue);
+    });
+
+    test('hidden when shareLinkList is absent (Paperless-AI 4.8.x)', () async {
+      instance.shareLinkList = null;
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.shareLinksOverview, isFalse);
+    });
+
+    test('hidden when shareLinkList is false', () async {
+      instance.shareLinkList = false;
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.shareLinksOverview, isFalse);
+    });
+
+    test('hidden when shareLinks is false', () async {
+      instance.shareLinks = false;
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.shareLinksOverview, isFalse);
+    });
+
+    test('hidden when the user has only viewer Libraries', () async {
+      instance.libraries = const [
+        FakeLibrary(id: 3, name: 'Family', role: 'viewer'),
+      ];
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.shareLinksOverview, isFalse);
+    });
+
+    test('available when Built-in Archive has no Libraries', () async {
+      instance
+        ..builtinHasLibraries = false
+        ..libraries = const [];
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.shareLinksOverview, isTrue);
+    });
+
+    test('hidden in Companion Mode', () async {
+      instance.archiveMode = FakeArchiveMode.paperless;
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.shareLinksOverview, isFalse);
+    });
+
+    for (final missing in ['read', 'write']) {
+      test('hidden without the $missing scope', () async {
+        useKey(
+          FakeApiKey(
+            scopes: {'read', 'write', 'upload', 'chat'}..remove(missing),
+          ),
+        );
+
+        final caps = await capabilitiesOnStart(makeContainer());
+
+        expect(caps!.shareLinksOverview, isFalse);
+      });
+    }
+  });
+
   group('editing Document metadata', () {
     test('needs write access to the Library of the Document', () async {
       final caps = await capabilitiesOnStart(makeContainer());

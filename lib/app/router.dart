@@ -13,6 +13,7 @@ import '../features/connection/presentation/instance_screen.dart';
 import '../features/documents/data/document_passage.dart';
 import '../features/documents/presentation/document_detail_screen.dart';
 import '../features/documents/presentation/documents_screen.dart';
+import '../features/documents/presentation/share_links_overview_screen.dart';
 import '../features/home/presentation/home_screen.dart';
 import '../features/metadata/presentation/metadata_screen.dart';
 import '../features/settings/presentation/app_logs_screen.dart';
@@ -70,6 +71,9 @@ abstract final class AppRoutes {
 
   /// Soft-deleted Documents in the Instance's Trash (Built-in Archive).
   static const trash = '/home/trash';
+
+  /// App-wide overview of Share Links across all writable Libraries.
+  static const shareLinks = '/home/share-links';
 
   /// Settings. Reachable with and without a connection (from the Accounts
   /// page while connected, or the app bar button while disconnected).
@@ -192,6 +196,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: 'trash',
                     parentNavigatorKey: rootKey,
                     builder: (context, state) => const TrashScreen(),
+                  ),
+                  GoRoute(
+                    path: 'share-links',
+                    parentNavigatorKey: rootKey,
+                    builder: (context, state) =>
+                        const ShareLinksOverviewScreen(),
                   ),
                 ],
               ),

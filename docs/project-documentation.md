@@ -348,7 +348,7 @@ None of them carries the API Key, so they are safe to log and display.
 
 `CapabilitiesController` runs on app start, after each connect, on `recheck()`, and whenever the client reports a permission error:
 
-1. `GET /api/session` (authenticated) → version, archive mode, `archive.shareLinks`, `features.rag`, `features.calendar`, user.
+1. `GET /api/session` (authenticated) → version, archive mode, `archive.shareLinks`, `archive.shareLinkList`, `features.rag`, `features.calendar`, user.
 2. **Scope probes**, sequential, each designed to be rejected by the Instance *after* its scope check and *before* doing anything:
    - `read`: `GET /api/documents?limit=1&count=false`
    - `write`: `POST /api/documents/bulk {}` (404/409 count as missing)
@@ -372,6 +372,7 @@ Each function gets an `Access` value: `available`, `missingPermission`, `disable
 | `upload` | `upload` scope; with Libraries at least one writable Library |
 | `calendar` | `read` scope **and** `features.calendar` |
 | `shareLinksAvailable` / `canShareLinks(libraryId)` | Built-in Archive, `archive.shareLinks` (Paperless-AI 4.8.1+, switched on), `read` **and** `write` scopes; with Libraries also write access (editor/owner/admin) to that Library |
+| `shareLinksOverview` | `canShareLinks()` (at least one writable Library when Libraries are enabled) **and** `archive.shareLinkList` (Paperless-AI 4.9.0+) |
 | `canReadNotes` / `canAddNote(libraryId)` / `canDeleteNote` | Built-in Archive on Paperless-AI 4.8.1+ with `read` scope; adding also requires `write` scope and Library write access (editor/owner/admin); deleting requires `write` scope and Instance-reported `note.canDelete` |
 | `hasLibraries`, `libraries`, `uploadLibraries` | Built-in Archive only |
 | Semantic search | `chat` scope (`semanticSearchAvailableProvider`) |
@@ -398,6 +399,7 @@ Every endpoint the app calls (all relative to the Instance URL, all with `x-api-
 | `PATCH /api/documents/:id` | Change metadata `{title?, created?, correspondent?, documentType?, tags?, libraryId?}` (names, resolved in the Document's Library; returns `{document}`) | `DocumentsRepository` |
 | `POST /api/documents/bulk` (`action: edit`) | Bulk metadata change `{ids, edit: {addTags?, removeTags?, correspondent?, documentType?}}`; returns `{ok, failed: [{id, error}]}` | `DocumentsRepository` |
 | `DELETE /api/documents/:id` | Delete a Document | `DocumentsRepository` |
+| `GET /api/share-links` | Cursor-paged Share Links across all writable Libraries (`expired`, `libraryId`, `limit`, `cursor`) | `DocumentsRepository` |
 | `GET /api/documents/:id/share-links` | Share Links of a Document | `DocumentsRepository` |
 | `POST /api/documents/:id/share-links` | Create a Share Link `{expiresInDays \| expiresAt: null, fileVersion}` | `DocumentsRepository` |
 | `DELETE /api/share-links/:id` | Revoke a Share Link | `DocumentsRepository` |
@@ -429,7 +431,7 @@ The first tab. A floating search app bar (a full-width `OverviewSearch` with the
 - **Semantic search.** `POST /api/rag/search`, no paging or filters; results shown with snippets (`SnippetText` renders `<mark>` highlights as text, never HTML). Requires the `chat` scope.
 - **Recent Searches.** `searchHistoryProvider(SearchKind)` (`core/search_history/`) keeps the last 10 submitted searches per kind, newest first: trimmed, blank ones ignored, repeats deduplicated case-insensitively and moved to the top. `searchDocumentsFor` records keyword searches (Documents field and Overview), `SemanticQueryController.set` semantic ones (including words carried over into the sheet). Only submitted searches are recorded, never keystrokes, and nothing is sent to the Instance. While the Documents search field has the focus (`documentsSearchDraftProvider`), the keyword Recent Searches starting with its words take the place of the list; the blank semantic sheet shows the semantic ones instead of the prompt (`RecentSearches`).
 - **Detail.** Metadata, tags (tapping filters the list), read-only Custom Fields (`custom_fields` of `GET /api/documents/:id` resolved against the `/api/metadata` definitions of the Document's Library and formatted by `formatCustomFieldValue`; unknown types and missing definitions fall back to plain text), PDF viewer (`pdfrx`) or image, share / open in another app, Document Chat entry, delete (with confirmation, only if `canDeleteDocument`).
-- **Share Links.** Only if `canShareLinks` for the Document's Library: a sheet (`ShareLinksSheet`, `shareLinksProvider`) creates links (1 day, 7 days by default, 30 days, 1 year or until revoked; archived PDF or original file when `has_archive`), lists them with status, downloads, last access and creator, and copies, shares (`ShareService.shareText`, not for expired links) or revokes them after confirmation. Links without an `http(s)` URL are dropped.
+- **Share Links.** Only if `canShareLinks` for the Document's Library: a sheet (`ShareLinksSheet`, `shareLinksProvider`) creates links (1 day, 7 days by default, 30 days, 1 year or until revoked; archived PDF or original file when `has_archive`), lists them with status, downloads, last access and creator, and copies, shares (`ShareService.shareText`, not for expired links) or revokes them after confirmation. Links without an `http(s)` URL are dropped. On Paperless-AI 4.9.0+ (`Capabilities.shareLinksOverview`), a **Share links** destination in the modal navigation rail opens the app-wide overview (`ShareLinksOverviewScreen`, `shareLinksOverviewProvider`) with Active/Expired filter, cursor paging, pull-to-refresh, row tap to open the Document, copy/share/revoke actions and two-way invalidation with `shareLinksProvider(documentId)`.
 - **Document Notes.** Built-in Archive on Paperless-AI 4.8.1+ (`canReadNotes`): an app bar action with a `Badge.count` from `note_count` opens `DocumentNotesSheet` (`documentNotesProvider`) to read notes newest first with selectable text, add notes when `canAddNote` holds for the Document's Library, and delete notes with confirmation when `canDeleteNote` holds, keeping `documentDetailProvider` in sync.
 - **Swipe to delete.** In the list, swiping a Document row towards the end (or the screen-reader action "Delete") asks for confirmation and then deletes it, only if `canDeleteDocument` for its Library; it is off while selecting several (`document_list_view.dart`).
 - **Multi-select.** Long-press starts selecting several Documents to delete them together (`document_multiselect.dart`); the selection resets when the connection or query changes.
