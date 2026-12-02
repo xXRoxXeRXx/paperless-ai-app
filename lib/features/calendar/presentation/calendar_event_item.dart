@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -5,19 +7,30 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
 import '../../../core/clock/now.dart';
+import '../../../core/share/share_service.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/calendar_event.dart';
+import '../data/calendar_ics.dart';
 
 /// One date found in a Document, kept to two lines: a badge with its
 /// month and day, its title with how far away it is (and its time), and
 /// its kind with the Document it comes from. Tapping it opens that
 /// Document.
 class CalendarEventItem extends ConsumerWidget {
-  const CalendarEventItem({super.key, required this.event});
+  const CalendarEventItem({
+    super.key,
+    required this.event,
+    this.canAddToCalendar = false,
+  });
 
   final CalendarEvent event;
+
+  /// Shows an Add to calendar button at the end of the row, which hands
+  /// the date to the device's calendar app (see [addToDeviceCalendar]).
+  final bool canAddToCalendar;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -38,8 +51,49 @@ class CalendarEventItem extends ConsumerWidget {
       subtitle: '${calendarKindText(l10n, event.kind)} · $document',
       titleMaxLines: 1,
       subtitleMaxLines: 1,
+      action: canAddToCalendar
+          ? AppIconButton(
+              icon: Icons.edit_calendar_outlined,
+              tooltip: l10n.calendarAddToCalendar,
+              onPressed: () => addToDeviceCalendar(context, ref, event),
+            )
+          : null,
       onTap: () => context.push(AppRoutes.documentDetail(event.documentId)),
     );
+  }
+}
+
+/// Hands [event] to the device's calendar app as an iCalendar file
+/// through the share sheet, so the user picks the calendar app and no
+/// calendar permission is needed. Says so when that failed.
+Future<void> addToDeviceCalendar(
+  BuildContext context,
+  WidgetRef ref,
+  CalendarEvent event,
+) async {
+  final l10n = AppLocalizations.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  final ics = calendarEventIcs(
+    event,
+    description: l10n.calendarIcsDescription(
+      event.documentTitle ?? l10n.calendarUntitledDocument,
+    ),
+    stamp: ref.read(nowProvider)(),
+  );
+  try {
+    await ref
+        .read(shareServiceProvider)
+        .share(
+          SharedFile(
+            bytes: utf8.encode(ics),
+            // A slash would cut the name short: the file is named by
+            // what follows it.
+            name: '${event.title.replaceAll(RegExp(r'[\\/]'), '-')}.ics',
+            mimeType: 'text/calendar',
+          ),
+        );
+  } on Object {
+    messenger.showSnackBar(SnackBar(content: Text(l10n.calendarAddFailed)));
   }
 }
 

@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Reminders** for Calendar dates: turn them on in Settings to get a notification on this device 1, 3 or 7 days before each upcoming date (at 9 in the morning), and tap it to open the Document. The app asks to allow notifications only when you turn them on. With the app lock on, Reminders say only that a date is coming up, never what it is. They follow the active Account and are removed when you sign out or the Instance stops looking for dates.
+- **Add to calendar** on each Calendar date: hands the date to your calendar app as an iCalendar file through the share sheet (all-day, or an hour from its time), with the Document it comes from in the description. No calendar permission needed.
 - **Custom Fields** in a Document's Details: each value is shown under its field name, formatted for its type (numbers, amounts with currency, dates and Yes/No in your language, the label of a choice, linked Document ids), with a button to open links. Documents without Custom Fields show no extra group.
 - **Recent searches**: the Documents search field offers your last keyword searches when you tap into it (narrowed to the words you type), and the semantic search sheet offers your last questions before you search. Tap one to search it again, remove single ones or clear them all. They stay on the device, per Account, and are deleted when you sign out.
 - **Document Notes** for Documents in the Built-in Archive on Paperless-AI 4.8.1+: open Notes from the Document detail app bar (with a count badge when notes exist) to read notes with selectable text, add notes where your API Key and Library role allow it, and delete notes with confirmation.

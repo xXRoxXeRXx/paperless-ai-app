@@ -36,6 +36,29 @@ void main() {
     expect(find.byKey(const Key('thumbnail')), findsOneWidget);
   });
 
+  testWidgets('an action sits at the end beside the trailing text', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Material(
+          child: AppListItem(
+            title: 'Rent due',
+            trailing: AppListTrailing.text('Tomorrow'),
+            action: SizedBox(key: Key('action'), width: 48, height: 48),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Tomorrow'), findsOneWidget);
+    final action = tester.getTopLeft(find.byKey(const Key('action')));
+    expect(
+      action.dx,
+      greaterThan(tester.getTopRight(find.text('Tomorrow')).dx),
+    );
+  });
+
   testWidgets('renders trailing icon, text, or widget', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(

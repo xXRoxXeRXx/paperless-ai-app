@@ -4,7 +4,7 @@ import '../connection/connection_controller.dart';
 import '../shortcuts/app_shortcuts.dart';
 
 /// Where the app was asked to go from outside, such as a Shortcut on the
-/// app icon.
+/// app icon or a tapped Reminder.
 sealed class LaunchTarget {
   const LaunchTarget();
 }
@@ -21,6 +21,20 @@ final class ShortcutLaunch extends LaunchTarget {
 
   @override
   int get hashCode => shortcut.hashCode;
+}
+
+/// A Reminder the user tapped: it opens the Document of its Calendar date.
+final class ReminderLaunch extends LaunchTarget {
+  const ReminderLaunch({required this.documentId});
+
+  final int documentId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ReminderLaunch && other.documentId == documentId;
+
+  @override
+  int get hashCode => documentId.hashCode;
 }
 
 /// Holds a [LaunchTarget] until the app can open it: connected to the
@@ -50,14 +64,18 @@ class PendingLaunchController extends Notifier<LaunchTarget?> {
   }
 
   /// Keeps [target] for the app to open; drops it right away when no
-  /// Account is connected.
-  void request(LaunchTarget target) {
+  /// Account is connected. With [accountId], the target is meant for that
+  /// Account (such as a Reminder of its Calendar) and is dropped as well
+  /// when another one is, or becomes, the active Account.
+  void request(LaunchTarget target, {String? accountId}) {
     final connection = ref.read(connectionControllerProvider);
     final status = connection.value;
     if (connection.hasError || (connection.hasValue && status is! Connected)) {
       return;
     }
-    _accountId = status is Connected ? status.account.id : null;
+    final active = status is Connected ? status.account.id : null;
+    if (accountId != null && active != null && accountId != active) return;
+    _accountId = accountId ?? active;
     state = target;
   }
 

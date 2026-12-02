@@ -57,6 +57,8 @@ class _LaunchRunnerState extends ConsumerState<LaunchRunner> {
         return;
       case ShortcutLaunch(:final shortcut):
         _openShortcut(shortcut);
+      case ReminderLaunch(:final documentId):
+        context.go(AppRoutes.documentDetail(documentId));
     }
   }
 

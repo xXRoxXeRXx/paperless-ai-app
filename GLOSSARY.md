@@ -42,8 +42,12 @@ _Avoid_: Features, permissions, feature flags
 
 **Calendar**:
 The appointments, due dates and deadlines the Instance found in Documents, each tied to the Document it comes from. Available only when the Instance has date recognition switched on.
-_Avoid_: Events, reminders, agenda
+_Avoid_: Events, agenda (a Reminder is a notification about a Calendar date, not the Calendar)
 In code, one entry is a CalendarEvent (and CalendarEventItem, UpcomingEvents), mirroring the events field of the Instance's calendar API. That is an accepted internal name; UI copy and prose still say Calendar, never Events.
+
+**Reminder**:
+A notification on this device that comes a chosen number of days before a date in the Calendar of the active Account and opens its Document when tapped. Reminders are scheduled by the app itself, never by the Instance; with the app lock on they do not say what the date is.
+_Avoid_: Alert, push notification, deadline notification
 
 **Share Link**:
 A secret, public URL through which people without an account may open one Document of the Built-in Archive, until it expires or is revoked.

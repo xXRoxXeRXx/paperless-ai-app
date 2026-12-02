@@ -9,6 +9,7 @@ import 'sections/about_settings.dart';
 import 'sections/appearance_settings.dart';
 import 'sections/connection_settings.dart';
 import 'sections/lock_settings.dart';
+import 'sections/reminder_settings.dart';
 
 /// Settings: the user's choices for the app and its connection, one
 /// group of rows per concern, without headings. Reachable with and
@@ -18,11 +19,13 @@ class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
   /// The groups, top to bottom: the connected account & Instance (with
-  /// signing out), the look of the app, app lock, support/about, and the
-  /// version footer at the bottom.
+  /// signing out), the look of the app, Reminders (while the Calendar is
+  /// available), app lock, support/about, and the version footer at the
+  /// bottom.
   static const sections = <Widget>[
     ConnectionSettings(),
     AppearanceSettings(),
+    ReminderSettings(),
     LockSettings(),
     AboutSettings(),
     _VersionFooter(),

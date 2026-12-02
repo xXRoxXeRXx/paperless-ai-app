@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The app icon Shortcuts name their icons only at runtime (quick_actions
-     looks them up by name), so resource shrinking must keep them. -->
+<!-- The app icon Shortcuts and the Reminders name their icons only at
+     runtime (quick_actions and flutter_local_notifications look them up by
+     name), so resource shrinking must keep them. -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@drawable/shortcut_scan_paper,@drawable/shortcut_scan_paper_glyph,@drawable/shortcut_search_documents,@drawable/shortcut_search_documents_glyph,@drawable/shortcut_archive_chat,@drawable/shortcut_archive_chat_glyph" />
+    tools:keep="@drawable/shortcut_scan_paper,@drawable/shortcut_scan_paper_glyph,@drawable/shortcut_search_documents,@drawable/shortcut_search_documents_glyph,@drawable/shortcut_archive_chat,@drawable/shortcut_archive_chat_glyph,@drawable/ic_notification" />

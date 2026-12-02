@@ -32,7 +32,7 @@ m3.material.io renders with JavaScript and cannot be read by a fetch. Take value
 - Rows are `AppListItem`s on the Material 3 row sizes:
   - **Two-line** (recent chats, past chats): `titleMaxLines: 1` and `subtitleMaxLines: 1`, title then kind and day, each ending in an ellipsis.
   - **Three-line** (every Document row: Documents, semantic results and the Overview's recent Documents, via `DocumentListRow`): correspondent as `overline`, one-line title, tag names or the search snippet as supporting text (two lines), date as `AppListTrailing.text` at the end of the first line so the lines below run to the edge.
-  - **Calendar dates** (`CalendarEventItem`, Overview and Calendar): two-line, a `CalendarDayBadge` as leading image (56dp, 8dp corners; month and day on `surfaceContainerHighest`, today on `primaryContainer`) leading, how far away it is (and its time) as `AppListTrailing.text`, kind and Document below. The Calendar groups dates under `AppSectionHeading` month names.
+  - **Calendar dates** (`CalendarEventItem`, Overview and Calendar): two-line, a `CalendarDayBadge` as leading image (56dp, 8dp corners; month and day on `surfaceContainerHighest`, today on `primaryContainer`) leading, how far away it is (and its time) as `AppListTrailing.text`, kind and Document below. The Calendar groups dates under `AppSectionHeading` month names; there each row also ends in an Add to calendar `AppIconButton` (`Icons.edit_calendar_outlined`, the row's `action`, beside the trailing text) that shares the date as an `.ics` file.
 - Leading Document thumbnails are Material 3 leading images (`AppListTokens`, Compose `ListTokens`): 56dp squares with 8dp corners (`ItemLeadingImageExpressiveShape`, `CornerSmall`), vertically centred (`DocumentThumbnail.listImage`).
 - Segment surfaces are `itemSurface` (`surfaceContainerLowest` in light mode on the `surfaceContainer` page, `surfaceContainer` in dark mode on the `surface` page), 16dp outer corners (`ContainerShape`, `CornerLarge`), 4dp inner corners and 2dp apart (`SegmentedGap`).
 - A selected row (`AppListItem(selected:)`: the Document open beside the list, a Document picked in multi-select) is the Material 3 selected list item: `secondaryContainer` with 16dp corners (`ItemSelectedContainerShape`), title, overline, supporting and trailing text and icons in `onSecondaryContainer` (the list tile theme sets the colours, the wrapper the shape and its own label styles). In multi-select a picked row's thumbnail turns into a 40dp check avatar (`AppListTokens.leadingAvatar`) on `primary`.
@@ -52,6 +52,8 @@ m3.material.io renders with JavaScript and cannot be read by a fetch. Take value
 ### Settings-like screens
 
 Groups of rows, no section headings, one `AppSegmentedList` per group with vertical space between groups. Every action is a row in its group: no free-standing buttons or cards. Detail that only some users need moves to a sub-page reached by one row (for example the Instance page).
+
+Settings, top to bottom: the connection, appearance, Reminders (only while connected and the Calendar is available: an `AppSwitchListItem` and, once on, an `AppChoiceListItem` for 1, 3 or 7 days before; both with `primary` tonal icons), the app lock, about. Turning Reminders on asks the system to allow notifications; when that is refused the switch stays off and a plain SnackBar says where to allow them.
 
 ### Accounts
 
