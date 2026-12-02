@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../../app/router.dart';
 
 import '../../../core/instance/instance_error_text.dart';
+import '../../../core/links/link_opener.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_icon_button.dart';
@@ -18,6 +19,9 @@ import '../../../core/widgets/app_tag_chip.dart';
 import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/document.dart';
+import '../data/document_detail.dart';
+import '../data/document_metadata.dart';
+import 'custom_field_format.dart';
 import 'document_detail_controller.dart';
 import 'document_filters.dart';
 import 'document_list_controller.dart';
@@ -26,7 +30,8 @@ import 'document_selection.dart';
 /// The content of the Details sheet: the read-only metadata of one
 /// Document as Material 3 segmented groups: what the Document is (title,
 /// id, classification, tags as chips in their own colours, Library),
-/// when it came in, and its Processing Status. Each row names the field
+/// its Custom Fields when it has any, when it came in, and its Processing
+/// Status. Each row names the field
 /// with the value below; a missing value shows a dash. The actions live
 /// in the app bar, not here.
 class DocumentDetailsView extends ConsumerWidget {
@@ -152,6 +157,19 @@ class DocumentDetailsView extends ConsumerWidget {
               value: libraryName,
             ),
         ]),
+        if (loaded.customFields.isNotEmpty) ...[
+          const SizedBox(height: AppSpacingTokens.lg),
+          ...appListSegments([
+            for (final value in loaded.customFields)
+              _CustomField(
+                value: value,
+                definition: metadata?.customField(
+                  value.fieldId,
+                  libraryId: library,
+                ),
+              ),
+          ]),
+        ],
         const SizedBox(height: AppSpacingTokens.lg),
         ...appListSegments([
           _Field(
@@ -196,6 +214,62 @@ class DocumentDetailsView extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// One Custom Field of the Document: its name and its value formatted by
+/// the field's type; a link has a button that opens it in the browser. A
+/// value whose definition is unknown is named by its field id.
+class _CustomField extends ConsumerWidget {
+  const _CustomField({required this.value, required this.definition});
+
+  final DocumentCustomFieldValue value;
+  final CustomFieldDefinition? definition;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final text = formatCustomFieldValue(
+      definition,
+      value.value,
+      locale: Localizations.localeOf(context).toLanguageTag(),
+      yes: l10n.detailCustomFieldYes,
+      no: l10n.detailCustomFieldNo,
+    );
+    final link = definition?.dataType == 'url' && text != null
+        ? Uri.tryParse(text)
+        : null;
+    final opensLink = link != null && link.hasScheme && link.host.isNotEmpty;
+    return AppListItem(
+      leading: AppListLeading.tonalIcon(
+        _icon(definition?.dataType),
+        tone: AppIconTone.primary,
+      ),
+      title: definition?.name ?? l10n.detailCustomFieldFallback(value.fieldId),
+      subtitle: text ?? '–',
+      trailing: opensLink
+          ? AppListTrailing.widget(
+              AppIconButton(
+                tooltip: l10n.detailOpenLink,
+                icon: Icons.open_in_new,
+                onPressed: () => ref.read(linkOpenerProvider).open(link),
+              ),
+            )
+          : null,
+    );
+  }
+
+  static IconData _icon(String? dataType) => switch (dataType) {
+    'string' => Icons.short_text,
+    'longtext' => Icons.notes,
+    'integer' || 'float' => Icons.numbers,
+    'monetary' => Icons.payments_outlined,
+    'boolean' => Icons.check_box_outlined,
+    'date' => Icons.event_outlined,
+    'url' => Icons.link,
+    'select' => Icons.arrow_drop_down_circle_outlined,
+    'documentlink' => Icons.description_outlined,
+    _ => Icons.tune,
+  };
 }
 
 /// The extracted document text row: shows a dash when empty, otherwise a

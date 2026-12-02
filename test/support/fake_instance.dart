@@ -156,6 +156,7 @@ class FakeDocument {
     this.hasThumbnail = true,
     this.content,
     this.hasArchive = false,
+    this.customFields = const {},
     String? originalFileName,
   }) : title = title ?? 'Document $id',
        originalFileName = originalFileName ?? 'scan_$id.pdf';
@@ -196,6 +197,10 @@ class FakeDocument {
   /// `has_archive`: an archived PDF exists beside the original file.
   final bool hasArchive;
 
+  /// `custom_fields` of the detail: raw values by Custom Field id, in this
+  /// order.
+  final Map<int, Object?> customFields;
+
   /// This Document with the given metadata changed, as an edit leaves it.
   FakeDocument edited({
     String? title,
@@ -224,6 +229,7 @@ class FakeDocument {
     hasThumbnail: hasThumbnail,
     content: content,
     hasArchive: hasArchive,
+    customFields: customFields,
     originalFileName: originalFileName,
   );
 
@@ -246,6 +252,7 @@ class FakeDocument {
     hasThumbnail: hasThumbnail,
     content: content,
     hasArchive: hasArchive,
+    customFields: customFields,
     originalFileName: originalFileName,
   );
 }
@@ -321,6 +328,30 @@ class FakeMetadataItem {
   final String? color;
 }
 
+/// A Custom Field definition of a [FakeInstance], listed by
+/// `GET /api/metadata` with the `extra_data` the Instance sends.
+class FakeCustomField {
+  const FakeCustomField(
+    this.id,
+    this.name,
+    this.dataType, {
+    this.defaultCurrency,
+    this.selectOptions = const [],
+    this.libraryId,
+  });
+
+  final int id;
+  final String name;
+  final String dataType;
+  final String? defaultCurrency;
+
+  /// `{id, label}` maps, or plain strings as older Paperless-ngx sends.
+  final List<Object> selectOptions;
+
+  /// Sent in the Built-in Archive only.
+  final int? libraryId;
+}
+
 /// An in-memory Paperless-AI Instance behind dio's [HttpClientAdapter]
 /// seam. It reproduces the v4.5 HTTP contract documented for spec #1
 /// (auth order, error bodies, `/api/session`, scope checks, rate limit).
@@ -378,6 +409,9 @@ class FakeInstance implements HttpClientAdapter {
 
   /// Document types `GET /api/metadata` lists.
   List<FakeMetadataItem> documentTypes = const [FakeMetadataItem(1, 'Bill')];
+
+  /// Custom Field definitions `GET /api/metadata` lists.
+  List<FakeCustomField> customFields = const [];
 
   /// The passages `POST /api/rag/search` finds for any query. Answered
   /// most relevant (highest [FakeSemanticSource.score]) first, like the
@@ -1397,7 +1431,19 @@ class FakeInstance implements HttpClientAdapter {
         'tags': [for (final i in fake.tags) item(i)],
         'correspondents': [for (final i in fake.correspondents) item(i)],
         'documentTypes': [for (final i in fake.documentTypes) item(i)],
-        'customFields': <Object?>[],
+        'customFields': [
+          for (final f in fake.customFields)
+            {
+              'id': f.id,
+              'name': f.name,
+              'data_type': f.dataType,
+              'extra_data': {
+                'default_currency': f.defaultCurrency,
+                'select_options': f.selectOptions,
+              },
+              if (builtin && f.libraryId != null) 'library_id': f.libraryId,
+            },
+        ],
       });
     }),
     _Route('GET', r'/api/(tags|correspondents|document-types)', 'read', (
@@ -1995,7 +2041,10 @@ class FakeInstance implements HttpClientAdapter {
     'storage_path': null,
     'owner': null,
     'library_id': _libraryOf(d),
-    'custom_fields': <Object?>[],
+    'custom_fields': [
+      for (final MapEntry(:key, :value) in d.customFields.entries)
+        {'field': key, 'value': value},
+    ],
     'status': d.status,
     if (searched) 'snippet': ?d.snippet,
   };

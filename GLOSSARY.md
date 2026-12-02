@@ -66,6 +66,10 @@ A search the user submitted earlier on this device, keyword or semantic, offered
 _Avoid_: Saved search, search suggestion
 In code, the Recent Searches of an Account are its search history (SearchHistoryStore, searchHistoryProvider).
 
+**Custom Field**:
+A user-defined, typed metadata field (text, number, amount, date, yes/no, link, choice or Document link) that the Instance keeps per Library in the Built-in Archive, or takes from Paperless-ngx in Companion Mode. The app shows a Document's Custom Fields read-only.
+_Avoid_: Extra field, attribute, property
+
 **API Key**:
 A personal, revocable credential issued by an Instance that authorises the app to act with a limited set of permissions.
 _Avoid_: Token, password

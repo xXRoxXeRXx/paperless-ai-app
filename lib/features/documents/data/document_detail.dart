@@ -1,5 +1,22 @@
 import 'document.dart';
 
+/// One Custom Field value of a Document: the definition's id and the raw
+/// value as the Instance sent it (text, number, boolean, list of ids or
+/// null). Its meaning comes from the matching `CustomFieldDefinition`.
+class DocumentCustomFieldValue {
+  const DocumentCustomFieldValue({required this.fieldId, this.value});
+
+  final int fieldId;
+  final Object? value;
+
+  static DocumentCustomFieldValue? tryParse(Object? json) {
+    if (json is! Map) return null;
+    final field = json['field'];
+    if (field is! int) return null;
+    return DocumentCustomFieldValue(fieldId: field, value: json['value']);
+  }
+}
+
 /// One Document as `GET /api/documents/<id>` returns it: the row fields
 /// plus what only the detail carries.
 class DocumentDetail extends DocumentRow {
@@ -19,6 +36,7 @@ class DocumentDetail extends DocumentRow {
     this.content,
     this.hasArchive = false,
     this.noteCount,
+    this.customFields = const [],
   });
 
   /// The name of the file as it was uploaded, for example `scan.pdf`.
@@ -35,6 +53,10 @@ class DocumentDetail extends DocumentRow {
   /// Built-in Archive); null when absent.
   final int? noteCount;
 
+  /// `custom_fields`: the Document's Custom Field values, in the order the
+  /// Instance sent them.
+  final List<DocumentCustomFieldValue> customFields;
+
   /// Parses the detail; null when [json] has no id.
   static DocumentDetail? tryParse(Object? json) {
     final row = DocumentRow.tryParse(json);
@@ -44,6 +66,7 @@ class DocumentDetail extends DocumentRow {
     final rawContent = map['content'];
     final trimmedContent = rawContent is String ? rawContent.trim() : null;
     final rawNoteCount = map['note_count'];
+    final rawFields = map['custom_fields'];
     return DocumentDetail(
       id: row.id,
       title: row.title,
@@ -62,6 +85,11 @@ class DocumentDetail extends DocumentRow {
           : null,
       hasArchive: map['has_archive'] == true,
       noteCount: rawNoteCount is int && rawNoteCount >= 0 ? rawNoteCount : null,
+      customFields: [
+        if (rawFields is List)
+          for (final field in rawFields)
+            ?DocumentCustomFieldValue.tryParse(field),
+      ],
     );
   }
 }
