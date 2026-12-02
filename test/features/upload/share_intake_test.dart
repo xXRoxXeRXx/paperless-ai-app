@@ -8,6 +8,7 @@ import '../../support/fake_credential_store.dart';
 import '../../support/fake_document_picker.dart';
 import '../../support/fake_instance.dart';
 import '../../support/fake_share_intake.dart';
+import '../../support/sign_in.dart';
 import '../../support/test_app.dart';
 
 final _credentials = Credentials(
@@ -78,27 +79,29 @@ void main() {
     );
     expect(find.text('Connect to an Instance'), findsOneWidget);
 
-    await tester.tap(find.text('Connect to an Instance'));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Instance URL'),
-      FakeInstance.baseUrl,
+    await signInFromStart(tester);
+
+    expect(instance.uploads.map((u) => u.fileName), ['Letter.pdf']);
+  });
+
+  testWidgets('files shared after signing out upload once signed in again', (
+    tester,
+  ) async {
+    final instance = FakeInstance();
+    final intake = FakeShareIntake();
+    await pumpTestApp(
+      tester,
+      locale: const Locale('en'),
+      instance: instance,
+      store: FakeCredentialStore(_credentials),
+      shareIntake: intake,
     );
-    await tester.tap(find.text('Next'));
+    await signOutFromSettings(tester);
+
+    intake.share([fakeUploadFile('Letter.pdf')]);
     await tester.pumpAndSettle();
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Username'),
-      FakeInstance.validUsername,
-    );
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Password'),
-      FakeInstance.validPassword,
-    );
-    final signInButton = find.widgetWithText(FilledButton, 'Sign in');
-    await tester.ensureVisible(signInButton);
-    await tester.pumpAndSettle();
-    await tester.tap(signInButton);
-    await tester.pumpAndSettle();
+    expect(instance.uploads, isEmpty);
+    await signInFromStart(tester);
 
     expect(instance.uploads.map((u) => u.fileName), ['Letter.pdf']);
   });
