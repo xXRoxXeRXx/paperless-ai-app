@@ -37,12 +37,20 @@ class UploadController extends Notifier<UploadQueueState> {
   bool _polling = false;
   bool _sending = false;
   Future<void>? _restoring;
+  UploadRepository? _repository;
+
+  /// Whether the build that was current when [repository] was taken still
+  /// is: false once the connection changed, such as on an Account switch,
+  /// even before the controller rebuilt (`ref.mounted` only turns false
+  /// then, and reading `state` would rebuild it for the next Account).
+  bool _isCurrent(UploadRepository? repository) =>
+      ref.mounted && identical(ref.read(uploadRepositoryProvider), repository);
 
   @override
   UploadQueueState build() {
     // A new connection starts with a fresh controller instance and restores
     // whatever belongs to the connected Instance.
-    final repository = ref.watch(uploadRepositoryProvider);
+    final repository = _repository = ref.watch(uploadRepositoryProvider);
     _sending = false;
     _cancelTokens.clear();
     final schedule = _schedule = PollSchedule(
@@ -69,24 +77,28 @@ class UploadController extends Notifier<UploadQueueState> {
   /// Restores persisted queue items and lightweight history on app start,
   /// resuming any waiting/interrupted uploads and processing status polls.
   Future<void> _restore() async {
-    final stored = _persisted = await _store.read();
-    if (!ref.mounted || stored.isEmpty) return;
+    final repository = _repository;
+    final staging = _staging;
+    final stored = await _store.read();
+    if (!_isCurrent(repository)) return;
+    _persisted = stored;
+    if (stored.isEmpty) return;
 
     final restored = <UploadItem>[];
     for (final entry in stored) {
       final path = entry.stagedPath;
-      final stagedExists = path != null && await _staging.exists(path);
-      if (!ref.mounted) return;
+      final stagedExists = path != null && await staging.exists(path);
+      if (!_isCurrent(repository)) return;
       restored.add(
         UploadItem.fromPersisted(
           entry,
-          staging: _staging,
+          staging: staging,
           stagedExists: stagedExists,
         ),
       );
     }
 
-    if (!ref.mounted) return;
+    if (!_isCurrent(repository)) return;
     final existingIds = {for (final item in state.items) item.id};
     state = state.copyWith(
       items: [
@@ -103,8 +115,12 @@ class UploadController extends Notifier<UploadQueueState> {
   /// starts sending immediately.
   Future<void> enqueue(List<UploadFile> files) async {
     if (files.isEmpty) return;
+    // An Account switch while staging must not add these files to the next
+    // Account (see [_isCurrent]).
+    final repository = _repository;
+    final staging = _staging;
     await _restoring;
-    if (!ref.mounted) return;
+    if (!_isCurrent(repository)) return;
 
     final now = ref.read(nowProvider)();
     final added = <UploadItem>[];
@@ -112,9 +128,9 @@ class UploadController extends Notifier<UploadQueueState> {
       final id = _newId();
       final key = _newKey();
       try {
-        final staged = await _staging.stage(id, file);
-        if (!ref.mounted) {
-          unawaited(_staging.delete(staged.path));
+        final staged = await staging.stage(id, file);
+        if (!_isCurrent(repository)) {
+          unawaited(staging.delete(staged.path));
           return;
         }
         added.add(
@@ -122,14 +138,14 @@ class UploadController extends Notifier<UploadQueueState> {
             id: id,
             createdAt: now,
             request: UploadRequest(
-              file: _staging.openStaged(staged),
+              file: staging.openStaged(staged),
               idempotencyKey: key,
               stagedPath: staged.path,
             ),
           ),
         );
       } on Object catch (error) {
-        if (!ref.mounted) return;
+        if (!_isCurrent(repository)) return;
         unawaited(
           ref
               .read(appLoggerProvider)
@@ -145,7 +161,7 @@ class UploadController extends Notifier<UploadQueueState> {
       }
     }
 
-    if (added.isEmpty || !ref.mounted) return;
+    if (added.isEmpty || !_isCurrent(repository)) return;
     state = state.copyWith(items: _trimHistory([...state.items, ...added]));
     unawaited(_persist());
     unawaited(_sendWaiting());

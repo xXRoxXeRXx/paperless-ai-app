@@ -336,7 +336,7 @@ void main() {
                 cache.clears == 0 &&
                 share.clears == 0 &&
                 history.records.isNotEmpty &&
-                preferences.values.containsKey(UploadQueueStore.key);
+                preferences.values.containsKey('upload_queue');
           }
           return null;
         };

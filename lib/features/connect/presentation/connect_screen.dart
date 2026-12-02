@@ -1,7 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/router.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/instance/instance_url.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -17,8 +19,14 @@ import 'connect_flow_controller.dart';
 ///
 /// On success the connection controller switches to connected and the
 /// router moves on to the home screen.
+///
+/// With [addingAccount] it adds another Account while one is active, under
+/// the title "Add account": the active one stays until the sign-in
+/// succeeds, and then the new Account's Overview opens.
 class ConnectScreen extends ConsumerStatefulWidget {
-  const ConnectScreen({super.key});
+  const ConnectScreen({super.key, this.addingAccount = false});
+
+  final bool addingAccount;
 
   @override
   ConsumerState<ConnectScreen> createState() => _ConnectScreenState();
@@ -56,7 +64,10 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
   void _finishSignIn(bool connected) {
     if (!connected) return;
     TextInput.finishAutofillContext();
-    if (mounted) _passwordController.clear();
+    if (!mounted) return;
+    _passwordController.clear();
+    // Already connected before, so the router does not move on by itself.
+    if (widget.addingAccount) context.go(AppRoutes.home);
   }
 
   Future<void> _submitSignIn() async => _finishSignIn(
@@ -78,7 +89,11 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     final step = flow.stage;
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.connectTitle)),
+      appBar: AppBar(
+        title: Text(
+          widget.addingAccount ? l10n.accountsAdd : l10n.connectTitle,
+        ),
+      ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(

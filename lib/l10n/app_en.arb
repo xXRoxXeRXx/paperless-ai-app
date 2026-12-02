@@ -405,17 +405,29 @@
   "@disconnectButton": {
     "description": "Button that signs out of the Instance."
   },
-  "disconnectSubtitle": "Sign out of this Instance and remove local data",
+  "disconnectSubtitle": "Sign out of this account and remove its local data",
   "@disconnectSubtitle": {
     "description": "Subtitle of the Sign out entry in Settings."
   },
-  "disconnectConfirmTitle": "Sign out of this Instance?",
+  "disconnectConfirmTitle": "Sign out of this account?",
   "@disconnectConfirmTitle": {
     "description": "Title of the sign-out confirmation dialog."
   },
-  "disconnectConfirmBody": "The URL, the API Key, cached data and app logs are removed from this device.",
+  "disconnectConfirmBody": "The URL, the API Key and the cached data of this account are removed from this device. App logs go with the last account.",
   "@disconnectConfirmBody": {
     "description": "Body of the sign-out confirmation dialog."
+  },
+  "accountsTitle": "Accounts",
+  "@accountsTitle": {
+    "description": "Title of the Accounts page, opened from the user avatar on the Overview; also the avatar's tooltip."
+  },
+  "accountsAdd": "Add account",
+  "@accountsAdd": {
+    "description": "Row on the Accounts page that signs in to another Instance or as another user; also the title of that sign-in flow."
+  },
+  "accountsActive": "Active account",
+  "@accountsActive": {
+    "description": "Screen reader label of the check mark on the active account's row."
   },
   "cancel": "Cancel",
   "@cancel": {

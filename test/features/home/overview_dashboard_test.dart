@@ -104,7 +104,7 @@ void main() {
       );
     });
 
-    testWidgets('tapping the avatar opens Settings', (tester) async {
+    testWidgets('tapping the avatar opens the Accounts', (tester) async {
       await _startConnected(tester, FakeInstance());
 
       await tester.tap(
@@ -115,12 +115,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.widgetWithText(AppBar, 'Settings'), findsOneWidget);
-      expect(find.text('Appearance'), findsOneWidget);
+      expect(find.widgetWithText(AppBar, 'Accounts'), findsOneWidget);
+      expect(find.text('Add account'), findsOneWidget);
     });
 
-    testWidgets('a key without a user shows a person icon so Settings stays '
-        'reachable', (tester) async {
+    testWidgets('a key without a user shows a person icon so the Accounts '
+        'stay reachable', (tester) async {
       final instance = FakeInstance();
       instance.keys[FakeInstance.validKey] = const FakeApiKey.legacy();
       await _startConnected(tester, instance);
@@ -140,7 +140,7 @@ void main() {
 
       await tester.tap(avatar);
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(AppBar, 'Settings'), findsOneWidget);
+      expect(find.widgetWithText(AppBar, 'Accounts'), findsOneWidget);
     });
 
     testWidgets('the app bar shows a full-width search bar with the avatar '

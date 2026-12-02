@@ -1,0 +1,173 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:paperless_ai/core/credentials/credential_store.dart';
+import 'package:paperless_ai/core/credentials/credentials.dart';
+import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/widgets/app_list_item.dart';
+
+import '../../support/fake_credential_store.dart';
+import '../../support/fake_instance.dart';
+import '../../support/test_app.dart';
+
+const _bobKey = 'pai_bbbb2222_B0bB0bB0bB0bB0bB0bB0bB0b';
+
+final _url = InstanceUrl.parse(FakeInstance.baseUrl);
+
+/// Two Accounts at the same Instance: Anna (active) and Bob.
+FakeCredentialStore _twoAccounts() =>
+    FakeCredentialStore()
+      ..accounts = AccountList(
+        accounts: [
+          Account(
+            id: 'a1',
+            credentials: Credentials(url: _url, apiKey: FakeInstance.validKey),
+            username: 'anna',
+            displayName: 'Anna Schmidt',
+          ),
+          Account(
+            id: 'b2',
+            credentials: Credentials(url: _url, apiKey: _bobKey),
+            username: 'bob',
+          ),
+        ],
+        activeId: 'a1',
+      );
+
+FakeInstance _instance() => FakeInstance(
+  keys: {
+    FakeInstance.validKey: const FakeApiKey(
+      username: 'anna',
+      displayName: 'Anna Schmidt',
+    ),
+    _bobKey: const FakeApiKey(username: 'bob'),
+  },
+);
+
+Finder _accountRow(String title) =>
+    find.ancestor(of: find.text(title), matching: find.byType(AppListItem));
+
+bool _isSelected(WidgetTester tester, String title) =>
+    tester.widget<AppListItem>(_accountRow(title).first).selected;
+
+Future<void> _openAccounts(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Accounts'));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('the avatar opens the Accounts: the active one first and '
+      'marked, then the others, adding one, and Settings', (tester) async {
+    await pumpTestApp(tester, instance: _instance(), store: _twoAccounts());
+
+    await _openAccounts(tester);
+
+    expect(find.text('Accounts'), findsOneWidget);
+    expect(_isSelected(tester, 'Anna Schmidt'), isTrue);
+    expect(_isSelected(tester, 'bob'), isFalse);
+    expect(
+      tester.getTopLeft(find.text('Anna Schmidt')).dy,
+      lessThan(tester.getTopLeft(find.text('bob')).dy),
+    );
+    expect(find.text(FakeInstance.baseUrl), findsNWidgets(2));
+    expect(find.text('Add account'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
+  });
+
+  testWidgets('choosing another Account switches to it and returns to the '
+      'Overview', (tester) async {
+    final store = _twoAccounts();
+    await pumpTestApp(tester, instance: _instance(), store: store);
+    await _openAccounts(tester);
+
+    await tester.tap(find.text('bob'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Accounts'), findsNothing);
+    expect(store.accounts.activeId, 'b2');
+    await _openAccounts(tester);
+    expect(_isSelected(tester, 'bob'), isTrue);
+    expect(_isSelected(tester, 'Anna Schmidt'), isFalse);
+  });
+
+  testWidgets('Settings opens from the Accounts', (tester) async {
+    await pumpTestApp(tester, instance: _instance(), store: _twoAccounts());
+    await _openAccounts(tester);
+
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Appearance'), findsWidgets);
+  });
+
+  testWidgets('adding an Account signs in to an Instance and returns to the '
+      'Overview with the new Account active', (tester) async {
+    final store = _twoAccounts();
+    await pumpTestApp(tester, instance: _instance(), store: store);
+    await _openAccounts(tester);
+
+    await tester.tap(find.text('Add account'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add account'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Instance URL'),
+      FakeInstance.baseUrl,
+    );
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Username'),
+      FakeInstance.validUsername,
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Password'),
+      FakeInstance.validPassword,
+    );
+    final submit = find.widgetWithText(FilledButton, 'Sign in');
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Instance URL'), findsNothing);
+    expect(store.accounts.accounts, hasLength(3));
+    expect(store.accounts.active!.username, FakeInstance.validUsername);
+    await _openAccounts(tester);
+    expect(_isSelected(tester, FakeInstance.validUsername), isTrue);
+  });
+
+  testWidgets('going back from adding an Account keeps the active one', (
+    tester,
+  ) async {
+    final store = _twoAccounts();
+    await pumpTestApp(tester, instance: _instance(), store: store);
+    await _openAccounts(tester);
+    await tester.tap(find.text('Add account'));
+    await tester.pumpAndSettle();
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Accounts'), findsOneWidget);
+    expect(store.accounts.activeId, 'a1');
+  });
+
+  testWidgets('signing out with another Account on the device continues '
+      'with that one instead of the start screen', (tester) async {
+    final store = _twoAccounts();
+    await pumpTestApp(tester, instance: _instance(), store: store);
+    await _openAccounts(tester);
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+
+    final signOut = find.text('Sign out');
+    await tester.scrollUntilVisible(signOut, 100);
+    await tester.tap(signOut);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Sign out'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Connect to an Instance'), findsNothing);
+    expect(store.accounts.accounts.single.id, 'b2');
+    await _openAccounts(tester);
+    expect(_isSelected(tester, 'bob'), isTrue);
+  });
+}

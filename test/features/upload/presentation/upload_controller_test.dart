@@ -315,6 +315,9 @@ void main() {
 
 class _FailingUploadQueueStore implements UploadQueueStore {
   @override
+  String get key => 'upload_queue';
+
+  @override
   Future<List<PersistedUploadItem>> read() async => const [];
 
   @override

@@ -12,9 +12,10 @@ import '../../documents/presentation/document_list_controller.dart';
 import '../../shell/presentation/app_shell.dart';
 
 /// The full-width search bar in the Overview's app bar, with the user avatar
-/// inside its trailing edge. Submitting words searches the Documents with
-/// them in the Documents tab and empties the field again; blank input does
-/// nothing. No filters or semantic toggle: those live in the Documents tab.
+/// inside its trailing edge, which opens the Accounts. Submitting words
+/// searches the Documents with them in the Documents tab and empties the
+/// field again; blank input does nothing. No filters or semantic toggle:
+/// those live in the Documents tab.
 class OverviewSearch extends ConsumerStatefulWidget {
   const OverviewSearch({super.key});
 
@@ -53,8 +54,8 @@ class _OverviewSearchState extends ConsumerState<OverviewSearch> {
       leading: openMenu == null ? null : const AppShellMenuButton(),
       trailing: [
         AppIconButton.widget(
-          tooltip: l10n.settingsTitle,
-          onPressed: () => context.push(AppRoutes.settings),
+          tooltip: l10n.accountsTitle,
+          onPressed: () => context.push(AppRoutes.accounts),
           icon: const ExcludeSemantics(child: UserAvatarCircle()),
         ),
       ],

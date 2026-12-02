@@ -273,16 +273,20 @@ class CapabilitiesController extends AsyncNotifier<Capabilities?> {
   @override
   Future<Capabilities?> build() async {
     // Waits for the stored credentials on app start.
-    await ref.watch(connectionControllerProvider.future);
+    final status = await ref.watch(connectionControllerProvider.future);
     final client = ref.watch(instanceClientProvider);
-    if (client == null) return null;
+    if (client == null || status is! Connected) return null;
 
     final permissionErrors = client.permissionErrors.listen(
       (_) => ref.invalidateSelf(),
     );
     ref.onDispose(permissionErrors.cancel);
 
-    return _detect(client);
+    final (capabilities, user) = await _detect(client);
+    await ref
+        .read(connectionControllerProvider.notifier)
+        .rememberUser(status.account.id, user);
+    return capabilities;
   }
 
   /// Detects the Capabilities again, for example after the user changed the
@@ -292,7 +296,10 @@ class CapabilitiesController extends AsyncNotifier<Capabilities?> {
     await future;
   }
 
-  static Future<Capabilities> _detect(InstanceClient client) async {
+  /// The Capabilities, and the user the Instance reported for the key.
+  static Future<(Capabilities, SessionUser?)> _detect(
+    InstanceClient client,
+  ) async {
     final probe = ScopeProbe(client);
     final session = await InstanceAuth(client).fetchUsableSession();
     final scopes = await probe.probeScopes();
@@ -301,11 +308,12 @@ class CapabilitiesController extends AsyncNotifier<Capabilities?> {
         ? await probe.fetchLibraries()
         : const <Library>[];
 
-    return Capabilities.derive(
+    final capabilities = Capabilities.derive(
       session: session,
       scopes: scopes,
       libraries: libraries,
     );
+    return (capabilities, session.user);
   }
 }
 

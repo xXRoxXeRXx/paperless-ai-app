@@ -197,7 +197,9 @@ void main() {
         locale: const Locale('de'),
         store: FakeCredentialStore(fakeInstanceCredentials),
       );
-      await tester.tap(find.byTooltip('Einstellungen'));
+      await tester.tap(find.byTooltip('Konten'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Einstellungen'));
       await tester.pumpAndSettle();
 
       expect(find.text('System · System'), findsOneWidget);
@@ -342,7 +344,9 @@ void main() {
         tester,
         store: FakeCredentialStore(fakeInstanceCredentials),
       );
-      await tester.tap(find.byTooltip('Einstellungen'));
+      await tester.tap(find.byTooltip('Konten'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Einstellungen'));
       await tester.pumpAndSettle();
 
       expect(find.text('Lizenz'), findsOneWidget);
@@ -468,7 +472,9 @@ void main() {
         instance: instance,
         store: FakeCredentialStore(fakeInstanceCredentials),
       );
-      await tester.tap(find.byTooltip('Einstellungen'));
+      await tester.tap(find.byTooltip('Konten'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Einstellungen'));
       await tester.pumpAndSettle();
       expect(find.text('Abmelden'), findsOneWidget);
       expect(find.text('Trennen'), findsNothing);
@@ -776,7 +782,9 @@ void main() {
         locale: const Locale('de'),
         store: FakeCredentialStore(fakeInstanceCredentials),
       );
-      await tester.tap(find.byTooltip('Einstellungen'));
+      await tester.tap(find.byTooltip('Konten'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Einstellungen'));
       await tester.pumpAndSettle();
 
       await scrollTo(tester, find.text('Lizenz'));

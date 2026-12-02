@@ -10,8 +10,9 @@ import '../../../core/upload/upload_file.dart';
 import 'upload_entry.dart';
 
 /// Takes the files other apps share, at app start or while it runs, and
-/// opens them in the upload form once the app is connected and past its
-/// start-up screen. Shares that arrive before that wait here.
+/// opens them in the upload form of the active Account once the app is
+/// connected and past its start-up screen. Shares that arrive before that
+/// wait here, and so do shares while another Account is being added.
 class SharedFilesInbox {
   SharedFilesInbox(this._ref) {
     final intake = _ref.read(shareIntakeProvider);
@@ -51,6 +52,8 @@ class SharedFilesInbox {
         _ref.read(connectionControllerProvider).value is Connected;
     final location = _ref.read(routerProvider).state.matchedLocation;
     if (!connected || !location.startsWith(AppRoutes.home)) return;
+    // While another Account is being added, the files wait for it.
+    if (location == AppRoutes.addAccount) return;
     final files = List.of(_waiting);
     _waiting.clear();
     unawaited(_ref.read(uploadEntryProvider).enqueue(files));

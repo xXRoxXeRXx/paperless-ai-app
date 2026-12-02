@@ -27,37 +27,68 @@ final class Disconnected extends ConnectionStatus {
 }
 
 final class Connected extends ConnectionStatus {
-  const Connected({required this.credentials, this.session});
+  const Connected({
+    required this.account,
+    this.accounts = const [],
+    this.session,
+  });
 
-  final Credentials credentials;
+  /// The active Account: the app works with its Instance and API Key.
+  final Account account;
+
+  /// Every Account on the device, the active one included, in the order
+  /// they were added. The user of an Account other than the active one is
+  /// as last seen.
+  final List<Account> accounts;
 
   /// The session read during the connection check. Null after an app
-  /// start, which restores the connection without a network call.
+  /// start or an Account switch, which connect without a network call.
   final SessionInfo? session;
+
+  Credentials get credentials => account.credentials;
 }
 
-/// Owns the connection: restores it on start, runs the connection check,
-/// stores credentials, and disconnects.
+/// Owns the connection: restores the active Account on start, runs the
+/// connection check, keeps the Accounts, switches between them, and signs
+/// out of them.
 class ConnectionController extends AsyncNotifier<ConnectionStatus> {
+  /// The Accounts as last stored.
+  AccountList _accounts = AccountList.empty;
+
+  CredentialStore get _store => ref.read(credentialStoreProvider);
+
   @override
   Future<ConnectionStatus> build() async {
     await _wipeLeftoversFromEarlierInstall();
-    final stored = await ref.read(credentialStoreProvider).read();
-    return stored == null
-        ? const Disconnected()
-        : Connected(credentials: stored);
+    final stored = await _store.read();
+    final active = stored.active ?? stored.accounts.firstOrNull;
+    if (active == null) {
+      _accounts = AccountList.empty;
+      return const Disconnected();
+    }
+    _accounts = AccountList(accounts: stored.accounts, activeId: active.id);
+    return Connected(account: active, accounts: _accounts.accounts);
   }
 
-  /// Clears every local Instance store so reinstalls and disconnects wipe the
-  /// exact same data.
-  Future<void> _clearLocalData() async {
-    await ref.read(credentialStoreProvider).clear();
-    await ref.read(appCacheProvider).clear();
+  /// Deletes what the device keeps for the Account [accountId]: cached
+  /// files, chat history and the uploads kept for the next start.
+  Future<void> _clearAccountData(String accountId) async {
+    await ref.read(appCacheForAccountProvider(accountId)).clear();
+    await ref.read(chatHistoryStoreForAccountProvider(accountId)).clear();
+    await ref.read(uploadQueueStoreForAccountProvider(accountId)).clear();
+    await ref.read(uploadStagingStoreForAccountProvider(accountId)).clear();
+  }
+
+  /// Deletes every Account and all local data, so reinstalls and signing
+  /// out of the last Account wipe the exact same data.
+  Future<void> _clearAllLocalData(Iterable<String> accountIds) async {
+    for (final id in {Account.legacyId, ...accountIds}) {
+      await _clearAccountData(id);
+    }
+    await _store.clear();
     await ref.read(shareServiceProvider).clear();
-    await ref.read(chatHistoryStoreProvider).clear();
-    await ref.read(uploadQueueStoreProvider).clear();
-    await ref.read(uploadStagingStoreProvider).clear();
     await ref.read(appLoggerProvider).clear();
+    _accounts = AccountList.empty;
   }
 
   /// On the first launch after an install, deletes local Instance data that
@@ -66,7 +97,8 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   Future<void> _wipeLeftoversFromEarlierInstall() async {
     final marker = ref.read(installMarkerProvider);
     if (await marker.hasLaunched()) return;
-    await _clearLocalData();
+    final leftovers = await _store.read();
+    await _clearAllLocalData([for (final a in leftovers.accounts) a.id]);
     await marker.markLaunched();
   }
 
@@ -111,9 +143,9 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   );
 
   /// Signs in to [url] with [username] and [password] using this device's
-  /// resolved name, then verifies the issued API Key, stores only [url] and
-  /// the issued API Key, and switches to [Connected]. Never persists
-  /// [password].
+  /// resolved name, then verifies the issued API Key, keeps only [url] and
+  /// the issued API Key as an Account, and makes it the active one. Never
+  /// persists [password].
   Future<SignInResult> signIn({
     required InstanceUrl url,
     required String username,
@@ -137,8 +169,8 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
 
   /// Completes a two-factor sign-in challenge for [url] using the transient
   /// [ticket] and verification [code], then verifies the issued API Key,
-  /// stores only [url] and the issued API Key, and switches to [Connected].
-  /// Never persists [ticket] or [code].
+  /// keeps only [url] and the issued API Key as an Account, and makes it the
+  /// active one. Never persists [ticket] or [code].
   Future<void> verifyTwoFactor({
     required InstanceUrl url,
     required String ticket,
@@ -165,7 +197,7 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   }
 
   /// Runs the connection check against the Instance and, when it passes,
-  /// stores [credentials] and switches to [Connected].
+  /// keeps [credentials] as an Account and makes it the active one.
   ///
   /// The check: [InstanceAuth.fetchUsableSession] passes and the key may
   /// read Documents. Throws an [InstanceError] otherwise; nothing is
@@ -177,21 +209,35 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     Credentials credentials, {
     required bool revokeOnFailure,
   }) async {
-    final session = await _withCredentialsClient(credentials, (client) async {
-      try {
-        final session = await InstanceAuth(client).fetchUsableSession();
-        await ScopeProbe(client).checkReadAccess();
-        await ref.read(credentialStoreProvider).write(credentials);
-        return session;
-      } on Object {
-        if (revokeOnFailure) {
-          await _signOutBestEffort(client);
+    final (session, account, replaced) = await _withCredentialsClient(
+      credentials,
+      (client) async {
+        try {
+          final session = await InstanceAuth(client).fetchUsableSession();
+          await ScopeProbe(client).checkReadAccess();
+          final (account, replaced) = await _keep(credentials, session.user);
+          return (session, account, replaced);
+        } on Object {
+          if (revokeOnFailure) {
+            await _signOutBestEffort(client);
+          }
+          rethrow;
         }
-        rethrow;
-      }
-    });
+      },
+    );
 
-    state = AsyncData(Connected(credentials: credentials, session: session));
+    // Signing in again as the same user leaves the earlier key unused.
+    if (replaced != null && replaced.apiKey != credentials.apiKey) {
+      await _withCredentialsClient(replaced, _signOutBestEffort);
+    }
+
+    state = AsyncData(
+      Connected(
+        account: account,
+        accounts: _accounts.accounts,
+        session: session,
+      ),
+    );
     await ref
         .read(appLoggerProvider)
         .info(
@@ -200,15 +246,108 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
         );
   }
 
-  /// Best-effort revokes the active API Key on the Instance, then deletes
-  /// the stored credentials, every cached piece of data, all chat history
-  /// and the uploads kept for the next start.
+  /// Stores [credentials] of [user] as the active Account: a new one, or
+  /// the one of the same user at the same Instance, whose earlier
+  /// credentials it returns as well.
+  Future<(Account, Credentials?)> _keep(
+    Credentials credentials,
+    SessionUser? user,
+  ) async {
+    final existing = _accounts.accounts
+        .where((a) => a.isSameUser(credentials.url, user?.username))
+        .firstOrNull;
+    final account =
+        (existing ?? Account(id: _newAccountId(), credentials: credentials))
+            .withSession(
+              credentials,
+              username: user?.username,
+              displayName: user?.displayName,
+            );
+    final accounts = AccountList(
+      accounts: [
+        for (final a in _accounts.accounts) a.id == account.id ? account : a,
+        if (existing == null) account,
+      ],
+      activeId: account.id,
+    );
+    await _store.write(accounts);
+    _accounts = accounts;
+    return (account, existing?.credentials);
+  }
+
+  String _newAccountId() {
+    while (true) {
+      final id = Account.newId();
+      if (_accounts.byId(id) == null) return id;
+    }
+  }
+
+  /// Makes the Account [accountId] the active one, without a network call,
+  /// as on an app start. Does nothing when it is already active or unknown.
+  Future<void> switchAccount(String accountId) async {
+    final account = _accounts.byId(accountId);
+    if (account == null || state.value is! Connected) return;
+    if ((state.value! as Connected).account.id == accountId) return;
+    await _activate(account, _accounts.accounts);
+    await ref.read(appLoggerProvider).info('connection', 'Switched Account');
+  }
+
+  Future<void> _activate(Account account, List<Account> accounts) async {
+    _accounts = AccountList(accounts: accounts, activeId: account.id);
+    await _store.write(_accounts);
+    // Files handed to other apps belong to the Account left.
+    await ref.read(shareServiceProvider).clear();
+    state = AsyncData(Connected(account: account, accounts: accounts));
+  }
+
+  /// Keeps the user an Instance reported for the Account [accountId], so
+  /// the Account can be named while another one is active.
+  Future<void> rememberUser(String accountId, SessionUser? user) async {
+    final account = _accounts.byId(accountId);
+    if (account == null) return;
+    if (account.username == user?.username &&
+        account.displayName == user?.displayName) {
+      return;
+    }
+    final updated = account.withSession(
+      account.credentials,
+      username: user?.username,
+      displayName: user?.displayName,
+    );
+    _accounts = AccountList(
+      accounts: [
+        for (final a in _accounts.accounts) a.id == accountId ? updated : a,
+      ],
+      activeId: _accounts.activeId,
+    );
+    await _store.write(_accounts);
+  }
+
+  /// Signs out of the active Account: best-effort revokes its API Key on
+  /// the Instance, then deletes it with its cached data, chat history and
+  /// the uploads kept for the next start. Continues with the next Account
+  /// on the device; signing out of the last one also deletes the app logs
+  /// and disconnects.
   Future<void> disconnect() async {
     final status = state.value;
     if (status is Connected) {
       await _withCredentialsClient(status.credentials, _signOutBestEffort);
+      final remaining = [
+        for (final a in _accounts.accounts)
+          if (a.id != status.account.id) a,
+      ];
+      if (remaining.isNotEmpty) {
+        // Continue first, so nothing of the signed-out Account (such as its
+        // upload queue) still writes to its data once that is cleared.
+        await _activate(remaining.first, remaining);
+        await _clearAccountData(status.account.id);
+        await ref
+            .read(appLoggerProvider)
+            .info('connection', 'Signed out of an Account');
+        return;
+      }
     }
-    await _clearLocalData();
+    await _clearAllLocalData([if (status is Connected) status.account.id]);
     state = const AsyncData(Disconnected());
   }
 }
@@ -217,6 +356,13 @@ final connectionControllerProvider =
     AsyncNotifierProvider<ConnectionController, ConnectionStatus>(
       ConnectionController.new,
     );
+
+/// The id of the active Account, which names its local data. The legacy
+/// id while disconnected.
+final activeAccountIdProvider = Provider<String>((ref) {
+  final status = ref.watch(connectionControllerProvider).value;
+  return status is Connected ? status.account.id : Account.legacyId;
+});
 
 /// The URL of the connected Instance, for display. Null while
 /// disconnected.
