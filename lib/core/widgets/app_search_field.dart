@@ -18,6 +18,7 @@ class AppSearchField extends StatelessWidget {
     this.leading,
     this.trailing = const [],
     this.autoFocus = false,
+    this.focusNode,
   });
 
   final TextEditingController controller;
@@ -47,6 +48,9 @@ class AppSearchField extends StatelessWidget {
   /// Whether the field requests keyboard focus when first built.
   final bool autoFocus;
 
+  /// Lets the owner move the keyboard focus to the field.
+  final FocusNode? focusNode;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -60,6 +64,7 @@ class AppSearchField extends StatelessWidget {
         controller: controller,
         hintText: hint,
         autoFocus: autoFocus,
+        focusNode: focusNode,
         textInputAction: TextInputAction.search,
         onSubmitted: onSubmitted,
         backgroundColor: WidgetStatePropertyAll(

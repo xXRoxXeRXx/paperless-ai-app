@@ -10,6 +10,22 @@ import 'document_list_controller.dart';
 import 'semantic_search_controller.dart';
 import 'semantic_search_sheet.dart';
 
+/// Asks the keyword search field of the Documents to take the keyboard
+/// focus the next time it shows, once (the Search Documents Shortcut).
+class DocumentsSearchFocusRequest extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void request() => state = true;
+
+  void _consume() => state = false;
+}
+
+final documentsSearchFocusRequestProvider =
+    NotifierProvider<DocumentsSearchFocusRequest, bool>(
+      DocumentsSearchFocusRequest.new,
+    );
+
 /// The keyword search field in the Documents app bar, with an inline button
 /// to open the semantic (RAG) search sheet when the Capabilities allow it.
 class DocumentsSearchHeader extends ConsumerStatefulWidget {
@@ -30,8 +46,26 @@ class _DocumentsSearchHeaderState extends ConsumerState<DocumentsSearchHeader> {
     text: ref.read(documentQueryProvider).text,
   );
 
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    if (ref.read(documentsSearchFocusRequestProvider)) _takeFocus();
+  }
+
+  /// Focuses the field once it shows, which opens the keyboard.
+  void _takeFocus() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(documentsSearchFocusRequestProvider.notifier)._consume();
+      _focus.requestFocus();
+    });
+  }
+
   @override
   void dispose() {
+    _focus.dispose();
     _text.dispose();
     super.dispose();
   }
@@ -47,12 +81,16 @@ class _DocumentsSearchHeaderState extends ConsumerState<DocumentsSearchHeader> {
         _text.text = text;
       }
     });
+    ref.listen(documentsSearchFocusRequestProvider, (_, requested) {
+      if (requested) _takeFocus();
+    });
     final l10n = AppLocalizations.of(context);
     final semanticAvailable = ref.watch(semanticSearchAvailableProvider);
     final showMenu =
         widget.showMenuButton && AppShellMenu.maybeOpen(context) != null;
     return AppSearchField(
       controller: _text,
+      focusNode: _focus,
       hint: l10n.searchHint,
       clearTooltip: l10n.searchClear,
       onSubmitted: _search,

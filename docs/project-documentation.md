@@ -70,6 +70,7 @@ The app is an unofficial community client for [Paperless-AI](https://github.com/
 | Markdown | `flutter_markdown_plus`, `markdown` | Chat answers |
 | Scanner | `flutter_doc_scanner` | ML Kit (Android), VisionKit (iOS) |
 | Files in/out | `file_picker`, `receive_sharing_intent`, `share_plus`, `open_filex` | |
+| App icon Shortcuts | `quick_actions` | |
 | Device auth | `local_auth` (+ `_android`, `_darwin`) | App lock |
 | Colour | `dynamic_color` | Android 12+ wallpaper seed |
 | Misc | `device_info_plus`, `package_info_plus`, `path_provider`, `url_launcher`, `intl` | |
@@ -166,6 +167,7 @@ Rules that hold across the codebase:
 | `CameraPermission` | `DeviceCameraPermission` | `cameraPermissionProvider` |
 | `DeviceAuthenticator` | `LocalAuthDeviceAuthenticator` | `deviceAuthenticatorProvider` |
 | `AppSwitcherPrivacy` | `DeviceAppSwitcherPrivacy` | `appSwitcherPrivacyProvider` |
+| `AppShortcuts` | `DeviceAppShortcuts` | `appShortcutsProvider` |
 | Clock | `DateTime.now` | `nowProvider` |
 
 Further seams exist for link opening and sharing (`core/links`, `core/share`) and device name (`core/app_info`).
@@ -223,6 +225,14 @@ stateDiagram-v2
 - `/settings*` → always allowed.
 - Connected and on a public route (`/loading`, `/`, `/connect`) → `/home`.
 - Disconnected and on a connected route → `/`.
+
+### 5.4 Shortcuts and launch targets
+
+A redirect cannot keep a target across `/loading`, so Shortcuts on the app icon never navigate directly:
+
+1. `AppShortcutsScope` (`features/shortcuts`, wraps the app) publishes the Shortcuts the active Account's Capabilities allow (none while disconnected or before Capabilities are known), localized, and hands each used Shortcut to `pendingLaunchProvider` (`core/launch`).
+2. `PendingLaunchController` keeps one `LaunchTarget`. It drops it when the connection settles on anything but `Connected`, or when another Account becomes active first.
+3. `LaunchRunner` wraps the App Shell, so it runs only while connected. It opens the target once the app is in the foreground and the app lock is unlocked, and ignores it while a dialog, sheet or scan is open.
 
 ---
 

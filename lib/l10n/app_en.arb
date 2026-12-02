@@ -2647,5 +2647,17 @@
         "type": "String"
       }
     }
+  },
+  "shortcutScanPaper": "Scan paper",
+  "@shortcutScanPaper": {
+    "description": "Shortcut on the app icon (long-press) that opens the document scanner. Keep it short."
+  },
+  "shortcutSearchDocuments": "Search Documents",
+  "@shortcutSearchDocuments": {
+    "description": "Shortcut on the app icon (long-press) that opens the Documents with the search field focused. Keep it short."
+  },
+  "shortcutArchiveChat": "Archive Chat",
+  "@shortcutArchiveChat": {
+    "description": "Shortcut on the app icon (long-press) that opens the Archive Chat. Keep it short."
   }
 }

@@ -1,0 +1,81 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../connection/connection_controller.dart';
+import '../shortcuts/app_shortcuts.dart';
+
+/// Where the app was asked to go from outside, such as a Shortcut on the
+/// app icon.
+sealed class LaunchTarget {
+  const LaunchTarget();
+}
+
+/// A Shortcut the user picked on the app icon.
+final class ShortcutLaunch extends LaunchTarget {
+  const ShortcutLaunch(this.shortcut);
+
+  final AppShortcut shortcut;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ShortcutLaunch && other.shortcut == shortcut;
+
+  @override
+  int get hashCode => shortcut.hashCode;
+}
+
+/// Holds a [LaunchTarget] until the app can open it: connected to the
+/// Account that was active when it came in, and unlocked. Taken once.
+///
+/// It is dropped when the connection settles on anything but connected
+/// (no Account, signed out, failed) or when another Account becomes active
+/// first: it was meant for the Account that was active.
+class PendingLaunchController extends Notifier<LaunchTarget?> {
+  /// The Account the target was meant for; null until it is known.
+  String? _accountId;
+
+  @override
+  LaunchTarget? build() {
+    ref.listen(connectionControllerProvider, (_, next) {
+      if (state == null || next.isLoading && !next.hasValue) return;
+      final status = next.value;
+      if (next.hasError || status is! Connected) {
+        _drop();
+      } else if (_accountId == null) {
+        _accountId = status.account.id;
+      } else if (_accountId != status.account.id) {
+        _drop();
+      }
+    });
+    return null;
+  }
+
+  /// Keeps [target] for the app to open; drops it right away when no
+  /// Account is connected.
+  void request(LaunchTarget target) {
+    final connection = ref.read(connectionControllerProvider);
+    final status = connection.value;
+    if (connection.hasError || (connection.hasValue && status is! Connected)) {
+      return;
+    }
+    _accountId = status is Connected ? status.account.id : null;
+    state = target;
+  }
+
+  /// Hands out the waiting target and forgets it.
+  LaunchTarget? take() {
+    final target = state;
+    _drop();
+    return target;
+  }
+
+  void _drop() {
+    _accountId = null;
+    state = null;
+  }
+}
+
+/// The app's waiting [LaunchTarget], app-wide.
+final pendingLaunchProvider =
+    NotifierProvider<PendingLaunchController, LaunchTarget?>(
+      PendingLaunchController.new,
+    );
