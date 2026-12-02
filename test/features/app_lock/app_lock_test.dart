@@ -89,6 +89,8 @@ Future<void> _tapInLockSection(WidgetTester tester, Finder finder) async {
         )
         .first,
   );
+  // Let the scroll come to rest first: a menu closes when its list scrolls.
+  await tester.pumpAndSettle();
   await tester.tap(finder);
   await tester.pumpAndSettle();
 }
