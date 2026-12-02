@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../connection/connection_controller.dart';
+import '../credentials/account.dart';
 import '../preferences/preference_store.dart';
 
 /// Persisted lifecycle state of one upload queue item.
@@ -138,15 +140,22 @@ class PersistedUploadItem {
   );
 }
 
-/// Persists the upload queue and lightweight status history in
+/// Persists one Account's upload queue and lightweight status history in
 /// [PreferenceStore] across app restarts.
 class UploadQueueStore {
-  const UploadQueueStore(this._prefs);
+  UploadQueueStore(this._prefs, {String accountId = Account.legacyId})
+    : key = accountScoped('upload_queue', accountId),
+      _migratesLegacy = accountId == Account.legacyId;
 
-  static const key = 'upload_queue';
+  /// Kept by app versions before the upload queue; only the legacy Account
+  /// can have it.
   static const legacyPendingKey = 'pending_uploads';
 
+  /// The preference key holding this Account's queue.
+  final String key;
+
   final PreferenceStore _prefs;
+  final bool _migratesLegacy;
 
   /// Reads persisted items; transparently migrates legacy `pending_uploads`
   /// entries from older app versions if present.
@@ -155,6 +164,7 @@ class UploadQueueStore {
     if (raw != null) {
       return _decode(raw);
     }
+    if (!_migratesLegacy) return const [];
     final legacyRaw = await _prefs.getString(legacyPendingKey);
     if (legacyRaw == null) return const [];
     final migrated = _decodeLegacy(legacyRaw);
@@ -167,7 +177,7 @@ class UploadQueueStore {
 
   /// Replaces the persisted queue with [items].
   Future<void> write(List<PersistedUploadItem> items) async {
-    await _prefs.remove(legacyPendingKey);
+    if (_migratesLegacy) await _prefs.remove(legacyPendingKey);
     if (items.isEmpty) {
       await _prefs.remove(key);
     } else {
@@ -181,7 +191,7 @@ class UploadQueueStore {
   /// Clears all persisted upload queue data (including legacy entries).
   Future<void> clear() async {
     await _prefs.remove(key);
-    await _prefs.remove(legacyPendingKey);
+    if (_migratesLegacy) await _prefs.remove(legacyPendingKey);
   }
 
   List<PersistedUploadItem> _decode(String raw) {
@@ -223,7 +233,19 @@ class UploadQueueStore {
   }
 }
 
-/// The upload queue store, backed by [preferenceStoreProvider].
+/// The upload queue store of the Account with the given id, backed by
+/// [preferenceStoreProvider].
+final uploadQueueStoreForAccountProvider =
+    Provider.family<UploadQueueStore, String>(
+      (ref, accountId) => UploadQueueStore(
+        ref.watch(preferenceStoreProvider),
+        accountId: accountId,
+      ),
+    );
+
+/// The upload queue store of the active Account.
 final uploadQueueStoreProvider = Provider<UploadQueueStore>(
-  (ref) => UploadQueueStore(ref.watch(preferenceStoreProvider)),
+  (ref) => ref.watch(
+    uploadQueueStoreForAccountProvider(ref.watch(activeAccountIdProvider)),
+  ),
 );

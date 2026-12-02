@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/connection/connection_controller.dart';
+import '../features/accounts/presentation/accounts_screen.dart';
 import '../features/calendar/presentation/calendar_screen.dart';
 import '../features/chat/presentation/archive_chat_screen.dart';
 import '../features/chat/presentation/chat_history_screen.dart';
@@ -33,6 +34,13 @@ abstract final class AppRoutes {
   /// Opened from Settings.
   static const instance = '/home/instance';
 
+  /// The Accounts on the device, to switch between them or add one.
+  /// Opened from the Overview's user avatar.
+  static const accounts = '/home/accounts';
+
+  /// Signing in to add another Account, from the Accounts page.
+  static const addAccount = '/home/accounts/add';
+
   /// The Document list.
   static const documents = '/home/documents';
 
@@ -62,8 +70,8 @@ abstract final class AppRoutes {
   /// Soft-deleted Documents in the Instance's Trash (Built-in Archive).
   static const trash = '/home/trash';
 
-  /// Settings. Reachable with and without a connection (from the Overview's
-  /// user avatar while connected, or the app bar button while disconnected).
+  /// Settings. Reachable with and without a connection (from the Accounts
+  /// page while connected, or the app bar button while disconnected).
   static const settings = '/settings';
 
   /// Local diagnostic logs. Reachable from Settings with and without a
@@ -149,6 +157,19 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: 'instance',
                     parentNavigatorKey: rootKey,
                     builder: (context, state) => const InstanceScreen(),
+                  ),
+                  GoRoute(
+                    path: 'accounts',
+                    parentNavigatorKey: rootKey,
+                    builder: (context, state) => const AccountsScreen(),
+                    routes: [
+                      GoRoute(
+                        path: 'add',
+                        parentNavigatorKey: rootKey,
+                        builder: (context, state) =>
+                            const ConnectScreen(addingAccount: true),
+                      ),
+                    ],
                   ),
                   GoRoute(
                     path: 'chats',

@@ -38,7 +38,7 @@ void main() {
     expect(await store.read(), items);
 
     await store.write(const []);
-    expect(prefs.values.containsKey(UploadQueueStore.key), isFalse);
+    expect(prefs.values.containsKey('upload_queue'), isFalse);
     expect(await store.read(), isEmpty);
   });
 
@@ -62,12 +62,12 @@ void main() {
       prefs.values.containsKey(UploadQueueStore.legacyPendingKey),
       isFalse,
     );
-    expect(prefs.values.containsKey(UploadQueueStore.key), isTrue);
+    expect(prefs.values.containsKey('upload_queue'), isTrue);
   });
 
   test('ignores malformed JSON safely', () async {
     final prefs = FakePreferenceStore();
-    await prefs.setString(UploadQueueStore.key, '{not a list');
+    await prefs.setString('upload_queue', '{not a list');
     final store = UploadQueueStore(prefs);
     expect(await store.read(), isEmpty);
   });

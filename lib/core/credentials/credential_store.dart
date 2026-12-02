@@ -1,22 +1,30 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../instance/instance_error.dart';
 import '../instance/instance_url.dart';
+import 'account.dart';
 import 'credentials.dart';
 
-/// Device seam for the Instance URL and API Key.
-abstract interface class CredentialStore {
-  /// The stored credentials, or null when the app is not connected.
-  Future<Credentials?> read();
+export 'account.dart' show Account, AccountList;
 
-  Future<void> write(Credentials credentials);
+/// Device seam for the Accounts: each Instance URL and API Key, and which
+/// Account is active.
+abstract interface class CredentialStore {
+  /// The stored Accounts; [AccountList.empty] when the app has none.
+  Future<AccountList> read();
+
+  /// Replaces the stored Accounts with [accounts].
+  Future<void> write(AccountList accounts);
 
   /// Removes everything this store holds.
   Future<void> clear();
 }
 
-/// Keeps the credentials in the iOS Keychain / Android Keystore.
+/// Keeps the Accounts in the iOS Keychain / Android Keystore, as one JSON
+/// record.
 class SecureCredentialStore implements CredentialStore {
   SecureCredentialStore([FlutterSecureStorage? storage])
     : _storage =
@@ -27,33 +35,74 @@ class SecureCredentialStore implements CredentialStore {
             ),
           );
 
-  static const _urlKey = 'instance_url';
-  static const _apiKeyKey = 'instance_api_key';
+  static const _accountsKey = 'accounts';
+
+  /// Where the single-account versions kept the one connection.
+  static const _legacyUrlKey = 'instance_url';
+  static const _legacyApiKeyKey = 'instance_api_key';
 
   final FlutterSecureStorage _storage;
 
   @override
-  Future<Credentials?> read() async {
-    final url = await _storage.read(key: _urlKey);
-    final apiKey = await _storage.read(key: _apiKeyKey);
-    if (url == null || apiKey == null || apiKey.isEmpty) return null;
+  Future<AccountList> read() async {
+    final raw = await _storage.read(key: _accountsKey);
+    if (raw == null) return _readLegacy();
+    final Object? json;
     try {
-      return Credentials(url: InstanceUrl.parse(url), apiKey: apiKey);
+      json = jsonDecode(raw);
+    } on FormatException {
+      return AccountList.empty;
+    }
+    if (json is! Map || json['accounts'] is! List) return AccountList.empty;
+    final accounts = [
+      for (final entry in json['accounts'] as List) ?Account.tryParse(entry),
+    ];
+    final activeId = json['active'];
+    return AccountList(
+      accounts: accounts,
+      activeId: activeId is String ? activeId : null,
+    );
+  }
+
+  /// The connection a single-account version stored, as the legacy Account.
+  Future<AccountList> _readLegacy() async {
+    final url = await _storage.read(key: _legacyUrlKey);
+    final apiKey = await _storage.read(key: _legacyApiKeyKey);
+    if (url == null || apiKey == null || apiKey.isEmpty) {
+      return AccountList.empty;
+    }
+    try {
+      final account = Account(
+        id: Account.legacyId,
+        credentials: Credentials(url: InstanceUrl.parse(url), apiKey: apiKey),
+      );
+      return AccountList(accounts: [account], activeId: account.id);
     } on InstanceError {
-      return null;
+      return AccountList.empty;
     }
   }
 
   @override
-  Future<void> write(Credentials credentials) async {
-    await _storage.write(key: _urlKey, value: credentials.url.toString());
-    await _storage.write(key: _apiKeyKey, value: credentials.apiKey);
+  Future<void> write(AccountList accounts) async {
+    await _storage.write(
+      key: _accountsKey,
+      value: jsonEncode({
+        'active': accounts.activeId,
+        'accounts': [for (final a in accounts.accounts) a.toJson()],
+      }),
+    );
+    await _deleteLegacy();
   }
 
   @override
   Future<void> clear() async {
-    await _storage.delete(key: _urlKey);
-    await _storage.delete(key: _apiKeyKey);
+    await _storage.delete(key: _accountsKey);
+    await _deleteLegacy();
+  }
+
+  Future<void> _deleteLegacy() async {
+    await _storage.delete(key: _legacyUrlKey);
+    await _storage.delete(key: _legacyApiKeyKey);
   }
 }
 

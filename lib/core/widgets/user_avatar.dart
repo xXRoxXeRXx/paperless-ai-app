@@ -47,11 +47,34 @@ class UserAvatarCircle extends ConsumerWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context, WidgetRef ref) => AccountAvatarCircle(
+    name: ref.watch(capabilitiesProvider).value?.userName,
+    bytes: ref.watch(userAvatarProvider).value,
+    size: size,
+  );
+}
+
+/// Circular picture of a user at [size] dp: [bytes] when given, or else
+/// the initials of [name] on `primaryContainer`, or a person icon without
+/// a name.
+class AccountAvatarCircle extends StatelessWidget {
+  const AccountAvatarCircle({
+    super.key,
+    required this.name,
+    this.bytes,
+    this.size = AppSizeTokens.avatar,
+  });
+
+  final String? name;
+  final Uint8List? bytes;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final bytes = ref.watch(userAvatarProvider).value;
-    final name = ref.watch(capabilitiesProvider).value?.userName;
+    final bytes = this.bytes;
+    final name = this.name;
     final initials = name == null ? '' : userInitials(name);
     final textStyle = size >= AppSizeTokens.fab
         ? theme.textTheme.titleLarge

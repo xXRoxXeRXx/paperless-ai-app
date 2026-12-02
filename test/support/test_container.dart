@@ -12,6 +12,7 @@ import 'package:paperless_ai/core/preferences/preference_store.dart';
 import 'package:paperless_ai/core/share/share_service.dart';
 import 'package:paperless_ai/core/upload/upload_staging_store.dart';
 
+import 'fake_account_stores.dart';
 import 'fake_app_cache.dart';
 import 'fake_app_lock.dart';
 import 'fake_app_log_store.dart';
@@ -25,6 +26,9 @@ import 'fake_upload_staging_store.dart';
 /// A [ProviderContainer] with fakes at both seams (Instance HTTP and the
 /// device stores a connection touches), disposed after the test. Pass a
 /// fake to look at it in the test; [overrides] adds further ones.
+///
+/// [cache], [history] and [uploadStaging] stand for every Account's store,
+/// unless [accountStores] gives each Account its own.
 ProviderContainer testContainer({
   FakeInstance? instance,
   FakeCredentialStore? store,
@@ -34,6 +38,7 @@ ProviderContainer testContainer({
   FakePreferenceStore? preferences,
   FakeUploadStagingStore? uploadStaging,
   FakeAppLogStore? logs,
+  FakeAccountStores? accountStores,
   FakeClock? clock,
   String deviceName = 'Pixel 8',
   List<Override> overrides = const [],
@@ -43,16 +48,15 @@ ProviderContainer testContainer({
     overrides: [
       instanceHttpAdapterProvider.overrideWithValue(instance ?? FakeInstance()),
       credentialStoreProvider.overrideWithValue(store ?? FakeCredentialStore()),
-      appCacheProvider.overrideWithValue(cache ?? FakeAppCache()),
-      shareServiceProvider.overrideWithValue(share ?? FakeShareService()),
-      chatHistoryStoreProvider.overrideWithValue(
-        history ?? FakeChatHistoryStore(),
+      ...accountStoreOverrides(
+        cache: cache,
+        history: history,
+        uploadStaging: uploadStaging,
+        accountStores: accountStores,
       ),
+      shareServiceProvider.overrideWithValue(share ?? FakeShareService()),
       preferenceStoreProvider.overrideWithValue(
         preferences ?? FakePreferenceStore(),
-      ),
-      uploadStagingStoreProvider.overrideWithValue(
-        uploadStaging ?? FakeUploadStagingStore(),
       ),
       appLogStoreProvider.overrideWithValue(logs ?? FakeAppLogStore()),
       nowProvider.overrideWithValue(time.call),
@@ -62,4 +66,28 @@ ProviderContainer testContainer({
   );
   addTearDown(container.dispose);
   return container;
+}
+
+/// Overrides of the stores that hold one Account's data: [accountStores]
+/// when given, else one shared fake of each for every Account.
+List<Override> accountStoreOverrides({
+  FakeAppCache? cache,
+  FakeChatHistoryStore? history,
+  FakeUploadStagingStore? uploadStaging,
+  FakeAccountStores? accountStores,
+}) {
+  final sharedCache = cache ?? FakeAppCache();
+  final sharedHistory = history ?? FakeChatHistoryStore();
+  final sharedStaging = uploadStaging ?? FakeUploadStagingStore();
+  return [
+    appCacheForAccountProvider.overrideWith(
+      (ref, id) => accountStores?.cacheOf(id) ?? sharedCache,
+    ),
+    chatHistoryStoreForAccountProvider.overrideWith(
+      (ref, id) => accountStores?.historyOf(id) ?? sharedHistory,
+    ),
+    uploadStagingStoreForAccountProvider.overrideWith(
+      (ref, id) => accountStores?.uploadStagingOf(id) ?? sharedStaging,
+    ),
+  ];
 }

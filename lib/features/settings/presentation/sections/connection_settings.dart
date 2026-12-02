@@ -44,9 +44,10 @@ class ConnectionSettings extends ConsumerWidget {
   }
 }
 
-/// Signing out, after a confirmation: wipes the credentials, local logs
-/// and the data of the Instance from the device and returns to the start
-/// screen.
+/// Signing out of the active Account, after a confirmation: wipes its
+/// credentials and data from the device and continues with the next
+/// Account, or, after the last one, also wipes the local logs and returns
+/// to the start screen.
 class _SignOutRow extends ConsumerWidget {
   const _SignOutRow();
 
@@ -63,7 +64,10 @@ class _SignOutRow extends ConsumerWidget {
     );
     if (!confirmed) return;
     await ref.read(connectionControllerProvider.notifier).disconnect();
-    router.go(AppRoutes.start);
+    // The next Account on the device continues, if there is one.
+    final stillConnected =
+        ref.read(connectionControllerProvider).value is Connected;
+    router.go(stillConnected ? AppRoutes.home : AppRoutes.start);
   }
 
   @override

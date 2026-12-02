@@ -5,8 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/app/app.dart';
 import 'package:paperless_ai/core/app_info/app_version.dart';
 import 'package:paperless_ai/core/app_info/device_name.dart';
-import 'package:paperless_ai/core/cache/app_cache.dart';
-import 'package:paperless_ai/core/chat_history/chat_history_store.dart';
 import 'package:paperless_ai/core/clock/now.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
@@ -21,8 +19,8 @@ import 'package:paperless_ai/core/share/share_service.dart';
 import 'package:paperless_ai/core/theme/accent_controller.dart';
 import 'package:paperless_ai/core/upload/document_picker.dart';
 import 'package:paperless_ai/core/upload/share_intake.dart';
-import 'package:paperless_ai/core/upload/upload_staging_store.dart';
 
+import 'fake_account_stores.dart';
 import 'fake_app_cache.dart';
 import 'fake_app_lock.dart';
 import 'fake_app_log_store.dart';
@@ -36,6 +34,7 @@ import 'fake_preference_store.dart';
 import 'fake_share_intake.dart';
 import 'fake_share_service.dart';
 import 'fake_upload_staging_store.dart';
+import 'test_container.dart';
 
 /// Pumps the whole app with fakes at both seams (Instance HTTP and device).
 /// [clock] is the current time the app sees, which a test can move on;
@@ -59,6 +58,7 @@ Future<void> pumpTestApp(
   FakePreferenceStore? preferences,
   FakeLinkOpener? links,
   FakeAppLogStore? logs,
+  FakeAccountStores? accountStores,
   DateTime? now,
   String appVersion = '0.1.0 (1)',
   String deviceName = 'Pixel 8',
@@ -76,18 +76,17 @@ Future<void> pumpTestApp(
         credentialStoreProvider.overrideWithValue(
           store ?? FakeCredentialStore(),
         ),
-        appCacheProvider.overrideWithValue(cache ?? FakeAppCache()),
-        shareServiceProvider.overrideWithValue(share ?? FakeShareService()),
-        chatHistoryStoreProvider.overrideWithValue(
-          history ?? FakeChatHistoryStore(),
+        ...accountStoreOverrides(
+          cache: cache,
+          history: history,
+          uploadStaging: uploadStaging,
+          accountStores: accountStores,
         ),
+        shareServiceProvider.overrideWithValue(share ?? FakeShareService()),
         documentPickerProvider.overrideWithValue(
           picker ?? FakeDocumentPicker(),
         ),
         shareIntakeProvider.overrideWithValue(shareIntake ?? FakeShareIntake()),
-        uploadStagingStoreProvider.overrideWithValue(
-          uploadStaging ?? FakeUploadStagingStore(),
-        ),
         documentScannerProvider.overrideWithValue(
           scanner ?? FakeDocumentScanner(),
         ),

@@ -53,6 +53,10 @@ _Avoid_: Public link, share URL
 Whether an uploaded Document is still pending, processed, failed or skipped on the Instance.
 _Avoid_: Upload state, OCR state
 
+**Account**:
+One sign-in of the app: an Instance together with the API Key of one user there. The app can keep several Accounts on the device and works with one, the active Account, at a time; each keeps its own local data.
+_Avoid_: Profile, login, connection
+
 **API Key**:
 A personal, revocable credential issued by an Instance that authorises the app to act with a limited set of permissions.
 _Avoid_: Token, password

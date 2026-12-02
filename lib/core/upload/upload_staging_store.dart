@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../connection/connection_controller.dart';
+import '../credentials/account.dart';
 import '../storage/backup_exclusion.dart';
 import '../storage/serial_queue.dart';
 import 'upload_file.dart';
@@ -48,7 +50,8 @@ class FileUploadStagingStore implements UploadStagingStore {
   FileUploadStagingStore({
     Future<Directory> Function()? directory,
     Future<void> Function(Directory directory)? excludeFromBackup,
-  }) : _directory = directory ?? uploadStagingDirectory,
+  }) : _directory =
+           directory ?? (() => uploadStagingDirectory(Account.legacyId)),
        _excludeFromBackup = excludeFromBackup ?? excludeDirectoryFromBackup;
 
   final Future<Directory> Function() _directory;
@@ -121,15 +124,26 @@ class FileUploadStagingStore implements UploadStagingStore {
   });
 }
 
-/// The directory that holds staged upload files until they are uploaded or
-/// cancelled.
-Future<Directory> uploadStagingDirectory() async {
+/// The directory that holds the Account [accountId]'s staged upload files
+/// until they are uploaded or cancelled.
+Future<Directory> uploadStagingDirectory(String accountId) async {
   final base = await getApplicationSupportDirectory();
-  return Directory('${base.path}${Platform.pathSeparator}upload_staging');
+  final name = accountScoped('upload_staging', accountId);
+  return Directory('${base.path}${Platform.pathSeparator}$name');
 }
 
-/// The upload staging store. Tests override it with an in-memory or temp-dir
-/// implementation.
+/// The upload staging store of the Account with the given id. Tests
+/// override it with an in-memory or temp-dir implementation.
+final uploadStagingStoreForAccountProvider =
+    Provider.family<UploadStagingStore, String>(
+      (ref, accountId) => FileUploadStagingStore(
+        directory: () => uploadStagingDirectory(accountId),
+      ),
+    );
+
+/// The upload staging store of the active Account.
 final uploadStagingStoreProvider = Provider<UploadStagingStore>(
-  (ref) => FileUploadStagingStore(),
+  (ref) => ref.watch(
+    uploadStagingStoreForAccountProvider(ref.watch(activeAccountIdProvider)),
+  ),
 );

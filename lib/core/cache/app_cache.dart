@@ -4,13 +4,15 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../connection/connection_controller.dart';
+import '../credentials/account.dart';
 import '../storage/serial_queue.dart';
 
-/// Data the app keeps on the device about the connected Instance:
+/// Data the app keeps on the device about one Account's Instance:
 /// thumbnails and recently opened Document files (device seam).
 ///
 /// Keys are namespaced by kind, for example `thumb/42` or `file/42`.
-/// Disconnect calls [clear], so nothing outlives the connection.
+/// Signing out of the Account calls [clear], so nothing outlives it.
 abstract interface class AppCache {
   /// The bytes stored under [key], or null when there are none.
   Future<Uint8List?> read(String key);
@@ -72,13 +74,20 @@ class DiskAppCache implements AppCache {
   });
 }
 
-/// The app's cache, in the platform cache directory. Override in tests with
-/// an in-memory fake.
-final appCacheProvider = Provider<AppCache>(
-  (ref) => DiskAppCache(directory: _instanceCacheDirectory),
+/// The cache of the Account with the given id, in the platform cache
+/// directory. Override in tests with an in-memory fake.
+final appCacheForAccountProvider = Provider.family<AppCache, String>(
+  (ref, accountId) => DiskAppCache(
+    directory: () async {
+      final base = await getApplicationCacheDirectory();
+      final name = accountScoped('instance_cache', accountId);
+      return Directory('${base.path}${Platform.pathSeparator}$name');
+    },
+  ),
 );
 
-Future<Directory> _instanceCacheDirectory() async {
-  final base = await getApplicationCacheDirectory();
-  return Directory('${base.path}${Platform.pathSeparator}instance_cache');
-}
+/// The cache of the active Account.
+final appCacheProvider = Provider<AppCache>(
+  (ref) =>
+      ref.watch(appCacheForAccountProvider(ref.watch(activeAccountIdProvider))),
+);

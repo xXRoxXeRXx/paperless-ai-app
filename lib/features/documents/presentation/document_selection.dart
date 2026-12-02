@@ -1,14 +1,20 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 
+import '../../../core/connection/connection_controller.dart';
+
 /// The Document opened from the Document list, shown beside the list on
 /// wide screens and pushed over it on narrow ones; null while none is open.
 ///
 /// Held outside the widgets so the selection survives a rotation that
-/// switches between the two layouts. Forgotten when the list closes.
+/// switches between the two layouts. Forgotten when the list closes and
+/// on every connection change, such as an Account switch.
 class DocumentSelection extends Notifier<int?> {
   @override
-  int? build() => null;
+  int? build() {
+    ref.watch(instanceClientProvider);
+    return null;
+  }
 
   void open(int documentId) => state = documentId;
 

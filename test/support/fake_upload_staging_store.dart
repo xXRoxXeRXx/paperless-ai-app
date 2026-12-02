@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:paperless_ai/core/upload/upload_file.dart';
@@ -9,8 +10,13 @@ class FakeUploadStagingStore implements UploadStagingStore {
   var clears = 0;
   Object? failNextStage;
 
+  /// When set, staging waits for it to complete, so a test can act while
+  /// a file is being staged.
+  Completer<void>? holdStaging;
+
   @override
   Future<StagedUploadFile> stage(String id, UploadFile file) async {
+    await holdStaging?.future;
     final failure = failNextStage;
     if (failure != null) {
       failNextStage = null;

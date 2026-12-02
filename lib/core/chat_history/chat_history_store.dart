@@ -3,11 +3,14 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../connection/connection_controller.dart';
+import '../credentials/account.dart';
 import '../storage/backup_exclusion.dart';
 
 export '../storage/backup_exclusion.dart' show excludeDirectoryFromBackup;
 
-/// Where past Archive Chats and Document Chats are kept (device seam).
+/// Where one Account's past Archive Chats and Document Chats are kept
+/// (device seam).
 ///
 /// Conversations stay on the device only; nothing is sent to the Instance
 /// beyond the earlier turns of the conversation being continued. Each
@@ -36,7 +39,7 @@ class FileChatHistoryStore implements ChatHistoryStore {
   FileChatHistoryStore({
     Future<Directory> Function()? directory,
     Future<void> Function(Directory directory)? excludeFromBackup,
-  }) : _directory = directory ?? chatHistoryDirectory,
+  }) : _directory = directory ?? (() => chatHistoryDirectory(Account.legacyId)),
        _excludeFromBackup = excludeFromBackup ?? excludeDirectoryFromBackup;
 
   final Future<Directory> Function() _directory;
@@ -82,13 +85,25 @@ class FileChatHistoryStore implements ChatHistoryStore {
   }
 }
 
-/// The directory that holds the chat history.
-Future<Directory> chatHistoryDirectory() async {
+/// The directory that holds the chat history of the Account [accountId].
+Future<Directory> chatHistoryDirectory(String accountId) async {
   final base = await getApplicationSupportDirectory();
-  return Directory('${base.path}${Platform.pathSeparator}chat_history');
+  final name = accountScoped('chat_history', accountId);
+  return Directory('${base.path}${Platform.pathSeparator}$name');
 }
 
-/// The chat history store. Tests override it with a fake.
+/// The chat history store of the Account with the given id. Tests override
+/// it with a fake.
+final chatHistoryStoreForAccountProvider =
+    Provider.family<ChatHistoryStore, String>(
+      (ref, accountId) => FileChatHistoryStore(
+        directory: () => chatHistoryDirectory(accountId),
+      ),
+    );
+
+/// The chat history store of the active Account.
 final chatHistoryStoreProvider = Provider<ChatHistoryStore>(
-  (ref) => FileChatHistoryStore(),
+  (ref) => ref.watch(
+    chatHistoryStoreForAccountProvider(ref.watch(activeAccountIdProvider)),
+  ),
 );
