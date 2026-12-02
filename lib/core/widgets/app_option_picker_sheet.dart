@@ -16,7 +16,10 @@ import 'app_sheet_layout.dart';
 ///
 /// With [multiple] the user picks any number of options. Otherwise the
 /// user picks one, or the [noneLabel] row (listed first) for none.
-/// [onChanged], when given, reports each change at once.
+/// [onChanged], when given, reports each change at once. With
+/// [startUnpicked] nothing (not even the [noneLabel] row) is checked at
+/// first and the button stays disabled until the user picks a row, so the
+/// sheet cannot be confirmed by accident.
 class AppOptionPickerSheet extends StatefulWidget {
   const AppOptionPickerSheet({
     super.key,
@@ -26,6 +29,7 @@ class AppOptionPickerSheet extends StatefulWidget {
     required this.selected,
     this.onChanged,
     this.multiple = false,
+    this.startUnpicked = false,
     this.noneLabel,
     this.actionLabel,
     this.scroll,
@@ -41,6 +45,7 @@ class AppOptionPickerSheet extends StatefulWidget {
   final Set<String> selected;
   final ValueChanged<Set<String>>? onChanged;
   final bool multiple;
+  final bool startUnpicked;
 
   /// The row standing for no option (single choice only); null lists none.
   final String? noneLabel;
@@ -56,6 +61,9 @@ class AppOptionPickerSheet extends StatefulWidget {
 
 class _AppOptionPickerSheetState extends State<AppOptionPickerSheet> {
   late Set<String> _selected = {...widget.selected};
+
+  /// The user has picked something, or the sheet did not ask them to.
+  late bool _picked = !widget.startUnpicked;
   final _search = TextEditingController();
 
   @override
@@ -72,6 +80,7 @@ class _AppOptionPickerSheetState extends State<AppOptionPickerSheet> {
 
   void _set(String name, bool checked) {
     setState(() {
+      _picked = true;
       if (!widget.multiple) _selected = {};
       if (checked) {
         _selected.add(name);
@@ -83,7 +92,10 @@ class _AppOptionPickerSheetState extends State<AppOptionPickerSheet> {
   }
 
   void _clear() {
-    setState(() => _selected = {});
+    setState(() {
+      _picked = true;
+      _selected = {};
+    });
     widget.onChanged?.call({});
   }
 
@@ -102,7 +114,9 @@ class _AppOptionPickerSheetState extends State<AppOptionPickerSheet> {
       actions: [
         AppButton(
           label: widget.actionLabel ?? l10n.filterDone,
-          onPressed: () => Navigator.of(context).pop({..._selected}),
+          onPressed: _picked
+              ? () => Navigator.of(context).pop({..._selected})
+              : null,
         ),
       ],
       children: [
@@ -117,7 +131,7 @@ class _AppOptionPickerSheetState extends State<AppOptionPickerSheet> {
           if (none != null && term.isEmpty)
             AppCheckListItem(
               title: none,
-              checked: _selected.isEmpty,
+              checked: _picked && _selected.isEmpty,
               onChanged: (_) => _clear(),
             ),
           if (shown.isEmpty) AppListItem(title: l10n.filterNoMatches),

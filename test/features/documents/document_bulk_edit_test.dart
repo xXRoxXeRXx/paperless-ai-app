@@ -57,6 +57,7 @@ void main() {
 
     await _runBulkAction(tester, 'Add tags');
     await tester.tap(find.widgetWithText(CheckboxListTile, 'Tax'));
+    await tester.pump();
     await tester.tap(find.text('Apply'));
     await tester.pumpAndSettle();
 
@@ -83,6 +84,7 @@ void main() {
     await _runBulkAction(tester, 'Remove tags');
     expect(find.widgetWithText(CheckboxListTile, 'Tax'), findsNothing);
     await tester.tap(find.widgetWithText(CheckboxListTile, 'Invoice'));
+    await tester.pump();
     await tester.tap(find.text('Apply'));
     await tester.pumpAndSettle();
 
@@ -97,10 +99,25 @@ void main() {
 
     await _runBulkAction(tester, 'Set correspondent');
     await tester.tap(find.text('None'));
+    await tester.pump();
     await tester.tap(find.text('Apply'));
     await tester.pumpAndSettle();
 
     expect(instance.bulkEditRequests.single, {'correspondent': null});
+  });
+
+  testWidgets('a single choice must be picked before it can be applied', (
+    tester,
+  ) async {
+    final instance = FakeInstance()..documents = twoDocuments;
+    await _select(tester, instance, ['Doc A']);
+
+    await _runBulkAction(tester, 'Set correspondent');
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+
+    expect(instance.bulkEditRequests, isEmpty);
+    expect(find.text('Set correspondent'), findsOneWidget);
   });
 
   testWidgets('dismissing the picker changes nothing', (tester) async {
@@ -126,6 +143,7 @@ void main() {
 
     await _runBulkAction(tester, 'Set document type');
     await tester.tap(find.text('Bill'));
+    await tester.pump();
     await tester.tap(find.text('Apply'));
     await tester.pumpAndSettle();
 

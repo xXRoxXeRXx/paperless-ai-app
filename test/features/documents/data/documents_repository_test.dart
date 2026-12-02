@@ -246,6 +246,13 @@ void main() {
   });
 
   group('editing metadata', () {
+    test('a bulk answer without a result is not taken for success', () {
+      expect(
+        () => DocumentBulkEditResult.parse([1, 2], 'OK'),
+        throwsA(isA<NotPaperlessAiError>()),
+      );
+    });
+
     test(
       'sends only the changed fields, by name, and returns the result',
       () async {

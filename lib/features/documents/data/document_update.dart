@@ -1,4 +1,5 @@
 import '../../../core/clock/iso_day.dart';
+import '../../../core/instance/instance_error.dart';
 
 /// A new correspondent or document type for a Document: the item called
 /// [name], or none when [name] is null.
@@ -97,11 +98,13 @@ class DocumentBulkEditResult {
 
   bool get allSucceeded => failed.isEmpty;
 
-  /// Reads the Instance's answer for a bulk edit of [ids].
+  /// Reads the Instance's answer for a bulk edit of [ids]; throws
+  /// [NotPaperlessAiError] for anything that is no bulk result.
   static DocumentBulkEditResult parse(List<int> ids, Object? json) {
+    if (json is! Map || json['ok'] is! int) throw const NotPaperlessAiError();
     final failed = <int>[];
     String? firstError;
-    final list = json is Map ? json['failed'] : null;
+    final list = json['failed'];
     if (list is List) {
       for (final item in list) {
         if (item is! Map || item['id'] is! int) continue;

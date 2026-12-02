@@ -89,6 +89,7 @@ class DocumentBulkEditButton extends ConsumerWidget {
         options: options,
         selected: const {},
         multiple: multiple,
+        startUnpicked: true,
         noneLabel: l10n.editNone,
         actionLabel: l10n.documentsBulkApply,
         scroll: scroll,

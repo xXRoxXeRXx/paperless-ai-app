@@ -106,7 +106,7 @@ States inside a page of other content are rows instead, as on the Instance page:
 
 ### Bulk editing in multi-select
 
-The multi-select app bar holds Select all, Edit selected (an `AppActionMenuButton` with an edit icon: Add tags, Remove tags, Set correspondent, Set document type), Download and Delete. Edit selected is hidden when the Capabilities allow changing no Document, and disabled while any selected Document may not be changed. Each action opens an `AppOptionPickerSheet` with Apply as its button (Remove tags lists only the tags the selection carries; a single choice offers None to clear); dismissing the sheet changes nothing. The outcome is a plain SnackBar; Documents that could not be changed stay selected.
+The multi-select app bar holds Select all, Edit selected (an `AppActionMenuButton` with an edit icon: Add tags, Remove tags, Set correspondent, Set document type), Download and Delete. Edit selected is hidden when the Capabilities allow changing no Document, and disabled while any selected Document may not be changed. Each action opens an `AppOptionPickerSheet` with Apply as its button (Remove tags lists only the tags the selection carries; a single choice offers None to clear). Nothing is checked when it opens and Apply stays disabled until the user picks a row, so a mass change cannot happen by accident; dismissing the sheet changes nothing. The outcome is a plain SnackBar; Documents that could not be changed stay selected.
 
 ### Deleting from a list
 
