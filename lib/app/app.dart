@@ -9,6 +9,7 @@ import '../core/theme/app_theme.dart';
 import '../core/theme/app_tokens.dart';
 import '../core/theme/theme_mode_controller.dart';
 import '../features/app_lock/presentation/app_lock_gate.dart';
+import '../features/calendar/presentation/calendar_reminders_scope.dart';
 import '../features/shortcuts/presentation/app_shortcuts_scope.dart';
 import '../features/upload/presentation/shared_files_inbox.dart';
 import '../l10n/generated/app_localizations.dart';
@@ -63,7 +64,9 @@ class PaperlessAiApp extends ConsumerWidget {
               right: media.viewInsets.right + AppSpacingTokens.sm,
             ),
           ),
-          child: AppShortcutsScope(child: AppLockGate(child: child!)),
+          child: AppShortcutsScope(
+            child: CalendarRemindersScope(child: AppLockGate(child: child!)),
+          ),
         );
       },
     );

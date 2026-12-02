@@ -22,7 +22,7 @@ export '../data/calendar_schedule.dart' show CalendarRange;
 /// The Calendar: the appointments, due dates and deadlines the Instance
 /// found in Documents, grouped by month. Upcoming dates run from today
 /// on, earliest first; past dates run backwards from yesterday. Tapping
-/// one opens its Document.
+/// one opens its Document; its button adds it to the device's calendar.
 class CalendarScreen extends ConsumerStatefulWidget {
   const CalendarScreen({super.key});
 
@@ -173,7 +173,11 @@ class _CalendarList extends StatelessWidget {
           AppSegmentedList(
             children: [
               for (final event in group.events)
-                CalendarEventItem(key: ValueKey(event.id), event: event),
+                CalendarEventItem(
+                  key: ValueKey(event.id),
+                  event: event,
+                  canAddToCalendar: true,
+                ),
             ],
           ),
         ],

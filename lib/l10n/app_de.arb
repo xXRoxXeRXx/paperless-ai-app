@@ -575,5 +575,17 @@
   "notesDeleteFailed": "Notiz konnte nicht gelöscht werden: {reason}",
   "notesEmptyTitle": "Noch keine Notizen",
   "notesEmptyBody": "Notizen werden in der Archivsuche gefunden.",
-  "notesLoadFailed": "Notizen konnten nicht geladen werden"
+  "notesLoadFailed": "Notizen konnten nicht geladen werden",
+  "reminderSwitch": "Erinnerungen",
+  "reminderSwitchSubtitle": "Auf diesem Gerät vor anstehenden Terminen aus deinem Kalender benachrichtigt werden.",
+  "reminderLeadLabel": "Erinnern",
+  "reminderLeadChange": "Ändern, wann Erinnerungen kommen",
+  "reminderPermissionDenied": "Mitteilungen sind für Paperless-AI ausgeschaltet. Erlaube sie in den Systemeinstellungen, um Erinnerungen zu erhalten.",
+  "reminderChannelName": "Kalender-Erinnerungen",
+  "reminderPrivateTitle": "Anstehender Termin",
+  "reminderPrivateBody": "Ein Termin aus deinem Kalender steht bevor.",
+  "calendarAddToCalendar": "Zum Kalender hinzufügen",
+  "calendarAddFailed": "Der Termin konnte nicht an eine Kalender-App übergeben werden",
+  "reminderLeadDays": "{count, plural, =1{1 Tag vorher} other{{count} Tage vorher}}",
+  "calendarIcsDescription": "Aus dem Dokument: {document}"
 }

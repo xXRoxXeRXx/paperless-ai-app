@@ -90,6 +90,7 @@ class AppListItem extends StatelessWidget {
     this.below,
     this.leading,
     this.trailing,
+    this.action,
     this.isThreeLine = false,
     this.titleMaxLines,
     this.subtitleMaxLines,
@@ -116,6 +117,11 @@ class AppListItem extends StatelessWidget {
   /// Trailing icon, first-line text, or custom widget.
   final AppListTrailing? trailing;
 
+  /// A button at the trailing edge, such as an `AppIconButton` for one
+  /// action on the row. It may go with trailing text, which stays at the
+  /// end of the first line; not with a trailing icon or widget.
+  final Widget? action;
+
   /// Makes this a Material 3 three-line item: a two-line [subtitle] gets
   /// room, and the item is at least the three-line height.
   final bool isThreeLine;
@@ -141,6 +147,10 @@ class AppListItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    assert(
+      action == null || trailing == null || trailing is AppListTrailingText,
+      'An action goes only with trailing text.',
+    );
     final theme = Theme.of(context);
     final labelStyle = theme.textTheme.labelSmall?.copyWith(
       color: selected
@@ -225,7 +235,7 @@ class AppListItem extends StatelessWidget {
               children: [?subtitleText, below!],
             ),
       trailing: switch (trailing) {
-        null || AppListTrailingText() => null,
+        null || AppListTrailingText() => action,
         AppListTrailingIcon(:final icon) => Icon(icon),
         AppListTrailingWidget(:final child) => child,
       },

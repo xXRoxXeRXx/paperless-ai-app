@@ -2760,5 +2760,63 @@
   "notesLoadFailed": "Could not load the notes",
   "@notesLoadFailed": {
     "description": "Notes sheet: error state title when loading notes failed."
+  },
+  "reminderSwitch": "Reminders",
+  "@reminderSwitch": {
+    "description": "Settings: switch for Reminders, notifications on this device ahead of Calendar dates."
+  },
+  "reminderSwitchSubtitle": "Get a notification on this device before upcoming dates in your Calendar.",
+  "@reminderSwitchSubtitle": {
+    "description": "Settings: what the Reminders switch does."
+  },
+  "reminderLeadLabel": "Remind me",
+  "@reminderLeadLabel": {
+    "description": "Settings: row choosing how many days before a Calendar date the Reminder comes."
+  },
+  "reminderLeadChange": "Change when Reminders come",
+  "@reminderLeadChange": {
+    "description": "Settings: tooltip of the button choosing the Reminder lead time."
+  },
+  "reminderPermissionDenied": "Notifications are turned off for Paperless-AI. Allow them in the system settings to get Reminders.",
+  "@reminderPermissionDenied": {
+    "description": "Settings: snackbar when the user did not allow notifications for Reminders."
+  },
+  "reminderChannelName": "Calendar reminders",
+  "@reminderChannelName": {
+    "description": "Android notification channel name for Reminders, shown in the system's notification settings."
+  },
+  "reminderPrivateTitle": "Upcoming date",
+  "@reminderPrivateTitle": {
+    "description": "Reminder title while the app lock is on, so the lock screen does not show what the date is."
+  },
+  "reminderPrivateBody": "A date in your Calendar is coming up.",
+  "@reminderPrivateBody": {
+    "description": "Reminder text while the app lock is on, so the lock screen does not show what the date is."
+  },
+  "calendarAddToCalendar": "Add to calendar",
+  "@calendarAddToCalendar": {
+    "description": "Calendar: tooltip of the button handing one date to the device's calendar app as an iCalendar file."
+  },
+  "calendarAddFailed": "Could not hand the date to a calendar app",
+  "@calendarAddFailed": {
+    "description": "Calendar: snackbar when the iCalendar file could not be shared."
+  },
+  "reminderLeadDays": "{count, plural, =1{1 day before} other{{count} days before}}",
+  "@reminderLeadDays": {
+    "description": "Settings: one choice of how many days before a Calendar date the Reminder comes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "calendarIcsDescription": "From the Document: {document}",
+  "@calendarIcsDescription": {
+    "description": "Description of an event handed to the device's calendar app, naming the Document the date comes from.",
+    "placeholders": {
+      "document": {
+        "type": "String"
+      }
+    }
   }
 }

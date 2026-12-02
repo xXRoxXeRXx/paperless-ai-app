@@ -15,6 +15,7 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_doc_scanner: ^0.0.21
+  flutter_local_notifications: ^23.0.4
   flutter_localizations:
     sdk: flutter
   flutter_markdown_plus: ^1.0.12
@@ -35,6 +36,7 @@ dependencies:
   receive_sharing_intent: 1.9.0
   share_plus: 13.3.1
   shared_preferences: 2.5.4
+  timezone: ^0.11.2
   url_launcher: ^6.3.3
 
 dev_dependencies:

@@ -70,4 +70,46 @@ void main() {
 
     expect(container.read(pendingLaunchProvider), isNull);
   });
+
+  group('a target for a given Account', () {
+    const reminder = ReminderLaunch(documentId: 42);
+
+    test('waits for the app start and is kept when that Account is the '
+        'active one', () async {
+      final container = testContainer(store: twoAccountsStore());
+      container
+          .read(pendingLaunchProvider.notifier)
+          .request(reminder, accountId: 'a1');
+
+      await container.read(connectionControllerProvider.future);
+
+      expect(container.read(pendingLaunchProvider), reminder);
+    });
+
+    test('is dropped when, at the app start, another Account is the active '
+        'one', () async {
+      final container = testContainer(store: twoAccountsStore());
+      container
+          .read(pendingLaunchProvider.notifier)
+          .request(reminder, accountId: 'b2');
+
+      await container.read(connectionControllerProvider.future);
+
+      expect(container.read(pendingLaunchProvider), isNull);
+    });
+
+    test(
+      'is dropped at once while another Account is the active one',
+      () async {
+        final container = testContainer(store: twoAccountsStore());
+        await container.read(connectionControllerProvider.future);
+
+        container
+            .read(pendingLaunchProvider.notifier)
+            .request(reminder, accountId: 'b2');
+
+        expect(container.read(pendingLaunchProvider), isNull);
+      },
+    );
+  });
 }

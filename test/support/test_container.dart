@@ -8,6 +8,7 @@ import 'package:paperless_ai/core/clock/now.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/logging/app_log.dart';
+import 'package:paperless_ai/core/notifications/local_notifications.dart';
 import 'package:paperless_ai/core/preferences/preference_store.dart';
 import 'package:paperless_ai/core/share/share_service.dart';
 import 'package:paperless_ai/core/upload/upload_staging_store.dart';
@@ -19,6 +20,7 @@ import 'fake_app_log_store.dart';
 import 'fake_chat_history_store.dart';
 import 'fake_credential_store.dart';
 import 'fake_instance.dart';
+import 'fake_local_notifications.dart';
 import 'fake_preference_store.dart';
 import 'fake_share_service.dart';
 import 'fake_upload_staging_store.dart';
@@ -34,6 +36,7 @@ ProviderContainer testContainer({
   FakeCredentialStore? store,
   FakeAppCache? cache,
   FakeShareService? share,
+  FakeLocalNotifications? notifications,
   FakeChatHistoryStore? history,
   FakePreferenceStore? preferences,
   FakeUploadStagingStore? uploadStaging,
@@ -55,6 +58,9 @@ ProviderContainer testContainer({
         accountStores: accountStores,
       ),
       shareServiceProvider.overrideWithValue(share ?? FakeShareService()),
+      localNotificationsProvider.overrideWithValue(
+        notifications ?? FakeLocalNotifications(),
+      ),
       preferenceStoreProvider.overrideWithValue(
         preferences ?? FakePreferenceStore(),
       ),
