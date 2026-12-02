@@ -131,7 +131,11 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
 
   void _onMenuAction(BuildContext context, _MenuAction action) =>
       switch (action) {
-        _MenuAction.edit => showDocumentEditSheet(context, widget.documentId),
+        _MenuAction.edit => showDocumentEditSheet(
+          context,
+          ref,
+          widget.documentId,
+        ),
         _MenuAction.download => _download(context),
         _MenuAction.share => _handOver(context, share: true),
         _MenuAction.shareLinks => _showShareLinks(context),

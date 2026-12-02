@@ -25,13 +25,21 @@ import 'document_editor.dart';
 import 'document_filters.dart';
 import 'document_list_controller.dart';
 
-/// Opens the Edit details sheet of Document [documentId].
-void showDocumentEditSheet(BuildContext context, int documentId) =>
-    showAppBottomSheet(
-      context,
-      builder: (context, scroll) =>
-          DocumentEditSheet(documentId: documentId, scroll: scroll),
-    );
+/// Opens the Edit details sheet of Document [documentId]. The names of
+/// tags, correspondents and document types are read again first, so the
+/// form knows every name the Document carries.
+void showDocumentEditSheet(
+  BuildContext context,
+  WidgetRef ref,
+  int documentId,
+) {
+  ref.invalidate(documentMetadataProvider);
+  showAppBottomSheet<void>(
+    context,
+    builder: (context, scroll) =>
+        DocumentEditSheet(documentId: documentId, scroll: scroll),
+  );
+}
 
 /// The content of the Edit details sheet: the title as a text field, then
 /// the created date, correspondent, document type, tags and (with
@@ -49,7 +57,7 @@ class DocumentEditSheet extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final detail = ref.watch(documentDetailProvider(documentId));
     final metadata = ref.watch(documentMetadataProvider);
-    if (detail.value case final loaded?) {
+    if (detail.value case final loaded? when !metadata.isLoading) {
       if (metadata.value case final names?) {
         return _DocumentEditForm(
           detail: loaded,
@@ -116,6 +124,11 @@ class _DocumentEditFormState extends ConsumerState<_DocumentEditForm> {
     ),
     null => null,
   };
+
+  /// Some tag of the Document has no known name. Its tags cannot be
+  /// changed then: they go by name, so the nameless ones would be lost.
+  bool get _hasNamelessTags =>
+      _initialTags.length != widget.detail.tagIds.length;
 
   List<String> get _initialTags => [
     for (final id in widget.detail.tagIds)
@@ -290,7 +303,7 @@ class _DocumentEditFormState extends ConsumerState<_DocumentEditForm> {
             leading: const AppListLeading.icon(Icons.label_outline),
             title: l10n.detailTags,
             subtitle: _tags.isEmpty ? l10n.editNone : _tags.join(', '),
-            enabled: !_saving,
+            enabled: !_saving && !_hasNamelessTags,
             onTap: () => _pick(
               title: l10n.detailTags,
               searchHint: l10n.filterSearchTags,

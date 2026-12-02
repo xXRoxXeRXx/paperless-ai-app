@@ -139,6 +139,51 @@ void main() {
     });
   });
 
+  testWidgets('reads the names again, so a tag added meanwhile is kept', (
+    tester,
+  ) async {
+    final instance = FakeInstance()
+      ..documents = const [
+        FakeDocument(42, title: 'Invoice ACME 2026-10', tags: [5, 9]),
+      ];
+    await _openDocument(tester, instance);
+    instance.tags = [...instance.tags, const FakeMetadataItem(9, 'Urgent')];
+    await _openEditSheet(tester);
+
+    expect(find.text('Invoice, Urgent'), findsOneWidget);
+    await tester.tap(find.text('Tags'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(CheckboxListTile, 'Tax'));
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(instance.documentEditRequests.single, {
+      'tags': ['Invoice', 'Urgent', 'Tax'],
+    });
+  });
+
+  testWidgets('tags without a known name cannot be changed, so none is lost', (
+    tester,
+  ) async {
+    final instance = FakeInstance()
+      ..documents = const [
+        FakeDocument(42, title: 'Invoice ACME 2026-10', tags: [5, 9]),
+      ];
+    await _openDocument(tester, instance);
+    await _openEditSheet(tester);
+
+    await tester.tap(find.text('Tags'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Search tags'), findsNothing);
+    await tester.enterText(_titleField(), 'Power bill');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(instance.documentEditRequests.single, {'title': 'Power bill'});
+  });
+
   testWidgets('a failed save keeps the sheet open and says why', (
     tester,
   ) async {

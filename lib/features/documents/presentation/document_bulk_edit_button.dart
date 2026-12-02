@@ -42,17 +42,29 @@ class DocumentBulkEditButton extends ConsumerWidget {
     final metadata = ref.read(documentMetadataProvider).value;
     if (metadata == null) return;
     final rows = _selectedRows(ref);
+    if (rows.isEmpty) return;
     final libraries = {for (final row in rows) row.libraryId};
-    // One Library: its names; several: every name, looked up per Document.
-    final scoped = libraries.length == 1
-        ? metadata.inLibrary(libraries.single)
-        : metadata;
+    // The Instance looks names up in each Document's Library and creates
+    // the missing ones: offer only names every selected Library has.
+    List<String> commonNames(List<MetadataItem> Function(DocumentMetadata) of) {
+      final perLibrary = [
+        for (final library in libraries)
+          distinctNames(of(metadata.inLibrary(library))),
+      ];
+      final common = perLibrary
+          .map((names) => names.toSet())
+          .reduce((a, b) => a.intersection(b));
+      return [
+        for (final name in perLibrary.first)
+          if (common.contains(name)) name,
+      ];
+    }
 
     final (title, hint, options, multiple) = switch (action) {
       _BulkAction.addTags => (
         l10n.documentsAddTags,
         l10n.filterSearchTags,
-        distinctNames(scoped.tags),
+        commonNames((m) => m.tags),
         true,
       ),
       _BulkAction.removeTags => (
@@ -70,13 +82,13 @@ class DocumentBulkEditButton extends ConsumerWidget {
       _BulkAction.setCorrespondent => (
         l10n.documentsSetCorrespondent,
         l10n.filterSearchCorrespondents,
-        distinctNames(scoped.correspondents),
+        commonNames((m) => m.correspondents),
         false,
       ),
       _BulkAction.setDocumentType => (
         l10n.documentsSetDocumentType,
         l10n.filterSearchDocumentTypes,
-        distinctNames(scoped.documentTypes),
+        commonNames((m) => m.documentTypes),
         false,
       ),
     };

@@ -157,6 +157,32 @@ void main() {
     expect(find.text('1 selected'), findsOneWidget);
   });
 
+  testWidgets('across Libraries only the names every Library has are '
+      'offered', (tester) async {
+    final instance = FakeInstance()
+      ..libraries = const [
+        FakeLibrary(id: 1, name: 'Household', role: 'editor'),
+        FakeLibrary(id: 2, name: 'Work', role: 'editor'),
+      ]
+      ..documents = const [
+        FakeDocument(1, title: 'Doc A', libraryId: 1, tags: []),
+        FakeDocument(2, title: 'Doc B', libraryId: 2, tags: []),
+      ]
+      ..tags = const [
+        FakeMetadataItem(5, 'Invoice', libraryId: 1),
+        FakeMetadataItem(6, 'Shared', libraryId: 1),
+        FakeMetadataItem(16, 'Shared', libraryId: 2),
+        FakeMetadataItem(17, 'Projects', libraryId: 2),
+      ];
+    await _select(tester, instance, ['Doc A', 'Doc B']);
+
+    await _runBulkAction(tester, 'Add tags');
+
+    expect(find.widgetWithText(CheckboxListTile, 'Shared'), findsOneWidget);
+    expect(find.widgetWithText(CheckboxListTile, 'Invoice'), findsNothing);
+    expect(find.widgetWithText(CheckboxListTile, 'Projects'), findsNothing);
+  });
+
   testWidgets('a key without the write scope gets no bulk edit', (
     tester,
   ) async {
