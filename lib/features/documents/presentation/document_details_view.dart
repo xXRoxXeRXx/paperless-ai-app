@@ -217,8 +217,9 @@ class DocumentDetailsView extends ConsumerWidget {
 }
 
 /// One Custom Field of the Document: its name and its value formatted by
-/// the field's type; a link has a button that opens it in the browser. A
-/// value whose definition is unknown is named by its field id.
+/// the field's type, selectable so it can be copied; a link has a button
+/// that opens it in the browser. A value whose definition is unknown is
+/// named by its field id.
 class _CustomField extends ConsumerWidget {
   const _CustomField({required this.value, required this.definition});
 
@@ -239,13 +240,24 @@ class _CustomField extends ConsumerWidget {
         ? Uri.tryParse(text)
         : null;
     final opensLink = link != null && link.hasScheme && link.host.isNotEmpty;
+    final theme = Theme.of(context);
     return AppListItem(
       leading: AppListLeading.tonalIcon(
         _icon(definition?.dataType),
         tone: AppIconTone.primary,
       ),
       title: definition?.name ?? l10n.detailCustomFieldFallback(value.fieldId),
-      subtitle: text ?? '–',
+      subtitle: text == null ? '–' : null,
+      below: text == null
+          ? null
+          : AppSelectableArea(
+              child: Text(
+                text,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
       trailing: opensLink
           ? AppListTrailing.widget(
               AppIconButton(

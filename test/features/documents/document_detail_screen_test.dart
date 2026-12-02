@@ -8,6 +8,7 @@ import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/widgets/app_button.dart';
 import 'package:paperless_ai/core/widgets/app_list_item.dart';
 import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
+import 'package:paperless_ai/core/widgets/app_selectable_area.dart';
 import 'package:paperless_ai/core/widgets/app_tag_chip.dart';
 import 'package:paperless_ai/core/widgets/app_tonal_icon.dart';
 import 'package:paperless_ai/features/chat/data/chat_message.dart';
@@ -382,6 +383,32 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(links.opened, [Uri.parse('https://portal.example.com/c/1017')]);
+    });
+
+    testWidgets('values are selectable so they can be copied', (tester) async {
+      final instance = FakeInstance()
+        ..customFields = fields
+        ..documents = const [
+          FakeDocument(
+            42,
+            title: 'Contract',
+            customFields: {1: 'C-1017', 6: 'https://portal.example.com/c/1017'},
+          ),
+        ];
+
+      await _openDocument(tester, instance, title: 'Contract');
+      await _openDetails(tester);
+
+      for (final value in ['C-1017', 'https://portal.example.com/c/1017']) {
+        expect(
+          find.ancestor(
+            of: find.text(value),
+            matching: find.byType(AppSelectableArea),
+          ),
+          findsOneWidget,
+          reason: '$value is selectable',
+        );
+      }
     });
   });
 
