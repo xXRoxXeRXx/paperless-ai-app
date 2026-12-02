@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Recent searches**: the Documents search field offers your last keyword searches when you tap into it (narrowed to the words you type), and the semantic search sheet offers your last questions before you search. Tap one to search it again, remove single ones or clear them all. They stay on the device, per Account, and are deleted when you sign out.
 - **Document Notes** for Documents in the Built-in Archive on Paperless-AI 4.8.1+: open Notes from the Document detail app bar (with a count badge when notes exist) to read notes with selectable text, add notes where your API Key and Library role allow it, and delete notes with confirmation.
 - **Shortcuts** on the app icon (long-press): *Scan paper*, *Search Documents* and *Archive Chat*, each with its icon in the app's accent (the system colour on Android 12+), open their workflow directly. Only what the active Account's Capabilities allow is offered, and with the app lock on a Shortcut opens only after unlocking.
 - **Several Accounts**: tap the user avatar on the Overview to see every Account on the device, switch to another one, or add one (another Instance, or another user on the same Instance). Each Account keeps its own cached files, chat history and uploads; signing out removes only the active Account and continues with the next one.

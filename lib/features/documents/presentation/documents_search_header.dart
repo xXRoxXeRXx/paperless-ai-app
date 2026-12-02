@@ -26,6 +26,41 @@ final documentsSearchFocusRequestProvider =
       DocumentsSearchFocusRequest.new,
     );
 
+/// What the keyword search field of the Documents holds while it has the
+/// keyboard focus, so the list can offer matching keyword Recent Searches;
+/// null while the field does not have the focus.
+class DocumentsSearchDraft extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  /// The Recent Search picked last, until the field shows it.
+  String? _picked;
+
+  void _edit(String? text) => state = text;
+
+  void _pick(String query) {
+    _picked = query;
+    state = null;
+  }
+
+  String? _takePicked() {
+    final picked = _picked;
+    _picked = null;
+    return picked;
+  }
+}
+
+final documentsSearchDraftProvider =
+    NotifierProvider<DocumentsSearchDraft, String?>(DocumentsSearchDraft.new);
+
+/// Searches the Documents for the keyword Recent Search [query] picked
+/// below the focused search field: the field shows it and lets go of the
+/// keyboard.
+void searchRecentKeywords(WidgetRef ref, String query) {
+  searchDocumentsFor(ref, query);
+  ref.read(documentsSearchDraftProvider.notifier)._pick(query);
+}
+
 /// The keyword search field in the Documents app bar, with an inline button
 /// to open the semantic (RAG) search sheet when the Capabilities allow it.
 class DocumentsSearchHeader extends ConsumerStatefulWidget {
@@ -51,7 +86,24 @@ class _DocumentsSearchHeaderState extends ConsumerState<DocumentsSearchHeader> {
   @override
   void initState() {
     super.initState();
+    _focus.addListener(_publishDraft);
+    _text.addListener(_publishDraft);
+    // A field built afresh has no focus, whatever an earlier one had.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _publishDraft();
+    });
     if (ref.read(documentsSearchFocusRequestProvider)) _takeFocus();
+  }
+
+  /// Whether a picked Recent Search is letting go of the focus, so the
+  /// words it puts in the field offer no Recent Searches meanwhile.
+  bool _lettingGo = false;
+
+  void _publishDraft() {
+    if (!_focus.hasFocus) _lettingGo = false;
+    ref
+        .read(documentsSearchDraftProvider.notifier)
+        ._edit(_focus.hasFocus && !_lettingGo ? _text.text : null);
   }
 
   /// Focuses the field once it shows, which opens the keyboard.
@@ -80,6 +132,15 @@ class _DocumentsSearchHeaderState extends ConsumerState<DocumentsSearchHeader> {
       if (_text.text.trim() != text) {
         _text.text = text;
       }
+    });
+    ref.listen(documentsSearchDraftProvider, (_, _) {
+      final picked = ref
+          .read(documentsSearchDraftProvider.notifier)
+          ._takePicked();
+      if (picked == null) return;
+      _lettingGo = true;
+      _text.text = picked;
+      _focus.unfocus();
     });
     ref.listen(documentsSearchFocusRequestProvider, (_, requested) {
       if (requested) _takeFocus();

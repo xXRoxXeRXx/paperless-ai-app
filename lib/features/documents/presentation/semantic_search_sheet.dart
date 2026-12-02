@@ -69,6 +69,10 @@ class _SemanticSearchSheetState extends ConsumerState<SemanticSearchSheet> {
 
   @override
   Widget build(BuildContext context) {
+    // A Recent Search picked below shows in the field.
+    ref.listen(semanticQueryProvider, (_, text) {
+      if (_text.text.trim() != text) _text.text = text;
+    });
     final l10n = AppLocalizations.of(context);
     return Column(
       children: [

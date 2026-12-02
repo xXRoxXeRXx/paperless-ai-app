@@ -943,6 +943,18 @@
   "@searchClear": {
     "description": "Document list: tooltip of the button that clears the search field."
   },
+  "recentSearches": "Recent searches",
+  "@recentSearches": {
+    "description": "Heading above the Recent Searches, the searches submitted earlier on this device (keyword field of the Documents and the semantic search sheet)."
+  },
+  "recentSearchesClear": "Clear",
+  "@recentSearchesClear": {
+    "description": "Button beside the Recent Searches heading that removes every Recent Search of that search."
+  },
+  "recentSearchRemove": "Remove from recent searches",
+  "@recentSearchRemove": {
+    "description": "Tooltip of the button that removes one Recent Search."
+  },
   "searchNoResultsTitle": "No matching documents",
   "@searchNoResultsTitle": {
     "description": "Document list: empty state when search or filters match nothing."
