@@ -61,6 +61,10 @@ _Avoid_: Profile, login, connection
 An action offered on the app icon (a long-press on Android and iOS) that opens one workflow directly: scanning paper, searching Documents or the Archive Chat. Shortcuts follow the active Account's Capabilities and always wait behind the app lock.
 _Avoid_: Quick action, app action, home screen action
 
+**Recent Search**:
+A search the user submitted earlier on this device, keyword or semantic, offered again to repeat it with one tap. Recent Searches belong to the active Account, never leave the device, and are deleted on sign-out.
+_Avoid_: Search history entry, saved search, suggestion
+
 **API Key**:
 A personal, revocable credential issued by an Instance that authorises the app to act with a limited set of permissions.
 _Avoid_: Token, password

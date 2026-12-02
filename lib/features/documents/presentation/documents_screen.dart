@@ -10,6 +10,7 @@ import '../../../core/widgets/app_back_button.dart';
 import '../../../core/widgets/app_edge_to_edge_scaffold.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_refresh.dart';
+import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../upload/presentation/add_document_fab.dart';
@@ -26,6 +27,7 @@ import 'document_sort_button.dart';
 import 'document_view_mode.dart';
 import 'documents_search_header.dart';
 import 'library_scope_bar.dart';
+import 'recent_searches.dart';
 
 /// The Document list and the Document opened from it.
 ///
@@ -207,6 +209,17 @@ class _DocumentListPane extends ConsumerWidget {
       documentListProvider.select((s) => s.value?.items),
     );
 
+    // While the search field has the focus, the keyword Recent Searches
+    // matching its words take the place of the list.
+    final draft = ref.watch(documentsSearchDraftProvider);
+    final recents = draft == null || multiselect.isActive
+        ? const <String>[]
+        : recentSearchesMatching(
+            ref.watch(searchHistoryProvider(SearchKind.keyword)).value ??
+                const [],
+            draft,
+          );
+
     final canDownloadZip = caps?.canDownloadZip ?? false;
     final canDeleteAny = caps?.canDelete ?? false;
     final deletableIds = {
@@ -338,48 +351,61 @@ class _DocumentListPane extends ConsumerWidget {
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
                 appBarSliver,
-                SliverToBoxAdapter(
-                  child: IgnorePointer(
-                    ignoring: multiselect.isActive,
-                    child: Opacity(
-                      opacity: multiselect.isActive
-                          ? AppOpacityTokens.disabledContent
-                          : 1.0,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(
-                              AppSpacingTokens.md,
-                              AppSpacingTokens.smd,
-                              AppSpacingTokens.sm,
-                              AppSpacingTokens.smd,
-                            ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                const Expanded(child: LibraryScopeBar()),
-                                const DocumentViewToggleButton(),
-                                const DocumentSortButton(),
-                                AppIconButton(
-                                  icon: Icons.tune,
-                                  tooltip: l10n.filterOpen,
-                                  onPressed: () =>
-                                      showDocumentFilterSheet(context),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const ActiveFilterChips(),
-                        ],
+                if (recents.isNotEmpty)
+                  SliverPadding(
+                    padding: listPagePadding,
+                    sliver: SliverToBoxAdapter(
+                      child: RecentSearches(
+                        kind: SearchKind.keyword,
+                        queries: recents,
+                        onPick: (query) => searchRecentKeywords(ref, query),
                       ),
                     ),
                   ),
-                ),
-                SliverIgnorePointer(
-                  ignoring: multiselect.isBusy,
-                  sliver: const DocumentListSliver(),
-                ),
+                if (recents.isEmpty)
+                  SliverToBoxAdapter(
+                    child: IgnorePointer(
+                      ignoring: multiselect.isActive,
+                      child: Opacity(
+                        opacity: multiselect.isActive
+                            ? AppOpacityTokens.disabledContent
+                            : 1.0,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                AppSpacingTokens.md,
+                                AppSpacingTokens.smd,
+                                AppSpacingTokens.sm,
+                                AppSpacingTokens.smd,
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  const Expanded(child: LibraryScopeBar()),
+                                  const DocumentViewToggleButton(),
+                                  const DocumentSortButton(),
+                                  AppIconButton(
+                                    icon: Icons.tune,
+                                    tooltip: l10n.filterOpen,
+                                    onPressed: () =>
+                                        showDocumentFilterSheet(context),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const ActiveFilterChips(),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                if (recents.isEmpty)
+                  SliverIgnorePointer(
+                    ignoring: multiselect.isBusy,
+                    sliver: const DocumentListSliver(),
+                  ),
               ],
             ),
           ),

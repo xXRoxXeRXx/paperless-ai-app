@@ -12,6 +12,7 @@ import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/instance/session_info.dart';
 import 'package:paperless_ai/core/install/install_marker.dart';
 import 'package:paperless_ai/core/logging/app_log.dart';
+import 'package:paperless_ai/core/search_history/search_history_store.dart';
 import 'package:paperless_ai/core/upload/upload_queue_store.dart';
 
 import '../../support/fake_app_cache.dart';
@@ -97,10 +98,12 @@ void main() {
   );
 
   test('first launch after an install wipes leftover credentials, cache, '
-      'chat history, pending uploads and logs', () async {
+      'chat history, Recent Searches, pending uploads and logs', () async {
     preferences = FakePreferenceStore.freshInstall();
     store.stored = credentials;
     history.records['archive-1'] = '{}';
+    await SearchHistoryStore(preferences).write(SearchKind.keyword, ['tax']);
+    await SearchHistoryStore(preferences).write(SearchKind.semantic, ['lease']);
     await UploadQueueStore(preferences).write(const [
       PersistedUploadItem(
         id: 'u1',
@@ -128,6 +131,14 @@ void main() {
     expect(share.clears, 1);
     expect(history.records, isEmpty);
     expect(await UploadQueueStore(preferences).read(), isEmpty);
+    expect(
+      await SearchHistoryStore(preferences).read(SearchKind.keyword),
+      isEmpty,
+    );
+    expect(
+      await SearchHistoryStore(preferences).read(SearchKind.semantic),
+      isEmpty,
+    );
     expect(uploadStaging.clears, 1);
     expect(logs.entries, isEmpty);
     expect(logs.clears, 1);
@@ -280,10 +291,12 @@ void main() {
     });
   });
 
-  test('disconnect deletes credentials, cached data, chat history and the '
-      'uploads kept for the next start', () async {
+  test('disconnect deletes credentials, cached data, chat history, Recent '
+      'Searches and the uploads kept for the next start', () async {
     store.stored = credentials;
     history.records['archive-1'] = '{}';
+    await SearchHistoryStore(preferences).write(SearchKind.keyword, ['tax']);
+    await SearchHistoryStore(preferences).write(SearchKind.semantic, ['lease']);
     await UploadQueueStore(preferences).write(const [
       PersistedUploadItem(
         id: 'u1',
@@ -303,6 +316,14 @@ void main() {
     expect(share.clears, 1);
     expect(history.records, isEmpty);
     expect(await UploadQueueStore(preferences).read(), isEmpty);
+    expect(
+      await SearchHistoryStore(preferences).read(SearchKind.keyword),
+      isEmpty,
+    );
+    expect(
+      await SearchHistoryStore(preferences).read(SearchKind.semantic),
+      isEmpty,
+    );
     expect(uploadStaging.clears, 1);
     expect(
       container.read(connectionControllerProvider).value,

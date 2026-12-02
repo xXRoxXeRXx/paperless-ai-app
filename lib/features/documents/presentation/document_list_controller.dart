@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/connection/connection_controller.dart';
+import '../../../core/search_history/search_history_controller.dart';
 import '../data/document.dart';
 import '../data/document_metadata.dart';
 import '../data/document_query.dart';
@@ -33,11 +35,14 @@ final documentQueryProvider =
 
 /// Searches the Document list for [text] by keywords, from wherever the
 /// words were typed, keeping the filters and Library. The Documents search
-/// field shows the words.
+/// field shows the words, and they become the newest keyword Recent Search.
 void searchDocumentsFor(WidgetRef ref, String text) {
   ref
       .read(documentQueryProvider.notifier)
       .update((q) => q.copyWith(text: text.trim()));
+  unawaited(
+    ref.read(searchHistoryProvider(SearchKind.keyword).notifier).record(text),
+  );
 }
 
 /// Shows the Documents with tag [tagId] in the Document list, such as from

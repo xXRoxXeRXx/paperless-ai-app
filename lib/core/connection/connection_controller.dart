@@ -13,6 +13,7 @@ import '../instance/scope_probe.dart';
 import '../instance/session_info.dart';
 import '../install/install_marker.dart';
 import '../logging/app_log.dart';
+import '../search_history/search_history_store.dart';
 import '../share/share_service.dart';
 import '../upload/upload_queue_store.dart';
 import '../upload/upload_staging_store.dart';
@@ -71,10 +72,12 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   }
 
   /// Deletes what the device keeps for the Account [accountId]: cached
-  /// files, chat history and the uploads kept for the next start.
+  /// files, chat history, Recent Searches and the uploads kept for the
+  /// next start.
   Future<void> _clearAccountData(String accountId) async {
     await ref.read(appCacheForAccountProvider(accountId)).clear();
     await ref.read(chatHistoryStoreForAccountProvider(accountId)).clear();
+    await ref.read(searchHistoryStoreForAccountProvider(accountId)).clear();
     await ref.read(uploadQueueStoreForAccountProvider(accountId)).clear();
     await ref.read(uploadStagingStoreForAccountProvider(accountId)).clear();
   }

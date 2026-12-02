@@ -181,7 +181,7 @@ Further seams exist for link opening and sharing (`core/links`, `core/share`) an
 1. `main()` registers bundled licences, creates the `FileAppLogStore`, and hooks `FlutterError.onError` and `PlatformDispatcher.onError` so uncaught errors land in the local log.
 2. `ProviderScope` wraps `PaperlessAiApp` (`lib/app/app.dart`), which wires theme (accent + dynamic seed), theme mode, localization delegates, the router, and the `AppLockGate`. It also watches `sharedFilesInboxProvider` so share-sheet files are received for the whole app lifetime.
 3. The router starts on `/loading` while `ConnectionController.build()` runs:
-   - On the **first launch after an install** (`InstallMarker` missing) it wipes leftover credentials, cache, chat history and logs. The iOS Keychain survives uninstall; this prevents a reinstall from silently reconnecting.
+   - On the **first launch after an install** (`InstallMarker` missing) it wipes leftover credentials, cache, chat history, Recent Searches and logs. The iOS Keychain survives uninstall; this prevents a reinstall from silently reconnecting.
    - It reads stored credentials and becomes `Connected` (without a network call) or `Disconnected`.
 4. `capabilitiesProvider` then detects Capabilities in the background (see [§8](#8-capabilities)).
 
@@ -280,7 +280,7 @@ sequenceDiagram
 `ConnectionController.disconnect()`:
 
 1. best-effort revokes the API Key (`DELETE /api/auth/token`), never blocking on failure,
-2. clears credentials, the `AppCache`, handed-over shared files (`ShareService`), the chat history, the pending-upload list and the local logs,
+2. clears credentials, the `AppCache`, handed-over shared files (`ShareService`), the chat history, the Recent Searches, the pending-upload list and the local logs,
 3. switches to `Disconnected` → the router returns to `/`.
 
 ### 6.4 Client lifecycle
@@ -427,6 +427,7 @@ The first tab. A floating search app bar (a full-width `OverviewSearch` with the
 - **List.** `DocumentListController` loads pages of 25 via `getPage`; list or grid view (`DocumentViewMode`, persisted as preference `documents_view_mode`).
 - **Filters.** `AppFilterSheet` with categories Tags | Correspondent | Document type | Date, option counts from `/api/documents/facets`, names from `/api/metadata`.
 - **Semantic search.** `POST /api/rag/search`, no paging or filters; results shown with snippets (`SnippetText` renders `<mark>` highlights as text, never HTML). Requires the `chat` scope.
+- **Recent Searches.** `searchHistoryProvider(SearchKind)` (`core/search_history/`) keeps the last 10 submitted searches per kind, newest first: trimmed, blank ones ignored, repeats deduplicated case-insensitively and moved to the top. `searchDocumentsFor` records keyword searches (Documents field and Overview), `SemanticQueryController.set` semantic ones (including words carried over into the sheet). Only submitted searches are recorded, never keystrokes, and nothing is sent to the Instance. While the Documents search field has the focus (`documentsSearchDraftProvider`), the keyword Recent Searches starting with its words take the place of the list; the blank semantic sheet shows the semantic ones instead of the prompt (`RecentSearches`).
 - **Detail.** Metadata, tags (tapping filters the list), PDF viewer (`pdfrx`) or image, share / open in another app, Document Chat entry, delete (with confirmation, only if `canDeleteDocument`).
 - **Share Links.** Only if `canShareLinks` for the Document's Library: a sheet (`ShareLinksSheet`, `shareLinksProvider`) creates links (1 day, 7 days by default, 30 days, 1 year or until revoked; archived PDF or original file when `has_archive`), lists them with status, downloads, last access and creator, and copies, shares (`ShareService.shareText`, not for expired links) or revokes them after confirmation. Links without an `http(s)` URL are dropped.
 - **Document Notes.** Built-in Archive on Paperless-AI 4.8.1+ (`canReadNotes`): an app bar action with a `Badge.count` from `note_count` opens `DocumentNotesSheet` (`documentNotesProvider`) to read notes newest first with selectable text, add notes when `canAddNote` holds for the Document's Library, and delete notes with confirmation when `canDeleteNote` holds, keeping `documentDetailProvider` in sync.
@@ -498,6 +499,7 @@ Groups: connection (Instance page with address, archive mode, version, user; dis
 | Thumbnails, Document files | `<cache dir>/instance_cache/` | Until cleared by OS or disconnect |
 | Handed-over shared file (at most one) | `<cache dir>/shared/` | Replaced on next hand-over; deleted on disconnect |
 | Chat history | `<support dir>/chat_history/<id>.json`, atomic write (tmp + rename), excluded from iCloud backup | Until deleted or disconnect |
+| Recent Searches (keyword, semantic; max 10 each) | Shared preferences `search_history_keyword` / `search_history_semantic` (suffixed with the Account id) | Until removed, cleared or disconnect |
 | Pending uploads (id + file name) | Shared preferences `pending_uploads` | Until processed or disconnect |
 | Settings (theme, accent, view mode, app lock) | Shared preferences | Until uninstall |
 | Install marker | Shared preferences `has_launched` | Until uninstall |

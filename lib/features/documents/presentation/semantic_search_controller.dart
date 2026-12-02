@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/connection/connection_controller.dart';
+import '../../../core/search_history/search_history_controller.dart';
 import '../data/documents_repository.dart';
 import '../data/semantic_match.dart';
 
@@ -20,7 +23,16 @@ class SemanticQueryController extends Notifier<String> {
     return '';
   }
 
-  void set(String text) => state = text.trim();
+  /// Searches [text], which becomes the newest semantic Recent Search;
+  /// blank text clears the search.
+  void set(String text) {
+    state = text.trim();
+    unawaited(
+      ref
+          .read(searchHistoryProvider(SearchKind.semantic).notifier)
+          .record(text),
+    );
+  }
 }
 
 final semanticQueryProvider = NotifierProvider<SemanticQueryController, String>(

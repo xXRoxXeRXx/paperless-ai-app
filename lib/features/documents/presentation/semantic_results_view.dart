@@ -7,11 +7,14 @@ import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/semantic_match.dart';
 import 'document_row.dart';
+import 'recent_searches.dart';
 import '../../../core/widgets/app_segmented_list.dart';
 import 'semantic_search_controller.dart';
 
 /// The semantic search results, most relevant first, with the prompt,
 /// loading, empty and error states. Results open the Document on tap.
+/// Before anything is searched, the semantic Recent Searches take the
+/// place of the prompt, when there are any.
 class SemanticResultsView extends ConsumerWidget {
   const SemanticResultsView({super.key, this.scroll, this.onDocumentTap});
 
@@ -40,6 +43,26 @@ class SemanticResultsView extends ConsumerWidget {
       );
     }
     final matches = state.value;
+    final recents = matches == null
+        ? ref.watch(searchHistoryProvider(SearchKind.semantic)).value ??
+              const <String>[]
+        : const <String>[];
+    if (recents.isNotEmpty) {
+      return ListView(
+        controller: scroll,
+        padding: listPagePadding,
+        children: [
+          RecentSearches(
+            kind: SearchKind.semantic,
+            queries: recents,
+            onPick: (query) {
+              FocusScope.of(context).unfocus();
+              ref.read(semanticQueryProvider.notifier).set(query);
+            },
+          ),
+        ],
+      );
+    }
     if (matches == null) {
       return scrollableState(
         AppStateView(
