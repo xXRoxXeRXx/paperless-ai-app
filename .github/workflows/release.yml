@@ -15,6 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       APK_NAME: paperless-ai-${{ github.ref_name }}-android.apk
+      AAB_NAME: paperless-ai-${{ github.ref_name }}-android.aab
       SBOM_NAME: paperless-ai-${{ github.ref_name }}-sbom.cdx.json
     steps:
       - name: Checkout repository
@@ -82,12 +83,24 @@ jobs:
       - name: Build universal Android APK
         run: flutter build apk --release
 
+      - name: Build signed Android App Bundle
+        run: flutter build appbundle --release
+
       - name: Prepare release artifacts
         run: |
-          mkdir -p release-artifacts
+          mkdir -p release-artifacts play-artifacts
           cp build/app/outputs/flutter-apk/app-release.apk "release-artifacts/$APK_NAME"
+          cp build/app/outputs/bundle/release/app-release.aab "play-artifacts/$AAB_NAME"
           mv "$SBOM_NAME" release-artifacts/
           (cd release-artifacts && sha256sum "$APK_NAME" "$SBOM_NAME" > SHA256SUMS.txt)
+          (cd play-artifacts && sha256sum "$AAB_NAME" > SHA256SUMS.txt)
+
+      - name: Upload Play Store AAB artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: google-play-bundle-${{ github.ref_name }}
+          path: play-artifacts/
+          retention-days: 30
 
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2

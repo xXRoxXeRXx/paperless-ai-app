@@ -56,6 +56,10 @@ android {
 
     buildTypes {
         release {
+            ndk {
+                // Bundle native crash symbols inside the AAB for Google Play Console.
+                debugSymbolLevel = "SYMBOL_TABLE"
+            }
             // Uses android/key.properties when present; falls back to the debug key for local release builds.
             signingConfig = if (hasReleaseSigning) {
                 signingConfigs.getByName("release")

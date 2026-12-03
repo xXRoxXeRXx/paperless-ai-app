@@ -1,0 +1,106 @@
+name: Google Play Bundle
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-android-appbundle:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Verify Android signing secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=()
+          [ -z "$ANDROID_KEYSTORE_BASE64" ] && missing+=("ANDROID_KEYSTORE_BASE64")
+          [ -z "$ANDROID_KEYSTORE_PASSWORD" ] && missing+=("ANDROID_KEYSTORE_PASSWORD")
+          [ -z "$ANDROID_KEY_ALIAS" ] && missing+=("ANDROID_KEY_ALIAS")
+          [ -z "$ANDROID_KEY_PASSWORD" ] && missing+=("ANDROID_KEY_PASSWORD")
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing required Android signing secret(s): ${missing[*]}"
+            exit 1
+          fi
+
+      - name: Read app version from pubspec.yaml
+        id: version
+        run: |
+          raw_version=$(grep -E '^version:' pubspec.yaml | head -n1 | awk '{print $2}' | tr -d '\r')
+          if [ -z "$raw_version" ]; then
+            echo "::error::Could not parse version from pubspec.yaml"
+            exit 1
+          fi
+          safe_version="${raw_version/+/-build}"
+          echo "safe=$safe_version" >> "$GITHUB_OUTPUT"
+          echo "aab_name=paperless-ai-v${safe_version}-android.aab" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+
+      - name: Configure Android signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/release-keystore.jks
+          cat <<EOF > android/key.properties
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyPassword=$ANDROID_KEY_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          storeFile=release-keystore.jks
+          EOF
+
+      - name: Install dependencies and verify
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+
+      - name: Build signed Android App Bundle
+        run: flutter build appbundle --release
+
+      - name: Verify AAB release signature
+        run: |
+          aab="build/app/outputs/bundle/release/app-release.aab"
+          jarsigner -verify -strict "$aab"
+          cert_info=$(keytool -printcert -jarfile "$aab")
+          echo "$cert_info"
+          if echo "$cert_info" | grep -qi "Android Debug"; then
+            echo "::error::AAB was signed with the debug key instead of the release keystore!"
+            exit 1
+          fi
+
+      - name: Prepare Play Store artifact
+        env:
+          AAB_NAME: ${{ steps.version.outputs.aab_name }}
+        run: |
+          mkdir -p play-artifacts
+          cp build/app/outputs/bundle/release/app-release.aab "play-artifacts/$AAB_NAME"
+          (cd play-artifacts && sha256sum "$AAB_NAME" > SHA256SUMS.txt)
+
+      - name: Upload Play Store AAB artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: google-play-bundle-v${{ steps.version.outputs.safe }}
+          path: play-artifacts/
+          retention-days: 30
