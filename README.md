@@ -22,10 +22,6 @@ Scan, search, organize, and chat with the documents in your self-hosted Paperles
 
 ## Screenshots
 
-<p align="center">
-  <img src="docs/assets/showcase.png" alt="Paperless-AI Mobile App screenshots: Overview, Documents, Document Viewer, Archive Chat, and Calendar" width="100%" />
-</p>
-
 | Overview | Documents | Viewer | Archive Chat | Calendar |
 | :---: | :---: | :---: | :---: | :---: |
 | <img src="docs/assets/dashboard.png" alt="Overview screen" width="165" /> | <img src="docs/assets/documents.png" alt="Documents screen" width="165" /> | <img src="docs/assets/document_viewer.png" alt="Document viewer screen" width="165" /> | <img src="docs/assets/chat.png" alt="Archive Chat screen" width="165" /> | <img src="docs/assets/calendar.png" alt="Calendar screen" width="165" /> |
