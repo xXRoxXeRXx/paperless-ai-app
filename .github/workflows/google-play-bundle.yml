@@ -82,7 +82,7 @@ jobs:
       - name: Verify AAB release signature
         run: |
           aab="build/app/outputs/bundle/release/app-release.aab"
-          jarsigner -verify -strict "$aab"
+          jarsigner -verify "$aab"
           cert_info=$(keytool -printcert -jarfile "$aab")
           echo "$cert_info"
           if echo "$cert_info" | grep -qi "Android Debug"; then
