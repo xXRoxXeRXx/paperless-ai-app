@@ -193,23 +193,24 @@ void main() {
       expect(find.text('v4.6.1'), findsNothing);
     });
 
-    testWidgets('the other tabs title their app bars in titleLarge', (
+    testWidgets('titled screens render their app bar titles in titleLarge', (
       tester,
     ) async {
       await _startConnected(tester, FakeInstance());
 
-      await openTab(tester, 'Calendar');
-      final calendarTitle = find.descendant(
+      await tester.tap(find.byTooltip('Accounts'));
+      await tester.pumpAndSettle();
+      final accountsTitle = find.descendant(
         of: find.byType(AppBar),
-        matching: find.text('Calendar'),
+        matching: find.text('Accounts'),
       );
-      final calendar = _shownStyle(tester, calendarTitle);
-      final expected = Theme.of(tester.element(calendarTitle))
+      final titleStyle = _shownStyle(tester, accountsTitle);
+      final expected = Theme.of(tester.element(accountsTitle))
           .textTheme
           .titleLarge!;
 
-      expect(calendar.fontSize, expected.fontSize);
-      expect(calendar.fontWeight, expected.fontWeight);
+      expect(titleStyle.fontSize, expected.fontSize);
+      expect(titleStyle.fontWeight, expected.fontWeight);
     });
 
     testWidgets('the floating app bar scrolls away on scroll down and returns '
