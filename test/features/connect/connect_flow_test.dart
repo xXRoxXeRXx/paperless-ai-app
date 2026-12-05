@@ -146,11 +146,14 @@ void main() {
     expect(find.text('Anmelden'), findsOneWidget);
   });
 
-  testWidgets('Instance URL is typed in Roboto Mono', (tester) async {
+  testWidgets('Instance URL uses the standard font without autocorrect', (
+    tester,
+  ) async {
     await pumpTestApp(tester, locale: const Locale('en'));
 
     await _openConnectFlow(tester);
-    expect(_fieldFont(tester, _urlField), 'Roboto Mono');
+    expect(_fieldFont(tester, _urlField), isNot('Roboto Mono'));
+    expect(tester.widget<TextField>(_urlField).autocorrect, isFalse);
   });
 
   testWidgets('sign-in step shows verified URL, supports autofill, hides '
@@ -165,7 +168,7 @@ void main() {
       matching: find.byType(AppListItem),
     );
     expect(urlRow, findsOneWidget);
-    expect(tester.widget<AppListItem>(urlRow).monospaceSubtitle, isTrue);
+    expect(tester.widget<AppListItem>(urlRow).monospaceSubtitle, isFalse);
 
     expect(find.byType(AutofillGroup), findsOneWidget);
     final usernameTextField = tester.widget<TextField>(_usernameField);
@@ -510,11 +513,11 @@ void main() {
           matching: find.byType(AppListItem),
         );
         expect(urlRow, findsOneWidget);
-        expect(tester.widget<AppListItem>(urlRow).monospaceSubtitle, isTrue);
+        expect(tester.widget<AppListItem>(urlRow).monospaceSubtitle, isFalse);
         expect(_usernameField, findsNothing);
         expect(_passwordField, findsNothing);
         expect(_twoFactorField, findsOneWidget);
-        expect(_fieldFont(tester, _twoFactorField), 'Roboto Mono');
+        expect(_fieldFont(tester, _twoFactorField), isNot('Roboto Mono'));
         expect(
           tester.widget<TextField>(_twoFactorField).autofillHints,
           contains(AutofillHints.oneTimeCode),

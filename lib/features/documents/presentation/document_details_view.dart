@@ -115,7 +115,6 @@ class DocumentDetailsView extends ConsumerWidget {
             icon: Icons.tag,
             label: l10n.detailDocumentId,
             value: '#$documentId',
-            monospace: true,
           ),
           _Field(
             icon: Icons.person_outline,
@@ -391,7 +390,6 @@ class _Field extends StatelessWidget {
     required this.label,
     required this.value,
     this.tone = AppIconTone.primary,
-    this.monospace = false,
     this.below,
   });
 
@@ -399,7 +397,6 @@ class _Field extends StatelessWidget {
   final String label;
   final String? value;
   final AppIconTone tone;
-  final bool monospace;
   final Widget? below;
 
   @override
@@ -407,7 +404,6 @@ class _Field extends StatelessWidget {
     leading: AppListLeading.tonalIcon(icon, tone: tone),
     title: label,
     subtitle: below == null ? (value ?? '–') : null,
-    monospaceSubtitle: monospace,
     below: below,
   );
 }

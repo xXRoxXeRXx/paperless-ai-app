@@ -69,7 +69,6 @@ class InstanceScreen extends ConsumerWidget {
                   ),
                   title: l10n.connectionInstance,
                   subtitle: url,
-                  monospaceSubtitle: true,
                 ),
                 if (failed)
                   AppListItem(
@@ -96,7 +95,6 @@ class InstanceScreen extends ConsumerWidget {
                     ),
                     title: l10n.connectionVersion,
                     subtitle: caps.instanceVersion,
-                    monospaceSubtitle: true,
                   ),
                 ] else if (state.isLoading)
                   AppListItem(
@@ -285,7 +283,6 @@ class _AccountHeader extends StatelessWidget {
                       '@${caps.username}',
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: scheme.onSurfaceVariant,
-                        fontFamily: AppTypeTokens.monospaceFamily,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

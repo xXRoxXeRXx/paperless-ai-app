@@ -61,7 +61,6 @@ class _VersionFooter extends ConsumerWidget {
         textAlign: TextAlign.center,
         style: theme.textTheme.bodySmall?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
-          fontFamily: AppTypeTokens.monospaceFamily,
         ),
       ),
     );
