@@ -198,13 +198,6 @@ class AppListItem extends StatelessWidget {
     return ListTile(
       enabled: enabled,
       selected: selected,
-      shape: selected
-          ? const RoundedRectangleBorder(
-              borderRadius: BorderRadius.all(
-                Radius.circular(AppListTokens.selectedItemRadius),
-              ),
-            )
-          : null,
       isThreeLine: threeLine,
       // Leading and trailing elements sit centred, also beside three lines.
       titleAlignment: ListTileTitleAlignment.center,

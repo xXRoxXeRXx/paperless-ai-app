@@ -162,7 +162,7 @@ void main() {
     expect(_isSelected(tester, 'bob'), isTrue);
   });
 
-  testWidgets('active Account segment has uniform 16dp corners and preserves '
+  testWidgets('active Account segment keeps segmented corners and preserves '
       'its avatar image after switching to another Account', (tester) async {
     final instance = FakeInstance(
       keys: {
@@ -186,7 +186,8 @@ void main() {
 
     await _openAccounts(tester);
 
-    // Active segment has 16dp corners on both top and bottom.
+    // Active segment keeps its segmented corners (16dp top, 4dp bottom) and
+    // the ListTile inside does not override them with a different shape.
     final activeSegment = tester.widget<Material>(
       find
           .ancestor(
@@ -198,7 +199,15 @@ void main() {
     final radius =
         (activeSegment.shape! as RoundedRectangleBorder).borderRadius
             as BorderRadius;
-    expect(radius, BorderRadius.circular(16));
+    expect(radius.topLeft, const Radius.circular(16));
+    expect(radius.bottomLeft, const Radius.circular(4));
+    final activeTile = tester.widget<ListTile>(
+      find.descendant(
+        of: _accountRow('Anna Schmidt'),
+        matching: find.byType(ListTile),
+      ),
+    );
+    expect(activeTile.shape, isNull);
 
     // Anna's avatar is shown while active.
     CircleAvatar avatarOf(String name) => tester.widget<CircleAvatar>(

@@ -114,8 +114,8 @@ void main() {
     }
   });
 
-  testWidgets('a selected segment rounds all corners large on '
-      'secondaryContainer so no unselected corners peek out', (tester) async {
+  testWidgets('a selected segment keeps the segment corners on '
+      'secondaryContainer', (tester) async {
     final theme = AppTheme.light();
     await tester.pumpWidget(
       MaterialApp(
@@ -138,7 +138,8 @@ void main() {
           .first,
     );
     expect(activeMaterial.color, theme.colorScheme.secondaryContainer);
-    expect(_corners(tester, 'Active'), BorderRadius.circular(16));
+    expect(_corners(tester, 'Active').topLeft, const Radius.circular(16));
+    expect(_corners(tester, 'Active').bottomLeft, const Radius.circular(4));
 
     final otherMaterial = tester.widget<Material>(
       find

@@ -44,8 +44,8 @@ class AppSegmentedList extends StatelessWidget {
 }
 
 /// One item's surface in an [AppSegmentedList]: large corners where it
-/// ends the group, small ones where it meets its neighbours, or all large
-/// corners on `secondaryContainer` while [selected].
+/// ends the group, small ones where it meets its neighbours, on
+/// `secondaryContainer` while [selected] (keeping the same segment shape).
 ///
 /// The surface is laid out on whole physical pixels and moved onto the
 /// screen's pixel grid ([PixelSnapped]): at a fractional pixel ratio the
@@ -75,14 +75,10 @@ class AppListSegment extends StatelessWidget {
       child: Material(
         color: selected ? colors.secondaryContainer : colors.itemSurface,
         shape: RoundedRectangleBorder(
-          borderRadius: selected
-              ? const BorderRadius.all(
-                  Radius.circular(AppListTokens.selectedItemRadius),
-                )
-              : BorderRadius.vertical(
-                  top: first ? outer : inner,
-                  bottom: last ? outer : inner,
-                ),
+          borderRadius: BorderRadius.vertical(
+            top: first ? outer : inner,
+            bottom: last ? outer : inner,
+          ),
         ),
         clipBehavior: Clip.antiAlias,
         // Grows the surface to whole pixels around a row whose height is
