@@ -94,14 +94,12 @@ class FloatingSearchSliverAppBar extends StatelessWidget {
       floating: true,
       automaticallyImplyLeading: false,
       titleSpacing: 0,
-      toolbarHeight: AppSizeTokens.searchBar + AppSpacingTokens.sm,
+      toolbarHeight: AppSizeTokens.searchBar,
       systemOverlayStyle: overlayStyle,
       title: Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(
-          leadingPadding,
-          AppSpacingTokens.sm,
-          trailingPadding,
-          0,
+        padding: EdgeInsetsDirectional.only(
+          start: leadingPadding,
+          end: trailingPadding,
         ),
         child: child,
       ),

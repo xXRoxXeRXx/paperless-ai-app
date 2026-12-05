@@ -312,4 +312,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Broken.pdf'), findsOneWidget);
   });
+
+  for (final viewport in [const Size(400, 800), const Size(1000, 900)]) {
+    testWidgets(
+      'navigation menu icon stays in the same position across all four tabs '
+      '(${viewport.width.toInt()}x${viewport.height.toInt()})',
+      (tester) async {
+        tester.view.devicePixelRatio = 1.0;
+        tester.view.physicalSize = viewport;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final instance = FakeInstance(calendarEnabled: true)
+          ..documents = const [FakeDocument(1, title: 'Invoice')];
+        await _startConnected(tester, instance);
+
+        Offset visibleMenuCenter() =>
+            tester.getCenter(find.byIcon(Icons.menu, skipOffstage: true));
+
+        final overviewCenter = visibleMenuCenter();
+
+        await openTab(tester, 'Documents');
+        final documentsCenter = visibleMenuCenter();
+
+        await openTab(tester, 'Chat');
+        final chatCenter = visibleMenuCenter();
+
+        await openTab(tester, 'Calendar');
+        final calendarCenter = visibleMenuCenter();
+
+        expect(documentsCenter.dx, closeTo(overviewCenter.dx, 0.5));
+        expect(documentsCenter.dy, closeTo(overviewCenter.dy, 0.5));
+        expect(chatCenter.dx, closeTo(overviewCenter.dx, 0.5));
+        expect(chatCenter.dy, closeTo(overviewCenter.dy, 0.5));
+        expect(calendarCenter.dx, closeTo(overviewCenter.dx, 0.5));
+        expect(calendarCenter.dy, closeTo(overviewCenter.dy, 0.5));
+      },
+    );
+  }
 }

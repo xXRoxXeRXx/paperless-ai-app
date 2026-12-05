@@ -19,7 +19,11 @@ import '../../shell/presentation/app_shell.dart';
 /// again; blank input does nothing. No filters or semantic toggle: those live
 /// in the Documents tab.
 class OverviewSearch extends ConsumerStatefulWidget {
-  const OverviewSearch({super.key});
+  const OverviewSearch({super.key, this.maxSearchWidth});
+
+  /// Optional maximum width for the search pill itself on expanded screens;
+  /// the leading menu button and trailing avatar remain pinned to the edges.
+  final double? maxSearchWidth;
 
   @override
   ConsumerState<OverviewSearch> createState() => _OverviewSearchState();
@@ -46,6 +50,16 @@ class _OverviewSearchState extends ConsumerState<OverviewSearch> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final openMenu = AppShellMenu.maybeOpen(context);
+    final field = AppSearchField(
+      controller: _text,
+      hint: l10n.searchHint,
+      clearTooltip: l10n.searchClear,
+      onSubmitted: _search,
+      // The search field of a Material 3 search app bar.
+      backgroundColor: Theme.of(context).colorScheme.itemSurface,
+      showLeadingIcon: false,
+      textAlign: TextAlign.center,
+    );
     return Row(
       children: [
         if (openMenu != null) ...[
@@ -53,16 +67,16 @@ class _OverviewSearchState extends ConsumerState<OverviewSearch> {
           const SizedBox(width: AppSpacingTokens.xs),
         ],
         Expanded(
-          child: AppSearchField(
-            controller: _text,
-            hint: l10n.searchHint,
-            clearTooltip: l10n.searchClear,
-            onSubmitted: _search,
-            // The search field of a Material 3 search app bar.
-            backgroundColor: Theme.of(context).colorScheme.itemSurface,
-            showLeadingIcon: false,
-            textAlign: TextAlign.center,
-          ),
+          child: widget.maxSearchWidth == null
+              ? field
+              : Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: widget.maxSearchWidth!,
+                    ),
+                    child: field,
+                  ),
+                ),
         ),
         const SizedBox(width: AppSpacingTokens.xs),
         AppIconButton.widget(

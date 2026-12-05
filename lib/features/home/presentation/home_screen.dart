@@ -72,22 +72,13 @@ class HomeScreen extends ConsumerWidget {
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
                   FloatingSearchSliverAppBar(
-                    leadingPadding: !wide && hasMenu
+                    leadingPadding: hasMenu
                         ? AppSpacingTokens.xs
                         : AppSpacingTokens.md,
-                    trailingPadding: !wide
-                        ? AppSpacingTokens.xs
-                        : AppSpacingTokens.md,
-                    child: wide
-                        ? Center(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(
-                                maxWidth: AppBreakpoints.readingWidth,
-                              ),
-                              child: const OverviewSearch(),
-                            ),
-                          )
-                        : const OverviewSearch(),
+                    trailingPadding: AppSpacingTokens.xs,
+                    child: OverviewSearch(
+                      maxSearchWidth: wide ? AppBreakpoints.readingWidth : null,
+                    ),
                   ),
                   SliverPadding(
                     padding: listPagePadding.copyWith(

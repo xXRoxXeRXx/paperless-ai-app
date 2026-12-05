@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/pinned_documents/pinned_documents_store.dart';
 import 'package:paperless_ai/core/theme/app_tokens.dart';
+import 'package:paperless_ai/core/widgets/app_search_field.dart';
 import 'package:paperless_ai/features/home/presentation/overview_greeting.dart';
 import 'package:paperless_ai/features/home/presentation/overview_search.dart';
 import 'package:paperless_ai/features/home/presentation/overview_stats.dart';
@@ -166,17 +167,24 @@ void main() {
           closeTo(compactAppBarRect.width - 2 * AppSpacingTokens.xs, 1),
         );
 
-        // Expanded: capped at AppBreakpoints.readingWidth and horizontally centred.
+        // Expanded: search field is capped at AppBreakpoints.readingWidth and
+        // horizontally centred while the menu button stays pinned at the start.
         await _pumpOverview(tester, viewport: const Size(1200, 900));
         final wideAppBarRect = tester.getRect(find.byType(AppBar));
-        final wideSearchRect = tester.getRect(
+        final wideSearchFieldRect = tester.getRect(
           find.descendant(
             of: find.byType(SliverAppBar),
-            matching: find.byType(OverviewSearch),
+            matching: find.byType(AppSearchField),
           ),
         );
-        expect(wideSearchRect.width, closeTo(AppBreakpoints.readingWidth, 1));
-        expect(wideSearchRect.center.dx, closeTo(wideAppBarRect.center.dx, 1));
+        expect(
+          wideSearchFieldRect.width,
+          closeTo(AppBreakpoints.readingWidth, 1),
+        );
+        expect(
+          wideSearchFieldRect.center.dx,
+          closeTo(wideAppBarRect.center.dx, 1),
+        );
       },
     );
 
