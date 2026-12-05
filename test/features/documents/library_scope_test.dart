@@ -150,12 +150,10 @@ void main() {
     await _chooseLibrary(tester, from: 'All libraries', to: 'Family');
 
     await openTab(tester, 'Overview');
-    await openSettings(tester);
-    await tester.scrollUntilVisible(
-      find.text('Sign out'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await tester.tap(find.byTooltip('Accounts'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.chevron_right));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Sign out'));

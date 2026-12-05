@@ -213,8 +213,10 @@ void main() {
     );
     expect(notifications.scheduled, isNotEmpty);
 
-    await openSettings(tester);
-    await _scrollTo(tester, find.text('Sign out'));
+    await tester.tap(find.byTooltip('Accounts'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.chevron_right));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Sign out'));

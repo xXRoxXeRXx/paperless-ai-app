@@ -343,7 +343,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(const Key('overview-stat-added')),
-          matching: find.text('Neu letzte 7 Tage'),
+          matching: find.text('Neue Dokumente letzte 7 Tage'),
         ),
         findsOneWidget,
       );
