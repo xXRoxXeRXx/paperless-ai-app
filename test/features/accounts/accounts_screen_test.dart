@@ -5,6 +5,7 @@ import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/widgets/app_list_item.dart';
 
+import '../../support/fake_account_stores.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/test_app.dart';
@@ -159,5 +160,63 @@ void main() {
     expect(store.accounts.accounts.single.id, 'b2');
     await _openAccounts(tester);
     expect(_isSelected(tester, 'bob'), isTrue);
+  });
+
+  testWidgets('active Account segment has uniform 16dp corners and preserves '
+      'its avatar image after switching to another Account', (tester) async {
+    final instance = FakeInstance(
+      keys: {
+        FakeInstance.validKey: const FakeApiKey(
+          username: 'anna',
+          displayName: 'Anna Schmidt',
+          hasAvatar: true,
+        ),
+        _bobKey: const FakeApiKey(username: 'bob', hasAvatar: false),
+      },
+    );
+    final store = _twoAccounts();
+    final accountStores = FakeAccountStores();
+    await pumpTestApp(
+      tester,
+      instance: instance,
+      store: store,
+      accountStores: accountStores,
+    );
+    await tester.pumpAndSettle();
+
+    await _openAccounts(tester);
+
+    // Active segment has 16dp corners on both top and bottom.
+    final activeSegment = tester.widget<Material>(
+      find
+          .ancestor(
+            of: _accountRow('Anna Schmidt'),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    final radius =
+        (activeSegment.shape! as RoundedRectangleBorder).borderRadius
+            as BorderRadius;
+    expect(radius, BorderRadius.circular(16));
+
+    // Anna's avatar is shown while active.
+    CircleAvatar avatarOf(String name) => tester.widget<CircleAvatar>(
+      find.descendant(
+        of: _accountRow(name),
+        matching: find.byType(CircleAvatar),
+      ),
+    );
+    expect(avatarOf('Anna Schmidt').backgroundImage, isA<MemoryImage>());
+    expect(avatarOf('bob').backgroundImage, isNull);
+
+    // Switch to Bob, then reopen Accounts: Anna still shows her avatar image.
+    await tester.tap(find.text('bob'));
+    await tester.pumpAndSettle();
+    await _openAccounts(tester);
+
+    expect(_isSelected(tester, 'bob'), isTrue);
+    expect(avatarOf('Anna Schmidt').backgroundImage, isA<MemoryImage>());
+    expect(avatarOf('bob').backgroundImage, isNull);
   });
 }

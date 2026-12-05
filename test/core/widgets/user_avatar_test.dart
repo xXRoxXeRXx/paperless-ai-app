@@ -109,5 +109,28 @@ void main() {
         },
       );
     }
+
+    test('caches fetched bytes for the active Account and clears them when '
+        'avatarUrl becomes null', () async {
+      final container = containerWithAvatarUrl('/api/users/2/avatar');
+      final accountId = container.read(activeAccountIdProvider);
+
+      final bytes = await loadAvatar(container);
+      expect(bytes, FakeInstance.avatarBytes);
+      expect(
+        await container.read(cachedAccountAvatarProvider(accountId).future),
+        FakeInstance.avatarBytes,
+      );
+
+      final cleared = containerWithAvatarUrl(null);
+      expect(await loadAvatar(cleared), isNull);
+      expect(
+        await cleared.read(
+          cachedAccountAvatarProvider(cleared.read(activeAccountIdProvider))
+              .future,
+        ),
+        isNull,
+      );
+    });
   });
 }

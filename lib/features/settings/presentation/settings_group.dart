@@ -7,13 +7,14 @@ import '../../../core/widgets/app_segmented_list.dart';
 /// below it to the next group. Every section of the Settings screen is
 /// built from this, so they look alike; groups carry no heading.
 class SettingsGroup extends StatelessWidget {
-  const SettingsGroup({super.key, required this.children});
+  const SettingsGroup({super.key, required this.children, this.selectedIndex});
 
   final List<Widget> children;
+  final int? selectedIndex;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: AppSpacingTokens.lg),
-    child: AppSegmentedList(children: children),
+    child: AppSegmentedList(selectedIndex: selectedIndex, children: children),
   );
 }

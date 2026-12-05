@@ -40,6 +40,7 @@ class AccountsScreen extends ConsumerWidget {
           padding: listPagePadding.copyWith(top: AppSpacingTokens.sm),
           children: [
             SettingsGroup(
+              selectedIndex: active != null ? 0 : null,
               children: [
                 if (active != null) _ActiveAccountRow(account: active),
                 for (final account in others) _AccountRow(account: account),
@@ -105,10 +106,14 @@ class _AccountRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final avatarBytes = ref
+        .watch(cachedAccountAvatarProvider(account.id))
+        .value;
     return AppListItem(
       leading: AppListLeading.widget(
         AccountAvatarCircle(
           name: account.userName,
+          bytes: avatarBytes,
           size: AppSizeTokens.tonalIcon,
         ),
       ),

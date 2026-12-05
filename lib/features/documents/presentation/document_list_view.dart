@@ -17,6 +17,7 @@ import 'document_delete_feedback.dart';
 import 'document_list_controller.dart';
 import 'document_multiselect.dart';
 import 'document_row.dart';
+import 'document_selection.dart';
 import 'document_view_mode.dart';
 
 /// The scrolling Document list or grid as a sliver, with its loading, empty
@@ -113,16 +114,14 @@ class DocumentListSliver extends ConsumerWidget {
                 canDelete ||
                 (caps?.canDownloadZip ?? false) ||
                 (caps?.canEditDocument(libraryId: row.libraryId) ?? false);
-            return appListSegment(
+            return _DocumentListRowItem(
+              key: ValueKey(row.id),
               index: index,
               count: loaded.items.length,
-              child: _DocumentListRowItem(
-                key: ValueKey(row.id),
-                row: row,
-                canDelete: canDelete,
-                canSelect: canSelect,
-                isMultiselect: isMultiselect,
-              ),
+              row: row,
+              canDelete: canDelete,
+              canSelect: canSelect,
+              isMultiselect: isMultiselect,
             );
           }
           return _LoadMoreFooter(loaded: loaded, onLoadMore: list.loadMore);
@@ -138,12 +137,16 @@ class DocumentListSliver extends ConsumerWidget {
 class _DocumentListRowItem extends ConsumerWidget {
   const _DocumentListRowItem({
     super.key,
+    required this.index,
+    required this.count,
     required this.row,
     required this.canDelete,
     required this.canSelect,
     required this.isMultiselect,
   });
 
+  final int index;
+  final int count;
   final DocumentRow row;
   final bool canDelete;
   final bool canSelect;
@@ -169,15 +172,23 @@ class _DocumentListRowItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    return AppSwipeToDelete(
-      dismissKey: ValueKey('document-dismiss-${row.id}'),
-      actionLabel: l10n.detailDelete,
-      enabled: canDelete && !isMultiselect,
-      onDelete: () => _confirmAndDelete(context, ref),
-      child: DocumentListRow.fromRow(
-        row: row,
-        selectionMode: isMultiselect,
-        canSelect: canSelect,
+    final selected = isMultiselect
+        ? ref.watch(documentIsMultiSelected(row.id))
+        : ref.watch(documentIsOpen(row.id));
+    return appListSegment(
+      index: index,
+      count: count,
+      selected: selected,
+      child: AppSwipeToDelete(
+        dismissKey: ValueKey('document-dismiss-${row.id}'),
+        actionLabel: l10n.detailDelete,
+        enabled: canDelete && !isMultiselect,
+        onDelete: () => _confirmAndDelete(context, ref),
+        child: DocumentListRow.fromRow(
+          row: row,
+          selectionMode: isMultiselect,
+          canSelect: canSelect,
+        ),
       ),
     );
   }

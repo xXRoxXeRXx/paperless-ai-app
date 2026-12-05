@@ -337,15 +337,17 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
           final canRestore = caps.canRestoreDocument(libraryId: item.libraryId);
           final canPurge = caps.canPurgeDocument(libraryId: item.libraryId);
           final selectable = canRestore || canPurge;
+          final isSelected = multiselect.isSelected(item.id);
           return appListSegment(
             index: index,
             count: items.length,
+            selected: multiselect.isActive && isSelected,
             child: _TrashListRow(
               item: item,
               canRestore: canRestore,
               canPurge: canPurge,
               selectionMode: multiselect.isActive,
-              selected: multiselect.isSelected(item.id),
+              selected: isSelected,
               busy: busy,
               onTap: multiselect.isActive && selectable
                   ? () => ref

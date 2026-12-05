@@ -11,9 +11,18 @@ import 'pixel_snapped.dart';
 /// Segments, the gaps between them and so their rows lie on whole
 /// physical pixels (see [AppListSegment]).
 class AppSegmentedList extends StatelessWidget {
-  const AppSegmentedList({super.key, required this.children});
+  const AppSegmentedList({
+    super.key,
+    required this.children,
+    this.selectedIndex,
+  });
 
   final List<Widget> children;
+
+  /// Index of the selected row, if any: its segment takes the selected
+  /// item's shape and `secondaryContainer` surface so unselected inner
+  /// corners never peek out behind it.
+  final int? selectedIndex;
 
   @override
   Widget build(BuildContext context) {
@@ -23,14 +32,20 @@ class AppSegmentedList extends StatelessWidget {
       spacing: _segmentGap(context),
       children: [
         for (final (index, child) in children.indexed)
-          AppListSegment(first: index == 0, last: index == last, child: child),
+          AppListSegment(
+            first: index == 0,
+            last: index == last,
+            selected: index == selectedIndex,
+            child: child,
+          ),
       ],
     );
   }
 }
 
 /// One item's surface in an [AppSegmentedList]: large corners where it
-/// ends the group, small ones where it meets its neighbours.
+/// ends the group, small ones where it meets its neighbours, or all large
+/// corners on `secondaryContainer` while [selected].
 ///
 /// The surface is laid out on whole physical pixels and moved onto the
 /// screen's pixel grid ([PixelSnapped]): at a fractional pixel ratio the
@@ -41,26 +56,33 @@ class AppListSegment extends StatelessWidget {
     super.key,
     this.first = true,
     this.last = true,
+    this.selected = false,
     required this.child,
   });
 
   final bool first;
   final bool last;
+  final bool selected;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     const outer = Radius.circular(AppListTokens.containerRadius);
     const inner = Radius.circular(AppListTokens.segmentInnerRadius);
+    final colors = Theme.of(context).colorScheme;
     return PixelSnapped(
       alignToPixels: true,
       child: Material(
-        color: Theme.of(context).colorScheme.itemSurface,
+        color: selected ? colors.secondaryContainer : colors.itemSurface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(
-            top: first ? outer : inner,
-            bottom: last ? outer : inner,
-          ),
+          borderRadius: selected
+              ? const BorderRadius.all(
+                  Radius.circular(AppListTokens.selectedItemRadius),
+                )
+              : BorderRadius.vertical(
+                  top: first ? outer : inner,
+                  bottom: last ? outer : inner,
+                ),
         ),
         clipBehavior: Clip.antiAlias,
         // Grows the surface to whole pixels around a row whose height is
@@ -73,10 +95,12 @@ class AppListSegment extends StatelessWidget {
 
 /// Row [index] of a lazily built segmented list of [count] rows, such as
 /// a paged list in a `ListView.builder`: the row on its own
-/// [AppListSegment], rounded at the list's ends, a hairline gap below.
+/// [AppListSegment], rounded at the list's ends (or all large while
+/// [selected]), a hairline gap below.
 Widget appListSegment({
   required int index,
   required int count,
+  bool selected = false,
   required Widget child,
 }) => Builder(
   builder: (context) => Padding(
@@ -84,6 +108,7 @@ Widget appListSegment({
     child: AppListSegment(
       first: index == 0,
       last: index == count - 1,
+      selected: selected,
       child: child,
     ),
   ),

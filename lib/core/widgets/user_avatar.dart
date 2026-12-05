@@ -3,25 +3,53 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../cache/app_cache.dart';
 import '../capabilities/capabilities.dart';
 import '../connection/connection_controller.dart';
 import '../theme/app_tokens.dart';
 
+const _avatarCacheKey = 'avatar';
+
+/// Cached profile picture of the Account [accountId], from its local cache.
+/// Shown for inactive Accounts in the Accounts list and while the active
+/// Account's picture refreshes.
+final cachedAccountAvatarProvider = FutureProvider.autoDispose
+    .family<Uint8List?, String>(
+      (ref, accountId) => ref
+          .watch(appCacheForAccountProvider(accountId))
+          .read(_avatarCacheKey),
+    );
+
 /// The user's profile picture, fetched through the Instance client so the
 /// API Key never reaches an image URL. Null when the user has none, the
-/// Instance is older than 4.8 or loading it failed.
+/// Instance is older than 4.8 or loading it failed with no cached copy.
 final userAvatarProvider = FutureProvider.autoDispose<Uint8List?>((ref) async {
-  final avatar = ref.watch(capabilitiesProvider).value?.avatarUrl;
+  final accountId = ref.watch(activeAccountIdProvider);
+  final cache = ref.watch(appCacheForAccountProvider(accountId));
   final client = ref.watch(instanceClientProvider);
-  if (avatar == null || client == null) return null;
+  final Capabilities? capabilities;
+  try {
+    capabilities = await ref.watch(capabilitiesProvider.future);
+  } on Object {
+    return cache.read(_avatarCacheKey);
+  }
+  if (capabilities == null || client == null) return null;
+  final avatar = capabilities.avatarUrl;
+  if (avatar == null) {
+    await cache.remove(_avatarCacheKey);
+    if (ref.mounted) ref.invalidate(cachedAccountAvatarProvider(accountId));
+    return null;
+  }
   try {
     final file = await client.getBinary(
       avatar.path,
       query: avatar.queryParameters.isEmpty ? null : avatar.queryParameters,
     );
+    await cache.write(_avatarCacheKey, file.bytes);
+    if (ref.mounted) ref.invalidate(cachedAccountAvatarProvider(accountId));
     return file.bytes;
   } on Object {
-    return null;
+    return cache.read(_avatarCacheKey);
   }
 }, retry: (_, _) => null);
 
@@ -47,11 +75,19 @@ class UserAvatarCircle extends ConsumerWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => AccountAvatarCircle(
-    name: ref.watch(capabilitiesProvider).value?.userName,
-    bytes: ref.watch(userAvatarProvider).value,
-    size: size,
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status = ref.watch(connectionControllerProvider).value;
+    final accountId = ref.watch(activeAccountIdProvider);
+    final caps = ref.watch(capabilitiesProvider);
+    final live = ref.watch(userAvatarProvider);
+    final cached = ref.watch(cachedAccountAvatarProvider(accountId)).value;
+    final accountName = status is Connected ? status.account.userName : null;
+    final name = caps.isLoading
+        ? accountName
+        : (caps.value?.userName ?? accountName);
+    final bytes = live.isLoading ? cached : live.value;
+    return AccountAvatarCircle(name: name, bytes: bytes, size: size);
+  }
 }
 
 /// Circular picture of a user at [size] dp: [bytes] when given, or else

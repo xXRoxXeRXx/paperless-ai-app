@@ -113,4 +113,40 @@ void main() {
       expect(gaps, hasLength(1), reason: '$prefix: even gaps');
     }
   });
+
+  testWidgets('a selected segment rounds all corners large on '
+      'secondaryContainer so no unselected corners peek out', (tester) async {
+    final theme = AppTheme.light();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme,
+        home: const Scaffold(
+          body: AppSegmentedList(
+            selectedIndex: 0,
+            children: [
+              SizedBox(height: 56, child: Text('Active')),
+              SizedBox(height: 56, child: Text('Other')),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final activeMaterial = tester.widget<Material>(
+      find
+          .ancestor(of: find.text('Active'), matching: find.byType(Material))
+          .first,
+    );
+    expect(activeMaterial.color, theme.colorScheme.secondaryContainer);
+    expect(_corners(tester, 'Active'), BorderRadius.circular(16));
+
+    final otherMaterial = tester.widget<Material>(
+      find
+          .ancestor(of: find.text('Other'), matching: find.byType(Material))
+          .first,
+    );
+    expect(otherMaterial.color, theme.colorScheme.itemSurface);
+    expect(_corners(tester, 'Other').topLeft, const Radius.circular(4));
+    expect(_corners(tester, 'Other').bottomLeft, const Radius.circular(16));
+  });
 }
