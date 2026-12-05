@@ -149,20 +149,22 @@ void main() {
 
     await _openOverview(tester, instance);
 
-    expect(find.text('Tax Return 2025'), findsOneWidget);
+    final titleFinder = find.text('Tax Return 2025');
+    expect(titleFinder, findsOneWidget);
+    final titleWidget = tester.widget<Text>(titleFinder);
+    expect(titleWidget.maxLines, 1);
+    expect(titleWidget.overflow, TextOverflow.ellipsis);
     expect(
       find.textContaining('https://fake.instance/share/link1'),
-      findsOneWidget,
+      findsNothing,
     );
-    expect(
-      find.textContaining('Valid until Dec 5, 2024 · Original file'),
-      findsOneWidget,
-    );
-    expect(
-      find.textContaining('2 downloads · last opened Nov 28, 2024'),
-      findsOneWidget,
-    );
-    expect(find.textContaining('Created by alice'), findsOneWidget);
+    final statusFinder = find.text('Valid until Dec 5, 2024 · Original file');
+    expect(statusFinder, findsOneWidget);
+    final statusWidget = tester.widget<Text>(statusFinder);
+    expect(statusWidget.maxLines, 1);
+    expect(statusWidget.overflow, TextOverflow.ellipsis);
+    expect(find.text('2 downloads · last opened Nov 28, 2024'), findsOneWidget);
+    expect(find.text('Created by alice'), findsOneWidget);
     expect(find.text('Rental Contract'), findsNothing);
 
     await tester.tap(find.text('Expired'));
@@ -171,9 +173,9 @@ void main() {
     expect(find.text('Rental Contract'), findsOneWidget);
     expect(
       find.textContaining('https://fake.instance/share/link2'),
-      findsOneWidget,
+      findsNothing,
     );
-    expect(find.textContaining('Created by bob'), findsOneWidget);
+    expect(find.text('Created by bob'), findsOneWidget);
     expect(find.text('Tax Return 2025'), findsNothing);
   });
 
@@ -325,16 +327,13 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    expect(
-      find.textContaining('https://fake.instance/share/slug1'),
-      findsOneWidget,
-    );
+    expect(find.text('Tax Return 2025'), findsNWidgets(2));
 
     // Revoke the newest link from the overview and verify the sheet reflects it.
     await _runLinkAction(tester, 'Revoke');
     await tester.tap(find.text('Revoke').last);
     await tester.pumpAndSettle();
-    expect(find.textContaining('https://fake.instance/share/slug1'), findsNothing);
+    expect(find.text('Tax Return 2025'), findsOneWidget);
 
     await tester.tap(find.text('Tax Return 2025').first);
     await tester.pumpAndSettle();

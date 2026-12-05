@@ -55,9 +55,9 @@ Future<void> handleShareLinkAction(
   }
 }
 
-/// One Share Link row: its URL (and optionally the Document title above it),
-/// status, original-file marker, downloads, last access and creator, with a
-/// menu to copy, share or revoke the link.
+/// One Share Link row: its Document title (in the overview) or URL (in the
+/// per-Document sheet), status, original-file marker, downloads, last access
+/// and creator, with a menu to copy, share or revoke the link.
 class ShareLinkRow extends StatelessWidget {
   const ShareLinkRow({
     super.key,
@@ -73,7 +73,7 @@ class ShareLinkRow extends StatelessWidget {
   final ValueChanged<ShareLinkAction> onAction;
 
   /// When true (in the app-wide overview), shows [ShareLink.documentTitle] as
-  /// the title and moves the URL to the first subtitle line.
+  /// the title and omits the raw URL from the row.
   final bool showDocumentTitle;
 
   /// Optional tap handler on the row (for example, opening the Document).
@@ -99,7 +99,6 @@ class ShareLinkRow extends StatelessWidget {
         l10n.shareLinksFileOriginal,
     ].join(' · ');
     final lines = [
-      if (documentTitle != null) link.url,
       if (status.isNotEmpty) status,
       [
         l10n.shareLinksDownloads(link.downloads),
@@ -107,6 +106,10 @@ class ShareLinkRow extends StatelessWidget {
       ].join(' · '),
       if (createdBy != null) l10n.shareLinksCreatedBy(createdBy),
     ];
+    final firstLine = lines.isEmpty ? null : lines.first;
+    final remainingLines = lines.length > 1
+        ? lines.sublist(1)
+        : const <String>[];
     final usable = !link.expired;
     return AppListItem(
       leading: AppListLeading.tonalIcon(
@@ -116,9 +119,19 @@ class ShareLinkRow extends StatelessWidget {
       // The expired badge sits in the overline slot, above the title.
       overline: link.expired ? l10n.shareLinksExpired : null,
       title: documentTitle ?? link.url,
-      titleMaxLines: 2,
-      subtitle: lines.join('\n'),
-      subtitleMaxLines: lines.length,
+      titleMaxLines: 1,
+      subtitle: firstLine,
+      subtitleMaxLines: 1,
+      below: remainingLines.isEmpty
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final line in remainingLines)
+                  Text(line, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ],
+            ),
       isThreeLine: true,
       onTap: onTap,
       trailing: AppListTrailing.widget(
