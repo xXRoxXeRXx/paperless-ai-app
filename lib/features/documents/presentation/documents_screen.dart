@@ -13,6 +13,7 @@ import '../../../core/widgets/app_refresh.dart';
 import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../shell/presentation/app_shell.dart';
 import '../../upload/presentation/add_document_fab.dart';
 import 'active_filter_chips.dart';
 import 'document_bulk_edit_button.dart';
@@ -28,6 +29,7 @@ import 'document_view_mode.dart';
 import 'documents_search_header.dart';
 import 'library_scope_bar.dart';
 import 'recent_searches.dart';
+import 'semantic_search_controller.dart';
 
 /// The Document list and the Document opened from it.
 ///
@@ -312,12 +314,19 @@ class _DocumentListPane extends ConsumerWidget {
                 : null,
           )
         : FloatingSearchSliverAppBar(
-            leadingPadding: onLeave != null
+            leadingPadding:
+                onLeave != null || AppShellMenu.maybeOpen(context) != null
+                ? AppSpacingTokens.xs
+                : AppSpacingTokens.md,
+            trailingPadding: ref.watch(semanticSearchAvailableProvider)
                 ? AppSpacingTokens.xs
                 : AppSpacingTokens.md,
             child: Row(
               children: [
-                if (onLeave != null) AppBackButton(onPressed: onLeave!),
+                if (onLeave != null) ...[
+                  AppBackButton(onPressed: onLeave!),
+                  const SizedBox(width: AppSpacingTokens.xs),
+                ],
                 Expanded(
                   child: DocumentsSearchHeader(showMenuButton: onLeave == null),
                 ),

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_search_field.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -61,8 +62,10 @@ void searchRecentKeywords(WidgetRef ref, String query) {
   ref.read(documentsSearchDraftProvider.notifier)._pick(query);
 }
 
-/// The keyword search field in the Documents app bar, with an inline button
-/// to open the semantic (RAG) search sheet when the Capabilities allow it.
+/// The keyword search bar row in the Documents app bar, with the menu button
+/// outside its leading edge (when enabled) and a trailing button outside its
+/// trailing edge to open the semantic (RAG) search sheet when the Capabilities
+/// allow it.
 class DocumentsSearchHeader extends ConsumerStatefulWidget {
   const DocumentsSearchHeader({super.key, this.showMenuButton = true});
 
@@ -149,24 +152,35 @@ class _DocumentsSearchHeaderState extends ConsumerState<DocumentsSearchHeader> {
     final semanticAvailable = ref.watch(semanticSearchAvailableProvider);
     final showMenu =
         widget.showMenuButton && AppShellMenu.maybeOpen(context) != null;
-    return AppSearchField(
-      controller: _text,
-      focusNode: _focus,
-      hint: l10n.searchHint,
-      clearTooltip: l10n.searchClear,
-      onSubmitted: _search,
-      onCleared: () => _search(''),
-      // Same container colour as the Overview search bar.
-      backgroundColor: Theme.of(context).colorScheme.itemSurface,
-      leading: showMenu ? const AppShellMenuButton() : null,
-      trailing: [
-        if (semanticAvailable)
+    return Row(
+      children: [
+        if (showMenu) ...[
+          const AppShellMenuButton(),
+          const SizedBox(width: AppSpacingTokens.xs),
+        ],
+        Expanded(
+          child: AppSearchField(
+            controller: _text,
+            focusNode: _focus,
+            hint: l10n.searchHint,
+            clearTooltip: l10n.searchClear,
+            onSubmitted: _search,
+            onCleared: () => _search(''),
+            // Same container colour as the Overview search bar.
+            backgroundColor: Theme.of(context).colorScheme.itemSurface,
+            showLeadingIcon: false,
+            textAlign: TextAlign.center,
+          ),
+        ),
+        if (semanticAvailable) ...[
+          const SizedBox(width: AppSpacingTokens.xs),
           AppIconButton(
             icon: Icons.auto_awesome_outlined,
             tooltip: l10n.semanticToggleOn,
             onPressed: () =>
                 showSemanticSearchSheet(context, initialQuery: _text.text),
           ),
+        ],
       ],
     );
   }

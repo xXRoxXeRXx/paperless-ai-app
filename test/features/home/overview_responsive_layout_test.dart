@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/pinned_documents/pinned_documents_store.dart';
 import 'package:paperless_ai/core/theme/app_tokens.dart';
 import 'package:paperless_ai/features/home/presentation/overview_greeting.dart';
+import 'package:paperless_ai/features/home/presentation/overview_search.dart';
 import 'package:paperless_ai/features/home/presentation/overview_stats.dart';
 import 'package:paperless_ai/features/home/presentation/pinned_documents.dart';
 import 'package:paperless_ai/features/home/presentation/recent_chats.dart';
@@ -150,18 +151,19 @@ void main() {
       'caps and centres OverviewSearch at readingWidth on expanded screens '
       'while keeping it full-width on compact screens',
       (tester) async {
-        // Compact: full-width (minus 16dp horizontal padding on each side).
+        // Compact: full-width (minus 4dp horizontal padding on each side for
+        // the leading menu and trailing avatar icon buttons).
         await _pumpOverview(tester, viewport: const Size(600, 900));
         final compactAppBarRect = tester.getRect(find.byType(AppBar));
         final compactSearchRect = tester.getRect(
           find.descendant(
             of: find.byType(SliverAppBar),
-            matching: find.byType(SearchBar),
+            matching: find.byType(OverviewSearch),
           ),
         );
         expect(
           compactSearchRect.width,
-          closeTo(compactAppBarRect.width - 2 * AppSpacingTokens.md, 1),
+          closeTo(compactAppBarRect.width - 2 * AppSpacingTokens.xs, 1),
         );
 
         // Expanded: capped at AppBreakpoints.readingWidth and horizontally centred.
@@ -170,7 +172,7 @@ void main() {
         final wideSearchRect = tester.getRect(
           find.descendant(
             of: find.byType(SliverAppBar),
-            matching: find.byType(SearchBar),
+            matching: find.byType(OverviewSearch),
           ),
         );
         expect(wideSearchRect.width, closeTo(AppBreakpoints.readingWidth, 1));

@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/widgets/app_search_field.dart';
 import 'package:paperless_ai/core/widgets/app_thumbnail.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
@@ -390,8 +391,24 @@ void main() {
       ),
       findsNothing,
     );
-    final searchBar = find.byType(SearchBar);
+    final searchBar = find.byType(AppSearchField);
     expect(searchBar, findsOneWidget);
+    expect(
+      find.descendant(of: searchBar, matching: find.byIcon(Icons.menu)),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: searchBar, matching: find.byIcon(Icons.search)),
+      findsNothing,
+    );
+    expect(
+      tester
+          .widget<TextField>(
+            find.descendant(of: searchBar, matching: find.byType(TextField)),
+          )
+          .textAlign,
+      TextAlign.center,
+    );
     final initialTop = tester.getTopLeft(searchBar).dy;
 
     final scrimFinder = find.byKey(const Key('documents-status-bar-scrim'));

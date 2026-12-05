@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/widgets/app_search_field.dart';
 import 'package:paperless_ai/features/documents/presentation/document_detail_screen.dart';
 import 'package:paperless_ai/features/documents/presentation/semantic_search_sheet.dart';
 
@@ -99,13 +100,20 @@ void main() {
       final instance = _withSources();
       await _openDocuments(tester, instance);
 
-      // RAG icon sits inside the SearchBar.
+      // RAG icon sits in the SliverAppBar outside the search pill, to its right.
+      final searchField = find.byType(AppSearchField);
+      final ragButton = find.byTooltip('Search by meaning');
       expect(
-        find.descendant(
-          of: find.byType(SearchBar),
-          matching: find.byTooltip('Search by meaning'),
-        ),
+        find.descendant(of: find.byType(SliverAppBar), matching: ragButton),
         findsOneWidget,
+      );
+      expect(
+        find.descendant(of: searchField, matching: ragButton),
+        findsNothing,
+      );
+      expect(
+        tester.getRect(ragButton).left,
+        greaterThanOrEqualTo(tester.getRect(searchField).right),
       );
 
       await _openSemanticSheet(tester);

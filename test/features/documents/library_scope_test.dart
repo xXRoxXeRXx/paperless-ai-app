@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/widgets/app_menu_chip.dart';
+import 'package:paperless_ai/core/widgets/app_search_field.dart';
 import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
 
 import '../../support/app_shell.dart';
@@ -57,7 +58,7 @@ void main() {
   ) async {
     await _openDocuments(tester, _withTwoLibraries());
 
-    final search = tester.getRect(find.byType(SearchBar));
+    final search = tester.getRect(find.byType(AppSearchField));
     final chip = tester.getRect(find.byType(AppMenuChip<int?>));
     final firstRow = tester.getRect(find.byType(AppListSegment).first);
     expect(firstRow.top - chip.bottom, closeTo(chip.top - search.bottom, 1));

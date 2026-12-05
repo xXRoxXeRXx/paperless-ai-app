@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/theme/app_theme.dart';
 import 'package:paperless_ai/core/widgets/app_brand.dart';
+import 'package:paperless_ai/core/widgets/app_search_field.dart';
 import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
 import 'package:paperless_ai/features/documents/presentation/documents_search_header.dart';
 
@@ -33,8 +34,8 @@ Future<void> _startConnected(
 
 void main() {
   group('header', () {
-    testWidgets('shows logo left, search field beside it and avatar on the '
-        'right, all vertically centred', (tester) async {
+    testWidgets('shows menu left, centred search field in the middle and '
+        'avatar on the right, all vertically centred', (tester) async {
       final instance = FakeInstance();
       instance.keys[FakeInstance.validKey] = const FakeApiKey(hasAvatar: true);
       await _startConnected(tester, instance);
@@ -42,19 +43,39 @@ void main() {
       final appBar = find.byType(SliverAppBar);
       final search = find.descendant(
         of: appBar,
-        matching: find.byType(SearchBar),
+        matching: find.byType(AppSearchField),
+      );
+      final menu = find.descendant(
+        of: appBar,
+        matching: find.byIcon(Icons.menu),
       );
       final avatar = find.descendant(
-        of: search,
+        of: appBar,
         matching: find.byType(CircleAvatar),
       );
       expect(search, findsOneWidget);
+      expect(menu, findsOneWidget);
       expect(avatar, findsOneWidget);
+      expect(
+        find.descendant(of: search, matching: find.byIcon(Icons.menu)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: search, matching: find.byIcon(Icons.search)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: search, matching: find.byType(CircleAvatar)),
+        findsNothing,
+      );
       final appBarRect = tester.getRect(find.byType(AppBar));
+      final menuRect = tester.getRect(menu);
       final searchRect = tester.getRect(search);
       final avatarRect = tester.getRect(avatar);
+      expect(menuRect.center.dy, closeTo(searchRect.center.dy, 1));
       expect(avatarRect.center.dy, closeTo(searchRect.center.dy, 1));
-      expect(avatarRect.right, lessThanOrEqualTo(searchRect.right));
+      expect(menuRect.right, lessThanOrEqualTo(searchRect.left));
+      expect(avatarRect.left, greaterThanOrEqualTo(searchRect.right));
       expect(
         searchRect.left - appBarRect.left,
         closeTo(appBarRect.right - searchRect.right, 1),
@@ -143,21 +164,23 @@ void main() {
       expect(find.widgetWithText(AppBar, 'Accounts'), findsOneWidget);
     });
 
-    testWidgets('the app bar shows a full-width search bar with the avatar '
-        'inside it and no logo, "Paperless-AI" text or version', (
-      tester,
-    ) async {
+    testWidgets('the app bar shows a search field with the avatar outside it '
+        'and no logo, "Paperless-AI" text or version', (tester) async {
       await _startConnected(tester, FakeInstance(version: '4.6.1'));
 
       final appBar = find.byType(SliverAppBar);
       final searchBar = find.descendant(
         of: appBar,
-        matching: find.byType(SearchBar),
+        matching: find.byType(AppSearchField),
       );
       expect(searchBar, findsOneWidget);
       expect(
-        find.descendant(of: searchBar, matching: find.byType(CircleAvatar)),
+        find.descendant(of: appBar, matching: find.byType(CircleAvatar)),
         findsOneWidget,
+      );
+      expect(
+        find.descendant(of: searchBar, matching: find.byType(CircleAvatar)),
+        findsNothing,
       );
       expect(
         find.descendant(of: appBar, matching: find.byType(AppBrandMark)),
@@ -206,7 +229,7 @@ void main() {
       _saveChat(history, 'archive-3', 'Third question', day: 3);
       await _startConnected(tester, instance, history: history);
 
-      final searchBar = find.byType(SearchBar);
+      final searchBar = find.byType(AppSearchField);
       expect(searchBar, findsOneWidget);
       final initialTop = tester.getTopLeft(searchBar).dy;
 
@@ -355,15 +378,27 @@ void main() {
         find.descendant(of: find.byType(SliverAppBar), matching: field),
         findsOneWidget,
       );
-      final searchBarFinder = find.byType(SearchBar);
-      final bar = tester.widget<SearchBar>(searchBarFinder);
+      final searchBarFinder = find.byType(AppSearchField);
+      final material = tester.widget<Material>(
+        find
+            .descendant(of: searchBarFinder, matching: find.byType(Material))
+            .first,
+      );
       final colors = Theme.of(tester.element(searchBarFinder)).colorScheme;
-      expect(bar.elevation?.resolve({}), 0);
+      expect(material.elevation, 0);
+      expect(material.color, colors.itemSurface);
+      expect(tester.widget<TextField>(field).textAlign, TextAlign.center);
       expect(
-        find.descendant(of: searchBarFinder, matching: find.byIcon(Icons.menu)),
+        find.descendant(
+          of: find.byType(SliverAppBar),
+          matching: find.byIcon(Icons.menu),
+        ),
         findsOneWidget,
       );
-      expect(bar.backgroundColor?.resolve({}), colors.itemSurface);
+      expect(
+        find.descendant(of: searchBarFinder, matching: find.byIcon(Icons.menu)),
+        findsNothing,
+      );
       expect(
         tester.getTopLeft(field).dy,
         lessThan(tester.getTopLeft(find.text('Good morning anna')).dy),

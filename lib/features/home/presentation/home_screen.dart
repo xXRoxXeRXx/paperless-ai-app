@@ -9,6 +9,7 @@ import '../../../core/widgets/app_segmented_list.dart';
 import '../../calendar/presentation/calendar_providers.dart';
 import '../../connection/presentation/capabilities_state_view.dart';
 import '../../documents/presentation/pinned_documents_controller.dart';
+import '../../shell/presentation/app_shell.dart';
 import '../../upload/presentation/add_document_fab.dart';
 import 'overview_greeting.dart';
 import 'overview_search.dart';
@@ -66,10 +67,17 @@ class HomeScreen extends ConsumerWidget {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final wide = constraints.maxWidth >= AppBreakpoints.expanded;
+              final hasMenu = AppShellMenu.maybeOpen(context) != null;
               return CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
                   FloatingSearchSliverAppBar(
+                    leadingPadding: !wide && hasMenu
+                        ? AppSpacingTokens.xs
+                        : AppSpacingTokens.md,
+                    trailingPadding: !wide
+                        ? AppSpacingTokens.xs
+                        : AppSpacingTokens.md,
                     child: wide
                         ? Center(
                             child: ConstrainedBox(

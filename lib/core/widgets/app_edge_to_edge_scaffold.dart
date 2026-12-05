@@ -80,10 +80,12 @@ class FloatingSearchSliverAppBar extends StatelessWidget {
     super.key,
     required this.child,
     this.leadingPadding = AppSpacingTokens.md,
+    this.trailingPadding = AppSpacingTokens.md,
   });
 
   final Widget child;
   final double leadingPadding;
+  final double trailingPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -95,10 +97,10 @@ class FloatingSearchSliverAppBar extends StatelessWidget {
       toolbarHeight: AppSizeTokens.searchBar + AppSpacingTokens.sm,
       systemOverlayStyle: overlayStyle,
       title: Padding(
-        padding: EdgeInsets.fromLTRB(
+        padding: EdgeInsetsDirectional.fromSTEB(
           leadingPadding,
           AppSpacingTokens.sm,
-          AppSpacingTokens.md,
+          trailingPadding,
           0,
         ),
         child: child,
