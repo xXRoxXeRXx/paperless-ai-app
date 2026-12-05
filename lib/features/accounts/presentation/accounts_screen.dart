@@ -82,9 +82,7 @@ class _ActiveAccountRow extends ConsumerWidget {
       monospaceSubtitle: true,
       titleMaxLines: 1,
       subtitleMaxLines: 1,
-      trailing: AppListTrailing.widget(
-        Icon(Icons.check, semanticLabel: l10n.accountsActive),
-      ),
+      trailing: const AppListTrailing.icon(Icons.chevron_right),
       onTap: () => context.push(AppRoutes.instance),
     );
   }

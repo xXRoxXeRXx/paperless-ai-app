@@ -304,8 +304,8 @@ void main() {
       expect(find.byType(TextButton), findsNothing);
     });
 
-    testWidgets('Account group is at the top with avatar, and Sign out uses '
-        'the logout icon in the error tone', (tester) async {
+    testWidgets('Settings has no account row or Sign out and all rows lead '
+        'with tonal circles', (tester) async {
       tallScreen(tester);
       await pumpTestApp(
         tester,
@@ -314,23 +314,13 @@ void main() {
       );
       await openSettings(tester);
 
-      final accountTop = tester.getTopLeft(find.text(FakeInstance.baseUrl)).dy;
-      final appearanceTop = tester.getTopLeft(find.text('Appearance')).dy;
-      expect(accountTop, lessThan(appearanceTop));
+      expect(find.text(FakeInstance.baseUrl), findsNothing);
+      expect(find.text('Sign out'), findsNothing);
+      expect(find.byType(CircleAvatar), findsNothing);
 
-      // Account row leads with CircleAvatar (also a circular DecoratedBox);
-      // all other rows lead with tonal circles.
       final rows = tester.widgetList(find.byType(ListTile)).length;
-      expect(rows, greaterThan(5));
+      expect(rows, greaterThan(4));
       expect(_tonalCircles.evaluate().length, rows);
-      expect(find.byType(CircleAvatar), findsOneWidget);
-
-      final colors = Theme.of(tester.element(find.text('Sign out')))
-          .colorScheme;
-      expect(
-        tester.widget<Icon>(find.byIcon(Icons.logout)).color,
-        colors.onErrorContainer,
-      );
     });
   });
 
@@ -385,27 +375,17 @@ void main() {
       logs: logs,
     );
 
-    /// Opens the Instance page from its row in Settings.
+    /// Opens the Instance page from the active account row in Accounts.
     Future<void> openInstance(WidgetTester tester) async {
-      await scrollTo(tester, find.text(FakeInstance.baseUrl));
-      await tester.tap(find.text(FakeInstance.baseUrl));
+      await tester.tap(find.byTooltip('Accounts'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.chevron_right));
       await tester.pumpAndSettle();
     }
 
-    testWidgets('Settings shows the account row with user and address', (
-      tester,
-    ) async {
-      await startConnected(tester);
-      await openSettings(tester);
-
-      expect(find.text(FakeInstance.baseUrl), findsOneWidget);
-      expect(find.text('anna'), findsOneWidget);
-      expect(find.text('Built-in Archive'), findsNothing);
-      expect(find.text('Check again'), findsNothing);
-    });
-
-    testWidgets('the account row opens the Instance page with account header, '
-        'instance details, capabilities and check again', (tester) async {
+    testWidgets('the active account row opens the Instance page with account '
+        'header, Sign out above instance details, capabilities and check again',
+        (tester) async {
       tallScreen(tester);
       final instance = FakeInstance();
       instance.keys[FakeInstance.validKey] = const FakeApiKey(
@@ -415,13 +395,28 @@ void main() {
         scopes: {'read', 'chat'},
       );
       await startConnected(tester, instance: instance);
-      await openSettings(tester);
       await openInstance(tester);
 
       expect(find.widgetWithText(AppBar, 'Instance'), findsOneWidget);
       expect(find.text('Anna Schmidt'), findsOneWidget);
       expect(find.text('@anna'), findsOneWidget);
       expect(find.text('Administrator'), findsOneWidget);
+      expect(find.text('Sign out'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Sign out')).dy,
+        greaterThan(tester.getTopLeft(find.text('Anna Schmidt')).dy),
+      );
+      expect(
+        tester.getTopLeft(find.text('Sign out')).dy,
+        lessThan(tester.getTopLeft(find.text(FakeInstance.baseUrl)).dy),
+      );
+      final colors = Theme.of(
+        tester.element(find.text('Sign out')),
+      ).colorScheme;
+      expect(
+        tester.widget<Icon>(find.byIcon(Icons.logout)).color,
+        colors.onErrorContainer,
+      );
       expect(find.text(FakeInstance.baseUrl), findsOneWidget);
       expect(find.text('Built-in Archive'), findsOneWidget);
       expect(find.text('4.8.0'), findsOneWidget);
@@ -440,7 +435,6 @@ void main() {
       tallScreen(tester);
       final instance = FakeInstance(archiveMode: FakeArchiveMode.paperless);
       await startConnected(tester, instance: instance);
-      await openSettings(tester);
       await openInstance(tester);
 
       expect(find.text('Companion Mode'), findsOneWidget);
@@ -451,7 +445,6 @@ void main() {
       tallScreen(tester);
       final instance = FakeInstance();
       await startConnected(tester, instance: instance);
-      await openSettings(tester);
       await openInstance(tester);
       expect(find.text('anna'), findsOneWidget);
 
@@ -472,15 +465,14 @@ void main() {
         instance: instance,
         store: FakeCredentialStore(fakeInstanceCredentials),
       );
-      await tester.tap(find.byTooltip('Navigationsmenü öffnen'));
+      await tester.tap(find.byTooltip('Konten'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Einstellungen'));
+      await tester.tap(find.byIcon(Icons.chevron_right));
       await tester.pumpAndSettle();
-      expect(find.text('Abmelden'), findsOneWidget);
-      expect(find.text('Trennen'), findsNothing);
-      await openInstance(tester);
 
       expect(find.widgetWithText(AppBar, 'Instanz'), findsOneWidget);
+      expect(find.text('Abmelden'), findsOneWidget);
+      expect(find.text('Trennen'), findsNothing);
       expect(find.text('Companion-Modus'), findsOneWidget);
       expect(find.text('Erneut prüfen'), findsOneWidget);
     });
@@ -520,9 +512,8 @@ void main() {
         history: history,
         logs: logs,
       );
-      await openSettings(tester);
+      await openInstance(tester);
 
-      await scrollTo(tester, find.text('Sign out'));
       await tester.tap(find.text('Sign out'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(TextButton, 'Sign out'));
@@ -556,10 +547,9 @@ void main() {
         cache: cache,
         history: history,
       );
-      await openSettings(tester);
+      await openInstance(tester);
       instance.networkFailure = FakeNetworkFailure.unreachable;
 
-      await scrollTo(tester, find.text('Sign out'));
       await tester.tap(find.text('Sign out'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(TextButton, 'Sign out'));
@@ -574,9 +564,8 @@ void main() {
     testWidgets('cancelling sign out keeps the connection', (tester) async {
       final store = FakeCredentialStore(fakeInstanceCredentials);
       await startConnected(tester, store: store);
-      await openSettings(tester);
+      await openInstance(tester);
 
-      await scrollTo(tester, find.text('Sign out'));
       await tester.tap(find.text('Sign out'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cancel'));

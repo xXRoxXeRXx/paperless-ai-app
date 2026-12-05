@@ -79,7 +79,7 @@ void main() {
     final shortcuts = FakeAppShortcuts();
     await _start(tester, shortcuts);
 
-    await signOutFromSettings(tester);
+    await signOutFromAccounts(tester);
 
     expect(find.text('Connect to an Instance'), findsOneWidget);
     expect(shortcuts.items, isEmpty);

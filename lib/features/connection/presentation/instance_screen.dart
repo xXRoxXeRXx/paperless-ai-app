@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/capabilities/capabilities_text.dart';
 import '../../../core/connection/connection_controller.dart';
@@ -8,15 +10,17 @@ import '../../../core/instance/instance_error_text.dart';
 import '../../../core/instance/session_info.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
-/// The connected account and Instance: account header, Instance details
-/// (address, archive mode, Paperless-AI version), detected Capabilities,
-/// and a "check again" action. Opened from the Instance row of Settings.
+/// The connected account and Instance: account header, signing out, Instance
+/// details (address, archive mode, Paperless-AI version), detected
+/// Capabilities, and a "check again" action. Opened from the active Account
+/// row of Accounts.
 ///
 /// The Instance does not tell when a key expires, so no expiry is shown.
 class InstanceScreen extends ConsumerWidget {
@@ -54,6 +58,8 @@ class InstanceScreen extends ConsumerWidget {
               _AccountHeader(caps: caps),
               const SizedBox(height: AppSpacingTokens.lg),
             ],
+            const AppSegmentedList(children: [_SignOutRow()]),
+            const SizedBox(height: AppSpacingTokens.lg),
             AppSegmentedList(
               children: [
                 AppListItem(
@@ -190,6 +196,45 @@ class InstanceScreen extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Signing out of the active Account, after a confirmation: wipes its
+/// credentials and data from the device and continues with the next
+/// Account, or, after the last one, also wipes the local logs and returns
+/// to the start screen.
+class _SignOutRow extends ConsumerWidget {
+  const _SignOutRow();
+
+  Future<void> _confirmSignOut(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
+    final router = GoRouter.of(context);
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: l10n.disconnectConfirmTitle,
+      body: l10n.disconnectConfirmBody,
+      confirmLabel: l10n.disconnectButton,
+    );
+    if (!confirmed) return;
+    await ref.read(connectionControllerProvider.notifier).disconnect();
+    // The next Account on the device continues, if there is one.
+    final stillConnected =
+        ref.read(connectionControllerProvider).value is Connected;
+    router.go(stillConnected ? AppRoutes.home : AppRoutes.start);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    return AppListItem(
+      leading: const AppListLeading.tonalIcon(
+        Icons.logout,
+        tone: AppIconTone.error,
+      ),
+      title: l10n.disconnectButton,
+      subtitle: l10n.disconnectSubtitle,
+      onTap: () => _confirmSignOut(context, ref),
     );
   }
 }

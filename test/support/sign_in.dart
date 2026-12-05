@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'app_shell.dart';
 import 'fake_instance.dart';
 
 /// Signs in to the [FakeInstance] with its valid username and password,
@@ -30,12 +29,14 @@ Future<void> signInFromStart(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// Signs out of the active Account from Settings, confirming the prompt.
-Future<void> signOutFromSettings(WidgetTester tester) async {
-  await openSettings(tester);
-  final signOut = find.text('Sign out');
-  await tester.scrollUntilVisible(signOut, 100);
-  await tester.tap(signOut);
+/// Signs out of the active Account from Accounts → Instance, confirming the
+/// prompt.
+Future<void> signOutFromAccounts(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Accounts'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byIcon(Icons.chevron_right));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Sign out'));
   await tester.pumpAndSettle();
   await tester.tap(find.widgetWithText(TextButton, 'Sign out'));
   await tester.pumpAndSettle();

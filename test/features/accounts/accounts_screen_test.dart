@@ -5,7 +5,6 @@ import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/widgets/app_list_item.dart';
 
-import '../../support/app_shell.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/test_app.dart';
@@ -70,6 +69,8 @@ void main() {
       lessThan(tester.getTopLeft(find.text('bob')).dy),
     );
     expect(find.text(FakeInstance.baseUrl), findsNWidgets(2));
+    expect(find.byIcon(Icons.chevron_right), findsOneWidget);
+    expect(find.byIcon(Icons.check), findsNothing);
     expect(find.text('Add account'), findsOneWidget);
     expect(find.text('Settings'), findsNothing);
   });
@@ -145,11 +146,11 @@ void main() {
       'with that one instead of the start screen', (tester) async {
     final store = _twoAccounts();
     await pumpTestApp(tester, instance: _instance(), store: store);
-    await openSettings(tester);
+    await _openAccounts(tester);
+    await tester.tap(find.text('Anna Schmidt'));
+    await tester.pumpAndSettle();
 
-    final signOut = find.text('Sign out');
-    await tester.scrollUntilVisible(signOut, 100);
-    await tester.tap(signOut);
+    await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Sign out'));
     await tester.pumpAndSettle();

@@ -96,7 +96,7 @@ void main() {
       store: FakeCredentialStore(_credentials),
       shareIntake: intake,
     );
-    await signOutFromSettings(tester);
+    await signOutFromAccounts(tester);
 
     intake.share([fakeUploadFile('Letter.pdf')]);
     await tester.pumpAndSettle();
