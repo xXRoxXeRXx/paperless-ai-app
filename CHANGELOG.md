@@ -7,8 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-05
+
 ### Added
+- **German localization** (`de`) across the entire app.
 - **Share links overview** across all Documents on Paperless-AI 4.9.0+ (Built-in Archive with share links switched on): open *Share links* from the navigation rail to audit active and expired Share Links across your writable Libraries, open their Document, copy or share active links, and revoke links with confirmation.
+- **iOS Share Extension** target and entitlements for sharing files directly into the app on iOS.
+
+### Changed
+- Move app bar icons (navigation menu, user avatar, semantic search) outside the Overview and Documents search fields and centre the search bar text.
+- Move Instance details and Sign out from Settings into the Accounts screen and remove the redundant Settings entry from Accounts.
+- Use regular Roboto font instead of monospace for URLs and version strings.
+- Use native Android calendar intent when adding a Calendar date to the device calendar and remove the redundant Calendar app bar title.
+
+### Fixed
+- Align the navigation rail menu button to the exact same position across all four top-level tabs (Overview, Documents, Chat, Calendar) on compact and expanded screens.
+- Preserve rounded segment corners on selected list items and keep cached account avatars when switching accounts.
+- Hide raw share link URLs in the Share links overview and ellipsize single-line rows.
 
 ## [0.5.0] - 2026-12-02
 
