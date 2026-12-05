@@ -6,7 +6,9 @@ import 'package:paperless_ai/features/calendar/presentation/calendar_screen.dart
 
 import '../../support/app_shell.dart';
 import '../../support/fake_credential_store.dart';
+import '../../support/fake_device_calendar.dart';
 import '../../support/fake_instance.dart';
+import '../../support/fake_share_service.dart';
 import '../../support/test_app.dart';
 
 /// Friday, 27 November 2026, in the morning.
@@ -37,12 +39,16 @@ Future<void> _startConnected(
   WidgetTester tester,
   FakeInstance instance, {
   Locale locale = const Locale('en'),
+  FakeDeviceCalendar? deviceCalendar,
+  FakeShareService? share,
 }) => pumpTestApp(
   tester,
   locale: locale,
   now: _now,
   instance: instance,
   store: FakeCredentialStore(fakeInstanceCredentials),
+  deviceCalendar: deviceCalendar,
+  share: share,
 );
 
 /// The [action] button beside the Overview heading [heading].
@@ -225,6 +231,7 @@ void main() {
       await _openCalendar(tester);
 
       expect(find.byType(CalendarScreen), findsOneWidget);
+      expect(find.widgetWithText(AppBar, 'Calendar'), findsNothing);
       expect(find.byType(AppButtonGroup<CalendarRange>), findsOneWidget);
       expect(
         find.text(
@@ -321,6 +328,83 @@ void main() {
         isEmpty,
       );
     });
+
+    testWidgets('Add to calendar uses the native calendar intent when '
+        'supported', (tester) async {
+      final deviceCalendar = FakeDeviceCalendar(handled: true);
+      final share = FakeShareService();
+      await _startConnected(
+        tester,
+        _calendarInstance(),
+        deviceCalendar: deviceCalendar,
+        share: share,
+      );
+      await _openCalendar(tester);
+
+      final buttons = find.byTooltip('Add to calendar');
+      await tester.tap(buttons.first);
+      await tester.pumpAndSettle();
+
+      expect(share.shared, isEmpty);
+      expect(deviceCalendar.added, hasLength(1));
+      final timed = deviceCalendar.added.single;
+      expect(timed.title, 'Car inspection');
+      expect(timed.description, 'From the Document: Garage letter');
+      expect(timed.allDay, isFalse);
+      expect(timed.start, DateTime(2026, 11, 27, 9, 30));
+      expect(timed.end, DateTime(2026, 11, 27, 10, 30));
+
+      await tester.tap(buttons.at(1));
+      await tester.pumpAndSettle();
+
+      expect(deviceCalendar.added, hasLength(2));
+      final allDay = deviceCalendar.added.last;
+      expect(allDay.title, 'Rent due');
+      expect(allDay.allDay, isTrue);
+      expect(allDay.start, DateTime.utc(2026, 11, 28));
+      expect(allDay.end, DateTime.utc(2026, 11, 29));
+    });
+
+    testWidgets('Add to calendar falls back to sharing an .ics file when the '
+        'platform has no native insert', (tester) async {
+      final deviceCalendar = FakeDeviceCalendar(handled: false);
+      final share = FakeShareService();
+      await _startConnected(
+        tester,
+        _calendarInstance(),
+        deviceCalendar: deviceCalendar,
+        share: share,
+      );
+      await _openCalendar(tester);
+
+      await tester.tap(find.byTooltip('Add to calendar').first);
+      await tester.pumpAndSettle();
+
+      expect(deviceCalendar.added, isEmpty);
+      expect(share.shared, hasLength(1));
+      expect(share.shared.single.name, 'Car inspection.ics');
+      expect(share.shared.single.mimeType, 'text/calendar');
+    });
+
+    testWidgets('Add to calendar shows an error when no calendar app is '
+        'available', (tester) async {
+      final deviceCalendar = FakeDeviceCalendar()
+        ..error = StateError('No calendar app');
+      await _startConnected(
+        tester,
+        _calendarInstance(),
+        deviceCalendar: deviceCalendar,
+      );
+      await _openCalendar(tester);
+
+      await tester.tap(find.byTooltip('Add to calendar').first);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Could not hand the date to a calendar app'),
+        findsOneWidget,
+      );
+    });
   });
 
   testWidgets('German: the Overview section and the Calendar are '
@@ -348,7 +432,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(seeAll);
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(AppBar, 'Kalender'), findsOneWidget);
+    expect(find.byType(CalendarScreen), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Kalender'), findsNothing);
     expect(
       find.text('Termine, Fälligkeiten und Fristen aus deinen Dokumenten.'),
       findsOneWidget,

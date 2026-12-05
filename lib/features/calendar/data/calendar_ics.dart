@@ -39,6 +39,24 @@ String calendarEventIcs(
   return lines.map((line) => '${_fold(line)}\r\n').join();
 }
 
+/// Start, exclusive end and all-day flag for handing [event] to a calendar
+/// app: UTC midnight to next UTC midnight for an all-day date, or one hour
+/// from its local time.
+({DateTime start, DateTime end, bool allDay}) calendarEventSpan(
+  CalendarEvent event,
+) {
+  final start = _startOf(event);
+  if (start == null) {
+    final day = event.day;
+    return (
+      start: DateTime.utc(day.year, day.month, day.day),
+      end: DateTime.utc(day.year, day.month, day.day + 1),
+      allDay: true,
+    );
+  }
+  return (start: start, end: start.add(_timedEventLength), allDay: false);
+}
+
 /// When a timed [event] starts; null for an all-day one, and for a time
 /// that is not `HH:MM`.
 DateTime? _startOf(CalendarEvent event) {

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/app/app.dart';
 import 'package:paperless_ai/core/app_info/app_version.dart';
 import 'package:paperless_ai/core/app_info/device_name.dart';
+import 'package:paperless_ai/core/calendar/device_calendar.dart';
 import 'package:paperless_ai/core/clock/now.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
@@ -29,6 +30,7 @@ import 'fake_app_log_store.dart';
 import 'fake_app_shortcuts.dart';
 import 'fake_chat_history_store.dart';
 import 'fake_credential_store.dart';
+import 'fake_device_calendar.dart';
 import 'fake_document_picker.dart';
 import 'fake_document_scanner.dart';
 import 'fake_link_opener.dart';
@@ -51,6 +53,7 @@ Future<void> pumpTestApp(
   FakeCredentialStore? store,
   FakeAppCache? cache,
   FakeShareService? share,
+  FakeDeviceCalendar? deviceCalendar,
   FakeChatHistoryStore? history,
   FakePinnedDocumentsStore? pinnedDocuments,
   FakeDocumentPicker? picker,
@@ -92,6 +95,9 @@ Future<void> pumpTestApp(
           accountStores: accountStores,
         ),
         shareServiceProvider.overrideWithValue(share ?? FakeShareService()),
+        deviceCalendarProvider.overrideWithValue(
+          deviceCalendar ?? FakeDeviceCalendar(),
+        ),
         documentPickerProvider.overrideWithValue(
           picker ?? FakeDocumentPicker(),
         ),

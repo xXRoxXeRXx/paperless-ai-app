@@ -1,8 +1,10 @@
 package io.github.xxroxxerxx.paperless_ai
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.provider.CalendarContract
 import android.provider.Settings
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -18,6 +20,7 @@ class MainActivity : FlutterFragmentActivity() {
         super.configureFlutterEngine(flutterEngine)
         registerCameraChannel(flutterEngine)
         registerAppLockChannel(flutterEngine)
+        registerCalendarChannel(flutterEngine)
     }
 
     /**
@@ -63,6 +66,51 @@ class MainActivity : FlutterFragmentActivity() {
                         ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         startActivity(intent)
                         result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    /**
+     * Opens the device's calendar app on a pre-filled new-event screen via
+     * `Intent.ACTION_INSERT` and `CalendarContract.Events.CONTENT_URI`, which
+     * requires no calendar permission. Paired with `DeviceCalendarChannel` in
+     * lib/core/calendar/device_calendar.dart.
+     */
+    private fun registerCalendarChannel(flutterEngine: FlutterEngine) {
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "paperless_ai/calendar")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "addEvent" -> {
+                        val title = call.argument<String>("title")
+                        val description = call.argument<String>("description")
+                        val beginTime = call.argument<Number>("beginTime")?.toLong()
+                        val endTime = call.argument<Number>("endTime")?.toLong()
+                        val allDay = call.argument<Boolean>("allDay") ?: false
+                        if (title == null || beginTime == null || endTime == null) {
+                            result.error("INVALID_ARGS", "Missing event fields", null)
+                            return@setMethodCallHandler
+                        }
+                        val intent = Intent(Intent.ACTION_INSERT).apply {
+                            data = CalendarContract.Events.CONTENT_URI
+                            putExtra(CalendarContract.Events.TITLE, title)
+                            if (description != null) {
+                                putExtra(CalendarContract.Events.DESCRIPTION, description)
+                            }
+                            putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, beginTime)
+                            putExtra(CalendarContract.EXTRA_EVENT_END_TIME, endTime)
+                            putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, allDay)
+                            if (allDay) {
+                                putExtra(CalendarContract.Events.EVENT_TIMEZONE, "UTC")
+                            }
+                        }
+                        try {
+                            startActivity(intent)
+                            result.success(true)
+                        } catch (_: ActivityNotFoundException) {
+                            result.error("NO_CALENDAR_APP", "No calendar app available", null)
+                        }
                     }
                     else -> result.notImplemented()
                 }

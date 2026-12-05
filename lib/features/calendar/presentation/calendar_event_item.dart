@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
+import '../../../core/calendar/device_calendar.dart';
 import '../../../core/clock/now.dart';
 import '../../../core/share/share_service.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -63,9 +64,10 @@ class CalendarEventItem extends ConsumerWidget {
   }
 }
 
-/// Hands [event] to the device's calendar app as an iCalendar file
-/// through the share sheet, so the user picks the calendar app and no
-/// calendar permission is needed. Says so when that failed.
+/// Hands [event] to the device's calendar app without needing calendar
+/// permissions: on Android via the native `ACTION_INSERT` calendar intent,
+/// and on other platforms (such as iOS) as an iCalendar file through the
+/// share sheet. Says so when that failed.
 Future<void> addToDeviceCalendar(
   BuildContext context,
   WidgetRef ref,
@@ -73,14 +75,28 @@ Future<void> addToDeviceCalendar(
 ) async {
   final l10n = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.of(context);
-  final ics = calendarEventIcs(
-    event,
-    description: l10n.calendarIcsDescription(
-      event.documentTitle ?? l10n.calendarUntitledDocument,
-    ),
-    stamp: ref.read(nowProvider)(),
+  final description = l10n.calendarIcsDescription(
+    event.documentTitle ?? l10n.calendarUntitledDocument,
   );
+  final span = calendarEventSpan(event);
   try {
+    final handled = await ref
+        .read(deviceCalendarProvider)
+        .addEvent(
+          DeviceCalendarEvent(
+            title: event.title,
+            description: description,
+            start: span.start,
+            end: span.end,
+            allDay: span.allDay,
+          ),
+        );
+    if (handled) return;
+    final ics = calendarEventIcs(
+      event,
+      description: description,
+      stamp: ref.read(nowProvider)(),
+    );
     await ref
         .read(shareServiceProvider)
         .share(

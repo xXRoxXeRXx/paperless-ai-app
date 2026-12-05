@@ -60,14 +60,14 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
     if (capabilities.isLoading) {
       return Scaffold(
-        appBar: AppBar(leading: menuLeading, title: Text(l10n.calendarTitle)),
+        appBar: AppBar(leading: menuLeading),
         body: const AppStateView.loading(),
       );
     }
 
     if (unavailable != null) {
       return Scaffold(
-        appBar: AppBar(leading: menuLeading, title: Text(l10n.calendarTitle)),
+        appBar: AppBar(leading: menuLeading),
         body: AppStateView(
           icon: Icons.calendar_month_outlined,
           title: l10n.calendarTitle,
@@ -81,7 +81,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final today = ref.watch(nowProvider)();
 
     return Scaffold(
-      appBar: AppBar(leading: menuLeading, title: Text(l10n.calendarTitle)),
+      appBar: AppBar(leading: menuLeading),
       body: switch (events) {
         AsyncValue(value: final all?) => AppRefresh(
           onRefresh: _refresh,

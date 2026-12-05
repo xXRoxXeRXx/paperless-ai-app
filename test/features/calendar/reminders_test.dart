@@ -9,6 +9,7 @@ import 'package:paperless_ai/features/calendar/presentation/calendar_screen.dart
 import '../../support/app_shell.dart';
 import '../../support/fake_app_lock.dart';
 import '../../support/fake_credential_store.dart';
+import '../../support/fake_device_calendar.dart';
 import '../../support/fake_instance.dart';
 import '../../support/fake_local_notifications.dart';
 import '../../support/fake_preference_store.dart';
@@ -60,6 +61,7 @@ Future<void> _start(
   FakeLocalNotifications? notifications,
   FakePreferenceStore? preferences,
   FakeShareService? share,
+  FakeDeviceCalendar? deviceCalendar,
   bool locked = false,
 }) => pumpTestApp(
   tester,
@@ -70,6 +72,7 @@ Future<void> _start(
   notifications: notifications,
   preferences: preferences,
   share: share,
+  deviceCalendar: deviceCalendar,
   authenticator: locked ? FakeDeviceAuthenticator() : null,
 );
 
@@ -267,9 +270,15 @@ void main() {
   });
 
   testWidgets('Add to calendar hands the date to the calendar app as an '
-      'iCalendar file', (tester) async {
+      'iCalendar file when no native calendar insert is available', (
+    tester,
+  ) async {
     final share = FakeShareService();
-    await _start(tester, share: share);
+    await _start(
+      tester,
+      share: share,
+      deviceCalendar: FakeDeviceCalendar(handled: false),
+    );
     await openTab(tester, 'Calendar');
     expect(find.byType(CalendarScreen), findsOneWidget);
 
@@ -294,6 +303,7 @@ void main() {
     await _start(
       tester,
       share: share,
+      deviceCalendar: FakeDeviceCalendar(handled: false),
       instance: FakeInstance(calendarEnabled: true)
         ..calendarEvents = const [
           FakeCalendarEvent(1, title: 'Rent 05/2026', date: '2026-12-01'),
