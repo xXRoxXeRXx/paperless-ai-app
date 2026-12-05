@@ -29,10 +29,9 @@ Future<void> openTab(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
-/// Opens Settings through the Accounts, from the user avatar in the app
-/// bar of the Overview.
+/// Opens Settings from the navigation menu.
 Future<void> openSettings(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Accounts'));
+  await tester.tap(find.byTooltip('Open navigation menu'));
   await tester.pumpAndSettle();
   await tester.tap(find.text('Settings'));
   await tester.pumpAndSettle();

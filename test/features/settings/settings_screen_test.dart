@@ -197,7 +197,7 @@ void main() {
         locale: const Locale('de'),
         store: FakeCredentialStore(fakeInstanceCredentials),
       );
-      await tester.tap(find.byTooltip('Konten'));
+      await tester.tap(find.byTooltip('Navigationsmenü öffnen'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Einstellungen'));
       await tester.pumpAndSettle();
@@ -344,7 +344,7 @@ void main() {
         tester,
         store: FakeCredentialStore(fakeInstanceCredentials),
       );
-      await tester.tap(find.byTooltip('Konten'));
+      await tester.tap(find.byTooltip('Navigationsmenü öffnen'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Einstellungen'));
       await tester.pumpAndSettle();
@@ -472,7 +472,7 @@ void main() {
         instance: instance,
         store: FakeCredentialStore(fakeInstanceCredentials),
       );
-      await tester.tap(find.byTooltip('Konten'));
+      await tester.tap(find.byTooltip('Navigationsmenü öffnen'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Einstellungen'));
       await tester.pumpAndSettle();
@@ -782,7 +782,7 @@ void main() {
         locale: const Locale('de'),
         store: FakeCredentialStore(fakeInstanceCredentials),
       );
-      await tester.tap(find.byTooltip('Konten'));
+      await tester.tap(find.byTooltip('Navigationsmenü öffnen'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Einstellungen'));
       await tester.pumpAndSettle();

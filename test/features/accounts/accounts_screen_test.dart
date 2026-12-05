@@ -5,6 +5,7 @@ import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/widgets/app_list_item.dart';
 
+import '../../support/app_shell.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/test_app.dart';
@@ -56,7 +57,7 @@ Future<void> _openAccounts(WidgetTester tester) async {
 
 void main() {
   testWidgets('the avatar opens the Accounts: the active one first and '
-      'marked, then the others, adding one, and Settings', (tester) async {
+      'marked, then the others, and adding one', (tester) async {
     await pumpTestApp(tester, instance: _instance(), store: _twoAccounts());
 
     await _openAccounts(tester);
@@ -70,7 +71,7 @@ void main() {
     );
     expect(find.text(FakeInstance.baseUrl), findsNWidgets(2));
     expect(find.text('Add account'), findsOneWidget);
-    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Settings'), findsNothing);
   });
 
   testWidgets('choosing another Account switches to it and returns to the '
@@ -87,16 +88,6 @@ void main() {
     await _openAccounts(tester);
     expect(_isSelected(tester, 'bob'), isTrue);
     expect(_isSelected(tester, 'Anna Schmidt'), isFalse);
-  });
-
-  testWidgets('Settings opens from the Accounts', (tester) async {
-    await pumpTestApp(tester, instance: _instance(), store: _twoAccounts());
-    await _openAccounts(tester);
-
-    await tester.tap(find.text('Settings'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Appearance'), findsWidgets);
   });
 
   testWidgets('adding an Account signs in to an Instance and returns to the '
@@ -154,9 +145,7 @@ void main() {
       'with that one instead of the start screen', (tester) async {
     final store = _twoAccounts();
     await pumpTestApp(tester, instance: _instance(), store: store);
-    await _openAccounts(tester);
-    await tester.tap(find.text('Settings'));
-    await tester.pumpAndSettle();
+    await openSettings(tester);
 
     final signOut = find.text('Sign out');
     await tester.scrollUntilVisible(signOut, 100);

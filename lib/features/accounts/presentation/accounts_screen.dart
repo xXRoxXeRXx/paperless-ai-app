@@ -17,7 +17,7 @@ import '../../settings/presentation/settings_group.dart';
 /// The Accounts on the device, opened from the user avatar on the
 /// Overview, as an account switcher: the active Account first (selected,
 /// opens its Instance details), then the others (choosing one switches to
-/// it and returns to the Overview), adding another Account, and Settings.
+/// it and returns to the Overview), and adding another Account.
 class AccountsScreen extends ConsumerWidget {
   const AccountsScreen({super.key});
 
@@ -50,18 +50,6 @@ class AccountsScreen extends ConsumerWidget {
                   ),
                   title: l10n.accountsAdd,
                   onTap: () => context.push(AppRoutes.addAccount),
-                ),
-              ],
-            ),
-            SettingsGroup(
-              children: [
-                AppListItem(
-                  leading: const AppListLeading.tonalIcon(
-                    Icons.settings_outlined,
-                    tone: AppIconTone.secondary,
-                  ),
-                  title: l10n.settingsTitle,
-                  onTap: () => context.push(AppRoutes.settings),
                 ),
               ],
             ),
