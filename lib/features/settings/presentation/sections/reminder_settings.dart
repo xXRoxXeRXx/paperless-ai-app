@@ -4,12 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/capabilities/capabilities.dart';
 import '../../../../core/connection/connection_controller.dart';
 import '../../../../core/widgets/app_choice_list_item.dart';
+import '../../../../core/widgets/app_list_group.dart';
 import '../../../../core/widgets/app_switch_list_item.dart';
 import '../../../../core/widgets/app_tonal_icon.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../calendar/data/calendar_reminders.dart';
 import '../../../calendar/presentation/calendar_reminders_controller.dart';
-import '../settings_group.dart';
 
 /// Reminders: on or off, and how many days before a Calendar date they
 /// come. Shown only while connected to an Instance that looks for dates
@@ -38,7 +38,7 @@ class ReminderSettings extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final settings = ref.watch(calendarReminderProvider).value;
 
-    return SettingsGroup(
+    return AppListGroup(
       children: [
         AppSwitchListItem(
           leadingIcon: Icons.notifications_outlined,

@@ -51,7 +51,7 @@ m3.material.io renders with JavaScript and cannot be read by a fetch. Take value
 
 ### Settings-like screens
 
-Groups of rows, no section headings, one `AppSegmentedList` per group with vertical space between groups. Every action is a row in its group: no free-standing buttons or cards. Detail that only some users need moves to a sub-page reached by one row (for example the Instance page).
+Groups of rows, no section headings, one `AppListGroup` (an `AppSegmentedList` with space below it) per group. Every action is a row in its group: no free-standing buttons or cards. Detail that only some users need moves to a sub-page reached by one row (for example the Instance page).
 
 Settings, top to bottom: the connection, appearance, Reminders (only while connected and the Calendar is available: an `AppSwitchListItem` and, once on, an `AppChoiceListItem` for 1, 3 or 7 days before; both with `primary` tonal icons), the app lock, about. Turning Reminders on asks the system to allow notifications; when that is refused the switch stays off and a plain SnackBar says where to allow them.
 

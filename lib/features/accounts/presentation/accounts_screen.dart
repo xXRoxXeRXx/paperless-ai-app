@@ -7,12 +7,12 @@ import '../../../core/capabilities/capabilities.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/credentials/account.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_list_group.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../../settings/presentation/settings_group.dart';
 
 /// The Accounts on the device, opened from the user avatar on the
 /// Overview, as an account switcher: the active Account first (selected,
@@ -39,7 +39,7 @@ class AccountsScreen extends ConsumerWidget {
         child: ListView(
           padding: listPagePadding.copyWith(top: AppSpacingTokens.sm),
           children: [
-            SettingsGroup(
+            AppListGroup(
               selectedIndex: active != null ? 0 : null,
               children: [
                 if (active != null) _ActiveAccountRow(account: active),

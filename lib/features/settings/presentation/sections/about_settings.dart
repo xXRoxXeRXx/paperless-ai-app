@@ -8,10 +8,10 @@ import '../../../../core/app_info/source_repository.dart';
 import '../../../../core/capabilities/capabilities.dart';
 import '../../../../core/links/link_opener.dart';
 import '../../../../core/widgets/app_licence_page.dart';
+import '../../../../core/widgets/app_list_group.dart';
 import '../../../../core/widgets/app_list_item.dart';
 import '../../../../core/widgets/app_tonal_icon.dart';
 import '../../../../l10n/generated/app_localizations.dart';
-import '../settings_group.dart';
 
 /// Support and about: local app logs, issue tracker, source code and
 /// licence. The licence page also says that the app is unofficial.
@@ -27,7 +27,7 @@ class AboutSettings extends ConsumerWidget {
         .value
         ?.instanceVersion;
 
-    return SettingsGroup(
+    return AppListGroup(
       children: [
         AppListItem(
           leading: const AppListLeading.tonalIcon(

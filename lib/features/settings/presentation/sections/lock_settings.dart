@@ -3,11 +3,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/lock/app_lock_settings.dart';
 import '../../../../core/widgets/app_choice_list_item.dart';
+import '../../../../core/widgets/app_list_group.dart';
 import '../../../../core/widgets/app_switch_list_item.dart';
 import '../../../../core/widgets/app_tonal_icon.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../app_lock/presentation/app_lock_controller.dart';
-import '../settings_group.dart';
 
 /// The app lock: on or off, and the time in the background after which
 /// the app locks again. Shown with and without a connection.
@@ -38,7 +38,7 @@ class LockSettings extends ConsumerWidget {
         ? l10n.appLockTimeoutImmediately
         : l10n.appLockTimeoutMinutes(timeout.inMinutes);
 
-    return SettingsGroup(
+    return AppListGroup(
       children: [
         AppSwitchListItem(
           leadingIcon: Icons.lock_outline,
