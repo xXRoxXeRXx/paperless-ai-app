@@ -6,7 +6,7 @@ import '../../../app/router.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_button_group.dart';
-import '../../../core/widgets/app_list_footer.dart';
+import '../../../core/widgets/app_load_more_footer.dart';
 import '../../../core/widgets/app_refresh.dart';
 import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_state_view.dart';
@@ -177,39 +177,14 @@ class _ShareLinksOverviewScreenState
               ),
             );
           }
-          return _LoadMoreFooter(
-            loaded: loaded,
+          return AppLoadMoreFooter(
+            state: loaded,
+            errorMessage: (error) =>
+                l10n.shareLinksOverviewLoadMoreFailed(errorText(l10n, error)),
             onLoadMore: controller.loadMore,
           );
         },
       ),
     );
-  }
-}
-
-class _LoadMoreFooter extends StatelessWidget {
-  const _LoadMoreFooter({required this.loaded, required this.onLoadMore});
-
-  final ShareLinksOverviewState loaded;
-  final VoidCallback onLoadMore;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    if (loaded.loadMoreError != null) {
-      return AppListFooter.error(
-        message: l10n.shareLinksOverviewLoadMoreFailed(
-          errorText(l10n, loaded.loadMoreError),
-        ),
-        actionLabel: l10n.tryAgain,
-        onAction: onLoadMore,
-      );
-    }
-    if (!loaded.isLoadingMore) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (context.mounted) onLoadMore();
-      });
-    }
-    return const AppListFooter.loading();
   }
 }

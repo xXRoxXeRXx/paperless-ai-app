@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
@@ -19,10 +21,14 @@ void main() {
   late FakeInstance instance;
   late FakeChatHistoryStore history;
 
-  Future<ProviderContainer> connected() async {
+  Future<ProviderContainer> connected({int? pageSize}) async {
     final container = testContainer(
       instance: instance,
       history: history,
+      overrides: [
+        if (pageSize != null)
+          documentPageSizeProvider.overrideWithValue(pageSize),
+      ],
       store: FakeCredentialStore(
         Credentials(
           url: InstanceUrl.parse(FakeInstance.baseUrl),
@@ -67,6 +73,23 @@ void main() {
   });
 
   group('deleting one Document', () {
+    test('while the next page loads, it does not come back with it', () async {
+      final container = await connected(pageSize: 2);
+      expect(listedIds(container), [1, 2]);
+      final pageGate = Completer<void>();
+      instance.holdRequest = (request) =>
+          request.method == 'GET' && request.uri.path == '/api/documents'
+          ? pageGate.future
+          : null;
+      final loading = container.read(documentListProvider.notifier).loadMore();
+
+      await container.read(documentDeleterProvider).delete(2);
+      pageGate.complete();
+      await loading;
+
+      expect(listedIds(container), [1, 3]);
+    });
+
     test('deletes it on the Instance, removes it from the list, closes it '
         'when open and forgets its Document Chat', () async {
       keepDocumentChat(2);

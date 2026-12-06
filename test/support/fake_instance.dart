@@ -631,6 +631,12 @@ class FakeInstance implements HttpClientAdapter {
   /// after auth and scope checks.
   int? Function(RequestOptions request)? failRequest;
 
+  /// Lets a test hold single answers, like a page still on its way: return
+  /// a future to deliver the answer to [request] (made from the Instance's
+  /// state when asked) only once it completes, or null to deliver it at
+  /// once. Runs after [failRequest].
+  Future<void>? Function(RequestOptions request)? holdRequest;
+
   /// The thumbnail `GET /api/documents/<id>/thumb` answers: a valid 1x1 PNG
   /// followed by the id, so every Document's bytes differ.
   /// The profile picture `GET /api/users/<id>/avatar` answers: a valid
@@ -805,7 +811,9 @@ class FakeInstance implements HttpClientAdapter {
     if (failure != null) {
       return _json(failure, {'error': 'Simulated failure'});
     }
-    return await route.handle(this, options, match);
+    final answer = await route.handle(this, options, match);
+    await holdRequest?.call(options);
+    return answer;
   }
 
   static (_Route?, RegExpMatch?) _routeFor(String method, String path) {

@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/connection/connection_controller.dart';
+import '../../../core/instance/cursor_page.dart';
+import '../../../core/paging/cursor_list_controller.dart';
 import '../../../core/search_history/search_history_controller.dart';
 import '../data/document.dart';
 import '../data/document_metadata.dart';
@@ -88,147 +90,39 @@ final documentPageSizeProvider = Provider<int>(
 );
 
 /// The loaded part of the Document list.
-class DocumentListState {
-  const DocumentListState({
-    required this.items,
-    this.nextCursor,
-    this.isLoadingMore = false,
-    this.loadMoreError,
-    this.refreshError,
-  });
-
-  final List<DocumentRow> items;
-
-  /// Cursor of the next page; null once the last page is loaded.
-  final String? nextCursor;
-
-  final bool isLoadingMore;
-
-  /// Why loading the next page failed; the loaded rows stay.
-  final Object? loadMoreError;
-
-  /// Why the last pull to refresh failed; the loaded rows stay. Set only
-  /// by that failure, so the list can tell the user once.
-  final Object? refreshError;
-
-  bool get hasMore => nextCursor != null;
-
-  DocumentListState copyWith({
-    List<DocumentRow>? items,
-    String? nextCursor,
-    bool clearCursor = false,
-    bool? isLoadingMore,
-    Object? loadMoreError,
-    bool clearError = false,
-    Object? refreshError,
-  }) => DocumentListState(
-    items: items ?? this.items,
-    nextCursor: clearCursor ? null : nextCursor ?? this.nextCursor,
-    isLoadingMore: isLoadingMore ?? this.isLoadingMore,
-    loadMoreError: clearError ? null : loadMoreError ?? this.loadMoreError,
-    refreshError: refreshError,
-  );
-}
+typedef DocumentListState = CursorListState<DocumentRow>;
 
 /// The Document list for the current [documentQueryProvider]: the first
 /// page on build, more with [loadMore], a fresh start with [refresh].
-///
-/// Rows are deduplicated by id, because Companion Mode pages by page
-/// number and a Document added meanwhile shifts the later pages.
-class DocumentListController extends AsyncNotifier<DocumentListState> {
+/// A query change rebuilds it, dropping a page that was loading.
+class DocumentListController extends CursorListController<DocumentRow> {
   DocumentsRepository? _repository;
   DocumentQuery _query = const DocumentQuery();
 
   @override
-  Future<DocumentListState> build() async {
+  Future<DocumentListState> build() {
     _repository = ref.watch(documentsRepositoryProvider);
     _query = ref.watch(documentQueryProvider);
-    return _firstPage();
+    return loadFirstPage();
   }
 
-  Future<DocumentListState> _firstPage() async {
+  @override
+  Future<CursorPage<DocumentRow>> fetchPage(String? cursor) async {
     final repository = _repository;
-    if (repository == null) return const DocumentListState(items: []);
-    final page = await repository.fetchPage(
+    if (repository == null) return const CursorPage(items: []);
+    return repository.fetchPage(
       _query,
+      cursor: cursor,
       limit: ref.read(documentPageSizeProvider),
     );
-    return DocumentListState(
-      items: _unique(page.items),
-      nextCursor: page.nextCursor,
-    );
   }
 
-  /// Loads the next page, unless every page is loaded or one is loading.
-  Future<void> loadMore() async {
-    final current = state.value;
-    final repository = _repository;
-    if (current == null ||
-        repository == null ||
-        !current.hasMore ||
-        current.isLoadingMore ||
-        state.isLoading) {
-      return;
-    }
-    final query = _query;
-    state = AsyncData(current.copyWith(isLoadingMore: true, clearError: true));
-    try {
-      final page = await repository.fetchPage(
-        query,
-        cursor: current.nextCursor,
-        limit: ref.read(documentPageSizeProvider),
-      );
-      // The query changed meanwhile: this page belongs to the old list.
-      if (!ref.mounted || query != _query) return;
-      state = AsyncData(
-        DocumentListState(
-          items: _unique([...current.items, ...page.items]),
-          nextCursor: page.nextCursor,
-        ),
-      );
-    } catch (error) {
-      if (!ref.mounted || query != _query) return;
-      state = AsyncData(
-        current.copyWith(isLoadingMore: false, loadMoreError: error),
-      );
-    }
-  }
-
-  /// Loads the first page again, keeping the rows on screen meanwhile.
-  /// When that fails the rows stay and [DocumentListState.refreshError]
-  /// says why; without rows the failure is the list's error.
-  Future<void> refresh() async {
-    final query = _query;
-    final result = await AsyncValue.guard(_firstPage);
-    if (!ref.mounted || query != _query) return;
-    final current = state.hasError ? null : state.value;
-    state = result.hasError && current != null
-        ? AsyncData(current.copyWith(refreshError: result.error))
-        : result;
-  }
+  @override
+  Object idOf(DocumentRow item) => item.id;
 
   /// Removes Document [id] from the loaded list immediately after it was
   /// deleted on the Instance.
-  void removeDocument(int id) {
-    final current = state.value;
-    if (current == null) return;
-    state = AsyncData(
-      current.copyWith(
-        items: [
-          for (final item in current.items)
-            if (item.id != id) item,
-        ],
-      ),
-    );
-  }
-
-  static List<DocumentRow> _unique(List<DocumentRow> rows) {
-    final seen = <int>{};
-    return [
-      for (final row in rows)
-        if (seen.add(row.id)) row,
-    ];
-  }
+  void removeDocument(int id) => removeWhere((row) => row.id == id);
 }
 
 final documentListProvider =

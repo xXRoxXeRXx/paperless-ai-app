@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../core/widgets/app_list_footer.dart';
+import '../../../core/widgets/app_load_more_footer.dart';
 import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../core/widgets/app_swipe_to_delete.dart';
@@ -124,7 +124,11 @@ class DocumentListSliver extends ConsumerWidget {
               isMultiselect: isMultiselect,
             );
           }
-          return _LoadMoreFooter(loaded: loaded, onLoadMore: list.loadMore);
+          return AppLoadMoreFooter(
+            state: loaded,
+            errorMessage: (_) => l10n.documentsLoadMoreFailed,
+            onLoadMore: list.loadMore,
+          );
         },
       ),
     );
@@ -275,8 +279,10 @@ class _DocumentGridSliver extends StatelessWidget {
               SliverPadding(
                 padding: EdgeInsets.only(bottom: bottomClearance),
                 sliver: SliverToBoxAdapter(
-                  child: _LoadMoreFooter(
-                    loaded: loaded,
+                  child: AppLoadMoreFooter(
+                    state: loaded,
+                    errorMessage: (_) =>
+                        AppLocalizations.of(context).documentsLoadMoreFailed,
                     onLoadMore: onLoadMore,
                   ),
                 ),
@@ -285,31 +291,5 @@ class _DocumentGridSliver extends StatelessWidget {
         );
       },
     );
-  }
-}
-
-class _LoadMoreFooter extends StatelessWidget {
-  const _LoadMoreFooter({required this.loaded, required this.onLoadMore});
-
-  final DocumentListState loaded;
-  final VoidCallback onLoadMore;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    if (loaded.loadMoreError != null) {
-      return AppListFooter.error(
-        message: l10n.documentsLoadMoreFailed,
-        actionLabel: l10n.tryAgain,
-        onAction: onLoadMore,
-      );
-    }
-    // The end of the list came into view: load the next page.
-    if (!loaded.isLoadingMore) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (context.mounted) onLoadMore();
-      });
-    }
-    return const AppListFooter.loading();
   }
 }

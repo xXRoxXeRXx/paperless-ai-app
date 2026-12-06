@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/features/documents/presentation/share_links_overview_controller.dart';
@@ -10,6 +13,7 @@ import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/fake_share_service.dart';
 import '../../support/test_app.dart';
+import '../../support/test_container.dart';
 
 final _credentials = Credentials(
   url: InstanceUrl.parse(FakeInstance.baseUrl),
@@ -375,4 +379,38 @@ void main() {
 
     expect(find.text('No shared documents'), findsOneWidget);
   });
+
+  test(
+    'a Share Link revoked while the next page loads stays revoked',
+    () async {
+      instance.shareLinkRecords = [
+        for (var i = 1; i <= 3; i++) _link(id: i, documentId: 1),
+      ];
+      final container = testContainer(
+        instance: instance,
+        store: FakeCredentialStore(_credentials),
+        overrides: [shareLinksPageSizeProvider.overrideWithValue(2)],
+      );
+      await container.read(connectionControllerProvider.future);
+      final provider = shareLinksOverviewProvider(ShareLinksFilter.active);
+      container.listen(provider, (_, _) {});
+      final first = await container.read(provider.future);
+      final pageGate = Completer<void>();
+      instance.holdRequest = (request) =>
+          request.method == 'GET' && request.uri.path == '/api/share-links'
+          ? pageGate.future
+          : null;
+      final overview = container.read(provider.notifier);
+      final loading = overview.loadMore();
+
+      await overview.revoke(first.items.firstWhere((link) => link.id == 2));
+      pageGate.complete();
+      await loading;
+
+      expect(
+        [for (final link in container.read(provider).value!.items) link.id],
+        [1, 3],
+      );
+    },
+  );
 }
