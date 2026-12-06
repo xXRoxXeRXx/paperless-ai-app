@@ -11,11 +11,14 @@ import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/logging/app_log.dart';
 import 'package:paperless_ai/core/upload/upload_queue_store.dart';
+import 'package:paperless_ai/features/upload/presentation/poll_schedule.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_controller.dart';
+import 'package:paperless_ai/features/upload/presentation/upload_ids.dart';
 
 import '../../../support/fake_app_log_store.dart';
 import '../../../support/fake_credential_store.dart';
 import '../../../support/fake_instance.dart';
+import '../../../support/fake_poll_schedule.dart';
 import '../../../support/fake_preference_store.dart';
 import '../../../support/fake_upload_staging_store.dart';
 import '../../../support/test_container.dart';
@@ -102,7 +105,7 @@ void main() {
 
       var item = container.read(uploadControllerProvider).items.single;
       expect(item.stage, UploadStage.failed);
-      expect(item.afterLostAnswer, isTrue);
+      expect((item.phase as SendFailedPhase).afterLostAnswer, isTrue);
       expect(staging.files, hasLength(1), reason: 'staged file kept for retry');
 
       // Simulate an app restart before the user taps Retry.
@@ -116,7 +119,7 @@ void main() {
 
       item = restarted.read(uploadControllerProvider).items.single;
       expect(item.stage, UploadStage.failed);
-      expect(item.afterLostAnswer, isTrue);
+      expect((item.phase as SendFailedPhase).afterLostAnswer, isTrue);
 
       await restarted.read(uploadControllerProvider.notifier).retry(item.id);
       await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -311,6 +314,111 @@ void main() {
       isTrue,
     );
   });
+  test(
+    'new files get their ids and idempotency keys from uploadIdsProvider',
+    () async {
+      final instance = FakeInstance()..archiveMode = FakeArchiveMode.paperless;
+      final container = await connectedContainer(
+        instance: instance,
+        overrides: [uploadIdsProvider.overrideWithValue(_CountingUploadIds())],
+      );
+
+      await container.read(uploadControllerProvider.notifier).enqueue([
+        _pdf('A.pdf'),
+        _pdf('B.pdf'),
+      ]);
+      await pumpEventQueue();
+
+      expect(container.read(uploadControllerProvider).items.map((i) => i.id), [
+        'item-1',
+        'item-2',
+      ]);
+      expect(instance.uploads.map((u) => u.idempotencyKey), ['key-1', 'key-2']);
+    },
+  );
+
+  group('following the Processing Status', () {
+    late FakeInstance instance;
+    late FakePollSchedule schedule;
+    late ProviderContainer container;
+
+    setUp(() async {
+      instance = FakeInstance();
+      schedule = FakePollSchedule();
+      container = await connectedContainer(
+        instance: instance,
+        overrides: [pollScheduleProvider.overrideWithValue(schedule.create)],
+      );
+      await container.read(uploadControllerProvider.notifier).enqueue([
+        _pdf('Scan.pdf'),
+      ]);
+      await pumpEventQueue();
+    });
+
+    UploadItem item() => container.read(uploadControllerProvider).items.single;
+
+    test('checks again on schedule until processing ends', () async {
+      expect(item().stage, UploadStage.processing);
+      expect(schedule.delays, [UploadController.pollInterval]);
+
+      schedule.due();
+      await pumpEventQueue();
+      expect(schedule.delays, hasLength(2));
+
+      instance.setStatus(item().storedDocumentId!, 'processed');
+      schedule.due();
+      await pumpEventQueue();
+
+      expect(item().stage, UploadStage.processed);
+      expect(schedule.isScheduled, isFalse);
+    });
+
+    test(
+      'waits twice as long after each failed check, then gives up',
+      () async {
+        instance.failRequest = (request) =>
+            request.method == 'GET' &&
+                RegExp(r'^/api/documents/\d+$').hasMatch(request.uri.path)
+            ? 500
+            : null;
+
+        for (var i = 0; i < UploadItem.maxCheckFailures; i++) {
+          schedule.due();
+          await pumpEventQueue();
+        }
+
+        expect(schedule.delays, [
+          UploadController.pollInterval,
+          UploadController.pollInterval * 2,
+          UploadController.pollInterval * 4,
+        ]);
+        expect(item().stage, UploadStage.statusUnknown);
+        expect(schedule.isScheduled, isFalse);
+      },
+    );
+
+    test('pauses in the background and checks on return', () async {
+      schedule.hide();
+      instance.setStatus(item().storedDocumentId!, 'processed');
+      expect(schedule.isScheduled, isFalse);
+
+      schedule.resume();
+      await pumpEventQueue();
+
+      expect(item().stage, UploadStage.processed);
+    });
+  });
+}
+
+class _CountingUploadIds implements UploadIds {
+  var _items = 0;
+  var _keys = 0;
+
+  @override
+  String newItemId() => 'item-${++_items}';
+
+  @override
+  String newIdempotencyKey() => 'key-${++_keys}';
 }
 
 class _FailingUploadQueueStore implements UploadQueueStore {

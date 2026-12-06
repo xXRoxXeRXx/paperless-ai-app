@@ -12,7 +12,9 @@ import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/upload_staging_store.dart';
 import '../data/upload_repository.dart';
 import 'poll_schedule.dart';
+import 'upload_ids.dart';
 import 'upload_item.dart';
+import 'upload_item_codec.dart';
 
 export '../data/upload_repository.dart';
 export 'upload_item.dart';
@@ -28,7 +30,6 @@ class UploadController extends Notifier<UploadQueueState> {
   /// Maximum number of completed history entries kept across restarts.
   static const maxCompletedHistory = 50;
 
-  final _random = Random.secure();
   late PollSchedule _schedule;
   late UploadQueueStore _store;
   late UploadStagingStore _staging;
@@ -53,7 +54,7 @@ class UploadController extends Notifier<UploadQueueState> {
     final repository = _repository = ref.watch(uploadRepositoryProvider);
     _sending = false;
     _cancelTokens.clear();
-    final schedule = _schedule = PollSchedule(
+    final schedule = _schedule = ref.read(pollScheduleProvider)(
       onResume: () {
         unawaited(_poll());
         unawaited(_sendWaiting());
@@ -90,11 +91,7 @@ class UploadController extends Notifier<UploadQueueState> {
       final stagedExists = path != null && await staging.exists(path);
       if (!_isCurrent(repository)) return;
       restored.add(
-        UploadItem.fromPersisted(
-          entry,
-          staging: staging,
-          stagedExists: stagedExists,
-        ),
+        restoreUploadItem(entry, staging: staging, stagedExists: stagedExists),
       );
     }
 
@@ -123,10 +120,11 @@ class UploadController extends Notifier<UploadQueueState> {
     if (!_isCurrent(repository)) return;
 
     final now = ref.read(nowProvider)();
+    final ids = ref.read(uploadIdsProvider);
     final added = <UploadItem>[];
     for (final file in files) {
-      final id = _newId();
-      final key = _newKey();
+      final id = ids.newItemId();
+      final key = ids.newIdempotencyKey();
       try {
         final staged = await staging.stage(id, file);
         if (!_isCurrent(repository)) {
@@ -134,13 +132,16 @@ class UploadController extends Notifier<UploadQueueState> {
           return;
         }
         added.add(
-          UploadItem.toSend(
+          UploadItem(
             id: id,
+            fileName: file.name,
             createdAt: now,
-            request: UploadRequest(
-              file: staging.openStaged(staged),
-              idempotencyKey: key,
-              stagedPath: staged.path,
+            phase: WaitingPhase(
+              UploadRequest(
+                file: staging.openStaged(staged),
+                idempotencyKey: key,
+                stagedPath: staged.path,
+              ),
             ),
           ),
         );
@@ -156,7 +157,12 @@ class UploadController extends Notifier<UploadQueueState> {
               ),
         );
         added.add(
-          UploadItem(id: id, fileName: file.name, createdAt: now, error: error),
+          UploadItem(
+            id: id,
+            fileName: file.name,
+            createdAt: now,
+            phase: SendFailedPhase(error: error),
+          ),
         );
       }
     }
@@ -223,7 +229,7 @@ class UploadController extends Notifier<UploadQueueState> {
       } else {
         hasUploadToSend = true;
       }
-      nextItems.add(_resetForRetry(item));
+      nextItems.add(item.withPhase(_resetForRetry(item.phase)));
     }
     if (!hasUploadToSend && !hasStatusToPoll) return;
     state = state.copyWith(items: nextItems);
@@ -232,19 +238,16 @@ class UploadController extends Notifier<UploadQueueState> {
     if (hasUploadToSend) await _sendWaiting();
   }
 
-  static UploadItem _resetForRetry(UploadItem item) {
-    if (item.stage == UploadStage.statusUnknown) {
-      return item.copyWith(checkFailures: 0);
-    }
-    return item.copyWith(
-      progress: 0,
-      result: null,
-      error: null,
-      persistedFailed: false,
-      persistedError: null,
-      afterLostAnswer: item.afterLostAnswer || _answerMayBeLost(item.error),
-    );
-  }
+  /// The phase a retryable item in [phase] is retried from.
+  static UploadPhase _resetForRetry(UploadPhase phase) => switch (phase) {
+    ProcessingPhase(:final documentId) => ProcessingPhase(documentId),
+    SendFailedPhase(:final request?, :final error, :final afterLostAnswer) =>
+      WaitingPhase(
+        request,
+        afterLostAnswer: afterLostAnswer || _answerMayBeLost(error),
+      ),
+    _ => phase,
+  };
 
   /// Checks the Processing Status of pending Documents now, for example
   /// when the Uploads screen opens.
@@ -287,12 +290,16 @@ class UploadController extends Notifier<UploadQueueState> {
 
   Future<void> _send(UploadItem item) async {
     final repository = ref.read(uploadRepositoryProvider);
-    final request = item.request;
-    if (repository == null || request == null) return;
+    final phase = item.phase;
+    if (repository == null || phase is! WaitingPhase) return;
+    final WaitingPhase(:request, :afterLostAnswer) = phase;
 
     final cancelToken = InstanceCancelToken();
     _cancelTokens[item.id] = cancelToken;
-    _update(item.id, (i) => i.copyWith(sending: true, progress: 0));
+    _update(
+      item.id,
+      (_) => SendingPhase(request, afterLostAnswer: afterLostAnswer),
+    );
     unawaited(_persist());
 
     try {
@@ -301,9 +308,17 @@ class UploadController extends Notifier<UploadQueueState> {
         idempotencyKey: request.idempotencyKey,
         cancelToken: cancelToken,
         onProgress: (sent) {
-          if (ref.mounted && _item(item.id) != null) {
-            _update(item.id, (i) => i.copyWith(progress: sent));
-          }
+          if (!ref.mounted) return;
+          _update(
+            item.id,
+            (phase) => phase is SendingPhase
+                ? SendingPhase(
+                    request,
+                    progress: sent,
+                    afterLostAnswer: afterLostAnswer,
+                  )
+                : phase,
+          );
         },
       );
       _cancelTokens.remove(item.id);
@@ -311,29 +326,32 @@ class UploadController extends Notifier<UploadQueueState> {
 
       // The lost attempt stored the file: the Instance names it as a
       // duplicate of itself. Followed like any stored file.
-      if (item.afterLostAnswer) {
+      if (afterLostAnswer) {
         if (result case UploadDuplicate(:final documentId?)) {
           result = UploadStored(documentId);
         }
       }
 
-      final keepFile = result is UploadFailed;
-      final track = result is UploadStored && _canTrack();
-      _update(
-        item.id,
-        (i) => i.copyWith(
-          request: keepFile ? i.request : null,
-          sending: false,
-          progress: 1,
-          result: result,
-          tracking: track,
+      final phase = switch (result) {
+        UploadStored(:final documentId) when _canTrack() => ProcessingPhase(
+          documentId,
         ),
-      );
-      if (!keepFile && request.stagedPath != null) {
+        UploadStored(:final documentId) => StoredPhase(documentId),
+        UploadDuplicate(:final documentId) => DuplicatePhase(documentId),
+        UploadRejected(:final reason) => RejectedPhase(reason),
+        UploadFailed(:final reason) => SendFailedPhase(
+          request: request,
+          reason: reason,
+          afterLostAnswer: afterLostAnswer,
+        ),
+        UploadForwarded() => const ForwardedPhase(),
+      };
+      _update(item.id, (_) => phase);
+      if (phase is! SendFailedPhase && request.stagedPath != null) {
         unawaited(_deleteStaged(request.stagedPath!));
       }
       state = state.copyWith(items: _trimHistory(state.items));
-      if (track) _schedulePoll();
+      if (phase is ProcessingPhase) _schedulePoll();
       unawaited(_persist());
     } on InstanceRequestCancelled {
       _cancelTokens.remove(item.id);
@@ -342,23 +360,18 @@ class UploadController extends Notifier<UploadQueueState> {
       _cancelTokens.remove(item.id);
       if (!ref.mounted || _item(item.id) == null) return;
       final lostAnswer = _answerMayBeLost(error);
-      if (!_schedule.isForeground && lostAnswer) {
-        // Socket dropped while backgrounded: re-queue for automatic resume
-        // when the app returns to the foreground.
-        _update(
-          item.id,
-          (i) => i.copyWith(sending: false, progress: 0, afterLostAnswer: true),
-        );
-      } else {
-        _update(
-          item.id,
-          (i) => i.copyWith(
-            sending: false,
-            error: error,
-            afterLostAnswer: i.afterLostAnswer || lostAnswer,
-          ),
-        );
-      }
+      _update(
+        item.id,
+        (_) => !_schedule.isForeground && lostAnswer
+            // Socket dropped while backgrounded: re-queue for automatic
+            // resume when the app returns to the foreground.
+            ? WaitingPhase(request, afterLostAnswer: true)
+            : SendFailedPhase(
+                request: request,
+                error: error,
+                afterLostAnswer: afterLostAnswer || lostAnswer,
+              ),
+      );
       unawaited(_persist());
     }
   }
@@ -370,10 +383,16 @@ class UploadController extends Notifier<UploadQueueState> {
   /// failed checks it waits twice as long for each.
   void _schedulePoll() {
     if (_polling) return;
-    final processing = state.items.where((i) => i.processing);
-    if (processing.isEmpty) return;
-    final failures = processing.map((i) => i.checkFailures).reduce(max);
-    _schedule.schedule(pollInterval * (1 << failures));
+    final failures = [
+      for (final item in state.items)
+        if (item.phase case ProcessingPhase(
+          :final checkFailures,
+          statusUnknown: false,
+        ))
+          checkFailures,
+    ];
+    if (failures.isEmpty) return;
+    _schedule.schedule(pollInterval * (1 << failures.reduce(max)));
   }
 
   /// Checks the Processing Status of every stored Document that is still
@@ -391,24 +410,22 @@ class UploadController extends Notifier<UploadQueueState> {
         try {
           final status = await repository.fetchStatus(id);
           if (!ref.mounted) return;
-          if (_item(item.id) != null) {
-            _update(
-              item.id,
-              (i) => i.copyWith(status: status, checkFailures: 0),
-            );
-          }
+          _updateProcessing(
+            item.id,
+            (_) => status == null
+                ? ProcessingPhase(id)
+                : StoredPhase(id, status: status),
+          );
         } on InstanceError catch (error) {
           if (!ref.mounted) return;
-          if (_item(item.id) != null) {
-            _update(
-              item.id,
-              (i) => error is NotFoundError || error is MissingScopeError
-                  // Gone, or no longer readable: nothing left to follow.
-                  ? i.copyWith(tracking: false)
-                  // Unreachable for now: tried again later, then given up.
-                  : i.copyWith(checkFailures: i.checkFailures + 1),
-            );
-          }
+          _updateProcessing(
+            item.id,
+            (phase) => error is NotFoundError || error is MissingScopeError
+                // Gone, or no longer readable: nothing left to follow.
+                ? StoredPhase(id)
+                // Unreachable for now: tried again later, then given up.
+                : ProcessingPhase(id, checkFailures: phase.checkFailures + 1),
+          );
         }
       }
     } finally {
@@ -423,7 +440,7 @@ class UploadController extends Notifier<UploadQueueState> {
   Future<void> _persist() async {
     await _restoring;
     if (!ref.mounted) return;
-    final snapshot = [for (final item in state.items) item.toPersisted()];
+    final snapshot = [for (final item in state.items) persistUploadItem(item)];
     if (listEquals(snapshot, _persisted)) return;
     try {
       await _store.write(snapshot);
@@ -482,13 +499,22 @@ class UploadController extends Notifier<UploadQueueState> {
   UploadItem? _item(String id) =>
       state.items.where((i) => i.id == id).firstOrNull;
 
-  void _update(String id, UploadItem Function(UploadItem) change) {
+  /// Moves item [id], if still queued, to the phase [change] makes of its
+  /// current one.
+  void _update(String id, UploadPhase Function(UploadPhase phase) change) {
     state = state.copyWith(
       items: [
-        for (final item in state.items) item.id == id ? change(item) : item,
+        for (final item in state.items)
+          item.id == id ? item.withPhase(change(item.phase)) : item,
       ],
     );
   }
+
+  /// Like [_update], while item [id] is still processing.
+  void _updateProcessing(
+    String id,
+    UploadPhase Function(ProcessingPhase phase) change,
+  ) => _update(id, (phase) => phase is ProcessingPhase ? change(phase) : phase);
 
   void _removeFromState(String id) {
     state = state.copyWith(
@@ -498,15 +524,6 @@ class UploadController extends Notifier<UploadQueueState> {
       ],
     );
   }
-
-  String _newId() => _randomHex(12);
-
-  String _newKey() => _randomHex(16);
-
-  String _randomHex(int bytes) => [
-    for (var i = 0; i < bytes; i++)
-      _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
-  ].join();
 }
 
 /// The upload queue's state for the current connection.

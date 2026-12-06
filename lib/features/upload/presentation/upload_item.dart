@@ -1,5 +1,3 @@
-import '../../../core/unset.dart';
-import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/upload_staging_store.dart';
 import '../data/upload_repository.dart';
 
@@ -62,6 +60,112 @@ class UploadRequest {
   final String? stagedPath;
 }
 
+/// Where one file in the upload queue stands, with what only that phase
+/// knows.
+sealed class UploadPhase {
+  const UploadPhase();
+}
+
+/// Not sent yet: waits for its turn.
+final class WaitingPhase extends UploadPhase {
+  const WaitingPhase(this.request, {this.afterLostAnswer = false});
+
+  final UploadRequest request;
+
+  /// The answer to an earlier attempt was lost: that attempt may have
+  /// stored the file already, so a duplicate answer means stored.
+  final bool afterLostAnswer;
+}
+
+/// Being sent right now.
+final class SendingPhase extends UploadPhase {
+  const SendingPhase(
+    this.request, {
+    this.progress = 0,
+    this.afterLostAnswer = false,
+  });
+
+  final UploadRequest request;
+
+  /// The share sent, from 0 to 1.
+  final double progress;
+
+  /// See [WaitingPhase.afterLostAnswer].
+  final bool afterLostAnswer;
+}
+
+/// The request failed, the Instance could not store the file, or it could
+/// not be staged.
+final class SendFailedPhase extends UploadPhase {
+  const SendFailedPhase({
+    this.request,
+    this.error,
+    this.reason,
+    this.afterLostAnswer = false,
+  });
+
+  /// What sends the file again; null when it cannot be sent again (its
+  /// staged copy is gone).
+  final UploadRequest? request;
+
+  /// Why the attempt failed (an [InstanceError] or other failure); not
+  /// kept across restarts.
+  final Object? error;
+
+  /// Why the Instance could not store the file, when it said.
+  final String? reason;
+
+  /// The failed attempt, or one before it, got no answer. See
+  /// [WaitingPhase.afterLostAnswer].
+  final bool afterLostAnswer;
+}
+
+/// Stored as [documentId]; its Processing Status is followed until
+/// processing ends (Built-in Archive with read access).
+final class ProcessingPhase extends UploadPhase {
+  const ProcessingPhase(this.documentId, {this.checkFailures = 0});
+
+  final int documentId;
+
+  /// Checks of the Processing Status that failed in a row. From
+  /// [UploadItem.maxCheckFailures] on, it is no longer checked until the
+  /// user asks.
+  final int checkFailures;
+
+  bool get statusUnknown => checkFailures >= UploadItem.maxCheckFailures;
+}
+
+/// Stored as [documentId], and no longer followed.
+final class StoredPhase extends UploadPhase {
+  const StoredPhase(this.documentId, {this.status});
+
+  final int documentId;
+
+  /// The Processing Status processing ended with; null when it was not
+  /// followed (no read access, or the Document is gone).
+  final ProcessingStatus? status;
+}
+
+/// The Instance already holds this file.
+final class DuplicatePhase extends UploadPhase {
+  const DuplicatePhase(this.documentId);
+
+  /// The Document that holds it, when the Instance named it.
+  final int? documentId;
+}
+
+/// The Instance does not accept the file.
+final class RejectedPhase extends UploadPhase {
+  const RejectedPhase(this.reason);
+
+  final String? reason;
+}
+
+/// Companion Mode: handed on to Paperless-ngx.
+final class ForwardedPhase extends UploadPhase {
+  const ForwardedPhase();
+}
+
 /// One file queued, uploading, processing, or completed in the upload queue.
 class UploadItem {
   /// Failed checks in a row after which the Processing Status of a file is
@@ -72,109 +176,63 @@ class UploadItem {
     required this.id,
     required this.fileName,
     required this.createdAt,
-    this.request,
-    this.sending = false,
-    this.progress = 0,
-    this.result,
-    this.error,
-    this.persistedFailed = false,
-    this.persistedError,
-    this.tracking = false,
-    this.status,
-    this.afterLostAnswer = false,
-    this.checkFailures = 0,
+    required this.phase,
   });
-
-  /// A file queued to send with [request].
-  factory UploadItem.toSend({
-    required String id,
-    required UploadRequest request,
-    required DateTime createdAt,
-  }) => UploadItem(
-    id: id,
-    fileName: request.file.name,
-    createdAt: createdAt,
-    request: request,
-  );
 
   /// Stable local id, preserved across restarts.
   final String id;
   final String fileName;
   final DateTime createdAt;
+  final UploadPhase phase;
 
-  /// What sends the file; null once the file was accepted/rejected/duplicated
-  /// or restored without a staged file.
-  final UploadRequest? request;
+  /// This item in [phase].
+  UploadItem withPhase(UploadPhase phase) => UploadItem(
+    id: id,
+    fileName: fileName,
+    createdAt: createdAt,
+    phase: phase,
+  );
 
-  /// Being sent right now; [progress] is the share sent, from 0 to 1.
-  final bool sending;
-  final double progress;
-
-  /// What the Instance answered; null until it did.
-  final UploadResult? result;
-
-  /// Why the last attempt failed (an [InstanceError] or other failure);
-  /// null when it did not.
-  final Object? error;
-
-  /// True when restored from persistence in a failed state without an
-  /// in-memory [error] exception object.
-  final bool persistedFailed;
-
-  /// Optional error text restored from persistence.
-  final String? persistedError;
-
-  /// The Processing Status of a stored Document is being followed
-  /// (Built-in Archive with read access).
-  final bool tracking;
-
-  /// The Processing Status once it reached an end; null while pending.
-  final ProcessingStatus? status;
-
-  /// Sent again after the answer to an earlier attempt was lost: that
-  /// attempt may have stored the file already.
-  final bool afterLostAnswer;
-
-  /// Checks of the Processing Status that failed in a row.
-  final int checkFailures;
+  /// What sends the file; null once the Instance kept or refused it, or
+  /// when it cannot be sent again.
+  UploadRequest? get request => switch (phase) {
+    WaitingPhase(:final request) || SendingPhase(:final request) => request,
+    SendFailedPhase(:final request) => request,
+    _ => null,
+  };
 
   /// The Document the Instance stored this file as; null until it did.
-  int? get storedDocumentId => switch (result) {
-    UploadStored(:final documentId) => documentId,
+  int? get storedDocumentId => switch (phase) {
+    ProcessingPhase(:final documentId) ||
+    StoredPhase(:final documentId) => documentId,
     _ => null,
   };
 
   /// The Document that can be opened from this row, if any.
-  int? get openableDocumentId => switch (result) {
-    UploadStored(:final documentId)
-        when stage == UploadStage.processed ||
-            stage == UploadStage.stored ||
-            stage == UploadStage.processingSkipped =>
+  int? get openableDocumentId => switch (phase) {
+    StoredPhase(:final documentId, :final status)
+        when status != ProcessingStatus.failed =>
       documentId,
-    UploadDuplicate(:final documentId) => documentId,
+    DuplicatePhase(:final documentId) => documentId,
     _ => null,
   };
 
-  UploadStage get stage {
-    if (sending) return UploadStage.sending;
-    if (error != null || persistedFailed) return UploadStage.failed;
-    return switch (result) {
-      null => UploadStage.waiting,
-      UploadStored() => switch (status) {
-        ProcessingStatus.processed => UploadStage.processed,
-        ProcessingStatus.failed => UploadStage.processingFailed,
-        ProcessingStatus.skipped => UploadStage.processingSkipped,
-        null when !tracking => UploadStage.stored,
-        null when checkFailures >= maxCheckFailures =>
-          UploadStage.statusUnknown,
-        null => UploadStage.processing,
-      },
-      UploadDuplicate() => UploadStage.duplicate,
-      UploadRejected() => UploadStage.rejected,
-      UploadFailed() => UploadStage.failed,
-      UploadForwarded() => UploadStage.forwarded,
-    };
-  }
+  UploadStage get stage => switch (phase) {
+    WaitingPhase() => UploadStage.waiting,
+    SendingPhase() => UploadStage.sending,
+    SendFailedPhase() => UploadStage.failed,
+    ProcessingPhase(statusUnknown: true) => UploadStage.statusUnknown,
+    ProcessingPhase() => UploadStage.processing,
+    StoredPhase(:final status) => switch (status) {
+      null => UploadStage.stored,
+      ProcessingStatus.processed => UploadStage.processed,
+      ProcessingStatus.failed => UploadStage.processingFailed,
+      ProcessingStatus.skipped => UploadStage.processingSkipped,
+    },
+    DuplicatePhase() => UploadStage.duplicate,
+    RejectedPhase() => UploadStage.rejected,
+    ForwardedPhase() => UploadStage.forwarded,
+  };
 
   bool get waiting => stage == UploadStage.waiting;
 
@@ -195,236 +253,6 @@ class UploadItem {
 
   /// Belongs to the completed history section (not active, not a problem).
   bool get isCompleted => !stage.countsInBadge;
-
-  /// Converts this item into a serializable [PersistedUploadItem].
-  PersistedUploadItem toPersisted() {
-    final stagedPath = request?.stagedPath;
-    final hasFile =
-        stagedPath != null &&
-        (stage == UploadStage.waiting ||
-            stage == UploadStage.sending ||
-            stage == UploadStage.failed);
-    final errorMsg = switch (result) {
-      UploadRejected(:final reason) => reason,
-      UploadFailed(:final reason) => reason,
-      _ => persistedError,
-    };
-    final docId = switch (result) {
-      UploadStored(:final documentId) => documentId,
-      UploadDuplicate(:final documentId) => documentId,
-      _ => null,
-    };
-    return PersistedUploadItem(
-      id: id,
-      fileName: fileName,
-      kind: _persistedKind(stage),
-      createdAtMs: createdAt.millisecondsSinceEpoch,
-      stagedPath: hasFile ? stagedPath : null,
-      mimeType: hasFile ? request?.file.mimeType : null,
-      fileLength: hasFile ? request?.file.length : null,
-      idempotencyKey: hasFile ? request?.idempotencyKey : null,
-      documentId: docId,
-      errorMessage: errorMsg,
-      afterLostAnswer: afterLostAnswer,
-    );
-  }
-
-  static PersistedUploadKind _persistedKind(UploadStage stage) =>
-      switch (stage) {
-        UploadStage.waiting => PersistedUploadKind.waiting,
-        UploadStage.sending => PersistedUploadKind.sending,
-        UploadStage.processing => PersistedUploadKind.processing,
-        UploadStage.stored => PersistedUploadKind.stored,
-        UploadStage.processed => PersistedUploadKind.processed,
-        UploadStage.processingFailed => PersistedUploadKind.processingFailed,
-        UploadStage.processingSkipped => PersistedUploadKind.processingSkipped,
-        UploadStage.statusUnknown => PersistedUploadKind.statusUnknown,
-        UploadStage.duplicate => PersistedUploadKind.duplicate,
-        UploadStage.rejected => PersistedUploadKind.rejected,
-        UploadStage.failed => PersistedUploadKind.failed,
-        UploadStage.forwarded => PersistedUploadKind.forwarded,
-      };
-
-  /// Restores an [UploadItem] from persistence.
-  ///
-  /// When [stagedExists] is true for `waiting`/`sending`/`failed` items, a
-  /// runnable [UploadRequest] is attached; an interrupted `sending` item
-  /// resumes as `waiting` with `afterLostAnswer = true`.
-  static UploadItem fromPersisted(
-    PersistedUploadItem persisted, {
-    required UploadStagingStore staging,
-    required bool stagedExists,
-  }) {
-    final createdAt = DateTime.fromMillisecondsSinceEpoch(
-      persisted.createdAtMs,
-    );
-    UploadRequest? buildRequest() {
-      final path = persisted.stagedPath;
-      final key = persisted.idempotencyKey;
-      if (!stagedExists || path == null || key == null) return null;
-      final staged = StagedUploadFile(
-        path: path,
-        name: persisted.fileName,
-        mimeType: persisted.mimeType ?? UploadFile.typeOf(persisted.fileName),
-        length: persisted.fileLength ?? 0,
-      );
-      return UploadRequest(
-        file: staging.openStaged(staged),
-        idempotencyKey: key,
-        stagedPath: path,
-      );
-    }
-
-    return switch (persisted.kind) {
-      PersistedUploadKind.waiting || PersistedUploadKind.sending => () {
-        final req = buildRequest();
-        if (req == null) {
-          return UploadItem(
-            id: persisted.id,
-            fileName: persisted.fileName,
-            createdAt: createdAt,
-            persistedFailed: true,
-          );
-        }
-        return UploadItem(
-          id: persisted.id,
-          fileName: persisted.fileName,
-          createdAt: createdAt,
-          request: req,
-          // Interrupted mid-flight: resume with the same idempotency key and
-          // treat a duplicate reply as stored.
-          afterLostAnswer:
-              persisted.kind == PersistedUploadKind.sending ||
-              persisted.afterLostAnswer,
-        );
-      }(),
-      PersistedUploadKind.failed => () {
-        final req = buildRequest();
-        return UploadItem(
-          id: persisted.id,
-          fileName: persisted.fileName,
-          createdAt: createdAt,
-          request: req,
-          result: persisted.errorMessage != null
-              ? UploadFailed(persisted.errorMessage)
-              : null,
-          persistedFailed: persisted.errorMessage == null,
-          persistedError: persisted.errorMessage,
-          afterLostAnswer: persisted.afterLostAnswer,
-        );
-      }(),
-      PersistedUploadKind.processing when persisted.documentId != null =>
-        UploadItem(
-          id: persisted.id,
-          fileName: persisted.fileName,
-          createdAt: createdAt,
-          result: UploadStored(persisted.documentId!),
-          tracking: true,
-        ),
-      PersistedUploadKind.statusUnknown when persisted.documentId != null =>
-        UploadItem(
-          id: persisted.id,
-          fileName: persisted.fileName,
-          createdAt: createdAt,
-          result: UploadStored(persisted.documentId!),
-          tracking: true,
-          checkFailures: maxCheckFailures,
-        ),
-      PersistedUploadKind.stored when persisted.documentId != null =>
-        UploadItem(
-          id: persisted.id,
-          fileName: persisted.fileName,
-          createdAt: createdAt,
-          result: UploadStored(persisted.documentId!),
-        ),
-      PersistedUploadKind.processed when persisted.documentId != null =>
-        UploadItem(
-          id: persisted.id,
-          fileName: persisted.fileName,
-          createdAt: createdAt,
-          result: UploadStored(persisted.documentId!),
-          status: ProcessingStatus.processed,
-        ),
-      PersistedUploadKind.processingFailed when persisted.documentId != null =>
-        UploadItem(
-          id: persisted.id,
-          fileName: persisted.fileName,
-          createdAt: createdAt,
-          result: UploadStored(persisted.documentId!),
-          status: ProcessingStatus.failed,
-        ),
-      PersistedUploadKind.processingSkipped when persisted.documentId != null =>
-        UploadItem(
-          id: persisted.id,
-          fileName: persisted.fileName,
-          createdAt: createdAt,
-          result: UploadStored(persisted.documentId!),
-          status: ProcessingStatus.skipped,
-        ),
-      PersistedUploadKind.duplicate => UploadItem(
-        id: persisted.id,
-        fileName: persisted.fileName,
-        createdAt: createdAt,
-        result: UploadDuplicate(persisted.documentId),
-      ),
-      PersistedUploadKind.rejected => UploadItem(
-        id: persisted.id,
-        fileName: persisted.fileName,
-        createdAt: createdAt,
-        result: UploadRejected(persisted.errorMessage),
-      ),
-      PersistedUploadKind.forwarded => UploadItem(
-        id: persisted.id,
-        fileName: persisted.fileName,
-        createdAt: createdAt,
-        result: const UploadForwarded(),
-      ),
-      _ => UploadItem(
-        id: persisted.id,
-        fileName: persisted.fileName,
-        createdAt: createdAt,
-        persistedFailed: true,
-        persistedError: persisted.errorMessage,
-      ),
-    };
-  }
-
-  /// A copy with the given fields changed; nullable fields are cleared by an
-  /// explicit null.
-  UploadItem copyWith({
-    Object? request = unset,
-    bool? sending,
-    double? progress,
-    Object? result = unset,
-    Object? error = unset,
-    bool? persistedFailed,
-    Object? persistedError = unset,
-    bool? tracking,
-    Object? status = unset,
-    bool? afterLostAnswer,
-    int? checkFailures,
-  }) => UploadItem(
-    id: id,
-    fileName: fileName,
-    createdAt: createdAt,
-    request: identical(request, unset)
-        ? this.request
-        : request as UploadRequest?,
-    sending: sending ?? this.sending,
-    progress: progress ?? this.progress,
-    result: identical(result, unset) ? this.result : result as UploadResult?,
-    error: identical(error, unset) ? this.error : error,
-    persistedFailed: persistedFailed ?? this.persistedFailed,
-    persistedError: identical(persistedError, unset)
-        ? this.persistedError
-        : persistedError as String?,
-    tracking: tracking ?? this.tracking,
-    status: identical(status, unset)
-        ? this.status
-        : status as ProcessingStatus?,
-    afterLostAnswer: afterLostAnswer ?? this.afterLostAnswer,
-    checkFailures: checkFailures ?? this.checkFailures,
-  );
 }
 
 /// State of the persistent upload queue and lightweight completed history.

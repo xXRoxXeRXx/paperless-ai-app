@@ -1,0 +1,101 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:paperless_ai/core/instance/instance_error.dart';
+import 'package:paperless_ai/core/instance/instance_error_text.dart';
+import 'package:paperless_ai/core/theme/app_theme.dart';
+import 'package:paperless_ai/features/upload/presentation/upload_controller.dart';
+import 'package:paperless_ai/features/upload/presentation/upload_item_row.dart';
+import 'package:paperless_ai/l10n/generated/app_localizations.dart';
+
+/// An upload queue that does nothing, so a row can be shown on its own.
+class _IdleUploads extends UploadController {
+  @override
+  UploadQueueState build() => const UploadQueueState();
+}
+
+final _request = UploadRequest(
+  file: UploadFile.fromBytes(
+    Uint8List.fromList(utf8.encode('%PDF')),
+    name: 'Scan.pdf',
+  ),
+  idempotencyKey: 'key',
+);
+
+void main() {
+  Future<void> pumpRow(WidgetTester tester, UploadPhase phase) =>
+      tester.pumpWidget(
+        ProviderScope(
+          overrides: [uploadControllerProvider.overrideWith(_IdleUploads.new)],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: UploadItemRow(
+                item: UploadItem(
+                  id: 'u1',
+                  fileName: 'Scan.pdf',
+                  createdAt: DateTime(2026, 12, 6),
+                  phase: phase,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  testWidgets('a file being sent shows how much was sent', (tester) async {
+    await pumpRow(tester, SendingPhase(_request, progress: 0.42));
+
+    expect(find.text('Uploading… 42%'), findsOneWidget);
+    expect(
+      tester
+          .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
+          .value,
+      0.42,
+    );
+  });
+
+  testWidgets('a waiting file shows no progress', (tester) async {
+    await pumpRow(tester, WaitingPhase(_request));
+
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+  });
+
+  testWidgets('a rejected file says why, when the Instance said', (
+    tester,
+  ) async {
+    await pumpRow(tester, const RejectedPhase('Unsupported type'));
+
+    expect(
+      find.text('Rejected by the Instance: Unsupported type'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a failed file names the failure, else the Instance reason', (
+    tester,
+  ) async {
+    await pumpRow(tester, SendFailedPhase(request: _request, reason: 'Full'));
+    expect(find.text('Upload failed: Full'), findsOneWidget);
+
+    await pumpRow(
+      tester,
+      SendFailedPhase(request: _request, error: const UnreachableError()),
+    );
+    expect(
+      find.text(
+        errorText(
+          lookupAppLocalizations(const Locale('en')),
+          const UnreachableError(),
+        ),
+      ),
+      findsOneWidget,
+    );
+  });
+}

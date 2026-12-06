@@ -23,7 +23,7 @@ class UploadItemRow extends ConsumerWidget {
 
   String _statusText(AppLocalizations l10n) => switch (item.stage) {
     UploadStage.waiting => l10n.uploadWaiting,
-    UploadStage.sending => l10n.uploadSending((item.progress * 100).round()),
+    UploadStage.sending => l10n.uploadSending((_progress! * 100).round()),
     UploadStage.processing => l10n.uploadProcessing,
     UploadStage.stored => l10n.uploadStored,
     UploadStage.processed => l10n.uploadProcessed,
@@ -31,23 +31,22 @@ class UploadItemRow extends ConsumerWidget {
     UploadStage.processingSkipped => l10n.uploadProcessingSkipped,
     UploadStage.statusUnknown => l10n.uploadStatusUnknown,
     UploadStage.duplicate => l10n.uploadDuplicate,
-    UploadStage.rejected => switch (item.result) {
-      UploadRejected(:final reason?) => l10n.uploadRejectedReason(reason),
+    UploadStage.rejected => switch (item.phase) {
+      RejectedPhase(:final reason?) => l10n.uploadRejectedReason(reason),
       _ => l10n.uploadRejected,
     },
-    UploadStage.failed => switch ((
-      item.error,
-      item.result,
-      item.persistedError,
-    )) {
-      (final error?, _, _) => errorText(l10n, error),
-      (null, UploadFailed(:final reason?), _) => l10n.uploadFailedReason(
-        reason,
-      ),
-      (null, _, final msg?) when msg.isNotEmpty => msg,
+    UploadStage.failed => switch (item.phase) {
+      SendFailedPhase(:final error?) => errorText(l10n, error),
+      SendFailedPhase(:final reason?) => l10n.uploadFailedReason(reason),
       _ => l10n.uploadFailed,
     },
     UploadStage.forwarded => l10n.uploadForwarded,
+  };
+
+  /// The share sent while sending; null otherwise.
+  double? get _progress => switch (item.phase) {
+    SendingPhase(:final progress) => progress,
+    _ => null,
   };
 
   IconData get _icon => switch (item.stage) {
@@ -121,12 +120,13 @@ class UploadItemRow extends ConsumerWidget {
       onTap: openable == null
           ? null
           : () => context.push(AppRoutes.documentDetail(openable)),
-      below: item.sending
-          ? Padding(
-              padding: const EdgeInsets.only(top: AppSpacingTokens.sm),
-              child: LinearProgressIndicator(value: item.progress),
-            )
-          : null,
+      below: switch (_progress) {
+        final progress? => Padding(
+          padding: const EdgeInsets.only(top: AppSpacingTokens.sm),
+          child: LinearProgressIndicator(value: progress),
+        ),
+        null => null,
+      },
       trailing: _buildTrailing(l10n, controller),
     );
   }
