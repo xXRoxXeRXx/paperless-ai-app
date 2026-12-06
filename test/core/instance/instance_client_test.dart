@@ -15,6 +15,7 @@ import 'package:paperless_ai/core/instance/library.dart';
 import 'package:paperless_ai/core/instance/session_info.dart';
 
 import '../../support/fake_instance.dart';
+import '../../support/retry_after_adapter.dart';
 
 void main() {
   late FakeInstance instance;
@@ -233,7 +234,7 @@ void main() {
         final client = InstanceClient(
           url: InstanceUrl.parse(FakeInstance.baseUrl),
           apiKey: FakeInstance.validKey,
-          httpAdapter: _RetryAfterAdapter(
+          httpAdapter: RetryAfterAdapter(
             HttpDate.format(now.add(const Duration(seconds: 90))),
           ),
           now: () => now,
@@ -261,7 +262,7 @@ void main() {
             url: InstanceUrl.parse(FakeInstance.baseUrl),
             apiKey: FakeInstance.validKey,
           ),
-          httpAdapter: _RetryAfterAdapter(
+          httpAdapter: RetryAfterAdapter(
             HttpDate.format(now.add(const Duration(seconds: 90))),
           ),
           now: () => now,
@@ -285,7 +286,7 @@ void main() {
       final client = InstanceClient(
         url: InstanceUrl.parse(FakeInstance.baseUrl),
         apiKey: FakeInstance.validKey,
-        httpAdapter: _RetryAfterAdapter(
+        httpAdapter: RetryAfterAdapter(
           HttpDate.format(now.subtract(const Duration(minutes: 5))),
         ),
         now: () => now,
@@ -307,7 +308,7 @@ void main() {
       final client = InstanceClient(
         url: InstanceUrl.parse(FakeInstance.baseUrl),
         apiKey: FakeInstance.validKey,
-        httpAdapter: _RetryAfterAdapter('soon'),
+        httpAdapter: RetryAfterAdapter('soon'),
       );
 
       await expectLater(
@@ -1147,30 +1148,6 @@ void main() {
       },
     );
   });
-}
-
-/// Answers every request with 429 and the given `Retry-After` header.
-class _RetryAfterAdapter implements HttpClientAdapter {
-  _RetryAfterAdapter(this.retryAfter);
-
-  final String retryAfter;
-
-  @override
-  Future<ResponseBody> fetch(
-    RequestOptions options,
-    Stream<Uint8List>? requestStream,
-    Future<void>? cancelFuture,
-  ) async => ResponseBody.fromString(
-    '{}',
-    429,
-    headers: {
-      Headers.contentTypeHeader: ['application/json'],
-      'retry-after': [retryAfter],
-    },
-  );
-
-  @override
-  void close({bool force = false}) {}
 }
 
 /// Answers every request with a fixed byte or streamed body, status and content type.

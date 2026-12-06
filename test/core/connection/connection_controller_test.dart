@@ -22,6 +22,7 @@ import '../../support/fake_app_log_store.dart';
 import '../../support/fake_chat_history_store.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
+import '../../support/retry_after_adapter.dart';
 import '../../support/fake_preference_store.dart';
 import '../../support/fake_share_service.dart';
 import '../../support/fake_upload_staging_store.dart';
@@ -105,7 +106,7 @@ void main() {
       store.stored = credentials;
       final clock = FakeClock();
       final container = testContainer(
-        httpAdapter: _RetryAfterAdapter(
+        httpAdapter: RetryAfterAdapter(
           HttpDate.format(clock.now.add(const Duration(seconds: 90))),
         ),
         store: store,
@@ -878,28 +879,4 @@ void main() {
       },
     );
   });
-}
-
-/// Answers every request with 429 and the given `Retry-After` header.
-class _RetryAfterAdapter implements HttpClientAdapter {
-  _RetryAfterAdapter(this.retryAfter);
-
-  final String retryAfter;
-
-  @override
-  Future<ResponseBody> fetch(
-    RequestOptions options,
-    Stream<Uint8List>? requestStream,
-    Future<void>? cancelFuture,
-  ) async => ResponseBody.fromString(
-    '{}',
-    429,
-    headers: {
-      Headers.contentTypeHeader: ['application/json'],
-      'retry-after': [retryAfter],
-    },
-  );
-
-  @override
-  void close({bool force = false}) {}
 }
