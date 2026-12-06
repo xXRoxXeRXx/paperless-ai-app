@@ -360,8 +360,15 @@ class CapabilitiesController extends AsyncNotifier<Capabilities?> {
 /// detection runs again and after it failed.
 extension CurrentCapabilities on AsyncValue<Capabilities?> {
   /// The Capabilities of the current connection. Null while disconnected,
-  /// while detecting and after detection failed.
-  Capabilities? get current => isLoading || hasError ? null : value;
+  /// while detecting for a new connection and after detection failed.
+  ///
+  /// While detection runs again on the same connection ([recheck], or a
+  /// permission error), the Capabilities detected before still belong to
+  /// it and stay, so screens do not fall back to "checking" meanwhile.
+  ///
+  /// [recheck]: CapabilitiesController.recheck
+  Capabilities? get current =>
+      hasError || (isLoading && !isRefreshing) ? null : value;
 
   /// Detection failed and is not running again.
   bool get detectionFailed => hasError && !isLoading;

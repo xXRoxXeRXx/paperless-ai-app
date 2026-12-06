@@ -10,7 +10,7 @@ import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
 /// Shows [builder] with the current [Capabilities]; while they are
-/// detected for the first time, or when that failed, a group of rows says
+/// detected for a new connection, or when that failed, a group of rows says
 /// so the way the Instance page does: a "checking" row, or the failure
 /// and a "check again" row. Shows nothing while disconnected.
 class CapabilitiesStateView extends ConsumerWidget {

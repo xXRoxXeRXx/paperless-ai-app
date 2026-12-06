@@ -82,9 +82,7 @@ class UserAvatarCircle extends ConsumerWidget {
     final live = ref.watch(userAvatarProvider);
     final cached = ref.watch(cachedAccountAvatarProvider(accountId)).value;
     final accountName = status is Connected ? status.account.userName : null;
-    final name = caps.isLoading
-        ? accountName
-        : (caps.value?.userName ?? accountName);
+    final name = caps.current?.userName ?? accountName;
     final bytes = live.isLoading ? cached : live.value;
     return AccountAvatarCircle(name: name, bytes: bytes, size: size);
   }

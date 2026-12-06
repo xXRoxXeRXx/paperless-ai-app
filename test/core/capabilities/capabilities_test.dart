@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/capabilities/capabilities.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
+import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
@@ -140,6 +141,71 @@ void main() {
     expect(status.account.username, 'anna');
     expect(sessionChecks(), 1);
     expect(container.read(capabilitiesProvider).isLoading, isFalse);
+  });
+
+  group('current Capabilities', () {
+    const bobKey = 'pai_bbbb2222_B0bB0bB0bB0bB0bB0bB0bB0b';
+
+    test('are the detected ones', () async {
+      final container = makeContainer();
+      final caps = await capabilitiesOnStart(container);
+
+      final state = container.read(capabilitiesProvider);
+      expect(state.current, same(caps));
+      expect(state.detectionFailed, isFalse);
+      expect(state.detecting, isFalse);
+    });
+
+    test('stay while detecting again on the same connection', () async {
+      final container = makeContainer();
+      final caps = await capabilitiesOnStart(container);
+
+      final recheck = container.read(capabilitiesProvider.notifier).recheck();
+      final state = container.read(capabilitiesProvider);
+      expect(state.detecting, isTrue);
+      expect(state.current, same(caps));
+      await recheck;
+    });
+
+    test('are none while detecting for another Account', () async {
+      instance.keys[bobKey] = const FakeApiKey(username: 'bob');
+      store.accounts = AccountList(
+        accounts: [
+          Account(id: 'a1', credentials: credentials),
+          Account(
+            id: 'b2',
+            credentials: Credentials(url: credentials.url, apiKey: bobKey),
+          ),
+        ],
+        activeId: 'a1',
+      );
+      final container = makeContainer();
+      expect(await capabilitiesOnStart(container), isNotNull);
+
+      await container
+          .read(connectionControllerProvider.notifier)
+          .switchAccount('b2');
+      final state = container.read(capabilitiesProvider);
+
+      expect(state.detecting, isTrue);
+      expect(state.current, isNull);
+    });
+
+    test('are none after detection failed', () async {
+      final container = makeContainer();
+      await capabilitiesOnStart(container);
+      instance.failRequest = (r) => r.uri.path == '/api/libraries' ? 500 : null;
+
+      await container
+          .read(capabilitiesProvider.notifier)
+          .recheck()
+          .catchError((_) {});
+      final state = container.read(capabilitiesProvider);
+
+      expect(state.detectionFailed, isTrue);
+      expect(state.value, isNotNull, reason: 'still the earlier ones');
+      expect(state.current, isNull);
+    });
   });
 
   test('nothing is detected while disconnected', () async {
