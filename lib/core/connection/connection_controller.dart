@@ -303,7 +303,13 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     await _store.write(_accounts);
     // Files handed to other apps belong to the Account left.
     await ref.read(shareServiceProvider).clear();
-    state = AsyncData(Connected(account: account, accounts: accounts));
+    // A user remembered meanwhile is in [_accounts], not in [accounts].
+    state = AsyncData(
+      Connected(
+        account: _accounts.byId(account.id) ?? account,
+        accounts: _accounts.accounts,
+      ),
+    );
   }
 
   /// Keeps the user an Instance reported for the Account [accountId], so
@@ -332,7 +338,7 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     if (state case AsyncData(value: final Connected status)) {
       state = AsyncData(
         Connected(
-          account: status.account.id == accountId ? updated : status.account,
+          account: _accounts.byId(status.account.id) ?? status.account,
           accounts: _accounts.accounts,
           session: status.session,
         ),
