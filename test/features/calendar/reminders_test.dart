@@ -1,8 +1,15 @@
 import 'dart:convert';
 
+import 'package:dio/dio.dart' show RequestOptions;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:paperless_ai/core/capabilities/capabilities.dart';
+import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/account.dart';
+import 'package:paperless_ai/core/credentials/credential_store.dart';
+import 'package:paperless_ai/core/credentials/credentials.dart';
+import 'package:paperless_ai/core/notifications/local_notifications.dart';
 import 'package:paperless_ai/features/calendar/data/calendar_reminders.dart';
 import 'package:paperless_ai/features/calendar/presentation/calendar_screen.dart';
 
@@ -62,13 +69,14 @@ Future<void> _start(
   FakePreferenceStore? preferences,
   FakeShareService? share,
   FakeDeviceCalendar? deviceCalendar,
+  FakeCredentialStore? store,
   bool locked = false,
 }) => pumpTestApp(
   tester,
   locale: const Locale('en'),
   now: _now,
   instance: instance ?? _calendarInstance(),
-  store: FakeCredentialStore(fakeInstanceCredentials),
+  store: store ?? FakeCredentialStore(fakeInstanceCredentials),
   notifications: notifications,
   preferences: preferences,
   share: share,
@@ -226,6 +234,86 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(notifications.scheduled, isEmpty);
+  });
+
+  group('when Capability detection fails', () {
+    const bobKey = 'pai_bbbb2222_B0bB0bB0bB0bB0bB0bB0bB0b';
+
+    /// Capability detection reads the Libraries; the session is answered
+    /// before [FakeInstance.failRequest] runs.
+    bool isLibrariesRead(RequestOptions request, String key) =>
+        request.uri.path == '/api/libraries' &&
+        request.headers['x-api-key'] == key;
+
+    testWidgets('an Account switch schedules no Reminders from the '
+        'Account switched from', (tester) async {
+      final notifications = FakeLocalNotifications();
+      final instance = _calendarInstance()
+        ..keys[bobKey] = const FakeApiKey(username: 'bob')
+        ..failRequest = (r) => isLibrariesRead(r, bobKey) ? 500 : null;
+      final store = FakeCredentialStore()
+        ..accounts = AccountList(
+          accounts: [
+            Account(id: 'a1', credentials: fakeInstanceCredentials),
+            Account(
+              id: 'b2',
+              credentials: Credentials(
+                url: fakeInstanceCredentials.url,
+                apiKey: bobKey,
+              ),
+            ),
+          ],
+          activeId: 'a1',
+        );
+      await _start(
+        tester,
+        instance: instance,
+        store: store,
+        notifications: notifications,
+        preferences: await _remindersOn(),
+      );
+      final before = notifications.scheduled;
+      expect(before, isNotEmpty);
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(MaterialApp)),
+      );
+      await container
+          .read(connectionControllerProvider.notifier)
+          .switchAccount('b2');
+      await tester.pumpAndSettle();
+
+      expect(container.read(capabilitiesProvider).hasError, isTrue);
+      expect([
+        for (final n in notifications.scheduled)
+          ReminderTarget.tryParse(n.payload)!.accountId,
+      ], isNot(contains('b2')));
+      expect(notifications.scheduled, same(before));
+    });
+
+    testWidgets('a cold start keeps the Reminders scheduled earlier', (
+      tester,
+    ) async {
+      final earlier = ScheduledNotification(
+        at: DateTime(2026, 12, 14, 9),
+        title: 'Notice period ends',
+        body: 'Tomorrow',
+        payload: reminderPayload(accountId: Account.legacyId, documentId: 42),
+      );
+      final notifications = FakeLocalNotifications()..scheduled = [earlier];
+      final instance = _calendarInstance()
+        ..failRequest = (r) =>
+            isLibrariesRead(r, FakeInstance.validKey) ? 500 : null;
+
+      await _start(
+        tester,
+        instance: instance,
+        notifications: notifications,
+        preferences: await _remindersOn(),
+      );
+
+      expect(notifications.scheduled, [earlier]);
+    });
   });
 
   testWidgets('tapping a Reminder opens its Document', (tester) async {

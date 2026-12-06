@@ -32,7 +32,7 @@ class CapabilitiesStateView extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final state = ref.watch(capabilitiesProvider);
 
-    if (state.hasError && !state.isLoading) {
+    if (state.detectionFailed) {
       return Padding(
         padding: padding,
         child: AppSegmentedList(
@@ -57,9 +57,9 @@ class CapabilitiesStateView extends ConsumerWidget {
         ),
       );
     }
-    final capabilities = state.value;
+    final capabilities = state.current;
     if (capabilities != null) return builder(context, capabilities);
-    if (!state.isLoading) return const SizedBox.shrink();
+    if (!state.detecting) return const SizedBox.shrink();
     return Padding(
       padding: padding,
       child: AppSegmentedList(

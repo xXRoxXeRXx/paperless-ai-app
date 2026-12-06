@@ -79,11 +79,11 @@ class _CalendarRemindersScopeState
     final status = connection.value;
     if (!settings.enabled || status is! Connected) return const [];
 
-    final detected = ref.watch(capabilitiesProvider);
-    // While detecting again, the value is still the one of the previous
-    // connection, such as the Account switched from.
-    if (detected.isLoading) return null;
-    if (detected.value?.calendar.isAvailable != true) return const [];
+    // Not known while detecting or after detection failed (offline, for
+    // example): the Reminders scheduled earlier stay.
+    final capabilities = ref.watch(capabilitiesProvider).current;
+    if (capabilities == null) return null;
+    if (!capabilities.calendar.isAvailable) return const [];
 
     final lock = ref.watch(appLockControllerProvider).value;
     final events = ref.watch(allUpcomingEventsProvider);

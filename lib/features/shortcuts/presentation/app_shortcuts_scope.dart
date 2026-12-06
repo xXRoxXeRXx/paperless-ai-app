@@ -57,12 +57,7 @@ class _AppShortcutsScopeState extends ConsumerState<AppShortcutsScope> {
 
   List<AppShortcutItem> _items(AppLocalizations l10n) {
     final connected = ref.watch(connectionControllerProvider).value;
-    final detected = ref.watch(capabilitiesProvider);
-    // While detecting again, and after it failed, the value is still the
-    // one of the previous connection, such as the Account switched from.
-    final capabilities = detected.isLoading || detected.hasError
-        ? null
-        : detected.value;
+    final capabilities = ref.watch(capabilitiesProvider).current;
     if (connected is! Connected || capabilities == null) return const [];
     return [
       if (capabilities.upload.isAvailable)

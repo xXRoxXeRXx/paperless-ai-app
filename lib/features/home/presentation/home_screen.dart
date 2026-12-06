@@ -44,7 +44,7 @@ class HomeScreen extends ConsumerWidget {
           // Saved chats update by themselves; Documents and their dates
           // may have been added elsewhere.
           onRefresh: () async {
-            final capabilities = ref.read(capabilitiesProvider).value;
+            final capabilities = ref.read(capabilitiesProvider).current;
             ref
               ..invalidate(allUpcomingEventsProvider)
               ..invalidate(recentDocumentsPageProvider)
@@ -117,11 +117,7 @@ class HomeScreen extends ConsumerWidget {
   ];
 
   List<Widget> _buildExpandedSections(WidgetRef ref) {
-    final capabilitiesState = ref.watch(capabilitiesProvider);
-    final capabilities =
-        capabilitiesState.hasError && !capabilitiesState.isLoading
-        ? null
-        : capabilitiesState.value;
+    final capabilities = ref.watch(capabilitiesProvider).current;
     final hasPinned =
         (ref.watch(pinnedDocumentsProvider).value ?? const []).isNotEmpty;
     final showRecentDocuments = capabilities?.canRead ?? false;

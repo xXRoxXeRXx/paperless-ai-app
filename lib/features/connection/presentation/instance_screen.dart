@@ -40,8 +40,8 @@ class InstanceScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final url = ref.watch(connectedInstanceUrlProvider) ?? '';
     final state = ref.watch(capabilitiesProvider);
-    final failed = state.hasError && !state.isLoading;
-    final caps = state.value;
+    final failed = state.detectionFailed;
+    final caps = state.current;
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.connectionInstance)),
@@ -96,7 +96,7 @@ class InstanceScreen extends ConsumerWidget {
                     title: l10n.connectionVersion,
                     subtitle: caps.instanceVersion,
                   ),
-                ] else if (state.isLoading)
+                ] else if (state.detecting)
                   AppListItem(
                     leading: const AppListLeading.tonalIcon(
                       Icons.hourglass_empty,
@@ -185,7 +185,7 @@ class InstanceScreen extends ConsumerWidget {
                     tone: _tone,
                   ),
                   title: l10n.capabilitiesCheckAgain,
-                  enabled: !state.isLoading,
+                  enabled: !state.detecting,
                   onTap: () =>
                       ref.read(capabilitiesProvider.notifier).recheck(),
                 ),

@@ -355,7 +355,23 @@ class CapabilitiesController extends AsyncNotifier<Capabilities?> {
   }
 }
 
-/// The [Capabilities] of the current connection, app-wide.
+/// Reads [capabilitiesProvider] past the Capabilities it still holds of
+/// the previous connection, such as the Account switched from, while
+/// detection runs again and after it failed.
+extension CurrentCapabilities on AsyncValue<Capabilities?> {
+  /// The Capabilities of the current connection. Null while disconnected,
+  /// while detecting and after detection failed.
+  Capabilities? get current => isLoading || hasError ? null : value;
+
+  /// Detection failed and is not running again.
+  bool get detectionFailed => hasError && !isLoading;
+
+  /// Detection is running (again).
+  bool get detecting => isLoading;
+}
+
+/// The [Capabilities] of the current connection, app-wide. Read them with
+/// [CurrentCapabilities.current].
 final capabilitiesProvider =
     AsyncNotifierProvider<CapabilitiesController, Capabilities?>(
       CapabilitiesController.new,
