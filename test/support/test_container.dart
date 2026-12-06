@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show HttpClientAdapter;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -31,10 +32,14 @@ import 'fake_upload_staging_store.dart';
 /// device stores a connection touches), disposed after the test. Pass a
 /// fake to look at it in the test; [overrides] adds further ones.
 ///
+/// [httpAdapter] stands in for [instance] at the Instance HTTP seam, for
+/// a test that needs raw responses the fake Instance does not give.
+///
 /// [cache], [history] and [uploadStaging] stand for every Account's store,
 /// unless [accountStores] gives each Account its own.
 ProviderContainer testContainer({
   FakeInstance? instance,
+  HttpClientAdapter? httpAdapter,
   FakeCredentialStore? store,
   FakeAppCache? cache,
   FakeShareService? share,
@@ -49,10 +54,16 @@ ProviderContainer testContainer({
   String deviceName = 'Pixel 8',
   List<Override> overrides = const [],
 }) {
+  assert(
+    instance == null || httpAdapter == null,
+    'Pass either instance or httpAdapter',
+  );
   final time = clock ?? FakeClock();
   final container = ProviderContainer(
     overrides: [
-      instanceHttpAdapterProvider.overrideWithValue(instance ?? FakeInstance()),
+      instanceHttpAdapterProvider.overrideWithValue(
+        httpAdapter ?? instance ?? FakeInstance(),
+      ),
       credentialStoreProvider.overrideWithValue(store ?? FakeCredentialStore()),
       ...accountStoreOverrides(
         cache: cache,

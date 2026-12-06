@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show HttpDate;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -16,6 +17,7 @@ import 'package:paperless_ai/core/search_history/search_history_store.dart';
 import 'package:paperless_ai/core/upload/upload_queue_store.dart';
 
 import '../../support/fake_app_cache.dart';
+import '../../support/fake_app_lock.dart';
 import '../../support/fake_app_log_store.dart';
 import '../../support/fake_chat_history_store.dart';
 import '../../support/fake_credential_store.dart';
@@ -94,6 +96,33 @@ void main() {
       expect((status as Connected).credentials.url, credentials.url);
       expect(instance.requests, isEmpty);
       expect(container.read(instanceClientProvider), isNotNull);
+    },
+  );
+
+  test(
+    'the client measures an HTTP-date Retry-After against nowProvider',
+    () async {
+      store.stored = credentials;
+      final clock = FakeClock();
+      final container = testContainer(
+        httpAdapter: _RetryAfterAdapter(
+          HttpDate.format(clock.now.add(const Duration(seconds: 90))),
+        ),
+        store: store,
+        clock: clock,
+      );
+      await container.read(connectionControllerProvider.future);
+
+      await expectLater(
+        container.read(instanceClientProvider)!.getJson('/api/documents'),
+        throwsA(
+          isA<RateLimitedError>().having(
+            (e) => e.retryAfter,
+            'retryAfter',
+            const Duration(seconds: 90),
+          ),
+        ),
+      );
     },
   );
 
@@ -849,4 +878,28 @@ void main() {
       },
     );
   });
+}
+
+/// Answers every request with 429 and the given `Retry-After` header.
+class _RetryAfterAdapter implements HttpClientAdapter {
+  _RetryAfterAdapter(this.retryAfter);
+
+  final String retryAfter;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async => ResponseBody.fromString(
+    '{}',
+    429,
+    headers: {
+      Headers.contentTypeHeader: ['application/json'],
+      'retry-after': [retryAfter],
+    },
+  );
+
+  @override
+  void close({bool force = false}) {}
 }

@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_auth.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/instance/scope_probe.dart';
@@ -232,6 +233,34 @@ void main() {
         final client = InstanceClient(
           url: InstanceUrl.parse(FakeInstance.baseUrl),
           apiKey: FakeInstance.validKey,
+          httpAdapter: _RetryAfterAdapter(
+            HttpDate.format(now.add(const Duration(seconds: 90))),
+          ),
+          now: () => now,
+        );
+
+        await expectLater(
+          client.getJson('/api/documents'),
+          throwsA(
+            isA<RateLimitedError>().having(
+              (e) => e.retryAfter,
+              'retryAfter',
+              const Duration(seconds: 90),
+            ),
+          ),
+        );
+      },
+    );
+
+    test(
+      'forCredentials passes its clock on to the Retry-After wait',
+      () async {
+        final now = DateTime.utc(2026, 1, 1, 12);
+        final client = InstanceClient.forCredentials(
+          Credentials(
+            url: InstanceUrl.parse(FakeInstance.baseUrl),
+            apiKey: FakeInstance.validKey,
+          ),
           httpAdapter: _RetryAfterAdapter(
             HttpDate.format(now.add(const Duration(seconds: 90))),
           ),

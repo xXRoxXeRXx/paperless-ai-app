@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app_info/device_name.dart';
 import '../cache/app_cache.dart';
 import '../chat_history/chat_history_store.dart';
+import '../clock/now.dart';
 import '../credentials/credential_store.dart';
 import '../credentials/credentials.dart';
 import '../instance/instance_auth.dart';
@@ -399,6 +400,7 @@ final instanceClientProvider = Provider<InstanceClient?>((ref) {
     status.credentials,
     httpAdapter: ref.watch(instanceHttpAdapterProvider),
     onError: _instanceErrorLogger(logger),
+    now: ref.watch(nowProvider),
   );
   ref.onDispose(client.close);
   return client;

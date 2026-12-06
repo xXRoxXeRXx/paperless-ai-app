@@ -109,6 +109,7 @@ class InstanceClient {
          apiKey: credentials.apiKey,
          httpAdapter: httpAdapter,
          onError: onError,
+         now: now,
        );
 
   final InstanceUrl url;
