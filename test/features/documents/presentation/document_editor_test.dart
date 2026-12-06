@@ -18,8 +18,21 @@ void main() {
           ..documents = const [FakeDocument(1), FakeDocument(2)],
   );
 
-  int calendarFetches() =>
-      instance.requests.where((r) => r.uri.path == '/api/calendar').length;
+  /// How often the Calendar (every date) and the upcoming dates (from
+  /// today on) were fetched; both read `/api/calendar`.
+  ({int calendar, int upcoming}) calendarFetches() {
+    final reads = instance.requests.where((r) => r.uri.path == '/api/calendar');
+    final upcoming = reads.where(
+      (r) => r.uri.queryParameters.containsKey('from'),
+    );
+    return (
+      calendar: reads.length - upcoming.length,
+      upcoming: upcoming.length,
+    );
+  }
+
+  const fetchedOnce = (calendar: 1, upcoming: 1);
+  const fetchedAgain = (calendar: 2, upcoming: 2);
 
   /// A connected container whose Calendar and upcoming dates are loaded.
   Future<ProviderContainer> withCalendarShown() async {
@@ -35,7 +48,7 @@ void main() {
       container.listen(provider, (_, _) {});
       await container.read(provider.future);
     }
-    expect(calendarFetches(), 2);
+    expect(calendarFetches(), fetchedOnce);
     return container;
   }
 
@@ -48,7 +61,7 @@ void main() {
     await container.read(calendarEventsProvider.future);
     await container.read(allUpcomingEventsProvider.future);
 
-    expect(calendarFetches(), 4);
+    expect(calendarFetches(), fetchedAgain);
   });
 
   test('a bulk edit fetches the Calendar again', () async {
@@ -61,7 +74,7 @@ void main() {
     await container.read(calendarEventsProvider.future);
     await container.read(allUpcomingEventsProvider.future);
 
-    expect(calendarFetches(), 4);
+    expect(calendarFetches(), fetchedAgain);
   });
 
   test('a bulk edit that changed nothing does not', () async {
@@ -75,6 +88,6 @@ void main() {
     await container.read(calendarEventsProvider.future);
     await container.read(allUpcomingEventsProvider.future);
 
-    expect(calendarFetches(), 2);
+    expect(calendarFetches(), fetchedOnce);
   });
 }
