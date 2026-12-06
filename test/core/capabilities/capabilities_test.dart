@@ -128,6 +128,20 @@ void main() {
   int sessionChecks() =>
       instance.requests.where((r) => r.uri.path == '/api/session').length;
 
+  test('remembering the user the Instance reported detects nothing '
+      'again', () async {
+    final container = makeContainer();
+
+    await capabilitiesOnStart(container);
+    await pumpEventQueue();
+
+    final status =
+        container.read(connectionControllerProvider).value! as Connected;
+    expect(status.account.username, 'anna');
+    expect(sessionChecks(), 1);
+    expect(container.read(capabilitiesProvider).isLoading, isFalse);
+  });
+
   test('nothing is detected while disconnected', () async {
     store.stored = null;
 

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Show an Account's new username or display name on the Accounts screen right away, instead of only after switching Accounts or restarting the app.
+
 ## [0.6.0] - 2026-12-05
 
 ### Added

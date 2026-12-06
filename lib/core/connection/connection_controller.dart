@@ -307,7 +307,9 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   }
 
   /// Keeps the user an Instance reported for the Account [accountId], so
-  /// the Account can be named while another one is active.
+  /// the Account can be named while another one is active. A changed user
+  /// reaches [Connected.accounts] (and [Connected.account]) at once; the
+  /// credentials stay the same, so the Instance client is kept.
   Future<void> rememberUser(String accountId, SessionUser? user) async {
     final account = _accounts.byId(accountId);
     if (account == null) return;
@@ -327,6 +329,15 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
       activeId: _accounts.activeId,
     );
     await _store.write(_accounts);
+    if (state case AsyncData(value: final Connected status)) {
+      state = AsyncData(
+        Connected(
+          account: status.account.id == accountId ? updated : status.account,
+          accounts: _accounts.accounts,
+          session: status.session,
+        ),
+      );
+    }
   }
 
   /// Signs out of the active Account: best-effort revokes its API Key on
@@ -390,14 +401,22 @@ _instanceErrorLogger(AppLogger logger) => (method, path, error) {
 };
 
 /// The Instance client for the current connection, or null when
-/// disconnected. Rebuilt (and the old one closed) when the connection
-/// changes. Feature code talks to the Instance only through this.
+/// disconnected. Rebuilt (and the old one closed) when the credentials
+/// change, not when only the user of an Account does. Feature code talks
+/// to the Instance only through this.
 final instanceClientProvider = Provider<InstanceClient?>((ref) {
-  final status = ref.watch(connectionControllerProvider).value;
-  if (status is! Connected) return null;
+  final credentials = ref.watch(
+    connectionControllerProvider.select(
+      (connection) => switch (connection.value) {
+        Connected(:final credentials) => credentials,
+        _ => null,
+      },
+    ),
+  );
+  if (credentials == null) return null;
   final logger = ref.watch(appLoggerProvider);
   final client = InstanceClient.forCredentials(
-    status.credentials,
+    credentials,
     httpAdapter: ref.watch(instanceHttpAdapterProvider),
     onError: _instanceErrorLogger(logger),
     now: ref.watch(nowProvider),

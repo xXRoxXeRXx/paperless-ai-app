@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
+import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_auth.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
@@ -360,6 +361,127 @@ void main() {
       isA<Disconnected>(),
     );
     expect(container.read(instanceClientProvider), isNull);
+  });
+
+  group('rememberUser', () {
+    const bobKey = 'pai_bbbb2222_B0bB0bB0bB0bB0bB0bB0bB0b';
+
+    /// Anna (active) and Bob, as last seen.
+    void storeTwoAccounts() => store.accounts = AccountList(
+      accounts: [
+        Account(
+          id: 'a1',
+          credentials: credentials,
+          username: 'anna',
+          displayName: 'Anna Schmidt',
+        ),
+        Account(
+          id: 'b2',
+          credentials: Credentials(url: credentials.url, apiKey: bobKey),
+          username: 'bob',
+        ),
+      ],
+      activeId: 'a1',
+    );
+
+    test('a new name of the active Account reaches Connected', () async {
+      storeTwoAccounts();
+      final container = makeContainer();
+      await container.read(connectionControllerProvider.future);
+
+      await container
+          .read(connectionControllerProvider.notifier)
+          .rememberUser(
+            'a1',
+            const SessionUser(username: 'anna', displayName: 'Anna S.'),
+          );
+
+      final status =
+          container.read(connectionControllerProvider).value! as Connected;
+      expect(status.account.displayName, 'Anna S.');
+      expect(status.accounts.map((a) => a.displayName), ['Anna S.', null]);
+      expect(store.accounts.active!.displayName, 'Anna S.');
+    });
+
+    test('a new name of another Account reaches Connected.accounts and '
+        'keeps the active one', () async {
+      storeTwoAccounts();
+      final container = makeContainer();
+      await container.read(connectionControllerProvider.future);
+
+      await container
+          .read(connectionControllerProvider.notifier)
+          .rememberUser(
+            'b2',
+            const SessionUser(username: 'bob', displayName: 'Bob Meyer'),
+          );
+
+      final status =
+          container.read(connectionControllerProvider).value! as Connected;
+      expect(status.account.id, 'a1');
+      expect(status.account.displayName, 'Anna Schmidt');
+      expect(status.accounts.map((a) => a.displayName), [
+        'Anna Schmidt',
+        'Bob Meyer',
+      ]);
+    });
+
+    test('keeps the session read during the connection check', () async {
+      final container = makeContainer();
+      await container.read(connectionControllerProvider.future);
+      await container
+          .read(connectionControllerProvider.notifier)
+          .connect(credentials);
+      final connected =
+          container.read(connectionControllerProvider).value! as Connected;
+      expect(connected.session, isNotNull);
+
+      await container
+          .read(connectionControllerProvider.notifier)
+          .rememberUser(
+            connected.account.id,
+            const SessionUser(username: 'renamed', displayName: 'Renamed'),
+          );
+
+      final status =
+          container.read(connectionControllerProvider).value! as Connected;
+      expect(status.account.username, 'renamed');
+      expect(status.session, same(connected.session));
+    });
+
+    test('an unchanged user changes no state', () async {
+      storeTwoAccounts();
+      final container = makeContainer();
+      await container.read(connectionControllerProvider.future);
+      var notified = 0;
+      container.listen(connectionControllerProvider, (_, _) => notified++);
+
+      await container
+          .read(connectionControllerProvider.notifier)
+          .rememberUser(
+            'a1',
+            const SessionUser(username: 'anna', displayName: 'Anna Schmidt'),
+          );
+
+      expect(notified, 0);
+    });
+
+    test('a new name keeps the Instance client', () async {
+      storeTwoAccounts();
+      final container = makeContainer();
+      await container.read(connectionControllerProvider.future);
+      final client = container.read(instanceClientProvider);
+      container.listen(instanceClientProvider, (_, _) {});
+
+      await container
+          .read(connectionControllerProvider.notifier)
+          .rememberUser(
+            'a1',
+            const SessionUser(username: 'anna', displayName: 'Anna S.'),
+          );
+
+      expect(container.read(instanceClientProvider), same(client));
+    });
   });
 
   group('disconnect Instance sign-out', () {

@@ -304,10 +304,16 @@ class Capabilities {
 class CapabilitiesController extends AsyncNotifier<Capabilities?> {
   @override
   Future<Capabilities?> build() async {
-    // Waits for the stored credentials on app start.
-    final status = await ref.watch(connectionControllerProvider.future);
+    // Waits for the stored credentials on app start. Only the active
+    // Account and its client matter: a remembered user is no reason to
+    // detect again.
+    final accountId = await ref.watch(
+      connectionControllerProvider.selectAsync(
+        (status) => status is Connected ? status.account.id : null,
+      ),
+    );
     final client = ref.watch(instanceClientProvider);
-    if (client == null || status is! Connected) return null;
+    if (client == null || accountId == null) return null;
 
     final permissionErrors = client.permissionErrors.listen(
       (_) => ref.invalidateSelf(),
@@ -317,7 +323,7 @@ class CapabilitiesController extends AsyncNotifier<Capabilities?> {
     final (capabilities, user) = await _detect(client);
     await ref
         .read(connectionControllerProvider.notifier)
-        .rememberUser(status.account.id, user);
+        .rememberUser(accountId, user);
     return capabilities;
   }
 

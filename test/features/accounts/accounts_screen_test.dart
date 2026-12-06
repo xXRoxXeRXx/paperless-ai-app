@@ -1,9 +1,13 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/instance/session_info.dart';
 import 'package:paperless_ai/core/widgets/app_list_item.dart';
+import 'package:paperless_ai/features/accounts/presentation/accounts_screen.dart';
 
 import '../../support/fake_account_stores.dart';
 import '../../support/fake_credential_store.dart';
@@ -74,6 +78,28 @@ void main() {
     expect(find.byIcon(Icons.check), findsNothing);
     expect(find.text('Add account'), findsOneWidget);
     expect(find.text('Settings'), findsNothing);
+  });
+
+  testWidgets('a remembered name shows without switching Accounts', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, instance: _instance(), store: _twoAccounts());
+    await _openAccounts(tester);
+    expect(find.text('bob'), findsOneWidget);
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(AccountsScreen)),
+    );
+    await container
+        .read(connectionControllerProvider.notifier)
+        .rememberUser(
+          'b2',
+          const SessionUser(username: 'bob', displayName: 'Bob Meyer'),
+        );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bob Meyer'), findsOneWidget);
+    expect(find.text('bob'), findsNothing);
   });
 
   testWidgets('choosing another Account switches to it and returns to the '
