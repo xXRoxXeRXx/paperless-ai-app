@@ -39,7 +39,10 @@ class MetadataListController extends AsyncNotifier<List<MetadataItem>> {
       libraryId: libraryId,
       colorHex: colorHex,
     );
-    await _afterMutation(repository, invalidateDocuments: false);
+    await _afterMutation(
+      repository,
+      (invalidation) => invalidation.metadataCreated(),
+    );
     return created;
   }
 
@@ -59,7 +62,10 @@ class MetadataListController extends AsyncNotifier<List<MetadataItem>> {
       colorHex: colorHex,
       clearColor: clearColor,
     );
-    await _afterMutation(repository, invalidateDocuments: true);
+    await _afterMutation(
+      repository,
+      (invalidation) => invalidation.metadataChanged(),
+    );
   }
 
   /// Deletes an entry, reloads the list and invalidates Document metadata and
@@ -67,7 +73,10 @@ class MetadataListController extends AsyncNotifier<List<MetadataItem>> {
   Future<void> deleteItem(int id) async {
     final repository = _requireRepository();
     await repository.delete(kind, id);
-    await _afterMutation(repository, invalidateDocuments: true);
+    await _afterMutation(
+      repository,
+      (invalidation) => invalidation.metadataChanged(),
+    );
   }
 
   MetadataRepository _requireRepository() {
@@ -76,14 +85,13 @@ class MetadataListController extends AsyncNotifier<List<MetadataItem>> {
     return repository;
   }
 
+  /// Tells [DocumentInvalidation] what [happened], then reloads the list.
   Future<void> _afterMutation(
-    MetadataRepository repository, {
-    required bool invalidateDocuments,
-  }) async {
+    MetadataRepository repository,
+    void Function(DocumentInvalidation invalidation) happened,
+  ) async {
     if (!ref.mounted) return;
-    ref
-        .read(documentInvalidationProvider)
-        .metadataChanged(documentsAffected: invalidateDocuments);
+    happened(ref.read(documentInvalidationProvider));
     try {
       final items = await repository.fetch(kind);
       if (ref.mounted) state = AsyncData(items);

@@ -49,10 +49,9 @@ class DocumentDeleter {
 
   /// Deletes Document [id]; a failure is returned, never thrown.
   Future<DocumentDeleteOutcome> delete(int id) async {
-    final outcome = await _deleteOne(id);
-    if (outcome is DocumentDeleted && _ref.mounted) {
-      _invalidation.documentsRemoved([id]);
-    }
+    final batch = _invalidation.removalBatch();
+    final outcome = await _deleteOne(id, batch);
+    if (_ref.mounted) batch.finish();
     return outcome;
   }
 
@@ -64,8 +63,9 @@ class DocumentDeleter {
     final deleted = <int>[];
     final failed = <int>[];
     Object? lastError;
+    final batch = _invalidation.removalBatch();
     for (final id in ids) {
-      switch (await _deleteOne(id)) {
+      switch (await _deleteOne(id, batch)) {
         case DocumentDeleted():
           deleted.add(id);
         case DocumentDeleteFailed(:final error):
@@ -73,9 +73,7 @@ class DocumentDeleter {
           lastError = error;
       }
     }
-    if (deleted.isNotEmpty && _ref.mounted) {
-      _invalidation.documentsRemoved(deleted);
-    }
+    if (_ref.mounted) batch.finish();
     return BatchDeleteResult(
       deleted: deleted,
       failed: failed,
@@ -83,9 +81,12 @@ class DocumentDeleter {
     );
   }
 
-  /// Deletes Document [id] on the Instance and removes it locally, except
-  /// from the aggregate views.
-  Future<DocumentDeleteOutcome> _deleteOne(int id) async {
+  /// Deletes Document [id] on the Instance and removes it locally as part
+  /// of [batch].
+  Future<DocumentDeleteOutcome> _deleteOne(
+    int id,
+    DocumentRemovalBatch batch,
+  ) async {
     final repository = _ref.read(documentsRepositoryProvider);
     if (repository == null) {
       return DocumentDeleteFailed(StateError('Not connected'));
@@ -96,7 +97,7 @@ class DocumentDeleter {
       return DocumentDeleteFailed(error);
     }
     if (_ref.mounted) {
-      _invalidation.documentsRemoved([id], refreshViews: false);
+      batch.removed(id);
       try {
         await _ref
             .read(chatHistoryProvider.notifier)

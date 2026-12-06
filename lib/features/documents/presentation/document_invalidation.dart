@@ -32,29 +32,22 @@ class DocumentInvalidation {
     _refreshAggregateViews();
   }
 
-  /// The Documents [ids] are gone (deleted, or purged from the Trash): they
-  /// leave the Document list and the selection, and their detail, file and
-  /// thumbnail are dropped.
-  ///
-  /// Pass [refreshViews] false where the aggregate views do not show them
-  /// (a purge from the Trash), or while a batch goes on; refresh them once
-  /// at its end by passing the whole batch.
-  void documentsRemoved(Iterable<int> ids, {bool refreshViews = true}) {
-    final list = _ref.read(documentListProvider.exists)
-        ? _ref.read(documentListProvider.notifier)
-        : null;
-    final selection = _ref.read(documentSelectionProvider.exists)
-        ? _ref.read(documentSelectionProvider)
-        : null;
-    for (final id in ids) {
-      list?.removeDocument(id);
-      _invalidateDocument(id);
-      if (selection == id) {
-        _ref.read(documentSelectionProvider.notifier).close();
-      }
-    }
-    if (refreshViews) _refreshAggregateViews();
+  /// The Documents [ids] were deleted: see [removalBatch], all at once.
+  void documentsRemoved(Iterable<int> ids) {
+    final batch = removalBatch();
+    ids.forEach(batch.removed);
+    batch.finish();
   }
+
+  /// A batch of Documents deleted one after the other. Each one leaves the
+  /// Document list and the selection as it goes, and its detail, file and
+  /// thumbnail are dropped; the views aggregating Documents are refreshed
+  /// once, when the batch finishes.
+  DocumentRemovalBatch removalBatch() => DocumentRemovalBatch._(this);
+
+  /// The trashed Documents [ids] were purged: their detail, file and
+  /// thumbnail are dropped. No other view shows trashed Documents.
+  void documentsPurged(Iterable<int> ids) => ids.forEach(_invalidateDocument);
 
   /// The Documents [ids] came back from the Trash: the Document list loads
   /// again and every view aggregating Documents is refreshed.
@@ -64,15 +57,28 @@ class DocumentInvalidation {
     _refreshAggregateViews();
   }
 
-  /// Tags, correspondents or document types changed: their names. When
-  /// [documentsAffected] (a rename or a delete), the Document list and its
-  /// filter counts load again too.
-  void metadataChanged({required bool documentsAffected}) {
+  /// A tag, correspondent or document type was created: the names. No
+  /// Document carries it yet.
+  void metadataCreated() => _ref.invalidate(documentMetadataProvider);
+
+  /// A tag, correspondent or document type was renamed or deleted: the
+  /// names, and the Document list and its filter counts, which show it.
+  void metadataChanged() {
     _ref.invalidate(documentMetadataProvider);
-    if (documentsAffected) {
-      _ref.invalidate(documentListProvider);
-      _ref.invalidate(documentFacetsProvider);
+    _ref.invalidate(documentListProvider);
+    _ref.invalidate(documentFacetsProvider);
+  }
+
+  void _removeLocally(int id) {
+    // Reading a list or selection nobody shows would only create it.
+    if (_ref.read(documentListProvider.exists)) {
+      _ref.read(documentListProvider.notifier).removeDocument(id);
     }
+    if (_ref.read(documentSelectionProvider.exists) &&
+        _ref.read(documentSelectionProvider) == id) {
+      _ref.read(documentSelectionProvider.notifier).close();
+    }
+    _invalidateDocument(id);
   }
 
   void _invalidateDocument(int id) {
@@ -90,6 +96,27 @@ class DocumentInvalidation {
     // Calendar dates carry the Document's title and follow its date.
     _ref.invalidate(calendarEventsProvider);
     _ref.invalidate(allUpcomingEventsProvider);
+  }
+}
+
+/// See [DocumentInvalidation.removalBatch].
+class DocumentRemovalBatch {
+  DocumentRemovalBatch._(this._invalidation);
+
+  final DocumentInvalidation _invalidation;
+  bool _removedAny = false;
+
+  /// Document [id] was deleted.
+  void removed(int id) {
+    _invalidation._removeLocally(id);
+    _removedAny = true;
+  }
+
+  /// The batch is over: refreshes the views aggregating Documents if any
+  /// was deleted.
+  void finish() {
+    if (_removedAny) _invalidation._refreshAggregateViews();
+    _removedAny = false;
   }
 }
 

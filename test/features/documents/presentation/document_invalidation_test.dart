@@ -189,12 +189,52 @@ void main() {
     expect(container.read(documentSelectionProvider), 2);
   });
 
-  test('removed Documents without refreshing the views touch only those '
-      'Documents', () {
-    invalidation().documentsRemoved([1], refreshViews: false);
+  test('removing several Documents refreshes each and the views', () {
+    invalidation().documentsRemoved([1, 2]);
+
+    expect(refreshed(), {
+      _View.detail1,
+      _View.detail2,
+      _View.file1,
+      _View.thumbnail1,
+      ...aggregateViews,
+    });
+    expect(listCalls, ['remove 1', 'remove 2']);
+  });
+
+  test('a removal batch takes each Document off the list as it goes and '
+      'refreshes the views once at its end', () {
+    final batch = invalidation().removalBatch()..removed(1);
+
+    expect(listCalls, ['remove 1']);
+    expect(refreshed(), {_View.detail1, _View.file1, _View.thumbnail1});
+
+    builds.clear();
+    batch
+      ..removed(2)
+      ..finish();
+
+    expect(listCalls, ['remove 1', 'remove 2']);
+    expect(refreshed(), {_View.detail2, ...aggregateViews});
+  });
+
+  test('a removal batch that removed nothing refreshes nothing', () {
+    invalidation().removalBatch().finish();
+
+    expect(refreshed(), isEmpty);
+  });
+
+  test('purged Documents drop only their detail, file and thumbnail', () {
+    invalidation().documentsPurged([1]);
 
     expect(refreshed(), {_View.detail1, _View.file1, _View.thumbnail1});
-    expect(listCalls, ['remove 1']);
+    expect(listCalls, isEmpty);
+  });
+
+  test('changed Documents refresh the detail of each', () {
+    invalidation().documentsChanged([1, 2]);
+
+    expect(refreshed(), containsAll([_View.detail1, _View.detail2]));
   });
 
   test('a Document list nobody shows is not loaded', () {
@@ -210,9 +250,10 @@ void main() {
 
     invalidation
       ..documentsChanged([1])
-      ..documentsRemoved([1], refreshViews: false);
+      ..documentsRemoved([1]);
 
     expect(fresh.read(documentListProvider.exists), isFalse);
+    expect(fresh.read(documentSelectionProvider.exists), isFalse);
     expect(listCalls, isEmpty);
   });
 
@@ -229,15 +270,15 @@ void main() {
     });
   });
 
-  test('changed metadata refreshes the names', () {
-    invalidation().metadataChanged(documentsAffected: false);
+  test('created metadata refreshes the names', () {
+    invalidation().metadataCreated();
 
     expect(refreshed(), {_View.metadata});
   });
 
-  test('changed metadata that Documents carry also reloads the Document '
-      'list and its filter counts', () {
-    invalidation().metadataChanged(documentsAffected: true);
+  test('renamed or deleted metadata also reloads the Document list and '
+      'its filter counts', () {
+    invalidation().metadataChanged();
 
     expect(refreshed(), {_View.metadata, _View.list, _View.facets});
   });

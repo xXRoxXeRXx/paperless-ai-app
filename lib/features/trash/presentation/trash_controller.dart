@@ -60,10 +60,7 @@ class TrashController extends AsyncNotifier<List<TrashedDocument>> {
   Future<TrashActionOutcome> purge(List<int> ids) => _runAction(
     (repo) => repo.purge(ids),
     onSucceeded: (succeeded) async {
-      // Trashed Documents are in no view beside the Trash.
-      ref
-          .read(documentInvalidationProvider)
-          .documentsRemoved(succeeded, refreshViews: false);
+      ref.read(documentInvalidationProvider).documentsPurged(succeeded);
       for (final id in succeeded) {
         try {
           await ref
