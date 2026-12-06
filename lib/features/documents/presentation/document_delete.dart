@@ -1,15 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../calendar/presentation/calendar_providers.dart';
 import '../../chat/presentation/chat_history_controller.dart';
-import '../../home/presentation/overview_stats.dart';
-import '../../home/presentation/recent_documents.dart';
 import '../data/documents_repository.dart';
-import 'document_detail_controller.dart';
-import 'document_list_controller.dart';
-import 'document_selection.dart';
+import 'document_invalidation.dart';
 import 'pinned_documents_controller.dart';
-import 'semantic_search_controller.dart';
 
 /// Outcome of deleting several Documents at once.
 class BatchDeleteResult {
@@ -46,9 +40,8 @@ final class DocumentDeleteFailed extends DocumentDeleteOutcome {
 }
 
 /// Permanently deletes Documents on the Instance and cleans up every piece
-/// of local state derived from them: the Document list, the opened
-/// Document, its detail, file and thumbnail, its Document Chat and the
-/// views that aggregate Documents (recent, semantic results, calendar).
+/// of local state derived from them: every view showing them (through
+/// [DocumentInvalidation]), their Document Chat and their pin.
 class DocumentDeleter {
   DocumentDeleter(this._ref);
 
@@ -58,7 +51,7 @@ class DocumentDeleter {
   Future<DocumentDeleteOutcome> delete(int id) async {
     final outcome = await _deleteOne(id);
     if (outcome is DocumentDeleted && _ref.mounted) {
-      _invalidateAggregateViews();
+      _invalidation.documentsRemoved([id]);
     }
     return outcome;
   }
@@ -80,7 +73,9 @@ class DocumentDeleter {
           lastError = error;
       }
     }
-    if (deleted.isNotEmpty && _ref.mounted) _invalidateAggregateViews();
+    if (deleted.isNotEmpty && _ref.mounted) {
+      _invalidation.documentsRemoved(deleted);
+    }
     return BatchDeleteResult(
       deleted: deleted,
       failed: failed,
@@ -101,7 +96,7 @@ class DocumentDeleter {
       return DocumentDeleteFailed(error);
     }
     if (_ref.mounted) {
-      _removeLocally(id);
+      _invalidation.documentsRemoved([id], refreshViews: false);
       try {
         await _ref
             .read(chatHistoryProvider.notifier)
@@ -119,23 +114,8 @@ class DocumentDeleter {
     return const DocumentDeleted();
   }
 
-  void _removeLocally(int id) {
-    _ref.read(documentListProvider.notifier).removeDocument(id);
-    _ref.invalidate(documentDetailProvider(id));
-    _ref.invalidate(documentFileProvider(id));
-    _ref.invalidate(documentThumbnailProvider(id));
-    if (_ref.read(documentSelectionProvider) == id) {
-      _ref.read(documentSelectionProvider.notifier).close();
-    }
-  }
-
-  void _invalidateAggregateViews() {
-    _ref.invalidate(recentDocumentsPageProvider);
-    _ref.invalidate(overviewRecentAddedCountProvider);
-    _ref.invalidate(semanticResultsProvider);
-    _ref.invalidate(calendarEventsProvider);
-    _ref.invalidate(allUpcomingEventsProvider);
-  }
+  DocumentInvalidation get _invalidation =>
+      _ref.read(documentInvalidationProvider);
 }
 
 final documentDeleterProvider = Provider<DocumentDeleter>(DocumentDeleter.new);

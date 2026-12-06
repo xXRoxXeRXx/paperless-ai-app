@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/cache/app_cache.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/instance/instance_client.dart';
+import '../../documents/data/document_binary_cache.dart';
 import 'trashed_document.dart';
 
 /// Reads and manages trashed Documents on the Instance via [InstanceClient]
@@ -51,8 +52,7 @@ class TrashRepository {
     final json = await _client.postJson('/api/trash/purge', {'ids': ids});
     final result = _parseActionResult(ids, json);
     for (final id in result.succeeded) {
-      await _cache.remove('file/$id');
-      await _cache.remove('thumb/$id');
+      await _cache.removeDocumentBinaries(id);
     }
     return result;
   }

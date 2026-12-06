@@ -10,6 +10,7 @@ import '../../../core/instance/instance_client.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/pinned_documents/pinned_documents_store.dart';
 import 'document.dart';
+import 'document_binary_cache.dart';
 import 'document_detail.dart';
 import 'document_facets.dart';
 import 'document_file.dart';
@@ -198,8 +199,7 @@ class DocumentsRepository {
   /// Instance and removes its cached file and thumbnail from the device.
   Future<void> deleteDocument(int id) async {
     await _client.delete('/api/documents/$id');
-    await _cache.remove('file/$id');
-    await _cache.remove('thumb/$id');
+    await _cache.removeDocumentBinaries(id);
   }
 
   /// `GET /api/documents/download?ids=...&original=true`: streams a ZIP
@@ -222,7 +222,7 @@ class DocumentsRepository {
   /// reopening is instant).
   Future<DocumentFile> file(int id) async {
     final (:bytes, :contentType) = await _readThrough(
-      'file/$id',
+      DocumentBinaryCache.fileKey(id),
       '/api/documents/$id/file',
       readPinned: () => _pinnedDocuments?.readFile(id),
     );
@@ -232,7 +232,7 @@ class DocumentsRepository {
   /// The thumbnail of Document [id], from the [AppCache] or offline pinned
   /// store when available, otherwise from the Instance (and then cached).
   Future<Uint8List> thumbnail(int id) async => (await _readThrough(
-    'thumb/$id',
+    DocumentBinaryCache.thumbnailKey(id),
     '/api/documents/$id/thumb',
     readPinned: () => _pinnedDocuments?.readThumbnail(id),
   )).bytes;

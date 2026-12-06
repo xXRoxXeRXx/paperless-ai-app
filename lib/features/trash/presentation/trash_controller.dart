@@ -1,13 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/connection/connection_controller.dart';
-import '../../calendar/presentation/calendar_providers.dart';
 import '../../chat/presentation/chat_history_controller.dart';
-import '../../documents/presentation/document_detail_controller.dart';
-import '../../documents/presentation/document_list_controller.dart';
-import '../../documents/presentation/semantic_search_controller.dart';
-import '../../home/presentation/overview_stats.dart';
-import '../../home/presentation/recent_documents.dart';
+import '../../documents/presentation/document_invalidation.dart';
 import '../data/trash_repository.dart';
 import '../data/trashed_document.dart';
 
@@ -56,8 +51,7 @@ class TrashController extends AsyncNotifier<List<TrashedDocument>> {
   Future<TrashActionOutcome> restore(List<int> ids) => _runAction(
     (repo) => repo.restore(ids),
     onSucceeded: (succeeded) async {
-      _invalidateDocuments(succeeded);
-      _invalidateDocumentViews();
+      ref.read(documentInvalidationProvider).documentsRestored(succeeded);
     },
   );
 
@@ -66,7 +60,10 @@ class TrashController extends AsyncNotifier<List<TrashedDocument>> {
   Future<TrashActionOutcome> purge(List<int> ids) => _runAction(
     (repo) => repo.purge(ids),
     onSucceeded: (succeeded) async {
-      _invalidateDocuments(succeeded);
+      // Trashed Documents are in no view beside the Trash.
+      ref
+          .read(documentInvalidationProvider)
+          .documentsRemoved(succeeded, refreshViews: false);
       for (final id in succeeded) {
         try {
           await ref
@@ -101,14 +98,6 @@ class TrashController extends AsyncNotifier<List<TrashedDocument>> {
     return TrashActionCompleted(result);
   }
 
-  void _invalidateDocuments(List<int> ids) {
-    for (final id in ids) {
-      ref.invalidate(documentDetailProvider(id));
-      ref.invalidate(documentFileProvider(id));
-      ref.invalidate(documentThumbnailProvider(id));
-    }
-  }
-
   void _removeLocally(List<int> ids) {
     final current = state.value;
     if (current == null) return;
@@ -117,15 +106,6 @@ class TrashController extends AsyncNotifier<List<TrashedDocument>> {
       for (final item in current)
         if (!removed.contains(item.id)) item,
     ]);
-  }
-
-  void _invalidateDocumentViews() {
-    ref.invalidate(documentListProvider);
-    ref.invalidate(recentDocumentsPageProvider);
-    ref.invalidate(overviewRecentAddedCountProvider);
-    ref.invalidate(semanticResultsProvider);
-    ref.invalidate(calendarEventsProvider);
-    ref.invalidate(allUpcomingEventsProvider);
   }
 }
 

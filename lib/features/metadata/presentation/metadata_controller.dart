@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../documents/presentation/document_list_controller.dart';
+import '../../documents/presentation/document_invalidation.dart';
 import '../data/metadata_repository.dart';
 
 /// Loads and mutates one [MetadataKind] collection from the Instance and keeps
@@ -81,10 +81,9 @@ class MetadataListController extends AsyncNotifier<List<MetadataItem>> {
     required bool invalidateDocuments,
   }) async {
     if (!ref.mounted) return;
-    ref.invalidate(documentMetadataProvider);
-    if (invalidateDocuments) {
-      ref.invalidate(documentListProvider);
-    }
+    ref
+        .read(documentInvalidationProvider)
+        .metadataChanged(documentsAffected: invalidateDocuments);
     try {
       final items = await repository.fetch(kind);
       if (ref.mounted) state = AsyncData(items);

@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- Refresh the Documents filter counts after deleting Documents, restoring them from the Trash, or renaming or deleting tags, correspondents and document types.
 - Refresh the Calendar and the upcoming dates on the Overview after editing a Document, so they show its new title and date.
 - Keep the Reminders scheduled earlier when Capability detection fails, for example on an offline app start, and never schedule Reminders from the Account switched from.
 - Show an Account's new username or display name on the Accounts screen right away, instead of only after switching Accounts or restarting the app.
