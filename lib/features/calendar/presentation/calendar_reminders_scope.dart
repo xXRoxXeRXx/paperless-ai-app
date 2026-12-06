@@ -11,6 +11,7 @@ import '../../../core/connection/connection_controller.dart';
 import '../../../core/launch/pending_launch.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/notifications/local_notifications.dart';
+import '../../../core/storage/serial_queue.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../app_lock/presentation/app_lock_controller.dart';
 import '../data/calendar_event.dart';
@@ -42,6 +43,14 @@ class _CalendarRemindersScopeState
     extends ConsumerState<CalendarRemindersScope> {
   /// What was last scheduled; null before the first time.
   List<ScheduledNotification>? _scheduled;
+
+  /// Runs one scheduling at a time, so an older run never overwrites a
+  /// newer one (such as unredacted Reminders after the app lock went on).
+  final _schedulings = SerialQueue();
+
+  /// Counts the schedulings asked for; a queued one that is no longer the
+  /// latest is skipped.
+  var _latestScheduling = 0;
 
   @override
   void initState() {
@@ -137,21 +146,25 @@ class _CalendarRemindersScopeState
   Future<void> _schedule(
     List<ScheduledNotification> wanted,
     String channelName,
-  ) async {
-    try {
-      await ref
-          .read(localNotificationsProvider)
-          .replaceScheduled(wanted, channelName: channelName);
-    } on Object catch (error) {
-      // A device that cannot schedule must not stop the app.
-      _scheduled = null;
-      await ref
-          .read(appLoggerProvider)
-          .warning(
-            'reminders',
-            'Could not schedule Reminders (${error.runtimeType})',
-          );
-    }
+  ) {
+    final scheduling = ++_latestScheduling;
+    return _schedulings.run(() async {
+      // Skipped once a newer scheduling is asked for, or the app is gone.
+      if (scheduling != _latestScheduling || !mounted) return;
+      final notifications = ref.read(localNotificationsProvider);
+      final logger = ref.read(appLoggerProvider);
+      try {
+        await notifications.replaceScheduled(wanted, channelName: channelName);
+      } on Object catch (error) {
+        // A device that cannot schedule must not stop the app. Tried again
+        // on the next build, unless a newer scheduling follows anyway.
+        if (scheduling == _latestScheduling) _scheduled = null;
+        await logger.warning(
+          'reminders',
+          'Could not schedule Reminders (${error.runtimeType})',
+        );
+      }
+    });
   }
 
   @override

@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- Keep Reminders on the lock screen free of dates and Document titles when the app lock is turned on while Reminders are still being scheduled, and schedule Reminders again after the notification system failed to start once.
 - Keep saving chat history, pinned Documents and files waiting to upload when they cannot be excluded from the iOS device backup, as the app logs already did.
 - Refresh the Documents filter counts after deleting Documents, restoring them from the Trash, or renaming or deleting tags, correspondents and document types.
 - Refresh the Calendar and the upcoming dates on the Overview after editing a Document, so they show its new title and date.

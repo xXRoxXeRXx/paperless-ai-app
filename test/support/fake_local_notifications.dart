@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math';
+
 import 'package:paperless_ai/core/notifications/local_notifications.dart';
 
 /// The notifications the device keeps scheduled for the app, and hands
@@ -24,6 +27,14 @@ class FakeLocalNotifications implements LocalNotifications {
   /// When set, scheduling throws this.
   Object? failure;
 
+  /// When set, the next scheduling run takes effect only once it
+  /// completes, like a slow device.
+  Completer<void>? holdNext;
+
+  /// The most scheduling runs that were in progress at once.
+  int mostRunsAtOnce = 0;
+  var _runs = 0;
+
   void Function(String? payload)? _onOpen;
 
   /// Simulates the user tapping a notification carrying [payload] while
@@ -49,8 +60,16 @@ class FakeLocalNotifications implements LocalNotifications {
     List<ScheduledNotification> notifications, {
     required String channelName,
   }) async {
-    if (failure != null) throw failure!;
-    scheduled = List.unmodifiable(notifications);
-    this.channelName = channelName;
+    final hold = holdNext;
+    holdNext = null;
+    mostRunsAtOnce = max(mostRunsAtOnce, ++_runs);
+    try {
+      await hold?.future;
+      if (failure != null) throw failure!;
+      scheduled = List.unmodifiable(notifications);
+      this.channelName = channelName;
+    } finally {
+      _runs--;
+    }
   }
 }

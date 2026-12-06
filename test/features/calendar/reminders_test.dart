@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart' show RequestOptions;
@@ -9,7 +10,9 @@ import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/account.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
+import 'package:paperless_ai/core/lock/device_authenticator.dart';
 import 'package:paperless_ai/core/notifications/local_notifications.dart';
+import 'package:paperless_ai/features/app_lock/presentation/app_lock_controller.dart';
 import 'package:paperless_ai/features/calendar/data/calendar_reminders.dart';
 import 'package:paperless_ai/features/calendar/presentation/calendar_screen.dart';
 
@@ -96,6 +99,13 @@ Future<void> _scrollTo(WidgetTester tester, Finder finder) async {
 List<(DateTime, String)> _whenAndTitle(FakeLocalNotifications n) => [
   for (final s in n.scheduled) (s.at, s.title),
 ];
+
+const _prompt = AuthPrompt(
+  reason: 'Unlock',
+  signInTitle: 'Unlock',
+  signInHint: 'Unlock',
+  cancelButton: 'Cancel',
+);
 
 void main() {
   group('Settings', () {
@@ -212,6 +222,32 @@ void main() {
     for (final reminder in notifications.scheduled) {
       expect(reminder.title, 'Upcoming date');
       expect(reminder.body, 'A date in your Calendar is coming up.');
+    }
+  });
+
+  testWidgets('turning the app lock on while Reminders are still being '
+      'scheduled leaves only Reminders that tell nothing', (tester) async {
+    final slowRun = Completer<void>();
+    final notifications = FakeLocalNotifications()..holdNext = slowRun;
+    await _start(
+      tester,
+      notifications: notifications,
+      preferences: await _remindersOn(),
+      locked: true,
+    );
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(MaterialApp)),
+    );
+
+    await container.read(appLockControllerProvider.notifier).enable(_prompt);
+    await tester.pumpAndSettle();
+    slowRun.complete();
+    await tester.pumpAndSettle();
+
+    expect(notifications.mostRunsAtOnce, 1);
+    expect(notifications.scheduled, hasLength(2));
+    for (final reminder in notifications.scheduled) {
+      expect(reminder.title, 'Upcoming date');
     }
   });
 

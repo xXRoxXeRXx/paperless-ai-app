@@ -3,6 +3,8 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../storage/serial_queue.dart';
+
 /// One notification the device shows at [at] (local time), and hands
 /// [payload] back when it is tapped.
 @immutable
@@ -56,18 +58,34 @@ abstract interface class LocalNotifications {
 /// [LocalNotifications] with the system's notifications (Android
 /// notification manager, iOS user notifications).
 class DeviceLocalNotifications implements LocalNotifications {
-  DeviceLocalNotifications();
+  DeviceLocalNotifications({FlutterLocalNotificationsPlugin? plugin})
+    : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
   static const _channelId = 'calendar_reminders';
 
   /// The monochrome Android status bar icon (`res/drawable`).
   static const _androidIcon = 'ic_notification';
 
-  final _plugin = FlutterLocalNotificationsPlugin();
+  final FlutterLocalNotificationsPlugin _plugin;
   void Function(String? payload)? _onOpen;
   Future<void>? _ready;
 
+  /// Replaces the scheduled notifications one call at a time: interleaved,
+  /// an older call would overwrite entries of a newer one.
+  final _replacing = SerialQueue();
+
+  /// Initializes the plugin once; after a failure, the next call tries
+  /// again instead of failing for good.
   Future<void> _initialize() => _ready ??= () async {
+    try {
+      await _initializePlugin();
+    } on Object {
+      _ready = null;
+      rethrow;
+    }
+  }();
+
+  Future<void> _initializePlugin() async {
     await _plugin.initialize(
       settings: const InitializationSettings(
         android: AndroidInitializationSettings(_androidIcon),
@@ -81,7 +99,7 @@ class DeviceLocalNotifications implements LocalNotifications {
       onDidReceiveNotificationResponse: (response) =>
           _onOpen?.call(response.payload),
     );
-  }();
+  }
 
   @override
   void listen(void Function(String? payload) onOpen) {
@@ -117,6 +135,13 @@ class DeviceLocalNotifications implements LocalNotifications {
 
   @override
   Future<void> replaceScheduled(
+    List<ScheduledNotification> notifications, {
+    required String channelName,
+  }) => _replacing.run(
+    () => _replaceScheduled(notifications, channelName: channelName),
+  );
+
+  Future<void> _replaceScheduled(
     List<ScheduledNotification> notifications, {
     required String channelName,
   }) async {
