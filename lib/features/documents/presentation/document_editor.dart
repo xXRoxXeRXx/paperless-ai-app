@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../calendar/presentation/calendar_providers.dart';
 import '../../home/presentation/recent_documents.dart';
 import '../data/document_detail.dart';
 import '../data/document_update.dart';
@@ -12,7 +13,8 @@ import 'semantic_search_controller.dart';
 /// Changes the metadata of Documents on the Instance, then refreshes every
 /// local view showing it: the opened Document, the Document list with its
 /// filter counts, the names of tags, correspondents and document types,
-/// and the views that aggregate Documents. Failures are thrown.
+/// the Calendar, and the views that aggregate Documents. Failures are
+/// thrown.
 class DocumentEditor {
   DocumentEditor(this._ref);
 
@@ -55,6 +57,9 @@ class DocumentEditor {
     _ref.invalidate(documentFacetsProvider);
     _ref.invalidate(recentDocumentsPageProvider);
     _ref.invalidate(semanticResultsProvider);
+    // Calendar dates carry the Document's title and may follow its date.
+    _ref.invalidate(calendarEventsProvider);
+    _ref.invalidate(allUpcomingEventsProvider);
     _ref.read(documentListProvider.notifier).refresh();
   }
 }
