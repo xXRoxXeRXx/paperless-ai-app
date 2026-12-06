@@ -7,8 +7,6 @@ import '../connection/connection_controller.dart';
 import '../credentials/account.dart';
 import '../storage/private_file_directory.dart';
 
-export '../storage/backup_exclusion.dart' show excludeDirectoryFromBackup;
-
 /// Where one Account's past Archive Chats and Document Chats are kept
 /// (device seam).
 ///

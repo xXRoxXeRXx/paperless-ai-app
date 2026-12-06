@@ -141,6 +141,13 @@ void main() {
     await files.run((f) => f.clear());
   });
 
+  test('a file that is no UTF-8 still reads as text', () async {
+    final files = directory();
+    await files.run((f) => f.writeBytes('a.json', [0x7b, 0xff, 0x7d]));
+
+    expect(await files.run((f) => f.readString('a.json')), '{�}');
+  });
+
   test('runs operations one after another in the order they came', () async {
     final files = directory();
     final order = <String>[];

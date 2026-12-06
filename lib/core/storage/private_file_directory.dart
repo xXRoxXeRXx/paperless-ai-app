@@ -26,6 +26,9 @@ class PrivateFileDirectory {
 
   /// Runs [operation] on the files after every operation submitted before.
   /// An error is delivered to this caller without stalling later ones.
+  ///
+  /// Never call [run] from inside [operation]: it would wait for itself.
+  /// Do all the work of one operation through the [PrivateFiles] given.
   Future<T> run<T>(Future<T> Function(PrivateFiles files) operation) =>
       _queue.run(() => operation(_files));
 }
@@ -37,9 +40,6 @@ class PrivateFiles {
 
   final Future<Directory> Function() _directory;
   final Future<void> Function(Directory directory) _excludeFromBackup;
-
-  /// The directory itself; it may not exist yet.
-  Future<Directory> get directory => _directory();
 
   /// The file [name] in the directory; it may not exist.
   Future<File> file(String name) async =>
@@ -57,12 +57,11 @@ class PrivateFiles {
   }
 
   /// The contents of [name] as text; null when it is missing or unreadable.
+  /// Bytes that are no UTF-8 read as replacement characters, so one damaged
+  /// file never stops the store that reads it.
   Future<String?> readString(String name) async {
-    try {
-      return await (await file(name)).readAsString();
-    } on FileSystemException {
-      return null;
-    }
+    final bytes = await readBytes(name);
+    return bytes == null ? null : utf8.decode(bytes, allowMalformed: true);
   }
 
   /// The contents of [name]; null when it is missing or unreadable.
