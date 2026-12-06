@@ -5,7 +5,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../connection/connection_controller.dart';
 import '../credentials/account.dart';
-import '../storage/backup_exclusion.dart';
+import '../storage/private_file_directory.dart';
 
 export '../storage/backup_exclusion.dart' show excludeDirectoryFromBackup;
 
@@ -39,50 +39,31 @@ class FileChatHistoryStore implements ChatHistoryStore {
   FileChatHistoryStore({
     Future<Directory> Function()? directory,
     Future<void> Function(Directory directory)? excludeFromBackup,
-  }) : _directory = directory ?? (() => chatHistoryDirectory(Account.legacyId)),
-       _excludeFromBackup = excludeFromBackup ?? excludeDirectoryFromBackup;
+  }) : _files = PrivateFileDirectory(
+         directory ?? (() => chatHistoryDirectory(Account.legacyId)),
+         excludeFromBackup: excludeFromBackup,
+       );
 
-  final Future<Directory> Function() _directory;
-  final Future<void> Function(Directory directory) _excludeFromBackup;
-
-  Future<File> _file(String id) async =>
-      File('${(await _directory()).path}${Platform.pathSeparator}$id.json');
+  final PrivateFileDirectory _files;
 
   @override
-  Future<List<String>> readAll() async {
-    final directory = await _directory();
-    if (!await directory.exists()) return const [];
-    return [
-      await for (final entry in directory.list())
-        if (entry is File && entry.path.endsWith('.json'))
-          await entry.readAsString(),
-    ];
-  }
+  Future<List<String>> readAll() => _files.run(
+    (files) async => [
+      for (final file in await files.list(suffix: '.json'))
+        await file.readAsString(),
+    ],
+  );
 
   @override
-  Future<void> write(String id, String record) async {
-    final file = await _file(id);
-    await file.parent.create(recursive: true);
-    // Every write, because clear() deletes the directory and the
-    // exclusion with it.
-    await _excludeFromBackup(file.parent);
-    // Write aside and rename, so a crash never leaves half a conversation.
-    final pending = File('${file.path}.tmp');
-    await pending.writeAsString(record, flush: true);
-    await pending.rename(file.path);
-  }
+  Future<void> write(String id, String record) =>
+      _files.run((files) => files.writeString('$id.json', record));
 
   @override
-  Future<void> delete(String id) async {
-    final file = await _file(id);
-    if (await file.exists()) await file.delete();
-  }
+  Future<void> delete(String id) =>
+      _files.run((files) => files.delete('$id.json'));
 
   @override
-  Future<void> clear() async {
-    final directory = await _directory();
-    if (await directory.exists()) await directory.delete(recursive: true);
-  }
+  Future<void> clear() => _files.run((files) => files.clear());
 }
 
 /// The directory that holds the chat history of the Account [accountId].

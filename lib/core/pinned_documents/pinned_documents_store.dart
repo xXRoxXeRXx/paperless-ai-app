@@ -7,8 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../connection/connection_controller.dart';
 import '../credentials/account.dart';
-import '../storage/backup_exclusion.dart';
-import '../storage/serial_queue.dart';
+import '../storage/private_file_directory.dart';
 
 /// Orders pinned Documents most recently pinned first, breaking ties by id.
 int comparePinnedDocuments(PinnedDocument a, PinnedDocument b) {
@@ -109,47 +108,23 @@ class FilePinnedDocumentsStore implements PinnedDocumentsStore {
   FilePinnedDocumentsStore({
     Future<Directory> Function()? directory,
     Future<void> Function(Directory directory)? excludeFromBackup,
-  }) : _directory =
-           directory ?? (() => pinnedDocumentsDirectory(Account.legacyId)),
-       _excludeFromBackup = excludeFromBackup ?? excludeDirectoryFromBackup;
+  }) : _files = PrivateFileDirectory(
+         directory ?? (() => pinnedDocumentsDirectory(Account.legacyId)),
+         excludeFromBackup: excludeFromBackup,
+       );
 
-  final Future<Directory> Function() _directory;
-  final Future<void> Function(Directory directory) _excludeFromBackup;
-  final _queue = SerialQueue();
+  final PrivateFileDirectory _files;
 
-  Future<File> _metaFile(int id) async =>
-      File('${(await _directory()).path}${Platform.pathSeparator}doc_$id.json');
-
-  Future<File> _binaryFile(int id) async =>
-      File('${(await _directory()).path}${Platform.pathSeparator}doc_$id.bin');
-
-  Future<File> _thumbFile(int id) async => File(
-    '${(await _directory()).path}${Platform.pathSeparator}doc_$id.thumb',
-  );
-
-  Future<void> _writeAtomic(File target, List<int> bytes) async {
-    final pending = File('${target.path}.tmp');
-    await pending.writeAsBytes(bytes, flush: true);
-    await pending.rename(target.path);
-  }
-
-  Future<Uint8List?> _readBytes(File file) async {
-    try {
-      return await file.readAsBytes();
-    } on FileSystemException {
-      return null;
-    }
-  }
+  static String _meta(int id) => 'doc_$id.json';
+  static String _binary(int id) => 'doc_$id.bin';
+  static String _thumbnail(int id) => 'doc_$id.thumb';
 
   @override
-  Future<List<PinnedDocument>> readAll() => _queue.run(() async {
-    final directory = await _directory();
-    if (!await directory.exists()) return const [];
+  Future<List<PinnedDocument>> readAll() => _files.run((files) async {
     final entries = <PinnedDocument>[];
-    await for (final entity in directory.list()) {
-      if (entity is! File || !entity.path.endsWith('.json')) continue;
+    for (final file in await files.list(suffix: '.json')) {
       try {
-        final raw = await entity.readAsString();
+        final raw = await file.readAsString();
         final entry = PinnedDocument.tryParse(jsonDecode(raw));
         if (entry != null) entries.add(entry);
       } on Object {
@@ -161,49 +136,41 @@ class FilePinnedDocumentsStore implements PinnedDocumentsStore {
   });
 
   @override
-  Future<Uint8List?> readFile(int documentId) => _queue.run(() async {
-    return _readBytes(await _binaryFile(documentId));
-  });
+  Future<Uint8List?> readFile(int documentId) =>
+      _files.run((files) => files.readBytes(_binary(documentId)));
 
   @override
-  Future<Uint8List?> readThumbnail(int documentId) => _queue.run(() async {
-    return _readBytes(await _thumbFile(documentId));
-  });
+  Future<Uint8List?> readThumbnail(int documentId) =>
+      _files.run((files) => files.readBytes(_thumbnail(documentId)));
 
   @override
   Future<void> save(
     PinnedDocument entry, {
     Uint8List? fileBytes,
     Uint8List? thumbnailBytes,
-  }) => _queue.run(() async {
-    final meta = await _metaFile(entry.documentId);
-    await meta.parent.create(recursive: true);
-    await _excludeFromBackup(meta.parent);
-    if (fileBytes != null) {
-      await _writeAtomic(await _binaryFile(entry.documentId), fileBytes);
-    }
+  }) => _files.run((files) async {
+    final id = entry.documentId;
+    if (fileBytes != null) await files.writeBytes(_binary(id), fileBytes);
     if (thumbnailBytes != null) {
-      await _writeAtomic(await _thumbFile(entry.documentId), thumbnailBytes);
+      await files.writeBytes(_thumbnail(id), thumbnailBytes);
     }
-    await _writeAtomic(meta, utf8.encode(jsonEncode(entry.toJson())));
+    // Last, so a listed entry always has the files saved with it.
+    await files.writeString(_meta(id), jsonEncode(entry.toJson()));
   });
 
   @override
-  Future<void> remove(int documentId) => _queue.run(() async {
-    for (final file in [
-      await _metaFile(documentId),
-      await _binaryFile(documentId),
-      await _thumbFile(documentId),
+  Future<void> remove(int documentId) => _files.run((files) async {
+    for (final name in [
+      _meta(documentId),
+      _binary(documentId),
+      _thumbnail(documentId),
     ]) {
-      if (await file.exists()) await file.delete();
+      await files.delete(name);
     }
   });
 
   @override
-  Future<void> clear() => _queue.run(() async {
-    final directory = await _directory();
-    if (await directory.exists()) await directory.delete(recursive: true);
-  });
+  Future<void> clear() => _files.run((files) => files.clear());
 }
 
 /// The directory that holds the pinned Documents of the Account [accountId].

@@ -5,8 +5,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../connection/connection_controller.dart';
 import '../credentials/account.dart';
-import '../storage/backup_exclusion.dart';
-import '../storage/serial_queue.dart';
+import '../storage/private_file_directory.dart';
 import 'upload_file.dart';
 
 /// A file copied into the app's upload staging directory so it survives app
@@ -50,47 +49,19 @@ class FileUploadStagingStore implements UploadStagingStore {
   FileUploadStagingStore({
     Future<Directory> Function()? directory,
     Future<void> Function(Directory directory)? excludeFromBackup,
-  }) : _directory =
-           directory ?? (() => uploadStagingDirectory(Account.legacyId)),
-       _excludeFromBackup = excludeFromBackup ?? excludeDirectoryFromBackup;
+  }) : _files = PrivateFileDirectory(
+         directory ?? (() => uploadStagingDirectory(Account.legacyId)),
+         excludeFromBackup: excludeFromBackup,
+       );
 
-  final Future<Directory> Function() _directory;
-  final Future<void> Function(Directory directory) _excludeFromBackup;
-  final _queue = SerialQueue();
+  final PrivateFileDirectory _files;
 
   @override
   Future<StagedUploadFile> stage(String id, UploadFile file) =>
-      _queue.run(() async {
-        final dir = await _directory();
-        await dir.create(recursive: true);
-        // Every write, because clear() deletes the directory and its exclusion.
-        await _excludeFromBackup(dir);
-
-        final target = File('${dir.path}${Platform.pathSeparator}$id');
-        final tmp = File('${target.path}.tmp');
-        final sink = tmp.openWrite();
-        var written = 0;
-        try {
-          await for (final chunk in file.openRead()) {
-            sink.add(chunk);
-            written += chunk.length;
-          }
-          await sink.flush();
-          await sink.close();
-          if (await target.exists()) await target.delete();
-          await tmp.rename(target.path);
-        } catch (_) {
-          try {
-            await sink.close();
-          } catch (_) {}
-          try {
-            if (await tmp.exists()) await tmp.delete();
-          } catch (_) {}
-          rethrow;
-        }
-
+      _files.run((files) async {
+        final written = await files.writeStream(id, file.openRead());
         return StagedUploadFile(
-          path: target.path,
+          path: (await files.file(id)).path,
           name: file.name,
           mimeType: file.mimeType,
           length: written,
@@ -108,20 +79,19 @@ class FileUploadStagingStore implements UploadStagingStore {
     );
   }
 
+  // Staged files are named by their full path, which the upload queue
+  // keeps; the files still live in this store's directory.
   @override
-  Future<bool> exists(String path) => _queue.run(() => File(path).exists());
+  Future<bool> exists(String path) => _files.run((_) => File(path).exists());
 
   @override
-  Future<void> delete(String path) => _queue.run(() async {
+  Future<void> delete(String path) => _files.run((_) async {
     final file = File(path);
     if (await file.exists()) await file.delete();
   });
 
   @override
-  Future<void> clear() => _queue.run(() async {
-    final dir = await _directory();
-    if (await dir.exists()) await dir.delete(recursive: true);
-  });
+  Future<void> clear() => _files.run((files) => files.clear());
 }
 
 /// The directory that holds the Account [accountId]'s staged upload files

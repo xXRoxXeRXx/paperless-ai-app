@@ -3,13 +3,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../clock/now.dart';
-import '../storage/backup_exclusion.dart';
-import '../storage/serial_queue.dart';
+import '../storage/private_file_directory.dart';
 
 /// Severity of one [AppLogEntry].
 enum AppLogLevel {
@@ -100,51 +98,42 @@ class FileAppLogStore implements AppLogStore {
     required this._file,
     this.maxEntries = defaultMaxEntries,
     Future<void> Function(Directory directory)? excludeFromBackup,
-  }) : _excludeFromBackup = excludeFromBackup ?? excludeDirectoryFromBackup;
+  }) : _files = PrivateFileDirectory(
+         () async => (await _file()).parent,
+         excludeFromBackup: excludeFromBackup,
+       );
 
   static const defaultMaxEntries = 500;
 
   final Future<File> Function() _file;
   final int maxEntries;
-  final Future<void> Function(Directory directory) _excludeFromBackup;
+  final PrivateFileDirectory _files;
 
-  final _queue = SerialQueue();
+  Future<String> _name() async => (await _file()).uri.pathSegments.last;
 
-  Future<List<AppLogEntry>> _readUnsafe() async {
-    final file = await _file();
-    if (!await file.exists()) return const [];
-    try {
-      final lines = await file.readAsLines();
-      return [for (final line in lines) ?AppLogEntry.tryParse(line)];
-    } on FileSystemException {
-      return const [];
-    }
+  Future<List<AppLogEntry>> _read(PrivateFiles files) async {
+    final raw = await files.readString(await _name());
+    if (raw == null) return const [];
+    return [
+      for (final line in const LineSplitter().convert(raw))
+        ?AppLogEntry.tryParse(line),
+    ];
   }
 
   @override
-  Future<List<AppLogEntry>> readAll() => _queue.run(_readUnsafe);
+  Future<List<AppLogEntry>> readAll() => _files.run(_read);
 
   @override
-  Future<void> append(AppLogEntry entry) => _queue.run(() async {
+  Future<void> append(AppLogEntry entry) => _files.run((files) async {
     try {
-      final file = await _file();
-      final entries = await _readUnsafe();
-      final next = [...entries, entry];
+      final next = [...await _read(files), entry];
       final trimmed = next.length > maxEntries
           ? next.sublist(next.length - maxEntries)
           : next;
-      await file.parent.create(recursive: true);
-      try {
-        await _excludeFromBackup(file.parent);
-      } on PlatformException {
-        // Best-effort backup exclusion; logging must never crash the app.
-      } on MissingPluginException {
-        // Best-effort backup exclusion; logging must never crash the app.
-      }
       final encoded = trimmed.map((e) => jsonEncode(e.toJson())).join('\n');
-      await file.writeAsString(
+      await files.writeString(
+        await _name(),
         encoded.isEmpty ? '' : '$encoded\n',
-        flush: true,
       );
     } on FileSystemException {
       // Logging must never crash the app.
@@ -152,10 +141,9 @@ class FileAppLogStore implements AppLogStore {
   });
 
   @override
-  Future<void> clear() => _queue.run(() async {
+  Future<void> clear() => _files.run((files) async {
     try {
-      final file = await _file();
-      if (await file.exists()) await file.delete();
+      await files.delete(await _name());
     } on FileSystemException {
       // Best-effort clear.
     }
