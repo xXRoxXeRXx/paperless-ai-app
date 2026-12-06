@@ -169,7 +169,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     // Let a Document opened in the Documents tab keep the leading-edge back
     // swipe gesture (iOS) instead of opening the modal rail over it.
     final hasOpenDocument =
-        widget.navigationShell.currentIndex == 1 &&
+        ShellTab.at(widget.navigationShell.currentIndex) ==
+            ShellTab.documents &&
         ref.watch(documentSelectionProvider) != null;
     return AppShellMenu(
       open: _openMenu,
@@ -234,26 +235,29 @@ class _AppShellState extends ConsumerState<AppShell> {
             initialLocation: index == widget.navigationShell.currentIndex,
           ),
           destinations: [
-            AppNavigationDestination(
-              label: l10n.navOverview,
-              icon: Icons.space_dashboard_outlined,
-              selectedIcon: Icons.space_dashboard,
-            ),
-            AppNavigationDestination(
-              label: l10n.navDocuments,
-              icon: Icons.description_outlined,
-              selectedIcon: Icons.description,
-            ),
-            AppNavigationDestination(
-              label: l10n.navChat,
-              icon: Icons.forum_outlined,
-              selectedIcon: Icons.forum,
-            ),
-            AppNavigationDestination(
-              label: l10n.navCalendar,
-              icon: Icons.calendar_month_outlined,
-              selectedIcon: Icons.calendar_month,
-            ),
+            for (final tab in ShellTab.values)
+              switch (tab) {
+                ShellTab.overview => AppNavigationDestination(
+                  label: l10n.navOverview,
+                  icon: Icons.space_dashboard_outlined,
+                  selectedIcon: Icons.space_dashboard,
+                ),
+                ShellTab.documents => AppNavigationDestination(
+                  label: l10n.navDocuments,
+                  icon: Icons.description_outlined,
+                  selectedIcon: Icons.description,
+                ),
+                ShellTab.chat => AppNavigationDestination(
+                  label: l10n.navChat,
+                  icon: Icons.forum_outlined,
+                  selectedIcon: Icons.forum,
+                ),
+                ShellTab.calendar => AppNavigationDestination(
+                  label: l10n.navCalendar,
+                  icon: Icons.calendar_month_outlined,
+                  selectedIcon: Icons.calendar_month,
+                ),
+              },
           ],
         ),
       ),

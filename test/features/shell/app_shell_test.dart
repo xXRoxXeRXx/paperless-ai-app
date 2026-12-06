@@ -45,7 +45,40 @@ Future<void> _ask(
   await tester.pumpAndSettle();
 }
 
+/// Whether swiping in from the leading edge opens the navigation menu.
+bool _menuSwipeOpens(WidgetTester tester) => tester
+    .widget<Scaffold>(
+      find.ancestor(
+        of: find.byType(NavigationBar),
+        matching: find.byType(Scaffold),
+      ),
+    )
+    .drawerEnableOpenDragGesture;
+
 void main() {
+  testWidgets('a Document open in the Documents tab keeps the edge swipe '
+      'for itself; other tabs open the menu with it', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 800);
+    addTearDown(tester.view.reset);
+    await _startConnected(
+      tester,
+      FakeInstance()..documents = const [FakeDocument(4, title: 'Lease')],
+    );
+    expect(_menuSwipeOpens(tester), isTrue);
+
+    await openTab(tester, 'Documents');
+    expect(_menuSwipeOpens(tester), isTrue);
+    await tester.tap(find.text('Lease'));
+    await tester.pumpAndSettle();
+    expect(_menuSwipeOpens(tester), isFalse);
+
+    for (final tab in ['Overview', 'Chat', 'Calendar']) {
+      await openTab(tester, tab);
+      expect(_menuSwipeOpens(tester), isTrue, reason: tab);
+    }
+  });
+
   testWidgets('connected users land on Overview with four tabs', (
     tester,
   ) async {

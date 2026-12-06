@@ -90,6 +90,18 @@ abstract final class AppRoutes {
   static const disconnected = {start, connect};
 }
 
+/// The App Shell's tabs, in the order of the navigation bar. Each tab is
+/// the shell route's branch at its [index].
+enum ShellTab {
+  overview,
+  documents,
+  chat,
+  calendar;
+
+  /// The tab of the shell branch at [index].
+  static ShellTab at(int index) => values[index];
+}
+
 /// The app's single router. Features register their routes here.
 ///
 /// Routing follows the connection: without stored credentials the app opens
@@ -152,108 +164,115 @@ final routerProvider = Provider<GoRouter>((ref) {
         // Shortcuts open their target from here, once the shell is up.
         builder: (context, state, navigationShell) =>
             LaunchRunner(child: AppShell(navigationShell: navigationShell)),
+        // One branch per tab, in the tabs' order, so a branch's index is
+        // its tab's.
         branches: [
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: AppRoutes.home,
-                builder: (context, state) => const HomeScreen(),
+          for (final tab in ShellTab.values)
+            switch (tab) {
+              ShellTab.overview => StatefulShellBranch(
                 routes: [
                   GoRoute(
-                    path: 'instance',
-                    parentNavigatorKey: rootKey,
-                    builder: (context, state) => const InstanceScreen(),
-                  ),
-                  GoRoute(
-                    path: 'accounts',
-                    parentNavigatorKey: rootKey,
-                    builder: (context, state) => const AccountsScreen(),
+                    path: AppRoutes.home,
+                    builder: (context, state) => const HomeScreen(),
                     routes: [
                       GoRoute(
-                        path: 'add',
+                        path: 'instance',
                         parentNavigatorKey: rootKey,
-                        builder: (context, state) =>
-                            const ConnectScreen(addingAccount: true),
+                        builder: (context, state) => const InstanceScreen(),
                       ),
-                    ],
-                  ),
-                  GoRoute(
-                    path: 'chats',
-                    parentNavigatorKey: rootKey,
-                    builder: (context, state) => const ChatHistoryScreen(),
-                  ),
-                  GoRoute(
-                    path: 'upload',
-                    parentNavigatorKey: rootKey,
-                    builder: (context, state) => const UploadScreen(),
-                  ),
-                  GoRoute(
-                    path: 'metadata',
-                    parentNavigatorKey: rootKey,
-                    builder: (context, state) => const MetadataScreen(),
-                  ),
-                  GoRoute(
-                    path: 'trash',
-                    parentNavigatorKey: rootKey,
-                    builder: (context, state) => const TrashScreen(),
-                  ),
-                  GoRoute(
-                    path: 'share-links',
-                    parentNavigatorKey: rootKey,
-                    builder: (context, state) =>
-                        const ShareLinksOverviewScreen(),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: AppRoutes.documents,
-                builder: (context, state) => const DocumentsScreen(),
-                routes: [
-                  GoRoute(
-                    path: ':id',
-                    parentNavigatorKey: rootKey,
-                    // A malformed id is no Document: back to the list.
-                    redirect: (context, state) =>
-                        _documentId(state) == null ? AppRoutes.documents : null,
-                    builder: (context, state) => DocumentDetailScreen(
-                      documentId: _documentId(state)!,
-                      passage: state.extra is DocumentPassage
-                          ? state.extra as DocumentPassage
-                          : null,
-                    ),
-                    routes: [
                       GoRoute(
-                        path: 'chat',
+                        path: 'accounts',
+                        parentNavigatorKey: rootKey,
+                        builder: (context, state) => const AccountsScreen(),
+                        routes: [
+                          GoRoute(
+                            path: 'add',
+                            parentNavigatorKey: rootKey,
+                            builder: (context, state) =>
+                                const ConnectScreen(addingAccount: true),
+                          ),
+                        ],
+                      ),
+                      GoRoute(
+                        path: 'chats',
+                        parentNavigatorKey: rootKey,
+                        builder: (context, state) => const ChatHistoryScreen(),
+                      ),
+                      GoRoute(
+                        path: 'upload',
+                        parentNavigatorKey: rootKey,
+                        builder: (context, state) => const UploadScreen(),
+                      ),
+                      GoRoute(
+                        path: 'metadata',
+                        parentNavigatorKey: rootKey,
+                        builder: (context, state) => const MetadataScreen(),
+                      ),
+                      GoRoute(
+                        path: 'trash',
+                        parentNavigatorKey: rootKey,
+                        builder: (context, state) => const TrashScreen(),
+                      ),
+                      GoRoute(
+                        path: 'share-links',
                         parentNavigatorKey: rootKey,
                         builder: (context, state) =>
-                            DocumentChatScreen(documentId: _documentId(state)!),
+                            const ShareLinksOverviewScreen(),
                       ),
                     ],
                   ),
                 ],
               ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: AppRoutes.archiveChat,
-                builder: (context, state) => const ArchiveChatScreen(),
+              ShellTab.documents => StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: AppRoutes.documents,
+                    builder: (context, state) => const DocumentsScreen(),
+                    routes: [
+                      GoRoute(
+                        path: ':id',
+                        parentNavigatorKey: rootKey,
+                        // A malformed id is no Document: back to the list.
+                        redirect: (context, state) => _documentId(state) == null
+                            ? AppRoutes.documents
+                            : null,
+                        builder: (context, state) => DocumentDetailScreen(
+                          documentId: _documentId(state)!,
+                          passage: state.extra is DocumentPassage
+                              ? state.extra as DocumentPassage
+                              : null,
+                        ),
+                        routes: [
+                          GoRoute(
+                            path: 'chat',
+                            parentNavigatorKey: rootKey,
+                            builder: (context, state) => DocumentChatScreen(
+                              documentId: _documentId(state)!,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
               ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: AppRoutes.calendar,
-                builder: (context, state) => const CalendarScreen(),
+              ShellTab.chat => StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: AppRoutes.archiveChat,
+                    builder: (context, state) => const ArchiveChatScreen(),
+                  ),
+                ],
               ),
-            ],
-          ),
+              ShellTab.calendar => StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: AppRoutes.calendar,
+                    builder: (context, state) => const CalendarScreen(),
+                  ),
+                ],
+              ),
+            },
         ],
       ),
     ],
