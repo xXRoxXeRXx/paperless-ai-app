@@ -19,10 +19,10 @@ import '../features/metadata/presentation/metadata_screen.dart';
 import '../features/settings/presentation/app_logs_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
 import '../features/shell/presentation/app_shell.dart';
-import '../features/shortcuts/presentation/launch_runner.dart';
 import '../features/start/presentation/start_screen.dart';
 import '../features/trash/presentation/trash_screen.dart';
 import '../features/upload/presentation/upload_screen.dart';
+import 'launch_runner.dart';
 
 /// Route paths, kept in one place so features never hard-code locations.
 abstract final class AppRoutes {

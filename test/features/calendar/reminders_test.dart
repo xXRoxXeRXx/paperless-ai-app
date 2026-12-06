@@ -272,6 +272,31 @@ void main() {
     expect(notifications.scheduled, isEmpty);
   });
 
+  testWidgets('switching to an Account whose Capabilities have no Calendar '
+      'removes the Reminders', (tester) async {
+    final notifications = FakeLocalNotifications();
+    final noRead = {...FakeApiKey.allScopes}..remove('read');
+    await _start(
+      tester,
+      instance: _calendarInstance()
+        ..keys[fakeBobApiKey] = FakeApiKey(username: 'bob', scopes: noRead),
+      store: twoAccountsStore(),
+      notifications: notifications,
+      preferences: await _remindersOn(),
+    );
+    expect(notifications.scheduled, isNotEmpty);
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(MaterialApp)),
+    );
+    await container
+        .read(connectionControllerProvider.notifier)
+        .switchAccount('b2');
+    await tester.pumpAndSettle();
+
+    expect(notifications.scheduled, isEmpty);
+  });
+
   group('when Capability detection fails', () {
     const bobKey = 'pai_bbbb2222_B0bB0bB0bB0bB0bB0bB0bB0b';
 
@@ -364,6 +389,25 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byTooltip('Details'), findsOneWidget);
+  });
+
+  testWidgets('a Reminder tapped while Settings are open is dropped', (
+    tester,
+  ) async {
+    final notifications = FakeLocalNotifications();
+    await _start(
+      tester,
+      notifications: notifications,
+      preferences: await _remindersOn(),
+    );
+    await openSettings(tester);
+
+    notifications.tap(notifications.scheduled.last.payload);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Details'), findsNothing);
   });
 
   testWidgets('a Reminder that started the app opens its Document', (

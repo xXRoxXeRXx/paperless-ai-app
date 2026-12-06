@@ -4,12 +4,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/router.dart';
-import '../../../core/launch/pending_launch.dart';
-import '../../../core/shortcuts/app_shortcuts.dart';
-import '../../app_lock/presentation/app_lock_controller.dart';
-import '../../documents/presentation/documents_search_header.dart';
-import '../../scan/presentation/scan_capture.dart';
+import '../core/launch/pending_launch.dart';
+import '../core/shortcuts/app_shortcuts.dart';
+import '../features/app_lock/presentation/app_lock_controller.dart';
+import '../features/documents/presentation/documents_search_header.dart';
+import '../features/scan/presentation/scan_capture.dart';
+import 'router.dart';
+
+/// Hands [target], a Shortcut or Reminder the user picked, to the
+/// [LaunchRunner] (for the Account [accountId], when it names one).
+///
+/// Dropped while Settings show: they are outside the App Shell, where
+/// targets open, so it would open only on leaving them, by surprise.
+void requestLaunch(WidgetRef ref, LaunchTarget target, {String? accountId}) {
+  final location = ref.read(routerProvider).state.matchedLocation;
+  if (AppRoutes.anyConnection.contains(location)) return;
+  ref
+      .read(pendingLaunchProvider.notifier)
+      .request(target, accountId: accountId);
+}
 
 /// Opens the waiting [LaunchTarget] once the app can: it wraps the App
 /// Shell, so it runs only while connected, and it waits until the app is
