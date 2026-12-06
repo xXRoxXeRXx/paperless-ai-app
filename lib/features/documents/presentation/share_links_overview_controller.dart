@@ -157,7 +157,8 @@ class ShareLinksOverviewController
 
 /// The app-wide Share Links overview for one [ShareLinksFilter].
 final shareLinksOverviewProvider = AsyncNotifierProvider.autoDispose
-    .family<ShareLinksOverviewController, ShareLinksOverviewState, ShareLinksFilter>(
-      ShareLinksOverviewController.new,
-      retry: (_, _) => null,
-    );
+    .family<
+      ShareLinksOverviewController,
+      ShareLinksOverviewState,
+      ShareLinksFilter
+    >(ShareLinksOverviewController.new, retry: (_, _) => null);

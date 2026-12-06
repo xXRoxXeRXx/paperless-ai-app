@@ -177,7 +177,10 @@ class _ShareLinksOverviewScreenState
               ),
             );
           }
-          return _LoadMoreFooter(loaded: loaded, onLoadMore: controller.loadMore);
+          return _LoadMoreFooter(
+            loaded: loaded,
+            onLoadMore: controller.loadMore,
+          );
         },
       ),
     );

@@ -437,28 +437,31 @@ void main() {
         ];
     });
 
-    test('fetches active links with documentTitle, libraryId and cursor paging', () async {
-      final repo = repository();
+    test(
+      'fetches active links with documentTitle, libraryId and cursor paging',
+      () async {
+        final repo = repository();
 
-      final first = await repo.fetchAllShareLinks(expired: false, limit: 1);
-      expect(first.count, 2);
-      expect(first.items, hasLength(1));
-      expect(first.items.single.id, 10);
-      expect(first.items.single.documentTitle, 'Tax Return 2025');
-      expect(first.items.single.libraryId, 1);
-      expect(first.nextCursor, isNotNull);
+        final first = await repo.fetchAllShareLinks(expired: false, limit: 1);
+        expect(first.count, 2);
+        expect(first.items, hasLength(1));
+        expect(first.items.single.id, 10);
+        expect(first.items.single.documentTitle, 'Tax Return 2025');
+        expect(first.items.single.libraryId, 1);
+        expect(first.nextCursor, isNotNull);
 
-      final second = await repo.fetchAllShareLinks(
-        expired: false,
-        cursor: first.nextCursor,
-        limit: 1,
-      );
-      expect(second.items, hasLength(1));
-      expect(second.items.single.id, 11);
-      expect(second.items.single.documentTitle, 'Rental Contract');
-      expect(second.items.single.libraryId, 1);
-      expect(second.nextCursor, isNull);
-    });
+        final second = await repo.fetchAllShareLinks(
+          expired: false,
+          cursor: first.nextCursor,
+          limit: 1,
+        );
+        expect(second.items, hasLength(1));
+        expect(second.items.single.id, 11);
+        expect(second.items.single.documentTitle, 'Rental Contract');
+        expect(second.items.single.libraryId, 1);
+        expect(second.nextCursor, isNull);
+      },
+    );
 
     test('filters expired links when expired is true', () async {
       final page = await repository().fetchAllShareLinks(expired: true);

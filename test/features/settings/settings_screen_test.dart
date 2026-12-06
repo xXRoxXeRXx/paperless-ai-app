@@ -383,51 +383,52 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('the active account row opens the Instance page with account '
-        'header, Sign out above instance details, capabilities and check again',
-        (tester) async {
-      tallScreen(tester);
-      final instance = FakeInstance();
-      instance.keys[FakeInstance.validKey] = const FakeApiKey(
-        username: 'anna',
-        displayName: 'Anna Schmidt',
-        role: 'admin',
-        scopes: {'read', 'chat'},
-      );
-      await startConnected(tester, instance: instance);
-      await openInstance(tester);
+    testWidgets(
+      'the active account row opens the Instance page with account '
+      'header, Sign out above instance details, capabilities and check again',
+      (tester) async {
+        tallScreen(tester);
+        final instance = FakeInstance();
+        instance.keys[FakeInstance.validKey] = const FakeApiKey(
+          username: 'anna',
+          displayName: 'Anna Schmidt',
+          role: 'admin',
+          scopes: {'read', 'chat'},
+        );
+        await startConnected(tester, instance: instance);
+        await openInstance(tester);
 
-      expect(find.widgetWithText(AppBar, 'Instance'), findsOneWidget);
-      expect(find.text('Anna Schmidt'), findsOneWidget);
-      expect(find.text('@anna'), findsOneWidget);
-      expect(find.text('Administrator'), findsOneWidget);
-      expect(find.text('Sign out'), findsOneWidget);
-      expect(
-        tester.getTopLeft(find.text('Sign out')).dy,
-        greaterThan(tester.getTopLeft(find.text('Anna Schmidt')).dy),
-      );
-      expect(
-        tester.getTopLeft(find.text('Sign out')).dy,
-        lessThan(tester.getTopLeft(find.text(FakeInstance.baseUrl)).dy),
-      );
-      final colors = Theme.of(
-        tester.element(find.text('Sign out')),
-      ).colorScheme;
-      expect(
-        tester.widget<Icon>(find.byIcon(Icons.logout)).color,
-        colors.onErrorContainer,
-      );
-      expect(find.text(FakeInstance.baseUrl), findsOneWidget);
-      expect(find.text('Built-in Archive'), findsOneWidget);
-      expect(find.text('4.8.0'), findsOneWidget);
-      expect(find.text('Archive Chat'), findsOneWidget);
-      expect(find.text('Document Chat'), findsOneWidget);
-      expect(find.text('Uploads'), findsOneWidget);
-      expect(find.text('Calendar'), findsOneWidget);
-      expect(find.text('Delete'), findsOneWidget);
-      expect(find.text('Libraries'), findsOneWidget);
-      expect(find.text('Check again'), findsOneWidget);
-    });
+        expect(find.widgetWithText(AppBar, 'Instance'), findsOneWidget);
+        expect(find.text('Anna Schmidt'), findsOneWidget);
+        expect(find.text('@anna'), findsOneWidget);
+        expect(find.text('Administrator'), findsOneWidget);
+        expect(find.text('Sign out'), findsOneWidget);
+        expect(
+          tester.getTopLeft(find.text('Sign out')).dy,
+          greaterThan(tester.getTopLeft(find.text('Anna Schmidt')).dy),
+        );
+        expect(
+          tester.getTopLeft(find.text('Sign out')).dy,
+          lessThan(tester.getTopLeft(find.text(FakeInstance.baseUrl)).dy),
+        );
+        final colors = Theme.of(tester.element(find.text('Sign out')))
+            .colorScheme;
+        expect(
+          tester.widget<Icon>(find.byIcon(Icons.logout)).color,
+          colors.onErrorContainer,
+        );
+        expect(find.text(FakeInstance.baseUrl), findsOneWidget);
+        expect(find.text('Built-in Archive'), findsOneWidget);
+        expect(find.text('4.8.0'), findsOneWidget);
+        expect(find.text('Archive Chat'), findsOneWidget);
+        expect(find.text('Document Chat'), findsOneWidget);
+        expect(find.text('Uploads'), findsOneWidget);
+        expect(find.text('Calendar'), findsOneWidget);
+        expect(find.text('Delete'), findsOneWidget);
+        expect(find.text('Libraries'), findsOneWidget);
+        expect(find.text('Check again'), findsOneWidget);
+      },
+    );
 
     testWidgets('the Instance page shows Companion Mode without Libraries', (
       tester,
