@@ -82,9 +82,9 @@ Future<void> _runMenuAction(WidgetTester tester, String label) async {
 }
 
 void main() {
-  // Leak tracking runs only in the tests that opt in with their settings.
+  // Every test here is leak tracked, such as for the TextPainter that
+  // measures the Document text preview.
   LeakTesting.enable();
-  LeakTesting.settings = LeakTesting.settings.withIgnoredAll();
 
   testWidgets('a malformed Document id opens the list, not a Document', (
     tester,
@@ -839,27 +839,25 @@ void main() {
       expect(tester.widget<Text>(find.text(longText)).maxLines, isNull);
     });
 
-    testWidgets(
-      'the long text preview leaves no TextPainter undisposed',
-      experimentalLeakTesting: LeakTesting.settings.withTrackedAll(),
-      (tester) async {
-        final longText = List.generate(
-          12,
-          (i) => 'Line ${i + 1}: Extracted OCR content from the document.',
-        ).join('\n');
-        final instance = FakeInstance()
-          ..documents = [
-            FakeDocument(42, title: 'Long contract', content: longText),
-          ];
+    testWidgets('the long text preview leaves no TextPainter undisposed', (
+      tester,
+    ) async {
+      final longText = List.generate(
+        12,
+        (i) => 'Line ${i + 1}: Extracted OCR content from the document.',
+      ).join('\n');
+      final instance = FakeInstance()
+        ..documents = [
+          FakeDocument(42, title: 'Long contract', content: longText),
+        ];
 
-        await _openDocument(tester, instance, title: 'Long contract');
-        await _openDetails(tester);
-        await tester.tap(find.text('Show more'));
-        await tester.pumpAndSettle();
+      await _openDocument(tester, instance, title: 'Long contract');
+      await _openDetails(tester);
+      await tester.tap(find.text('Show more'));
+      await tester.pumpAndSettle();
 
-        expect(find.text('Show less'), findsOneWidget);
-      },
-    );
+      expect(find.text('Show less'), findsOneWidget);
+    });
   });
 
   group('download action', () {

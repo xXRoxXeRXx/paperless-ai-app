@@ -71,6 +71,7 @@ Future<void> pumpTestApp(
   List<Override> overrides = const [],
   bool settle = true,
 }) async {
+  addTearDown(() => _releaseCachedImages(tester));
   final time = clock ?? FakeClock();
   if (now != null) time.now = now;
   await tester.pumpWidget(
@@ -124,4 +125,22 @@ Future<void> pumpTestApp(
     ),
   );
   if (settle) await tester.pumpAndSettle();
+}
+
+/// Lets go of the images the app left in the global [ImageCache].
+///
+/// Images are decoded outside the test's fake clock, so a decode may still
+/// run when the test ends and keep its image alive in the cache. Flutter
+/// clears the cache only when the next test starts, so after the last test
+/// of a file leak tracking would report the image's keep-alive handle. The
+/// cache disposes that handle after the next frame; a tear-down cannot
+/// pump, so it runs that frame itself.
+Future<void> _releaseCachedImages(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox.shrink());
+  imageCache
+    ..clear()
+    ..clearLiveImages();
+  tester.binding
+    ..handleBeginFrame(null)
+    ..handleDrawFrame();
 }
