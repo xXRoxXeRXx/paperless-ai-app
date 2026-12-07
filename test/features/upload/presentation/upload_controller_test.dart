@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -314,6 +315,27 @@ void main() {
       isTrue,
     );
   });
+  test('logs a staging failure without the file path', () async {
+    final logs = FakeAppLogStore();
+    final staging = FakeUploadStagingStore()
+      ..failNextStage = const FileSystemException(
+        'Cannot copy file',
+        '/data/user/0/app/cache/Secret Invoice.pdf',
+        OSError('No space left on device', 28),
+      );
+    final container = await connectedContainer(logs: logs, staging: staging);
+
+    await container.read(uploadControllerProvider.notifier).enqueue([
+      _pdf('Secret Invoice.pdf'),
+    ]);
+    await pumpEventQueue();
+
+    final entry = (await logs.readAll()).singleWhere(
+      (e) => e.message == 'Failed to stage upload file',
+    );
+    expect(entry.detail, 'FileSystemException (OS error 28)');
+  });
+
   test(
     'new files get their ids and idempotency keys from uploadIdsProvider',
     () async {

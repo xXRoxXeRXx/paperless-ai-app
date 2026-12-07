@@ -142,6 +142,39 @@ void main() {
     expect(text, contains('[ERROR] [instance] GET /api/documents failed'));
   });
 
+  test('AppLogger redacts the message and detail before storing', () async {
+    final store = FakeAppLogStore();
+    final logger = AppLogger(
+      store: store,
+      now: () => DateTime.utc(2026, 12, 7),
+    );
+    addTearDown(logger.dispose);
+
+    await logger.warning(
+      'test',
+      'x-api-key: key-in-message',
+      detail: 'Authorization: Bearer token-in-detail',
+    );
+
+    final entry = store.entries.single;
+    expect(entry.message, 'x-api-key: <redacted>');
+    expect(entry.detail, 'Authorization: <redacted>');
+  });
+
+  test('AppLogger redacts before truncating', () async {
+    final store = FakeAppLogStore();
+    final logger = AppLogger(
+      store: store,
+      now: () => DateTime.utc(2026, 12, 7),
+    );
+    addTearDown(logger.dispose);
+
+    // The secret straddles the 300 character cut.
+    await logger.info('test', '${'x' * 280} password=${'s' * 40}');
+
+    expect(store.entries.single.message, isNot(contains('s' * 10)));
+  });
+
   group('installCrashLogHooks', () {
     late FakeAppLogStore store;
     late AppLogger logger;
@@ -215,6 +248,43 @@ void main() {
       expect(handled, isTrue);
       expect(forwarded, [(error, stack)]);
       expectTruncatedCrashEntry(tag: 'dart');
+    });
+
+    test(
+      'keeps the source of an uncaught FormatException out of the log',
+      () async {
+        PlatformDispatcher.instance.onError = (_, _) => true;
+        installCrashLogHooks(logger);
+
+        const error = FormatException(
+          'Unexpected character',
+          '{"title": "Secret Invoice"}',
+          2,
+        );
+        PlatformDispatcher.instance.onError!(error, StackTrace.empty);
+        await Future<void>.delayed(Duration.zero);
+
+        final entry = store.entries.single;
+        expect(
+          entry.message,
+          startsWith('FormatException: Unexpected character'),
+        );
+        expect(entry.message, isNot(contains('Secret Invoice')));
+      },
+    );
+
+    test('keeps the source of a FormatException reported to FlutterError out of the log', () async {
+      FlutterError.onError = (_) {};
+      installCrashLogHooks(logger);
+
+      FlutterError.onError!(
+        const FlutterErrorDetails(
+          exception: FormatException('Invalid date format', 'Secret Invoice'),
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(store.entries.single.message, isNot(contains('Secret Invoice')));
     });
   });
 }

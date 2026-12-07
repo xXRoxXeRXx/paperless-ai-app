@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../clock/now.dart';
 import '../storage/private_file_directory.dart';
+import 'log_redaction.dart';
 
 /// Severity of one [AppLogEntry].
 enum AppLogLevel {
@@ -168,7 +169,9 @@ Future<File> defaultAppLogFile({
   return File('${dir.path}${sep}logs${sep}app_logs.jsonl');
 }
 
-/// App-wide logger writing sanitized diagnostic entries to [AppLogStore].
+/// App-wide logger writing sanitized diagnostic entries to [AppLogStore]:
+/// every message and detail goes through [redactLogText] before it is
+/// truncated and stored.
 class AppLogger {
   AppLogger({required this._store, required this._now});
 
@@ -194,8 +197,8 @@ class AppLogger {
       timestamp: _now(),
       level: level,
       tag: tag,
-      message: _truncate(message, _maxMessageLength),
-      detail: detail == null ? null : _truncate(detail, _maxDetailLength),
+      message: _sanitize(message, _maxMessageLength),
+      detail: detail == null ? null : _sanitize(detail, _maxDetailLength),
     );
     await _store.append(entry);
     if (!_changes.isClosed) _changes.add(null);
@@ -219,15 +222,17 @@ class AppLogger {
     _changes.close();
   }
 
-  static String _truncate(String value, int max) {
-    final trimmed = value.trim();
+  // Redacts before truncating, so a cut never leaves half a secret behind
+  // that the patterns no longer recognise.
+  static String _sanitize(String value, int max) {
+    final trimmed = redactLogText(value).trim();
     if (trimmed.length <= max) return trimmed;
     return '${trimmed.substring(0, max)}…';
   }
 }
 
 /// Routes uncaught Flutter and platform errors through [logger] so crash
-/// entries go through the same truncation and notification pipeline as normal
+/// entries go through the same redaction, truncation and notification pipeline as normal
 /// logs, while forwarding to any previously installed handlers.
 void installCrashLogHooks(AppLogger logger) {
   final previousFlutterError = FlutterError.onError;

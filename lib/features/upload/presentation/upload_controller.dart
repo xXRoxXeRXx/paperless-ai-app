@@ -8,6 +8,7 @@ import '../../../core/capabilities/capabilities.dart';
 import '../../../core/clock/now.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/logging/app_log.dart';
+import '../../../core/logging/log_redaction.dart';
 import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/upload_staging_store.dart';
 import '../data/upload_repository.dart';
@@ -153,7 +154,7 @@ class UploadController extends Notifier<UploadQueueState> {
               .warning(
                 'upload',
                 'Failed to stage upload file',
-                detail: '$error',
+                detail: describeErrorForLog(error),
               ),
         );
         added.add(
@@ -453,7 +454,7 @@ class UploadController extends Notifier<UploadQueueState> {
               .warning(
                 'upload',
                 'Failed to persist upload queue',
-                detail: '$error',
+                detail: describeErrorForLog(error),
               ),
         );
       }
@@ -471,7 +472,7 @@ class UploadController extends Notifier<UploadQueueState> {
               .warning(
                 'upload',
                 'Failed to delete staged upload file',
-                detail: '$error',
+                detail: describeErrorForLog(error),
               ),
         );
       }
