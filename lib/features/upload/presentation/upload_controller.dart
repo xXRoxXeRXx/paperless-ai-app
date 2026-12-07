@@ -50,10 +50,13 @@ class UploadController extends Notifier<UploadQueueState> {
 
   @override
   UploadQueueState build() {
-    // A new connection starts with a fresh controller instance and restores
-    // whatever belongs to the connected Instance.
+    // A new connection rebuilds this same controller instance (so work still
+    // running for the earlier one checks [_isCurrent]) and restores whatever
+    // belongs to the connected Instance.
     final repository = _repository = ref.watch(uploadRepositoryProvider);
+    // Work still running for an earlier connection no longer owns these.
     _sending = false;
+    _polling = false;
     _cancelTokens.clear();
     final schedule = _schedule = ref.read(pollScheduleProvider)(
       onResume: () {
@@ -277,22 +280,28 @@ class UploadController extends Notifier<UploadQueueState> {
 
   Future<void> _sendWaiting() async {
     if (_sending) return;
+    final repository = _repository;
     _sending = true;
     try {
-      while (ref.mounted && _schedule.isForeground) {
+      while (_isCurrent(repository) && _schedule.isForeground) {
         final next = state.items.where((i) => i.waiting).firstOrNull;
         if (next == null) break;
         await _send(next);
       }
     } finally {
-      _sending = false;
+      // A newer build resets the flag and may be sending already.
+      if (_isCurrent(repository)) _sending = false;
     }
   }
 
   Future<void> _send(UploadItem item) async {
-    final repository = ref.read(uploadRepositoryProvider);
+    final repository = _repository;
     final phase = item.phase;
-    if (repository == null || phase is! WaitingPhase) return;
+    if (repository == null ||
+        !_isCurrent(repository) ||
+        phase is! WaitingPhase) {
+      return;
+    }
     final WaitingPhase(:request, :afterLostAnswer) = phase;
 
     final cancelToken = InstanceCancelToken();
@@ -301,7 +310,7 @@ class UploadController extends Notifier<UploadQueueState> {
       item.id,
       (_) => SendingPhase(request, afterLostAnswer: afterLostAnswer),
     );
-    unawaited(_persist());
+    unawaited(_persist(repository));
 
     try {
       var result = await repository.upload(
@@ -309,7 +318,7 @@ class UploadController extends Notifier<UploadQueueState> {
         idempotencyKey: request.idempotencyKey,
         cancelToken: cancelToken,
         onProgress: (sent) {
-          if (!ref.mounted) return;
+          if (!_isCurrent(repository)) return;
           _update(
             item.id,
             (phase) => phase is SendingPhase
@@ -323,7 +332,7 @@ class UploadController extends Notifier<UploadQueueState> {
         },
       );
       _cancelTokens.remove(item.id);
-      if (!ref.mounted || _item(item.id) == null) return;
+      if (!_isCurrent(repository) || _item(item.id) == null) return;
 
       // The lost attempt stored the file: the Instance names it as a
       // duplicate of itself. Followed like any stored file.
@@ -353,13 +362,13 @@ class UploadController extends Notifier<UploadQueueState> {
       }
       state = state.copyWith(items: _trimHistory(state.items));
       if (phase is ProcessingPhase) _schedulePoll();
-      unawaited(_persist());
+      unawaited(_persist(repository));
     } on InstanceRequestCancelled {
       _cancelTokens.remove(item.id);
       // Item was already removed by cancel().
     } on Object catch (error) {
       _cancelTokens.remove(item.id);
-      if (!ref.mounted || _item(item.id) == null) return;
+      if (!_isCurrent(repository) || _item(item.id) == null) return;
       final lostAnswer = _answerMayBeLost(error);
       _update(
         item.id,
@@ -373,7 +382,7 @@ class UploadController extends Notifier<UploadQueueState> {
                 afterLostAnswer: afterLostAnswer || lostAnswer,
               ),
       );
-      unawaited(_persist());
+      unawaited(_persist(repository));
     }
   }
 
@@ -399,8 +408,8 @@ class UploadController extends Notifier<UploadQueueState> {
   /// Checks the Processing Status of every stored Document that is still
   /// pending, then schedules the next check while any remains.
   Future<void> _poll() async {
-    if (_polling || !ref.mounted) return;
-    final repository = ref.read(uploadRepositoryProvider);
+    final repository = _repository;
+    if (_polling || !_isCurrent(repository)) return;
     final pending = state.items.where((i) => i.processing).toList();
     if (repository == null || pending.isEmpty) return;
     _schedule.cancel();
@@ -410,7 +419,7 @@ class UploadController extends Notifier<UploadQueueState> {
         final id = item.storedDocumentId!;
         try {
           final status = await repository.fetchStatus(id);
-          if (!ref.mounted) return;
+          if (!_isCurrent(repository)) return;
           _updateProcessing(
             item.id,
             (_) => status == null
@@ -418,7 +427,7 @@ class UploadController extends Notifier<UploadQueueState> {
                 : StoredPhase(id, status: status),
           );
         } on InstanceError catch (error) {
-          if (!ref.mounted) return;
+          if (!_isCurrent(repository)) return;
           _updateProcessing(
             item.id,
             (phase) => error is NotFoundError || error is MissingScopeError
@@ -430,22 +439,27 @@ class UploadController extends Notifier<UploadQueueState> {
         }
       }
     } finally {
-      _polling = false;
+      // A newer build may be polling already; it owns the flag now.
+      if (_isCurrent(repository)) _polling = false;
     }
-    if (!ref.mounted) return;
+    if (!_isCurrent(repository)) return;
     state = state.copyWith(items: _trimHistory(state.items));
     _schedulePoll();
-    await _persist();
+    await _persist(repository);
   }
 
-  Future<void> _persist() async {
+  /// Writes the queue to the store of the connection that was current when
+  /// [repository] was taken (by default now), unless that changed meanwhile.
+  Future<void> _persist([UploadRepository? repository]) async {
+    final current = repository ?? _repository;
+    final store = _store;
     await _restoring;
-    if (!ref.mounted) return;
+    if (!_isCurrent(current) || !identical(store, _store)) return;
     final snapshot = [for (final item in state.items) persistUploadItem(item)];
     if (listEquals(snapshot, _persisted)) return;
     try {
-      await _store.write(snapshot);
-      _persisted = snapshot;
+      await store.write(snapshot);
+      if (_isCurrent(current)) _persisted = snapshot;
     } on Object catch (error) {
       if (ref.mounted) {
         unawaited(

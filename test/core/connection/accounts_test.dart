@@ -11,6 +11,7 @@ import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/logging/app_log.dart';
 import 'package:paperless_ai/core/upload/upload_queue_store.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_controller.dart';
+import 'package:paperless_ai/features/upload/presentation/upload_ids.dart';
 import 'package:paperless_ai/features/documents/presentation/document_selection.dart';
 
 import '../../support/fake_account_stores.dart';
@@ -235,4 +236,130 @@ void main() {
     expect(await container.read(uploadQueueStoreProvider).read(), isEmpty);
     expect(staging.files, isEmpty);
   });
+
+  group('an Account switch during upload work', () {
+    // Both Accounts name their next item the same, so work still running
+    // for the Account switched from would find the other Account's item.
+    // Real ids are random; this makes a missed switch visible.
+    ProviderContainer makeSameIdContainer() => testContainer(
+      instance: instance,
+      store: store,
+      accountStores: accountStores,
+      preferences: preferences,
+      logs: logs,
+      overrides: [uploadIdsProvider.overrideWithValue(_SameItemIds())],
+    );
+
+    UploadFile letter() {
+      final bytes = Uint8List.fromList([1, 2, 3]);
+      return UploadFile(
+        name: 'Letter.pdf',
+        mimeType: 'application/pdf',
+        length: bytes.length,
+        openRead: () => Stream.value(bytes),
+      );
+    }
+
+    UploadController uploads(ProviderContainer c) =>
+        c.read(uploadControllerProvider.notifier);
+
+    UploadItem onlyItem(ProviderContainer c) =>
+        c.read(uploadControllerProvider).items.single;
+
+    /// Starts with anna's Account holding one upload that is still
+    /// processing, then signs in as alex alongside it.
+    Future<(ProviderContainer, UploadItem)> annaProcessingThenAlex() async {
+      final container = makeSameIdContainer();
+      container.listen(uploadControllerProvider, (_, _) {});
+      await container.read(connectionControllerProvider.future);
+      await container.read(capabilitiesProvider.future);
+      await uploads(container).enqueue([letter()]);
+      await pumpEventQueue();
+      final annas = onlyItem(container);
+      expect(annas.stage, UploadStage.processing);
+      await controllerOf(container).signIn(
+        url: url,
+        username: FakeInstance.validUsername,
+        password: FakeInstance.validPassword,
+      );
+      await container.read(capabilitiesProvider.future);
+      await pumpEventQueue();
+      expect(container.read(uploadControllerProvider).items, isEmpty);
+      return (container, annas);
+    }
+
+    /// Switches back to anna's Account and lets her queue restore.
+    Future<void> switchToAnna(ProviderContainer container) async {
+      await controllerOf(container).switchAccount(Account.legacyId);
+      container.read(uploadControllerProvider);
+      await pumpEventQueue();
+    }
+
+    Future<void> expectAnnaUntouched(
+      ProviderContainer container,
+      UploadItem annas,
+    ) async {
+      expect(connectedOf(container).account.id, Account.legacyId);
+      final item = onlyItem(container);
+      expect(item.stage, UploadStage.processing);
+      expect(item.storedDocumentId, annas.storedDocumentId);
+      final stored = await container.read(uploadQueueStoreProvider).read();
+      expect(stored.single.documentId, annas.storedDocumentId);
+      expect(stored.single.kind, PersistedUploadKind.processing);
+    }
+
+    test("a running upload leaves the next Account's queue and store "
+        'untouched', () async {
+      final (container, annas) = await annaProcessingThenAlex();
+      instance.uploadGate = Completer<void>();
+      await uploads(container).enqueue([letter()]);
+      await pumpEventQueue();
+      expect(onlyItem(container).stage, UploadStage.sending);
+
+      await switchToAnna(container);
+      instance.uploadGate!.complete();
+      await pumpEventQueue();
+
+      await expectAnnaUntouched(container, annas);
+    });
+
+    test("a running Processing Status check leaves the next Account's queue "
+        'and store untouched', () async {
+      final (container, annas) = await annaProcessingThenAlex();
+      await uploads(container).enqueue([letter()]);
+      await pumpEventQueue();
+      final alexs = onlyItem(container);
+      expect(alexs.stage, UploadStage.processing);
+
+      final hold = Completer<void>();
+      instance.holdRequest = (request) =>
+          request.uri.path == '/api/documents/${alexs.storedDocumentId}'
+          ? hold.future
+          : null;
+      final checking = uploads(container).checkStatusNow();
+      await pumpEventQueue();
+
+      await switchToAnna(container);
+      instance.setStatus(alexs.storedDocumentId!, 'processed');
+      hold.complete();
+      await checking;
+      await pumpEventQueue();
+
+      await expectAnnaUntouched(container, annas);
+      // Anna's own checks still run once the stale one is dropped.
+      instance.setStatus(annas.storedDocumentId!, 'processed');
+      await uploads(container).checkStatusNow();
+      expect(onlyItem(container).stage, UploadStage.processed);
+    });
+  });
+}
+
+class _SameItemIds implements UploadIds {
+  var _keys = 0;
+
+  @override
+  String newItemId() => 'item';
+
+  @override
+  String newIdempotencyKey() => 'key-${++_keys}';
 }

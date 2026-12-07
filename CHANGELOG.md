@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- Keep the upload queue of each Account separate when switching Accounts while a Processing Status check or an upload is still running: their results no longer change or save the other Account's queue.
 - Keep a past chat in the Account it belongs to: undoing a chat deletion after switching Accounts, or a chat saved just before a switch, no longer writes it into the other Account's chat history.
 - Mask API Keys, auth headers, passwords, tickets, tokens, query strings, file paths and the parsed text of format errors in the app logs, so an exported log no longer leaks them, and log only the error type when a file waiting to upload cannot be staged, saved or deleted.
 - Keep Reminders on the lock screen free of dates and Document titles when the app lock is turned on while Reminders are still being scheduled, and schedule Reminders again after the notification system failed to start once.
