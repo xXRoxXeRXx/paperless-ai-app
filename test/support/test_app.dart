@@ -37,7 +37,9 @@ import 'test_container.dart';
 
 /// Pumps the whole app with fakes at both seams (Instance HTTP and device).
 /// [clock] is the current time the app sees, which a test can move on;
-/// [now] sets where it starts. [overrides] adds further ones.
+/// [now] sets where it starts. [overrides] adds further ones. With [settle]
+/// false it returns after the first frame, for a test that holds a request
+/// the app waits on with a progress indicator.
 Future<void> pumpTestApp(
   WidgetTester tester, {
   Locale? locale,
@@ -67,6 +69,7 @@ Future<void> pumpTestApp(
   String deviceName = 'Pixel 8',
   Color? systemSeedColor,
   List<Override> overrides = const [],
+  bool settle = true,
 }) async {
   final time = clock ?? FakeClock();
   if (now != null) time.now = now;
@@ -120,5 +123,5 @@ Future<void> pumpTestApp(
       child: PaperlessAiApp(locale: locale),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) await tester.pumpAndSettle();
 }

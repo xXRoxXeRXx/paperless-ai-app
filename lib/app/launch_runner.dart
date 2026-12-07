@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/capabilities/capabilities.dart';
 import '../core/launch/pending_launch.dart';
 import '../core/shortcuts/app_shortcuts.dart';
 import '../features/app_lock/presentation/app_lock_controller.dart';
@@ -26,7 +27,9 @@ void requestLaunch(WidgetRef ref, LaunchTarget target, {String? accountId}) {
 
 /// Opens the waiting [LaunchTarget] once the app can: it wraps the App
 /// Shell, so it runs only while connected, and it waits until the app is
-/// in the foreground and unlocked. The app lock is never passed by.
+/// in the foreground and unlocked. The app lock is never passed by. A
+/// target that needs [Capabilities], such as Scan paper, also waits until
+/// they are known for the current connection.
 class LaunchRunner extends ConsumerStatefulWidget {
   const LaunchRunner({super.key, required this.child});
 
@@ -61,6 +64,8 @@ class _LaunchRunnerState extends ConsumerState<LaunchRunner> {
   void _open() {
     _scheduled = false;
     if (!mounted || !_ready) return;
+    final pending = ref.read(pendingLaunchProvider);
+    if (pending != null && _awaitsCapabilities(pending)) return;
     final target = ref.read(pendingLaunchProvider.notifier).take();
     // The user is busy with a dialog, sheet or the scanner: the target
     // would land behind it or start a second scan.
@@ -81,7 +86,12 @@ class _LaunchRunnerState extends ConsumerState<LaunchRunner> {
         context.go(AppRoutes.archiveChat);
       case AppShortcut.scanPaper:
         context.go(AppRoutes.documents);
-        unawaited(startScan(context, ref));
+        // The Shortcut may outlive the upload permission or belong to the
+        // Account switched from: the upload would only fail.
+        final caps = ref.read(capabilitiesProvider).current;
+        if (caps != null && caps.upload.isAvailable) {
+          unawaited(startScan(context, ref));
+        }
       case AppShortcut.searchDocuments:
         context.go(AppRoutes.documents);
         ref.read(documentsSearchFocusRequestProvider.notifier).request();
@@ -99,6 +109,15 @@ class _LaunchRunnerState extends ConsumerState<LaunchRunner> {
     return top is PopupRoute;
   }
 
+  /// True while [target] depends on [Capabilities] that are still being
+  /// detected for the current connection. After detection failed it no
+  /// longer waits; the target then opens as if the Capability is missing.
+  bool _awaitsCapabilities(LaunchTarget target) {
+    if (target != const ShortcutLaunch(AppShortcut.scanPaper)) return false;
+    final caps = ref.read(capabilitiesProvider);
+    return caps.current == null && !caps.detectionFailed;
+  }
+
   bool get _ready {
     final lock = ref.read(appLockControllerProvider).value;
     return lock != null && !lock.locked && _inForeground;
@@ -108,7 +127,11 @@ class _LaunchRunnerState extends ConsumerState<LaunchRunner> {
   Widget build(BuildContext context) {
     final target = ref.watch(pendingLaunchProvider);
     ref.watch(appLockControllerProvider);
-    if (target != null && _ready && !_scheduled) {
+    ref.watch(capabilitiesProvider);
+    if (target != null &&
+        _ready &&
+        !_awaitsCapabilities(target) &&
+        !_scheduled) {
       _scheduled = true;
       WidgetsBinding.instance.addPostFrameCallback((_) => _open());
     }

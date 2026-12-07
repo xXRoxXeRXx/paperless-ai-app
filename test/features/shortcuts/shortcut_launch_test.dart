@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/scan/camera_permission.dart';
@@ -157,6 +159,60 @@ void main() {
 
     expect(scansWhileLocked, 0);
     expect(scanner.scans, 1);
+  });
+
+  testWidgets('the Scan paper Shortcut does not open the scanner without '
+      'the upload Capability', (tester) async {
+    final instance = FakeInstance();
+    instance.keys[FakeInstance.validKey] = const FakeApiKey(
+      scopes: {'read', 'write', 'delete', 'metadata', 'chat'},
+    );
+    final scanner = FakeDocumentScanner();
+    await pumpTestApp(
+      tester,
+      locale: const Locale('en'),
+      instance: instance,
+      store: FakeCredentialStore(fakeInstanceCredentials),
+      scanner: scanner,
+      shortcuts: FakeAppShortcuts(launchedWith: AppShortcut.scanPaper),
+    );
+
+    expect(scanner.scans, 0);
+    expect(instance.uploads, isEmpty);
+    expect(find.byType(DocumentsScreen), findsOneWidget);
+  });
+
+  testWidgets('on a cold start the Scan paper Shortcut waits for the '
+      'Capabilities, then opens the scanner', (tester) async {
+    final detection = Completer<void>();
+    final instance = FakeInstance()
+      ..holdRequest = (request) =>
+          request.method == 'GET' && request.uri.path == '/api/libraries'
+          ? detection.future
+          : null;
+    final scanner = FakeDocumentScanner();
+    await pumpTestApp(
+      tester,
+      locale: const Locale('en'),
+      instance: instance,
+      store: FakeCredentialStore(fakeInstanceCredentials),
+      scanner: scanner,
+      shortcuts: FakeAppShortcuts(launchedWith: AppShortcut.scanPaper),
+      settle: false,
+    );
+    // Connected, the App Shell is up, but Capabilities are still detected.
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(DocumentsScreen), findsNothing);
+    expect(scanner.scans, 0);
+
+    detection.complete();
+    await tester.pumpAndSettle();
+
+    expect(scanner.scans, 1);
+    expect(instance.uploads, hasLength(1));
+    expect(find.byType(DocumentsScreen), findsOneWidget);
   });
 
   testWidgets('a cancelled scan leaves the user on the Documents', (
