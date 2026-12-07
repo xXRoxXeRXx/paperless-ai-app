@@ -4,20 +4,12 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/app/app.dart';
 import 'package:paperless_ai/core/app_info/app_version.dart';
-import 'package:paperless_ai/core/app_info/device_name.dart';
 import 'package:paperless_ai/core/calendar/device_calendar.dart';
-import 'package:paperless_ai/core/clock/now.dart';
-import 'package:paperless_ai/core/credentials/credential_store.dart';
-import 'package:paperless_ai/core/instance/instance_client.dart';
-import 'package:paperless_ai/core/preferences/preference_store.dart';
 import 'package:paperless_ai/core/scan/camera_permission.dart';
 import 'package:paperless_ai/core/scan/document_scanner.dart';
 import 'package:paperless_ai/core/lock/app_switcher_privacy.dart';
 import 'package:paperless_ai/core/links/link_opener.dart';
 import 'package:paperless_ai/core/lock/device_authenticator.dart';
-import 'package:paperless_ai/core/logging/app_log.dart';
-import 'package:paperless_ai/core/notifications/local_notifications.dart';
-import 'package:paperless_ai/core/share/share_service.dart';
 import 'package:paperless_ai/core/shortcuts/app_shortcuts.dart';
 import 'package:paperless_ai/core/theme/accent_controller.dart';
 import 'package:paperless_ai/core/upload/document_picker.dart';
@@ -80,55 +72,51 @@ Future<void> pumpTestApp(
   if (now != null) time.now = now;
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [
-        instanceHttpAdapterProvider.overrideWithValue(
-          instance ?? FakeInstance(),
-        ),
-        credentialStoreProvider.overrideWithValue(
-          store ?? FakeCredentialStore(),
-        ),
-        ...accountStoreOverrides(
-          cache: cache,
-          history: history,
-          pinnedDocuments: pinnedDocuments,
-          uploadStaging: uploadStaging,
-          accountStores: accountStores,
-        ),
-        shareServiceProvider.overrideWithValue(share ?? FakeShareService()),
-        deviceCalendarProvider.overrideWithValue(
-          deviceCalendar ?? FakeDeviceCalendar(),
-        ),
-        documentPickerProvider.overrideWithValue(
-          picker ?? FakeDocumentPicker(),
-        ),
-        shareIntakeProvider.overrideWithValue(shareIntake ?? FakeShareIntake()),
-        localNotificationsProvider.overrideWithValue(
-          notifications ?? FakeLocalNotifications(),
-        ),
-        appShortcutsProvider.overrideWithValue(shortcuts ?? FakeAppShortcuts()),
-        documentScannerProvider.overrideWithValue(
-          scanner ?? FakeDocumentScanner(),
-        ),
-        cameraPermissionProvider.overrideWithValue(
-          camera ?? FakeCameraPermission(),
-        ),
-        deviceAuthenticatorProvider.overrideWithValue(
-          authenticator ?? FakeDeviceAuthenticator(),
-        ),
-        nowProvider.overrideWithValue(time.call),
-        appSwitcherPrivacyProvider.overrideWithValue(
-          switcherPrivacy ?? FakeAppSwitcherPrivacy(),
-        ),
-        preferenceStoreProvider.overrideWithValue(
-          preferences ?? FakePreferenceStore(),
-        ),
-        linkOpenerProvider.overrideWithValue(links ?? FakeLinkOpener()),
-        appLogStoreProvider.overrideWithValue(logs ?? FakeAppLogStore()),
-        appVersionProvider.overrideWithValue(AsyncData(appVersion)),
-        deviceNameProvider.overrideWithValue(AsyncData(deviceName)),
-        systemSeedColorProvider.overrideWithValue(AsyncData(systemSeedColor)),
-        ...overrides,
-      ],
+      overrides: testOverrides(
+        httpAdapter: instance,
+        store: store,
+        cache: cache,
+        share: share,
+        notifications: notifications,
+        history: history,
+        pinnedDocuments: pinnedDocuments,
+        preferences: preferences,
+        uploadStaging: uploadStaging,
+        logs: logs,
+        accountStores: accountStores,
+        clock: time,
+        deviceName: deviceName,
+        overrides: [
+          deviceCalendarProvider.overrideWithValue(
+            deviceCalendar ?? FakeDeviceCalendar(),
+          ),
+          documentPickerProvider.overrideWithValue(
+            picker ?? FakeDocumentPicker(),
+          ),
+          shareIntakeProvider.overrideWithValue(
+            shareIntake ?? FakeShareIntake(),
+          ),
+          appShortcutsProvider.overrideWithValue(
+            shortcuts ?? FakeAppShortcuts(),
+          ),
+          documentScannerProvider.overrideWithValue(
+            scanner ?? FakeDocumentScanner(),
+          ),
+          cameraPermissionProvider.overrideWithValue(
+            camera ?? FakeCameraPermission(),
+          ),
+          deviceAuthenticatorProvider.overrideWithValue(
+            authenticator ?? FakeDeviceAuthenticator(),
+          ),
+          appSwitcherPrivacyProvider.overrideWithValue(
+            switcherPrivacy ?? FakeAppSwitcherPrivacy(),
+          ),
+          linkOpenerProvider.overrideWithValue(links ?? FakeLinkOpener()),
+          appVersionProvider.overrideWithValue(AsyncData(appVersion)),
+          systemSeedColorProvider.overrideWithValue(AsyncData(systemSeedColor)),
+          ...overrides,
+        ],
+      ),
       child: PaperlessAiApp(locale: locale),
     ),
   );

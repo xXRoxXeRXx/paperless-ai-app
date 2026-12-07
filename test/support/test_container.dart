@@ -29,7 +29,7 @@ import 'fake_share_service.dart';
 import 'fake_upload_staging_store.dart';
 
 /// A [ProviderContainer] with fakes at both seams (Instance HTTP and the
-/// device stores a connection touches), disposed after the test. Pass a
+/// device stores an Account touches), disposed after the test. Pass a
 /// fake to look at it in the test; [overrides] adds further ones.
 ///
 /// [httpAdapter] stands in for [instance] at the Instance HTTP seam, for
@@ -58,36 +58,68 @@ ProviderContainer testContainer({
     instance == null || httpAdapter == null,
     'Pass either instance or httpAdapter',
   );
-  final time = clock ?? FakeClock();
   final container = ProviderContainer(
-    overrides: [
-      instanceHttpAdapterProvider.overrideWithValue(
-        httpAdapter ?? instance ?? FakeInstance(),
-      ),
-      credentialStoreProvider.overrideWithValue(store ?? FakeCredentialStore()),
-      ...accountStoreOverrides(
-        cache: cache,
-        history: history,
-        pinnedDocuments: pinnedDocuments,
-        uploadStaging: uploadStaging,
-        accountStores: accountStores,
-      ),
-      shareServiceProvider.overrideWithValue(share ?? FakeShareService()),
-      localNotificationsProvider.overrideWithValue(
-        notifications ?? FakeLocalNotifications(),
-      ),
-      preferenceStoreProvider.overrideWithValue(
-        preferences ?? FakePreferenceStore(),
-      ),
-      appLogStoreProvider.overrideWithValue(logs ?? FakeAppLogStore()),
-      nowProvider.overrideWithValue(time.call),
-      deviceNameProvider.overrideWithValue(AsyncData(deviceName)),
-      ...overrides,
-    ],
+    overrides: testOverrides(
+      httpAdapter: httpAdapter ?? instance,
+      store: store,
+      cache: cache,
+      share: share,
+      notifications: notifications,
+      history: history,
+      pinnedDocuments: pinnedDocuments,
+      preferences: preferences,
+      uploadStaging: uploadStaging,
+      logs: logs,
+      accountStores: accountStores,
+      clock: clock,
+      deviceName: deviceName,
+      overrides: overrides,
+    ),
   );
   addTearDown(container.dispose);
   return container;
 }
+
+/// The overrides [testContainer] and `pumpTestApp` share: fakes at the
+/// Instance HTTP seam and the device stores an Account touches, each a
+/// fresh fake unless given. [overrides] come last.
+List<Override> testOverrides({
+  HttpClientAdapter? httpAdapter,
+  FakeCredentialStore? store,
+  FakeAppCache? cache,
+  FakeShareService? share,
+  FakeLocalNotifications? notifications,
+  FakeChatHistoryStore? history,
+  FakePinnedDocumentsStore? pinnedDocuments,
+  FakePreferenceStore? preferences,
+  FakeUploadStagingStore? uploadStaging,
+  FakeAppLogStore? logs,
+  FakeAccountStores? accountStores,
+  FakeClock? clock,
+  String deviceName = 'Pixel 8',
+  List<Override> overrides = const [],
+}) => [
+  instanceHttpAdapterProvider.overrideWithValue(httpAdapter ?? FakeInstance()),
+  credentialStoreProvider.overrideWithValue(store ?? FakeCredentialStore()),
+  ...accountStoreOverrides(
+    cache: cache,
+    history: history,
+    pinnedDocuments: pinnedDocuments,
+    uploadStaging: uploadStaging,
+    accountStores: accountStores,
+  ),
+  shareServiceProvider.overrideWithValue(share ?? FakeShareService()),
+  localNotificationsProvider.overrideWithValue(
+    notifications ?? FakeLocalNotifications(),
+  ),
+  preferenceStoreProvider.overrideWithValue(
+    preferences ?? FakePreferenceStore(),
+  ),
+  appLogStoreProvider.overrideWithValue(logs ?? FakeAppLogStore()),
+  nowProvider.overrideWithValue((clock ?? FakeClock()).call),
+  deviceNameProvider.overrideWithValue(AsyncData(deviceName)),
+  ...overrides,
+];
 
 /// Overrides of the stores that hold one Account's data: [accountStores]
 /// when given, else one shared fake of each for every Account.

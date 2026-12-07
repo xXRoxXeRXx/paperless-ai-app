@@ -1,0 +1,114 @@
+part of '../fake_instance.dart';
+
+/// Changing the metadata of one Document or of many at once.
+mixin _DocumentEdits on _FakeInstanceBase, _Metadata, _Documents {
+  /// The bodies of `PATCH /api/documents/<id>`, in order.
+  final List<Object?> documentEditRequests = [];
+
+  /// The `edit` objects of `POST /api/documents/bulk` with `action: edit`,
+  /// in order.
+  final List<Object?> bulkEditRequests = [];
+
+  /// Document ids whose change fails with an error message in a bulk edit.
+  Set<int> failEditIds = {};
+
+  /// `PATCH /api/documents/<id>`: changes the metadata of one Document.
+  ResponseBody _editDocument(RequestOptions options, int id) {
+    final document = _document(id);
+    if (document == null) return _json(404, {'error': 'Document not found'});
+    final denied = _denyUnlessWritable(options, document);
+    if (denied != null) return denied;
+    final body = options.data;
+    documentEditRequests.add(body);
+    if (body is! Map) return _json(400, {'error': 'Invalid body'});
+    final title = body['title'];
+    final created = body['created'];
+    final tags = body['tags'];
+    final libraryId = body['libraryId'];
+    final updated = document.edited(
+      title: title is String && title.trim().isNotEmpty ? title : null,
+      created: created is String ? created : null,
+      correspondent: _resolveField(body, 'correspondent', 'correspondents'),
+      documentType: _resolveField(body, 'documentType', 'document-types'),
+      tags: tags is List
+          ? [
+              for (final name in tags.whereType<String>())
+                _resolve('tags', name),
+            ]
+          : null,
+      libraryId: libraryId is int ? libraryId : null,
+    );
+    _replace(updated);
+    return _json(200, {
+      'document': {
+        ..._row(updated, searched: false),
+        'content': updated.content,
+        'has_archive': updated.hasArchive,
+      },
+      'notes': <String>[],
+      'changed': <String>[],
+    });
+  }
+
+  /// `POST /api/documents/bulk` with `action: edit`.
+  ResponseBody _bulkEdit(RequestOptions options, Map<Object?, Object?> body) {
+    final edit = body['edit'];
+    final rawIds = body['ids'];
+    if (edit is! Map || rawIds is! List) {
+      return _json(400, {'error': 'Nothing to change'});
+    }
+    bulkEditRequests.add(edit);
+    var ok = 0;
+    final failed = <Map<String, Object?>>[];
+    for (final id in rawIds.whereType<int>()) {
+      final document = _document(id);
+      if (document == null) {
+        failed.add({'id': id, 'error': 'Document not found'});
+        continue;
+      }
+      if (failEditIds.contains(id) ||
+          _denyUnlessWritable(options, document) != null) {
+        failed.add({'id': id, 'error': 'Not allowed to change this document'});
+        continue;
+      }
+      final add = edit['addTags'];
+      final remove = edit['removeTags'];
+      final removed = remove is List
+          ? remove.whereType<String>().toSet()
+          : const <String>{};
+      final added = {
+        ...document.tags,
+        if (add is List)
+          for (final name in add.whereType<String>()) _resolve('tags', name),
+      };
+      _replace(
+        document.edited(
+          tags: [
+            for (final id in added)
+              if (!tags.any((t) => t.id == id && removed.contains(t.name))) id,
+          ],
+          correspondent: _resolveField(edit, 'correspondent', 'correspondents'),
+          documentType: _resolveField(edit, 'documentType', 'document-types'),
+        ),
+      );
+      ok++;
+    }
+    return _json(200, {'ok': ok, 'failed': failed, 'ref': 'bulk:fake'});
+  }
+}
+
+final _documentEditRoutes = [
+  _Route('PATCH', r'/api/documents/(\d+)', 'write', (fake, options, m) {
+    return fake._editDocument(options, int.parse(m.group(1)!));
+  }),
+  // One route for every bulk action; restoring belongs to the Trash.
+  _Route('POST', r'/api/documents/bulk', 'write', (fake, options, _) {
+    final body = options.data;
+    if (body is! Map || body['action'] is! String) {
+      return _json(400, {'error': 'Invalid bulk request'});
+    }
+    if (body['action'] == 'restore') return fake._bulkRestore(body);
+    if (body['action'] == 'edit') return fake._bulkEdit(options, body);
+    return _json(400, {'error': 'Unsupported bulk action'});
+  }),
+];
