@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- Stop a bulk edit from reporting an error when the selection ended while its picker was open, and finish signing out (to the next Account or the start screen) even when the Instance screen was left before signing out was done.
 - Open the scanner from the Scan paper Shortcut only when the Account may upload: a Shortcut left over after the upload permission was removed or the Account switched no longer starts a scan that cannot be uploaded, and on a cold start the scan waits until the app knows what the Account may do.
 - Show why the Share links overview is not available, instead of a load error, when it is opened without the Capability, for example after an Account switch or a recheck that removed the permission.
 - Keep the upload queue of each Account separate when switching Accounts while a Processing Status check or an upload is still running: their results no longer change or save the other Account's queue.

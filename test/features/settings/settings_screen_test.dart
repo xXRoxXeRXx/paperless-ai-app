@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -559,6 +560,35 @@ void main() {
       expect(store.stored, isNull);
       expect(cache.clears, 1);
       expect(history.records, isEmpty);
+      expect(find.text('Connect to an Instance'), findsOneWidget);
+    });
+
+    testWidgets('sign out still returns to start when the Instance screen '
+        'is gone before it ends', (tester) async {
+      final revoke = Completer<void>();
+      final instance = FakeInstance()
+        ..holdRequest = (request) =>
+            request.method == 'DELETE' && request.uri.path == '/api/auth/token'
+            ? revoke.future
+            : null;
+      final store = FakeCredentialStore(fakeInstanceCredentials);
+      await startConnected(tester, instance: instance, store: store);
+      await openInstance(tester);
+
+      await tester.tap(find.text('Sign out'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Sign out'));
+      await tester.pump();
+      GoRouter.of(tester.element(find.byType(Scaffold).first))
+          .go(AppRoutes.home);
+      await tester.pumpAndSettle();
+      expect(find.text('Sign out'), findsNothing);
+
+      revoke.complete();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(store.stored, isNull);
       expect(find.text('Connect to an Instance'), findsOneWidget);
     });
 

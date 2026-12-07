@@ -202,12 +202,15 @@ class InstanceScreen extends ConsumerWidget {
 /// credentials and data from the device and continues with the next
 /// Account, or, after the last one, also wipes the local logs and returns
 /// to the start screen.
-class _SignOutRow extends ConsumerWidget {
+class _SignOutRow extends StatelessWidget {
   const _SignOutRow();
 
-  Future<void> _confirmSignOut(BuildContext context, WidgetRef ref) async {
+  Future<void> _confirmSignOut(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
     final router = GoRouter.of(context);
+    // Signing out may replace this screen before it ends: read through the
+    // container, which outlives it.
+    final container = ProviderScope.containerOf(context, listen: false);
     final confirmed = await showAppConfirmDialog(
       context,
       title: l10n.disconnectConfirmTitle,
@@ -215,15 +218,15 @@ class _SignOutRow extends ConsumerWidget {
       confirmLabel: l10n.disconnectButton,
     );
     if (!confirmed) return;
-    await ref.read(connectionControllerProvider.notifier).disconnect();
+    await container.read(connectionControllerProvider.notifier).disconnect();
     // The next Account on the device continues, if there is one.
     final stillConnected =
-        ref.read(connectionControllerProvider).value is Connected;
+        container.read(connectionControllerProvider).value is Connected;
     router.go(stillConnected ? AppRoutes.home : AppRoutes.start);
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return AppListItem(
       leading: const AppListLeading.tonalIcon(
@@ -232,7 +235,7 @@ class _SignOutRow extends ConsumerWidget {
       ),
       title: l10n.disconnectButton,
       subtitle: l10n.disconnectSubtitle,
-      onTap: () => _confirmSignOut(context, ref),
+      onTap: () => _confirmSignOut(context),
     );
   }
 }

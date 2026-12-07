@@ -107,6 +107,8 @@ class DocumentBulkEditButton extends ConsumerWidget {
         scroll: scroll,
       ),
     );
+    // The selection may have ended while the sheet was open.
+    if (!context.mounted) return;
     if (picked == null || (multiple && picked.isEmpty)) return;
 
     final edit = switch (action) {

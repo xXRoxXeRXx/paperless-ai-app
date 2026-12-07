@@ -55,7 +55,10 @@ Future<void> startScan(BuildContext context, WidgetRef ref) async {
 /// Before the system asks for the camera the first time, the app explains
 /// why it needs it. When access is denied, it offers the system settings.
 Future<Uint8List?> _captureScan(BuildContext context, WidgetRef ref) async {
+  // Read before any await: the widget behind [ref] may be gone after it.
   final permission = ref.read(cameraPermissionProvider);
+  final scanner = ref.read(documentScannerProvider);
+  final logger = ref.read(appLoggerProvider);
   var access = await permission.status();
   if (access == CameraAccess.notAsked) {
     if (!context.mounted || !await _explainCamera(context)) return null;
@@ -66,18 +69,16 @@ Future<Uint8List?> _captureScan(BuildContext context, WidgetRef ref) async {
     return null;
   }
   try {
-    return await ref.read(documentScannerProvider).scan();
+    return await scanner.scan();
   } on CameraAccessDenied {
     if (context.mounted) await _cameraDenied(context, permission);
   } on Exception catch (error, stackTrace) {
     unawaited(
-      ref
-          .read(appLoggerProvider)
-          .error(
-            'scan',
-            'Document scanner failed',
-            detail: _formatScanError(error, stackTrace),
-          ),
+      logger.error(
+        'scan',
+        'Document scanner failed',
+        detail: _formatScanError(error, stackTrace),
+      ),
     );
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(

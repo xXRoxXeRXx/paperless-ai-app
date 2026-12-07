@@ -1,7 +1,9 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/features/documents/presentation/document_multiselect.dart';
 
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
@@ -118,6 +120,29 @@ void main() {
 
     expect(instance.bulkEditRequests, isEmpty);
     expect(find.text('Set correspondent'), findsOneWidget);
+  });
+
+  testWidgets('applying the picker after the selection ended changes '
+      'nothing', (tester) async {
+    final instance = FakeInstance()..documents = twoDocuments;
+    await _select(tester, instance, ['Doc A', 'Doc B']);
+    await _runBulkAction(tester, 'Add tags');
+    await tester.tap(find.widgetWithText(CheckboxListTile, 'Tax'));
+    await tester.pump();
+
+    // The selection ends under the open sheet, taking the button with it.
+    ProviderScope.containerOf(tester.element(find.text('Apply')))
+        .read(documentMultiselectProvider.notifier)
+        .clear();
+    await tester.pump();
+    expect(find.byTooltip('Edit selected'), findsNothing);
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    // Neither a result nor an error to report: no edit was attempted.
+    expect(find.byType(SnackBar), findsNothing);
+    expect(instance.bulkEditRequests, isEmpty);
   });
 
   testWidgets('dismissing the picker changes nothing', (tester) async {
