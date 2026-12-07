@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- Free the memory the Document text preview in Details used to measure the text each time it was drawn.
 - Stop a bulk edit from reporting an error when the selection ended while its picker was open, and finish signing out (to the next Account or the start screen) even when the Instance screen was left before signing out was done.
 - Open the scanner from the Scan paper Shortcut only when the Account may upload: a Shortcut left over after the upload permission was removed or the Account switched no longer starts a scan that cannot be uploaded, and on a cold start the scan waits until the app knows what the Account may do.
 - Show why the Share links overview is not available, instead of a load error, when it is opened without the Capability, for example after an Account switch or a recheck that removed the permission.

@@ -350,6 +350,8 @@ class _DocumentTextFieldState extends State<_DocumentTextField> {
               textScaler: textScaler,
             )..layout(maxWidth: constraints.maxWidth);
             final overflows = painter.didExceedMaxLines;
+            // It holds native paragraph memory, laid out on every build.
+            painter.dispose();
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,

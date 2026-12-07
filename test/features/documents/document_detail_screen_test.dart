@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:leak_tracker_flutter_testing/leak_tracker_flutter_testing.dart';
 import 'package:paperless_ai/app/router.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
@@ -81,6 +82,10 @@ Future<void> _runMenuAction(WidgetTester tester, String label) async {
 }
 
 void main() {
+  // Leak tracking runs only in the tests that opt in with their settings.
+  LeakTesting.enable();
+  LeakTesting.settings = LeakTesting.settings.withIgnoredAll();
+
   testWidgets('a malformed Document id opens the list, not a Document', (
     tester,
   ) async {
@@ -833,6 +838,28 @@ void main() {
       expect(find.text('Show less'), findsOneWidget);
       expect(tester.widget<Text>(find.text(longText)).maxLines, isNull);
     });
+
+    testWidgets(
+      'the long text preview leaves no TextPainter undisposed',
+      experimentalLeakTesting: LeakTesting.settings.withTrackedAll(),
+      (tester) async {
+        final longText = List.generate(
+          12,
+          (i) => 'Line ${i + 1}: Extracted OCR content from the document.',
+        ).join('\n');
+        final instance = FakeInstance()
+          ..documents = [
+            FakeDocument(42, title: 'Long contract', content: longText),
+          ];
+
+        await _openDocument(tester, instance, title: 'Long contract');
+        await _openDetails(tester);
+        await tester.tap(find.text('Show more'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Show less'), findsOneWidget);
+      },
+    );
   });
 
   group('download action', () {
