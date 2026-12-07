@@ -549,6 +549,7 @@
   "shareLinksOverviewEmptyExpiredTitle": "Keine abgelaufenen Links",
   "shareLinksOverviewEmptyExpiredBody": "Abgelaufene Freigabelinks erscheinen hier.",
   "shareLinksOverviewRefreshFailed": "Links konnten nicht aktualisiert werden: {reason}",
+  "shareLinksOverviewUnavailable": "Die Übersicht der Freigabelinks braucht Paperless-AI 4.9 oder neuer mit eingeschalteten Freigabelinks und einen API-Schlüssel mit Schreibzugriff auf eine Bibliothek.",
   "shareLinksOverviewLoadMoreFailed": "Weitere Links konnten nicht geladen werden: {reason}",
   "editDetails": "Details bearbeiten",
   "editSave": "Speichern",

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
+import '../../../core/capabilities/capabilities.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_button_group.dart';
@@ -69,6 +70,40 @@ class _ShareLinksOverviewScreenState
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final capsAsync = ref.watch(capabilitiesProvider);
+    final caps = capsAsync.value;
+    if (caps == null || !caps.shareLinksOverview) {
+      return Scaffold(
+        appBar: AppBar(title: Text(l10n.shareLinks)),
+        body: _buildCapabilityState(l10n, capsAsync),
+      );
+    }
+    return _buildOverview(context, l10n);
+  }
+
+  /// The loading, error or unavailable view while the Capabilities do not
+  /// allow the overview, so the screen never asks for Share Links then.
+  Widget _buildCapabilityState(
+    AppLocalizations l10n,
+    AsyncValue<Capabilities?> capsAsync,
+  ) {
+    if (capsAsync.hasError && !capsAsync.hasValue) {
+      return AppStateView.error(
+        title: l10n.capabilitiesCheckFailed,
+        message: errorText(l10n, capsAsync.error),
+        actionLabel: l10n.capabilitiesCheckAgain,
+        onAction: () => ref.read(capabilitiesProvider.notifier).recheck(),
+      );
+    }
+    if (capsAsync.value == null) return const AppStateView.loading();
+    return AppStateView(
+      icon: Icons.link_off,
+      title: l10n.shareLinks,
+      message: l10n.shareLinksOverviewUnavailable,
+    );
+  }
+
+  Widget _buildOverview(BuildContext context, AppLocalizations l10n) {
     final provider = shareLinksOverviewProvider(_filter);
     final state = ref.watch(provider);
     final controller = ref.read(provider.notifier);

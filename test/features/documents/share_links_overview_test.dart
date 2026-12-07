@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:paperless_ai/app/router.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
@@ -134,6 +136,65 @@ void main() {
       await _openNavigationMenu(tester);
 
       expect(find.text('Share links'), findsNothing);
+    });
+  });
+
+  group('Capability gate', () {
+    Future<void> openRouteDirectly(WidgetTester tester) async {
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        instance: instance,
+        store: FakeCredentialStore(_credentials),
+      );
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(Scaffold).first),
+      );
+      container.read(routerProvider).go(AppRoutes.shareLinks);
+      await tester.pumpAndSettle();
+    }
+
+    bool listRequested() => instance.requests.any(
+      (r) => r.method == 'GET' && r.uri.path == '/api/share-links',
+    );
+
+    testWidgets('shows the unavailable view and makes no share links request '
+        'when the Instance has no share link list', (tester) async {
+      instance.shareLinkList = null;
+
+      await openRouteDirectly(tester);
+
+      expect(
+        find.textContaining('The share links overview needs Paperless-AI 4.9'),
+        findsOneWidget,
+      );
+      expect(find.text('Active'), findsNothing);
+      expect(listRequested(), isFalse);
+    });
+
+    testWidgets('shows the unavailable view when the user has only viewer '
+        'Libraries', (tester) async {
+      instance.libraries = const [
+        FakeLibrary(id: 3, name: 'Family', role: 'viewer'),
+      ];
+
+      await openRouteDirectly(tester);
+
+      expect(
+        find.textContaining('The share links overview needs Paperless-AI 4.9'),
+        findsOneWidget,
+      );
+      expect(listRequested(), isFalse);
+    });
+
+    testWidgets('loads the links when the route is opened with the '
+        'Capability', (tester) async {
+      instance.shareLinkRecords = [_link(id: 1, documentId: 1)];
+
+      await openRouteDirectly(tester);
+
+      expect(find.text('Tax Return 2025'), findsOneWidget);
+      expect(listRequested(), isTrue);
     });
   });
 

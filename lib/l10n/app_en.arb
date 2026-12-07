@@ -2622,6 +2622,10 @@
       }
     }
   },
+  "shareLinksOverviewUnavailable": "The share links overview needs Paperless-AI 4.9 or later with share links switched on, and an API Key with write access to a library.",
+  "@shareLinksOverviewUnavailable": {
+    "description": "Share links overview: state message when the Capabilities do not allow the overview (older Instance, share links off, missing scope or no writable Library)."
+  },
   "shareLinksOverviewLoadMoreFailed": "Could not load more links: {reason}",
   "@shareLinksOverviewLoadMoreFailed": {
     "description": "Share links overview: footer error when loading the next page failed.",
