@@ -12,8 +12,6 @@ export '../data/saved_chat.dart';
 /// delete one or all of them. Disconnecting deletes them all (see
 /// [ConnectionController.disconnect]).
 class ChatHistoryController extends AsyncNotifier<List<SavedChat>> {
-  ChatHistoryStore get _store => ref.read(chatHistoryStoreProvider);
-
   @override
   Future<List<SavedChat>> build() async {
     // Reloads on every connection change, so a disconnect empties it.
@@ -22,28 +20,44 @@ class ChatHistoryController extends AsyncNotifier<List<SavedChat>> {
     return _sorted([for (final r in records) ?SavedChat.decode(r)]);
   }
 
-  /// Keeps [chat], replacing the earlier state of the same conversation;
-  /// also brings back a conversation just deleted.
-  Future<void> save(SavedChat chat) => _serially(() async {
+  /// Keeps [chat], replacing the earlier state of the same conversation.
+  Future<void> save(SavedChat chat) => _serially(_save(chat));
+
+  /// Deletes [chat] from the device and returns its Undo, which brings it
+  /// back into the history of the Account it was deleted from. The Undo does
+  /// nothing once another Account is connected.
+  Future<Future<void> Function()> deleteWithUndo(SavedChat chat) async {
+    final target = _target();
+    await delete(chat.key);
+    if (target == null) return () async {};
+    return () => _serially(_save(chat), target: target);
+  }
+
+  _Change _save(SavedChat chat) => (store, current) async {
     final chats = await future;
-    await _store.write(chat.key.id, chat.encode());
+    if (!current()) return;
+    await store.write(chat.key.id, chat.encode());
+    if (!current()) return;
     state = AsyncData(
       _sorted([chat, ...chats.where((c) => c.key != chat.key)]),
     );
-  });
+  };
 
   /// Deletes the conversation with [key] from the device. Runs inside
   /// [_serially] so an in-flight [save] cannot briefly restore a deleted chat.
-  Future<void> delete(ChatKey key) => _serially(() async {
+  Future<void> delete(ChatKey key) => _serially((store, current) async {
     final chats = await future;
+    if (!current()) return;
     state = AsyncData([...chats.where((c) => c.key != key)]);
-    await _store.delete(key.id);
+    await store.delete(key.id);
   });
 
   /// Deletes every conversation from the device.
-  Future<void> deleteAll() => _serially(() async {
+  Future<void> deleteAll() => _serially((store, current) async {
     await future;
-    await _store.clear();
+    if (!current()) return;
+    await store.clear();
+    if (!current()) return;
     state = const AsyncData([]);
   });
 
@@ -52,15 +66,50 @@ class ChatHistoryController extends AsyncNotifier<List<SavedChat>> {
 
   /// Runs [change] after the earlier ones, so each one reads the list the
   /// one before left and none is lost.
-  Future<void> _serially(Future<void> Function() change) {
-    final next = _changes.then((_) => change());
+  ///
+  /// The change gets the store of [target], by default the Account connected
+  /// when it was asked for, and is dropped once that Account is no longer
+  /// the connected one: a change asked for just before an Account switch or
+  /// a disconnect never writes into another Account's history or brings
+  /// back a cleared one. [change] checks `current()` again after each await.
+  Future<void> _serially(_Change change, {_Target? target}) {
+    final bound = target ?? _target();
+    if (bound == null) return Future.value();
+    bool current() => ref.mounted && _connectedAccountId() == bound.accountId;
+    final next = _changes.then((_) async {
+      if (current()) await change(bound.store, current);
+    });
     _changes = next.then<void>((_) {}, onError: (_) {});
     return next;
   }
 
+  /// The connected Account and its store, or null while disconnected.
+  _Target? _target() {
+    if (!ref.mounted) return null;
+    final accountId = _connectedAccountId();
+    if (accountId == null) return null;
+    return (accountId: accountId, store: ref.read(chatHistoryStoreProvider));
+  }
+
+  String? _connectedAccountId() =>
+      switch (ref.read(connectionControllerProvider).value) {
+        Connected(:final account) => account.id,
+        _ => null,
+      };
+
   static List<SavedChat> _sorted(List<SavedChat> chats) =>
       chats..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
 }
+
+/// One change to the chat history: given the store it writes to and
+/// whether its Account is still the connected one.
+typedef _Change = Future<void> Function(
+  ChatHistoryStore store,
+  bool Function() current,
+);
+
+/// The Account a change belongs to, and that Account's store.
+typedef _Target = ({String accountId, ChatHistoryStore store});
 
 /// The past chats kept on the device, most recent first.
 final chatHistoryProvider =

@@ -43,18 +43,16 @@ class ChatHistoryScreen extends ConsumerWidget {
   ) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final history = ref.read(chatHistoryProvider.notifier);
-    await history.delete(chat.key);
+    final undo = await ref
+        .read(chatHistoryProvider.notifier)
+        .deleteWithUndo(chat);
     if (messenger.mounted) {
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
             content: Text(l10n.chatDeleted),
-            action: SnackBarAction(
-              label: l10n.chatUndoDelete,
-              onPressed: () => history.save(chat),
-            ),
+            action: SnackBarAction(label: l10n.chatUndoDelete, onPressed: undo),
           ),
         );
     }

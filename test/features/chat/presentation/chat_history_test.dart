@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
+import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/features/chat/presentation/chat_controller.dart';
 import 'package:paperless_ai/features/chat/presentation/chat_history_controller.dart';
 
+import '../../../support/fake_account_stores.dart';
 import '../../../support/fake_app_lock.dart';
 import '../../../support/fake_chat_history_store.dart';
 import '../../../support/fake_credential_store.dart';
@@ -354,6 +356,112 @@ void main() {
       expect(container.read(chatHistoryProvider).value, isEmpty);
       expect(await store.readAll(), isEmpty);
     },
+  );
+
+  group('switching Accounts', () {
+    late FakeAccountStores accountStores;
+
+    setUp(() => accountStores = FakeAccountStores());
+
+    /// Starts with anna's Account and signs in as alex alongside it, so
+    /// alex's Account is active.
+    Future<ProviderContainer> withSecondAccount() async {
+      final container = testContainer(
+        instance: instance,
+        store: FakeCredentialStore(fakeInstanceCredentials),
+        accountStores: accountStores,
+      );
+      await container.read(connectionControllerProvider.future);
+      await container
+          .read(connectionControllerProvider.notifier)
+          .signIn(
+            url: InstanceUrl.parse(FakeInstance.baseUrl),
+            username: FakeInstance.validUsername,
+            password: FakeInstance.validPassword,
+          );
+      container.listen(chatHistoryProvider, (_, _) {});
+      await container.read(chatHistoryProvider.future);
+      return container;
+    }
+
+    String activeAccountId(ProviderContainer c) =>
+        c.read(activeAccountIdProvider);
+
+    final chat = SavedChat(
+      key: const DocumentChatKey(7),
+      updatedAt: DateTime(2026, 12, 7),
+      messages: [
+        ChatMessage.question('Until when?'),
+        const ChatMessage.answer(text: '2027.', state: AnswerState.complete),
+      ],
+    );
+
+    test('undoing a delete after a switch does not write the chat into the '
+        "other Account's history", () async {
+      final container = await withSecondAccount();
+      final alex = activeAccountId(container);
+      // The notifier the "Chat deleted" snackbar keeps for its Undo.
+      final history = container.read(chatHistoryProvider.notifier);
+      await history.save(chat);
+      final undo = await history.deleteWithUndo(chat);
+
+      await container
+          .read(connectionControllerProvider.notifier)
+          .switchAccount(Account.legacyId);
+      await container.read(chatHistoryProvider.future);
+      await undo();
+      await pumpEventQueue();
+
+      expect(accountStores.historyOf(Account.legacyId).records, isEmpty);
+      expect(await container.read(chatHistoryProvider.future), isEmpty);
+      expect(accountStores.historyOf(alex).records, isEmpty);
+    });
+
+    test("a save queued before a switch does not reach the other Account's "
+        'store', () async {
+      final writeGate = Completer<void>();
+      accountStores = _BlockingAccountStores(writeGate);
+      final container = await withSecondAccount();
+      final alex = activeAccountId(container);
+      final history = container.read(chatHistoryProvider.notifier);
+
+      // The first save waits for its write; the second is queued behind it.
+      final blocked = history.save(chat);
+      final queued = history.save(
+        SavedChat(
+          key: const DocumentChatKey(8),
+          updatedAt: DateTime(2026, 12, 7),
+          messages: chat.messages,
+        ),
+      );
+      await pumpEventQueue();
+      await container
+          .read(connectionControllerProvider.notifier)
+          .switchAccount(Account.legacyId);
+      writeGate.complete();
+      await Future.wait([blocked, queued]);
+      await pumpEventQueue();
+
+      expect(accountStores.historyOf(Account.legacyId).records, isEmpty);
+      expect(await container.read(chatHistoryProvider.future), isEmpty);
+      expect(accountStores.historyOf(alex).records.keys, [chat.key.id]);
+    });
+  });
+}
+
+/// Account stores whose chat history for any Account but the first waits
+/// for [writeGate] before it writes.
+class _BlockingAccountStores extends FakeAccountStores {
+  _BlockingAccountStores(this.writeGate);
+
+  final Completer<void> writeGate;
+
+  @override
+  FakeChatHistoryStore historyOf(String accountId) => histories.putIfAbsent(
+    accountId,
+    () => accountId == Account.legacyId
+        ? FakeChatHistoryStore()
+        : _BlockingWriteChatHistoryStore(writeGate),
   );
 }
 
