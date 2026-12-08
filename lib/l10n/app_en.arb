@@ -1629,6 +1629,15 @@
   "@shareNothingToUpload": {
     "description": "Shown when another app shared files to this app, but none of them is a PDF or an image."
   },
+  "shareFilesSkipped": "{count, plural, =1{1 shared file could not be read and was skipped.} other{{count} shared files could not be read and were skipped.}}",
+  "@shareFilesSkipped": {
+    "description": "Snackbar when one or more files in a share from another app were missing or unreadable and had to be skipped.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "uploadScan": "Scan paper",
   "@uploadScan": {
     "description": "Upload form: button that scans paper with the camera."

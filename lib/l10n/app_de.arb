@@ -359,6 +359,7 @@
   "cameraOpenSettings": "Einstellungen öffnen",
   "shareUploadNotAllowed": "Die geteilten Dateien wurden nicht hochgeladen. {reason}",
   "shareNothingToUpload": "Nichts zum Hochladen: Nur PDFs und Bilder lassen sich hinzufügen.",
+  "shareFilesSkipped": "{count, plural, =1{1 geteilte Datei konnte nicht gelesen werden und wurde übersprungen.} other{{count} geteilte Dateien konnten nicht gelesen werden und wurden übersprungen.}}",
   "uploadScan": "Papier scannen",
   "appLockLockedTitle": "Paperless-AI ist gesperrt",
   "appLockBiometricsHint": "Entsperre mit Face ID, Fingerabdruck oder deiner Geräte-PIN.",

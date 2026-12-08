@@ -51,7 +51,7 @@ Future<void> pumpTestApp(
   FakeChatHistoryStore? history,
   FakePinnedDocumentsStore? pinnedDocuments,
   FakeDocumentPicker? picker,
-  FakeShareIntake? shareIntake,
+  ShareIntake? shareIntake,
   FakeAppShortcuts? shortcuts,
   FakeLocalNotifications? notifications,
   FakeUploadStagingStore? uploadStaging,

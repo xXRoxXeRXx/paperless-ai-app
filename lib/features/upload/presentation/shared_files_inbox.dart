@@ -7,6 +7,8 @@ import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/capabilities/capabilities_text.dart';
 import '../../../core/connection/connection_controller.dart';
+import '../../../core/logging/app_log.dart';
+import '../../../core/logging/log_redaction.dart';
 import '../../../core/upload/share_intake.dart';
 import '../../../core/upload/upload_file.dart';
 import 'upload_entry.dart';
@@ -20,8 +22,8 @@ import 'upload_entry.dart';
 class SharedFilesInbox {
   SharedFilesInbox(this._ref) {
     final intake = _ref.read(shareIntakeProvider);
-    _subscription = intake.sharedFiles.listen(_receive);
-    unawaited(intake.initialFiles().then(_receive));
+    _subscription = intake.sharedFiles.listen(_receive, onError: _onError);
+    unawaited(intake.initialFiles().then(_receive, onError: _onError));
 
     final router = _ref.read(routerProvider);
     router.routerDelegate.addListener(_deliverLater);
@@ -33,21 +35,43 @@ class SharedFilesInbox {
   }
 
   final Ref _ref;
-  late final StreamSubscription<List<UploadFile>> _subscription;
+  late final StreamSubscription<SharedBatch> _subscription;
   final List<UploadFile> _waiting = [];
 
   /// Keeps the PDFs and images of a share; the share menu may also hand
-  /// over other files sent along with them. A share with none of them is
-  /// explained.
-  void _receive(List<UploadFile> files) {
-    if (files.isEmpty) return;
-    final supported = files.where((f) => f.isPdfOrImage);
+  /// over other files sent along with them. Unreadable files are skipped and
+  /// reported; a share with no supported files is explained.
+  void _receive(SharedBatch batch) {
+    if (batch.isEmpty) return;
+    if (batch.skipped > 0) {
+      _ref
+          .read(appMessengerProvider)
+          .show((l10n) => l10n.shareFilesSkipped(batch.skipped));
+    }
+    if (batch.files.isEmpty) return;
+    final supported = batch.files.where((f) => f.isPdfOrImage);
     if (supported.isEmpty) {
-      _ref.read(appMessengerProvider).show((l10n) => l10n.shareNothingToUpload);
+      if (batch.skipped == 0) {
+        _ref
+            .read(appMessengerProvider)
+            .show((l10n) => l10n.shareNothingToUpload);
+      }
       return;
     }
     _waiting.addAll(supported);
     _deliver();
+  }
+
+  void _onError(Object error, StackTrace _) {
+    unawaited(
+      _ref
+          .read(appLoggerProvider)
+          .warning(
+            'upload',
+            'Failed to read shared files',
+            detail: describeErrorForLog(error),
+          ),
+    );
   }
 
   /// The router moves while the new connection is still being handed to

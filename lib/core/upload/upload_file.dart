@@ -34,11 +34,12 @@ class UploadFile {
     String? mimeType,
   }) async {
     final file = File(path);
+    final length = await file.length();
     final fileName = name ?? file.uri.pathSegments.last;
     return UploadFile(
       name: fileName,
       mimeType: mimeType ?? typeOf(fileName),
-      length: await file.length(),
+      length: length,
       openRead: file.openRead,
     );
   }

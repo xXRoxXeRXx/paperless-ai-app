@@ -6,21 +6,26 @@ import 'package:paperless_ai/core/upload/upload_file.dart';
 /// Delivers files as if another app shared them through the system share
 /// menu (device seam).
 class FakeShareIntake implements ShareIntake {
-  FakeShareIntake({this._initial = const []});
+  FakeShareIntake({List<UploadFile> initial = const [], int initialSkipped = 0})
+    : _initial = SharedBatch(files: initial, skipped: initialSkipped);
 
-  List<UploadFile> _initial;
-  final _shares = StreamController<List<UploadFile>>.broadcast();
+  SharedBatch _initial;
+  final _shares = StreamController<SharedBatch>.broadcast();
 
   /// Simulates a share while the app runs.
-  void share(List<UploadFile> files) => _shares.add(files);
+  void share(List<UploadFile> files, {int skipped = 0}) =>
+      _shares.add(SharedBatch(files: files, skipped: skipped));
+
+  /// Simulates an error emitted by the share stream.
+  void fail(Object error) => _shares.addError(error);
 
   @override
-  Future<List<UploadFile>> initialFiles() async {
-    final files = _initial;
-    _initial = const [];
-    return files;
+  Future<SharedBatch> initialFiles() async {
+    final batch = _initial;
+    _initial = SharedBatch.empty;
+    return batch;
   }
 
   @override
-  Stream<List<UploadFile>> get sharedFiles => _shares.stream;
+  Stream<SharedBatch> get sharedFiles => _shares.stream;
 }

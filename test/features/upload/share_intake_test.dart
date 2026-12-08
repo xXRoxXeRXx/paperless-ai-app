@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/upload/share_intake.dart';
+import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
 import '../../support/app_shell.dart';
 import '../../support/fake_credential_store.dart';
@@ -220,5 +223,94 @@ void main() {
       find.text('Nothing to upload: only PDFs and images can be added.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('a share with one missing and one valid file enqueues the valid '
+      'file and reports the skipped one', (tester) async {
+    final tempDir = Directory.systemTemp.createTempSync('share_intake_test');
+    addTearDown(() {
+      if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+    });
+    final validFile = File('${tempDir.path}${Platform.pathSeparator}Valid.pdf')
+      ..writeAsBytesSync([0x25, 0x50, 0x44, 0x46]);
+    final missingPath = '${tempDir.path}${Platform.pathSeparator}Missing.pdf';
+
+    final stream = StreamController<List<SharedMediaFile>>.broadcast();
+    addTearDown(stream.close);
+    final intake = DeviceShareIntake(
+      getInitialMedia: () async => const [],
+      getMediaStream: () => stream.stream,
+      reset: () async {},
+    );
+    final instance = FakeInstance();
+    await pumpTestApp(
+      tester,
+      locale: const Locale('en'),
+      instance: instance,
+      store: FakeCredentialStore(_credentials),
+      shareIntake: intake,
+    );
+
+    stream.add([
+      SharedMediaFile(path: missingPath, type: SharedMediaType.file),
+      SharedMediaFile(path: validFile.path, type: SharedMediaType.file),
+    ]);
+    for (var i = 0; i < 20 && instance.uploads.isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+
+    expect(instance.uploads.map((u) => u.fileName), ['Valid.pdf']);
+    expect(
+      find.text('1 shared file could not be read and was skipped.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a share where every file is unreadable reports how many were '
+      'skipped', (tester) async {
+    final instance = FakeInstance();
+    final intake = FakeShareIntake();
+    await pumpTestApp(
+      tester,
+      locale: const Locale('en'),
+      instance: instance,
+      store: FakeCredentialStore(_credentials),
+      shareIntake: intake,
+    );
+
+    intake.share(const [], skipped: 2);
+    await tester.pumpAndSettle();
+
+    expect(instance.uploads, isEmpty);
+    expect(
+      find.text('2 shared files could not be read and were skipped.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a share stream error is handled without losing later shares', (
+    tester,
+  ) async {
+    final instance = FakeInstance();
+    final intake = FakeShareIntake();
+    await pumpTestApp(
+      tester,
+      locale: const Locale('en'),
+      instance: instance,
+      store: FakeCredentialStore(_credentials),
+      shareIntake: intake,
+    );
+
+    intake.fail(const FileSystemException('share read failed'));
+    await tester.pumpAndSettle();
+    expect(instance.uploads, isEmpty);
+
+    intake.share([fakeUploadFile('Letter.pdf')]);
+    await tester.pumpAndSettle();
+    expect(instance.uploads.map((u) => u.fileName), ['Letter.pdf']);
   });
 }
