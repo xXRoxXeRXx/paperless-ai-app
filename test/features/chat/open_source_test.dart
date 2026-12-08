@@ -2,8 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/features/chat/data/chat_event.dart';
+import 'package:paperless_ai/features/chat/presentation/chat_answer_text.dart';
 import 'package:paperless_ai/features/documents/data/document_passage.dart';
 import 'package:paperless_ai/features/documents/presentation/document_pdf_view.dart';
+import 'package:paperless_ai/l10n/generated/app_localizations.dart';
 
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
@@ -367,5 +370,49 @@ void main() {
         expect(find.byType(DocumentPdfView), findsNothing);
       },
     );
+  });
+
+  testWidgets('SourceMarker meets Android and iOS tap target guidelines '
+      'without enlarging the badge layout', (tester) async {
+    var tapped = false;
+    final semantics = tester.ensureSemantics();
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Center(
+              child: SourceMarker(
+                source: const ChatSource(
+                  number: 1,
+                  documentId: 8,
+                  title: 'Water bill',
+                  score: 0.81,
+                ),
+                onTap: () => tapped = true,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+
+      final badgeSize = tester.getSize(find.byType(SourceNumberBadge));
+      final markerSize = tester.getSize(find.byType(SourceMarker));
+      expect(markerSize, badgeSize);
+      expect(badgeSize.height, lessThan(48));
+
+      // Tapping outside the visible badge but within the 48dp hit area works.
+      final center = tester.getCenter(find.byType(SourceMarker));
+      await tester.tapAt(center + const Offset(0, 20));
+      await tester.pump();
+      expect(tapped, isTrue);
+    } finally {
+      semantics.dispose();
+    }
   });
 }
