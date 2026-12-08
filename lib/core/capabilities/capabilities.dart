@@ -52,10 +52,7 @@ class Capabilities {
     this.libraries = const [],
     this.uploadLibraries = const [],
     this.ownerLibraries = const [],
-    this.username,
-    this.displayName,
-    this.avatarUrl,
-    this.userRole,
+    this.user,
   });
 
   /// Derives the Capabilities from what the Instance reported.
@@ -97,10 +94,7 @@ class Capabilities {
     return Capabilities(
       archiveMode: archive.mode,
       instanceVersion: session.version,
-      username: session.user?.username,
-      displayName: session.user?.displayName,
-      avatarUrl: session.user?.avatarUrl,
-      userRole: session.user?.role,
+      user: session.user,
       canRead: scopes.read,
       canWrite: scopes.write,
       canDelete: scopes.delete,
@@ -139,22 +133,10 @@ class Capabilities {
   final String instanceVersion;
 
   /// The user behind the API Key. Null for the pre-4.5 global key.
-  final String? username;
-
-  /// The user's display name; null when none is set or the Instance is
-  /// older than 4.8.
-  final String? displayName;
-
-  /// Validated relative path of the user's profile picture on the Instance;
-  /// null when there is none, the URL is invalid, or the Instance is older
-  /// than 4.8.
-  final AvatarPath? avatarUrl;
-
-  /// The user's role on the Instance; null when unknown or for a global key.
-  final UserRole? userRole;
+  final SessionUser? user;
 
   /// How to address the user: the display name, or else the username.
-  String? get userName => displayName ?? username;
+  String? get userName => user?.displayName ?? user?.username;
 
   /// The key may read Documents (`read` scope).
   final bool canRead;
@@ -320,10 +302,10 @@ class CapabilitiesController extends AsyncNotifier<Capabilities?> {
     );
     ref.onDispose(permissionErrors.cancel);
 
-    final (capabilities, user) = await _detect(client);
+    final capabilities = await _detect(client);
     await ref
         .read(connectionControllerProvider.notifier)
-        .rememberUser(accountId, user);
+        .rememberUser(accountId, capabilities.user);
     return capabilities;
   }
 
@@ -334,10 +316,8 @@ class CapabilitiesController extends AsyncNotifier<Capabilities?> {
     await future;
   }
 
-  /// The Capabilities, and the user the Instance reported for the key.
-  static Future<(Capabilities, SessionUser?)> _detect(
-    InstanceClient client,
-  ) async {
+  /// Detects the Capabilities for [client].
+  static Future<Capabilities> _detect(InstanceClient client) async {
     final probe = ScopeProbe(client);
     final session = await InstanceAuth(client).fetchUsableSession();
     final scopes = await probe.probeScopes();
@@ -346,12 +326,11 @@ class CapabilitiesController extends AsyncNotifier<Capabilities?> {
         ? await probe.fetchLibraries()
         : const <Library>[];
 
-    final capabilities = Capabilities.derive(
+    return Capabilities.derive(
       session: session,
       scopes: scopes,
       libraries: libraries,
     );
-    return (capabilities, session.user);
   }
 }
 

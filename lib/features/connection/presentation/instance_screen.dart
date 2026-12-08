@@ -52,8 +52,8 @@ class InstanceScreen extends ConsumerWidget {
             bottom: AppSpacingTokens.lg,
           ),
           children: [
-            if (caps != null && caps.userName != null) ...[
-              _AccountHeader(caps: caps),
+            if (caps?.user case final user?) ...[
+              _AccountHeader(user: user),
               const SizedBox(height: AppSpacingTokens.lg),
             ],
             const AppSegmentedList(children: [_SignOutRow()]),
@@ -239,24 +239,22 @@ class _SignOutRow extends StatelessWidget {
 }
 
 class _AccountHeader extends StatelessWidget {
-  const _AccountHeader({required this.caps});
+  const _AccountHeader({required this.user});
 
-  final Capabilities caps;
+  final SessionUser user;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final roleLabel = switch (caps.userRole) {
+    final roleLabel = switch (user.role) {
       UserRole.admin => l10n.connectionRoleAdmin,
       UserRole.member => l10n.connectionRoleMember,
       null => null,
     };
     final showHandle =
-        caps.displayName != null &&
-        caps.username != null &&
-        caps.displayName != caps.username;
+        user.displayName != null && user.displayName != user.username;
 
     return AppCard(
       child: Padding(
@@ -271,7 +269,7 @@ class _AccountHeader extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    caps.userName!,
+                    user.displayName ?? user.username,
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: AppTypeTokens.emphasis,
                     ),
@@ -281,7 +279,7 @@ class _AccountHeader extends StatelessWidget {
                   if (showHandle) ...[
                     const SizedBox(height: AppSpacingTokens.xxs),
                     Text(
-                      '@${caps.username}',
+                      '@${user.username}',
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),

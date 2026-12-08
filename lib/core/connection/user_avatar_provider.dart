@@ -32,7 +32,7 @@ final userAvatarProvider = FutureProvider.autoDispose<Uint8List?>((ref) async {
     return cache.read(_avatarCacheKey);
   }
   if (capabilities == null || client == null) return null;
-  final avatar = capabilities.avatarUrl;
+  final avatar = capabilities.user?.avatarUrl;
   if (avatar == null) {
     await cache.remove(_avatarCacheKey);
     if (ref.mounted) ref.invalidate(cachedAccountAvatarProvider(accountId));

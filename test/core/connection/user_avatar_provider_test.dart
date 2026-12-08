@@ -24,8 +24,7 @@ class _StubCapabilitiesController extends CapabilitiesController {
     documentChat: Access.available,
     upload: Access.available,
     hasLibraries: true,
-    username: 'anna',
-    avatarUrl: _avatarUrl,
+    user: SessionUser(username: 'anna', avatarUrl: _avatarUrl),
   );
 }
 
