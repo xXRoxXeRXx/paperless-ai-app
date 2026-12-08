@@ -237,6 +237,7 @@ class _MetadataEditorSheetBodyState extends State<_MetadataEditorSheetBody> {
                       .firstWhere((l) => l.id == id)
                       .name,
                   value: _selectedLibraryId,
+                  enabled: !_saving,
                   onSelected: (id) => setState(() => _selectedLibraryId = id),
                 ),
               ],

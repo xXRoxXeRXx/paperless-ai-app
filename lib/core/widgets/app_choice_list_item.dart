@@ -5,8 +5,9 @@ import 'app_menu_button.dart';
 import 'app_tonal_icon.dart';
 
 /// A list row showing the current [value] of a setting, with a menu to
-/// pick another of [choices]. A value that is not among the choices, such
-/// as one kept by an earlier version of the app, stays pickable.
+/// pick another of [choices]. Tapping anywhere on the row opens the menu.
+/// A value that is not among the choices, such as one kept by an earlier
+/// version of the app, stays pickable.
 class AppChoiceListItem<T> extends StatelessWidget {
   const AppChoiceListItem({
     super.key,
@@ -18,11 +19,12 @@ class AppChoiceListItem<T> extends StatelessWidget {
     required this.onSelected,
     this.leadingIcon,
     this.leadingIconTone,
+    this.enabled = true,
   });
 
   final String title;
 
-  /// Names the button that opens the menu.
+  /// Describes the action that opens the menu (tooltip and semantic hint).
   final String tooltip;
   final List<T> choices;
 
@@ -38,6 +40,10 @@ class AppChoiceListItem<T> extends StatelessWidget {
   /// Sets the [leadingIcon] in a filled circle of this tone.
   final AppIconTone? leadingIconTone;
 
+  /// False disables the row and prevents opening the menu, for example while
+  /// a form is saving.
+  final bool enabled;
+
   @override
   Widget build(BuildContext context) {
     final value = this.value;
@@ -46,24 +52,41 @@ class AppChoiceListItem<T> extends StatelessWidget {
       (final icon?, null) => AppListLeading.icon(icon),
       _ => null,
     };
-    return AppListItem(
-      leading: leading,
-      title: title,
-      subtitle: value == null ? null : label(value),
-      trailing: value == null
-          ? null
-          : AppListTrailing.widget(
-              AppMenuButton<T>(
-                icon: Icons.expand_more,
-                tooltip: tooltip,
-                options: [
-                  for (final choice in {...choices, value})
-                    AppMenuOption(value: choice, label: label(choice)),
-                ],
-                selected: value,
-                onSelected: onSelected,
-              ),
-            ),
+    if (value == null) {
+      return AppListItem(leading: leading, title: title, enabled: enabled);
+    }
+    final options = [
+      for (final choice in {...choices, value})
+        AppMenuOption(value: choice, label: label(choice)),
+    ];
+    final selectedIndex = options.indexWhere((o) => o.value == value);
+    final currentLabel = label(value);
+    return AppMenuAnchor<T>(
+      options: options,
+      selectedIndex: selectedIndex < 0 ? null : selectedIndex,
+      onSelected: onSelected,
+      builder: (context, toggle, focusNode) => Semantics(
+        container: true,
+        button: true,
+        enabled: enabled,
+        label: title,
+        value: currentLabel,
+        hint: tooltip,
+        onTap: enabled ? toggle : null,
+        excludeSemantics: true,
+        child: Tooltip(
+          message: tooltip,
+          child: AppListItem(
+            leading: leading,
+            title: title,
+            subtitle: currentLabel,
+            trailing: const AppListTrailing.icon(Icons.expand_more),
+            enabled: enabled,
+            focusNode: focusNode,
+            onTap: enabled ? toggle : null,
+          ),
+        ),
+      ),
     );
   }
 }

@@ -232,4 +232,97 @@ void main() {
     await tester.pumpAndSettle();
     expect(chosen, 2);
   });
+
+  testWidgets('tapping the choice row title opens the menu', (tester) async {
+    int? chosen;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Material(
+          child: AppChoiceListItem<int>(
+            title: 'Limit',
+            tooltip: 'Change limit',
+            choices: const [1, 2],
+            label: (n) => '$n MB',
+            value: 1,
+            onSelected: (n) => chosen = n,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Limit'));
+    await tester.pumpAndSettle();
+
+    final option = find.ancestor(
+      of: find.text('2 MB'),
+      matching: find.byType(MenuItemButton),
+    );
+    expect(option, findsOneWidget);
+    await tester.tap(option);
+    await tester.pumpAndSettle();
+    expect(chosen, 2);
+  });
+
+  testWidgets('a disabled choice row neither opens the menu nor changes '
+      'the value', (tester) async {
+    int? chosen;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Material(
+          child: AppChoiceListItem<int>(
+            title: 'Limit',
+            tooltip: 'Change limit',
+            choices: const [1, 2],
+            label: (n) => '$n MB',
+            value: 1,
+            enabled: false,
+            onSelected: (n) => chosen = n,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Limit'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(MenuItemButton), findsNothing);
+    expect(chosen, isNull);
+  });
+
+  testWidgets('screen readers hear a choice row as one button with its value', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Material(
+            child: AppChoiceListItem<int>(
+              title: 'Limit',
+              tooltip: 'Change limit',
+              choices: const [1, 2],
+              label: (n) => '$n MB',
+              value: 1,
+              onSelected: (_) {},
+            ),
+          ),
+        ),
+      );
+
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Limit')),
+        matchesSemantics(
+          isButton: true,
+          hasEnabledState: true,
+          isEnabled: true,
+          hasTapAction: true,
+          label: 'Limit',
+          value: '1 MB',
+          hint: 'Change limit',
+        ),
+      );
+    } finally {
+      semantics.dispose();
+    }
+  });
 }

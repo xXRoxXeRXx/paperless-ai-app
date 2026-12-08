@@ -137,6 +137,7 @@ class _ShareLinksSheetState extends ConsumerState<ShareLinksSheet> {
             choices: ShareLinkExpiry.values,
             label: expiryLabel,
             value: _expiry,
+            enabled: !_busy,
             onSelected: (value) => setState(() => _expiry = value),
           ),
           if (hasArchive)
@@ -147,6 +148,7 @@ class _ShareLinksSheetState extends ConsumerState<ShareLinksSheet> {
               choices: ShareLinkFileVersion.values,
               label: fileLabel,
               value: _fileVersion,
+              enabled: !_busy,
               onSelected: (value) => setState(() => _fileVersion = value),
             ),
         ]),

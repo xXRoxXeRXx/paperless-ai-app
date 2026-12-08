@@ -97,6 +97,7 @@ class AppListItem extends StatelessWidget {
     this.monospaceSubtitle = false,
     this.enabled = true,
     this.selected = false,
+    this.focusNode,
     this.onTap,
     this.onLongPress,
   });
@@ -142,6 +143,7 @@ class AppListItem extends StatelessWidget {
   /// (`AppListTokens`), on `secondaryContainer` with rounded corners and
   /// every text in `onSecondaryContainer` (set in the list tile theme).
   final bool selected;
+  final FocusNode? focusNode;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
@@ -198,6 +200,7 @@ class AppListItem extends StatelessWidget {
     return ListTile(
       enabled: enabled,
       selected: selected,
+      focusNode: focusNode,
       isThreeLine: threeLine,
       // Leading and trailing elements sit centred, also beside three lines.
       titleAlignment: ListTileTitleAlignment.center,

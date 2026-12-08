@@ -321,6 +321,7 @@ class _DocumentEditFormState extends ConsumerState<_DocumentEditForm> {
               choices: libraries,
               label: (id) => libraryNames[id] ?? '#$id',
               value: libraryId,
+              enabled: !_saving,
               onSelected: (id) => setState(() => _libraryId = id),
             ),
         ]),
