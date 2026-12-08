@@ -7,6 +7,7 @@ import '../../../core/share/share_service.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_menu_button.dart';
+import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/share_link.dart';
@@ -25,22 +26,16 @@ Future<void> handleShareLinkAction(
 }) async {
   final l10n = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.of(context);
-  void show(String message) {
-    if (!messenger.mounted) return;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
 
   switch (action) {
     case ShareLinkAction.copy:
       await Clipboard.setData(ClipboardData(text: link.url));
-      show(l10n.shareLinksCopied);
+      showAppSnackBar(messenger, l10n.shareLinksCopied);
     case ShareLinkAction.share:
       try {
         await ref.read(shareServiceProvider).shareText(link.url);
       } catch (_) {
-        show(l10n.shareLinksShareFailed);
+        showAppSnackBar(messenger, l10n.shareLinksShareFailed);
       }
     case ShareLinkAction.revoke:
       final confirmed = await showAppConfirmDialog(

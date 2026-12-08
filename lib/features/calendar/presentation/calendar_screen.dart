@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/capabilities/capabilities.dart';
+import '../../../core/capabilities/capabilities_text.dart';
 import '../../../core/clock/now.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -47,12 +48,12 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final access = capabilities.value?.calendar;
     final unavailable = access == null
         ? null
-        : switch (access) {
-            Access.available => null,
-            Access.missingPermission => l10n.accessCalendarMissingPermission,
-            Access.disabledOnInstance => l10n.accessCalendarDisabled,
-            Access.noWritableLibrary => null,
-          };
+        : unavailableReasonText(
+            l10n,
+            access,
+            missingPermission: l10n.accessCalendarMissingPermission,
+            disabledOnInstance: l10n.accessCalendarDisabled,
+          );
 
     final menuLeading = AppShellMenu.maybeOpen(context) == null
         ? null

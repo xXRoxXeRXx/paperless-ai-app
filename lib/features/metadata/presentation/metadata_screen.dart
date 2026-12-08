@@ -13,6 +13,7 @@ import '../../../core/widgets/app_menu_chip.dart';
 import '../../../core/widgets/app_refresh.dart';
 import '../../../core/widgets/app_search_field.dart';
 import '../../../core/widgets/app_segmented_list.dart';
+import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -67,7 +68,7 @@ class _MetadataScreenState extends ConsumerState<MetadataScreen> {
     try {
       await ref.read(metadataItemsProvider(_kind).notifier).refresh();
     } catch (error) {
-      _showSnackBar(
+      showAppSnackBar(
         messenger,
         l10n.metadataRefreshFailed(errorText(l10n, error)),
       );
@@ -112,7 +113,7 @@ class _MetadataScreenState extends ConsumerState<MetadataScreen> {
           },
     );
     if (saved && savedName != null) {
-      _showSnackBar(
+      showAppSnackBar(
         messenger,
         existing == null
             ? l10n.metadataCreated(savedName!)
@@ -139,22 +140,15 @@ class _MetadataScreenState extends ConsumerState<MetadataScreen> {
     setState(() => _actionBusy = true);
     try {
       await ref.read(metadataItemsProvider(_kind).notifier).deleteItem(item.id);
-      _showSnackBar(messenger, l10n.metadataDeleted(item.name));
+      showAppSnackBar(messenger, l10n.metadataDeleted(item.name));
     } catch (error) {
-      _showSnackBar(
+      showAppSnackBar(
         messenger,
         l10n.metadataDeleteFailed(item.name, errorText(l10n, error)),
       );
     } finally {
       if (mounted) setState(() => _actionBusy = false);
     }
-  }
-
-  void _showSnackBar(ScaffoldMessengerState messenger, String message) {
-    if (!messenger.mounted) return;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override

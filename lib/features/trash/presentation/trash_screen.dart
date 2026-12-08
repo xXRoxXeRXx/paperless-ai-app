@@ -12,6 +12,7 @@ import '../../../core/widgets/app_menu_button.dart';
 import '../../../core/widgets/app_refresh.dart';
 import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_selection_check_avatar.dart';
+import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../documents/presentation/document_list_controller.dart';
@@ -45,7 +46,10 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
     try {
       await ref.read(trashProvider.notifier).refresh();
     } catch (error) {
-      _showSnackBar(messenger, l10n.trashRefreshFailed(errorText(l10n, error)));
+      showAppSnackBar(
+        messenger,
+        l10n.trashRefreshFailed(errorText(l10n, error)),
+      );
     }
   }
 
@@ -56,7 +60,7 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
     setState(() => _actionBusy = true);
     try {
       final outcome = await ref.read(trashProvider.notifier).restore([item.id]);
-      _showSnackBar(messenger, trashRestoreMessage(l10n, outcome));
+      showAppSnackBar(messenger, trashRestoreMessage(l10n, outcome));
     } finally {
       if (mounted) setState(() => _actionBusy = false);
     }
@@ -75,7 +79,7 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
     setState(() => _actionBusy = true);
     try {
       final outcome = await ref.read(trashProvider.notifier).purge([item.id]);
-      _showSnackBar(messenger, trashPurgeMessage(l10n, outcome));
+      showAppSnackBar(messenger, trashPurgeMessage(l10n, outcome));
     } finally {
       if (mounted) setState(() => _actionBusy = false);
     }
@@ -89,7 +93,7 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
         .read(trashMultiselectProvider.notifier)
         .restoreSelected(ids: ids);
     if (outcome != null) {
-      _showSnackBar(messenger, trashRestoreMessage(l10n, outcome));
+      showAppSnackBar(messenger, trashRestoreMessage(l10n, outcome));
     }
   }
 
@@ -103,7 +107,7 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
         .read(trashMultiselectProvider.notifier)
         .purgeSelected(ids: ids);
     if (outcome != null) {
-      _showSnackBar(messenger, trashPurgeMessage(l10n, outcome));
+      showAppSnackBar(messenger, trashPurgeMessage(l10n, outcome));
     }
   }
 
@@ -121,17 +125,10 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
       final outcome = await ref
           .read(trashProvider.notifier)
           .purge(purgeableIds);
-      _showSnackBar(messenger, trashPurgeMessage(l10n, outcome));
+      showAppSnackBar(messenger, trashPurgeMessage(l10n, outcome));
     } finally {
       if (mounted) setState(() => _actionBusy = false);
     }
-  }
-
-  void _showSnackBar(ScaffoldMessengerState messenger, String message) {
-    if (!messenger.mounted) return;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override

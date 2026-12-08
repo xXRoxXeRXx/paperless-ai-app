@@ -231,6 +231,22 @@ abstract final class AppTheme {
     );
   }
 
+  /// Material 3 state layer for interactive surfaces: 10% of [base] while
+  /// pressed or focused, 8% while hovered, transparent at rest.
+  static WidgetStateProperty<Color?> stateLayerOverlay(
+    Color Function(Set<WidgetState> states) base,
+  ) => WidgetStateProperty.resolveWith((states) {
+    final color = base(states);
+    if (states.contains(WidgetState.pressed) ||
+        states.contains(WidgetState.focused)) {
+      return color.withValues(alpha: 0.1);
+    }
+    if (states.contains(WidgetState.hovered)) {
+      return color.withValues(alpha: 0.08);
+    }
+    return Colors.transparent;
+  });
+
   /// A menu item: `onSurface` label and `onSurfaceVariant` icon, or on
   /// `tertiaryContainer` with rounder corners while [WidgetState.selected]
   /// (the chosen option of a choice menu), both at 38% when disabled.
@@ -260,19 +276,9 @@ abstract final class AppTheme {
             ? dim(colors.onSurface, s)
             : colors.onSurfaceVariant,
       ),
-      overlayColor: WidgetStateProperty.resolveWith((s) {
-        final base = selected(s)
-            ? colors.onTertiaryContainer
-            : colors.onSurface;
-        if (s.contains(WidgetState.pressed) ||
-            s.contains(WidgetState.focused)) {
-          return base.withValues(alpha: 0.1);
-        }
-        if (s.contains(WidgetState.hovered)) {
-          return base.withValues(alpha: 0.08);
-        }
-        return Colors.transparent;
-      }),
+      overlayColor: stateLayerOverlay(
+        (s) => selected(s) ? colors.onTertiaryContainer : colors.onSurface,
+      ),
       iconSize: const WidgetStatePropertyAll(AppMenuTokens.iconSize),
       minimumSize: const WidgetStatePropertyAll(
         Size(AppMenuTokens.itemMinWidth, AppMenuTokens.itemHeight),

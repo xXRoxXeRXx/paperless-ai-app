@@ -152,19 +152,7 @@ class _GroupButtonState extends State<_GroupButton> {
                   : scheme.itemSurface,
             ),
             foregroundColor: WidgetStateProperty.resolveWith(content),
-            overlayColor: WidgetStateProperty.resolveWith((states) {
-              final color = content(states);
-              if (states.contains(WidgetState.pressed)) {
-                return color.withValues(alpha: 0.1);
-              }
-              if (states.contains(WidgetState.hovered)) {
-                return color.withValues(alpha: 0.08);
-              }
-              if (states.contains(WidgetState.focused)) {
-                return color.withValues(alpha: 0.1);
-              }
-              return null;
-            }),
+            overlayColor: AppTheme.stateLayerOverlay(content),
             textStyle: WidgetStatePropertyAll(theme.textTheme.labelLarge),
             elevation: const WidgetStatePropertyAll(0),
             minimumSize: const WidgetStatePropertyAll(

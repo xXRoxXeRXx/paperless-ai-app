@@ -5,14 +5,14 @@ import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_icon_button.dart';
-import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_segmented_list.dart';
+import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../core/widgets/app_swipe_to_delete.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'chat_history_controller.dart';
 import 'open_saved_chat.dart';
-import 'saved_chat_kind.dart';
+import 'saved_chat_row.dart';
 
 /// The past Archive Chats and Document Chats kept on this device, most
 /// recent first, as a Material 3 segmented list. Tapping one continues
@@ -46,16 +46,11 @@ class ChatHistoryScreen extends ConsumerWidget {
     final undo = await ref
         .read(chatHistoryProvider.notifier)
         .deleteWithUndo(chat);
-    if (messenger.mounted) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(l10n.chatDeleted),
-            action: SnackBarAction(label: l10n.chatUndoDelete, onPressed: undo),
-          ),
-        );
-    }
+    showAppSnackBar(
+      messenger,
+      l10n.chatDeleted,
+      action: SnackBarAction(label: l10n.chatUndoDelete, onPressed: undo),
+    );
     return true;
   }
 
@@ -130,20 +125,11 @@ class _PastChat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final (:icon, :tone, :label) = savedChatKind(context, chat);
     return AppSwipeToDelete(
       dismissKey: ValueKey(chat.key),
       actionLabel: l10n.chatDelete,
       onDelete: onDelete,
-      child: AppListItem(
-        leading: AppListLeading.tonalIcon(icon, tone: tone),
-        title: chat.title,
-        subtitle: label,
-        titleMaxLines: 1,
-        subtitleMaxLines: 1,
-        trailing: const AppListTrailing.icon(Icons.chevron_right),
-        onTap: onOpen,
-      ),
+      child: SavedChatRow(chat: chat, onTap: onOpen),
     );
   }
 }

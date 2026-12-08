@@ -224,4 +224,25 @@ void main() {
       expect(ours?.fontWeight, theirs?.fontWeight);
     }
   });
+
+  test('stateLayerOverlay resolves M3 opacities for pressed, focused, hovered '
+      'and resting states', () {
+    const base = Color(0xFF123456);
+    const selected = Color(0xFF654321);
+    final overlay = AppTheme.stateLayerOverlay(
+      (states) => states.contains(WidgetState.selected) ? selected : base,
+    );
+
+    expect(overlay.resolve({}), Colors.transparent);
+    expect(
+      overlay.resolve({WidgetState.hovered}),
+      base.withValues(alpha: 0.08),
+    );
+    expect(overlay.resolve({WidgetState.focused}), base.withValues(alpha: 0.1));
+    expect(overlay.resolve({WidgetState.pressed}), base.withValues(alpha: 0.1));
+    expect(
+      overlay.resolve({WidgetState.selected, WidgetState.pressed}),
+      selected.withValues(alpha: 0.1),
+    );
+  });
 }

@@ -10,6 +10,7 @@ import '../../../core/widgets/app_button_group.dart';
 import '../../../core/widgets/app_load_more_footer.dart';
 import '../../../core/widgets/app_refresh.dart';
 import '../../../core/widgets/app_segmented_list.dart';
+import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/share_link.dart';
@@ -32,13 +33,6 @@ class _ShareLinksOverviewScreenState
   var _filter = ShareLinksFilter.active;
   var _busy = false;
 
-  void _showSnackBar(ScaffoldMessengerState messenger, String message) {
-    if (!messenger.mounted) return;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
-
   Future<void> _onLinkAction(ShareLink link, ShareLinkAction action) {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -54,9 +48,9 @@ class _ShareLinksOverviewScreenState
           await ref
               .read(shareLinksOverviewProvider(_filter).notifier)
               .revoke(link);
-          _showSnackBar(messenger, l10n.shareLinksRevoked);
+          showAppSnackBar(messenger, l10n.shareLinksRevoked);
         } catch (error) {
-          _showSnackBar(
+          showAppSnackBar(
             messenger,
             l10n.shareLinksRevokeFailed(errorText(l10n, error)),
           );
@@ -110,7 +104,7 @@ class _ShareLinksOverviewScreenState
 
     ref.listen(provider.select((s) => s.value?.refreshError), (_, error) {
       if (error == null) return;
-      _showSnackBar(
+      showAppSnackBar(
         ScaffoldMessenger.of(context),
         l10n.shareLinksOverviewRefreshFailed(errorText(l10n, error)),
       );
