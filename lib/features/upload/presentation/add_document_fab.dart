@@ -180,12 +180,13 @@ class _FabMenuState extends ConsumerState<_FabMenu>
   Animation<double> _entrance(int index, int count) {
     const stagger = 0.2;
     final start = (count - 1 - index) * stagger;
-    return CurvedAnimation(
-      parent: _progress,
-      curve: Interval(
-        start,
-        start + 1 - (count - 1) * stagger,
-        curve: AppMotionTokens.standard,
+    return _progress.drive(
+      CurveTween(
+        curve: Interval(
+          start,
+          start + 1 - (count - 1) * stagger,
+          curve: AppMotionTokens.standard,
+        ),
       ),
     );
   }
