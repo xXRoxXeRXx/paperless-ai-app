@@ -47,11 +47,9 @@ class InstanceScreen extends ConsumerWidget {
       appBar: AppBar(title: Text(l10n.connectionInstance)),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacingTokens.md,
-            AppSpacingTokens.sm,
-            AppSpacingTokens.md,
-            AppSpacingTokens.lg,
+          padding: listPagePadding.copyWith(
+            top: AppSpacingTokens.sm,
+            bottom: AppSpacingTokens.lg,
           ),
           children: [
             if (caps != null && caps.userName != null) ...[

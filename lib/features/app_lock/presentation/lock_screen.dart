@@ -37,7 +37,7 @@ class LockScreen extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.lock_outline, size: AppSpacingTokens.xxl),
+                const Icon(Icons.lock_outline, size: AppSizeTokens.stateIcon),
                 const SizedBox(height: AppSpacingTokens.md),
                 Text(
                   l10n.appLockLockedTitle,
