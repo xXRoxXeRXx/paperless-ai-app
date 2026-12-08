@@ -154,123 +154,116 @@ class _MetadataEditorSheetBodyState extends State<_MetadataEditorSheetBody> {
         existingColor,
     ];
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsetsDirectional.symmetric(
-              horizontal: AppSpacingTokens.lg,
-            ),
-            child: Semantics(
-              header: true,
-              child: Text(_title(l10n), style: theme.textTheme.headlineSmall),
-            ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.symmetric(
+            horizontal: AppSpacingTokens.lg,
           ),
+          child: Semantics(
+            header: true,
+            child: Text(_title(l10n), style: theme.textTheme.headlineSmall),
+          ),
+        ),
+        const SizedBox(height: AppSpacingTokens.md),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacingTokens.lg),
+          child: AppOutlinedTextField(
+            controller: _nameController,
+            label: l10n.metadataNameLabel,
+            error: _errorText,
+            autofocus: true,
+            enabled: !_saving,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _submit(),
+          ),
+        ),
+        if (widget.kind == MetadataKind.tags) ...[
           const SizedBox(height: AppSpacingTokens.md),
           Padding(
             padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacingTokens.lg,
+              horizontal: AppSpacingTokens.xs,
             ),
-            child: AppOutlinedTextField(
-              controller: _nameController,
-              label: l10n.metadataNameLabel,
-              error: _errorText,
-              autofocus: true,
-              enabled: !_saving,
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => _submit(),
-            ),
+            child: AppSectionHeading(l10n.metadataColorHeading),
           ),
-          if (widget.kind == MetadataKind.tags) ...[
-            const SizedBox(height: AppSpacingTokens.md),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacingTokens.xs,
-              ),
-              child: AppSectionHeading(l10n.metadataColorHeading),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacingTokens.md,
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacingTokens.md,
-              ),
-              child: Wrap(
-                spacing: AppSpacingTokens.xs,
-                runSpacing: AppSpacingTokens.xs,
-                children: [
+            child: Wrap(
+              spacing: AppSpacingTokens.xs,
+              runSpacing: AppSpacingTokens.xs,
+              children: [
+                _ColorSwatch(
+                  color: null,
+                  selected: _selectedColor == null,
+                  label: l10n.metadataColorNone,
+                  enabled: !_saving,
+                  onTap: () => setState(() => _selectedColor = null),
+                ),
+                for (final preset in presets)
                   _ColorSwatch(
-                    color: null,
-                    selected: _selectedColor == null,
-                    label: l10n.metadataColorNone,
+                    color: preset,
+                    selected:
+                        _selectedColor != null &&
+                        colorToHex(_selectedColor!) == colorToHex(preset),
+                    label: l10n.metadataColorPreset(colorToHex(preset)),
                     enabled: !_saving,
-                    onTap: () => setState(() => _selectedColor = null),
+                    onTap: () => setState(() => _selectedColor = preset),
                   ),
-                  for (final preset in presets)
-                    _ColorSwatch(
-                      color: preset,
-                      selected:
-                          _selectedColor != null &&
-                          colorToHex(_selectedColor!) == colorToHex(preset),
-                      label: l10n.metadataColorPreset(colorToHex(preset)),
-                      enabled: !_saving,
-                      onTap: () => setState(() => _selectedColor = preset),
-                    ),
-                ],
-              ),
+              ],
             ),
-          ],
-          if (showLibraryPicker) ...[
-            const SizedBox(height: AppSpacingTokens.md),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacingTokens.xs,
-              ),
-              child: AppSectionHeading(l10n.metadataLibraryHeading),
-            ),
-            Padding(
-              padding: listPagePadding,
-              child: AppSegmentedList(
-                children: [
-                  AppChoiceListItem<int>(
-                    title: l10n.metadataLibraryHeading,
-                    tooltip: l10n.metadataLibraryHeading,
-                    choices: [for (final l in widget.writableLibraries) l.id],
-                    label: (id) => widget.writableLibraries
-                        .firstWhere((l) => l.id == id)
-                        .name,
-                    value: _selectedLibraryId,
-                    onSelected: (id) => setState(() => _selectedLibraryId = id),
-                  ),
-                ],
-              ),
-            ),
-          ],
-          const SizedBox(height: AppSpacingTokens.md),
-          ValueListenableBuilder<TextEditingValue>(
-            valueListenable: _nameController,
-            builder: (context, value, _) {
-              final canSubmit = value.text.trim().isNotEmpty && !_saving;
-              return AppBottomActions(
-                children: [
-                  AppButton(
-                    label: isCreate ? l10n.metadataCreate : l10n.metadataSave,
-                    onPressed: canSubmit ? _submit : null,
-                  ),
-                  AppButton(
-                    label: l10n.cancel,
-                    style: AppButtonStyle.text,
-                    onPressed: _saving
-                        ? null
-                        : () => Navigator.of(context).pop(),
-                  ),
-                ],
-              );
-            },
           ),
         ],
-      ),
+        if (showLibraryPicker) ...[
+          const SizedBox(height: AppSpacingTokens.md),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacingTokens.xs,
+            ),
+            child: AppSectionHeading(l10n.metadataLibraryHeading),
+          ),
+          Padding(
+            padding: listPagePadding,
+            child: AppSegmentedList(
+              children: [
+                AppChoiceListItem<int>(
+                  title: l10n.metadataLibraryHeading,
+                  tooltip: l10n.metadataLibraryHeading,
+                  choices: [for (final l in widget.writableLibraries) l.id],
+                  label: (id) => widget.writableLibraries
+                      .firstWhere((l) => l.id == id)
+                      .name,
+                  value: _selectedLibraryId,
+                  onSelected: (id) => setState(() => _selectedLibraryId = id),
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: AppSpacingTokens.md),
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _nameController,
+          builder: (context, value, _) {
+            final canSubmit = value.text.trim().isNotEmpty && !_saving;
+            return AppBottomActions(
+              children: [
+                AppButton(
+                  label: isCreate ? l10n.metadataCreate : l10n.metadataSave,
+                  onPressed: canSubmit ? _submit : null,
+                ),
+                AppButton(
+                  label: l10n.cancel,
+                  style: AppButtonStyle.text,
+                  onPressed: _saving ? null : () => Navigator.of(context).pop(),
+                ),
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
 }
