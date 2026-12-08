@@ -34,10 +34,14 @@ abstract class ChatController extends Notifier<ChatConversation> {
   /// [regenerate].
   bool _regenerating = false;
 
-  /// The key of this conversation in the history; null until it is first
-  /// kept or restored.
-  ChatKey? _historyKey;
+  /// The conversation shown; replaced, never changed, when another one
+  /// starts or is restored, so a save still running keeps its own.
+  _Conversation _current = _Conversation();
   Future<void> _restoring = Future.value();
+
+  /// The saves of ended answers, one after the other, so a conversation
+  /// started meanwhile picks its key once the earlier one is kept.
+  Future<void> _keeping = Future.value();
 
   /// Starts the answer to [question] at the Instance; null while
   /// disconnected.
@@ -57,11 +61,12 @@ abstract class ChatController extends Notifier<ChatConversation> {
   ChatConversation build() {
     _subscription = null;
     _regenerating = false;
-    _historyKey = null;
+    _current = _Conversation();
     _restoring = Future.value();
+    _keeping = Future.value();
     ref.onDispose(() => _subscription?.cancel());
     ref.listen(chatHistoryProvider, (previous, next) {
-      final key = _historyKey;
+      final key = _current.key;
       bool keeps(AsyncValue<List<SavedChat>>? h) =>
           h?.value?.any((c) => c.key == key) ?? false;
       if (key != null && keeps(previous) && !keeps(next)) {
@@ -85,7 +90,7 @@ abstract class ChatController extends Notifier<ChatConversation> {
         if (!ref.mounted || saved == null) return;
         if (onlyIfEmpty && state.messages.isNotEmpty) return;
         await _cancelAnswer();
-        _historyKey = key;
+        _current = _Conversation(key);
         state = ChatConversation(saved.messages);
       }();
 
@@ -94,7 +99,7 @@ abstract class ChatController extends Notifier<ChatConversation> {
   @protected
   Future<void> forgetAndStartNew() async {
     await _cancelAnswer();
-    _historyKey = null;
+    _current = _Conversation();
     if (ref.mounted) state = const ChatConversation();
   }
 
@@ -211,15 +216,16 @@ abstract class ChatController extends Notifier<ChatConversation> {
       answered?.complete();
       return;
     }
-    _keep().whenComplete(() => answered?.complete());
+    final conversation = _current;
+    final kept = _keptMessages();
+    _keeping = _keeping.then((_) => _keep(conversation, kept));
+    _keeping.whenComplete(() => answered?.complete());
   }
 
-  /// Keeps the conversation in the history: every question with its
-  /// answer, except those whose answer failed.
-  Future<void> _keep() async {
-    if (!ref.mounted) return;
+  /// Every question with its answer, except those whose answer failed.
+  List<ChatMessage> _keptMessages() {
     final messages = state.messages;
-    final kept = [
+    return [
       for (var i = 0; i + 1 < messages.length; i += 2)
         if (messages[i + 1].state
             case AnswerState.complete || AnswerState.stopped) ...[
@@ -227,13 +233,19 @@ abstract class ChatController extends Notifier<ChatConversation> {
           messages[i + 1],
         ],
     ];
-    if (kept.isEmpty) return;
+  }
+
+  /// Keeps [kept] of [conversation] in the history, under its key; one
+  /// started or restored since then does not take it over.
+  Future<void> _keep(_Conversation conversation, List<ChatMessage> kept) async {
+    if (!ref.mounted || kept.isEmpty) return;
     try {
-      if (_historyKey == null) {
+      if (conversation.key == null) {
+        // A new key avoids those of the chats kept already.
         await ref.read(chatHistoryProvider.future);
         if (!ref.mounted) return;
       }
-      final key = _historyKey ??= newHistoryKey();
+      final key = conversation.key ??= newHistoryKey();
       await ref
           .read(chatHistoryProvider.notifier)
           .save(
@@ -270,6 +282,14 @@ abstract class ChatController extends Notifier<ChatConversation> {
     final skip = turns.length - ChatRepository.maxHistory;
     return skip > 0 ? turns.sublist(skip) : turns;
   }
+}
+
+/// One conversation of a [ChatController] and its key in the history:
+/// null until it is first kept, or the key it was restored from.
+class _Conversation {
+  _Conversation([this.key]);
+
+  ChatKey? key;
 }
 
 /// The Archive Chat: questions across every Document the API Key may

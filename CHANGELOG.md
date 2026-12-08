@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- Keep an Archive Chat whose answer ended just before tapping New chat: the new chat no longer takes over its place in the chat history and overwrites it.
 - Delete the files handed to other apps when signing in to another Account, as switching Accounts already did, and stop an upload still running when signing out of the last Account from saving to the upload queue after it was deleted.
 - Keep the fields and buttons of sheets, such as Edit details, Notes, the filters and the option search, above the keyboard instead of behind it.
 - Free the memory the Document text preview in Details used to measure the text each time it was drawn.

@@ -274,6 +274,35 @@ void main() {
     expect(await pastChats(container), isEmpty);
   });
 
+  test('a new Archive Chat started while the history is still loading '
+      'keeps both chats', () async {
+    final loaded = Completer<void>();
+    history = _BlockingReadChatHistoryStore(loaded);
+    final pinned = DateTime(2026, 11, 26, 9, 30);
+    final container = await start(clock: FakeClock()..now = pinned);
+    final chat = container.read(archiveChatProvider.notifier);
+    answerWith('40 EUR.');
+    final first = chat.ask('Water costs?');
+    await pumpEventQueue();
+    expect(
+      container.read(archiveChatProvider).messages.last.state,
+      AnswerState.complete,
+    );
+
+    await chat.startNew();
+    loaded.complete();
+    await first;
+    answerWith('Until 2027.');
+    await chat.ask('When does the lease end?');
+
+    final chats = await pastChats(container);
+    expect(
+      chats.map((c) => c.title),
+      unorderedEquals(['Water costs?', 'When does the lease end?']),
+    );
+    expect(history.records, hasLength(2));
+  });
+
   test('saved chat key and timestamp come from nowProvider and do not collide '
       'when the clock has not moved', () async {
     final pinned = DateTime(2026, 11, 26, 9, 30);
@@ -474,5 +503,17 @@ class _BlockingWriteChatHistoryStore extends FakeChatHistoryStore {
   Future<void> write(String id, String record) async {
     await _writeGate.future;
     await super.write(id, record);
+  }
+}
+
+class _BlockingReadChatHistoryStore extends FakeChatHistoryStore {
+  _BlockingReadChatHistoryStore(this._readGate);
+
+  final Completer<void> _readGate;
+
+  @override
+  Future<List<String>> readAll() async {
+    await _readGate.future;
+    return super.readAll();
   }
 }
