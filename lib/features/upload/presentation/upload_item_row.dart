@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
+import '../../../core/capabilities/capabilities.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_icon_button.dart';
@@ -108,7 +109,10 @@ class UploadItemRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final controller = ref.read(uploadControllerProvider.notifier);
-    final openable = item.openableDocumentId;
+    final canRead = ref.watch(
+      capabilitiesProvider.select((c) => c.current?.canRead ?? false),
+    );
+    final openable = canRead ? item.openableDocumentId : null;
     return AppListItem(
       leading: AppListLeading.tonalIcon(
         _icon,

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/upload/upload_queue_store.dart';
+import 'package:paperless_ai/core/widgets/app_list_item.dart';
 
 import '../../support/app_shell.dart';
 import '../../support/fake_credential_store.dart';
@@ -162,5 +163,28 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Contract'), findsWidgets);
+  });
+
+  testWidgets('with an upload-only key a stored upload row is not tappable', (
+    tester,
+  ) async {
+    final instance = FakeInstance()..builtinHasLibraries = false;
+    instance.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'upload'});
+    final picker = FakeDocumentPicker([fakeUploadFile('Contract.pdf')]);
+    await _openUploadsScreen(tester, instance: instance, picker: picker);
+
+    await tester.tap(find.text('Upload file'));
+    await tester.pumpAndSettle();
+
+    final row = tester.widget<AppListItem>(
+      find.ancestor(
+        of: find.text('Contract.pdf'),
+        matching: find.byType(AppListItem),
+      ),
+    );
+    expect(row.onTap, isNull);
+    await tester.tap(find.text('Contract.pdf'));
+    await tester.pumpAndSettle();
+    expect(find.text('Uploads'), findsOneWidget);
   });
 }
