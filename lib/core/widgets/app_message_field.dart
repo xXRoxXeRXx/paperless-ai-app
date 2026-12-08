@@ -104,10 +104,16 @@ class _AppMessageFieldState extends State<AppMessageField> {
                         tooltip: widget.stopTooltip,
                         onPressed: widget.onStop,
                       )
-                    : AppIconButton.filled(
-                        icon: Icons.arrow_upward,
-                        tooltip: widget.sendTooltip,
-                        onPressed: _send,
+                    : ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _controller,
+                        builder: (context, value, _) {
+                          final canSend = value.text.trim().isNotEmpty;
+                          return AppIconButton.filled(
+                            icon: Icons.arrow_upward,
+                            tooltip: widget.sendTooltip,
+                            onPressed: canSend ? _send : null,
+                          );
+                        },
                       ),
               ),
             ],

@@ -77,11 +77,39 @@ void main() {
     );
 
     await tester.enterText(find.byType(TextField), '  Is it paid?  ');
+    await tester.pump();
     await tester.tap(find.byTooltip('Send'));
     await tester.pump();
 
     expect(sent, ['Is it paid?']);
     expect(find.text('  Is it paid?  '), findsNothing);
+  });
+
+  testWidgets('send is disabled for empty or whitespace text and enabled once '
+      'text is entered', (tester) async {
+    final sent = await _pump(tester);
+
+    IconButton sendButton() => tester.widget<IconButton>(
+      find.ancestor(
+        of: find.byTooltip('Send'),
+        matching: find.byType(IconButton),
+      ),
+    );
+
+    expect(sendButton().onPressed, isNull);
+
+    await tester.enterText(find.byType(TextField), '   \n\t  ');
+    await tester.pump();
+    expect(sendButton().onPressed, isNull);
+
+    await tester.enterText(find.byType(TextField), 'Hello');
+    await tester.pump();
+    expect(sendButton().onPressed, isNotNull);
+
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pump();
+    expect(sent, ['Hello']);
+    expect(sendButton().onPressed, isNull);
   });
 
   testWidgets('while busy the button stops instead of sending', (tester) async {
