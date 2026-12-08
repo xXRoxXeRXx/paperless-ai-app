@@ -74,4 +74,47 @@ void main() {
 
     expect(root.existsSync(), isFalse);
   });
+
+  test('a failing write leaves no readable partial entry', () async {
+    final cache = makeCache();
+    // Block the temporary staging path so the atomic write fails.
+    Directory('${root.path}${Platform.pathSeparator}thumb_42.tmp').createSync();
+
+    await expectLater(
+      cache.write('thumb/42', bytes(4, 9)),
+      throwsA(isA<FileSystemException>()),
+    );
+
+    expect(await cache.read('thumb/42'), isNull);
+  });
+
+  test('a failing overwrite keeps the previous entry intact', () async {
+    final cache = makeCache();
+    await cache.write('thumb/42', bytes(3, 7));
+    Directory('${root.path}${Platform.pathSeparator}thumb_42.tmp').createSync();
+
+    await expectLater(
+      cache.write('thumb/42', bytes(4, 9)),
+      throwsA(isA<FileSystemException>()),
+    );
+
+    expect(await cache.read('thumb/42'), bytes(3, 7));
+  });
+
+  test('a failing rename cleans up the temporary file', () async {
+    final cache = makeCache();
+    // Block the final target path so staging succeeds and rename fails.
+    Directory('${root.path}${Platform.pathSeparator}thumb_42').createSync();
+
+    await expectLater(
+      cache.write('thumb/42', bytes(4, 9)),
+      throwsA(isA<FileSystemException>()),
+    );
+
+    expect(await cache.read('thumb/42'), isNull);
+    expect(
+      File('${root.path}${Platform.pathSeparator}thumb_42.tmp').existsSync(),
+      isFalse,
+    );
+  });
 }

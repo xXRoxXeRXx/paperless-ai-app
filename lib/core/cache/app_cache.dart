@@ -6,7 +6,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../connection/connection_controller.dart';
 import '../credentials/account.dart';
-import '../storage/serial_queue.dart';
+import '../storage/private_file_directory.dart';
 
 /// Data the app keeps on the device about one Account's Instance:
 /// thumbnails and recently opened Document files (device seam).
@@ -28,50 +28,37 @@ abstract interface class AppCache {
 }
 
 /// [AppCache] in files on disk, serialized so reads, writes, removals, and
-/// [clear] never race each other.
+/// [clear] never race each other. Writes are atomic, so an interrupted write
+/// never leaves a partial file behind.
 class DiskAppCache implements AppCache {
-  DiskAppCache({required this._directory});
+  DiskAppCache({required Future<Directory> Function() directory})
+    : _files = PrivateFileDirectory(
+        directory,
+        // Cache directories are already excluded from backups by the OS.
+        excludeFromBackup: _noopBackupExclusion,
+      );
 
-  final Future<Directory> Function() _directory;
+  static Future<void> _noopBackupExclusion(Directory _) async {}
 
-  /// Runs every operation after the previous one, so a [clear] or [remove]
-  /// never races a write or read.
-  final _queue = SerialQueue();
+  final PrivateFileDirectory _files;
 
-  Future<File> _fileFor(String key) async {
-    final directory = await _directory();
-    final name = key.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-    return File('${directory.path}${Platform.pathSeparator}$name');
-  }
-
-  @override
-  Future<Uint8List?> read(String key) => _queue.run(() async {
-    final file = await _fileFor(key);
-    try {
-      return await file.readAsBytes();
-    } on FileSystemException {
-      return null;
-    }
-  });
+  static String _name(String key) =>
+      key.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
 
   @override
-  Future<void> write(String key, Uint8List bytes) => _queue.run(() async {
-    final file = await _fileFor(key);
-    await file.parent.create(recursive: true);
-    await file.writeAsBytes(bytes, flush: true);
-  });
+  Future<Uint8List?> read(String key) =>
+      _files.run((files) => files.readBytes(_name(key)));
 
   @override
-  Future<void> remove(String key) => _queue.run(() async {
-    final file = await _fileFor(key);
-    if (await file.exists()) await file.delete();
-  });
+  Future<void> write(String key, Uint8List bytes) =>
+      _files.run((files) => files.writeBytes(_name(key), bytes));
 
   @override
-  Future<void> clear() => _queue.run(() async {
-    final directory = await _directory();
-    if (await directory.exists()) await directory.delete(recursive: true);
-  });
+  Future<void> remove(String key) =>
+      _files.run((files) => files.delete(_name(key)));
+
+  @override
+  Future<void> clear() => _files.run((files) => files.clear());
 }
 
 /// The cache of the Account with the given id, in the platform cache
