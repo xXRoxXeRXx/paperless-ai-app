@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- Hide Ask about this document for a Document that was deleted or can no longer be read, like the other actions of its app bar.
 - Show an uploaded Document in the Document list, the recent Documents and the counts on the Overview as soon as it is stored, and update them again with its title, tags and other details once processing ends, instead of only after a manual refresh.
 - Delete every file prepared for upload when the Account switches while several files are being added, instead of leaving the ones prepared first on the device.
 - Stop the connect steps from spinning for good when something fails in the app rather than at the Instance, such as the device's secure storage while signing in: the step now shows an error and the user can try again.

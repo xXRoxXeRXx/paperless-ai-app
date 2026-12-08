@@ -569,6 +569,19 @@ void main() {
       );
     });
 
+    testWidgets('offer no Document Chat for a Document that is gone', (
+      tester,
+    ) async {
+      // Deleted on the Instance after the list loaded.
+      final instance = contract()
+        ..failRequest = (r) =>
+            r.uri.path.startsWith('/api/documents/42') ? 404 : null;
+      await _openDocument(tester, instance, title: 'Contract');
+
+      expect(find.byTooltip('Ask about this document'), findsNothing);
+      expect(find.byTooltip('Notes'), findsNothing);
+    });
+
     testWidgets('offer no Document Chat to a key without the chat '
         'permission', (tester) async {
       final instance = contract()

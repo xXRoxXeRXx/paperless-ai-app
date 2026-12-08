@@ -237,7 +237,7 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
     final canPin = isPinned || (!gone && (file.hasValue || detail.hasValue));
     final canSearch = !gone && (file.value?.isPdf ?? false);
     final caps = ref.watch(capabilitiesProvider).value;
-    final canChat = caps?.documentChat.isAvailable ?? false;
+    final canChat = !gone && (caps?.documentChat.isAvailable ?? false);
     final canNotes = !gone && (caps?.canReadNotes ?? false);
     final noteCount = detail.value?.noteCount ?? 0;
     final canDelete =
