@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
+import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/instance/instance_url.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -184,7 +185,9 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                 tone: AppIconTone.error,
               ),
               title: errorTitle,
-              subtitle: instanceErrorText(l10n, error),
+              subtitle: error is InstanceError
+                  ? instanceErrorText(l10n, error)
+                  : l10n.connectErrorUnexpected,
             ),
           ],
         ),

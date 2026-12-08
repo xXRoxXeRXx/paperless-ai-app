@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
@@ -384,6 +385,34 @@ void main() {
       ..signInRetryAfterSeconds = 42;
     await _signIn(tester, button: 'Anmelden');
     expect(find.textContaining('in 42 Sekunden'), findsOneWidget);
+  });
+
+  testWidgets('a failure in the app during sign-in is explained and the '
+      'user can try again', (tester) async {
+    final store = FakeCredentialStore()
+      ..writeError = PlatformException(code: 'storage');
+    await pumpTestApp(
+      tester,
+      locale: const Locale('en'),
+      instance: FakeInstance(),
+      store: store,
+    );
+
+    await _openConnectFlow(tester);
+    await _enterUrl(tester, FakeInstance.baseUrl);
+    await _signIn(tester);
+
+    final failure = find.widgetWithText(AppListItem, 'Could not sign in');
+    expect(failure, findsOneWidget);
+    expect(
+      find.text('Something went wrong in the app. Try again.'),
+      findsOneWidget,
+    );
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    store.writeError = null;
+    await _signIn(tester);
+    expect(store.stored, isNotNull);
   });
 
   testWidgets('user can fix credentials after a failed sign-in', (

@@ -23,6 +23,9 @@ class FakeCredentialStore implements CredentialStore {
   AccountList accounts = AccountList.empty;
   int writes = 0;
 
+  /// When set, [write] throws this, as secure storage that fails does.
+  Object? writeError;
+
   /// The credentials of the active Account; null when there is none.
   Credentials? get stored => accounts.active?.credentials;
 
@@ -42,6 +45,7 @@ class FakeCredentialStore implements CredentialStore {
 
   @override
   Future<void> write(AccountList accounts) async {
+    if (writeError case final error?) throw error;
     writes++;
     this.accounts = accounts;
   }

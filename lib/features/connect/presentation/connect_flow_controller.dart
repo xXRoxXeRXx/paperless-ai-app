@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/instance/instance_auth.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_url.dart';
+import '../../../core/logging/app_log.dart';
 
 /// The two stages the connect flow shows the user. The 2FA prompt is part
 /// of [signIn].
@@ -18,8 +21,9 @@ sealed class ConnectFlowState {
   /// A request to the Instance is running; inputs are locked.
   final bool busy;
 
-  /// Why the last request to the Instance failed, if it did.
-  final InstanceError? requestError;
+  /// Why the last request failed, if it did: an [InstanceError], or
+  /// anything else that went wrong, such as the device's secure storage.
+  final Object? requestError;
 
   ConnectStage get stage;
 }
@@ -69,7 +73,7 @@ final class SignInStep extends InstanceCheckedStep {
   /// is cleared.
   SignInStep withStatus({
     bool busy = false,
-    InstanceError? requestError,
+    Object? requestError,
     bool usernameMissing = false,
     bool passwordMissing = false,
   }) => SignInStep(
@@ -109,7 +113,7 @@ final class TwoFactorStep extends InstanceCheckedStep {
   /// given is cleared.
   TwoFactorStep withStatus({
     bool busy = false,
-    InstanceError? requestError,
+    Object? requestError,
     bool codeMissing = false,
   }) => TwoFactorStep(
     url: url,
@@ -157,6 +161,9 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
       if (ref.mounted) state = SignInStep(url: url);
     } on InstanceError catch (e) {
       if (ref.mounted) state = UrlStep(requestError: e);
+    } on Object catch (e) {
+      _logUnexpected('Instance check', e);
+      if (ref.mounted) state = UrlStep(requestError: e);
     }
   }
 
@@ -200,6 +207,10 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
     } on InstanceError catch (e) {
       if (ref.mounted) state = current.withStatus(requestError: e);
       return false;
+    } on Object catch (e) {
+      _logUnexpected('Sign-in', e);
+      if (ref.mounted) state = current.withStatus(requestError: e);
+      return false;
     }
   }
 
@@ -233,7 +244,21 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
     } on InstanceError catch (e) {
       if (ref.mounted) state = current.withStatus(requestError: e);
       return false;
+    } on Object catch (e) {
+      _logUnexpected('Two-factor verification', e);
+      if (ref.mounted) state = current.withStatus(requestError: e);
+      return false;
     }
+  }
+
+  /// Logs a failure that is no [InstanceError] by its type only: its text
+  /// may carry what the user typed.
+  void _logUnexpected(String step, Object error) {
+    unawaited(
+      ref
+          .read(appLoggerProvider)
+          .error('connect', '$step failed (${error.runtimeType})'),
+    );
   }
 
   /// Closes the 2FA prompt, dropping its ticket, so the user can sign in

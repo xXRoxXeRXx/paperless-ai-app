@@ -1,15 +1,21 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
+import 'package:paperless_ai/core/instance/session_info.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/features/connect/presentation/connect_flow_controller.dart';
 
+import '../../support/fake_app_log_store.dart';
+import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/test_container.dart';
 
 void main() {
   late FakeInstance instance;
+  late FakeCredentialStore store;
+  late FakeAppLogStore logs;
   late ProviderContainer container;
 
   ConnectFlowState state() => container.read(connectFlowControllerProvider);
@@ -31,9 +37,30 @@ void main() {
     );
   }
 
+  /// The step ended idle with [error] shown, and the failure is logged
+  /// by its type only.
+  void expectFailedWith(Object error) {
+    expect(
+      state(),
+      isA<ConnectFlowState>()
+          .having((s) => s.busy, 'busy', isFalse)
+          .having((s) => s.requestError, 'requestError', same(error)),
+    );
+    final logged = logs.entries.last;
+    expect(logged.tag, 'connect');
+    expect(logged.message, contains('${error.runtimeType}'));
+  }
+
+  final storageFailure = PlatformException(
+    code: 'storage',
+    message: 'Keystore unavailable',
+  );
+
   setUp(() {
     instance = FakeInstance();
-    container = testContainer(instance: instance);
+    store = FakeCredentialStore();
+    logs = FakeAppLogStore();
+    container = testContainer(instance: instance, store: store, logs: logs);
     // Keep the auto-disposed flow alive like a mounted screen does.
     container.listen(connectFlowControllerProvider, (_, _) {});
   });
@@ -129,6 +156,29 @@ void main() {
       await flow().submitUrl(FakeInstance.baseUrl);
 
       expect(state(), isA<SignInStep>());
+    });
+
+    test('an unexpected failure ends busy and shows an error', () async {
+      final failure = StateError('unexpected');
+      var checks = 0;
+      container = testContainer(
+        instance: instance,
+        logs: logs,
+        overrides: [
+          connectionControllerProvider.overrideWith(
+            () => _FailingCheck(failure, onCheck: () => checks++),
+          ),
+        ],
+      );
+      container.listen(connectFlowControllerProvider, (_, _) {});
+
+      await flow().submitUrl(FakeInstance.baseUrl);
+
+      expect(state(), isA<UrlStep>());
+      expectFailedWith(failure);
+      // The user can try again.
+      await flow().submitUrl(FakeInstance.baseUrl);
+      expect(checks, 2);
     });
   });
 
@@ -226,6 +276,17 @@ void main() {
         container.read(connectionControllerProvider).value,
         isA<Disconnected>(),
       );
+    });
+
+    test('an unexpected failure ends busy and shows an error', () async {
+      store.writeError = storageFailure;
+
+      expect(await signIn(), isFalse);
+
+      expect(state(), isA<SignInStep>());
+      expectFailedWith(storageFailure);
+      store.writeError = null;
+      expect(await signIn(), isTrue);
     });
 
     test('sign-in sent twice while busy signs in once', () async {
@@ -409,6 +470,18 @@ void main() {
       expect(state(), isA<SignInStep>());
     });
 
+    test('an unexpected failure ends busy and shows an error', () async {
+      store.writeError = storageFailure;
+
+      expect(
+        await flow().submitTwoFactor(FakeInstance.validTwoFactorCode),
+        isFalse,
+      );
+
+      expect(state(), isA<TwoFactorStep>());
+      expectFailedWith(storageFailure);
+    });
+
     test('a code sent twice while busy is verified once', () async {
       final first = flow().submitTwoFactor(FakeInstance.validTwoFactorCode);
       final second = flow().submitTwoFactor(FakeInstance.validTwoFactorCode);
@@ -426,4 +499,19 @@ void main() {
       expect(state(), isA<UrlStep>());
     });
   });
+}
+
+/// A connection whose Instance check fails with [failure], which is no
+/// [InstanceError].
+class _FailingCheck extends ConnectionController {
+  _FailingCheck(this.failure, {required this.onCheck});
+
+  final Object failure;
+  final void Function() onCheck;
+
+  @override
+  Future<SessionInfo> checkInstance(InstanceUrl url) async {
+    onCheck();
+    throw failure;
+  }
 }

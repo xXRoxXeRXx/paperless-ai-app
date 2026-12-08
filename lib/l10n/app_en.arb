@@ -362,6 +362,10 @@
   "@errorUnexpected": {
     "description": "Error: any other failure."
   },
+  "connectErrorUnexpected": "Something went wrong in the app. Try again.",
+  "@connectErrorUnexpected": {
+    "description": "Connect flow error: a failure in the app, not at the Instance, such as the device's secure storage."
+  },
   "homeGreetingMorning": "Good morning",
   "@homeGreetingMorning": {
     "description": "Overview greeting before noon, when the API Key has no username."
