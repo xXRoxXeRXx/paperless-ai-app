@@ -11,6 +11,7 @@ import '../../../core/logging/app_log.dart';
 import '../../../core/logging/log_redaction.dart';
 import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/upload_staging_store.dart';
+import '../../documents/presentation/document_invalidation.dart';
 import '../data/upload_repository.dart';
 import 'poll_schedule.dart';
 import 'upload_ids.dart';
@@ -379,6 +380,7 @@ class UploadController extends Notifier<UploadQueueState> {
         unawaited(_deleteStaged(request.stagedPath!));
       }
       state = state.copyWith(items: _trimHistory(state.items));
+      if (phase is ProcessingPhase || phase is StoredPhase) _documentsAdded();
       if (phase is ProcessingPhase) _schedulePoll();
       unawaited(_persist(repository));
     } on InstanceRequestCancelled {
@@ -403,6 +405,11 @@ class UploadController extends Notifier<UploadQueueState> {
       unawaited(_persist(repository));
     }
   }
+
+  /// Refreshes the views showing Documents, which now hold a new one or
+  /// its processed metadata.
+  void _documentsAdded() =>
+      ref.read(documentInvalidationProvider).documentsAdded();
 
   bool _canTrack() =>
       ref.read(capabilitiesProvider).value?.canTrackProcessing ?? false;
@@ -432,6 +439,7 @@ class UploadController extends Notifier<UploadQueueState> {
     if (repository == null || pending.isEmpty) return;
     _schedule.cancel();
     _polling = true;
+    var ended = false;
     try {
       for (final item in pending) {
         final id = item.storedDocumentId!;
@@ -444,6 +452,7 @@ class UploadController extends Notifier<UploadQueueState> {
                 ? ProcessingPhase(id)
                 : StoredPhase(id, status: status),
           );
+          if (status != null) ended = true;
         } on InstanceError catch (error) {
           if (!_isCurrent(repository)) return;
           _updateProcessing(
@@ -462,6 +471,8 @@ class UploadController extends Notifier<UploadQueueState> {
     }
     if (!_isCurrent(repository)) return;
     state = state.copyWith(items: _trimHistory(state.items));
+    // Processing gave the Documents their title, tags and other metadata.
+    if (ended) _documentsAdded();
     _schedulePoll();
     await _persist(repository);
   }

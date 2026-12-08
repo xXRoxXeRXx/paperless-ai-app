@@ -25,10 +25,24 @@ class DocumentInvalidation {
       _ref.invalidate(documentDetailProvider(id));
     }
     _ref.invalidate(documentMetadataProvider);
+    _refreshList();
+    _refreshAggregateViews();
+  }
+
+  /// Refreshes the Document list in place, keeping it on screen.
+  void _refreshList() {
     // Reading a list nobody shows would only start loading it.
     if (_ref.read(documentListProvider.exists)) {
       _ref.read(documentListProvider.notifier).refresh();
     }
+  }
+
+  /// A Document was added (an upload stored), or its processing ended and
+  /// gave it a title, tags and other metadata: the names (processing may
+  /// create one), the Document list and every view aggregating Documents.
+  void documentsAdded() {
+    _ref.invalidate(documentMetadataProvider);
+    _refreshList();
     _refreshAggregateViews();
   }
 

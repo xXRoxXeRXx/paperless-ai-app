@@ -270,6 +270,14 @@ void main() {
     });
   });
 
+  test('added Documents refresh the Document list, the names and every '
+      'aggregate view', () {
+    invalidation().documentsAdded();
+
+    expect(refreshed(), {_View.metadata, ...aggregateViews});
+    expect(listCalls, ['refresh']);
+  });
+
   test('created metadata refreshes the names', () {
     invalidation().metadataCreated();
 

@@ -12,6 +12,7 @@ import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/logging/app_log.dart';
 import 'package:paperless_ai/core/upload/upload_queue_store.dart';
+import 'package:paperless_ai/features/documents/presentation/document_invalidation.dart';
 import 'package:paperless_ai/features/upload/presentation/poll_schedule.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_controller.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_ids.dart';
@@ -359,6 +360,44 @@ void main() {
     },
   );
 
+  test('the Document views are refreshed when an upload is stored and '
+      'again when its processing ends', () async {
+    final instance = FakeInstance();
+    final schedule = FakePollSchedule();
+    var added = 0;
+    final container = await connectedContainer(
+      instance: instance,
+      overrides: [
+        pollScheduleProvider.overrideWithValue(schedule.create),
+        documentInvalidationProvider.overrideWith(
+          (ref) => _RecordingInvalidation(ref, onAdded: () => added++),
+        ),
+      ],
+    );
+
+    await container.read(uploadControllerProvider.notifier).enqueue([
+      _pdf('Scan.pdf'),
+    ]);
+    await pumpEventQueue();
+    final item = container.read(uploadControllerProvider).items.single;
+    expect(item.stage, UploadStage.processing);
+    expect(added, 1);
+
+    // A check while still processing changes nothing on the Instance.
+    schedule.due();
+    await pumpEventQueue();
+    expect(added, 1);
+
+    instance.setStatus(item.storedDocumentId!, 'processed');
+    schedule.due();
+    await pumpEventQueue();
+    expect(
+      container.read(uploadControllerProvider).items.single.stage,
+      UploadStage.processed,
+    );
+    expect(added, 2);
+  });
+
   group('following the Processing Status', () {
     late FakeInstance instance;
     late FakePollSchedule schedule;
@@ -457,4 +496,14 @@ class _FailingUploadQueueStore implements UploadQueueStore {
 
   @override
   Future<void> clear() async {}
+}
+
+/// Counts the Documents reported as added.
+class _RecordingInvalidation extends DocumentInvalidation {
+  _RecordingInvalidation(super.ref, {required this.onAdded});
+
+  final void Function() onAdded;
+
+  @override
+  void documentsAdded() => onAdded();
 }
