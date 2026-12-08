@@ -73,7 +73,7 @@ class _ActiveAccountRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final userName =
-        ref.watch(capabilitiesProvider).value?.userName ?? account.userName;
+        ref.watch(capabilitiesProvider).current?.userName ?? account.userName;
     return AppListItem(
       selected: true,
       leading: const AppListLeading.widget(

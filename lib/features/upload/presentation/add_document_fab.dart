@@ -27,7 +27,7 @@ class AddDocumentFab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final upload = ref.watch(capabilitiesProvider).value?.upload;
+    final upload = ref.watch(capabilitiesProvider).current?.upload;
     if (upload == null || !upload.isAvailable) return const SizedBox.shrink();
     return const _FabMenu();
   }

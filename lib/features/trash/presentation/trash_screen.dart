@@ -135,7 +135,7 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final capsAsync = ref.watch(capabilitiesProvider);
-    final caps = capsAsync.value;
+    final caps = capsAsync.current;
     final trashAsync = caps != null && caps.trash.isAvailable
         ? ref.watch(trashProvider)
         : null;
@@ -263,10 +263,7 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
     required bool busy,
   }) {
     final l10n = AppLocalizations.of(context);
-    if (capsAsync.isLoading && !capsAsync.hasValue) {
-      return const AppStateView.loading();
-    }
-    if (capsAsync.hasError && !capsAsync.hasValue) {
+    if (capsAsync.detectionFailed) {
       return AppStateView.error(
         title: l10n.capabilitiesCheckFailed,
         message: errorText(l10n, capsAsync.error),
@@ -274,7 +271,7 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
         onAction: () => ref.read(capabilitiesProvider.notifier).recheck(),
       );
     }
-    final caps = capsAsync.value;
+    final caps = capsAsync.current;
     if (caps == null) return const AppStateView.loading();
     if (!caps.trash.isAvailable) {
       return AppStateView(

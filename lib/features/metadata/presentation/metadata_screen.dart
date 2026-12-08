@@ -155,7 +155,7 @@ class _MetadataScreenState extends ConsumerState<MetadataScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final capsAsync = ref.watch(capabilitiesProvider);
-    final caps = capsAsync.value;
+    final caps = capsAsync.current;
     final canRead = caps?.canRead ?? false;
     final itemsAsync = canRead ? ref.watch(metadataItemsProvider(_kind)) : null;
     final activeLibraryId =
@@ -198,10 +198,7 @@ class _MetadataScreenState extends ConsumerState<MetadataScreen> {
     required bool hasFab,
   }) {
     final l10n = AppLocalizations.of(context);
-    if (capsAsync.isLoading && !capsAsync.hasValue) {
-      return const AppStateView.loading();
-    }
-    if (capsAsync.hasError && !capsAsync.hasValue) {
+    if (capsAsync.detectionFailed) {
       return AppStateView.error(
         title: l10n.capabilitiesCheckFailed,
         message: errorText(l10n, capsAsync.error),
@@ -209,7 +206,7 @@ class _MetadataScreenState extends ConsumerState<MetadataScreen> {
         onAction: () => ref.read(capabilitiesProvider.notifier).recheck(),
       );
     }
-    final caps = capsAsync.value;
+    final caps = capsAsync.current;
     if (caps == null) return const AppStateView.loading();
     if (!caps.canRead) {
       return AppStateView(

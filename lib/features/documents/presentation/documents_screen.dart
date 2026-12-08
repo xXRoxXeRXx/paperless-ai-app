@@ -206,7 +206,7 @@ class _DocumentListPane extends ConsumerWidget {
     final statusBarHeight = MediaQuery.paddingOf(context).top;
     final overlayStyle = edgeToEdgeOverlayStyle(Theme.of(context).brightness);
     final multiselect = ref.watch(documentMultiselectProvider);
-    final caps = ref.watch(capabilitiesProvider).value;
+    final caps = ref.watch(capabilitiesProvider).current;
     final loadedItems = ref.watch(
       documentListProvider.select((s) => s.value?.items),
     );

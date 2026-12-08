@@ -32,7 +32,7 @@ class DocumentListSliver extends ConsumerWidget {
     final list = ref.read(documentListProvider.notifier);
     final loaded = state.value;
     final isMultiselect = ref.watch(documentMultiselectActiveProvider);
-    final caps = ref.watch(capabilitiesProvider).value;
+    final caps = ref.watch(capabilitiesProvider).current;
 
     // A failed pull to refresh keeps the rows; say so without hiding them.
     ref.listen(documentListProvider.select((s) => s.value?.refreshError), (

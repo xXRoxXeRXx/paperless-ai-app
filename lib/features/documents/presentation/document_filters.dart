@@ -26,7 +26,7 @@ final documentFacetsProvider = FutureProvider.autoDispose<DocumentFacets>((
 /// The names of the readable Libraries by id, to tell filter options of
 /// different Libraries apart. Empty without Libraries.
 final libraryNamesProvider = Provider<Map<int, String>>((ref) {
-  final caps = ref.watch(capabilitiesProvider).value;
+  final caps = ref.watch(capabilitiesProvider).current;
   return {
     for (final library in caps?.libraries ?? const []) library.id: library.name,
   };

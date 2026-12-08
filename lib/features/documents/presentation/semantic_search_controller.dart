@@ -12,7 +12,7 @@ import '../data/semantic_match.dart';
 /// and RAG switched on, exactly what Archive Chat needs.
 final semanticSearchAvailableProvider = Provider<bool>(
   (ref) =>
-      ref.watch(capabilitiesProvider).value?.archiveChat.isAvailable ?? false,
+      ref.watch(capabilitiesProvider).current?.archiveChat.isAvailable ?? false,
 );
 
 /// The text of the semantic search; blank means none yet.

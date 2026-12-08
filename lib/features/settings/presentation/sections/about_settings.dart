@@ -24,7 +24,7 @@ class AboutSettings extends ConsumerWidget {
     final version = ref.watch(appVersionProvider).value;
     final instanceVersion = ref
         .watch(capabilitiesProvider)
-        .value
+        .current
         ?.instanceVersion;
 
     return AppListGroup(

@@ -42,7 +42,9 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
     final l10n = AppLocalizations.of(context);
     final queue = ref.watch(uploadControllerProvider);
     final canUpload = ref.watch(
-      capabilitiesProvider.select((c) => c.value?.upload.isAvailable ?? false),
+      capabilitiesProvider.select(
+        (c) => c.current?.upload.isAvailable ?? false,
+      ),
     );
     final hasItems = queue.items.isNotEmpty;
 

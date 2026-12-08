@@ -31,7 +31,7 @@ class ReminderSettings extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final connected =
         ref.watch(connectionControllerProvider).value is Connected;
-    final calendar = ref.watch(capabilitiesProvider).value?.calendar;
+    final calendar = ref.watch(capabilitiesProvider).current?.calendar;
     if (!connected || calendar?.isAvailable != true) {
       return const SizedBox.shrink();
     }

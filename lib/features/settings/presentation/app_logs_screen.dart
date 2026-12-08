@@ -37,7 +37,7 @@ class _AppLogsScreenState extends ConsumerState<AppLogsScreen> {
     final appVersion = ref.read(appVersionProvider).value;
     final instanceVersion = ref
         .read(capabilitiesProvider)
-        .value
+        .current
         ?.instanceVersion;
     return formatAppLogsExport(
       entries: entries,

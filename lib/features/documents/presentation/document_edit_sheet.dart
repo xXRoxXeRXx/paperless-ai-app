@@ -230,7 +230,7 @@ class _DocumentEditFormState extends ConsumerState<_DocumentEditForm> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final caps = ref.watch(capabilitiesProvider).value;
+    final caps = ref.watch(capabilitiesProvider).current;
     final libraryNames = ref.watch(libraryNamesProvider);
     final locale = Localizations.localeOf(context).toLanguageTag();
     final created = _created;

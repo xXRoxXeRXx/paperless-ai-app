@@ -65,7 +65,7 @@ class _ShareLinksOverviewScreenState
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final capsAsync = ref.watch(capabilitiesProvider);
-    final caps = capsAsync.value;
+    final caps = capsAsync.current;
     if (caps == null || !caps.shareLinksOverview) {
       return Scaffold(
         appBar: AppBar(title: Text(l10n.shareLinks)),
@@ -81,7 +81,7 @@ class _ShareLinksOverviewScreenState
     AppLocalizations l10n,
     AsyncValue<Capabilities?> capsAsync,
   ) {
-    if (capsAsync.hasError && !capsAsync.hasValue) {
+    if (capsAsync.detectionFailed) {
       return AppStateView.error(
         title: l10n.capabilitiesCheckFailed,
         message: errorText(l10n, capsAsync.error),
@@ -89,7 +89,7 @@ class _ShareLinksOverviewScreenState
         onAction: () => ref.read(capabilitiesProvider.notifier).recheck(),
       );
     }
-    if (capsAsync.value == null) return const AppStateView.loading();
+    if (capsAsync.current == null) return const AppStateView.loading();
     return AppStateView(
       icon: Icons.link_off,
       title: l10n.shareLinks,

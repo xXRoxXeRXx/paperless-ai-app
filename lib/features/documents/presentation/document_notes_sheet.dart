@@ -119,7 +119,7 @@ class _DocumentNotesSheetState extends ConsumerState<DocumentNotesSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final caps = ref.watch(capabilitiesProvider).value;
+    final caps = ref.watch(capabilitiesProvider).current;
     final detail = ref.watch(documentDetailProvider(widget.documentId));
     final canAddNote =
         detail.hasValue &&

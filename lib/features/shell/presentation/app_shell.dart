@@ -153,16 +153,20 @@ class _AppShellState extends ConsumerState<AppShell> {
     final l10n = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
     final canUpload = ref.watch(
-      capabilitiesProvider.select((c) => c.value?.upload.isAvailable ?? false),
+      capabilitiesProvider.select(
+        (c) => c.current?.upload.isAvailable ?? false,
+      ),
     );
     final showMetadata = ref.watch(
-      capabilitiesProvider.select((c) => c.value?.canRead ?? false),
+      capabilitiesProvider.select((c) => c.current?.canRead ?? false),
     );
     final showTrash = ref.watch(
-      capabilitiesProvider.select((c) => c.value?.trash.isAvailable ?? false),
+      capabilitiesProvider.select((c) => c.current?.trash.isAvailable ?? false),
     );
     final showShareLinks = ref.watch(
-      capabilitiesProvider.select((c) => c.value?.shareLinksOverview ?? false),
+      capabilitiesProvider.select(
+        (c) => c.current?.shareLinksOverview ?? false,
+      ),
     );
     // Watching uploadControllerProvider here also ensures persisted uploads
     // restore and resume automatically as soon as the connected shell mounts.

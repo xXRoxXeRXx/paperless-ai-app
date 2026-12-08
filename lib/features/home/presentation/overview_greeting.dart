@@ -17,7 +17,7 @@ class OverviewGreeting extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final textTheme = Theme.of(context).textTheme;
     final now = ref.watch(nowProvider)();
-    final username = ref.watch(capabilitiesProvider).value?.userName;
+    final username = ref.watch(capabilitiesProvider).current?.userName;
     return Text(
       _greeting(l10n, now.hour, username),
       style: textTheme.headlineSmall?.copyWith(

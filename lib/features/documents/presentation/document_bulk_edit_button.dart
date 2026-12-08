@@ -146,7 +146,7 @@ class DocumentBulkEditButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final caps = ref.watch(capabilitiesProvider).value;
+    final caps = ref.watch(capabilitiesProvider).current;
     if (!(caps?.canEditDocument() ?? false)) return const SizedBox.shrink();
     final multiselect = ref.watch(documentMultiselectProvider);
     final rows = ref.watch(documentListProvider.select((s) => s.value?.items));

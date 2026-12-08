@@ -21,7 +21,7 @@ class LibraryScopeBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final caps = ref.watch(capabilitiesProvider).value;
+    final caps = ref.watch(capabilitiesProvider).current;
     if (caps == null || !caps.hasLibraries || caps.libraries.isEmpty) {
       return const SizedBox.shrink();
     }
@@ -56,7 +56,7 @@ class SemanticLibraryNote extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final caps = ref.watch(capabilitiesProvider).value;
+    final caps = ref.watch(capabilitiesProvider).current;
     if (caps == null || !caps.hasLibraries || caps.libraries.isEmpty) {
       return const SizedBox.shrink();
     }

@@ -28,7 +28,7 @@ class DocumentChatScreen extends ConsumerWidget {
     final title = ref.watch(documentDetailProvider(documentId)).value?.title;
     final unavailable = chatUnavailableReason(
       l10n,
-      ref.watch(capabilitiesProvider).value?.documentChat,
+      ref.watch(capabilitiesProvider).current?.documentChat,
     );
 
     return Scaffold(

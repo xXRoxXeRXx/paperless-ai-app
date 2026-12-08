@@ -45,7 +45,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final capabilities = ref.watch(capabilitiesProvider);
-    final access = capabilities.value?.calendar;
+    final caps = capabilities.current;
+    final access = caps?.calendar;
     final unavailable = access == null
         ? null
         : unavailableReasonText(
@@ -59,7 +60,19 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         ? null
         : const AppShellMenuButton();
 
-    if (capabilities.isLoading) {
+    if (capabilities.detectionFailed) {
+      return Scaffold(
+        appBar: AppBar(leading: menuLeading),
+        body: AppStateView.error(
+          title: l10n.capabilitiesCheckFailed,
+          message: errorText(l10n, capabilities.error),
+          actionLabel: l10n.capabilitiesCheckAgain,
+          onAction: () => ref.read(capabilitiesProvider.notifier).recheck(),
+        ),
+      );
+    }
+
+    if (caps == null) {
       return Scaffold(
         appBar: AppBar(leading: menuLeading),
         body: const AppStateView.loading(),

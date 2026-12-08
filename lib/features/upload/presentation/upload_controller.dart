@@ -412,7 +412,7 @@ class UploadController extends Notifier<UploadQueueState> {
       ref.read(documentInvalidationProvider).documentsAdded();
 
   bool _canTrack() =>
-      ref.read(capabilitiesProvider).value?.canTrackProcessing ?? false;
+      ref.read(capabilitiesProvider).current?.canTrackProcessing ?? false;
 
   /// Schedules the next check while any Document is processing. After
   /// failed checks it waits twice as long for each.
