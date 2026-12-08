@@ -126,13 +126,24 @@ class UploadController extends Notifier<UploadQueueState> {
     final now = ref.read(nowProvider)();
     final ids = ref.read(uploadIdsProvider);
     final added = <UploadItem>[];
+    // Gives up for an Account switched from: none of these files is queued,
+    // so the files already staged go too.
+    void abandon([String? alsoStaged]) {
+      for (final path in [
+        for (final item in added) ?item.request?.stagedPath,
+        ?alsoStaged,
+      ]) {
+        unawaited(_deleteStaged(path, from: staging));
+      }
+    }
+
     for (final file in files) {
       final id = ids.newItemId();
       final key = ids.newIdempotencyKey();
       try {
         final staged = await staging.stage(id, file);
         if (!_isCurrent(repository)) {
-          unawaited(staging.delete(staged.path));
+          abandon(staged.path);
           return;
         }
         added.add(
@@ -150,7 +161,10 @@ class UploadController extends Notifier<UploadQueueState> {
           ),
         );
       } on Object catch (error) {
-        if (!_isCurrent(repository)) return;
+        if (!_isCurrent(repository)) {
+          abandon();
+          return;
+        }
         unawaited(
           ref
               .read(appLoggerProvider)
@@ -171,7 +185,11 @@ class UploadController extends Notifier<UploadQueueState> {
       }
     }
 
-    if (added.isEmpty || !_isCurrent(repository)) return;
+    if (!_isCurrent(repository)) {
+      abandon();
+      return;
+    }
+    if (added.isEmpty) return;
     state = state.copyWith(items: _trimHistory([...state.items, ...added]));
     unawaited(_persist());
     unawaited(_sendWaiting());
@@ -475,9 +493,11 @@ class UploadController extends Notifier<UploadQueueState> {
     }
   }
 
-  Future<void> _deleteStaged(String path) async {
+  /// Deletes the staged file at [path] from [from], the staging of the
+  /// current Account unless given.
+  Future<void> _deleteStaged(String path, {UploadStagingStore? from}) async {
     try {
-      await _staging.delete(path);
+      await (from ?? _staging).delete(path);
     } on Object catch (error) {
       if (ref.mounted) {
         unawaited(

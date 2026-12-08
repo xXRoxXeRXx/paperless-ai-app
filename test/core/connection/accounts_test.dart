@@ -300,6 +300,42 @@ void main() {
     expect(staging.files, isEmpty);
   });
 
+  test('an Account switch while several files are being staged leaves '
+      'none of them behind', () async {
+    final container = await withSecondAccount();
+    final alex = connectedOf(container).account;
+    final subscription = container.listen(uploadControllerProvider, (_, _) {});
+    addTearDown(subscription.close);
+    final staging = accountStores.uploadStagingOf(alex.id);
+    final first = Uint8List.fromList([1, 2, 3]);
+    final secondBytes = StreamController<Uint8List>();
+    final adding = container.read(uploadControllerProvider.notifier).enqueue([
+      UploadFile(
+        name: 'Letter.pdf',
+        mimeType: 'application/pdf',
+        length: first.length,
+        openRead: () => Stream.value(first),
+      ),
+      UploadFile(
+        name: 'Invoice.pdf',
+        mimeType: 'application/pdf',
+        length: 3,
+        openRead: () => secondBytes.stream,
+      ),
+    ]);
+    await pumpEventQueue();
+    expect(staging.files, hasLength(1));
+
+    await controllerOf(container).switchAccount(Account.legacyId);
+    secondBytes.add(Uint8List.fromList([4, 5, 6]));
+    await secondBytes.close();
+    await adding;
+    await pumpEventQueue();
+
+    expect(staging.files, isEmpty);
+    expect(container.read(uploadControllerProvider).items, isEmpty);
+  });
+
   group('an Account switch during upload work', () {
     // Both Accounts name their next item the same, so work still running
     // for the Account switched from would find the other Account's item.
