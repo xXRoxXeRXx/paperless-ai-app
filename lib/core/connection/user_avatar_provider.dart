@@ -19,8 +19,8 @@ final cachedAccountAvatarProvider = FutureProvider.autoDispose
     );
 
 /// The user's profile picture, fetched through the Instance client so the
-/// API Key never reaches an image URL. Null when the user has none, the
-/// Instance is older than 4.8 or loading it failed with no cached copy.
+/// API Key never reaches an image URL. Null when the user has none or
+/// loading it failed with no cached copy.
 final userAvatarProvider = FutureProvider.autoDispose<Uint8List?>((ref) async {
   final accountId = ref.watch(activeAccountIdProvider);
   final cache = ref.watch(appCacheForAccountProvider(accountId));

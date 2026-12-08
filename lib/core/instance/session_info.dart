@@ -93,7 +93,8 @@ class AvatarPath {
   final Map<String, String> queryParameters;
 }
 
-/// The user behind the API Key. Absent for the pre-4.5 global key.
+/// The user behind the API Key. Absent when unauthenticated or when using a
+/// legacy global key.
 class SessionUser {
   const SessionUser({
     required this.username,
@@ -104,13 +105,12 @@ class SessionUser {
 
   final String username;
 
-  /// The name the user chose to be shown by (Paperless-AI 4.8+); null when
-  /// none is set or the Instance is older.
+  /// The name the user chose to be shown by; null when none is set.
   final String? displayName;
 
   /// Validated relative path of the user's profile picture on the Instance,
-  /// such as `/api/users/2/avatar?v=0123456789ab` (Paperless-AI 4.8+); null
-  /// when the user has none, the URL is invalid, or the Instance is older.
+  /// such as `/api/users/2/avatar?v=0123456789ab`; null when the user has
+  /// none or the URL is invalid.
   final AvatarPath? avatarUrl;
 
   /// Null when the Instance did not report a known role.
@@ -184,7 +184,7 @@ class SessionInfo {
     );
   }
 
-  /// Paperless-AI version, for example `4.5.2`.
+  /// Paperless-AI version, for example `4.8.0`.
   final String version;
 
   /// Whether the API Key sent with the request was accepted.
@@ -199,7 +199,7 @@ class SessionInfo {
   /// dates, deadlines) in Documents.
   final bool calendarEnabled;
 
-  /// Null on versions before 4.5 or while the archive is not configured.
+  /// Null while the archive is not configured.
   final ArchiveInfo? archive;
 
   final SessionUser? user;

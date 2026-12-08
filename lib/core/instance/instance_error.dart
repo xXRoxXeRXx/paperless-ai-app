@@ -163,7 +163,7 @@ final class InternalError extends InstanceError {
   String toString() => 'InternalError($statusCode)';
 }
 
-/// Something answered, but not like a Paperless-AI 4.5+ Instance (HTML,
+/// Something answered, but not like a Paperless-AI 4.8+ Instance (HTML,
 /// a redirect to a login page, missing version, ...).
 final class NotPaperlessAiError extends InstanceError {
   const NotPaperlessAiError();

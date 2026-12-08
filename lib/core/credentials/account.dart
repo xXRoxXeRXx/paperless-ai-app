@@ -33,8 +33,9 @@ class Account {
 
   final Credentials credentials;
 
-  /// The user behind the API Key, as last seen; null for the pre-4.5 global
-  /// key or before the Instance was asked.
+  /// The user behind the API Key, as last seen; null when the Instance
+  /// reported no user (for example with a legacy global key) or before the
+  /// Instance was asked.
   final String? username;
 
   /// The user's display name, as last seen.

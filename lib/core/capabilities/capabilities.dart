@@ -129,10 +129,11 @@ class Capabilities {
 
   final ArchiveMode archiveMode;
 
-  /// Paperless-AI version of the Instance, for example `4.5.2`.
+  /// Paperless-AI version of the Instance, for example `4.8.0`.
   final String instanceVersion;
 
-  /// The user behind the API Key. Null for the pre-4.5 global key.
+  /// The user behind the API Key. Null when the Instance reports no user (for
+  /// example with a legacy global key).
   final SessionUser? user;
 
   /// How to address the user: the display name, or else the username.
