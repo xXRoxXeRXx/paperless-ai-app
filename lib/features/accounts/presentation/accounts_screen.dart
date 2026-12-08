@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/connection/connection_controller.dart';
+import '../../../core/connection/user_avatar_provider.dart';
 import '../../../core/credentials/account.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_list_group.dart';
