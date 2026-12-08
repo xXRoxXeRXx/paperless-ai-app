@@ -310,10 +310,6 @@ abstract final class AppListTokens {
   /// Radius of the corners where two segments meet.
   static const segmentInnerRadius = AppShapeTokens.extraSmall;
 
-  /// Radius of a selected item (`ItemSelectedContainerShape`,
-  /// `CornerLarge`).
-  static const selectedItemRadius = AppShapeTokens.large;
-
   /// Size of a leading image, such as a Document thumbnail or a calendar
   /// date (`ItemLeadingImageWidth`/`Height`).
   static const leadingImage = 56.0;
@@ -400,10 +396,6 @@ abstract final class AppNavigationRailTokens {
   /// Height of an expanded horizontal item and its active pill indicator
   /// (`ActiveIndicatorHeight`).
   static const itemHeight = 56.0;
-
-  /// Corner radius of an item's active indicator (`ActiveIndicatorShape`,
-  /// `CornerFull`).
-  static const itemRadius = AppShapeTokens.full;
 
   /// Leading and trailing padding inside an item (`FullWidthLeadingSpace`,
   /// `FullWidthTrailingSpace`, `Space200`).
