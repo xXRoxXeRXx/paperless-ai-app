@@ -105,20 +105,33 @@ class FileAppLogStore implements AppLogStore {
        );
 
   static const defaultMaxEntries = 500;
+  static const _bytesPerEntryBudget = 512;
 
   final Future<File> Function() _file;
   final int maxEntries;
   final PrivateFileDirectory _files;
+  var _appendsSinceTrim = 0;
+  var _checkedInitialSize = false;
 
   Future<String> _name() async => (await _file()).uri.pathSegments.last;
 
   Future<List<AppLogEntry>> _read(PrivateFiles files) async {
     final raw = await files.readString(await _name());
     if (raw == null) return const [];
-    return [
+    final entries = [
       for (final line in const LineSplitter().convert(raw))
         ?AppLogEntry.tryParse(line),
     ];
+    return entries.length > maxEntries
+        ? entries.sublist(entries.length - maxEntries)
+        : entries;
+  }
+
+  Future<void> _trim(PrivateFiles files, String name) async {
+    final trimmed = await _read(files);
+    final encoded = trimmed.map((e) => jsonEncode(e.toJson())).join('\n');
+    await files.writeString(name, encoded.isEmpty ? '' : '$encoded\n');
+    _appendsSinceTrim = 0;
   }
 
   @override
@@ -127,15 +140,21 @@ class FileAppLogStore implements AppLogStore {
   @override
   Future<void> append(AppLogEntry entry) => _files.run((files) async {
     try {
-      final next = [...await _read(files), entry];
-      final trimmed = next.length > maxEntries
-          ? next.sublist(next.length - maxEntries)
-          : next;
-      final encoded = trimmed.map((e) => jsonEncode(e.toJson())).join('\n');
-      await files.writeString(
-        await _name(),
-        encoded.isEmpty ? '' : '$encoded\n',
-      );
+      final name = await _name();
+      await files.appendString(name, '${jsonEncode(entry.toJson())}\n');
+      _appendsSinceTrim++;
+
+      var shouldTrim = _appendsSinceTrim >= maxEntries;
+      if (!shouldTrim && !_checkedInitialSize) {
+        _checkedInitialSize = true;
+        final target = await files.file(name);
+        if (await target.length() > maxEntries * _bytesPerEntryBudget) {
+          shouldTrim = true;
+        }
+      }
+      if (shouldTrim) {
+        await _trim(files, name);
+      }
     } on FileSystemException {
       // Logging must never crash the app.
     }
@@ -145,6 +164,8 @@ class FileAppLogStore implements AppLogStore {
   Future<void> clear() => _files.run((files) async {
     try {
       await files.delete(await _name());
+      _appendsSinceTrim = 0;
+      _checkedInitialSize = false;
     } on FileSystemException {
       // Best-effort clear.
     }

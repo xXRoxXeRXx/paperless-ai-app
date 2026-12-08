@@ -77,6 +77,14 @@ class PrivateFiles {
   Future<void> writeString(String name, String contents) =>
       writeBytes(name, utf8.encode(contents));
 
+  /// Appends [contents] to [name], creating the file and its directory if
+  /// needed.
+  Future<void> appendString(String name, String contents) async {
+    final target = await file(name);
+    await _prepare(target.parent);
+    await target.writeAsString(contents, mode: FileMode.append);
+  }
+
   /// Replaces [name] with [bytes] atomically.
   Future<void> writeBytes(String name, List<int> bytes) =>
       writeStream(name, Stream.value(bytes));

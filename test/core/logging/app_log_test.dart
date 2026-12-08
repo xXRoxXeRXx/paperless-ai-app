@@ -96,6 +96,114 @@ void main() {
       final entries = await store.readAll();
       expect(entries.map((e) => e.message).toList(), ['still persisted']);
     });
+
+    test('appends without rewriting the file until a trim is due', () async {
+      await logFile.writeAsString('not-json-marker\n');
+      final store = FileAppLogStore(file: () async => logFile, maxEntries: 4);
+
+      for (var i = 0; i < 3; i++) {
+        await store.append(
+          AppLogEntry(
+            timestamp: DateTime.utc(2026, 11, 28, 12, 0, i),
+            level: AppLogLevel.info,
+            tag: 'test',
+            message: 'entry $i',
+          ),
+        );
+      }
+
+      // Existing bytes stay untouched on normal appends (no rewrite).
+      final beforeTrim = await logFile.readAsLines();
+      expect(beforeTrim.first, 'not-json-marker');
+      expect(beforeTrim, hasLength(4));
+
+      // The 4th append triggers periodic compaction, removing the marker.
+      await store.append(
+        AppLogEntry(
+          timestamp: DateTime.utc(2026, 11, 28, 12, 0, 3),
+          level: AppLogLevel.info,
+          tag: 'test',
+          message: 'entry 3',
+        ),
+      );
+
+      final afterTrim = await logFile.readAsLines();
+      expect(afterTrim.first, isNot('not-json-marker'));
+      expect(afterTrim, hasLength(4));
+      expect((await store.readAll()).map((e) => e.message).toList(), [
+        'entry 0',
+        'entry 1',
+        'entry 2',
+        'entry 3',
+      ]);
+    });
+
+    test('enforces the 500-entry default limit across appends and compacts on disk', () async {
+      final store = FileAppLogStore(file: () async => logFile);
+
+      for (var i = 0; i < 550; i++) {
+        await store.append(
+          AppLogEntry(
+            timestamp: DateTime.utc(2026, 11, 28).add(Duration(seconds: i)),
+            level: AppLogLevel.info,
+            tag: 'test',
+            message: 'entry $i',
+          ),
+        );
+      }
+
+      final entries = await store.readAll();
+      expect(entries, hasLength(FileAppLogStore.defaultMaxEntries));
+      expect(entries.first.message, 'entry 50');
+      expect(entries.last.message, 'entry 549');
+
+      // Append up to 1000 total to trigger the second compaction.
+      for (var i = 550; i < 1000; i++) {
+        await store.append(
+          AppLogEntry(
+            timestamp: DateTime.utc(2026, 11, 28).add(Duration(seconds: i)),
+            level: AppLogLevel.info,
+            tag: 'test',
+            message: 'entry $i',
+          ),
+        );
+      }
+
+      final rawLines = await logFile.readAsLines();
+      expect(rawLines, hasLength(FileAppLogStore.defaultMaxEntries));
+      final latest = await store.readAll();
+      expect(latest.first.message, 'entry 500');
+      expect(latest.last.message, 'entry 999');
+    });
+
+    test('trims an oversized pre-existing file on the first append', () async {
+      final storeA = FileAppLogStore(file: () async => logFile, maxEntries: 2);
+      // Write a file larger than maxEntries * 512 bytes directly.
+      final bigEntry = AppLogEntry(
+        timestamp: DateTime.utc(2026, 11, 28, 12, 0, 0),
+        level: AppLogLevel.info,
+        tag: 'test',
+        message: 'x' * 300,
+        detail: 'd' * 900,
+      );
+      await storeA.append(bigEntry);
+      await storeA.append(bigEntry);
+
+      // New store instance sees an oversized file and trims on its first append.
+      final storeB = FileAppLogStore(file: () async => logFile, maxEntries: 2);
+      await storeB.append(
+        AppLogEntry(
+          timestamp: DateTime.utc(2026, 11, 28, 12, 0, 1),
+          level: AppLogLevel.info,
+          tag: 'test',
+          message: 'newest',
+        ),
+      );
+
+      final rawLines = await logFile.readAsLines();
+      expect(rawLines, hasLength(2));
+      expect((await storeB.readAll()).last.message, 'newest');
+    });
   });
 
   test('defaultAppLogFile places app_logs.jsonl in a dedicated logs subdirectory and removes legacy root file', () async {
