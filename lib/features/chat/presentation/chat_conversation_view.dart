@@ -14,6 +14,7 @@ import 'chat_answer_text.dart';
 import 'chat_controller.dart';
 import 'chat_empty_view.dart';
 import 'chat_message_actions.dart';
+import 'chat_scroll_anchor.dart';
 import 'chat_sources.dart';
 import 'chat_text.dart';
 
@@ -61,20 +62,12 @@ class ChatConversationView extends ConsumerStatefulWidget {
 }
 
 class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
-  /// How close to the end still counts as being at the bottom.
-  static const _bottomSlack = AppSpacingTokens.xxl;
-
   /// Room at the sides of the messages on a phone, as on the other
   /// screens.
   static const _sideGutter = AppSpacingTokens.md;
 
   final _scroll = ScrollController();
-
-  /// The user is at the bottom, so new text is followed.
-  bool _anchored = true;
-
-  /// The end of the conversation is farther away than [_bottomSlack].
-  bool _farFromEnd = false;
+  final _anchor = ChatScrollAnchor();
 
   @override
   void initState() {
@@ -89,15 +82,11 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
     super.dispose();
   }
 
-  void _setAnchored(bool anchored) {
-    if (anchored != _anchored) setState(() => _anchored = anchored);
-  }
-
   /// Keeps the end of the conversation in view after the next layout,
   /// again as long as the list's length is still settling.
   void _followBottom([int tries = 5]) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_anchored || !_scroll.hasClients) return;
+      if (!mounted || !_anchor.anchored || !_scroll.hasClients) return;
       final position = _scroll.position;
       if (position.pixels >= position.maxScrollExtent) return;
       _scroll.jumpTo(position.maxScrollExtent);
@@ -106,43 +95,28 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
   }
 
   void _onChanged(ChatConversation? before, ChatConversation now) {
-    final previous = before?.messages ?? const <ChatMessage>[];
-    // A question was just asked (or asked again): show its answer.
-    final asked = now.isAnswering && !(before?.isAnswering ?? false);
-    // Another conversation was opened, or a new one started.
-    final replaced =
-        now.messages.length < previous.length ||
-        (previous.isNotEmpty &&
-            now.messages.isNotEmpty &&
-            !identical(previous.first, now.messages.first));
-    if (asked || replaced) _setAnchored(true);
-    if (_anchored) _followBottom();
-  }
-
-  /// Notes whether the end is out of reach, after a scroll or when the
-  /// content grows or shrinks.
-  void _measure(ScrollMetrics metrics) {
-    final far = metrics.extentAfter > _bottomSlack;
-    if (far != _farFromEnd) setState(() => _farFromEnd = far);
+    final result = _anchor.onConversationChanged(before, now);
+    if (result.changed) setState(() {});
+    if (result.shouldFollow) _followBottom();
   }
 
   bool _onMetricsChanged(ScrollMetricsNotification notification) {
-    if (notification.depth == 0) _measure(notification.metrics);
+    if (notification.depth == 0 &&
+        _anchor.onMetrics(extentAfter: notification.metrics.extentAfter)) {
+      setState(() {});
+    }
     return false;
   }
 
   bool _onScroll(ScrollNotification notification) {
     if (notification.depth != 0) return false;
-    _measure(notification.metrics);
-    if (notification is! ScrollUpdateNotification) return false;
-    final delta = notification.scrollDelta ?? 0;
-    if (delta < 0) {
-      // Up, towards older messages: stop following at once.
-      _setAnchored(false);
-    } else if (delta > 0 && notification.metrics.extentAfter <= _bottomSlack) {
-      // Back down at the end: follow again.
-      _setAnchored(true);
-    }
+    final changed = notification is ScrollUpdateNotification
+        ? _anchor.onScrollUpdate(
+            delta: notification.scrollDelta ?? 0,
+            extentAfter: notification.metrics.extentAfter,
+          )
+        : _anchor.onMetrics(extentAfter: notification.metrics.extentAfter);
+    if (changed) setState(() {});
     return false;
   }
 
@@ -160,7 +134,7 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
   /// Scrolls down to the latest message and follows it again; at once
   /// when the device asks for less motion.
   Future<void> _jumpToLatest() async {
-    _setAnchored(true);
+    if (_anchor.anchor()) setState(() {});
     if (!_scroll.hasClients) return;
     final end = _scroll.position.maxScrollExtent;
     if (MediaQuery.disableAnimationsOf(context)) {
@@ -285,13 +259,13 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
                             ScaleTransition(scale: animation, child: child),
                         // Following may pause on a nudge up; the button
                         // waits until the end is actually out of reach.
-                        child: _anchored || !_farFromEnd
-                            ? const SizedBox.shrink()
-                            : AppIconButton.tonal(
+                        child: _anchor.showJumpToLatest
+                            ? AppIconButton.tonal(
                                 icon: Icons.arrow_downward,
                                 tooltip: l10n.chatJumpToLatest,
                                 onPressed: _jumpToLatest,
-                              ),
+                              )
+                            : const SizedBox.shrink(),
                       ),
                     ),
                   ],
