@@ -6,6 +6,8 @@
   "navChat": "Chat",
   "navCalendar": "Kalender",
   "navMenuOpen": "Navigationsmenü öffnen",
+  "navMenuOpenUploadsRunning": "Navigationsmenü öffnen, Uploads laufen",
+  "navMenuOpenUploadsFailed": "Navigationsmenü öffnen, Upload fehlgeschlagen",
   "navMenuClose": "Navigationsmenü schließen",
   "navMenuLabel": "Navigationsmenü",
   "startWelcome": "Willkommen bei Paperless-AI",

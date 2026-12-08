@@ -24,6 +24,14 @@
   "@navMenuOpen": {
     "description": "Tooltip of the menu icon button that opens the modal navigation rail."
   },
+  "navMenuOpenUploadsRunning": "Open navigation menu, uploads running",
+  "@navMenuOpenUploadsRunning": {
+    "description": "Screen-reader label for the navigation menu button while uploads are in progress."
+  },
+  "navMenuOpenUploadsFailed": "Open navigation menu, upload failed",
+  "@navMenuOpenUploadsFailed": {
+    "description": "Screen-reader label for the navigation menu button when one or more uploads failed."
+  },
   "navMenuClose": "Close navigation menu",
   "@navMenuClose": {
     "description": "Tooltip of the button inside the modal navigation rail that closes it."

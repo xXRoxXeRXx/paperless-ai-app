@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/upload/upload_queue_store.dart';
 import 'package:paperless_ai/core/widgets/app_brand.dart';
 import 'package:paperless_ai/core/widgets/app_navigation_rail.dart';
+import 'package:paperless_ai/features/shell/presentation/app_shell.dart';
+import 'package:paperless_ai/l10n/generated/app_localizations.dart';
 
 import '../../support/app_shell.dart';
 import '../../support/fake_chat_history_store.dart';
@@ -383,4 +385,65 @@ void main() {
       },
     );
   }
+
+  testWidgets('menu button semantics announce upload status only while the '
+      'dot shows', (tester) async {
+    Future<void> pumpMenu({
+      required bool showStatusDot,
+      bool statusIsError = false,
+    }) => tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: AppShellMenu(
+            open: () {},
+            showStatusDot: showStatusDot,
+            statusIsError: statusIsError,
+            child: const AppShellMenuButton(),
+          ),
+        ),
+      ),
+    );
+
+    final semantics = tester.ensureSemantics();
+    try {
+      await pumpMenu(showStatusDot: false);
+      expect(
+        tester.getSemantics(find.byType(AppShellMenuButton)),
+        matchesSemantics(
+          isButton: true,
+          isFocusable: true,
+          hasEnabledState: true,
+          isEnabled: true,
+          hasTapAction: true,
+          hasFocusAction: true,
+          tooltip: 'Open navigation menu',
+        ),
+      );
+
+      await pumpMenu(showStatusDot: true, statusIsError: false);
+      expect(
+        tester.getSemantics(find.byType(AppShellMenuButton)),
+        matchesSemantics(
+          isButton: true,
+          hasTapAction: true,
+          label: 'Open navigation menu, uploads running',
+        ),
+      );
+
+      await pumpMenu(showStatusDot: true, statusIsError: true);
+      expect(
+        tester.getSemantics(find.byType(AppShellMenuButton)),
+        matchesSemantics(
+          isButton: true,
+          hasTapAction: true,
+          label: 'Open navigation menu, upload failed',
+        ),
+      );
+    } finally {
+      semantics.dispose();
+    }
+  });
 }

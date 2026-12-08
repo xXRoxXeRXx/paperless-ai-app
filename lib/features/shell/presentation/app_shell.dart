@@ -65,28 +65,38 @@ class AppShellMenuButton extends StatelessWidget {
       onPressed: menu.open,
     );
     if (!menu.showStatusDot) return button;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        button,
-        PositionedDirectional(
-          top: AppNavigationRailTokens.menuStatusDotInset,
-          end: AppNavigationRailTokens.menuStatusDotInset,
-          child: IgnorePointer(
-            child: ExcludeSemantics(
-              child: Container(
-                key: const Key('appShellMenuStatusDot'),
-                width: AppNavigationRailTokens.menuStatusDotSize,
-                height: AppNavigationRailTokens.menuStatusDotSize,
-                decoration: BoxDecoration(
-                  color: menu.statusIsError ? colors.error : colors.primary,
-                  shape: BoxShape.circle,
+    final statusLabel = menu.statusIsError
+        ? l10n.navMenuOpenUploadsFailed
+        : l10n.navMenuOpenUploadsRunning;
+    return Semantics(
+      container: true,
+      button: true,
+      label: statusLabel,
+      onTap: menu.open,
+      excludeSemantics: true,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          button,
+          PositionedDirectional(
+            top: AppNavigationRailTokens.menuStatusDotInset,
+            end: AppNavigationRailTokens.menuStatusDotInset,
+            child: IgnorePointer(
+              child: ExcludeSemantics(
+                child: Container(
+                  key: const Key('appShellMenuStatusDot'),
+                  width: AppNavigationRailTokens.menuStatusDotSize,
+                  height: AppNavigationRailTokens.menuStatusDotSize,
+                  decoration: BoxDecoration(
+                    color: menu.statusIsError ? colors.error : colors.primary,
+                    shape: BoxShape.circle,
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
