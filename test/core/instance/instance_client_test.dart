@@ -742,6 +742,42 @@ void main() {
       expect(cancelled, isTrue);
     });
 
+    test('a wrong content type is not Paperless-AI, and the connection is '
+        'closed by the time the error arrives', () async {
+      var cancelled = false;
+      final controller = StreamController<Uint8List>(
+        onCancel: () => cancelled = true,
+      );
+      addTearDown(controller.close);
+      final client = InstanceClient(
+        url: InstanceUrl.parse(FakeInstance.baseUrl),
+        apiKey: FakeInstance.validKey,
+        httpAdapter: _FixedResponseAdapter.stream(
+          statusCode: 200,
+          contentType: 'text/html',
+          stream: controller.stream,
+        ),
+      );
+
+      final errors = <Object>[];
+      var closedOnError = false;
+      final ended = Completer<void>();
+      client
+          .postEventStream('/api/rag/chat', {'question': 'q'})
+          .listen(
+            (_) => fail('no data expected'),
+            onError: (Object e) {
+              errors.add(e);
+              closedOnError = cancelled;
+            },
+            onDone: ended.complete,
+          );
+      await ended.future;
+
+      expect(errors.single, isA<NotPaperlessAiError>());
+      expect(closedOnError, isTrue);
+    });
+
     test('handles multi-byte UTF-8 split across the 64 KB error cap', () async {
       // Place a 3-byte UTF-8 sequence (U+20AC '€') starting at byte 65535
       // so the 64 KB cap slices through the middle of the character.

@@ -466,6 +466,9 @@ class InstanceClient {
   /// answering further.
   Stream<String> postEventStream(String path, Object? body) {
     final cancel = CancelToken();
+    // Set when the listener stops, as opposed to the client cancelling
+    // [cancel] itself to close an answer it rejects.
+    var stopped = false;
     StreamSubscription<String>? subscription;
     late final StreamController<String> out;
 
@@ -489,6 +492,8 @@ class InstanceClient {
               Headers.contentTypeHeader,
             );
             if (!(contentType?.contains('text/event-stream') ?? false)) {
+              // Close the connection: the answer is never read.
+              cancel.cancel();
               throw const NotPaperlessAiError();
             }
             return response;
@@ -496,7 +501,7 @@ class InstanceClient {
           method: 'POST',
           path: path,
         );
-        if (cancel.isCancelled) {
+        if (stopped) {
           // Stopped while waiting for the answer: close it unread.
           await response.data?.stream.listen(null).cancel();
           await out.close();
@@ -520,7 +525,7 @@ class InstanceClient {
               cancelOnError: true,
             );
       } on Object catch (e, s) {
-        if (!cancel.isCancelled) out.addError(e, s);
+        if (!stopped) out.addError(e, s);
         await out.close();
       }
     }
@@ -530,6 +535,7 @@ class InstanceClient {
       onPause: () => subscription?.pause(),
       onResume: () => subscription?.resume(),
       onCancel: () async {
+        stopped = true;
         cancel.cancel();
         await subscription?.cancel();
       },
