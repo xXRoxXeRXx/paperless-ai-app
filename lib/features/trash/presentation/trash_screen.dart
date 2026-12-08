@@ -11,6 +11,7 @@ import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_menu_button.dart';
 import '../../../core/widgets/app_refresh.dart';
 import '../../../core/widgets/app_segmented_list.dart';
+import '../../../core/widgets/app_selection_check_avatar.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../documents/presentation/document_list_controller.dart';
@@ -397,7 +398,6 @@ class _TrashListRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final colors = Theme.of(context).colorScheme;
     final metadata = ref.watch(documentMetadataProvider).value;
     final correspondent = item.correspondentId == null
         ? null
@@ -409,17 +409,7 @@ class _TrashListRow extends ConsumerWidget {
 
     Widget leading;
     if (selectionMode && selected) {
-      leading = SizedBox.square(
-        dimension: AppListTokens.leadingImage,
-        child: Center(
-          child: CircleAvatar(
-            radius: AppListTokens.leadingAvatar / 2,
-            backgroundColor: colors.primary,
-            foregroundColor: colors.onPrimary,
-            child: const Icon(Icons.check),
-          ),
-        ),
-      );
+      leading = const AppSelectionCheckAvatar();
     } else {
       leading = DocumentThumbnail.listImage(item.id);
       if (selectionMode && !selectable) {

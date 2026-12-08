@@ -6,6 +6,7 @@ import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_button_group.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
+import '../../../core/widgets/app_fab.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_menu_button.dart';
 import '../../../core/widgets/app_menu_chip.dart';
@@ -177,12 +178,12 @@ class _MetadataScreenState extends ConsumerState<MetadataScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.metadataTitle)),
       floatingActionButton: canCreate
-          ? FloatingActionButton(
+          ? AppFab(
+              icon: Icons.add,
               onPressed: _actionBusy
                   ? null
                   : () => _openEditor(caps, defaultLibraryId: activeLibraryId),
               tooltip: _addTooltip(l10n, _kind),
-              child: const Icon(Icons.add),
             )
           : null,
       body: _buildBody(

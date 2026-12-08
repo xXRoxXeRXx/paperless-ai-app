@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/clock/now.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_list_item.dart';
+import '../../../core/widgets/app_selection_check_avatar.dart';
 import '../../../core/widgets/snippet_text.dart';
 import '../data/document.dart';
 import 'document_list_controller.dart';
@@ -130,7 +131,6 @@ class DocumentListRow extends ConsumerWidget {
     );
     final now = ref.watch(nowProvider)();
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
 
     String? resolvedCorrespondent = correspondent;
     List<String> resolvedTagNames = tagNames;
@@ -152,17 +152,7 @@ class DocumentListRow extends ConsumerWidget {
 
     Widget leading;
     if (selectionMode && interaction.isMultiSelected) {
-      leading = SizedBox.square(
-        dimension: AppListTokens.leadingImage,
-        child: Center(
-          child: CircleAvatar(
-            radius: AppListTokens.leadingAvatar / 2,
-            backgroundColor: colors.primary,
-            foregroundColor: colors.onPrimary,
-            child: const Icon(Icons.check),
-          ),
-        ),
-      );
+      leading = const AppSelectionCheckAvatar();
     } else {
       leading = DocumentThumbnail.listImage(id);
       if (selectionMode && !canSelect) {

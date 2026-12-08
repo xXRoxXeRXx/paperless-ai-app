@@ -10,6 +10,7 @@ import '../../../core/widgets/app_choice_list_item.dart';
 import '../../../core/widgets/app_outlined_text_field.dart';
 import '../../../core/widgets/app_section_heading.dart';
 import '../../../core/widgets/app_segmented_list.dart';
+import '../../../core/widgets/app_tap_target.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/metadata_repository.dart';
 
@@ -296,7 +297,7 @@ class _ColorSwatch extends StatelessWidget {
       label: label,
       child: Tooltip(
         message: label,
-        child: InkWell(
+        child: AppTapTarget.ink(
           onTap: enabled ? onTap : null,
           customBorder: const CircleBorder(),
           child: SizedBox(

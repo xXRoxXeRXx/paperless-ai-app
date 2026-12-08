@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_fab.dart';
 import '../../../core/widgets/app_tap_target.dart';
 import '../../../core/widgets/pixel_snapped.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -213,8 +214,9 @@ class _ToggleButton extends StatelessWidget {
       animation: progress,
       builder: (context, _) {
         final t = AppMotionTokens.standard.transform(progress.value);
-        return FloatingActionButton(
+        return AppFab(
           key: const Key('add-document-fab'),
+          icon: t < 0.5 ? Icons.add : Icons.close,
           heroTag: null,
           backgroundColor: Color.lerp(
             colors.primaryContainer,
@@ -233,7 +235,6 @@ class _ToggleButton extends StatelessWidget {
           ),
           tooltip: open ? l10n.addDocumentClose : l10n.addDocumentOpen,
           onPressed: onPressed,
-          child: Icon(t < 0.5 ? Icons.add : Icons.close),
         );
       },
     );
@@ -264,22 +265,7 @@ class _MenuItem extends StatelessWidget {
     // Snapped on its own, so its left edge, and the label after it, lands
     // on a whole physical pixel although the label's width does not.
     final item = PixelSnapped(
-      child: FloatingActionButton.extended(
-        heroTag: null,
-        elevation: 0,
-        focusElevation: 0,
-        hoverElevation: 0,
-        highlightElevation: 0,
-        shape: const StadiumBorder(),
-        extendedPadding: const EdgeInsets.symmetric(
-          horizontal: AppSpacingTokens.lg,
-        ),
-        extendedIconLabelSpacing: AppSpacingTokens.sm,
-        extendedTextStyle: Theme.of(context).textTheme.titleMedium,
-        onPressed: onPressed,
-        icon: Icon(icon),
-        label: Text(label),
-      ),
+      child: AppFab.menuItem(icon: icon, label: label, onPressed: onPressed),
     );
     final entrance = animation;
     if (entrance == null) return item;
