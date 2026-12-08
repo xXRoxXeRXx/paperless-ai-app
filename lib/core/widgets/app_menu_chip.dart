@@ -8,14 +8,14 @@ import 'app_menu_button.dart';
 /// to. The first option is the unfiltered one (such as "All Libraries");
 /// any other choice is a filter in effect, so the chip shows selected.
 class AppMenuChip<T> extends StatelessWidget {
-  const AppMenuChip({
+  AppMenuChip({
     super.key,
     required this.icon,
     required this.tooltip,
     required this.options,
     required this.selected,
     required this.onSelected,
-  });
+  }) : assert(options.isNotEmpty, 'AppMenuChip requires at least one option');
 
   final IconData icon;
   final String tooltip;

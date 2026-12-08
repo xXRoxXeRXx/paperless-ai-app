@@ -9,7 +9,7 @@ import '../theme/app_tokens.dart';
 /// button. Feature code uses this wrapper, never a raw [TextField] or
 /// [SearchBar], for searching.
 class AppSearchField extends StatelessWidget {
-  const AppSearchField({
+  AppSearchField({
     super.key,
     required this.controller,
     required this.hint,
@@ -23,7 +23,10 @@ class AppSearchField extends StatelessWidget {
     this.textAlign = TextAlign.start,
     this.autoFocus = false,
     this.focusNode,
-  });
+  }) : assert(
+         textAlign == TextAlign.start || (leading == null && trailing.isEmpty),
+         'leading and trailing are only supported with TextAlign.start',
+       );
 
   final TextEditingController controller;
   final String hint;

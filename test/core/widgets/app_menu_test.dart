@@ -297,6 +297,19 @@ void main() {
     expect(chosen, isNull);
   });
 
+  testWidgets('AppMenuChip rejects an empty options list', (tester) async {
+    expect(
+      () => AppMenuChip<int?>(
+        icon: Icons.folder_copy_outlined,
+        tooltip: 'Library',
+        options: const [],
+        selected: null,
+        onSelected: (_) {},
+      ),
+      throwsAssertionError,
+    );
+  });
+
   testWidgets('dark mode uses the dark colour roles', (tester) async {
     final dark = AppTheme.dark();
     await tester.pumpWidget(
