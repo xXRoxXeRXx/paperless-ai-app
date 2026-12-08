@@ -357,6 +357,7 @@
   "cameraDeniedTitle": "Kamerazugriff ist aus",
   "cameraDeniedBody": "Erlaube Paperless-AI in den Systemeinstellungen den Zugriff auf die Kamera, um Papier zu scannen.",
   "cameraOpenSettings": "Einstellungen öffnen",
+  "shareUploadNotAllowed": "Die geteilten Dateien wurden nicht hochgeladen. {reason}",
   "shareNothingToUpload": "Nichts zum Hochladen: Nur PDFs und Bilder lassen sich hinzufügen.",
   "uploadScan": "Papier scannen",
   "appLockLockedTitle": "Paperless-AI ist gesperrt",

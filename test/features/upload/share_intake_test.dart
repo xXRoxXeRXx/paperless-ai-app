@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
@@ -102,6 +104,62 @@ void main() {
     await tester.pumpAndSettle();
     expect(instance.uploads, isEmpty);
     await signInFromStart(tester);
+
+    expect(instance.uploads.map((u) => u.fileName), ['Letter.pdf']);
+  });
+
+  testWidgets('a share without the upload Capability uploads nothing and '
+      'says why', (tester) async {
+    final instance = FakeInstance();
+    instance.keys[FakeInstance.validKey] = const FakeApiKey(
+      scopes: {'read', 'write', 'delete', 'metadata', 'chat'},
+    );
+    final intake = FakeShareIntake();
+    await pumpTestApp(
+      tester,
+      locale: const Locale('en'),
+      instance: instance,
+      store: FakeCredentialStore(_credentials),
+      shareIntake: intake,
+    );
+
+    intake.share([fakeUploadFile('Letter.pdf')]);
+    await tester.pumpAndSettle();
+
+    expect(instance.uploads, isEmpty);
+    expect(find.text('Uploading 1 file…'), findsNothing);
+    expect(
+      find.text(
+        'The shared files were not uploaded. Your API Key lacks the upload '
+        'permission.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('files shared while Capabilities are detected wait, then '
+      'upload once upload is allowed', (tester) async {
+    final detection = Completer<void>();
+    final instance = FakeInstance()
+      ..holdRequest = (request) =>
+          request.method == 'GET' && request.uri.path == '/api/libraries'
+          ? detection.future
+          : null;
+    await pumpTestApp(
+      tester,
+      locale: const Locale('en'),
+      instance: instance,
+      store: FakeCredentialStore(_credentials),
+      shareIntake: FakeShareIntake(initial: [fakeUploadFile('Letter.pdf')]),
+      settle: false,
+    );
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(instance.uploads, isEmpty);
+
+    detection.complete();
+    await tester.pumpAndSettle();
 
     expect(instance.uploads.map((u) => u.fileName), ['Letter.pdf']);
   });

@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/app_messenger.dart';
 import '../../../app/router.dart';
+import '../../../core/capabilities/capabilities.dart';
+import '../../../core/capabilities/capabilities_text.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/upload/share_intake.dart';
 import '../../../core/upload/upload_file.dart';
@@ -12,7 +14,9 @@ import 'upload_entry.dart';
 /// Takes the files other apps share, at app start or while it runs, and
 /// opens them in the upload form of the active Account once the app is
 /// connected and past its start-up screen. Shares that arrive before that
-/// wait here, and so do shares while another Account is being added.
+/// wait here, and so do shares while another Account is being added or
+/// its Capabilities are being detected. Without the upload Capability the
+/// files are dropped and the user is told why.
 class SharedFilesInbox {
   SharedFilesInbox(this._ref) {
     final intake = _ref.read(shareIntakeProvider);
@@ -21,6 +25,7 @@ class SharedFilesInbox {
 
     final router = _ref.read(routerProvider);
     router.routerDelegate.addListener(_deliverLater);
+    _ref.listen(capabilitiesProvider, (_, _) => _deliverLater());
     _ref.onDispose(() {
       router.routerDelegate.removeListener(_deliverLater);
       unawaited(_subscription.cancel());
@@ -59,8 +64,28 @@ class SharedFilesInbox {
     if (!connected || !location.startsWith(AppRoutes.home)) return;
     // While another Account is being added, the files wait for it.
     if (location == AppRoutes.addAccount) return;
+    // Until the Capabilities of this connection are known, or known again
+    // after detection failed, the files wait for them.
+    final caps = _ref.read(capabilitiesProvider).current;
+    if (caps == null) return;
     final files = List.of(_waiting);
     _waiting.clear();
+    final upload = caps.upload;
+    if (!upload.isAvailable) {
+      // Staged, they would only fail to upload.
+      _ref
+          .read(appMessengerProvider)
+          .show(
+            (l10n) => l10n.shareUploadNotAllowed(
+              unavailableReasonText(
+                l10n,
+                upload,
+                missingPermission: l10n.accessUploadMissingPermission,
+              )!,
+            ),
+          );
+      return;
+    }
     unawaited(_ref.read(uploadEntryProvider).enqueue(files));
   }
 }

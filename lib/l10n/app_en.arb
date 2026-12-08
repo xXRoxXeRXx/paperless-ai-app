@@ -1616,6 +1616,15 @@
   "@cameraOpenSettings": {
     "description": "Opens the app's page in the system settings."
   },
+  "shareUploadNotAllowed": "The shared files were not uploaded. {reason}",
+  "@shareUploadNotAllowed": {
+    "description": "Snackbar when files are shared to the app but the Account may not upload; reason says why.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "shareNothingToUpload": "Nothing to upload: only PDFs and images can be added.",
   "@shareNothingToUpload": {
     "description": "Shown when another app shared files to this app, but none of them is a PDF or an image."
