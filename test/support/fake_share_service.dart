@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:paperless_ai/core/share/share_service.dart';
@@ -27,6 +28,9 @@ class FakeShareService implements ShareService {
 
   /// How often [clear] was called.
   int clears = 0;
+
+  /// When set, [clear] waits for it after counting the call.
+  Completer<void>? holdClear;
 
   @override
   Future<void> share(SharedFile file) async {
@@ -87,5 +91,6 @@ class FakeShareService implements ShareService {
   @override
   Future<void> clear() async {
     clears++;
+    await holdClear?.future;
   }
 }

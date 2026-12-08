@@ -215,6 +215,10 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     Credentials credentials, {
     required bool revokeOnFailure,
   }) async {
+    final previous = switch (state.value) {
+      Connected(:final account) => account.id,
+      _ => null,
+    };
     final (session, account, replaced) = await _withCredentialsClient(
       credentials,
       (client) async {
@@ -237,6 +241,10 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
       await _withCredentialsClient(replaced, _signOutBestEffort);
     }
 
+    if (account.id != previous) {
+      // Files handed to other apps belong to the Account left.
+      await ref.read(shareServiceProvider).clear();
+    }
     state = AsyncData(
       Connected(
         account: account,
@@ -370,8 +378,10 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
         return;
       }
     }
-    await _clearAllLocalData([if (status is Connected) status.account.id]);
+    // Disconnect first, so nothing of the signed-out Account (such as its
+    // upload queue) still writes to its data once that is cleared.
     state = const AsyncData(Disconnected());
+    await _clearAllLocalData([if (status is Connected) status.account.id]);
   }
 }
 

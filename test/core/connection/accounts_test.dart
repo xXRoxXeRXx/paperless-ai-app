@@ -19,6 +19,7 @@ import '../../support/fake_app_log_store.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/fake_preference_store.dart';
+import '../../support/fake_share_service.dart';
 import '../../support/test_container.dart';
 
 void main() {
@@ -29,6 +30,7 @@ void main() {
   late FakeAccountStores accountStores;
   late FakePreferenceStore preferences;
   late FakeAppLogStore logs;
+  late FakeShareService share;
 
   final url = InstanceUrl.parse(FakeInstance.baseUrl);
 
@@ -39,6 +41,7 @@ void main() {
     accountStores = FakeAccountStores();
     preferences = FakePreferenceStore();
     logs = FakeAppLogStore();
+    share = FakeShareService();
   });
 
   ProviderContainer makeContainer() => testContainer(
@@ -47,6 +50,7 @@ void main() {
     accountStores: accountStores,
     preferences: preferences,
     logs: logs,
+    share: share,
   );
 
   ConnectionController controllerOf(ProviderContainer c) =>
@@ -81,6 +85,65 @@ void main() {
     expect(store.accounts.accounts, hasLength(2));
     expect(store.accounts.activeId, status.account.id);
     expect(instance.keys.containsKey(FakeInstance.validKey), isTrue);
+  });
+
+  test('signing in to another Account deletes the files handed to other '
+      'apps, which belong to the Account left', () async {
+    final container = makeContainer();
+    await container.read(connectionControllerProvider.future);
+    expect(share.clears, 0);
+
+    await controllerOf(container).signIn(
+      url: url,
+      username: FakeInstance.validUsername,
+      password: FakeInstance.validPassword,
+    );
+
+    expect(share.clears, 1);
+  });
+
+  test('signing out of the last Account while an upload runs writes no '
+      'Account data once it is deleted', () async {
+    final container = makeContainer();
+    container.listen(uploadControllerProvider, (_, _) {});
+    await container.read(connectionControllerProvider.future);
+    await container.read(capabilitiesProvider.future);
+    instance.uploadGate = Completer<void>();
+    final bytes = Uint8List.fromList([1, 2, 3]);
+    await container.read(uploadControllerProvider.notifier).enqueue([
+      UploadFile(
+        name: 'Letter.pdf',
+        mimeType: 'application/pdf',
+        length: bytes.length,
+        openRead: () => Stream.value(bytes),
+      ),
+    ]);
+    await pumpEventQueue();
+    expect(
+      container.read(uploadControllerProvider).items.single.stage,
+      UploadStage.sending,
+    );
+
+    // The upload finishes while the local data is being deleted.
+    share.holdClear = Completer<void>();
+    final signingOut = controllerOf(container).disconnect();
+    await pumpEventQueue();
+    expect(share.clears, 1);
+    instance.uploadGate!.complete();
+    await pumpEventQueue();
+    share.holdClear!.complete();
+    await signingOut;
+    await pumpEventQueue();
+
+    expect(
+      container.read(connectionControllerProvider).value,
+      isA<Disconnected>(),
+    );
+    expect(
+      await UploadQueueStore(preferences, accountId: Account.legacyId).read(),
+      isEmpty,
+    );
+    expect(store.accounts.accounts, isEmpty);
   });
 
   test('signing in again as the same user at the same Instance replaces '
