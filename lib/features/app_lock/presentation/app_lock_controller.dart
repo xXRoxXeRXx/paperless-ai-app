@@ -112,9 +112,13 @@ class AppLockController extends AsyncNotifier<AppLockState> {
 
   /// Turns the lock on once the device confirms the owner, so nobody turns
   /// it on who could not unlock it again.
+  /// A second call while the prompt is open (a double tap) is cancelled.
   Future<AppLockEnableResult> enable(AuthPrompt prompt) async {
+    if (_authenticating) return AppLockEnableResult.cancelled;
     final method = await _authenticator.available();
     if (method == UnlockMethod.none) return AppLockEnableResult.noScreenLock;
+    // Checked again: another call may have opened the prompt meanwhile.
+    if (_authenticating) return AppLockEnableResult.cancelled;
     if (!await _authenticate(prompt)) return AppLockEnableResult.cancelled;
     final current = await future;
     await _save(current.settings.copyWith(enabled: true), method: method);
@@ -127,6 +131,8 @@ class AppLockController extends AsyncNotifier<AppLockState> {
     if (_authenticating) return;
     if (!(await future).settings.enabled) return;
     final method = await _authenticator.available();
+    // Checked again: another call may have opened the prompt meanwhile.
+    if (_authenticating) return;
     if (method != UnlockMethod.none && !await _authenticate(prompt)) return;
     final current = await future;
     await _save(current.settings.copyWith(enabled: false));
