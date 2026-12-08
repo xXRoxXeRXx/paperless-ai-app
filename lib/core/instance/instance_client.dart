@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -10,7 +9,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../credentials/credentials.dart';
 import '../upload/upload_file.dart';
 import 'cursor_page.dart';
+import 'instance_download.dart';
 import 'instance_error.dart';
+import 'instance_response_parser.dart' as parser;
 import 'instance_url.dart';
 
 /// A file the Instance sent (a thumbnail or a Document file).
@@ -82,7 +83,7 @@ class InstanceClient {
     DateTime Function()? now,
     @visibleForTesting String Function(List<int> bytes)? decodeErrorBytes,
   }) : _now = now ?? DateTime.now,
-       _decodeErrorBytes = decodeErrorBytes ?? _defaultDecodeErrorBytes,
+       _decodeErrorBytes = decodeErrorBytes ?? parser.decodeErrorBytes,
        _dio = Dio(
          BaseOptions(
            connectTimeout: timeout,
@@ -202,7 +203,7 @@ class InstanceClient {
             headers: {'accept': '*/*'},
           );
           final data = response.data ?? const <int>[];
-          if (!_isSuccess(response.statusCode ?? 0)) {
+          if (!parser.isSuccessStatus(response.statusCode ?? 0)) {
             _expectSuccess(response, _decodeErrorBytes(data));
           }
           final contentType = response.headers.value(Headers.contentTypeHeader);
@@ -249,8 +250,8 @@ class InstanceClient {
           receiveTimeout: receiveTimeout,
           cancelToken: cancelToken?._dioToken,
         );
-        if (!_isSuccess(response.statusCode ?? 0)) {
-          _expectSuccess(response, await _readErrorText(response.data));
+        if (!parser.isSuccessStatus(response.statusCode ?? 0)) {
+          _expectSuccess(response, await parser.readErrorText(response.data));
         }
         final contentType = response.headers.value(Headers.contentTypeHeader);
         if (contentType?.contains('text/html') ?? false) {
@@ -263,124 +264,14 @@ class InstanceClient {
       path: path,
     );
 
-    if (cancelToken?.isCancelled ?? false) {
-      await response.data?.stream.listen(null).cancel();
-      throw const InstanceRequestCancelled();
-    }
-
-    final contentType = response.headers
-        .value(Headers.contentTypeHeader)
-        ?.split(';')
-        .first
-        .trim();
-    final contentLength =
-        int.tryParse(
-          response.headers.value(Headers.contentLengthHeader) ?? '',
-        ) ??
-        -1;
-    final fileName = _parseContentDispositionFileName(
-      response.headers.value('content-disposition'),
+    return streamResponseToFile(
+      response: response,
+      target: target,
+      path: path,
+      cancelToken: cancelToken?._dioToken,
+      onProgress: onProgress,
+      onError: _onError,
     );
-
-    final IOSink sink;
-    try {
-      sink = target.openWrite();
-    } catch (_) {
-      await response.data?.stream.listen(null).cancel();
-      rethrow;
-    }
-    final completer = Completer<void>();
-    var received = 0;
-    StreamSubscription<Uint8List>? subscription;
-
-    void finishWithError(Object error, [StackTrace? stack]) {
-      if (!completer.isCompleted) {
-        completer.completeError(error, stack);
-      }
-    }
-
-    // Observe sink errors (for example ENOSPC) while chunks are streaming so
-    // they do not become unhandled async errors before sink.flush().
-    sink.done.catchError((Object error, StackTrace stack) {
-      finishWithError(error, stack);
-    });
-
-    subscription = response.data!.stream.listen(
-      (chunk) {
-        if (cancelToken?.isCancelled ?? false) {
-          finishWithError(const InstanceRequestCancelled());
-          return;
-        }
-        sink.add(chunk);
-        received += chunk.length;
-        onProgress?.call(received, contentLength);
-      },
-      onError: (Object error, StackTrace stack) {
-        if (cancelToken?.isCancelled ?? false) {
-          finishWithError(const InstanceRequestCancelled(), stack);
-        } else {
-          final mapped = error is DioException
-              ? _mapException(error)
-              : const UnreachableError();
-          _onError?.call('GET', path, mapped);
-          finishWithError(mapped, stack);
-        }
-      },
-      onDone: () {
-        if (!completer.isCompleted) completer.complete();
-      },
-      cancelOnError: true,
-    );
-
-    cancelToken?._dioToken.whenCancel.then((_) {
-      subscription?.cancel();
-      finishWithError(const InstanceRequestCancelled());
-    });
-
-    try {
-      await completer.future;
-      await sink.flush();
-      await sink.close();
-      return InstanceDownloadedFile(
-        file: target,
-        contentType: contentType,
-        fileName: fileName,
-      );
-    } catch (_) {
-      await subscription.cancel();
-      try {
-        await sink.close();
-      } catch (_) {}
-      try {
-        if (await target.exists()) await target.delete();
-      } catch (_) {}
-      rethrow;
-    }
-  }
-
-  static String? _parseContentDispositionFileName(String? header) {
-    if (header == null || header.isEmpty) return null;
-    final utf8Match = RegExp(
-      r"filename\*\s*=\s*UTF-8''([^;\r\n]+)",
-      caseSensitive: false,
-    ).firstMatch(header);
-    if (utf8Match != null) {
-      try {
-        return Uri.decodeComponent(utf8Match.group(1)!.trim());
-      } on ArgumentError {
-        // Fall back to plain filename parameter.
-      }
-    }
-    final quotedMatch = RegExp(
-      r'filename\s*=\s*"([^"]+)"',
-      caseSensitive: false,
-    ).firstMatch(header);
-    if (quotedMatch != null) return quotedMatch.group(1)!.trim();
-    final bareMatch = RegExp(
-      r'filename\s*=\s*([^;\r\n]+)',
-      caseSensitive: false,
-    ).firstMatch(header);
-    return bareMatch?.group(1)?.trim();
   }
 
   /// `POST` a JSON body. Returns the decoded body. See [getJson] for
@@ -485,8 +376,11 @@ class InstanceClient {
               receiveTimeout: eventStreamIdleTimeout,
               cancelToken: cancel,
             );
-            if (!_isSuccess(response.statusCode ?? 0)) {
-              _expectSuccess(response, await _readErrorText(response.data));
+            if (!parser.isSuccessStatus(response.statusCode ?? 0)) {
+              _expectSuccess(
+                response,
+                await parser.readErrorText(response.data),
+              );
             }
             final contentType = response.headers.value(
               Headers.contentTypeHeader,
@@ -514,7 +408,7 @@ class InstanceClient {
               onError: (Object e, StackTrace s) {
                 out.addError(
                   e is DioException
-                      ? _mapException(e)
+                      ? parser.mapDioException(e)
                       : const UnreachableError(),
                   s,
                 );
@@ -541,35 +435,6 @@ class InstanceClient {
       },
     );
     return out.stream;
-  }
-
-  /// Maximum bytes decoded from a non-2xx error body when reading raw binary
-  /// or streamed responses, so an oversized error payload cannot exhaust memory.
-  static const _maxErrorBodyBytes = 64 * 1024;
-
-  static String _defaultDecodeErrorBytes(List<int> data) {
-    final slice = data.length <= _maxErrorBodyBytes
-        ? data
-        : data is Uint8List
-        ? Uint8List.sublistView(data, 0, _maxErrorBodyBytes)
-        : data.sublist(0, _maxErrorBodyBytes);
-    return utf8.decode(slice, allowMalformed: true);
-  }
-
-  static Future<String?> _readErrorText(ResponseBody? body) async {
-    if (body == null) return null;
-    final buffer = BytesBuilder(copy: false);
-    await for (final chunk in body.stream) {
-      final remaining = _maxErrorBodyBytes - buffer.length;
-      if (chunk.length <= remaining) {
-        buffer.add(chunk);
-      } else {
-        buffer.add(Uint8List.sublistView(chunk, 0, remaining));
-        break;
-      }
-      if (buffer.length >= _maxErrorBodyBytes) break;
-    }
-    return utf8.decode(buffer.takeBytes(), allowMalformed: true);
   }
 
   /// Releases the connection pool.
@@ -636,7 +501,7 @@ class InstanceClient {
     if (!(contentType?.contains('json') ?? false)) {
       throw const NotPaperlessAiError();
     }
-    return _jsonBody(contentType, response.data);
+    return parser.parseJsonBody(contentType, response.data);
   }
 
   /// Sends one request; a transport failure becomes an [InstanceError].
@@ -674,92 +539,10 @@ class InstanceClient {
       if (e.type == DioExceptionType.cancel) {
         throw const InstanceRequestCancelled();
       }
-      throw _mapException(e);
+      throw parser.mapDioException(e);
     }
   }
 
-  static bool _isSuccess(int status) => status >= 200 && status < 300;
-
-  /// Throws the matching [InstanceError] unless [response] has a 2xx
-  /// status. [text] is the body as text, read for the error details.
-  void _expectSuccess(Response<Object?> response, String? text) {
-    final status = response.statusCode ?? 0;
-    if (_isSuccess(status)) return;
-    _throwFor(
-      status: status,
-      json: _jsonBody(response.headers.value(Headers.contentTypeHeader), text),
-      retryAfter: response.headers.value('retry-after'),
-    );
-  }
-
-  static InstanceError _mapException(DioException e) {
-    final cause = e.error;
-    if (cause is HandshakeException || cause is TlsException) {
-      return const CertificateError();
-    }
-    return switch (e.type) {
-      DioExceptionType.connectionTimeout ||
-      DioExceptionType.sendTimeout ||
-      DioExceptionType.receiveTimeout => const TimeoutError(),
-      DioExceptionType.badCertificate => const CertificateError(),
-      _ => const UnreachableError(),
-    };
-  }
-
-  /// The decoded body when it is JSON, otherwise null.
-  static Object? _jsonBody(String? contentType, String? data) {
-    final isJson = contentType?.contains('json') ?? false;
-    if (!isJson || data == null || data.isEmpty) return null;
-    try {
-      return jsonDecode(data);
-    } on FormatException {
-      return null;
-    }
-  }
-
-  /// Throws the [InstanceError] for a non-2xx answer.
-  Never _throwFor({
-    required int status,
-    required Object? json,
-    required String? retryAfter,
-  }) {
-    final code = json is Map ? json['code'] as String? : null;
-    if (status >= 300 && status < 400) throw const NotPaperlessAiError();
-    if (status >= 500) throw InternalError(statusCode: status);
-    throw switch (status) {
-      401 => UnauthorizedError(code: code),
-      403 when code == 'scope_missing' => MissingScopeError(
-        scope: _scopeFrom(json),
-      ),
-      403 => ForbiddenError(code: code),
-      404 => NotFoundError(code: code),
-      409 => ConflictError(code: code),
-      429 => RateLimitedError(retryAfter: _retryAfter(retryAfter)),
-      _ => BadRequestError(statusCode: status, code: code),
-    };
-  }
-
-  /// The scope only appears in the message: `... the "read" scope`.
-  static ApiKeyScope? _scopeFrom(Object? json) {
-    final message = json is Map ? json['error'] : null;
-    if (message is! String) return null;
-    return ApiKeyScope.tryParse(
-      RegExp(r'"([a-z]+)" scope').firstMatch(message)?.group(1),
-    );
-  }
-
-  Duration? _retryAfter(String? header) {
-    final seconds = int.tryParse(header?.trim() ?? '');
-    if (seconds != null) return Duration(seconds: seconds < 1 ? 1 : seconds);
-    if (header == null) return null;
-    try {
-      final at = HttpDate.parse(header);
-      final wait = at.difference(_now());
-      return wait.isNegative ? const Duration(seconds: 1) : wait;
-    } on FormatException {
-      return null;
-    } on HttpException {
-      return null;
-    }
-  }
+  void _expectSuccess(Response<Object?> response, String? text) =>
+      parser.expectSuccessResponse(response, text, now: _now);
 }

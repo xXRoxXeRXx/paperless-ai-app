@@ -1,0 +1,167 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+
+import 'instance_error.dart';
+
+/// Maximum bytes decoded from a non-2xx error body when reading raw binary
+/// or streamed responses, so an oversized error payload cannot exhaust memory.
+const maxInstanceErrorBodyBytes = 64 * 1024;
+
+/// Whether [status] is a 2xx HTTP success code.
+bool isSuccessStatus(int status) => status >= 200 && status < 300;
+
+/// Decodes at most [maxInstanceErrorBodyBytes] of an error payload as UTF-8.
+String decodeErrorBytes(List<int> data) {
+  final slice = data.length <= maxInstanceErrorBodyBytes
+      ? data
+      : data is Uint8List
+      ? Uint8List.sublistView(data, 0, maxInstanceErrorBodyBytes)
+      : data.sublist(0, maxInstanceErrorBodyBytes);
+  return utf8.decode(slice, allowMalformed: true);
+}
+
+/// Reads at most [maxInstanceErrorBodyBytes] from a streamed error [body]
+/// and decodes them as UTF-8.
+Future<String?> readErrorText(ResponseBody? body) async {
+  if (body == null) return null;
+  final buffer = BytesBuilder(copy: false);
+  await for (final chunk in body.stream) {
+    final remaining = maxInstanceErrorBodyBytes - buffer.length;
+    if (chunk.length <= remaining) {
+      buffer.add(chunk);
+    } else {
+      buffer.add(Uint8List.sublistView(chunk, 0, remaining));
+      break;
+    }
+    if (buffer.length >= maxInstanceErrorBodyBytes) break;
+  }
+  return utf8.decode(buffer.takeBytes(), allowMalformed: true);
+}
+
+/// The decoded body when [contentType] indicates JSON and [data] is valid
+/// JSON, otherwise null.
+Object? parseJsonBody(String? contentType, String? data) {
+  final isJson = contentType?.contains('json') ?? false;
+  if (!isJson || data == null || data.isEmpty) return null;
+  try {
+    return jsonDecode(data);
+  } on FormatException {
+    return null;
+  }
+}
+
+/// Extracts the filename from a `Content-Disposition` header, preferring
+/// RFC 5987 `filename*=UTF-8''...` over quoted or bare `filename=`.
+String? parseContentDispositionFileName(String? header) {
+  if (header == null || header.isEmpty) return null;
+  final utf8Match = RegExp(
+    r"filename\*\s*=\s*UTF-8''([^;\r\n]+)",
+    caseSensitive: false,
+  ).firstMatch(header);
+  if (utf8Match != null) {
+    try {
+      return Uri.decodeComponent(utf8Match.group(1)!.trim());
+    } on ArgumentError {
+      // Fall back to plain filename parameter.
+    }
+  }
+  final quotedMatch = RegExp(
+    r'filename\s*=\s*"([^"]+)"',
+    caseSensitive: false,
+  ).firstMatch(header);
+  if (quotedMatch != null) return quotedMatch.group(1)!.trim();
+  final bareMatch = RegExp(
+    r'filename\s*=\s*([^;\r\n]+)',
+    caseSensitive: false,
+  ).firstMatch(header);
+  return bareMatch?.group(1)?.trim();
+}
+
+/// Parses a `Retry-After` header (delta seconds or HTTP-date), clamping any
+/// non-positive wait to 1 second.
+Duration? parseRetryAfter(String? header, {required DateTime Function() now}) {
+  final seconds = int.tryParse(header?.trim() ?? '');
+  if (seconds != null) return Duration(seconds: seconds < 1 ? 1 : seconds);
+  if (header == null) return null;
+  try {
+    final at = HttpDate.parse(header);
+    final wait = at.difference(now());
+    return wait.isNegative ? const Duration(seconds: 1) : wait;
+  } on FormatException {
+    return null;
+  } on HttpException {
+    return null;
+  }
+}
+
+/// Extracts the missing API Key scope from an error JSON body, where the
+/// scope only appears in the message: `... the "read" scope`.
+ApiKeyScope? parseMissingScope(Object? json) {
+  final message = json is Map ? json['error'] : null;
+  if (message is! String) return null;
+  return ApiKeyScope.tryParse(
+    RegExp(r'"([a-z]+)" scope').firstMatch(message)?.group(1),
+  );
+}
+
+/// Maps a dio transport [DioException] to its [InstanceError].
+InstanceError mapDioException(DioException e) {
+  final cause = e.error;
+  if (cause is HandshakeException || cause is TlsException) {
+    return const CertificateError();
+  }
+  return switch (e.type) {
+    DioExceptionType.connectionTimeout ||
+    DioExceptionType.sendTimeout ||
+    DioExceptionType.receiveTimeout => const TimeoutError(),
+    DioExceptionType.badCertificate => const CertificateError(),
+    _ => const UnreachableError(),
+  };
+}
+
+/// Maps a non-2xx HTTP status and parsed response details to its
+/// [InstanceError].
+InstanceError mapHttpError({
+  required int status,
+  required Object? json,
+  required String? retryAfter,
+  required DateTime Function() now,
+}) {
+  final code = json is Map ? json['code'] as String? : null;
+  if (status >= 300 && status < 400) return const NotPaperlessAiError();
+  if (status >= 500) return InternalError(statusCode: status);
+  return switch (status) {
+    401 => UnauthorizedError(code: code),
+    403 when code == 'scope_missing' => MissingScopeError(
+      scope: parseMissingScope(json),
+    ),
+    403 => ForbiddenError(code: code),
+    404 => NotFoundError(code: code),
+    409 => ConflictError(code: code),
+    429 => RateLimitedError(retryAfter: parseRetryAfter(retryAfter, now: now)),
+    _ => BadRequestError(statusCode: status, code: code),
+  };
+}
+
+/// Throws the matching [InstanceError] unless [response] has a 2xx status.
+/// [text] is the body as text, read for the error details.
+void expectSuccessResponse(
+  Response<Object?> response,
+  String? text, {
+  required DateTime Function() now,
+}) {
+  final status = response.statusCode ?? 0;
+  if (isSuccessStatus(status)) return;
+  throw mapHttpError(
+    status: status,
+    json: parseJsonBody(
+      response.headers.value(Headers.contentTypeHeader),
+      text,
+    ),
+    retryAfter: response.headers.value('retry-after'),
+    now: now,
+  );
+}

@@ -1,0 +1,277 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/instance/instance_error.dart';
+import 'package:paperless_ai/core/instance/instance_response_parser.dart';
+
+void main() {
+  final fixedNow = DateTime.utc(2026, 6, 1, 12, 0, 0);
+  DateTime now() => fixedNow;
+
+  group('isSuccessStatus', () {
+    test('accepts 2xx and rejects other status codes', () {
+      expect(isSuccessStatus(200), isTrue);
+      expect(isSuccessStatus(204), isTrue);
+      expect(isSuccessStatus(299), isTrue);
+      expect(isSuccessStatus(199), isFalse);
+      expect(isSuccessStatus(300), isFalse);
+      expect(isSuccessStatus(404), isFalse);
+      expect(isSuccessStatus(500), isFalse);
+    });
+  });
+
+  group('parseContentDispositionFileName', () {
+    test('prefers RFC 5987 UTF-8 filename* over plain filename', () {
+      expect(
+        parseContentDispositionFileName(
+          "attachment; filename=\"fallback.pdf\"; filename*=UTF-8''Rechnung%20%C3%9Cbersicht.pdf",
+        ),
+        'Rechnung Übersicht.pdf',
+      );
+    });
+
+    test('falls back to plain filename when filename* is malformed', () {
+      expect(
+        parseContentDispositionFileName(
+          "attachment; filename=\"fallback.pdf\"; filename*=UTF-8''bad%ZZname.pdf",
+        ),
+        'fallback.pdf',
+      );
+    });
+
+    test('parses quoted and bare filename parameters', () {
+      expect(
+        parseContentDispositionFileName('attachment; filename="archive.zip"'),
+        'archive.zip',
+      );
+      expect(
+        parseContentDispositionFileName(
+          'attachment; filename=report.pdf; size=10',
+        ),
+        'report.pdf',
+      );
+    });
+
+    test('returns null when header is missing or has no filename', () {
+      expect(parseContentDispositionFileName(null), isNull);
+      expect(parseContentDispositionFileName(''), isNull);
+      expect(parseContentDispositionFileName('inline'), isNull);
+    });
+  });
+
+  group('parseRetryAfter', () {
+    test('parses delta seconds and clamps non-positive values to 1s', () {
+      expect(parseRetryAfter('45', now: now), const Duration(seconds: 45));
+      expect(parseRetryAfter(' 12 ', now: now), const Duration(seconds: 12));
+      expect(parseRetryAfter('0', now: now), const Duration(seconds: 1));
+      expect(parseRetryAfter('-5', now: now), const Duration(seconds: 1));
+    });
+
+    test('parses HTTP-date relative to now and clamps past dates to 1s', () {
+      final future = HttpDate.format(fixedNow.add(const Duration(seconds: 30)));
+      final past = HttpDate.format(
+        fixedNow.subtract(const Duration(seconds: 10)),
+      );
+      expect(parseRetryAfter(future, now: now), const Duration(seconds: 30));
+      expect(parseRetryAfter(past, now: now), const Duration(seconds: 1));
+    });
+
+    test('returns null for null or unparseable headers', () {
+      expect(parseRetryAfter(null, now: now), isNull);
+      expect(parseRetryAfter('not-a-date', now: now), isNull);
+    });
+  });
+
+  group('parseJsonBody', () {
+    test('decodes valid JSON when content type indicates JSON', () {
+      expect(parseJsonBody('application/json; charset=utf-8', '{"ok":true}'), {
+        'ok': true,
+      });
+    });
+
+    test('returns null for non-JSON, empty, or malformed bodies', () {
+      expect(parseJsonBody('text/plain', '{"ok":true}'), isNull);
+      expect(parseJsonBody('application/json', ''), isNull);
+      expect(parseJsonBody('application/json', null), isNull);
+      expect(parseJsonBody('application/json', '{broken'), isNull);
+    });
+  });
+
+  group('parseMissingScope', () {
+    test('extracts known ApiKeyScope from error message', () {
+      expect(
+        parseMissingScope({'error': 'Key requires the "write" scope'}),
+        ApiKeyScope.write,
+      );
+    });
+
+    test('returns null for unknown scope or missing error message', () {
+      expect(
+        parseMissingScope({'error': 'Key requires the "unknown" scope'}),
+        isNull,
+      );
+      expect(parseMissingScope({'error': 123}), isNull);
+      expect(parseMissingScope(null), isNull);
+    });
+  });
+
+  group('mapHttpError', () {
+    test('maps status codes and payloads to matching InstanceError', () {
+      expect(
+        mapHttpError(status: 302, json: null, retryAfter: null, now: now),
+        isA<NotPaperlessAiError>(),
+      );
+      expect(
+        mapHttpError(status: 503, json: null, retryAfter: null, now: now),
+        isA<InternalError>().having((e) => e.statusCode, 'statusCode', 503),
+      );
+      expect(
+        mapHttpError(
+          status: 401,
+          json: {'code': 'invalid_key'},
+          retryAfter: null,
+          now: now,
+        ),
+        isA<UnauthorizedError>().having((e) => e.code, 'code', 'invalid_key'),
+      );
+      expect(
+        mapHttpError(
+          status: 403,
+          json: {'code': 'scope_missing', 'error': 'Needs the "read" scope'},
+          retryAfter: null,
+          now: now,
+        ),
+        isA<MissingScopeError>().having(
+          (e) => e.scope,
+          'scope',
+          ApiKeyScope.read,
+        ),
+      );
+      expect(
+        mapHttpError(
+          status: 403,
+          json: {'code': 'forbidden'},
+          retryAfter: null,
+          now: now,
+        ),
+        isA<ForbiddenError>().having((e) => e.code, 'code', 'forbidden'),
+      );
+      expect(
+        mapHttpError(status: 404, json: null, retryAfter: null, now: now),
+        isA<NotFoundError>(),
+      );
+      expect(
+        mapHttpError(status: 409, json: null, retryAfter: null, now: now),
+        isA<ConflictError>(),
+      );
+      expect(
+        mapHttpError(status: 429, json: null, retryAfter: '15', now: now),
+        isA<RateLimitedError>().having(
+          (e) => e.retryAfter,
+          'retryAfter',
+          const Duration(seconds: 15),
+        ),
+      );
+      expect(
+        mapHttpError(
+          status: 422,
+          json: {'code': 'invalid_input'},
+          retryAfter: null,
+          now: now,
+        ),
+        isA<BadRequestError>()
+            .having((e) => e.statusCode, 'statusCode', 422)
+            .having((e) => e.code, 'code', 'invalid_input'),
+      );
+    });
+  });
+
+  group('mapDioException', () {
+    final options = RequestOptions(path: '/api/health');
+
+    test('maps TLS/certificate failures to CertificateError', () {
+      expect(
+        mapDioException(
+          DioException(
+            requestOptions: options,
+            error: const HandshakeException('bad cert'),
+          ),
+        ),
+        isA<CertificateError>(),
+      );
+      expect(
+        mapDioException(
+          DioException(
+            requestOptions: options,
+            type: DioExceptionType.badCertificate,
+          ),
+        ),
+        isA<CertificateError>(),
+      );
+    });
+
+    test(
+      'maps timeouts to TimeoutError and other failures to UnreachableError',
+      () {
+        for (final type in [
+          DioExceptionType.connectionTimeout,
+          DioExceptionType.sendTimeout,
+          DioExceptionType.receiveTimeout,
+        ]) {
+          expect(
+            mapDioException(DioException(requestOptions: options, type: type)),
+            isA<TimeoutError>(),
+          );
+        }
+        expect(
+          mapDioException(
+            DioException(
+              requestOptions: options,
+              type: DioExceptionType.connectionError,
+            ),
+          ),
+          isA<UnreachableError>(),
+        );
+      },
+    );
+  });
+
+  group('error body decoding', () {
+    test(
+      'decodeErrorBytes caps oversized payloads at maxInstanceErrorBodyBytes',
+      () {
+        final oversized = Uint8List.fromList(
+          List<int>.filled(maxInstanceErrorBodyBytes + 100, 0x61),
+        );
+        final decoded = decodeErrorBytes(oversized);
+        expect(decoded.length, maxInstanceErrorBodyBytes);
+      },
+    );
+
+    test(
+      'readErrorText reads stream up to cap and returns null for null body',
+      () async {
+        expect(await readErrorText(null), isNull);
+
+        final chunks = [
+          Uint8List.fromList(utf8.encode('hello ')),
+          Uint8List.fromList(utf8.encode('world')),
+        ];
+        final body = ResponseBody(Stream.fromIterable(chunks), 400);
+        expect(await readErrorText(body), 'hello world');
+
+        final hugeChunk = Uint8List.fromList(
+          List<int>.filled(maxInstanceErrorBodyBytes + 50, 0x78),
+        );
+        final capped = ResponseBody(Stream.value(hugeChunk), 500);
+        expect(
+          (await readErrorText(capped))!.length,
+          maxInstanceErrorBodyBytes,
+        );
+      },
+    );
+  });
+}
