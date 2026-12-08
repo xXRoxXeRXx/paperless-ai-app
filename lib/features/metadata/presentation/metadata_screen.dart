@@ -15,11 +15,11 @@ import '../../../core/widgets/app_search_field.dart';
 import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/app_state_view.dart';
-import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/metadata_repository.dart';
 import 'metadata_controller.dart';
 import 'metadata_editor_sheet.dart';
+import 'metadata_kind_ui.dart';
 
 enum _MetadataRowAction { edit, delete }
 
@@ -129,7 +129,7 @@ class _MetadataScreenState extends ConsumerState<MetadataScreen> {
     final confirmed = await showAppConfirmDialog(
       context,
       icon: Icons.delete_outline,
-      title: _deleteTitle(l10n, _kind),
+      title: _kind.ui(l10n).deleteTitle,
       body: count > 0
           ? l10n.metadataDeleteConfirmUsedBody(item.name, count)
           : l10n.metadataDeleteConfirmBody(item.name),
@@ -177,7 +177,7 @@ class _MetadataScreenState extends ConsumerState<MetadataScreen> {
               onPressed: _actionBusy
                   ? null
                   : () => _openEditor(caps, defaultLibraryId: activeLibraryId),
-              tooltip: _addTooltip(l10n, _kind),
+              tooltip: _kind.ui(l10n).addLabel,
             )
           : null,
       body: _buildBody(
@@ -237,23 +237,16 @@ class _MetadataScreenState extends ConsumerState<MetadataScreen> {
                 selected: _kind,
                 onChanged: _selectKind,
                 options: [
-                  AppButtonGroupOption(
-                    value: MetadataKind.tags,
-                    label: l10n.metadataTabTags,
-                  ),
-                  AppButtonGroupOption(
-                    value: MetadataKind.correspondents,
-                    label: l10n.metadataTabCorrespondents,
-                  ),
-                  AppButtonGroupOption(
-                    value: MetadataKind.documentTypes,
-                    label: l10n.metadataTabDocumentTypes,
-                  ),
+                  for (final kind in MetadataKind.values)
+                    AppButtonGroupOption(
+                      value: kind,
+                      label: kind.ui(l10n).tabLabel,
+                    ),
                 ],
               ),
               AppSearchField(
                 controller: _searchController,
-                hint: _searchHint(l10n, _kind),
+                hint: _kind.ui(l10n).searchHint,
                 clearTooltip: l10n.searchClear,
               ),
               if (caps.hasLibraries && caps.libraries.isNotEmpty)
@@ -335,8 +328,8 @@ class _MetadataScreenState extends ConsumerState<MetadataScreen> {
             SliverFillRemaining(
               hasScrollBody: false,
               child: AppStateView(
-                icon: _emptyIcon(_kind),
-                title: _emptyTitle(l10n, _kind),
+                icon: _kind.ui(l10n).icon,
+                title: _kind.ui(l10n).emptyTitle,
                 message: canCreateHere
                     ? l10n.metadataEmptyBody
                     : l10n.metadataEmptyReadOnlyBody,
@@ -399,40 +392,6 @@ class _MetadataScreenState extends ConsumerState<MetadataScreen> {
       ),
     );
   }
-
-  static String _searchHint(AppLocalizations l10n, MetadataKind kind) =>
-      switch (kind) {
-        MetadataKind.tags => l10n.filterSearchTags,
-        MetadataKind.correspondents => l10n.filterSearchCorrespondents,
-        MetadataKind.documentTypes => l10n.filterSearchDocumentTypes,
-      };
-
-  static String _addTooltip(AppLocalizations l10n, MetadataKind kind) =>
-      switch (kind) {
-        MetadataKind.tags => l10n.metadataAddTag,
-        MetadataKind.correspondents => l10n.metadataAddCorrespondent,
-        MetadataKind.documentTypes => l10n.metadataAddDocumentType,
-      };
-
-  static String _deleteTitle(AppLocalizations l10n, MetadataKind kind) =>
-      switch (kind) {
-        MetadataKind.tags => l10n.metadataDeleteTagTitle,
-        MetadataKind.correspondents => l10n.metadataDeleteCorrespondentTitle,
-        MetadataKind.documentTypes => l10n.metadataDeleteDocumentTypeTitle,
-      };
-
-  static String _emptyTitle(AppLocalizations l10n, MetadataKind kind) =>
-      switch (kind) {
-        MetadataKind.tags => l10n.metadataEmptyTagsTitle,
-        MetadataKind.correspondents => l10n.metadataEmptyCorrespondentsTitle,
-        MetadataKind.documentTypes => l10n.metadataEmptyDocumentTypesTitle,
-      };
-
-  static IconData _emptyIcon(MetadataKind kind) => switch (kind) {
-    MetadataKind.tags => Icons.label_outline,
-    MetadataKind.correspondents => Icons.person_outline,
-    MetadataKind.documentTypes => Icons.description_outlined,
-  };
 }
 
 class _MetadataListRow extends StatelessWidget {
@@ -460,7 +419,7 @@ class _MetadataListRow extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
 
     final AppListLeading leading;
-    if (kind == MetadataKind.tags && item.color != null) {
+    if (kind.hasColor && item.color != null) {
       leading = AppListLeading.widget(
         SizedBox.square(
           dimension: AppListTokens.leadingAvatar,
@@ -481,15 +440,8 @@ class _MetadataListRow extends StatelessWidget {
         ),
       );
     } else {
-      final tone = switch (kind) {
-        MetadataKind.tags => AppIconTone.primary,
-        MetadataKind.correspondents => AppIconTone.secondary,
-        MetadataKind.documentTypes => AppIconTone.tertiary,
-      };
-      leading = AppListLeading.tonalIcon(
-        _MetadataScreenState._emptyIcon(kind),
-        tone: tone,
-      );
+      final kindUi = kind.ui(l10n);
+      leading = AppListLeading.tonalIcon(kindUi.icon, tone: kindUi.tone);
     }
 
     return AppListItem(

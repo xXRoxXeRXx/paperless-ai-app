@@ -11,14 +11,17 @@ export '../../documents/data/document_metadata.dart' show MetadataItem;
 
 /// Which taxonomy collection is being viewed or edited.
 enum MetadataKind {
-  tags('tags'),
+  tags('tags', hasColor: true),
   correspondents('correspondents'),
   documentTypes('document-types');
 
-  const MetadataKind(this.apiPath);
+  const MetadataKind(this.apiPath, {this.hasColor = false});
 
   /// Path segment under `/api/`.
   final String apiPath;
+
+  /// Whether entries of this kind carry an optional colour (tags only).
+  final bool hasColor;
 }
 
 /// Formats [color] as a lowercase `#rrggbb` hex string for the Instance API.
@@ -55,7 +58,7 @@ class MetadataRepository {
     final json = await _client.postJson('/api/${kind.apiPath}', {
       'name': name.trim(),
       'libraryId': ?libraryId,
-      if (kind == MetadataKind.tags && colorHex != null) 'color': colorHex,
+      if (kind.hasColor && colorHex != null) 'color': colorHex,
     });
     final item = MetadataItem.tryParse(json);
     if (item == null) throw const NotPaperlessAiError();
@@ -73,7 +76,7 @@ class MetadataRepository {
   }) async {
     await _client.patchJson('/api/${kind.apiPath}/$id', {
       'name': name.trim(),
-      if (kind == MetadataKind.tags && (colorHex != null || clearColor))
+      if (kind.hasColor && (colorHex != null || clearColor))
         'color': clearColor ? null : colorHex,
     });
   }

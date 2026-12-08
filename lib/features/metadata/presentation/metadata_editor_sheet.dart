@@ -13,6 +13,7 @@ import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_tap_target.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/metadata_repository.dart';
+import 'metadata_kind_ui.dart';
 
 typedef MetadataSaveCallback = Future<void> Function({
   required String name,
@@ -108,10 +109,10 @@ class _MetadataEditorSheetBodyState extends State<_MetadataEditorSheetBody> {
       _errorText = null;
     });
     try {
-      final isTag = widget.kind == MetadataKind.tags;
+      final hasColor = widget.kind.hasColor;
       final hadColor = widget.existing?.color != null;
-      final clearColor = isTag && _selectedColor == null && hadColor;
-      final colorHex = isTag && _selectedColor != null
+      final clearColor = hasColor && _selectedColor == null && hadColor;
+      final colorHex = hasColor && _selectedColor != null
           ? colorToHex(_selectedColor!)
           : null;
       await widget.onSave(
@@ -130,19 +131,10 @@ class _MetadataEditorSheetBodyState extends State<_MetadataEditorSheetBody> {
     }
   }
 
-  String _title(AppLocalizations l10n) =>
-      switch ((widget.existing == null, widget.kind)) {
-        (true, MetadataKind.tags) => l10n.metadataAddTag,
-        (true, MetadataKind.correspondents) => l10n.metadataAddCorrespondent,
-        (true, MetadataKind.documentTypes) => l10n.metadataAddDocumentType,
-        (false, MetadataKind.tags) => l10n.metadataEditTag,
-        (false, MetadataKind.correspondents) => l10n.metadataEditCorrespondent,
-        (false, MetadataKind.documentTypes) => l10n.metadataEditDocumentType,
-      };
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final kindUi = widget.kind.ui(l10n);
     final theme = Theme.of(context);
     final isCreate = widget.existing == null;
     final showLibraryPicker = isCreate && widget.writableLibraries.length > 1;
@@ -165,7 +157,10 @@ class _MetadataEditorSheetBodyState extends State<_MetadataEditorSheetBody> {
           ),
           child: Semantics(
             header: true,
-            child: Text(_title(l10n), style: theme.textTheme.headlineSmall),
+            child: Text(
+              isCreate ? kindUi.addLabel : kindUi.editLabel,
+              style: theme.textTheme.headlineSmall,
+            ),
           ),
         ),
         const SizedBox(height: AppSpacingTokens.md),
@@ -181,7 +176,7 @@ class _MetadataEditorSheetBodyState extends State<_MetadataEditorSheetBody> {
             onSubmitted: (_) => _submit(),
           ),
         ),
-        if (widget.kind == MetadataKind.tags) ...[
+        if (widget.kind.hasColor) ...[
           const SizedBox(height: AppSpacingTokens.md),
           Padding(
             padding: const EdgeInsets.symmetric(
