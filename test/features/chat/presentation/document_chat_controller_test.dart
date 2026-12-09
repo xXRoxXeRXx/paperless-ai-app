@@ -150,7 +150,14 @@ void main() {
     container.listen(documentChatProvider(4), (_, _) {});
     await chat(container, 4).ask('Until when?');
 
-    container.invalidate(instanceClientProvider);
+    await container
+        .read(connectionControllerProvider.notifier)
+        .connect(
+          Credentials(
+            url: InstanceUrl.parse(FakeInstance.baseUrl),
+            apiKey: FakeInstance.validKey,
+          ),
+        );
     await container.pump();
 
     expect(conversation(container, 4).messages, isEmpty);

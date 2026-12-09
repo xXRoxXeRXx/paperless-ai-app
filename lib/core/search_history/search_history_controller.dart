@@ -22,7 +22,7 @@ class SearchHistoryController extends AsyncNotifier<List<String>> {
   @override
   Future<List<String>> build() async {
     // Reloads on every connection change, so a disconnect empties it.
-    if (ref.watch(instanceClientProvider) == null) return const [];
+    if (ref.watch(connectedCredentialsProvider) == null) return const [];
     try {
       return await ref.watch(searchHistoryStoreProvider).read(kind);
     } on Object {

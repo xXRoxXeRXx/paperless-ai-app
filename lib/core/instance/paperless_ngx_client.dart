@@ -1,0 +1,348 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+
+import '../credentials/credentials.dart';
+import '../upload/upload_file.dart';
+import 'cursor_page.dart';
+import 'instance_client.dart'
+    show InstanceBinary, InstanceCancelToken, InstanceRequestCancelled;
+import 'instance_error.dart';
+import 'instance_response_parser.dart' as parser;
+import 'instance_url.dart';
+import 'paperless_ngx_errors.dart';
+
+export 'paperless_ngx_errors.dart'
+    show paperlessNgxApiVersion, paperlessNgxMinimumVersion;
+
+/// The only code in the app that talks to a Paperless-ngx Instance over
+/// the network; [InstanceClient] does the same for Paperless-AI.
+///
+/// It keeps the same rules (ADR 0003):
+/// * HTTPS only, through an [InstanceUrl], and redirects are never
+///   followed. Every path ends with a trailing slash, because Django
+///   redirects a path without one.
+/// * The API Token goes in the `Authorization: Token …` header and
+///   nowhere else. No logging interceptor is installed.
+/// * Every request pins API version [paperlessNgxApiVersion] in `Accept`;
+///   an Instance that does not offer it answers 406, thrown as
+///   [UnsupportedPaperlessNgxVersionError].
+/// * Every failure is thrown as an [InstanceError].
+///
+/// [httpAdapter] is the HTTP seam: tests pass a fake Paperless-ngx there.
+class PaperlessNgxClient {
+  PaperlessNgxClient({
+    required this.url,
+    String? token,
+    HttpClientAdapter? httpAdapter,
+    Duration timeout = const Duration(seconds: 15),
+    this._onError,
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now,
+       _dio = Dio(
+         BaseOptions(
+           connectTimeout: timeout,
+           receiveTimeout: timeout,
+           sendTimeout: timeout,
+           followRedirects: false,
+           maxRedirects: 0,
+           responseType: ResponseType.plain,
+           validateStatus: (_) => true,
+           headers: {
+             'authorization': ?token == null ? null : 'Token $token',
+             'accept': jsonAccept,
+             // Django translates error messages; English ones stay
+             // comparable across Instances.
+             'accept-language': 'en',
+           },
+         ),
+       ) {
+    if (httpAdapter != null) _dio.httpClientAdapter = httpAdapter;
+  }
+
+  /// A client for the Instance and API Token in [credentials].
+  PaperlessNgxClient.forCredentials(
+    Credentials credentials, {
+    HttpClientAdapter? httpAdapter,
+    void Function(String method, String path, InstanceError error)? onError,
+    DateTime Function()? now,
+  }) : this(
+         url: credentials.url,
+         token: credentials.apiKey,
+         httpAdapter: httpAdapter,
+         onError: onError,
+         now: now,
+       );
+
+  /// The `Accept` header of JSON requests: JSON in the pinned API version.
+  static const jsonAccept = 'application/json; version=$paperlessNgxApiVersion';
+
+  final InstanceUrl url;
+  final Dio _dio;
+  final DateTime Function() _now;
+  final void Function(String method, String path, InstanceError error)?
+  _onError;
+  final _permissionErrors = StreamController<InstanceError>.broadcast();
+
+  /// Every [ForbiddenError] a request ran into, except those of quiet
+  /// requests. The Capabilities listen here to re-check what the user may
+  /// do.
+  Stream<InstanceError> get permissionErrors => _permissionErrors.stream;
+
+  /// `GET` a JSON resource. Returns the decoded body.
+  ///
+  /// A [quiet] request does not announce permission errors on
+  /// [permissionErrors].
+  Future<Object?> getJson(
+    String path, {
+    Map<String, String>? query,
+    bool quiet = false,
+  }) => _send('GET', path, query: query, quiet: quiet);
+
+  /// `GET` one page of a page-numbered list such as `/api/documents/`.
+  ///
+  /// Sends [limit] as `page_size` and, after the first page, the page
+  /// number from the previous page's [CursorPage.nextCursor] as `page`.
+  /// Keep [query] (filters, ordering) the same for every page.
+  ///
+  /// [parseItem] turns one entry of `results` into a [T]; entries it
+  /// returns null for are left out. Throws [NotPaperlessAiError] when the
+  /// answer is not a list page.
+  Future<CursorPage<T>> getPage<T>(
+    String path, {
+    required T? Function(Object? json) parseItem,
+    String? cursor,
+    int limit = 25,
+    Map<String, String> query = const {},
+  }) async {
+    final page = cursor == null ? 1 : int.tryParse(cursor) ?? 1;
+    final json = await getJson(
+      path,
+      query: {...query, 'page_size': '$limit', if (page > 1) 'page': '$page'},
+    );
+    if (json is! Map || json['results'] is! List) {
+      throw const NotPaperlessAiError();
+    }
+    final next = json['next'];
+    final count = json['count'];
+    return CursorPage(
+      items: [for (final item in json['results'] as List) ?parseItem(item)],
+      nextCursor: next is String && next.isNotEmpty ? '${page + 1}' : null,
+      count: count is int ? count : null,
+    );
+  }
+
+  /// `POST` a JSON body. Returns the decoded body. See [getJson] for
+  /// [quiet].
+  Future<Object?> postJson(String path, Object? body, {bool quiet = false}) =>
+      _send('POST', path, body: body, quiet: quiet);
+
+  /// `PATCH` a JSON body. Returns the decoded body. See [getJson] for
+  /// [quiet].
+  Future<Object?> patchJson(String path, Object? body, {bool quiet = false}) =>
+      _send('PATCH', path, body: body, quiet: quiet);
+
+  /// `DELETE` a resource. Accepts any 2xx answer, with or without a body.
+  Future<void> delete(String path, {bool quiet = false}) => _guard(
+    () async {
+      final response = await _call<String>('DELETE', path);
+      _expectSuccess(response, response.data);
+    },
+    method: 'DELETE',
+    path: path,
+    quiet: quiet,
+  );
+
+  /// `GET` a binary resource such as `/api/documents/42/thumb/`. An HTML
+  /// page instead of a file is [NotPaperlessAiError].
+  Future<InstanceBinary> getBinary(String path, {Map<String, String>? query}) =>
+      _guard(
+        () async {
+          final response = await _call<List<int>>(
+            'GET',
+            path,
+            query: query,
+            responseType: ResponseType.bytes,
+            headers: {'accept': '*/*'},
+          );
+          final data = response.data ?? const <int>[];
+          if (!parser.isSuccessStatus(response.statusCode ?? 0)) {
+            _expectSuccess(response, parser.decodeErrorBytes(data));
+          }
+          final contentType = response.headers.value(Headers.contentTypeHeader);
+          if (contentType?.contains('text/html') ?? false) {
+            throw const NotPaperlessAiError();
+          }
+          return InstanceBinary(
+            bytes: data is Uint8List ? data : Uint8List.fromList(data),
+            contentType: contentType?.split(';').first.trim(),
+          );
+        },
+        method: 'GET',
+        path: path,
+      );
+
+  /// `POST` a `multipart/form-data` body: [fields] (a field with several
+  /// values is sent once per value) and each of [files] under its field
+  /// name. Returns the decoded JSON answer.
+  ///
+  /// [onSendProgress] reports the bytes sent so far and the total.
+  /// Cancelling [cancelToken] aborts the upload and throws
+  /// [InstanceRequestCancelled].
+  Future<Object?> postMultipart(
+    String path, {
+    Map<String, List<String>> fields = const {},
+    required List<(String field, UploadFile file)> files,
+    InstanceCancelToken? cancelToken,
+    void Function(int sent, int total)? onSendProgress,
+    Duration sendTimeout = const Duration(minutes: 5),
+    Duration receiveTimeout = const Duration(minutes: 5),
+  }) => _guard(
+    () async {
+      if (cancelToken?.isCancelled ?? false) {
+        throw const InstanceRequestCancelled();
+      }
+      final form = FormData();
+      for (final MapEntry(:key, :value) in fields.entries) {
+        for (final v in value) {
+          form.fields.add(MapEntry(key, v));
+        }
+      }
+      for (final (field, file) in files) {
+        form.files.add(
+          MapEntry(
+            field,
+            MultipartFile.fromStream(
+              file.openRead,
+              file.length,
+              filename: file.name,
+              contentType: DioMediaType.parse(file.mimeType),
+            ),
+          ),
+        );
+      }
+      final response = await _call<String>(
+        'POST',
+        path,
+        body: form,
+        sendTimeout: sendTimeout,
+        receiveTimeout: receiveTimeout,
+        cancelToken: cancelToken?.dioToken,
+        onSendProgress: onSendProgress,
+      );
+      return _checkedJson(response);
+    },
+    method: 'POST',
+    path: path,
+  );
+
+  /// Releases the connection pool.
+  void close() {
+    _dio.close(force: true);
+    _permissionErrors.close();
+  }
+
+  /// [path] with the trailing slash Paperless-ngx needs.
+  @visibleForTesting
+  static String withTrailingSlash(String path) =>
+      path.endsWith('/') ? path : '$path/';
+
+  Future<Object?> _send(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+    bool quiet = false,
+  }) => _guard(
+    () async => _checkedJson(
+      await _call<String>(method, path, query: query, body: body),
+    ),
+    method: method,
+    path: path,
+    quiet: quiet,
+  );
+
+  /// Runs [request] and announces permission errors on [permissionErrors]
+  /// unless the request is [quiet].
+  Future<T> _guard<T>(
+    Future<T> Function() request, {
+    required String method,
+    required String path,
+    bool quiet = false,
+  }) async {
+    try {
+      return await request();
+    } on InstanceError catch (e) {
+      if (!quiet) _onError?.call(method, path, e);
+      if (e is ForbiddenError && !quiet && !_permissionErrors.isClosed) {
+        _permissionErrors.add(e);
+      }
+      rethrow;
+    }
+  }
+
+  /// The decoded JSON of a 2xx [response]; throws the matching
+  /// [InstanceError] otherwise, or [NotPaperlessAiError] for non-JSON.
+  Object? _checkedJson(Response<String> response) {
+    _expectSuccess(response, response.data);
+    final contentType = response.headers.value(Headers.contentTypeHeader);
+    if (!(contentType?.contains('json') ?? false)) {
+      throw const NotPaperlessAiError();
+    }
+    return parser.parseJsonBody(contentType, response.data);
+  }
+
+  /// Sends one request; a transport failure becomes an [InstanceError].
+  Future<Response<T>> _call<T>(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+    ResponseType? responseType,
+    Map<String, Object?>? headers,
+    Duration? sendTimeout,
+    Duration? receiveTimeout,
+    CancelToken? cancelToken,
+    ProgressCallback? onSendProgress,
+  }) async {
+    try {
+      return await _dio.requestUri<T>(
+        url.resolve(withTrailingSlash(path), query),
+        data: body,
+        cancelToken: cancelToken,
+        onSendProgress: onSendProgress,
+        options: Options(
+          method: method,
+          // Dio sets the multipart boundary itself.
+          contentType: body == null || body is FormData
+              ? null
+              : Headers.jsonContentType,
+          responseType: responseType,
+          headers: headers,
+          sendTimeout: sendTimeout,
+          receiveTimeout: receiveTimeout,
+        ),
+      );
+    } on DioException catch (e) {
+      if (e.type == DioExceptionType.cancel) {
+        throw const InstanceRequestCancelled();
+      }
+      throw parser.mapDioException(e);
+    }
+  }
+
+  void _expectSuccess(Response<Object?> response, String? text) {
+    final status = response.statusCode ?? 0;
+    if (parser.isSuccessStatus(status)) return;
+    throw mapPaperlessNgxHttpError(
+      status: status,
+      json: parser.parseJsonBody(
+        response.headers.value(Headers.contentTypeHeader),
+        text,
+      ),
+      retryAfter: response.headers.value('retry-after'),
+      now: _now,
+    );
+  }
+}

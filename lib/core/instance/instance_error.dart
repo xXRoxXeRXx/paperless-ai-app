@@ -106,9 +106,13 @@ final class MissingScopeError extends InstanceError {
 
 /// Any other HTTP 403 (for example `admin_required`).
 final class ForbiddenError extends InstanceError {
-  const ForbiddenError({this.code});
+  const ForbiddenError({this.code, this.message});
 
   final String? code;
+
+  /// What the Instance said, when it said something (Paperless-ngx: the
+  /// DRF `detail`). For logs and matching only; never shown as is.
+  final String? message;
 
   @override
   String toString() => 'ForbiddenError(${code ?? '-'})';
@@ -144,10 +148,15 @@ final class ConflictError extends InstanceError {
 
 /// Any other HTTP 4xx, usually 400 because the request body was rejected.
 final class BadRequestError extends InstanceError {
-  const BadRequestError({required this.statusCode, this.code});
+  const BadRequestError({required this.statusCode, this.code, this.message});
 
   final int statusCode;
   final String? code;
+
+  /// What the Instance said, when it said something (Paperless-ngx: the DRF
+  /// `detail`, `non_field_errors` or field errors). For logs and matching
+  /// only; never shown as is.
+  final String? message;
 
   @override
   String toString() => 'BadRequestError($statusCode)';
@@ -163,8 +172,9 @@ final class InternalError extends InstanceError {
   String toString() => 'InternalError($statusCode)';
 }
 
-/// Something answered, but not like a Paperless-AI 4.8+ Instance (HTML,
-/// a redirect to a login page, missing version, ...).
+/// Something answered, but not like a supported Instance, Paperless-AI 4.8+
+/// or Paperless-ngx (HTML, a redirect to a login page, missing version,
+/// ...).
 final class NotPaperlessAiError extends InstanceError {
   const NotPaperlessAiError();
 }
@@ -178,6 +188,18 @@ final class UnsupportedVersionError extends InstanceError {
 
   @override
   String toString() => 'UnsupportedVersionError($found < $minimum)';
+}
+
+/// The Paperless-ngx Instance does not accept the API version the app
+/// speaks (HTTP 406): it is older than [minimum], or no longer offers that
+/// version.
+final class UnsupportedPaperlessNgxVersionError extends InstanceError {
+  const UnsupportedPaperlessNgxVersionError({required this.minimum});
+
+  final String minimum;
+
+  @override
+  String toString() => 'UnsupportedPaperlessNgxVersionError(< $minimum)';
 }
 
 /// The Instance has not finished its first-time setup.

@@ -132,7 +132,7 @@ class TrashMultiselectState {
 class TrashMultiselectController extends Notifier<TrashMultiselectState> {
   @override
   TrashMultiselectState build() {
-    ref.watch(instanceClientProvider);
+    ref.watch(connectedCredentialsProvider);
     return const TrashMultiselectState();
   }
 

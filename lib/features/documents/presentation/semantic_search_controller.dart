@@ -19,7 +19,7 @@ final semanticSearchAvailableProvider = Provider<bool>(
 class SemanticQueryController extends Notifier<String> {
   @override
   String build() {
-    ref.watch(instanceClientProvider);
+    ref.watch(connectedCredentialsProvider);
     return '';
   }
 

@@ -90,6 +90,7 @@ abstract class ChatController extends Notifier<ChatConversation> {
         if (!ref.mounted || saved == null) return;
         if (onlyIfEmpty && state.messages.isNotEmpty) return;
         await _cancelAnswer();
+        if (!ref.mounted) return;
         _current = _Conversation(key);
         state = ChatConversation(saved.messages);
       }();

@@ -43,4 +43,20 @@ void main() {
       );
     });
   });
+
+  test('names the Paperless-ngx version the app needs, in English and '
+      'German', () {
+    const error = UnsupportedPaperlessNgxVersionError(minimum: '2.16.0');
+
+    expect(
+      instanceErrorText(en, error),
+      'This Paperless-ngx server is too old. The app needs Paperless-ngx '
+      '2.16.0 or newer.',
+    );
+    expect(
+      instanceErrorText(de, error),
+      'Dieser Paperless-ngx-Server ist zu alt. Die App benötigt '
+      'Paperless-ngx 2.16.0 oder neuer.',
+    );
+  });
 }

@@ -79,6 +79,7 @@
   "errorServiceUnavailable": "Die Instanz oder das angebundene Archiv ist vorübergehend nicht erreichbar ({status}). Versuche es später erneut.",
   "errorNotPaperlessAi": "Diese Adresse sieht nicht nach Paperless-AI aus. Prüfe die URL und ob eine Anmeldeseite davorgeschaltet ist.",
   "errorUnsupportedVersion": "Diese Instanz läuft mit Paperless-AI {found}. Die App benötigt Paperless-AI {minimum} oder neuer.",
+  "errorUnsupportedPaperlessNgxVersion": "Dieser Paperless-ngx-Server ist zu alt. Die App benötigt Paperless-ngx {minimum} oder neuer.",
   "errorNotSetUp": "Diese Instanz ist noch nicht fertig eingerichtet. Schließe die Einrichtung zuerst im Browser ab.",
   "errorUnexpected": "Die Instanz hat unerwartet geantwortet.",
   "connectErrorUnexpected": "In der App ist etwas schiefgelaufen. Versuche es erneut.",

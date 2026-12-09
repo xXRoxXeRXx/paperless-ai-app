@@ -12,7 +12,7 @@ import '../../../core/connection/connection_controller.dart';
 class DocumentSelection extends Notifier<int?> {
   @override
   int? build() {
-    ref.watch(instanceClientProvider);
+    ref.watch(connectedCredentialsProvider);
     return null;
   }
 

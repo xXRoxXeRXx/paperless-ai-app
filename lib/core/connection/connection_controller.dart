@@ -10,6 +10,7 @@ import '../instance/instance_auth.dart';
 import '../instance/instance_client.dart';
 import '../instance/instance_error.dart';
 import '../instance/instance_url.dart';
+import '../instance/paperless_ngx_client.dart';
 import '../instance/scope_probe.dart';
 import '../instance/session_info.dart';
 import '../install/install_marker.dart';
@@ -416,25 +417,58 @@ _instanceErrorLogger(AppLogger logger) => (method, path, error) {
   logger.log(level, 'instance', '$method $path failed (${error.runtimeType})');
 };
 
-/// The Instance client for the current connection, or null when
-/// disconnected. Rebuilt (and the old one closed) when the credentials
-/// change, not when only the user of an Account does. Feature code talks
-/// to the Instance only through this.
-final instanceClientProvider = Provider<InstanceClient?>((ref) {
-  final credentials = ref.watch(
+/// The credentials of the active Account, or null when disconnected.
+/// Changes when the active Account (or its secret) changes, not when only
+/// its user does.
+///
+/// Watch it to start over whenever the connection changes, whatever the
+/// Instance Type; the clients below follow it.
+final connectedCredentialsProvider = Provider<Credentials?>(
+  (ref) => ref.watch(
     connectionControllerProvider.select(
       (connection) => switch (connection.value) {
         Connected(:final credentials) => credentials,
         _ => null,
       },
     ),
-  );
-  if (credentials == null) return null;
+  ),
+);
+
+/// The Paperless-AI client for the current connection; null when
+/// disconnected or when the active Account is not a Paperless-AI Instance.
+/// Rebuilt (and the old one closed) when the credentials change. Feature
+/// code talks to a Paperless-AI Instance only through this.
+final instanceClientProvider = Provider<InstanceClient?>((ref) {
+  final credentials = ref.watch(connectedCredentialsProvider);
+  if (credentials == null ||
+      credentials.instanceType != InstanceType.paperlessAi) {
+    return null;
+  }
   final logger = ref.watch(appLoggerProvider);
   final client = InstanceClient.forCredentials(
     credentials,
     httpAdapter: ref.watch(instanceHttpAdapterProvider),
     onError: _instanceErrorLogger(logger),
+    now: ref.watch(nowProvider),
+  );
+  ref.onDispose(client.close);
+  return client;
+});
+
+/// The Paperless-ngx client for the current connection; null when
+/// disconnected or when the active Account is not a Paperless-ngx Instance.
+/// Rebuilt (and the old one closed) when the credentials change. Feature
+/// code talks to a Paperless-ngx Instance only through this.
+final paperlessNgxClientProvider = Provider<PaperlessNgxClient?>((ref) {
+  final credentials = ref.watch(connectedCredentialsProvider);
+  if (credentials == null ||
+      credentials.instanceType != InstanceType.paperlessNgx) {
+    return null;
+  }
+  final client = PaperlessNgxClient.forCredentials(
+    credentials,
+    httpAdapter: ref.watch(instanceHttpAdapterProvider),
+    onError: _instanceErrorLogger(ref.watch(appLoggerProvider)),
     now: ref.watch(nowProvider),
   );
   ref.onDispose(client.close);

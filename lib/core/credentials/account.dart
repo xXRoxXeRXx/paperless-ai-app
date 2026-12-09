@@ -4,8 +4,8 @@ import '../instance/instance_error.dart';
 import '../instance/instance_url.dart';
 import 'credentials.dart';
 
-/// One Account the app is signed in with: an Instance and the API Key of
-/// one user there. The app keeps several and works with one at a time, the
+/// One Account the app is signed in with: an Instance and the API Key (or
+/// API Token) of one user there. The app keeps several and works with one at a time, the
 /// active Account.
 class Account {
   const Account({
@@ -66,6 +66,7 @@ class Account {
     'id': id,
     'url': credentials.url.toString(),
     'apiKey': credentials.apiKey,
+    'instanceType': credentials.instanceType.name,
     if (username != null) 'username': username,
     if (displayName != null) 'displayName': displayName,
   };
@@ -82,7 +83,12 @@ class Account {
       try {
         return Account(
           id: id,
-          credentials: Credentials(url: InstanceUrl.parse(url), apiKey: apiKey),
+          credentials: Credentials(
+            url: InstanceUrl.parse(url),
+            apiKey: apiKey,
+            // Missing on Accounts stored before Instance Types existed.
+            instanceType: InstanceType.fromName(json['instanceType']),
+          ),
           username: json['username'] is String
               ? json['username'] as String
               : null,

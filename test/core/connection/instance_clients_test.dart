@@ -1,0 +1,75 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/connection/connection_controller.dart';
+import 'package:paperless_ai/core/credentials/credentials.dart';
+import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/search_history/search_history_controller.dart';
+
+import '../../support/fake_credential_store.dart';
+import '../../support/fake_ngx_instance.dart';
+import '../../support/test_container.dart';
+
+final _ngxCredentials = Credentials(
+  url: InstanceUrl.parse(FakeNgxInstance.baseUrl),
+  apiKey: FakeNgxInstance.validToken,
+  instanceType: InstanceType.paperlessNgx,
+);
+
+void main() {
+  test('a Paperless-AI Account gets the Paperless-AI client only', () async {
+    final container = testContainer(
+      store: FakeCredentialStore(fakeInstanceCredentials),
+    );
+    await container.read(connectionControllerProvider.future);
+
+    expect(container.read(connectedCredentialsProvider), isNotNull);
+    expect(container.read(instanceClientProvider), isNotNull);
+    expect(container.read(paperlessNgxClientProvider), isNull);
+  });
+
+  test('a Paperless-ngx Account gets the Paperless-ngx client only, and it '
+      'talks to its Instance with the API Token', () async {
+    final ngx = FakeNgxInstance();
+    final container = testContainer(
+      httpAdapter: ngx,
+      store: FakeCredentialStore(_ngxCredentials),
+    );
+    await container.read(connectionControllerProvider.future);
+
+    expect(container.read(connectedCredentialsProvider), _ngxCredentials);
+    expect(container.read(instanceClientProvider), isNull);
+    final client = container.read(paperlessNgxClientProvider)!;
+    expect(client.url.toString(), FakeNgxInstance.baseUrl);
+
+    await client.getJson('/api/ui_settings/');
+    expect(
+      ngx.requests.single.headers['authorization'],
+      'Token ${FakeNgxInstance.validToken}',
+    );
+  });
+
+  test('disconnected, there is no client and no credentials', () async {
+    final container = testContainer(store: FakeCredentialStore());
+    await container.read(connectionControllerProvider.future);
+
+    expect(container.read(connectedCredentialsProvider), isNull);
+    expect(container.read(instanceClientProvider), isNull);
+    expect(container.read(paperlessNgxClientProvider), isNull);
+  });
+
+  test('Recent Searches load on a Paperless-ngx Account, which has no '
+      'Paperless-AI client', () async {
+    final container = testContainer(
+      httpAdapter: FakeNgxInstance(),
+      store: FakeCredentialStore(_ngxCredentials),
+    );
+    await container.read(connectionControllerProvider.future);
+    await container
+        .read(searchHistoryProvider(SearchKind.keyword).notifier)
+        .record('invoice');
+
+    expect(
+      await container.read(searchHistoryProvider(SearchKind.keyword).future),
+      ['invoice'],
+    );
+  });
+}

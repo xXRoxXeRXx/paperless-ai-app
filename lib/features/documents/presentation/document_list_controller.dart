@@ -19,7 +19,7 @@ class DocumentQueryController extends Notifier<DocumentQuery> {
   DocumentQuery build() {
     // A new connection starts afresh: a Library or filter of the previous
     // Instance may not exist on the next one.
-    ref.watch(instanceClientProvider);
+    ref.watch(connectedCredentialsProvider);
     return const DocumentQuery();
   }
 

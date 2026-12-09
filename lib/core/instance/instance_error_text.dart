@@ -31,6 +31,8 @@ String instanceErrorText(AppLocalizations l10n, InstanceError error) =>
       NotPaperlessAiError() => l10n.errorNotPaperlessAi,
       UnsupportedVersionError(:final found, :final minimum) =>
         l10n.errorUnsupportedVersion(found, minimum),
+      UnsupportedPaperlessNgxVersionError(:final minimum) =>
+        l10n.errorUnsupportedPaperlessNgxVersion(minimum),
       InstanceNotSetUpError() => l10n.errorNotSetUp,
       NotFoundError() ||
       ConflictError() ||

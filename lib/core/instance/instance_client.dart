@@ -47,6 +47,9 @@ class InstanceDownloadedFile {
 class InstanceCancelToken {
   final CancelToken _dioToken = CancelToken();
 
+  /// The dio token behind it. Only the Instance clients read it.
+  CancelToken get dioToken => _dioToken;
+
   bool get isCancelled => _dioToken.isCancelled;
 
   void cancel() {

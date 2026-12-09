@@ -15,7 +15,7 @@ class ChatHistoryController extends AsyncNotifier<List<SavedChat>> {
   @override
   Future<List<SavedChat>> build() async {
     // Reloads on every connection change, so a disconnect empties it.
-    if (ref.watch(instanceClientProvider) == null) return const [];
+    if (ref.watch(connectedCredentialsProvider) == null) return const [];
     final records = await ref.watch(chatHistoryStoreProvider).readAll();
     return _sorted([for (final r in records) ?SavedChat.decode(r)]);
   }

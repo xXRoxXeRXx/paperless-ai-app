@@ -113,6 +113,8 @@ void main() {
       await _keywordSearch(tester, 'rental');
       await _keywordSearch(tester, '  invoice  ');
 
+      // A restart: nothing of the first app's widgets is kept.
+      await tester.pumpWidget(const SizedBox());
       await _openDocuments(tester, _instance(), preferences);
       await _focusKeywordField(tester);
 

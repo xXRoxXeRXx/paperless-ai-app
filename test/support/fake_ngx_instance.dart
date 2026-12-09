@@ -1,0 +1,692 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+
+import 'fake_instance.dart' show FakeNetworkFailure;
+
+export 'fake_instance.dart' show FakeNetworkFailure;
+
+/// Every Django permission on Documents and their metadata that the app
+/// reads, as `GET /api/ui_settings/` lists them.
+const allNgxDocumentPermissions = {
+  'documents.view_document',
+  'documents.add_document',
+  'documents.change_document',
+  'documents.delete_document',
+  'documents.view_tag',
+  'documents.view_correspondent',
+  'documents.view_documenttype',
+  'documents.view_customfield',
+};
+
+/// One user of a [FakeNgxInstance]: credentials, API Token, Django
+/// permissions and, when [mfaCode] is set, TOTP two-factor sign-in.
+class FakeNgxUser {
+  const FakeNgxUser({
+    required this.id,
+    required this.username,
+    required this.password,
+    required this.token,
+    this.permissions = allNgxDocumentPermissions,
+    this.isSuperuser = false,
+    this.mfaCode,
+    this.firstName = '',
+    this.lastName = '',
+  });
+
+  final int id;
+  final String username;
+  final String password;
+
+  /// The user's one API Token, as `POST /api/token/` hands it out.
+  final String token;
+
+  /// Global Django permissions such as `documents.view_document`. A
+  /// superuser has every permission whatever this says.
+  final Set<String> permissions;
+  final bool isSuperuser;
+
+  /// The TOTP code the user must send with the password; null without MFA.
+  final String? mfaCode;
+  final String firstName;
+  final String lastName;
+
+  bool may(String permission) =>
+      isSuperuser || permissions.contains(permission);
+}
+
+/// One Document of a [FakeNgxInstance], with Paperless-ngx field names.
+class FakeNgxDocument {
+  FakeNgxDocument({
+    required this.id,
+    required this.title,
+    this.created = '2026-01-15',
+    this.added = '2026-01-16T09:30:00+01:00',
+    this.correspondent,
+    this.documentType,
+    this.tags = const [],
+    this.mimeType = 'application/pdf',
+    this.originalFileName,
+    this.pageCount = 1,
+    this.content = '',
+    this.customFields = const [],
+  });
+
+  final int id;
+  String title;
+
+  /// `created`: a plain date in API v9 (`YYYY-MM-DD`).
+  String created;
+
+  /// `added`: an ISO date-time.
+  String added;
+  int? correspondent;
+  int? documentType;
+  List<int> tags;
+  String mimeType;
+  String? originalFileName;
+  int pageCount;
+  String content;
+
+  /// `custom_fields`: `{field, value}` pairs.
+  List<Map<String, Object?>> customFields;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'title': title,
+    'created': created,
+    'created_date': created,
+    'added': added,
+    'modified': added,
+    'correspondent': correspondent,
+    'document_type': documentType,
+    'storage_path': null,
+    'tags': tags,
+    'content': content,
+    'archive_serial_number': null,
+    'original_file_name': originalFileName ?? '$title.pdf',
+    'archived_file_name': '$title.pdf',
+    'mime_type': mimeType,
+    'page_count': pageCount,
+    'owner': 1,
+    'user_can_change': true,
+    'is_shared_by_requester': false,
+    'notes': const <Object?>[],
+    'custom_fields': customFields,
+  };
+}
+
+/// A tag, correspondent, document type or Custom Field of a
+/// [FakeNgxInstance].
+class FakeNgxItem {
+  const FakeNgxItem({
+    required this.id,
+    required this.name,
+    this.color,
+    this.dataType,
+  });
+
+  final int id;
+  final String name;
+
+  /// Tags only, as `#rrggbb`.
+  final String? color;
+
+  /// Custom Fields only, such as `string` or `monetary`.
+  final String? dataType;
+}
+
+/// One file `POST /api/documents/post_document/` received.
+class FakeNgxUpload {
+  const FakeNgxUpload({
+    required this.fileName,
+    required this.contentType,
+    required this.length,
+    required this.fields,
+    required this.taskId,
+  });
+
+  final String fileName;
+  final String? contentType;
+  final int length;
+
+  /// The form fields besides the file.
+  final Map<String, List<String>> fields;
+
+  /// The task UUID the Instance answered with.
+  final String taskId;
+}
+
+/// An in-memory Paperless-ngx Instance behind dio's [HttpClientAdapter]
+/// seam, separate from the Paperless-AI `FakeInstance`. It reproduces the
+/// parts of the Paperless-ngx HTTP contract the app uses (Django REST
+/// framework): token auth, `Accept` version negotiation, trailing-slash
+/// redirects, page-numbered lists, DRF error bodies and the unauthenticated
+/// answers the app detects a Paperless-ngx Instance by.
+///
+/// Configure it through the public fields; inspect [requests] to check what
+/// the app sent.
+class FakeNgxInstance implements HttpClientAdapter {
+  FakeNgxInstance({
+    this.version = '2.20.0',
+    Set<int>? apiVersions,
+    List<FakeNgxUser>? users,
+  }) : apiVersions = apiVersions ?? {for (var v = 1; v <= 9; v++) v},
+       users = users ?? [defaultUser];
+
+  /// Base URL to connect to.
+  static const baseUrl = 'https://fake.ngx';
+
+  static const validUsername = 'casey';
+  static const validPassword = 'correct-horse-battery-staple';
+
+  /// The API Token of [defaultUser]: 40 hex digits, like a real one.
+  static const validToken = '0123456789abcdef0123456789abcdef01234567';
+
+  /// A user with every Document permission and no MFA.
+  static const defaultUser = FakeNgxUser(
+    id: 3,
+    username: validUsername,
+    password: validPassword,
+    token: validToken,
+    firstName: 'Casey',
+    lastName: 'Jones',
+  );
+
+  /// The Paperless-ngx release, sent as `X-Version`.
+  String version;
+
+  /// The API versions the Instance accepts in `Accept: …; version=N`:
+  /// 1–9 on 2.16–2.20, 9–10 on 3.x. The newest is sent as `X-Api-Version`.
+  Set<int> apiVersions;
+
+  final List<FakeNgxUser> users;
+
+  List<FakeNgxDocument> documents = [];
+  List<FakeNgxItem> tags = [];
+  List<FakeNgxItem> correspondents = [];
+  List<FakeNgxItem> documentTypes = [];
+  List<FakeNgxItem> customFields = [];
+
+  /// The `settings` of `GET /api/ui_settings/`.
+  Map<String, Object?> uiSettings = {'trash_delay': 30};
+
+  /// Simulates a network failure for every request.
+  FakeNetworkFailure? networkFailure;
+
+  /// When set, every request answers with this HTTP 5xx status (an HTML
+  /// page, like a reverse proxy).
+  int? serverErrorStatus;
+
+  /// When true a reverse-proxy login (Authelia, Authentik, …) sits in front
+  /// and redirects every request to its own login page.
+  bool behindProxyLogin = false;
+
+  /// Lets a test fail single requests: return an HTTP status to answer
+  /// [request] with (a DRF error body), or null to answer it normally. Runs
+  /// after auth and permission checks.
+  int? Function(RequestOptions request)? failRequest;
+
+  /// Every request the app sent, in order.
+  final List<RequestOptions> requests = [];
+
+  /// Every upload the Instance received, in order.
+  final List<FakeNgxUpload> uploads = [];
+
+  int _nextTask = 1;
+
+  /// The thumbnail `/thumb/` answers: a WebP header followed by the id, so
+  /// every Document's bytes differ.
+  static Uint8List thumbnailBytes(int id) => Uint8List.fromList([
+    ...ascii.encode('RIFF'),
+    0,
+    0,
+    0,
+    0,
+    ...ascii.encode('WEBPVP8 '),
+    ...utf8.encode('$id'),
+  ]);
+
+  /// The file `/download/` answers: a tiny PDF.
+  static Uint8List fileBytes(int id) =>
+      Uint8List.fromList(utf8.encode('%PDF-1.4\n% Document $id\n%%EOF\n'));
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    requests.add(options);
+    if (options.data is FormData) await requestStream?.drain<void>();
+    switch (networkFailure) {
+      case FakeNetworkFailure.unreachable:
+        throw DioException.connectionError(
+          requestOptions: options,
+          reason: 'Failed host lookup',
+          error: const SocketException('Failed host lookup: fake.ngx'),
+        );
+      case FakeNetworkFailure.certificate:
+        throw const HandshakeException('CERTIFICATE_VERIFY_FAILED');
+      case FakeNetworkFailure.timeout:
+        throw DioException.connectionTimeout(
+          requestOptions: options,
+          timeout: options.connectTimeout ?? Duration.zero,
+        );
+      case null:
+        break;
+    }
+    if (serverErrorStatus case final status?) {
+      return _html(status, '<h1>Bad Gateway</h1>');
+    }
+    if (behindProxyLogin) {
+      return _redirect(302, 'https://auth.example/login?rd=$baseUrl');
+    }
+
+    final path = options.uri.path;
+    final method = options.method.toUpperCase();
+
+    // Django's APPEND_SLASH: a known route without its slash redirects;
+    // anything else outside the API ends at the login page.
+    if (!path.endsWith('/')) {
+      if (_routeFor(method, '$path/') != null || path == '/api/token') {
+        return _redirect(301, '$path/');
+      }
+      return _redirect(302, '/accounts/login/?next=$path');
+    }
+    if (path == '/api/') return _redirect(302, 'schema/view/');
+
+    // DRF determines the version before anything else, even before the
+    // method is checked.
+    final requested = _requestedApiVersion(options);
+    if (requested != null && !apiVersions.contains(requested)) {
+      return _json(406, {'detail': 'Invalid version in "Accept" header.'});
+    }
+
+    if (path == '/api/token/') return _token(options, method);
+
+    final user = _authenticatedUser(options);
+    if (user == null) {
+      final presented = _presentedToken(options) != null;
+      return _json(
+        401,
+        {
+          'detail': presented
+              ? 'Invalid token.'
+              : 'Authentication credentials were not provided.',
+        },
+        headers: {
+          'www-authenticate': ['Token'],
+        },
+      );
+    }
+
+    final route = _routeFor(method, path);
+    if (route == null) {
+      return path.startsWith('/api/')
+          ? _json(404, {'detail': 'Not found.'})
+          : _redirect(302, '/accounts/login/?next=$path');
+    }
+    final (handler, match) = route;
+    if (handler.permission case final permission? when !user.may(permission)) {
+      return _json(403, {
+        'detail': 'You do not have permission to perform this action.',
+      });
+    }
+    if (failRequest?.call(options) case final status?) {
+      return _json(status, {'detail': 'Simulated failure'});
+    }
+    final answer = await handler.handle(this, options, match, user);
+    return _withVersionHeaders(answer);
+  }
+
+  @override
+  void close({bool force = false}) {}
+
+  // --- auth ---------------------------------------------------------------
+
+  /// `/api/token/`: `POST` exchanges username and password (and the MFA
+  /// code) for the user's API Token; other methods are not allowed, which
+  /// is how the app recognises a Paperless-ngx Instance without signing in.
+  ResponseBody _token(RequestOptions options, String method) {
+    if (method != 'POST') {
+      return _json(
+        405,
+        {'detail': 'Method "$method" not allowed.'},
+        headers: {
+          'allow': ['POST, OPTIONS'],
+        },
+      );
+    }
+    final body = _jsonBody(options);
+    final username = body['username'];
+    final password = body['password'];
+    if (username is! String || password is! String) {
+      return _json(400, {
+        if (username is! String) 'username': ['This field is required.'],
+        if (password is! String) 'password': ['This field is required.'],
+      });
+    }
+    final user = users
+        .where((u) => u.username == username && u.password == password)
+        .firstOrNull;
+    if (user == null) {
+      return _json(400, {
+        'non_field_errors': ['Unable to log in with provided credentials.'],
+      });
+    }
+    if (user.mfaCode case final expected?) {
+      final code = body['code'];
+      if (code is! String || code.isEmpty) {
+        return _json(400, {
+          'non_field_errors': ['MFA code is required'],
+        });
+      }
+      if (code != expected) {
+        return _json(400, {
+          'non_field_errors': ['Invalid MFA code'],
+        });
+      }
+    }
+    return _json(200, {'token': user.token});
+  }
+
+  FakeNgxUser? _authenticatedUser(RequestOptions options) {
+    final token = _presentedToken(options);
+    if (token == null) return null;
+    return users.where((u) => u.token == token).firstOrNull;
+  }
+
+  static String? _presentedToken(RequestOptions options) {
+    final header = _header(options, 'authorization');
+    return RegExp(r'^Token (\S+)$').firstMatch(header ?? '')?.group(1);
+  }
+
+  static int? _requestedApiVersion(RequestOptions options) {
+    final accept = _header(options, 'accept') ?? '';
+    final match = RegExp(r'version\s*=\s*(\d+)').firstMatch(accept);
+    return match == null ? null : int.parse(match.group(1)!);
+  }
+
+  static String? _header(RequestOptions options, String name) {
+    for (final MapEntry(:key, :value) in options.headers.entries) {
+      if (key.toLowerCase() == name) return value?.toString();
+    }
+    return null;
+  }
+
+  ResponseBody _withVersionHeaders(ResponseBody answer) {
+    answer.headers['x-api-version'] = ['${apiVersions.reduce(_max)}'];
+    answer.headers['x-version'] = [version];
+    return answer;
+  }
+
+  static int _max(int a, int b) => a > b ? a : b;
+
+  // --- routes -------------------------------------------------------------
+
+  static final List<_NgxRoute> _routes = [
+    _NgxRoute('GET', r'/api/ui_settings/', null, (f, o, m, u) => f._ui(u)),
+    _NgxRoute(
+      'GET',
+      r'/api/documents/',
+      'documents.view_document',
+      (f, o, m, u) => f._page(o, [for (final d in f.documents) d.toJson()]),
+    ),
+    _NgxRoute(
+      'GET',
+      r'/api/documents/(\d+)/',
+      'documents.view_document',
+      (f, o, m, u) => f._document(m, (d) => _json(200, d.toJson())),
+    ),
+    _NgxRoute(
+      'GET',
+      r'/api/documents/(\d+)/thumb/',
+      'documents.view_document',
+      (f, o, m, u) =>
+          f._document(m, (d) => _bytes(thumbnailBytes(d.id), 'image/webp')),
+    ),
+    _NgxRoute(
+      'GET',
+      r'/api/documents/(\d+)/download/',
+      'documents.view_document',
+      (f, o, m, u) =>
+          f._document(m, (d) => _bytes(fileBytes(d.id), 'application/pdf')),
+    ),
+    _NgxRoute(
+      'POST',
+      r'/api/documents/post_document/',
+      'documents.add_document',
+      (f, o, m, u) => f._postDocument(o),
+    ),
+    _NgxRoute(
+      'GET',
+      r'/api/tags/',
+      'documents.view_tag',
+      (f, o, m, u) => f._page(o, [
+        for (final t in f.tags)
+          {
+            ..._item(t, f.documents.where((d) => d.tags.contains(t.id))),
+            'color': t.color ?? '#a6cee3',
+          },
+      ]),
+    ),
+    _NgxRoute(
+      'GET',
+      r'/api/correspondents/',
+      'documents.view_correspondent',
+      (f, o, m, u) => f._page(o, [
+        for (final c in f.correspondents)
+          _item(c, f.documents.where((d) => d.correspondent == c.id)),
+      ]),
+    ),
+    _NgxRoute(
+      'GET',
+      r'/api/document_types/',
+      'documents.view_documenttype',
+      (f, o, m, u) => f._page(o, [
+        for (final t in f.documentTypes)
+          _item(t, f.documents.where((d) => d.documentType == t.id)),
+      ]),
+    ),
+    _NgxRoute(
+      'GET',
+      r'/api/custom_fields/',
+      'documents.view_customfield',
+      (f, o, m, u) => f._page(o, [
+        for (final c in f.customFields)
+          {
+            'id': c.id,
+            'name': c.name,
+            'data_type': c.dataType ?? 'string',
+            'extra_data': const {'select_options': <Object?>[]},
+            'document_count': f.documents
+                .where((d) => d.customFields.any((v) => v['field'] == c.id))
+                .length,
+          },
+      ]),
+    ),
+  ];
+
+  static (_NgxRoute, RegExpMatch)? _routeFor(String method, String path) {
+    for (final route in _routes) {
+      if (route.method != method) continue;
+      if (route.pattern.firstMatch(path) case final match?) {
+        return (route, match);
+      }
+    }
+    return null;
+  }
+
+  static Map<String, Object?> _item(
+    FakeNgxItem item,
+    Iterable<FakeNgxDocument> documents,
+  ) => {
+    'id': item.id,
+    'slug': item.name.toLowerCase(),
+    'name': item.name,
+    'match': '',
+    'matching_algorithm': 6,
+    'is_insensitive': true,
+    'document_count': documents.length,
+    'owner': 1,
+    'user_can_change': true,
+  };
+
+  ResponseBody _ui(FakeNgxUser user) => _json(200, {
+    'user': {
+      'id': user.id,
+      'username': user.username,
+      'is_staff': user.isSuperuser,
+      'is_superuser': user.isSuperuser,
+      'groups': const <Object?>[],
+      if (user.firstName.isNotEmpty) 'first_name': user.firstName,
+      if (user.lastName.isNotEmpty) 'last_name': user.lastName,
+    },
+    'settings': uiSettings,
+    'permissions': [
+      for (final p
+          in user.isSuperuser ? allNgxDocumentPermissions : user.permissions)
+        p,
+    ],
+  });
+
+  ResponseBody _document(
+    RegExpMatch match,
+    ResponseBody Function(FakeNgxDocument document) answer,
+  ) {
+    final id = int.parse(match.group(1)!);
+    final document = documents.where((d) => d.id == id).firstOrNull;
+    if (document == null) {
+      return _json(404, {'detail': 'No Document matches the given query.'});
+    }
+    return answer(document);
+  }
+
+  /// One page of [all]: `page` (from 1) and `page_size` (default 25), with
+  /// absolute `next` and `previous` links like DRF's page pagination.
+  ResponseBody _page(RequestOptions options, List<Object?> all) {
+    final params = options.uri.queryParameters;
+    final size = int.tryParse(params['page_size'] ?? '') ?? 25;
+    final page = int.tryParse(params['page'] ?? '') ?? 1;
+    final pages = all.isEmpty ? 1 : (all.length / size).ceil();
+    if (size < 1 || page < 1 || page > pages) {
+      return _json(404, {'detail': 'Invalid page.'});
+    }
+    String link(int p) => options.uri
+        .replace(queryParameters: {...params, 'page': '$p'})
+        .toString();
+    final start = (page - 1) * size;
+    return _json(200, {
+      'count': all.length,
+      'next': page < pages ? link(page + 1) : null,
+      'previous': page > 1 ? link(page - 1) : null,
+      'results': all.sublist(start, (start + size).clamp(0, all.length)),
+    });
+  }
+
+  ResponseBody _postDocument(RequestOptions options) {
+    final form = options.data;
+    if (form is! FormData) {
+      return _json(400, {
+        'document': ['No file was submitted.'],
+      });
+    }
+    final file = form.files
+        .where((entry) => entry.key == 'document')
+        .firstOrNull
+        ?.value;
+    if (file == null) {
+      return _json(400, {
+        'document': ['No file was submitted.'],
+      });
+    }
+    final fields = <String, List<String>>{};
+    for (final f in form.fields) {
+      (fields[f.key] ??= []).add(f.value);
+    }
+    final taskId =
+        '00000000-0000-4000-8000-${'${_nextTask++}'.padLeft(12, '0')}';
+    uploads.add(
+      FakeNgxUpload(
+        fileName: file.filename ?? '',
+        contentType: file.contentType?.mimeType,
+        length: file.length,
+        fields: fields,
+        taskId: taskId,
+      ),
+    );
+    return _json(200, taskId);
+  }
+
+  static Map<String, Object?> _jsonBody(RequestOptions options) {
+    final data = options.data;
+    if (data is Map<String, Object?>) return data;
+    if (data is String && data.isNotEmpty) {
+      final decoded = jsonDecode(data);
+      if (decoded is Map<String, Object?>) return decoded;
+    }
+    return const {};
+  }
+}
+
+class _NgxRoute {
+  _NgxRoute(this.method, String path, this.permission, this.handle)
+    : pattern = RegExp('^$path\$');
+
+  final String method;
+  final RegExp pattern;
+
+  /// The global Django permission the route needs; null for none.
+  final String? permission;
+  final FutureOr<ResponseBody> Function(
+    FakeNgxInstance fake,
+    RequestOptions options,
+    RegExpMatch match,
+    FakeNgxUser user,
+  )
+  handle;
+}
+
+ResponseBody _json(
+  int status,
+  Object? body, {
+  Map<String, List<String>> headers = const {},
+}) => ResponseBody.fromString(
+  jsonEncode(body),
+  status,
+  headers: {
+    Headers.contentTypeHeader: ['application/json'],
+    'vary': ['Accept, Cookie'],
+    ...headers,
+  },
+);
+
+ResponseBody _bytes(Uint8List bytes, String contentType) =>
+    ResponseBody.fromBytes(
+      bytes,
+      200,
+      headers: {
+        Headers.contentTypeHeader: [contentType],
+      },
+    );
+
+ResponseBody _html(int status, String body) => ResponseBody.fromString(
+  body,
+  status,
+  headers: {
+    Headers.contentTypeHeader: ['text/html; charset=utf-8'],
+  },
+);
+
+ResponseBody _redirect(int status, String location) => ResponseBody.fromString(
+  '',
+  status,
+  headers: {
+    'location': [location],
+    Headers.contentTypeHeader: ['text/html; charset=utf-8'],
+  },
+);

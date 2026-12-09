@@ -75,7 +75,7 @@ class DocumentMultiselectController extends Notifier<DocumentMultiselectState> {
 
   @override
   DocumentMultiselectState build() {
-    ref.watch(instanceClientProvider);
+    ref.watch(connectedCredentialsProvider);
     ref.watch(documentQueryProvider);
     ref.onDispose(() {
       _downloadCancel?.cancel();
