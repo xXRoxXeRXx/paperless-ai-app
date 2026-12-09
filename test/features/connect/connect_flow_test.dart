@@ -190,7 +190,10 @@ void main() {
     await _enterUrl(tester, FakeInstance.baseUrl);
     final requestsAfterUrl = instance.requests.length;
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    final submit = find.widgetWithText(FilledButton, 'Sign in');
+    await tester.ensureVisible(submit);
+    await tester.pumpAndSettle();
+    await tester.tap(submit);
     await tester.pumpAndSettle();
 
     expect(find.text('Enter your username first.'), findsOneWidget);
@@ -268,12 +271,14 @@ void main() {
       expect(failure, findsOneWidget);
       expect(_leadingTone(tester, failure), AppIconTone.error);
       expect(find.textContaining(message), findsOneWidget);
-      expect(instance.requests, hasLength(1));
-      expect(instance.requests.single.uri.path, '/api/session');
-      expect(
-        instance.requests.single.headers.containsKey('x-api-key'),
-        isFalse,
-      );
+      // Only a not-Paperless-AI answer goes on to ask whether it is
+      // Paperless-ngx; nothing is sent with credentials.
+      expect(instance.requests.first.uri.path, '/api/session');
+      expect(instance.requests.length, lessThanOrEqualTo(2));
+      for (final request in instance.requests) {
+        expect(request.headers.containsKey('x-api-key'), isFalse);
+        expect(request.headers.containsKey('authorization'), isFalse);
+      }
       expect(store.stored, isNull);
     });
   });

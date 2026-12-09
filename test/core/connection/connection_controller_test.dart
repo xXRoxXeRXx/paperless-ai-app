@@ -23,6 +23,7 @@ import '../../support/fake_app_log_store.dart';
 import '../../support/fake_chat_history_store.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
+import '../../support/fake_ngx_instance.dart';
 import '../../support/retry_after_adapter.dart';
 import '../../support/fake_preference_store.dart';
 import '../../support/fake_share_service.dart';
@@ -196,12 +197,11 @@ void main() {
     final container = makeContainer();
     await container.read(connectionControllerProvider.future);
 
-    final session = await container
+    final type = await container
         .read(connectionControllerProvider.notifier)
         .checkInstance(credentials.url);
 
-    expect(session.version, '4.8.0');
-    expect(session.authenticated, isFalse);
+    expect(type, InstanceType.paperlessAi);
     expect(instance.requests.single.uri.path, '/api/session');
     expect(instance.requests.single.headers.containsKey('x-api-key'), isFalse);
     expect(store.stored, isNull);
@@ -1000,5 +1000,90 @@ void main() {
         expect(entry.message, isNot(contains(FakeInstance.validKey)));
       },
     );
+  });
+
+  group('Paperless-ngx', () {
+    final ngxCredentials = Credentials(
+      url: InstanceUrl.parse(FakeNgxInstance.baseUrl),
+      apiKey: FakeNgxInstance.validToken,
+      instanceType: InstanceType.paperlessNgx,
+    );
+
+    test('checkInstance tells a Paperless-ngx Instance by its token '
+        'endpoint', () async {
+      final ngx = FakeNgxInstance();
+      final container = testContainer(httpAdapter: ngx, store: store);
+      await container.read(connectionControllerProvider.future);
+
+      final type = await container
+          .read(connectionControllerProvider.notifier)
+          .checkInstance(InstanceUrl.parse(FakeNgxInstance.baseUrl));
+
+      expect(type, InstanceType.paperlessNgx);
+      expect(
+        ngx.requests.map((r) => r.uri.path),
+        containsAllInOrder(['/api/session', '/api/token/']),
+      );
+    });
+
+    test('connect reads the user and keeps the Account without a '
+        'session', () async {
+      final ngx = FakeNgxInstance();
+      final container = testContainer(httpAdapter: ngx, store: store);
+      await container.read(connectionControllerProvider.future);
+
+      await container
+          .read(connectionControllerProvider.notifier)
+          .connect(ngxCredentials);
+
+      final status =
+          container.read(connectionControllerProvider).value! as Connected;
+      expect(status.credentials.instanceType, InstanceType.paperlessNgx);
+      expect(status.account.username, FakeNgxInstance.validUsername);
+      expect(status.account.displayName, 'Casey Jones');
+      expect(status.session, isNull);
+      expect(store.stored, ngxCredentials);
+    });
+
+    test('connect refuses an API Token the Instance does not accept', () async {
+      final ngx = FakeNgxInstance();
+      final container = testContainer(httpAdapter: ngx, store: store);
+      await container.read(connectionControllerProvider.future);
+
+      await expectLater(
+        container
+            .read(connectionControllerProvider.notifier)
+            .connect(
+              Credentials(
+                url: ngxCredentials.url,
+                apiKey: 'nope',
+                instanceType: InstanceType.paperlessNgx,
+              ),
+            ),
+        throwsA(isA<UnauthorizedError>()),
+      );
+      expect(store.stored, isNull);
+    });
+
+    test('disconnect signs out on the device only: Paperless-ngx has no '
+        'endpoint to revoke an API Token', () async {
+      final ngx = FakeNgxInstance();
+      store.stored = ngxCredentials;
+      final container = testContainer(
+        httpAdapter: ngx,
+        store: store,
+        cache: cache,
+        share: share,
+        history: history,
+      );
+      await container.read(connectionControllerProvider.future);
+
+      await container.read(connectionControllerProvider.notifier).disconnect();
+
+      expect(ngx.requests, isEmpty);
+      expect(store.stored, isNull);
+      expect(cache.clears, 1);
+      expect(share.clears, 1);
+    });
   });
 }

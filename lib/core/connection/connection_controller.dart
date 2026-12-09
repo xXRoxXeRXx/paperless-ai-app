@@ -10,6 +10,7 @@ import '../instance/instance_auth.dart';
 import '../instance/instance_client.dart';
 import '../instance/instance_error.dart';
 import '../instance/instance_url.dart';
+import '../instance/paperless_ngx_auth.dart';
 import '../instance/paperless_ngx_client.dart';
 import '../instance/scope_probe.dart';
 import '../instance/session_info.dart';
@@ -141,13 +142,83 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     }
   }
 
-  /// Checks that [url] reaches a supported, set-up Paperless-AI Instance
-  /// without authenticating. Throws an [InstanceError] otherwise; does not
-  /// change connection state or store credentials.
-  Future<SessionInfo> checkInstance(InstanceUrl url) => _withClient(
-    url,
-    (client) => InstanceAuth(client).fetchReachableSession(),
-  );
+  Future<T> _withNgxClient<T>(
+    InstanceUrl url,
+    String? token,
+    Future<T> Function(PaperlessNgxClient client) run,
+  ) async {
+    final client = PaperlessNgxClient(
+      url: url,
+      token: token,
+      httpAdapter: ref.read(instanceHttpAdapterProvider),
+      onError: _instanceErrorLogger(ref.read(appLoggerProvider)),
+    );
+    try {
+      return await run(client);
+    } finally {
+      client.close();
+    }
+  }
+
+  /// Checks that [url] reaches a supported Instance without
+  /// authenticating, and tells which Instance Type it is: a set-up
+  /// Paperless-AI Instance answers `/api/session`; when nothing there
+  /// does, a Paperless-ngx Instance is recognised by its token endpoint.
+  ///
+  /// Throws an [InstanceError] otherwise: [UnsupportedVersionError] or
+  /// [UnsupportedPaperlessNgxVersionError] for a too old Instance, and the
+  /// error of the Paperless-AI check (usually [NotPaperlessAiError]) for
+  /// anything else, such as a proxy login page. Does not change connection
+  /// state or store credentials.
+  Future<InstanceType> checkInstance(InstanceUrl url) async {
+    try {
+      await _withClient(
+        url,
+        (client) => InstanceAuth(client).fetchReachableSession(),
+      );
+      return InstanceType.paperlessAi;
+    } on NotPaperlessAiError {
+      final ngx = await _withNgxClient(
+        url,
+        null,
+        (client) => PaperlessNgxAuth(client).isPaperlessNgx(),
+      );
+      if (ngx) return InstanceType.paperlessNgx;
+      rethrow;
+    }
+  }
+
+  /// Signs in to the Paperless-ngx Instance at [url] with [username],
+  /// [password] and, for a user with two-factor sign-in, [code]. Keeps the
+  /// API Token the Instance hands out as an Account and makes it the
+  /// active one; never persists [password] or [code].
+  ///
+  /// Returns false, without connecting, when the Instance asks for a
+  /// two-factor code that was not given. Throws [InvalidCredentialsError],
+  /// [InvalidTwoFactorCodeError] or another [InstanceError].
+  Future<bool> signInToPaperlessNgx({
+    required InstanceUrl url,
+    required String username,
+    required String password,
+    String? code,
+  }) async {
+    final token = await _withNgxClient(
+      url,
+      null,
+      (client) =>
+          PaperlessNgxAuth(client)
+              .obtainToken(username: username, password: password, code: code),
+    );
+    if (token == null) return false;
+    await connect(
+      Credentials(
+        url: url,
+        apiKey: token,
+        instanceType: InstanceType.paperlessNgx,
+      ),
+    );
+    return true;
+  }
 
   /// Signs in to [url] with [username] and [password] using this device's
   /// resolved name, then verifies the issued API Key, keeps only [url] and
@@ -206,9 +277,10 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   /// Runs the connection check against the Instance and, when it passes,
   /// keeps [credentials] as an Account and makes it the active one.
   ///
-  /// The check: [InstanceAuth.fetchUsableSession] passes and the key may
-  /// read Documents. Throws an [InstanceError] otherwise; nothing is
-  /// stored then.
+  /// The check on Paperless-AI: [InstanceAuth.fetchUsableSession] passes
+  /// and the key may read Documents. On Paperless-ngx: the Instance names
+  /// the user behind the API Token. Throws an [InstanceError] otherwise;
+  /// nothing is stored then.
   Future<void> connect(Credentials credentials) =>
       _connect(credentials, revokeOnFailure: false);
 
@@ -220,6 +292,9 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
       Connected(:final account) => account.id,
       _ => null,
     };
+    if (credentials.instanceType == InstanceType.paperlessNgx) {
+      return _connectPaperlessNgx(credentials, previous);
+    }
     final (session, account, replaced) = await _withCredentialsClient(
       credentials,
       (client) async {
@@ -238,7 +313,9 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     );
 
     // Signing in again as the same user leaves the earlier key unused.
-    if (replaced != null && replaced.apiKey != credentials.apiKey) {
+    if (replaced != null &&
+        replaced.instanceType == InstanceType.paperlessAi &&
+        replaced.apiKey != credentials.apiKey) {
       await _withCredentialsClient(replaced, _signOutBestEffort);
     }
 
@@ -259,6 +336,31 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
           'connection',
           'Connected to Instance (Paperless-AI ${session.version})',
         );
+  }
+
+  /// [_connect] for a Paperless-ngx Instance. Nothing is revoked on the
+  /// way: Paperless-ngx has no endpoint for it, and the API Token is the
+  /// one the user's other clients use as well.
+  Future<void> _connectPaperlessNgx(
+    Credentials credentials,
+    String? previous,
+  ) async {
+    final user = await _withNgxClient(
+      credentials.url,
+      credentials.apiKey,
+      (client) => PaperlessNgxAuth(client).fetchUser(),
+    );
+    final (account, _) = await _keep(credentials, user);
+    if (account.id != previous) {
+      // Files handed to other apps belong to the Account left.
+      await ref.read(shareServiceProvider).clear();
+    }
+    state = AsyncData(
+      Connected(account: account, accounts: _accounts.accounts),
+    );
+    await ref
+        .read(appLoggerProvider)
+        .info('connection', 'Connected to Instance (Paperless-ngx)');
   }
 
   /// Stores [credentials] of [user] as the active Account: a new one, or
@@ -356,14 +458,17 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   }
 
   /// Signs out of the active Account: best-effort revokes its API Key on
-  /// the Instance, then deletes it with its cached data, chat history and
-  /// the uploads kept for the next start. Continues with the next Account
+  /// a Paperless-AI Instance (a Paperless-ngx API Token is left as it is),
+  /// then deletes it with its cached data, chat history and the uploads
+  /// kept for the next start. Continues with the next Account
   /// on the device; signing out of the last one also deletes the app logs
   /// and disconnects.
   Future<void> disconnect() async {
     final status = state.value;
     if (status is Connected) {
-      await _withCredentialsClient(status.credentials, _signOutBestEffort);
+      if (status.credentials.instanceType == InstanceType.paperlessAi) {
+        await _withCredentialsClient(status.credentials, _signOutBestEffort);
+      }
       final remaining = [
         for (final a in _accounts.accounts)
           if (a.id != status.account.id) a,

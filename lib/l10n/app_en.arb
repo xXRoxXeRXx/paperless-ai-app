@@ -154,6 +154,18 @@
   "@connectUrlTitle": {
     "description": "Headline of step 1 (URL)."
   },
+  "instanceTypePaperlessAi": "Paperless-AI",
+  "@instanceTypePaperlessAi": {
+    "description": "Instance Type label: a Paperless-AI server."
+  },
+  "instanceTypePaperlessNgx": "Paperless-ngx",
+  "@instanceTypePaperlessNgx": {
+    "description": "Instance Type label: a Paperless-ngx server."
+  },
+  "connectInstanceTypeLabel": "Instance type",
+  "@connectInstanceTypeLabel": {
+    "description": "Label of the row on the sign-in step that shows which software the Instance runs."
+  },
   "connectUrlLabel": "Instance URL",
   "@connectUrlLabel": {
     "description": "Label of the URL field."
@@ -193,6 +205,26 @@
   "connectSignInHelp": "Your password is used once to sign in and is not stored on this device.",
   "@connectSignInHelp": {
     "description": "Help text under the password field explaining that the password is not persisted."
+  },
+  "connectUseApiToken": "Sign in with an API Token instead",
+  "@connectUseApiToken": {
+    "description": "Button on the sign-in step of a Paperless-ngx Instance that switches to API Token sign-in (for SSO users without a local password)."
+  },
+  "connectUsePassword": "Sign in with username and password instead",
+  "@connectUsePassword": {
+    "description": "Button on the API Token sign-in that switches back to username and password."
+  },
+  "connectApiTokenLabel": "API Token",
+  "@connectApiTokenLabel": {
+    "description": "Label of the API Token field (Paperless-ngx)."
+  },
+  "connectApiTokenHelp": "Find it in Paperless-ngx under My Profile, API Auth Token. It is stored securely on this device.",
+  "@connectApiTokenHelp": {
+    "description": "Help text under the API Token field."
+  },
+  "connectApiTokenEmpty": "Enter the API Token first.",
+  "@connectApiTokenEmpty": {
+    "description": "Error under the API Token field when it was left empty."
   },
   "connectSignInButton": "Sign in",
   "@connectSignInButton": {
@@ -273,6 +305,10 @@
   "errorUnauthorized": "The API Key is invalid or has expired.",
   "@errorUnauthorized": {
     "description": "Error: HTTP 401."
+  },
+  "errorInvalidApiToken": "This API Token is not valid. Copy it again from your Paperless-ngx profile.",
+  "@errorInvalidApiToken": {
+    "description": "Error: the pasted Paperless-ngx API Token is not accepted."
   },
   "errorInvalidCredentials": "The username or password is incorrect.",
   "@errorInvalidCredentials": {

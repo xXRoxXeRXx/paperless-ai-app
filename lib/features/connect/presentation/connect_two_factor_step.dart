@@ -34,7 +34,7 @@ class ConnectTwoFactorStep extends StatelessWidget {
       children: [
         Text(l10n.connectTwoFactorTitle, style: theme.textTheme.headlineSmall),
         const SizedBox(height: AppSpacingTokens.md),
-        ConnectUrlSummary(url: flow.url),
+        ConnectUrlSummary(url: flow.url, instanceType: flow.instanceType),
         const SizedBox(height: AppSpacingTokens.lg),
         AppOutlinedTextField(
           controller: codeController,

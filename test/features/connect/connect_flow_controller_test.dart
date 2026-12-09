@@ -2,7 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
-import 'package:paperless_ai/core/instance/session_info.dart';
+import 'package:paperless_ai/core/instance/instance_type.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/features/connect/presentation/connect_flow_controller.dart';
@@ -269,7 +269,11 @@ void main() {
               'url',
               InstanceUrl.parse(FakeInstance.baseUrl),
             )
-            .having((s) => s.ticket, 'ticket', isNotEmpty)
+            .having(
+              (s) => (s.challenge as TicketChallenge).ticket,
+              'ticket',
+              isNotEmpty,
+            )
             .having((s) => s.needsRestart, 'needsRestart', isFalse),
       );
       expect(
@@ -331,7 +335,7 @@ void main() {
       instance.twoFactorRequired = true;
       await reachSignIn();
       await signIn();
-      ticket = (state() as TwoFactorStep).ticket;
+      ticket = ((state() as TwoFactorStep).challenge as TicketChallenge).ticket;
     });
 
     test('stays in the sign-in stage', () {
@@ -364,7 +368,11 @@ void main() {
         state(),
         isA<TwoFactorStep>()
             .having((s) => s.codeMissing, 'codeMissing', isTrue)
-            .having((s) => s.ticket, 'ticket', ticket),
+            .having(
+              (s) => (s.challenge as TicketChallenge).ticket,
+              'ticket',
+              ticket,
+            ),
       );
       expect(instance.requests, hasLength(requestsBefore));
     });
@@ -460,7 +468,11 @@ void main() {
       await signIn();
       expect(
         state(),
-        isA<TwoFactorStep>().having((s) => s.ticket, 'ticket', isNot(ticket)),
+        isA<TwoFactorStep>().having(
+          (s) => (s.challenge as TicketChallenge).ticket,
+          'ticket',
+          isNot(ticket),
+        ),
       );
     });
 
@@ -510,7 +522,7 @@ class _FailingCheck extends ConnectionController {
   final void Function() onCheck;
 
   @override
-  Future<SessionInfo> checkInstance(InstanceUrl url) async {
+  Future<InstanceType> checkInstance(InstanceUrl url) async {
     onCheck();
     throw failure;
   }

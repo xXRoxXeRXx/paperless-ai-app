@@ -1,0 +1,95 @@
+import 'instance_error.dart';
+import 'paperless_ngx_client.dart';
+import 'session_info.dart';
+
+/// Detection and sign-in workflows of a Paperless-ngx Instance on top of a
+/// [PaperlessNgxClient]. The Paperless-AI counterpart is `InstanceAuth`.
+class PaperlessNgxAuth {
+  const PaperlessNgxAuth(this._client);
+
+  final PaperlessNgxClient _client;
+
+  /// Whether the client's URL is a Paperless-ngx Instance, asked without
+  /// signing in: `GET /api/token/` answers 405 with a DRF body there, and
+  /// nothing else does.
+  ///
+  /// Throws [UnsupportedPaperlessNgxVersionError] when it is Paperless-ngx
+  /// but does not offer the API version the app speaks (older than
+  /// 2.16.0): DRF checks the version before the method.
+  Future<bool> isPaperlessNgx() async {
+    try {
+      await _client.getJson('/api/token/', quiet: true);
+      return false;
+    } on BadRequestError catch (e) {
+      // The DRF body is what tells Django REST framework apart from any
+      // other server that refuses a GET.
+      return e.statusCode == 405 && e.message != null;
+    } on UnsupportedPaperlessNgxVersionError {
+      rethrow;
+    } on InstanceError {
+      return false;
+    }
+  }
+
+  /// `POST /api/token/`: exchanges [username] and [password] (and, for a
+  /// user with two-factor sign-in, the TOTP [code]) for the user's API
+  /// Token. Returns null when the Instance asks for a code that was not
+  /// given.
+  ///
+  /// Throws [InvalidCredentialsError] for a wrong username or password and
+  /// [InvalidTwoFactorCodeError] for a wrong code. Paperless-ngx answers
+  /// all of them with 400 and tells them apart only in the message.
+  Future<String?> obtainToken({
+    required String username,
+    required String password,
+    String? code,
+  }) async {
+    final Object? json;
+    try {
+      json = await _client.postJson('/api/token/', {
+        'username': username,
+        'password': password,
+        'code': ?code,
+      }, quiet: true);
+    } on BadRequestError catch (e) {
+      if (e.statusCode != 400) rethrow;
+      if (_isAboutTwoFactorCode(e.message)) {
+        if (code == null) return null;
+        throw const InvalidTwoFactorCodeError();
+      }
+      throw const InvalidCredentialsError();
+    }
+    final token = json is Map ? json['token'] : null;
+    if (token is! String || token.isEmpty) throw const NotPaperlessAiError();
+    return token;
+  }
+
+  /// Whether a rejected token request is about the two-factor code
+  /// ("MFA code is required", "Invalid MFA code") rather than username and
+  /// password ("Unable to log in with provided credentials.").
+  static bool _isAboutTwoFactorCode(String? message) {
+    final lower = message?.toLowerCase() ?? '';
+    return lower.contains('mfa') || lower.contains('code');
+  }
+
+  /// `GET /api/ui_settings/`: the user behind the client's API Token.
+  /// Throws [UnauthorizedError] when the token is not accepted, and
+  /// [NotPaperlessAiError] when the answer names no user.
+  Future<SessionUser> fetchUser({bool quiet = false}) async {
+    final json = await _client.getJson('/api/ui_settings/', quiet: quiet);
+    final user = json is Map ? json['user'] : null;
+    final username = user is Map ? user['username'] : null;
+    if (username is! String || username.isEmpty) {
+      throw const NotPaperlessAiError();
+    }
+    String part(String key) => switch (user[key]) {
+      final String s => s.trim(),
+      _ => '',
+    };
+    final displayName = '${part('first_name')} ${part('last_name')}'.trim();
+    return SessionUser(
+      username: username,
+      displayName: displayName.isEmpty ? null : displayName,
+    );
+  }
+}

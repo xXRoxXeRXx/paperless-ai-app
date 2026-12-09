@@ -1,0 +1,134 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/instance/instance_error.dart';
+import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/instance/paperless_ngx_auth.dart';
+import 'package:paperless_ai/core/instance/paperless_ngx_client.dart';
+
+import '../../support/fake_instance.dart';
+import '../../support/fake_ngx_instance.dart';
+
+const _mfaUser = FakeNgxUser(
+  id: 4,
+  username: 'robin',
+  password: 'another-secret-password',
+  token: 'fedcba9876543210fedcba9876543210fedcba98',
+  mfaCode: '246810',
+);
+
+void main() {
+  PaperlessNgxAuth authFor(
+    HttpClientAdapter adapter, {
+    String url = FakeNgxInstance.baseUrl,
+    String? token,
+  }) => PaperlessNgxAuth(
+    PaperlessNgxClient(
+      url: InstanceUrl.parse(url),
+      token: token,
+      httpAdapter: adapter,
+    ),
+  );
+
+  group('isPaperlessNgx', () {
+    test('is true for a Paperless-ngx Instance', () async {
+      expect(await authFor(FakeNgxInstance()).isPaperlessNgx(), isTrue);
+    });
+
+    test('is false for a Paperless-AI Instance', () async {
+      final auth = authFor(FakeInstance(), url: FakeInstance.baseUrl);
+      expect(await auth.isPaperlessNgx(), isFalse);
+    });
+
+    test('is false behind a proxy login page', () async {
+      final ngx = FakeNgxInstance()..behindProxyLogin = true;
+      expect(await authFor(ngx).isPaperlessNgx(), isFalse);
+    });
+
+    test('throws for a Paperless-ngx Instance older than 2.16.0', () async {
+      final ngx = FakeNgxInstance(
+        apiVersions: {for (var v = 1; v <= 8; v++) v},
+      );
+      await expectLater(
+        authFor(ngx).isPaperlessNgx(),
+        throwsA(isA<UnsupportedPaperlessNgxVersionError>()),
+      );
+    });
+  });
+
+  group('obtainToken', () {
+    test('returns the API Token for username and password', () async {
+      final token = await authFor(FakeNgxInstance()).obtainToken(
+        username: FakeNgxInstance.validUsername,
+        password: FakeNgxInstance.validPassword,
+      );
+      expect(token, FakeNgxInstance.validToken);
+    });
+
+    test('throws InvalidCredentialsError for a wrong password', () async {
+      await expectLater(
+        authFor(FakeNgxInstance()).obtainToken(
+          username: FakeNgxInstance.validUsername,
+          password: 'wrong',
+        ),
+        throwsA(isA<InvalidCredentialsError>()),
+      );
+    });
+
+    test('returns null when a two-factor code is needed', () async {
+      final auth = authFor(FakeNgxInstance(users: [_mfaUser]));
+      final token = await auth.obtainToken(
+        username: _mfaUser.username,
+        password: _mfaUser.password,
+      );
+      expect(token, isNull);
+    });
+
+    test('throws InvalidTwoFactorCodeError for a wrong code', () async {
+      final auth = authFor(FakeNgxInstance(users: [_mfaUser]));
+      await expectLater(
+        auth.obtainToken(
+          username: _mfaUser.username,
+          password: _mfaUser.password,
+          code: '000000',
+        ),
+        throwsA(isA<InvalidTwoFactorCodeError>()),
+      );
+    });
+
+    test('returns the API Token with the right code', () async {
+      final auth = authFor(FakeNgxInstance(users: [_mfaUser]));
+      final token = await auth.obtainToken(
+        username: _mfaUser.username,
+        password: _mfaUser.password,
+        code: _mfaUser.mfaCode,
+      );
+      expect(token, _mfaUser.token);
+    });
+  });
+
+  group('fetchUser', () {
+    test('reads username and display name', () async {
+      final user = await authFor(
+        FakeNgxInstance(),
+        token: FakeNgxInstance.validToken,
+      ).fetchUser();
+      expect(user.username, FakeNgxInstance.validUsername);
+      expect(user.displayName, 'Casey Jones');
+    });
+
+    test('leaves out an empty display name', () async {
+      final auth = authFor(
+        FakeNgxInstance(users: [_mfaUser]),
+        token: _mfaUser.token,
+      );
+      expect((await auth.fetchUser()).displayName, isNull);
+    });
+
+    test('throws UnauthorizedError for an unknown API Token', () async {
+      await expectLater(
+        authFor(FakeNgxInstance(), token: 'nope').fetchUser(),
+        throwsA(isA<UnauthorizedError>()),
+      );
+    });
+  });
+}

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:dio/dio.dart' show HttpClientAdapter;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -39,11 +40,13 @@ import 'test_container.dart';
 /// [clock] is the current time the app sees, which a test can move on;
 /// [now] sets where it starts. [overrides] adds further ones. With [settle]
 /// false it returns after the first frame, for a test that holds a request
-/// the app waits on with a progress indicator.
+/// the app waits on with a progress indicator. [httpAdapter] stands in for
+/// [instance], such as a fake Paperless-ngx Instance.
 Future<void> pumpTestApp(
   WidgetTester tester, {
   Locale? locale,
   FakeInstance? instance,
+  HttpClientAdapter? httpAdapter,
   FakeCredentialStore? store,
   FakeAppCache? cache,
   FakeShareService? share,
@@ -71,13 +74,17 @@ Future<void> pumpTestApp(
   List<Override> overrides = const [],
   bool settle = true,
 }) async {
+  assert(
+    instance == null || httpAdapter == null,
+    'Pass either instance or httpAdapter',
+  );
   addTearDown(() => _releaseCachedImages(tester));
   final time = clock ?? FakeClock();
   if (now != null) time.now = now;
   await tester.pumpWidget(
     ProviderScope(
       overrides: testOverrides(
-        httpAdapter: instance,
+        httpAdapter: httpAdapter ?? instance,
         store: store,
         cache: cache,
         share: share,

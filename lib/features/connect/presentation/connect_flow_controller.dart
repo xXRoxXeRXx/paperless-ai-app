@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/connection/connection_controller.dart';
+import '../../../core/credentials/credentials.dart';
 import '../../../core/instance/instance_auth.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_url.dart';
@@ -12,9 +13,14 @@ import '../../../core/logging/app_log.dart';
 /// of [signIn].
 enum ConnectStage { instanceUrl, signIn }
 
+/// How the user signs in on the [SignInStep]. A Paperless-AI Instance
+/// knows only [password]; a Paperless-ngx Instance also takes a pasted
+/// [apiToken], for users on SSO without a local password.
+enum SignInMethod { password, apiToken }
+
 /// Where the connect flow stands. Each step carries only what it needs, so
 /// a sign-in without a checked Instance URL, or a 2FA prompt without its
-/// ticket, cannot be represented.
+/// challenge, cannot be represented.
 sealed class ConnectFlowState {
   const ConnectFlowState({this.busy = false, this.requestError});
 
@@ -43,11 +49,15 @@ final class UrlStep extends ConnectFlowState {
 sealed class InstanceCheckedStep extends ConnectFlowState {
   const InstanceCheckedStep({
     required this.url,
+    required this.instanceType,
     super.busy,
     super.requestError,
   });
 
   final InstanceUrl url;
+
+  /// What the check found at [url]; shown so the user can confirm it.
+  final InstanceType instanceType;
 
   @override
   ConnectStage get stage => ConnectStage.signIn;
@@ -57,11 +67,16 @@ sealed class InstanceCheckedStep extends ConnectFlowState {
 final class SignInStep extends InstanceCheckedStep {
   const SignInStep({
     required super.url,
+    required super.instanceType,
     super.busy,
     super.requestError,
+    this.method = SignInMethod.password,
     this.usernameMissing = false,
     this.passwordMissing = false,
+    this.tokenMissing = false,
   });
+
+  final SignInMethod method;
 
   /// The username was left empty.
   final bool usernameMissing;
@@ -69,36 +84,78 @@ final class SignInStep extends InstanceCheckedStep {
   /// The password was left empty.
   final bool passwordMissing;
 
+  /// The API Token was left empty.
+  final bool tokenMissing;
+
+  /// Whether the user may sign in with an API Token instead of a password:
+  /// on a Paperless-ngx Instance only.
+  bool get offersApiToken => instanceType == InstanceType.paperlessNgx;
+
   /// This step at the same Instance with a fresh status: anything not given
-  /// is cleared.
+  /// is cleared, except the sign-in [method] unless one is given.
   SignInStep withStatus({
     bool busy = false,
     Object? requestError,
+    SignInMethod? method,
     bool usernameMissing = false,
     bool passwordMissing = false,
+    bool tokenMissing = false,
   }) => SignInStep(
     url: url,
+    instanceType: instanceType,
     busy: busy,
     requestError: requestError,
+    method: method ?? this.method,
     usernameMissing: usernameMissing,
     passwordMissing: passwordMissing,
+    tokenMissing: tokenMissing,
   );
+}
+
+/// What a [TwoFactorStep] needs to finish signing in once the code is
+/// entered. Transient: it lives only in the step, is never persisted, and
+/// is dropped on every way out.
+sealed class TwoFactorChallenge {
+  const TwoFactorChallenge();
+}
+
+/// Paperless-AI hands out a ticket that stands for the checked password.
+final class TicketChallenge extends TwoFactorChallenge {
+  const TicketChallenge(this.ticket);
+
+  final String ticket;
+
+  @override
+  String toString() => 'TicketChallenge(<redacted>)';
+}
+
+/// Paperless-ngx hands out nothing: username and password go again with
+/// the code, so they are held here until then.
+final class CredentialsChallenge extends TwoFactorChallenge {
+  const CredentialsChallenge({required this.username, required this.password});
+
+  final String username;
+  final String password;
+
+  @override
+  String toString() => 'CredentialsChallenge(<redacted>)';
 }
 
 /// Step 2, inline: the Instance at [url] asked for a two-factor code.
 ///
-/// [ticket] is transient: it lives only in this state while the prompt is
-/// open, is never persisted, and is dropped on every way out.
+/// [challenge] is transient: it lives only in this state while the prompt
+/// is open, is never persisted, and is dropped on every way out.
 final class TwoFactorStep extends InstanceCheckedStep {
   const TwoFactorStep({
     required super.url,
-    required this.ticket,
+    required super.instanceType,
+    required this.challenge,
     super.busy,
     super.requestError,
     this.codeMissing = false,
   });
 
-  final String ticket;
+  final TwoFactorChallenge challenge;
 
   /// The verification code was left empty.
   final bool codeMissing;
@@ -109,7 +166,7 @@ final class TwoFactorStep extends InstanceCheckedStep {
       requestError is TwoFactorTicketExpiredError ||
       requestError is TwoFactorLockedError;
 
-  /// This prompt with the same ticket and a fresh status: anything not
+  /// This prompt with the same challenge and a fresh status: anything not
   /// given is cleared.
   TwoFactorStep withStatus({
     bool busy = false,
@@ -117,7 +174,8 @@ final class TwoFactorStep extends InstanceCheckedStep {
     bool codeMissing = false,
   }) => TwoFactorStep(
     url: url,
-    ticket: ticket,
+    instanceType: instanceType,
+    challenge: challenge,
     busy: busy,
     requestError: requestError,
     codeMissing: codeMissing,
@@ -125,14 +183,16 @@ final class TwoFactorStep extends InstanceCheckedStep {
 
   @override
   String toString() =>
-      'TwoFactorStep(url: $url, ticket: <redacted>, busy: $busy, '
+      'TwoFactorStep(url: $url, challenge: <redacted>, busy: $busy, '
       'requestError: $requestError, codeMissing: $codeMissing)';
 }
 
-/// Runs the connect flow: Instance URL check, username/password sign-in,
-/// and an optional two-factor verification. Holds no secrets: passwords
-/// and codes are passed in per call, and the 2FA ticket lives only in
-/// [TwoFactorStep] while the prompt is open.
+/// Runs the connect flow: Instance URL check (which also finds the Instance
+/// Type), sign-in with username and password or, on Paperless-ngx, an API
+/// Token, and an optional two-factor verification. Holds no secrets beyond
+/// the open 2FA prompt: passwords, tokens and codes are passed in per call,
+/// and only [TwoFactorStep.challenge] keeps what the code is checked with
+/// (on Paperless-ngx the password) while the prompt is open.
 ///
 /// Once connected the flow rests on an idle [SignInStep] until the router
 /// moves on to home.
@@ -157,8 +217,8 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
 
     state = const UrlStep(busy: true);
     try {
-      await _connection.checkInstance(url);
-      if (ref.mounted) state = SignInStep(url: url);
+      final type = await _connection.checkInstance(url);
+      if (ref.mounted) state = SignInStep(url: url, instanceType: type);
     } on InstanceError catch (e) {
       if (ref.mounted) state = UrlStep(requestError: e);
     } on Object catch (e) {
@@ -189,21 +249,38 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
 
     state = current.withStatus(busy: true);
     try {
-      final result = await _connection.signIn(
-        url: current.url,
-        username: name,
-        password: password,
-      );
-      if (ref.mounted) {
-        state = switch (result) {
-          SignInSuccess() => current.withStatus(),
-          SignInTwoFactorRequired(:final ticket) => TwoFactorStep(
+      final TwoFactorChallenge? challenge;
+      switch (current.instanceType) {
+        case InstanceType.paperlessAi:
+          final result = await _connection.signIn(
             url: current.url,
-            ticket: ticket,
-          ),
-        };
+            username: name,
+            password: password,
+          );
+          challenge = switch (result) {
+            SignInSuccess() => null,
+            SignInTwoFactorRequired(:final ticket) => TicketChallenge(ticket),
+          };
+        case InstanceType.paperlessNgx:
+          final connected = await _connection.signInToPaperlessNgx(
+            url: current.url,
+            username: name,
+            password: password,
+          );
+          challenge = connected
+              ? null
+              : CredentialsChallenge(username: name, password: password);
       }
-      return result is SignInSuccess;
+      if (ref.mounted) {
+        state = challenge == null
+            ? current.withStatus()
+            : TwoFactorStep(
+                url: current.url,
+                instanceType: current.instanceType,
+                challenge: challenge,
+              );
+      }
+      return challenge == null;
     } on InstanceError catch (e) {
       if (ref.mounted) state = current.withStatus(requestError: e);
       return false;
@@ -234,12 +311,29 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
 
     state = current.withStatus(busy: true);
     try {
-      await _connection.verifyTwoFactor(
-        url: current.url,
-        ticket: current.ticket,
-        code: trimmed,
-      );
-      if (ref.mounted) state = SignInStep(url: current.url);
+      switch (current.challenge) {
+        case TicketChallenge(:final ticket):
+          await _connection.verifyTwoFactor(
+            url: current.url,
+            ticket: ticket,
+            code: trimmed,
+          );
+        case CredentialsChallenge(:final username, :final password):
+          final connected = await _connection.signInToPaperlessNgx(
+            url: current.url,
+            username: username,
+            password: password,
+            code: trimmed,
+          );
+          // Asked for a code again although one was sent: a wrong code.
+          if (!connected) throw const InvalidTwoFactorCodeError();
+      }
+      if (ref.mounted) {
+        state = SignInStep(
+          url: current.url,
+          instanceType: current.instanceType,
+        );
+      }
       return true;
     } on InstanceError catch (e) {
       if (ref.mounted) state = current.withStatus(requestError: e);
@@ -249,6 +343,60 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
       if (ref.mounted) state = current.withStatus(requestError: e);
       return false;
     }
+  }
+
+  /// Signs in to a Paperless-ngx Instance with a pasted API [token]
+  /// (trimmed), which is checked before the Account is kept. Returns
+  /// whether the Instance is now connected, even if the flow was disposed
+  /// meanwhile.
+  Future<bool> submitApiToken(String token) async {
+    final current = state;
+    if (current is! SignInStep || current.busy || !current.offersApiToken) {
+      return false;
+    }
+    final trimmed = token.trim();
+    if (trimmed.isEmpty) {
+      state = current.withStatus(
+        requestError: current.requestError,
+        tokenMissing: true,
+      );
+      return false;
+    }
+
+    state = current.withStatus(busy: true);
+    try {
+      await _connection.connect(
+        Credentials(
+          url: current.url,
+          apiKey: trimmed,
+          instanceType: current.instanceType,
+        ),
+      );
+      if (ref.mounted) state = current.withStatus();
+      return true;
+    } on UnauthorizedError {
+      // The pasted token is the credential: say so, not that a stored key
+      // stopped working.
+      if (ref.mounted) {
+        state = current.withStatus(requestError: const InvalidApiTokenError());
+      }
+      return false;
+    } on InstanceError catch (e) {
+      if (ref.mounted) state = current.withStatus(requestError: e);
+      return false;
+    } on Object catch (e) {
+      _logUnexpected('API Token sign-in', e);
+      if (ref.mounted) state = current.withStatus(requestError: e);
+      return false;
+    }
+  }
+
+  /// Switches the sign-in step to [method], dropping its error.
+  void useSignInMethod(SignInMethod method) {
+    final current = state;
+    if (current is! SignInStep || current.busy) return;
+    if (method == SignInMethod.apiToken && !current.offersApiToken) return;
+    state = current.withStatus(method: method);
   }
 
   /// Logs a failure that is no [InstanceError] by its type only: its text
@@ -261,15 +409,15 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
     );
   }
 
-  /// Closes the 2FA prompt, dropping its ticket, so the user can sign in
-  /// again at the same Instance.
+  /// Closes the 2FA prompt, dropping its challenge, so the user can sign
+  /// in again at the same Instance.
   void returnToCredentials() {
     final current = state;
     if (current is! TwoFactorStep || current.busy) return;
-    state = SignInStep(url: current.url);
+    state = SignInStep(url: current.url, instanceType: current.instanceType);
   }
 
-  /// Back to an empty URL step, dropping any 2FA ticket.
+  /// Back to an empty URL step, dropping any 2FA challenge.
   void changeUrl() {
     if (state.busy) return;
     state = const UrlStep();

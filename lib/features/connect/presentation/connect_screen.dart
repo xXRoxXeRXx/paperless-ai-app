@@ -33,6 +33,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   final _twoFactorController = TextEditingController();
+  final _tokenController = TextEditingController();
 
   ConnectFlowController get _flow =>
       ref.read(connectFlowControllerProvider.notifier);
@@ -43,13 +44,18 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     _usernameController.dispose();
     _passwordController.dispose();
     _twoFactorController.dispose();
+    _tokenController.dispose();
     super.dispose();
   }
 
   /// Keeps secrets in the text fields only while their step is open: the
-  /// password while signing in, the code while the 2FA prompt is open.
+  /// password and the API Token while signing in, the code while the 2FA
+  /// prompt is open.
   void _syncSecretFields(ConnectFlowState? previous, ConnectFlowState next) {
-    if (next is! SignInStep) _passwordController.clear();
+    if (next is! SignInStep) {
+      _passwordController.clear();
+      _tokenController.clear();
+    }
     if (next is! TwoFactorStep) _twoFactorController.clear();
   }
 
@@ -66,12 +72,24 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     if (widget.addingAccount) context.go(AppRoutes.home);
   }
 
-  Future<void> _submitSignIn() async => _finishSignIn(
-    await _flow.submitSignIn(
-      username: _usernameController.text,
-      password: _passwordController.text,
-    ),
-  );
+  Future<void> _submitSignIn() async {
+    final flow = ref.read(connectFlowControllerProvider);
+    if (flow is SignInStep && flow.method == SignInMethod.apiToken) {
+      final connected = await _flow.submitApiToken(_tokenController.text);
+      if (connected && mounted) _tokenController.clear();
+      // A token is no password: nothing to offer the password manager.
+      if (connected && mounted && widget.addingAccount) {
+        context.go(AppRoutes.home);
+      }
+      return;
+    }
+    _finishSignIn(
+      await _flow.submitSignIn(
+        username: _usernameController.text,
+        password: _passwordController.text,
+      ),
+    );
+  }
 
   Future<void> _submitTwoFactor() async =>
       _finishSignIn(await _flow.submitTwoFactor(_twoFactorController.text));
@@ -123,7 +141,9 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                       flow: flow,
                       usernameController: _usernameController,
                       passwordController: _passwordController,
+                      tokenController: _tokenController,
                       onSubmit: _submitSignIn,
+                      onUseMethod: _flow.useSignInMethod,
                       onBack: _flow.changeUrl,
                     ),
                     TwoFactorStep() => ConnectTwoFactorStep(

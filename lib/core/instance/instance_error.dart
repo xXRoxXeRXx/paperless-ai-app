@@ -48,6 +48,12 @@ final class InvalidCredentialsError extends InstanceError {
   const InvalidCredentialsError();
 }
 
+/// HTTP 401 for a pasted Paperless-ngx API Token: the Instance does not
+/// accept it.
+final class InvalidApiTokenError extends InstanceError {
+  const InvalidApiTokenError();
+}
+
 /// HTTP 403 on `POST /api/auth/token`: password sign-in is disabled on this
 /// Instance (for example SSO/OIDC-only setups).
 final class PasswordSignInDisabledError extends InstanceError {

@@ -11,6 +11,7 @@ String instanceErrorText(AppLocalizations l10n, InstanceError error) =>
       TimeoutError() => l10n.errorTimeout,
       UnauthorizedError() => l10n.errorUnauthorized,
       InvalidCredentialsError() => l10n.errorInvalidCredentials,
+      InvalidApiTokenError() => l10n.errorInvalidApiToken,
       PasswordSignInDisabledError() => l10n.errorPasswordSignInDisabled,
       InvalidTwoFactorCodeError() => l10n.errorInvalidTwoFactorCode,
       TwoFactorTicketExpiredError() => l10n.errorTwoFactorTicketExpired,
