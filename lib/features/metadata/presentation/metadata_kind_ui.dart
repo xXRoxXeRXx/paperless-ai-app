@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/capabilities/capabilities.dart';
 import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/metadata_repository.dart';
@@ -63,4 +64,34 @@ extension MetadataKindUi on MetadataKind {
       emptyTitle: l10n.metadataEmptyDocumentTypesTitle,
     ),
   };
+}
+
+/// What the user may do with each [MetadataKind].
+extension MetadataKindRights on Capabilities {
+  /// The [MetadataRights] of [kind].
+  MetadataRights rightsFor(MetadataKind kind) => switch (kind) {
+    MetadataKind.tags => tagRights,
+    MetadataKind.correspondents => correspondentRights,
+    MetadataKind.documentTypes => documentTypeRights,
+  };
+
+  /// Whether the user may add a [kind] item in [libraryId].
+  bool canAddItem(MetadataKind kind, {int? libraryId}) =>
+      canAddMetadataItem(rightsFor(kind), libraryId: libraryId);
+
+  /// Whether the user may rename or recolour [item] of [kind].
+  bool canChangeItem(MetadataKind kind, MetadataItem item) =>
+      canChangeMetadataItem(
+        rightsFor(kind),
+        libraryId: item.libraryId,
+        userCanChange: item.userCanChange,
+      );
+
+  /// Whether the user may delete [item] of [kind].
+  bool canDeleteItem(MetadataKind kind, MetadataItem item) =>
+      canDeleteMetadataItem(
+        rightsFor(kind),
+        libraryId: item.libraryId,
+        userCanChange: item.userCanChange,
+      );
 }

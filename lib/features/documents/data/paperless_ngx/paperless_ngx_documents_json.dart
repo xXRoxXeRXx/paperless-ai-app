@@ -115,7 +115,24 @@ MetadataItem? parsePaperlessNgxMetadataItem(Object? json) {
     name: name,
     documentCount: _int(json['document_count']),
     color: _parseColor(json['color']),
+    userCanChange: switch (json['user_can_change']) {
+      final bool may => may,
+      _ => null,
+    },
+    childCount: _descendants(json['children']),
   );
+}
+
+/// How many tags [children] (a tag's `children` on Paperless-ngx 3.x)
+/// holds at any depth: entries may be ids or tags with children of their
+/// own.
+int _descendants(Object? children) {
+  if (children is! List) return 0;
+  var count = 0;
+  for (final child in children) {
+    count += 1 + (child is Map ? _descendants(child['children']) : 0);
+  }
+  return count;
 }
 
 /// A Custom Field definition; null without id, name or data type.

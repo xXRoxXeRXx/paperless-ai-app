@@ -121,8 +121,6 @@ void main() {
       expect(caps.calendar, unsupported);
       expect(caps.trash, unsupported);
       expect(caps.canBulkEdit, isFalse);
-      expect(caps.canManageMetadata, isFalse);
-      expect(caps.canManageMetadataItem(), isFalse);
       expect(caps.canReadNotes, isFalse);
       expect(caps.canAddNote(), isFalse);
       expect(caps.canShareLinks(), isFalse);
@@ -203,6 +201,82 @@ void main() {
       expect(caps.canEditDocument(), isTrue);
       expect(caps.canBulkEdit, isTrue);
       expect(caps.canBulkEditDocument(), isTrue);
+    });
+  });
+
+  group('managing metadata', () {
+    Capabilities withPermissions(Set<String> permissions) =>
+        Capabilities.deriveNgx(
+          PaperlessNgxProfile(
+            user: const SessionUser(username: 'casey'),
+            permissions: {ngxViewDocumentPermission, ...permissions},
+          ),
+        );
+
+    test('follows add_, change_ and delete_ of each kind', () {
+      final caps = withPermissions({
+        'documents.add_tag',
+        'documents.change_correspondent',
+        'documents.delete_documenttype',
+      });
+      expect(caps.canManageMetadata, isTrue);
+      expect(caps.canAddMetadataItem(caps.tagRights), isTrue);
+      expect(caps.canChangeMetadataItem(caps.tagRights), isFalse);
+      expect(caps.canChangeMetadataItem(caps.correspondentRights), isTrue);
+      expect(caps.canAddMetadataItem(caps.correspondentRights), isFalse);
+      expect(caps.canDeleteMetadataItem(caps.documentTypeRights), isTrue);
+      expect(caps.canDeleteMetadataItem(caps.tagRights), isFalse);
+    });
+
+    test('an item the user may not change can be neither renamed nor '
+        'deleted', () {
+      final caps = withPermissions({
+        'documents.change_tag',
+        'documents.delete_tag',
+      });
+      expect(
+        caps.canChangeMetadataItem(caps.tagRights, userCanChange: false),
+        isFalse,
+      );
+      expect(
+        caps.canDeleteMetadataItem(caps.tagRights, userCanChange: false),
+        isFalse,
+      );
+      expect(
+        caps.canDeleteMetadataItem(caps.tagRights, userCanChange: true),
+        isTrue,
+      );
+    });
+
+    test('without any of them metadata cannot be managed', () {
+      final caps = withPermissions({});
+      expect(caps.canManageMetadata, isFalse);
+      expect(caps.tagRights.any, isFalse);
+    });
+
+    test('on Paperless-AI every kind follows canManageMetadata', () {
+      const on = Capabilities(
+        archiveMode: ArchiveMode.builtIn,
+        instanceVersion: '4.8.0',
+        canRead: true,
+        canManageMetadata: true,
+        archiveChat: Access.available,
+        documentChat: Access.available,
+        upload: Access.available,
+        hasLibraries: false,
+      );
+      expect(on.tagRights, same(MetadataRights.all));
+      expect(on.canDeleteMetadataItem(on.documentTypeRights), isTrue);
+      const off = Capabilities(
+        archiveMode: ArchiveMode.builtIn,
+        instanceVersion: '4.8.0',
+        canRead: true,
+        archiveChat: Access.available,
+        documentChat: Access.available,
+        upload: Access.available,
+        hasLibraries: false,
+      );
+      expect(off.correspondentRights, same(MetadataRights.none));
     });
   });
 

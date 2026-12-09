@@ -91,6 +91,7 @@ class _MetadataScreenState extends ConsumerState<MetadataScreen> {
       existing: existing,
       defaultLibraryId: defaultLibraryId,
       writableLibraries: caps.uploadLibraries,
+      allowNoColor: caps.instanceType == InstanceType.paperlessAi,
       onSave:
           ({required name, libraryId, colorHex, required clearColor}) async {
             final notifier = ref.read(metadataItemsProvider(kind).notifier);
@@ -130,9 +131,12 @@ class _MetadataScreenState extends ConsumerState<MetadataScreen> {
       context,
       icon: Icons.delete_outline,
       title: _kind.ui(l10n).deleteTitle,
-      body: count > 0
-          ? l10n.metadataDeleteConfirmUsedBody(item.name, count)
-          : l10n.metadataDeleteConfirmBody(item.name),
+      body: [
+        count > 0
+            ? l10n.metadataDeleteConfirmUsedBody(item.name, count)
+            : l10n.metadataDeleteConfirmBody(item.name),
+        if (item.childCount > 0) l10n.metadataDeleteChildTags(item.childCount),
+      ].join('\n\n'),
       confirmLabel: l10n.metadataDeleteAction,
     );
     if (!confirmed || !mounted) return;
@@ -167,7 +171,7 @@ class _MetadataScreenState extends ConsumerState<MetadataScreen> {
     final canCreate =
         caps != null &&
         caps.canRead &&
-        caps.canManageMetadataItem(libraryId: activeLibraryId);
+        caps.canAddItem(_kind, libraryId: activeLibraryId);
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.metadataTitle)),
@@ -314,9 +318,7 @@ class _MetadataScreenState extends ConsumerState<MetadataScreen> {
           ];
 
     if (scopedItems.isEmpty) {
-      final canCreateHere = caps.canManageMetadataItem(
-        libraryId: activeLibraryId,
-      );
+      final canCreateHere = caps.canAddItem(_kind, libraryId: activeLibraryId);
       return AppRefresh(
         onRefresh: _refresh,
         child: CustomScrollView(
@@ -361,7 +363,8 @@ class _MetadataScreenState extends ConsumerState<MetadataScreen> {
         itemCount: filtered.length,
         itemBuilder: (context, index) {
           final item = filtered[index];
-          final canEdit = caps.canManageMetadataItem(libraryId: item.libraryId);
+          final canEdit = caps.canChangeItem(_kind, item);
+          final canDelete = caps.canDeleteItem(_kind, item);
           final libName = showLibraryInSubtitle && item.libraryId != null
               ? libraryNames[item.libraryId]
               : null;
@@ -379,10 +382,9 @@ class _MetadataScreenState extends ConsumerState<MetadataScreen> {
               kind: _kind,
               item: item,
               subtitle: subtitle,
-              canEdit: canEdit,
               busy: _actionBusy,
               onEdit: canEdit ? () => _openEditor(caps, existing: item) : null,
-              onDelete: canEdit ? () => _deleteItem(item) : null,
+              onDelete: canDelete ? () => _deleteItem(item) : null,
             ),
           );
         },
@@ -396,7 +398,6 @@ class _MetadataListRow extends StatelessWidget {
     required this.kind,
     required this.item,
     required this.subtitle,
-    required this.canEdit,
     required this.busy,
     this.onEdit,
     this.onDelete,
@@ -405,7 +406,6 @@ class _MetadataListRow extends StatelessWidget {
   final MetadataKind kind;
   final MetadataItem item;
   final String? subtitle;
-  final bool canEdit;
   final bool busy;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
@@ -447,23 +447,25 @@ class _MetadataListRow extends StatelessWidget {
       titleMaxLines: 1,
       subtitle: subtitle,
       subtitleMaxLines: 1,
-      onTap: canEdit && !busy ? onEdit : null,
-      trailing: canEdit
+      onTap: busy ? null : onEdit,
+      trailing: onEdit != null || onDelete != null
           ? AppListTrailing.widget(
               AppActionMenuButton<_MetadataRowAction>(
                 tooltip: l10n.metadataItemActionsTooltip,
                 enabled: !busy,
                 options: [
-                  AppMenuOption(
-                    value: _MetadataRowAction.edit,
-                    label: l10n.metadataEditAction,
-                    icon: Icons.edit_outlined,
-                  ),
-                  AppMenuOption(
-                    value: _MetadataRowAction.delete,
-                    label: l10n.metadataDeleteAction,
-                    icon: Icons.delete_outline,
-                  ),
+                  if (onEdit != null)
+                    AppMenuOption(
+                      value: _MetadataRowAction.edit,
+                      label: l10n.metadataEditAction,
+                      icon: Icons.edit_outlined,
+                    ),
+                  if (onDelete != null)
+                    AppMenuOption(
+                      value: _MetadataRowAction.delete,
+                      label: l10n.metadataDeleteAction,
+                      icon: Icons.delete_outline,
+                    ),
                 ],
                 onSelected: (action) {
                   switch (action) {

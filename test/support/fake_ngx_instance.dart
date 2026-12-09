@@ -23,6 +23,12 @@ const allNgxDocumentPermissions = {
   'documents.add_tag',
   'documents.add_correspondent',
   'documents.add_documenttype',
+  'documents.change_tag',
+  'documents.change_correspondent',
+  'documents.change_documenttype',
+  'documents.delete_tag',
+  'documents.delete_correspondent',
+  'documents.delete_documenttype',
 };
 
 /// One user of a [FakeNgxInstance]: credentials, API Token, Django
@@ -147,10 +153,27 @@ class FakeNgxItem {
     required this.name,
     this.color,
     this.dataType,
+    this.userCanChange = true,
+    this.parent,
   });
 
   final int id;
   final String name;
+
+  /// The requesting user's object permission (`user_can_change`).
+  final bool userCanChange;
+
+  /// Tags only: the parent tag's id (Paperless-ngx 3.x hierarchy).
+  final int? parent;
+
+  FakeNgxItem renamed(String name, {String? color}) => FakeNgxItem(
+    id: id,
+    name: name,
+    color: color ?? this.color,
+    dataType: dataType,
+    userCanChange: userCanChange,
+    parent: parent,
+  );
 
   /// Tags only, as `#rrggbb`.
   final String? color;
@@ -506,17 +529,32 @@ class FakeNgxInstance implements HttpClientAdapter {
       'documents.delete_document',
       (f, o, m, u) => f._document(m, f._deleteDocument),
     ),
-    for (final (path, permission) in const [
-      ('/api/tags/', 'documents.add_tag'),
-      ('/api/correspondents/', 'documents.add_correspondent'),
-      ('/api/document_types/', 'documents.add_documenttype'),
-    ])
+    for (final (path, model) in const [
+      ('/api/tags/', 'tag'),
+      ('/api/correspondents/', 'correspondent'),
+      ('/api/document_types/', 'documenttype'),
+    ]) ...[
       _NgxRoute(
         'POST',
         path,
-        permission,
+        'documents.add_$model',
         (f, o, m, u) => f._createItem(path, o),
       ),
+      _NgxRoute(
+        'PATCH',
+        '$path'
+            r'(\d+)/',
+        'documents.change_$model',
+        (f, o, m, u) => f._patchItem(path, int.parse(m.group(1)!), o),
+      ),
+      _NgxRoute(
+        'DELETE',
+        '$path'
+            r'(\d+)/',
+        'documents.delete_$model',
+        (f, o, m, u) => f._deleteItem(path, int.parse(m.group(1)!)),
+      ),
+    ],
     _NgxRoute(
       'GET',
       r'/api/documents/(\d+)/thumb/',
@@ -550,6 +588,8 @@ class FakeNgxInstance implements HttpClientAdapter {
           {
             ..._item(t, f.documents.where((d) => d.tags.contains(t.id))),
             'color': t.color ?? '#a6cee3',
+            'parent': t.parent,
+            'children': f._children(t.id),
           },
       ]),
     ),
@@ -612,8 +652,15 @@ class FakeNgxInstance implements HttpClientAdapter {
     'is_insensitive': true,
     'document_count': documents.length,
     'owner': 1,
-    'user_can_change': true,
+    'user_can_change': item.userCanChange,
   };
+
+  /// The children of tag [id] as Paperless-ngx 3.x nests them.
+  List<Map<String, Object?>> _children(int id) => [
+    for (final t in tags)
+      if (t.parent == id)
+        {'id': t.id, 'name': t.name, 'children': _children(t.id)},
+  ];
 
   ResponseBody _ui(FakeNgxUser user) => _json(200, {
     'user': {
@@ -743,22 +790,79 @@ class FakeNgxInstance implements HttpClientAdapter {
         'name': ['This field may not be blank.'],
       });
     }
+    if (_items(path).any((i) => i.name == name)) return _uniqueViolation();
     (created[path] ??= []).add(body);
     final all = [...tags, ...correspondents, ...documentTypes];
     final item = FakeNgxItem(
       id: all.fold(100, (max, i) => i.id > max ? i.id : max) + 1,
       name: name,
+      color: body['color'] as String?,
     );
-    switch (path) {
-      case '/api/tags/':
-        tags = [...tags, item];
-      case '/api/correspondents/':
-        correspondents = [...correspondents, item];
-      default:
-        documentTypes = [...documentTypes, item];
-    }
+    _setItems(path, [..._items(path), item]);
     return _json(201, _item(item, const []));
   }
+
+  /// The bodies of each `PATCH` of a tag, correspondent or document type,
+  /// by list path.
+  final Map<String, List<Map<String, Object?>>> patched = {};
+
+  ResponseBody _patchItem(String path, int id, RequestOptions options) {
+    final item = _items(path).where((i) => i.id == id).firstOrNull;
+    if (item == null) return _json(404, {'detail': 'Not found.'});
+    if (!item.userCanChange) return _noPermission();
+    final body = _jsonBody(options);
+    final name = body['name'] as String? ?? item.name;
+    if (_items(path).any((i) => i.id != id && i.name == name)) {
+      return _uniqueViolation();
+    }
+    (patched[path] ??= []).add(body);
+    final updated = item.renamed(name, color: body['color'] as String?);
+    _setItems(path, [for (final i in _items(path)) i.id == id ? updated : i]);
+    return _json(200, _item(updated, const []));
+  }
+
+  /// Deletes the item; a tag takes its child tags with it, as on
+  /// Paperless-ngx 3.x.
+  ResponseBody _deleteItem(String path, int id) {
+    final item = _items(path).where((i) => i.id == id).firstOrNull;
+    if (item == null) return _json(404, {'detail': 'Not found.'});
+    if (!item.userCanChange) return _noPermission();
+    final gone = {id};
+    var grew = true;
+    while (grew) {
+      final before = gone.length;
+      gone.addAll([
+        for (final i in _items(path))
+          if (i.parent != null && gone.contains(i.parent)) i.id,
+      ]);
+      grew = gone.length > before;
+    }
+    _setItems(path, [
+      for (final i in _items(path))
+        if (!gone.contains(i.id)) i,
+    ]);
+    return ResponseBody.fromString('', 204);
+  }
+
+  List<FakeNgxItem> _items(String path) => switch (path) {
+    '/api/tags/' => tags,
+    '/api/correspondents/' => correspondents,
+    _ => documentTypes,
+  };
+
+  void _setItems(String path, List<FakeNgxItem> items) {
+    switch (path) {
+      case '/api/tags/':
+        tags = items;
+      case '/api/correspondents/':
+        correspondents = items;
+      default:
+        documentTypes = items;
+    }
+  }
+
+  static ResponseBody _uniqueViolation() =>
+      _json(400, {'error': 'Object violates owner / name unique constraint'});
 
   static ResponseBody _noPermission() => _json(403, {
     'detail': 'You do not have permission to perform this action.',

@@ -22,6 +22,7 @@ String instanceErrorText(AppLocalizations l10n, InstanceError error) =>
       MissingScopeError(scope: null) => l10n.errorMissingUnknownScope,
       ForbiddenError() => l10n.errorForbidden,
       NoDocumentPermissionError() => l10n.errorNoDocumentPermission,
+      NameAlreadyExistsError() => l10n.errorNameAlreadyExists,
       RateLimitedError(:final retryAfter?) => l10n.errorRateLimited(
         retryAfter.inSeconds,
       ),

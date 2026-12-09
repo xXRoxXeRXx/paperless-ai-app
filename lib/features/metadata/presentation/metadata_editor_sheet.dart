@@ -30,6 +30,7 @@ Future<bool> showMetadataEditorSheet(
   MetadataItem? existing,
   int? defaultLibraryId,
   List<Library> writableLibraries = const [],
+  bool allowNoColor = true,
   required MetadataSaveCallback onSave,
 }) async {
   var saved = false;
@@ -40,6 +41,7 @@ Future<bool> showMetadataEditorSheet(
       existing: existing,
       defaultLibraryId: defaultLibraryId,
       writableLibraries: writableLibraries,
+      allowNoColor: allowNoColor,
       onSave:
           ({required name, libraryId, colorHex, required clearColor}) async {
             await onSave(
@@ -61,6 +63,7 @@ class _MetadataEditorSheetBody extends StatefulWidget {
     this.existing,
     this.defaultLibraryId,
     required this.writableLibraries,
+    required this.allowNoColor,
     required this.onSave,
   });
 
@@ -68,6 +71,9 @@ class _MetadataEditorSheetBody extends StatefulWidget {
   final MetadataItem? existing;
   final int? defaultLibraryId;
   final List<Library> writableLibraries;
+
+  /// Whether a tag may have no colour. Paperless-ngx always gives tags one.
+  final bool allowNoColor;
   final MetadataSaveCallback onSave;
 
   @override
@@ -192,13 +198,14 @@ class _MetadataEditorSheetBodyState extends State<_MetadataEditorSheetBody> {
               spacing: AppSpacingTokens.xs,
               runSpacing: AppSpacingTokens.xs,
               children: [
-                _ColorSwatch(
-                  color: null,
-                  selected: _selectedColor == null,
-                  label: l10n.metadataColorNone,
-                  enabled: !_saving,
-                  onTap: () => setState(() => _selectedColor = null),
-                ),
+                if (widget.allowNoColor)
+                  _ColorSwatch(
+                    color: null,
+                    selected: _selectedColor == null,
+                    label: l10n.metadataColorNone,
+                    enabled: !_saving,
+                    onTap: () => setState(() => _selectedColor = null),
+                  ),
                 for (final preset in presets)
                   _ColorSwatch(
                     color: preset,

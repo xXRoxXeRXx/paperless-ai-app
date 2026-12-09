@@ -134,6 +134,15 @@ final class NoDocumentPermissionError extends InstanceError {
   String toString() => 'NoDocumentPermissionError';
 }
 
+/// A tag, correspondent or document type with this name exists already
+/// (Paperless-ngx's unique constraint on owner and name).
+final class NameAlreadyExistsError extends InstanceError {
+  const NameAlreadyExistsError();
+
+  @override
+  String toString() => 'NameAlreadyExistsError';
+}
+
 /// HTTP 429: the API Key used up its rate limit.
 final class RateLimitedError extends InstanceError {
   const RateLimitedError({this.retryAfter});

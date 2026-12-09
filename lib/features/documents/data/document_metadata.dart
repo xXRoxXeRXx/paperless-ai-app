@@ -7,7 +7,7 @@ abstract interface class LibraryScoped {
   int? get libraryId;
 }
 
-/// A tag, correspondent or document type from `GET /api/metadata`.
+/// A tag, correspondent or document type.
 class MetadataItem implements LibraryScoped {
   const MetadataItem({
     required this.id,
@@ -15,6 +15,8 @@ class MetadataItem implements LibraryScoped {
     this.documentCount,
     this.libraryId,
     this.color,
+    this.userCanChange,
+    this.childCount = 0,
   });
 
   @override
@@ -29,6 +31,15 @@ class MetadataItem implements LibraryScoped {
 
   /// Tags only; null when the Instance sent none or not as `#rrggbb`.
   final Color? color;
+
+  /// Whether the user may change or delete it, as Paperless-ngx's object
+  /// permissions tell (`user_can_change`). Null when the Instance does not
+  /// say, as Paperless-AI, which counts as allowed.
+  final bool? userCanChange;
+
+  /// Tags on Paperless-ngx 3.x: how many child tags (at any depth) hang
+  /// below it, which deleting it deletes too.
+  final int childCount;
 }
 
 /// The distinct names of [items], in their order: the same name may stand

@@ -37,6 +37,25 @@ enum Access {
   bool get isAvailable => this == Access.available;
 }
 
+/// What the user may do with one kind of metadata (tags, correspondents or
+/// document types): add, change (rename, recolour) and delete items.
+class MetadataRights {
+  const MetadataRights({
+    this.add = false,
+    this.change = false,
+    this.delete = false,
+  });
+
+  static const all = MetadataRights(add: true, change: true, delete: true);
+  static const none = MetadataRights();
+
+  final bool add;
+  final bool change;
+  final bool delete;
+
+  bool get any => add || change || delete;
+}
+
 /// The functions an [InstanceType] has at all, whatever the permissions.
 extension InstanceTypeFunctions on InstanceType {
   /// Archive Chat, Document Chat and semantic search.
@@ -73,7 +92,18 @@ class Capabilities {
     this.uploadLibraries = const [],
     this.ownerLibraries = const [],
     this.user,
-  });
+    MetadataRights? tagRights,
+    MetadataRights? correspondentRights,
+    MetadataRights? documentTypeRights,
+  }) : tagRights =
+           tagRights ??
+           (canManageMetadata ? MetadataRights.all : MetadataRights.none),
+       correspondentRights =
+           correspondentRights ??
+           (canManageMetadata ? MetadataRights.all : MetadataRights.none),
+       documentTypeRights =
+           documentTypeRights ??
+           (canManageMetadata ? MetadataRights.all : MetadataRights.none);
 
   /// Derives the Capabilities from what the Instance reported.
   ///
@@ -160,6 +190,14 @@ class Capabilities {
   factory Capabilities.deriveNgx(PaperlessNgxProfile profile) {
     bool may(String permission) =>
         profile.isSuperuser || profile.permissions.contains(permission);
+    MetadataRights rights(String model) => MetadataRights(
+      add: may('documents.add_$model'),
+      change: may('documents.change_$model'),
+      delete: may('documents.delete_$model'),
+    );
+    final tagRights = rights('tag');
+    final correspondentRights = rights('correspondent');
+    final documentTypeRights = rights('documenttype');
     const unsupported = Access.unsupportedByInstanceType;
     const type = InstanceType.paperlessNgx;
     assert(!type.hasChat && !type.hasCalendar);
@@ -171,6 +209,11 @@ class Capabilities {
       canRead: may(ngxViewDocumentPermission),
       canWrite: may(ngxChangeDocumentPermission),
       canDelete: may(ngxDeleteDocumentPermission),
+      canManageMetadata:
+          tagRights.any || correspondentRights.any || documentTypeRights.any,
+      tagRights: tagRights,
+      correspondentRights: correspondentRights,
+      documentTypeRights: documentTypeRights,
       archiveChat: unsupported,
       documentChat: unsupported,
       calendar: unsupported,
@@ -237,6 +280,44 @@ class Capabilities {
   /// Archive, `archive.shareLinks`, `read` + `write` scopes, and at least one
   /// writable Library when Libraries are enabled).
   bool get shareLinksOverview => shareLinkListAvailable && canShareLinks();
+
+  /// What the user may do with tags; on Paperless-AI all or nothing, as
+  /// [canManageMetadata]. On Paperless-ngx from `documents.add_tag`,
+  /// `change_tag` and `delete_tag`.
+  final MetadataRights tagRights;
+
+  /// What the user may do with correspondents; see [tagRights].
+  final MetadataRights correspondentRights;
+
+  /// What the user may do with document types; see [tagRights].
+  final MetadataRights documentTypeRights;
+
+  /// Whether the user may add an item with [rights] (one kind's) in
+  /// [libraryId]; see [canManageMetadataItem].
+  bool canAddMetadataItem(MetadataRights rights, {int? libraryId}) =>
+      rights.add && canManageMetadataItem(libraryId: libraryId);
+
+  /// Whether the user may rename or recolour an item with [rights] (its
+  /// kind's) in [libraryId]; [userCanChange] is the item's own permission
+  /// (Paperless-ngx), null counting as allowed.
+  bool canChangeMetadataItem(
+    MetadataRights rights, {
+    int? libraryId,
+    bool? userCanChange,
+  }) =>
+      rights.change &&
+      (userCanChange ?? true) &&
+      canManageMetadataItem(libraryId: libraryId);
+
+  /// Whether the user may delete an item; as [canChangeMetadataItem].
+  bool canDeleteMetadataItem(
+    MetadataRights rights, {
+    int? libraryId,
+    bool? userCanChange,
+  }) =>
+      rights.delete &&
+      (userCanChange ?? true) &&
+      canManageMetadataItem(libraryId: libraryId);
 
   /// Whether the user may create, rename or delete a tag, correspondent or
   /// document type belonging to [libraryId]. Needs [canManageMetadata]; in

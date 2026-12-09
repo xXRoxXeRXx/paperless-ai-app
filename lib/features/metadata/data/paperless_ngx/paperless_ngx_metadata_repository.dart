@@ -4,10 +4,8 @@ import '../../../documents/data/paperless_ngx/paperless_ngx_documents_json.dart'
 import '../metadata_repository.dart';
 
 /// [MetadataRepository] of a Paperless-ngx Instance, through
-/// [PaperlessNgxClient]. Renaming and deleting are not offered on
-/// Paperless-ngx yet (see the Capabilities) and throw [UnsupportedError];
-/// creating serves editing a Document with a name the Instance does not
-/// know.
+/// [PaperlessNgxClient]: name, and colour for tags. Matching rules, inbox
+/// tags, the tag hierarchy and permissions are left as they are.
 class PaperlessNgxMetadataRepository implements MetadataRepository {
   const PaperlessNgxMetadataRepository(this._client);
 
@@ -37,11 +35,13 @@ class PaperlessNgxMetadataRepository implements MetadataRepository {
     int? libraryId,
     String? colorHex,
   }) async {
-    final json = await _client.postJson(_path(kind), {
-      'name': name.trim(),
-      'matching_algorithm': autoMatchingAlgorithm,
-      if (kind.hasColor && colorHex != null) 'color': colorHex,
-    });
+    final json = await _unique(
+      () => _client.postJson(_path(kind), {
+        'name': name.trim(),
+        'matching_algorithm': autoMatchingAlgorithm,
+        if (kind.hasColor && colorHex != null) 'color': colorHex,
+      }),
+    );
     final item = parsePaperlessNgxMetadataItem(json);
     if (item == null) throw const NotPaperlessAiError();
     return item;
@@ -50,6 +50,8 @@ class PaperlessNgxMetadataRepository implements MetadataRepository {
   /// Paperless-ngx's `matching_algorithm` for Auto.
   static const autoMatchingAlgorithm = 6;
 
+  /// `PATCH` the item's name and, for a tag, its colour. Paperless-ngx
+  /// always has a tag colour, so clearing it is not sent.
   @override
   Future<void> update(
     MetadataKind kind,
@@ -57,9 +59,34 @@ class PaperlessNgxMetadataRepository implements MetadataRepository {
     required String name,
     String? colorHex,
     bool clearColor = false,
-  }) => throw UnsupportedError('Managing metadata on Paperless-ngx');
+  }) async {
+    await _unique(
+      () => _client.patchJson('${_path(kind)}$id/', {
+        'name': name.trim(),
+        if (kind.hasColor && colorHex != null && !clearColor) 'color': colorHex,
+      }),
+    );
+  }
 
+  /// `DELETE` the item (204). On Paperless-ngx 3.x deleting a tag deletes
+  /// its child tags too (see [MetadataItem.childCount]).
   @override
   Future<void> delete(MetadataKind kind, int id) =>
-      throw UnsupportedError('Managing metadata on Paperless-ngx');
+      _client.delete('${_path(kind)}$id/');
+
+  /// Runs [request], turning Paperless-ngx's refusal of a name that exists
+  /// already (400, "Object violates owner / name unique constraint") into
+  /// [NameAlreadyExistsError].
+  static Future<Object?> _unique(Future<Object?> Function() request) async {
+    try {
+      return await request();
+    } on BadRequestError catch (e) {
+      final message = e.message?.toLowerCase() ?? '';
+      if (e.statusCode == 400 &&
+          (message.contains('unique') || message.contains('already exists'))) {
+        throw const NameAlreadyExistsError();
+      }
+      rethrow;
+    }
+  }
 }

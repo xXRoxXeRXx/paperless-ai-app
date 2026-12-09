@@ -369,6 +369,10 @@
   "@errorNoDocumentPermission": {
     "description": "Error: Paperless-ngx refused to change or delete this one Document (its own permissions)."
   },
+  "errorNameAlreadyExists": "This name already exists. Choose another one.",
+  "@errorNameAlreadyExists": {
+    "description": "Error: a tag, correspondent or document type with this name exists already."
+  },
   "errorRateLimited": "Too many requests with this API Key. Try again in {seconds, plural, =1{1 second} other{{seconds} seconds}}.",
   "@errorRateLimited": {
     "description": "Error: HTTP 429 with a retry delay.",
@@ -2506,6 +2510,15 @@
       "name": {
         "type": "String"
       },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "metadataDeleteChildTags": "This also deletes {count, plural, =1{its child tag} other{its {count} child tags}}.",
+  "@metadataDeleteChildTags": {
+    "description": "Added to the confirmation when deleting a Paperless-ngx tag that has child tags, which are deleted with it.",
+    "placeholders": {
       "count": {
         "type": "int"
       }
