@@ -119,6 +119,13 @@ const ngxViewDocumentPermission = 'documents.view_document';
 /// `documents.add_document`: may add Documents.
 const ngxAddDocumentPermission = 'documents.add_document';
 
+/// `documents.change_document`: may edit Documents (where the Document's
+/// own permissions allow it, too).
+const ngxChangeDocumentPermission = 'documents.change_document';
+
+/// `documents.delete_document`: may delete Documents.
+const ngxDeleteDocumentPermission = 'documents.delete_document';
+
 /// What `GET /api/ui_settings/` tells about the user behind an API Token.
 class PaperlessNgxProfile {
   const PaperlessNgxProfile({

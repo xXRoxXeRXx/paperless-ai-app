@@ -120,8 +120,7 @@ void main() {
       expect(caps.documentChat, unsupported);
       expect(caps.calendar, unsupported);
       expect(caps.trash, unsupported);
-      expect(caps.canWrite, isFalse);
-      expect(caps.canDelete, isFalse);
+      expect(caps.canBulkEdit, isFalse);
       expect(caps.canManageMetadata, isFalse);
       expect(caps.canManageMetadataItem(), isFalse);
       expect(caps.canReadNotes, isFalse);
@@ -130,13 +129,82 @@ void main() {
       expect(caps.shareLinksOverview, isFalse);
       expect(caps.canDownloadZip, isFalse);
       expect(caps.canTrackProcessing, isFalse);
-      expect(caps.canEditDocument(), isFalse);
-      expect(caps.canDeleteDocument(), isFalse);
       expect(caps.canRestoreDocument(), isFalse);
       expect(caps.hasLibraries, isFalse);
       expect(caps.libraries, isEmpty);
     },
   );
+
+  group('editing and deleting', () {
+    Capabilities withPermissions(Set<String> permissions) =>
+        Capabilities.deriveNgx(
+          PaperlessNgxProfile(
+            user: const SessionUser(username: 'casey'),
+            permissions: {ngxViewDocumentPermission, ...permissions},
+          ),
+        );
+
+    test('follow change_document and delete_document', () {
+      final both = withPermissions({
+        ngxChangeDocumentPermission,
+        ngxDeleteDocumentPermission,
+      });
+      expect(both.canWrite, isTrue);
+      expect(both.canEditDocument(), isTrue);
+      expect(both.canDelete, isTrue);
+      expect(both.canDeleteDocument(), isTrue);
+
+      final none = withPermissions({});
+      expect(none.canEditDocument(), isFalse);
+      expect(none.canDeleteDocument(), isFalse);
+
+      final changeOnly = withPermissions({ngxChangeDocumentPermission});
+      expect(changeOnly.canEditDocument(), isTrue);
+      expect(changeOnly.canDeleteDocument(), isFalse);
+    });
+
+    test('a Document the user may not change cannot be edited, even with '
+        'the global permission', () {
+      final caps = withPermissions({ngxChangeDocumentPermission});
+      expect(caps.canEditDocument(userCanChange: true), isTrue);
+      expect(caps.canEditDocument(userCanChange: false), isFalse);
+      expect(caps.canEditDocument(userCanChange: null), isTrue);
+    });
+
+    test('a superuser may edit and delete', () {
+      final caps = Capabilities.deriveNgx(
+        const PaperlessNgxProfile(
+          user: SessionUser(username: 'admin'),
+          isSuperuser: true,
+        ),
+      );
+      expect(caps.canEditDocument(), isTrue);
+      expect(caps.canDeleteDocument(), isTrue);
+    });
+
+    test('bulk edits stay Paperless-AI only', () {
+      final caps = withPermissions({ngxChangeDocumentPermission});
+      expect(caps.canBulkEdit, isFalse);
+      expect(caps.canBulkEditDocument(userCanChange: true), isFalse);
+    });
+
+    test('on Paperless-AI the Document permission is never given, which '
+        'allows editing as before', () {
+      const caps = Capabilities(
+        archiveMode: ArchiveMode.builtIn,
+        instanceVersion: '4.8.0',
+        canRead: true,
+        canWrite: true,
+        archiveChat: Access.available,
+        documentChat: Access.available,
+        upload: Access.available,
+        hasLibraries: false,
+      );
+      expect(caps.canEditDocument(), isTrue);
+      expect(caps.canBulkEdit, isTrue);
+      expect(caps.canBulkEditDocument(), isTrue);
+    });
+  });
 
   test('a Paperless-AI version gate never applies to Paperless-ngx', () {
     // 9.9.9 is past every Paperless-AI gate.

@@ -365,6 +365,10 @@
   "@errorForbidden": {
     "description": "Error: other HTTP 403."
   },
+  "errorNoDocumentPermission": "No permission for this Document.",
+  "@errorNoDocumentPermission": {
+    "description": "Error: Paperless-ngx refused to change or delete this one Document (its own permissions)."
+  },
   "errorRateLimited": "Too many requests with this API Key. Try again in {seconds, plural, =1{1 second} other{{seconds} seconds}}.",
   "@errorRateLimited": {
     "description": "Error: HTTP 429 with a retry delay.",

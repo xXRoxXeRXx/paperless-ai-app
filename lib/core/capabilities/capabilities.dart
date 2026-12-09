@@ -151,7 +151,10 @@ class Capabilities {
   /// `GET /api/ui_settings/` reported for the user behind the API Token.
   ///
   /// Reading needs `documents.view_document`, adding Documents
-  /// `documents.add_document`; a superuser has every permission. Every
+  /// `documents.add_document`, editing `documents.change_document` and
+  /// deleting `documents.delete_document`; a superuser has every
+  /// permission. Each Document may further restrict editing (see
+  /// [canEditDocument]). Every
   /// function Paperless-ngx does not offer through the app yet is
   /// [Access.unsupportedByInstanceType] or false. There are no Libraries.
   factory Capabilities.deriveNgx(PaperlessNgxProfile profile) {
@@ -166,6 +169,8 @@ class Capabilities {
       instanceVersion: profile.version,
       user: profile.user,
       canRead: may(ngxViewDocumentPermission),
+      canWrite: may(ngxChangeDocumentPermission),
+      canDelete: may(ngxDeleteDocumentPermission),
       archiveChat: unsupported,
       documentChat: unsupported,
       calendar: unsupported,
@@ -283,8 +288,23 @@ class Capabilities {
   /// Libraries, the user must also have write access (`editor`, `owner`,
   /// or admin) to that Library (or at least one Library when [libraryId]
   /// is null).
-  bool canEditDocument({int? libraryId}) =>
-      canWrite && _hasLibraryAccess(uploadLibraries, libraryId);
+  ///
+  /// [userCanChange] is the Document's own permission (Paperless-ngx's
+  /// object permissions); null, as on Paperless-AI, counts as allowed.
+  bool canEditDocument({int? libraryId, bool? userCanChange}) =>
+      canWrite &&
+      (userCanChange ?? true) &&
+      _hasLibraryAccess(uploadLibraries, libraryId);
+
+  /// Whether several Documents may be edited at once: some Document may
+  /// be edited, on Paperless-AI only for now.
+  bool get canBulkEdit => canBulkEditDocument();
+
+  /// Whether the Document belonging to [libraryId] may take part in a bulk
+  /// edit; see [canEditDocument] and [canBulkEdit].
+  bool canBulkEditDocument({int? libraryId, bool? userCanChange}) =>
+      _isPaperlessAi &&
+      canEditDocument(libraryId: libraryId, userCanChange: userCanChange);
 
   /// Whether the user may delete a Document belonging to [libraryId].
   /// Needs the `delete` scope; in the Built-in Archive with Libraries,

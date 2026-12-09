@@ -20,6 +20,9 @@ const allNgxDocumentPermissions = {
   'documents.view_correspondent',
   'documents.view_documenttype',
   'documents.view_customfield',
+  'documents.add_tag',
+  'documents.add_correspondent',
+  'documents.add_documenttype',
 };
 
 /// One user of a [FakeNgxInstance]: credentials, API Token, Django
@@ -74,6 +77,9 @@ class FakeNgxDocument {
     this.content = '',
     this.customFields = const [],
     this.hasArchive = true,
+    this.owner = 1,
+    this.userCanChange = true,
+    this.userCanDelete = true,
   });
 
   final int id;
@@ -99,6 +105,15 @@ class FakeNgxDocument {
   /// `/download/` serves the original file (an image, an Office file).
   bool hasArchive;
 
+  /// The user id owning the Document; null for none.
+  int? owner;
+
+  /// Object permissions of the requesting user: `user_can_change`, and
+  /// whether a `DELETE` is allowed (Paperless-ngx tells that only by
+  /// trying).
+  bool userCanChange;
+  bool userCanDelete;
+
   Map<String, Object?> toJson() => {
     'id': id,
     'title': title,
@@ -116,8 +131,8 @@ class FakeNgxDocument {
     'archived_file_name': hasArchive ? '$title.pdf' : null,
     'mime_type': mimeType,
     'page_count': pageCount,
-    'owner': 1,
-    'user_can_change': true,
+    'owner': owner,
+    'user_can_change': userCanChange,
     'is_shared_by_requester': false,
     'notes': const <Object?>[],
     'custom_fields': customFields,
@@ -252,6 +267,13 @@ class FakeNgxInstance implements HttpClientAdapter {
 
   /// Every upload the Instance received, in order.
   final List<FakeNgxUpload> uploads = [];
+
+  /// The Documents deleted, in Paperless-ngx's trash.
+  final List<FakeNgxDocument> trashed = [];
+
+  /// The bodies of each `POST` creating a tag, correspondent or document
+  /// type, by list path such as `/api/tags/`.
+  final Map<String, List<Map<String, Object?>>> created = {};
 
   int _nextTask = 1;
 
@@ -473,6 +495,29 @@ class FakeNgxInstance implements HttpClientAdapter {
       (f, o, m, u) => f._document(m, (d) => _json(200, d.toJson())),
     ),
     _NgxRoute(
+      'PATCH',
+      r'/api/documents/(\d+)/',
+      'documents.change_document',
+      (f, o, m, u) => f._document(m, (d) => f._patchDocument(o, d)),
+    ),
+    _NgxRoute(
+      'DELETE',
+      r'/api/documents/(\d+)/',
+      'documents.delete_document',
+      (f, o, m, u) => f._document(m, f._deleteDocument),
+    ),
+    for (final (path, permission) in const [
+      ('/api/tags/', 'documents.add_tag'),
+      ('/api/correspondents/', 'documents.add_correspondent'),
+      ('/api/document_types/', 'documents.add_documenttype'),
+    ])
+      _NgxRoute(
+        'POST',
+        path,
+        permission,
+        (f, o, m, u) => f._createItem(path, o),
+      ),
+    _NgxRoute(
       'GET',
       r'/api/documents/(\d+)/thumb/',
       'documents.view_document',
@@ -652,6 +697,72 @@ class FakeNgxInstance implements HttpClientAdapter {
         },
     ]);
   }
+
+  /// `PATCH /api/documents/<id>/`: applies the fields sent. The answer
+  /// carries `permissions` instead of `user_can_change`, as Paperless-ngx's
+  /// does.
+  ResponseBody _patchDocument(RequestOptions options, FakeNgxDocument d) {
+    if (!d.userCanChange) return _noPermission();
+    final body = _jsonBody(options);
+    List<int>? ids(Object? value) =>
+        value is List ? [for (final v in value) v as int] : null;
+    if (body['title'] case final String title) d.title = title;
+    if (body['created'] case final String created) d.created = created;
+    if (body.containsKey('correspondent')) {
+      d.correspondent = body['correspondent'] as int?;
+    }
+    if (body.containsKey('document_type')) {
+      d.documentType = body['document_type'] as int?;
+    }
+    if (ids(body['tags']) case final tags?) d.tags = tags;
+    final json = d.toJson()
+      ..remove('user_can_change')
+      ..['permissions'] = const {
+        'view': {'users': <int>[], 'groups': <int>[]},
+        'change': {'users': <int>[], 'groups': <int>[]},
+      };
+    return _json(200, json);
+  }
+
+  ResponseBody _deleteDocument(FakeNgxDocument d) {
+    if (!d.userCanDelete) return _noPermission();
+    documents = [
+      for (final other in documents)
+        if (other.id != d.id) other,
+    ];
+    trashed.add(d);
+    return ResponseBody.fromString('', 204);
+  }
+
+  /// `POST /api/{tags,correspondents,document_types}/`.
+  ResponseBody _createItem(String path, RequestOptions options) {
+    final body = _jsonBody(options);
+    final name = body['name'];
+    if (name is! String || name.trim().isEmpty) {
+      return _json(400, {
+        'name': ['This field may not be blank.'],
+      });
+    }
+    (created[path] ??= []).add(body);
+    final all = [...tags, ...correspondents, ...documentTypes];
+    final item = FakeNgxItem(
+      id: all.fold(100, (max, i) => i.id > max ? i.id : max) + 1,
+      name: name,
+    );
+    switch (path) {
+      case '/api/tags/':
+        tags = [...tags, item];
+      case '/api/correspondents/':
+        correspondents = [...correspondents, item];
+      default:
+        documentTypes = [...documentTypes, item];
+    }
+    return _json(201, _item(item, const []));
+  }
+
+  static ResponseBody _noPermission() => _json(403, {
+    'detail': 'You do not have permission to perform this action.',
+  });
 
   ResponseBody _document(
     RegExpMatch match,

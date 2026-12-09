@@ -235,7 +235,11 @@ class _DocumentListPane extends ConsumerWidget {
         for (final item in loadedItems)
           if (canDownloadZip ||
               deletableIds.contains(item.id) ||
-              (caps?.canEditDocument(libraryId: item.libraryId) ?? false))
+              (caps?.canBulkEditDocument(
+                    libraryId: item.libraryId,
+                    userCanChange: item.userCanChange,
+                  ) ??
+                  false))
             item.id,
     ];
     final allSelected =

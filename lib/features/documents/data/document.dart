@@ -18,6 +18,7 @@ class DocumentRow {
     this.status,
     this.libraryId,
     this.snippet,
+    this.userCanChange,
   });
 
   final int id;
@@ -43,4 +44,9 @@ class DocumentRow {
   /// The search passage with `<mark>` highlights, when the list was
   /// searched. Never render it as HTML.
   final String? snippet;
+
+  /// Whether the user may change this Document, as Paperless-ngx's object
+  /// permissions tell (`user_can_change`). Null when the Instance does not
+  /// say, as Paperless-AI, which counts as allowed.
+  final bool? userCanChange;
 }

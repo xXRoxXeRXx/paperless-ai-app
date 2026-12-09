@@ -354,13 +354,12 @@ void main() {
     });
   });
 
-  test('changes are not offered on Paperless-ngx', () {
+  test('bulk edits and ZIP downloads are not offered on Paperless-ngx', () {
     final repo = repository();
     expect(
-      () => repo.updateDocument(1, const DocumentUpdate(title: 'x')),
+      () => repo.bulkEdit([1], const DocumentBulkEdit(addTags: ['x'])),
       throwsUnsupportedError,
     );
-    expect(() => repo.deleteDocument(1), throwsUnsupportedError);
     expect(
       () => repo.downloadZip([1], target: File('unused.zip')),
       throwsUnsupportedError,

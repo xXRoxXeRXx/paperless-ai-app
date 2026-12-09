@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import '../../../../core/cache/app_cache.dart';
+import '../../../../core/clock/iso_day.dart';
 import '../../../../core/instance/cursor_page.dart';
 import '../../../../core/instance/instance_client.dart';
 import '../../../../core/instance/instance_error.dart';
@@ -16,11 +17,13 @@ import '../document_metadata.dart';
 import '../document_query.dart';
 import '../document_update.dart';
 import '../documents_repository.dart';
+import '../../../metadata/data/metadata_repository.dart';
+import '../../../metadata/data/paperless_ngx/paperless_ngx_metadata_repository.dart';
 import 'paperless_ngx_documents_json.dart';
 
 /// [DocumentsRepository] of a Paperless-ngx Instance, through
-/// [PaperlessNgxClient]. Reads only: the Capabilities offer no changes on
-/// Paperless-ngx yet, so those methods throw [UnsupportedError].
+/// [PaperlessNgxClient]. Bulk edits and ZIP downloads are not offered on
+/// Paperless-ngx yet (see the Capabilities) and throw [UnsupportedError].
 class PaperlessNgxDocumentsRepository implements DocumentsRepository {
   PaperlessNgxDocumentsRepository({
     required this._client,
@@ -32,7 +35,10 @@ class PaperlessNgxDocumentsRepository implements DocumentsRepository {
   final AppCache _cache;
   final PinnedDocumentsStore? _pinnedDocuments;
 
-  /// The metadata last read, for the filter counts.
+  late final _metadataRepository = PaperlessNgxMetadataRepository(_client);
+
+  /// The metadata last read, for the filter counts and for names in an
+  /// edit.
   Future<DocumentMetadata>? _metadata;
 
   /// `GET /api/documents/`.
@@ -114,9 +120,72 @@ class PaperlessNgxDocumentsRepository implements DocumentsRepository {
     return detail;
   }
 
+  /// `PATCH /api/documents/<id>/` with the changed fields only, then the
+  /// Document read again: the answer carries `permissions` instead of
+  /// `user_can_change`.
+  ///
+  /// [DocumentUpdate] names correspondent, document type and tags;
+  /// Paperless-ngx takes ids, looked up in the metadata. A name it does not
+  /// know is created first with Auto matching, as the Paperless-ngx web
+  /// app does; that needs the user's permission to add such items, else
+  /// the Instance refuses (403). Tags are sent as the full list, which
+  /// replaces the Document's tags.
+  ///
+  /// Throws [NoDocumentPermissionError] when the Document's own
+  /// permissions refuse the change.
   @override
-  Future<DocumentDetail> updateDocument(int id, DocumentUpdate update) =>
-      throw UnsupportedError('Editing Documents on Paperless-ngx');
+  Future<DocumentDetail> updateDocument(int id, DocumentUpdate update) async {
+    final needsNames =
+        update.correspondent?.name != null ||
+        update.documentType?.name != null ||
+        (update.tags?.isNotEmpty ?? false);
+    final metadata = needsNames
+        ? await (_metadata ?? fetchMetadata())
+        : DocumentMetadata.empty;
+    var createdItem = false;
+
+    Future<int?> idFor(
+      MetadataKind kind,
+      List<MetadataItem> items,
+      String? name,
+    ) async {
+      if (name == null) return null;
+      final known = items.where((i) => i.name == name).firstOrNull;
+      if (known != null) return known.id;
+      createdItem = true;
+      return (await _metadataRepository.create(kind, name: name)).id;
+    }
+
+    final body = <String, Object?>{
+      'title': ?update.title,
+      if (update.created case final created?) 'created': formatIsoDay(created),
+      if (update.correspondent case final change?)
+        'correspondent': await idFor(
+          MetadataKind.correspondents,
+          metadata.correspondents,
+          change.name,
+        ),
+      if (update.documentType case final change?)
+        'document_type': await idFor(
+          MetadataKind.documentTypes,
+          metadata.documentTypes,
+          change.name,
+        ),
+      if (update.tags case final tags?)
+        'tags': [
+          for (final name in tags)
+            (await idFor(MetadataKind.tags, metadata.tags, name))!,
+        ],
+    };
+    // A created item is missing from the metadata read before.
+    if (createdItem) _metadata = null;
+    try {
+      await _client.patchJson('/api/documents/$id/', body);
+    } on ForbiddenError {
+      throw const NoDocumentPermissionError();
+    }
+    return fetchDocument(id);
+  }
 
   @override
   Future<DocumentBulkEditResult> bulkEdit(
@@ -124,9 +193,19 @@ class PaperlessNgxDocumentsRepository implements DocumentsRepository {
     DocumentBulkEdit edit,
   ) => throw UnsupportedError('Bulk editing on Paperless-ngx');
 
+  /// `DELETE /api/documents/<id>/` (204): the Document goes to
+  /// Paperless-ngx's trash. Its cached file and thumbnail are removed from
+  /// the device. Paperless-ngx tells no per-Document delete permission in
+  /// advance; a refusal throws [NoDocumentPermissionError].
   @override
-  Future<void> deleteDocument(int id) =>
-      throw UnsupportedError('Deleting Documents on Paperless-ngx');
+  Future<void> deleteDocument(int id) async {
+    try {
+      await _client.delete('/api/documents/$id/');
+    } on ForbiddenError {
+      throw const NoDocumentPermissionError();
+    }
+    await _cache.removeDocumentBinaries(id);
+  }
 
   @override
   Future<InstanceDownloadedFile> downloadZip(

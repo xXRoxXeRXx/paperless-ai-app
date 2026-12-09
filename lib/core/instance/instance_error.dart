@@ -124,6 +124,16 @@ final class ForbiddenError extends InstanceError {
   String toString() => 'ForbiddenError(${code ?? '-'})';
 }
 
+/// Paperless-ngx refused to change or delete one Document (403): the
+/// user lacks the permission for that Document, whatever they may do with
+/// others.
+final class NoDocumentPermissionError extends InstanceError {
+  const NoDocumentPermissionError();
+
+  @override
+  String toString() => 'NoDocumentPermissionError';
+}
+
 /// HTTP 429: the API Key used up its rate limit.
 final class RateLimitedError extends InstanceError {
   const RateLimitedError({this.retryAfter});

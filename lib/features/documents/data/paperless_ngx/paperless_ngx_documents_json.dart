@@ -37,6 +37,10 @@ DocumentRow? parsePaperlessNgxDocumentRow(Object? json) {
     mimeType: _string(json['mime_type']),
     pageCount: _int(json['page_count']),
     snippet: paperlessNgxSnippet(hit is Map ? hit['highlights'] : null),
+    userCanChange: switch (json['user_can_change']) {
+      final bool may => may,
+      _ => null,
+    },
   );
 }
 
@@ -81,6 +85,7 @@ DocumentDetail? parsePaperlessNgxDocumentDetail(Object? json) {
     tagIds: row.tagIds,
     mimeType: row.mimeType,
     pageCount: row.pageCount,
+    userCanChange: row.userCanChange,
     originalFileName: name is String && name.isNotEmpty ? name : null,
     content: content.isEmpty ? null : content,
     hasArchive: archived is String && archived.isNotEmpty,

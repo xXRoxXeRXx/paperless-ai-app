@@ -252,7 +252,11 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
     final canEdit =
         !gone &&
         detail.hasValue &&
-        (caps?.canEditDocument(libraryId: detail.value!.libraryId) ?? false);
+        (caps?.canEditDocument(
+              libraryId: detail.value!.libraryId,
+              userCanChange: detail.value!.userCanChange,
+            ) ??
+            false);
     final menuEnabled =
         !busy &&
         (canPin || file.hasValue || canDelete || canShareLinks || canEdit);

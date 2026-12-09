@@ -25,6 +25,7 @@ class DocumentDetail extends DocumentRow {
     super.pageCount,
     super.status,
     super.libraryId,
+    super.userCanChange,
     this.originalFileName,
     this.content,
     this.hasArchive = false,

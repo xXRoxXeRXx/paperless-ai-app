@@ -162,8 +162,6 @@ class InstanceScreen extends ConsumerWidget {
                     title: l10n.detailDelete,
                     subtitle: caps.canDelete
                         ? l10n.capabilityAvailable
-                        : caps.instanceType == InstanceType.paperlessNgx
-                        ? unsupportedByInstanceTypeText(l10n)
                         : l10n.capabilityMissingPermission,
                   ),
                   if (caps.hasLibraries)
