@@ -1,0 +1,218 @@
+import 'dart:ui' show Color;
+
+import '../../../../core/clock/iso_day.dart';
+import '../document.dart';
+import '../document_detail.dart';
+import '../document_facets.dart';
+import '../document_metadata.dart';
+import '../document_query.dart';
+
+// How the Paperless-ngx API (v9) writes Documents and their metadata, and
+// how the app's domain models map onto it. Only the Paperless-ngx
+// repositories use this.
+
+/// One entry of `GET /api/documents/`; null when [json] has no id.
+///
+/// `created` is a plain date in API v9; the deprecated `created_date` is
+/// not read. A full-text search adds `__search_hit__`, whose highlights
+/// become the [DocumentRow.snippet].
+DocumentRow? parsePaperlessNgxDocumentRow(Object? json) {
+  if (json is! Map) return null;
+  final id = json['id'];
+  if (id is! int) return null;
+  final title = json['title'];
+  final tags = json['tags'];
+  final hit = json['__search_hit__'];
+  return DocumentRow(
+    id: id,
+    title: title is String ? title : '',
+    created: tryParseIsoDateOrDay(json['created']),
+    added: tryParseIsoDateOrDay(json['added']),
+    correspondentId: _int(json['correspondent']),
+    documentTypeId: _int(json['document_type']),
+    tagIds: [
+      if (tags is List)
+        for (final tag in tags) ?_int(tag),
+    ],
+    mimeType: _string(json['mime_type']),
+    pageCount: _int(json['page_count']),
+    snippet: paperlessNgxSnippet(hit is Map ? hit['highlights'] : null),
+  );
+}
+
+/// The highlights of a Paperless-ngx search hit as a snippet: its
+/// `<span class="match">` marks become `<mark>`, any other markup is
+/// dropped. Null when there is nothing to show.
+String? paperlessNgxSnippet(Object? highlights) {
+  if (highlights is! String) return null;
+  final marked = highlights
+      .replaceAll(RegExp(r'<span class="match">'), '\u0000')
+      .replaceAll(RegExp(r'</span>'), '\u0001')
+      .replaceAll(RegExp(r'<[^>]*>'), '')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#x27;', "'")
+      .replaceAll('&#39;', "'")
+      .replaceAll('&amp;', '&')
+      .replaceAll('\u0000', '<mark>')
+      .replaceAll('\u0001', '</mark>')
+      .trim();
+  return marked.isEmpty ? null : marked;
+}
+
+/// `GET /api/documents/<id>/`; null when [json] has no id.
+DocumentDetail? parsePaperlessNgxDocumentDetail(Object? json) {
+  final row = parsePaperlessNgxDocumentRow(json);
+  if (row == null) return null;
+  final map = json as Map;
+  final name = map['original_file_name'];
+  final archived = map['archived_file_name'];
+  final rawContent = map['content'];
+  final content = rawContent is String ? rawContent.trim() : '';
+  final rawFields = map['custom_fields'];
+  return DocumentDetail(
+    id: row.id,
+    title: row.title,
+    created: row.created,
+    added: row.added,
+    correspondentId: row.correspondentId,
+    documentTypeId: row.documentTypeId,
+    tagIds: row.tagIds,
+    mimeType: row.mimeType,
+    pageCount: row.pageCount,
+    originalFileName: name is String && name.isNotEmpty ? name : null,
+    content: content.isEmpty ? null : content,
+    hasArchive: archived is String && archived.isNotEmpty,
+    customFields: [
+      if (rawFields is List)
+        for (final field in rawFields)
+          if (field is Map && field['field'] is int)
+            DocumentCustomFieldValue(
+              fieldId: field['field'] as int,
+              value: field['value'],
+            ),
+    ],
+  );
+}
+
+/// A tag, correspondent or document type; null without id or name.
+///
+/// `document_count` counts the Documents the user may see, across the
+/// whole Instance.
+MetadataItem? parsePaperlessNgxMetadataItem(Object? json) {
+  if (json is! Map) return null;
+  final id = json['id'];
+  final name = json['name'];
+  if (id is! int || name is! String) return null;
+  return MetadataItem(
+    id: id,
+    name: name,
+    documentCount: _int(json['document_count']),
+    color: _parseColor(json['color']),
+  );
+}
+
+/// A Custom Field definition; null without id, name or data type.
+CustomFieldDefinition? parsePaperlessNgxCustomFieldDefinition(Object? json) {
+  if (json is! Map) return null;
+  final id = json['id'];
+  final name = json['name'];
+  final type = json['data_type'];
+  if (id is! int || name is! String || type is! String) return null;
+  final extra = json['extra_data'];
+  final currency = extra is Map ? extra['default_currency'] : null;
+  final options = extra is Map ? extra['select_options'] : null;
+  return CustomFieldDefinition(
+    id: id,
+    name: name,
+    dataType: type,
+    defaultCurrency: currency is String && currency.isNotEmpty
+        ? currency
+        : null,
+    selectOptions: [
+      if (options is List)
+        for (final (index, option) in options.indexed)
+          if (option is String)
+            CustomFieldSelectOption(id: '$index', label: option)
+          else if (option is Map && option['label'] is String)
+            CustomFieldSelectOption(
+              id: '${option['id'] ?? index}',
+              label: option['label'] as String,
+            ),
+    ],
+  );
+}
+
+/// Filter counts from the global `document_count` of each item: exact for
+/// an unfiltered [query], otherwise only an upper bound, as Paperless-ngx
+/// has no facets endpoint. [total] is the number of Documents [query]
+/// matches, which the list reports exactly.
+DocumentFacets paperlessNgxFacets(
+  DocumentMetadata metadata,
+  DocumentQuery query, {
+  required int? total,
+}) {
+  Map<int, int> counts(List<MetadataItem> items) => {
+    for (final item in items) item.id: ?item.documentCount,
+  };
+  final unfiltered =
+      query.copyWith(sort: DocumentSort.newestCreated) == const DocumentQuery();
+  return DocumentFacets(
+    tags: counts(metadata.tags),
+    correspondents: counts(metadata.correspondents),
+    documentTypes: counts(metadata.documentTypes),
+    total: total,
+    approximate: !unfiltered,
+    totalApproximate: false,
+  );
+}
+
+/// The `ordering` parameter for [sort], for example `-created`.
+String paperlessNgxOrdering(DocumentSort sort) {
+  final field = switch (sort.field) {
+    DocumentSortField.created => 'created',
+    DocumentSortField.added => 'added',
+    DocumentSortField.title => 'title',
+  };
+  return '${sort.descending ? '-' : ''}$field';
+}
+
+/// The parameters of `GET /api/documents/` for [query], leaving out empty
+/// ones; paging parameters are added by the client.
+///
+/// In API v9 `created` is a plain date, filtered with `created__gte` and
+/// `created__lte`; `added` is a date-time, filtered by its day with
+/// `added__date__gte` and `added__date__lte`. Paperless-ngx has no
+/// Libraries, so [DocumentQuery.libraryId] is ignored.
+Map<String, String> paperlessNgxDocumentQueryParameters(DocumentQuery query) {
+  String ids(List<int> values) => values.join(',');
+  final text = query.text.trim();
+  return {
+    'ordering': paperlessNgxOrdering(query.sort),
+    if (text.isNotEmpty) 'query': text,
+    if (!query.tags.isEmpty) 'tags__id__all': ids(query.tags.ids),
+    if (query.correspondentIds.isNotEmpty)
+      'correspondent__id__in': ids(query.correspondentIds),
+    if (query.documentTypeIds.isNotEmpty)
+      'document_type__id__in': ids(query.documentTypeIds),
+    if (query.created.from case final from?)
+      'created__gte': DayRange.format(from),
+    if (query.created.to case final to?) 'created__lte': DayRange.format(to),
+    if (query.added.from case final from?)
+      'added__date__gte': DayRange.format(from),
+    if (query.added.to case final to?) 'added__date__lte': DayRange.format(to),
+  };
+}
+
+int? _int(Object? value) => value is int ? value : null;
+
+String? _string(Object? value) => value is String ? value : null;
+
+/// A CSS colour such as `#a6cee3`, fully opaque; null for anything else.
+Color? _parseColor(Object? css) {
+  final hex = RegExp(r'^#([0-9a-fA-F]{6})$')
+      .firstMatch(css is String ? css : '');
+  if (hex == null) return null;
+  return Color(0xFF000000 | int.parse(hex.group(1)!, radix: 16));
+}

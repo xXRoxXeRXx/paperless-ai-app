@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Connect to a Paperless-ngx Instance (2.16.0 or newer) as well as Paperless-AI: the app recognises which one an address runs, signs in with username and password (with a two-factor code if needed) or a pasted API Token, and browses, searches, filters and opens its Documents. Functions Paperless-ngx does not offer through the app yet, such as chat and the Calendar, are left out, and the Accounts and the Instance page name each Account's Instance type.
+
 ### Fixed
 - Upload files shared from other apps only when the Account may upload: otherwise they are not added to the upload queue and the app says why, and a share that arrives while the app is still checking what the Account may do waits for that check.
 - Hide Ask about this document for a Document that was deleted or can no longer be read, like the other actions of its app bar.

@@ -16,6 +16,7 @@ import 'document_metadata.dart';
 import 'document_query.dart';
 import 'document_update.dart';
 import 'paperless_ai/paperless_ai_documents_repository.dart';
+import 'paperless_ngx/paperless_ngx_documents_repository.dart';
 
 /// Reads and changes the Documents of the Instance: list pages, details,
 /// metadata names, counts, files and thumbnails. One implementation per
@@ -77,13 +78,24 @@ abstract interface class DocumentsRepository {
   Future<Uint8List> thumbnail(int id);
 }
 
-/// The repository for the current connection; null while disconnected.
+/// The repository for the current connection, for the active Account's
+/// Instance Type; null while disconnected.
 final documentsRepositoryProvider = Provider<DocumentsRepository?>((ref) {
-  final client = ref.watch(instanceClientProvider);
-  if (client == null) return null;
-  return PaperlessAiDocumentsRepository(
-    client: client,
-    cache: ref.watch(appCacheProvider),
-    pinnedDocuments: ref.watch(pinnedDocumentsStoreProvider),
-  );
+  final cache = ref.watch(appCacheProvider);
+  final pinned = ref.watch(pinnedDocumentsStoreProvider);
+  if (ref.watch(instanceClientProvider) case final client?) {
+    return PaperlessAiDocumentsRepository(
+      client: client,
+      cache: cache,
+      pinnedDocuments: pinned,
+    );
+  }
+  if (ref.watch(paperlessNgxClientProvider) case final client?) {
+    return PaperlessNgxDocumentsRepository(
+      client: client,
+      cache: cache,
+      pinnedDocuments: pinned,
+    );
+  }
+  return null;
 });

@@ -73,6 +73,7 @@ class FakeNgxDocument {
     this.pageCount = 1,
     this.content = '',
     this.customFields = const [],
+    this.hasArchive = true,
   });
 
   final int id;
@@ -94,6 +95,10 @@ class FakeNgxDocument {
   /// `custom_fields`: `{field, value}` pairs.
   List<Map<String, Object?>> customFields;
 
+  /// Whether Paperless-ngx made an archived PDF; without one,
+  /// `/download/` serves the original file (an image, an Office file).
+  bool hasArchive;
+
   Map<String, Object?> toJson() => {
     'id': id,
     'title': title,
@@ -108,7 +113,7 @@ class FakeNgxDocument {
     'content': content,
     'archive_serial_number': null,
     'original_file_name': originalFileName ?? '$title.pdf',
-    'archived_file_name': '$title.pdf',
+    'archived_file_name': hasArchive ? '$title.pdf' : null,
     'mime_type': mimeType,
     'page_count': pageCount,
     'owner': 1,
@@ -253,6 +258,19 @@ class FakeNgxInstance implements HttpClientAdapter {
   /// The file `/download/` answers: a tiny PDF.
   static Uint8List fileBytes(int id) =>
       Uint8List.fromList(utf8.encode('%PDF-1.4\n% Document $id\n%%EOF\n'));
+
+  /// The original file of a Document without an archived PDF: a PNG for
+  /// an image, otherwise [fileBytes].
+  static Uint8List originalBytes(FakeNgxDocument document) =>
+      document.mimeType == 'image/png'
+      ? Uint8List.fromList([
+          0x89,
+          0x50,
+          0x4E,
+          0x47,
+          ...utf8.encode('${document.id}'),
+        ])
+      : fileBytes(document.id);
 
   @override
   Future<ResponseBody> fetch(
@@ -434,7 +452,7 @@ class FakeNgxInstance implements HttpClientAdapter {
       'GET',
       r'/api/documents/',
       'documents.view_document',
-      (f, o, m, u) => f._page(o, [for (final d in f.documents) d.toJson()]),
+      (f, o, m, u) => f._documentList(o),
     ),
     _NgxRoute(
       'GET',
@@ -453,8 +471,12 @@ class FakeNgxInstance implements HttpClientAdapter {
       'GET',
       r'/api/documents/(\d+)/download/',
       'documents.view_document',
-      (f, o, m, u) =>
-          f._document(m, (d) => _bytes(fileBytes(d.id), 'application/pdf')),
+      (f, o, m, u) => f._document(
+        m,
+        (d) => d.hasArchive
+            ? _bytes(fileBytes(d.id), 'application/pdf')
+            : _bytes(originalBytes(d), d.mimeType),
+      ),
     ),
     _NgxRoute(
       'POST',
@@ -553,6 +575,71 @@ class FakeNgxInstance implements HttpClientAdapter {
         p,
     ],
   });
+
+  /// `GET /api/documents/`: the filters, full-text `query` and `ordering`
+  /// the app sends, as Paperless-ngx's filter set names them in API v9.
+  /// `created` is a plain date there, so `created__date__*` is refused.
+  ResponseBody _documentList(RequestOptions options) {
+    final params = options.uri.queryParameters;
+    if (params.keys.any((k) => k.startsWith('created__date__'))) {
+      return _json(400, {
+        'created': ['Unsupported lookup "date" for DateField.'],
+      });
+    }
+    List<int> ids(String key) => [
+      for (final part in (params[key] ?? '').split(','))
+        ?int.tryParse(part.trim()),
+    ];
+    String day(String value) => value.substring(0, 10);
+    bool within(String value, String from, String to) =>
+        (params[from] == null || value.compareTo(params[from]!) >= 0) &&
+        (params[to] == null || value.compareTo(params[to]!) <= 0);
+    final query = params['query']?.trim().toLowerCase() ?? '';
+    final allTags = ids('tags__id__all');
+    final correspondents = ids('correspondent__id__in');
+    final types = ids('document_type__id__in');
+    final matches = [
+      for (final d in documents)
+        if ((query.isEmpty ||
+                d.title.toLowerCase().contains(query) ||
+                d.content.toLowerCase().contains(query)) &&
+            allTags.every(d.tags.contains) &&
+            (correspondents.isEmpty ||
+                correspondents.contains(d.correspondent)) &&
+            (types.isEmpty || types.contains(d.documentType)) &&
+            within(d.created, 'created__gte', 'created__lte') &&
+            within(day(d.added), 'added__date__gte', 'added__date__lte'))
+          d,
+    ];
+    if (params['ordering'] case final ordering?) {
+      final descending = ordering.startsWith('-');
+      final field = descending ? ordering.substring(1) : ordering;
+      String key(FakeNgxDocument d) => switch (field) {
+        'created' => d.created,
+        'added' => d.added,
+        'title' => d.title.toLowerCase(),
+        _ => '${d.id}'.padLeft(9, '0'),
+      };
+      matches.sort((a, b) {
+        final order = key(a).compareTo(key(b));
+        return descending ? -order : order;
+      });
+    }
+    return _page(options, [
+      for (final d in matches)
+        {
+          ...d.toJson(),
+          if (query.isNotEmpty)
+            '__search_hit__': {
+              'score': 1.0,
+              'rank': 0,
+              'highlights': d.content.toLowerCase().contains(query)
+                  ? 'found <span class="match">$query</span> here'
+                  : '',
+            },
+        },
+    ]);
+  }
 
   ResponseBody _document(
     RegExpMatch match,

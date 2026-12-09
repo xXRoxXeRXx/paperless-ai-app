@@ -62,7 +62,7 @@ final overviewTotalDocumentsProvider = FutureProvider<StatCount>((ref) async {
   final facets = await repository.fetchFacets(const DocumentQuery());
   return StatCount(
     facets.total ?? page.items.length,
-    approximate: facets.approximate,
+    approximate: facets.totalApproximate,
   );
 }, retry: (_, _) => null);
 
@@ -75,7 +75,7 @@ final overviewRecentAddedCountProvider = FutureProvider<StatCount>((ref) async {
   final facets = await repository.fetchFacets(
     DocumentQuery(added: DayRange(from: from)),
   );
-  return StatCount(facets.total ?? 0, approximate: facets.approximate);
+  return StatCount(facets.total ?? 0, approximate: facets.totalApproximate);
 }, retry: (_, _) => null);
 
 /// Count of upcoming Calendar dates within the rolling next

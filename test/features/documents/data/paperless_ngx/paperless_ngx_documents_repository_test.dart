@@ -1,0 +1,369 @@
+import 'dart:io';
+import 'dart:ui' show Color;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/instance/instance_error.dart';
+import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/instance/paperless_ngx_client.dart';
+import 'package:paperless_ai/features/documents/data/document_query.dart';
+import 'package:paperless_ai/features/documents/data/document_update.dart';
+import 'package:paperless_ai/features/documents/data/documents_repository.dart';
+import 'package:paperless_ai/features/documents/data/paperless_ngx/paperless_ngx_documents_json.dart';
+import 'package:paperless_ai/features/documents/data/paperless_ngx/paperless_ngx_documents_repository.dart';
+import 'package:paperless_ai/features/metadata/data/metadata_repository.dart';
+import 'package:paperless_ai/features/metadata/data/paperless_ngx/paperless_ngx_metadata_repository.dart';
+
+import '../../../../support/fake_app_cache.dart';
+import '../../../../support/fake_ngx_instance.dart';
+import '../../../../support/fake_pinned_documents_store.dart';
+
+void main() {
+  late FakeNgxInstance ngx;
+  late FakeAppCache cache;
+  late FakePinnedDocumentsStore pinned;
+
+  PaperlessNgxClient client() => PaperlessNgxClient(
+    url: InstanceUrl.parse(FakeNgxInstance.baseUrl),
+    token: FakeNgxInstance.validToken,
+    httpAdapter: ngx,
+  );
+
+  DocumentsRepository repository() => PaperlessNgxDocumentsRepository(
+    client: client(),
+    cache: cache,
+    pinnedDocuments: pinned,
+  );
+
+  Map<String, String> lastQuery(String path) =>
+      ngx.requests.lastWhere((r) => r.uri.path == path).uri.queryParameters;
+
+  setUp(() {
+    ngx = FakeNgxInstance()
+      ..tags = const [
+        FakeNgxItem(id: 1, name: 'Invoice', color: '#ff0000'),
+        FakeNgxItem(id: 2, name: 'Tax'),
+      ]
+      ..correspondents = const [FakeNgxItem(id: 5, name: 'ACME')]
+      ..documentTypes = const [FakeNgxItem(id: 7, name: 'Bill')]
+      ..customFields = const [
+        FakeNgxItem(id: 9, name: 'Amount', dataType: 'monetary'),
+      ]
+      ..documents = [
+        FakeNgxDocument(
+          id: 1,
+          title: 'Power bill',
+          created: '2026-01-10',
+          added: '2026-01-11T08:00:00+01:00',
+          tags: [1, 2],
+          correspondent: 5,
+          documentType: 7,
+          content: 'Electricity for January',
+          customFields: [
+            {'field': 9, 'value': 'EUR12.50'},
+          ],
+        ),
+        FakeNgxDocument(
+          id: 2,
+          title: 'Rent',
+          created: '2026-02-01',
+          added: '2026-02-02T08:00:00+01:00',
+          tags: [1],
+        ),
+        FakeNgxDocument(
+          id: 3,
+          title: 'Holiday photo',
+          created: '2026-03-05',
+          added: '2026-03-05T18:00:00+01:00',
+          mimeType: 'image/png',
+          hasArchive: false,
+        ),
+      ];
+    cache = FakeAppCache();
+    pinned = FakePinnedDocumentsStore();
+  });
+
+  group('query parameters', () {
+    test('list the newest created first by default', () {
+      expect(paperlessNgxDocumentQueryParameters(const DocumentQuery()), {
+        'ordering': '-created',
+      });
+    });
+
+    test('map search, sort, filters and day ranges to the v9 filter set', () {
+      final query = DocumentQuery(
+        sort: const DocumentSort(DocumentSortField.title, descending: false),
+        text: '  power  ',
+        tags: const TagFilter([1, 2]),
+        correspondentIds: const [5, 6],
+        documentTypeIds: const [7],
+        created: DayRange(
+          from: DateTime(2026, 1, 1),
+          to: DateTime(2026, 1, 31),
+        ),
+        added: DayRange(from: DateTime(2026, 2, 1), to: DateTime(2026, 2, 28)),
+        libraryId: 3,
+      );
+      expect(paperlessNgxDocumentQueryParameters(query), {
+        'ordering': 'title',
+        'query': 'power',
+        'tags__id__all': '1,2',
+        'correspondent__id__in': '5,6',
+        'document_type__id__in': '7',
+        'created__gte': '2026-01-01',
+        'created__lte': '2026-01-31',
+        'added__date__gte': '2026-02-01',
+        'added__date__lte': '2026-02-28',
+      });
+    });
+
+    test('sort by added, descending', () {
+      expect(
+        paperlessNgxOrdering(
+          const DocumentSort(DocumentSortField.added, descending: true),
+        ),
+        '-added',
+      );
+    });
+  });
+
+  group('list', () {
+    test('reads rows with created, added, ids and type', () async {
+      final page = await repository().fetchPage(const DocumentQuery());
+
+      expect(page.items.map((d) => d.id), [3, 2, 1]);
+      expect(page.count, 3);
+      final bill = page.items.last;
+      expect(bill.title, 'Power bill');
+      expect(bill.created, DateTime(2026, 1, 10));
+      expect(bill.added, DateTime.parse('2026-01-11T07:00:00Z').toLocal());
+      expect(bill.tagIds, [1, 2]);
+      expect(bill.correspondentId, 5);
+      expect(bill.documentTypeId, 7);
+      expect(bill.mimeType, 'application/pdf');
+      expect(bill.snippet, isNull);
+      expect(lastQuery('/api/documents/')['ordering'], '-created');
+    });
+
+    test('pages with page_size and page numbers', () async {
+      final first = await repository().fetchPage(
+        const DocumentQuery(),
+        limit: 2,
+      );
+      expect(first.items.map((d) => d.id), [3, 2]);
+      expect(first.nextCursor, isNotNull);
+      expect(lastQuery('/api/documents/')['page_size'], '2');
+
+      final second = await repository().fetchPage(
+        const DocumentQuery(),
+        cursor: first.nextCursor,
+        limit: 2,
+      );
+      expect(second.items.map((d) => d.id), [1]);
+      expect(second.nextCursor, isNull);
+      expect(lastQuery('/api/documents/')['page'], '2');
+    });
+
+    test('searches the full text and marks the hit in the snippet', () async {
+      final page = await repository().fetchPage(
+        const DocumentQuery(text: 'electricity'),
+      );
+      expect(page.items.map((d) => d.id), [1]);
+      expect(page.items.single.snippet, 'found <mark>electricity</mark> here');
+    });
+
+    test('filters by tags (all of them), correspondent and type', () async {
+      Future<List<int>> ids(DocumentQuery q) async => [
+        for (final d in (await repository().fetchPage(q)).items) d.id,
+      ];
+
+      expect(await ids(const DocumentQuery(tags: TagFilter([1]))), [2, 1]);
+      expect(await ids(const DocumentQuery(tags: TagFilter([1, 2]))), [1]);
+      expect(await ids(const DocumentQuery(correspondentIds: [5])), [1]);
+      expect(await ids(const DocumentQuery(documentTypeIds: [7])), [1]);
+    });
+
+    test('filters created and added by day', () async {
+      final created = await repository().fetchPage(
+        DocumentQuery(
+          created: DayRange(
+            from: DateTime(2026, 2, 1),
+            to: DateTime(2026, 2, 1),
+          ),
+        ),
+      );
+      expect(created.items.map((d) => d.id), [2]);
+
+      final added = await repository().fetchPage(
+        DocumentQuery(added: DayRange(from: DateTime(2026, 3, 1))),
+      );
+      expect(added.items.map((d) => d.id), [3]);
+    });
+  });
+
+  group('metadata', () {
+    test('reads every page of all four lists in parallel', () async {
+      ngx.tags = [
+        for (var id = 1; id <= 501; id++) FakeNgxItem(id: id, name: 'Tag $id'),
+      ];
+      final metadata = await repository().fetchMetadata();
+
+      expect(metadata.tags, hasLength(501));
+      expect(metadata.correspondentName(5), 'ACME');
+      expect(metadata.documentTypeName(7), 'Bill');
+      expect(metadata.customField(9)!.dataType, 'monetary');
+      expect(
+        ngx.requests.where((r) => r.uri.path == '/api/tags/'),
+        hasLength(2),
+      );
+    });
+
+    test('resolves ids to names and colours', () async {
+      final metadata = await repository().fetchMetadata();
+      expect(metadata.tagName(1), 'Invoice');
+      expect(metadata.tag(1)!.color, const Color(0xFFFF0000));
+      expect(metadata.tag(1)!.documentCount, 2);
+    });
+
+    test('a list the user may not see stays empty', () async {
+      ngx.users[0] = FakeNgxUser(
+        id: 3,
+        username: FakeNgxInstance.validUsername,
+        password: FakeNgxInstance.validPassword,
+        token: FakeNgxInstance.validToken,
+        permissions: allNgxDocumentPermissions
+            .where((p) => p != 'documents.view_customfield')
+            .toSet(),
+      );
+      final metadata = await repository().fetchMetadata();
+      expect(metadata.customFields, isEmpty);
+      expect(metadata.tags, hasLength(2));
+    });
+
+    test('the metadata repository reads one kind', () async {
+      final items = await PaperlessNgxMetadataRepository(client())
+          .fetch(MetadataKind.correspondents);
+      expect(items.single.name, 'ACME');
+      expect(items.single.documentCount, 1);
+    });
+  });
+
+  group('filter counts', () {
+    test('are the global counts, exact without filters', () async {
+      final facets = await repository().fetchFacets(const DocumentQuery());
+      expect(facets.tagCount(1), 2);
+      expect(facets.tagCount(2), 1);
+      expect(facets.correspondentCount(5), 1);
+      expect(facets.documentTypeCount(7), 1);
+      expect(facets.total, 3);
+      expect(facets.approximate, isFalse);
+    });
+
+    test(
+      'are approximate for a filtered query, the total stays exact',
+      () async {
+        final facets = await repository().fetchFacets(
+          const DocumentQuery(text: 'rent'),
+        );
+        expect(facets.tagCount(1), 2);
+        expect(facets.approximate, isTrue);
+        expect(facets.total, 1);
+        expect(facets.totalApproximate, isFalse);
+      },
+    );
+
+    test('reuse the metadata already read', () async {
+      final repo = repository();
+      await repo.fetchMetadata();
+      final before = ngx.requests.length;
+      await repo.fetchFacets(const DocumentQuery());
+      await repo.fetchFacets(const DocumentQuery(text: 'rent'));
+      expect(ngx.requests.length - before, 2);
+    });
+  });
+
+  group('detail', () {
+    test('reads file name, content, archive and Custom Field values', () async {
+      final detail = await repository().fetchDocument(1);
+      expect(detail.title, 'Power bill');
+      expect(detail.originalFileName, 'Power bill.pdf');
+      expect(detail.content, 'Electricity for January');
+      expect(detail.hasArchive, isTrue);
+      expect(detail.customFields.single.fieldId, 9);
+      expect(detail.customFields.single.value, 'EUR12.50');
+      expect(detail.noteCount, isNull);
+    });
+
+    test('a Document without an archive says so', () async {
+      final detail = await repository().fetchDocument(3);
+      expect(detail.hasArchive, isFalse);
+      expect(detail.mimeType, 'image/png');
+    });
+
+    test('an unknown Document is not found', () async {
+      await expectLater(
+        repository().fetchDocument(99),
+        throwsA(isA<NotFoundError>()),
+      );
+    });
+  });
+
+  group('files', () {
+    test('the file is the archived PDF, cached afterwards', () async {
+      final repo = repository();
+      final file = await repo.file(1);
+      expect(file.isPdf, isTrue);
+      expect(file.bytes, FakeNgxInstance.fileBytes(1));
+      expect(ngx.requests.last.uri.path, '/api/documents/1/download/');
+
+      final again = await repo.file(1);
+      expect(again.isPdf, isTrue);
+      expect(
+        ngx.requests.where((r) => r.uri.path == '/api/documents/1/download/'),
+        hasLength(1),
+      );
+    });
+
+    test('without an archive the original file is served and recognised, '
+        'also from the cache', () async {
+      final repo = repository();
+      final file = await repo.file(3);
+      expect(file.isImage, isTrue);
+      expect(file.mimeType, 'image/png');
+      expect((await repo.file(3)).mimeType, 'image/png');
+    });
+
+    test('the thumbnail is WebP from /thumb/, cached afterwards', () async {
+      final repo = repository();
+      final thumb = await repo.thumbnail(2);
+      expect(thumb, FakeNgxInstance.thumbnailBytes(2));
+      expect(String.fromCharCodes(thumb.sublist(8, 12)), 'WEBP');
+      await repo.thumbnail(2);
+      expect(
+        ngx.requests.where((r) => r.uri.path == '/api/documents/2/thumb/'),
+        hasLength(1),
+      );
+    });
+
+    test('a pinned Document is read from the device', () async {
+      pinned.files[2] = FakeNgxInstance.fileBytes(2);
+      await repository().file(2);
+      expect(
+        ngx.requests.where((r) => r.uri.path.contains('/download/')),
+        isEmpty,
+      );
+    });
+  });
+
+  test('changes are not offered on Paperless-ngx', () {
+    final repo = repository();
+    expect(
+      () => repo.updateDocument(1, const DocumentUpdate(title: 'x')),
+      throwsUnsupportedError,
+    );
+    expect(() => repo.deleteDocument(1), throwsUnsupportedError);
+    expect(
+      () => repo.downloadZip([1], target: File('unused.zip')),
+      throwsUnsupportedError,
+    );
+  });
+}

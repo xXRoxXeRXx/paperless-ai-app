@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../documents/data/document_metadata.dart';
 import 'paperless_ai/paperless_ai_metadata_repository.dart';
+import 'paperless_ngx/paperless_ngx_metadata_repository.dart';
 
 export '../../documents/data/document_metadata.dart' show MetadataItem;
 
@@ -62,6 +63,11 @@ abstract interface class MetadataRepository {
 
 /// The metadata repository for the current connection; null while disconnected.
 final metadataRepositoryProvider = Provider<MetadataRepository?>((ref) {
-  final client = ref.watch(instanceClientProvider);
-  return client == null ? null : PaperlessAiMetadataRepository(client);
+  if (ref.watch(instanceClientProvider) case final client?) {
+    return PaperlessAiMetadataRepository(client);
+  }
+  if (ref.watch(paperlessNgxClientProvider) case final client?) {
+    return PaperlessNgxMetadataRepository(client);
+  }
+  return null;
 });

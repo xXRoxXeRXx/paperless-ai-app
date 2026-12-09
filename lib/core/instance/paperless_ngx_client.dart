@@ -121,11 +121,13 @@ class PaperlessNgxClient {
     String? cursor,
     int limit = 25,
     Map<String, String> query = const {},
+    bool quiet = false,
   }) async {
     final page = cursor == null ? 1 : int.tryParse(cursor) ?? 1;
     final json = await getJson(
       path,
       query: {...query, 'page_size': '$limit', if (page > 1) 'page': '$page'},
+      quiet: quiet,
     );
     if (json is! Map || json['results'] is! List) {
       throw const NotPaperlessAiError();
@@ -137,6 +139,32 @@ class PaperlessNgxClient {
       nextCursor: next is String && next.isNotEmpty ? '${page + 1}' : null,
       count: count is int ? count : null,
     );
+  }
+
+  /// Every entry of a page-numbered list such as `/api/tags/`, reading
+  /// page after page of [pageSize] until the last one. See [getPage].
+  Future<List<T>> getAllPages<T>(
+    String path, {
+    required T? Function(Object? json) parseItem,
+    int pageSize = 500,
+    Map<String, String> query = const {},
+    bool quiet = false,
+  }) async {
+    final items = <T>[];
+    String? cursor;
+    do {
+      final page = await getPage(
+        path,
+        parseItem: parseItem,
+        cursor: cursor,
+        limit: pageSize,
+        query: query,
+        quiet: quiet,
+      );
+      items.addAll(page.items);
+      cursor = page.nextCursor;
+    } while (cursor != null);
+    return items;
   }
 
   /// `POST` a JSON body. Returns the decoded body. See [getJson] for
