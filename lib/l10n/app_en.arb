@@ -1612,7 +1612,7 @@
   },
   "uploadForwarded": "Sent to your archive. Processing continues there.",
   "@uploadForwarded": {
-    "description": "Upload result in Companion Mode: forwarded, nothing to follow."
+    "description": "Upload result in Companion Mode or on Paperless-ngx: handed on, nothing to follow."
   },
   "uploadOpenDocument": "Open document",
   "@uploadOpenDocument": {

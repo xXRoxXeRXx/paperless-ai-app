@@ -27,7 +27,8 @@ enum UploadStage {
   /// user may send it again.
   failed,
 
-  /// Companion Mode: handed on to Paperless-ngx.
+  /// Handed on to Paperless-ngx (Companion Mode, or a Paperless-ngx
+  /// Instance), which processes it on its own.
   forwarded;
 
   /// Actively uploading or being processed on the Instance.

@@ -6,6 +6,7 @@ import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/processing_status.dart';
 import '../../../core/upload/upload_file.dart';
 import 'paperless_ai/paperless_ai_upload_repository.dart';
+import 'paperless_ngx/paperless_ngx_upload_repository.dart';
 
 export '../../../core/instance/instance_client.dart'
     show InstanceCancelToken, InstanceRequestCancelled;
@@ -45,8 +46,9 @@ class UploadFailed extends UploadResult {
   final String? reason;
 }
 
-/// Companion Mode: handed on to Paperless-ngx, which processes it on its
-/// own. There is nothing to follow.
+/// Handed on to Paperless-ngx, which processes it on its own: in Companion
+/// Mode, or uploaded to a Paperless-ngx Instance directly. There is nothing
+/// to follow.
 class UploadForwarded extends UploadResult {
   const UploadForwarded();
 }
@@ -75,7 +77,11 @@ abstract interface class UploadRepository {
 
 /// The repository for the current connection; null while disconnected.
 final uploadRepositoryProvider = Provider<UploadRepository?>((ref) {
-  final client = ref.watch(instanceClientProvider);
-  if (client == null) return null;
-  return PaperlessAiUploadRepository(client: client);
+  if (ref.watch(instanceClientProvider) case final client?) {
+    return PaperlessAiUploadRepository(client: client);
+  }
+  if (ref.watch(paperlessNgxClientProvider) case final client?) {
+    return PaperlessNgxUploadRepository(client: client);
+  }
+  return null;
 });

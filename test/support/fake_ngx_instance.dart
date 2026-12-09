@@ -216,6 +216,18 @@ class FakeNgxInstance implements HttpClientAdapter {
   List<FakeNgxItem> documentTypes = [];
   List<FakeNgxItem> customFields = [];
 
+  /// The file types `post_document` accepts; anything else is refused
+  /// with 400, as Paperless-ngx refuses a type it cannot consume.
+  static const supportedUploadTypes = {
+    'application/pdf',
+    'image/png',
+    'image/jpeg',
+    'image/tiff',
+    'image/webp',
+    'image/gif',
+    'text/plain',
+  };
+
   /// The `settings` of `GET /api/ui_settings/`.
   Map<String, Object?> uiSettings = {'trash_delay': 30};
 
@@ -689,6 +701,12 @@ class FakeNgxInstance implements HttpClientAdapter {
     if (file == null) {
       return _json(400, {
         'document': ['No file was submitted.'],
+      });
+    }
+    final type = file.contentType?.mimeType;
+    if (type == null || !supportedUploadTypes.contains(type)) {
+      return _json(400, {
+        'document': ['Unsupported mime type $type'],
       });
     }
     final fields = <String, List<String>>{};
