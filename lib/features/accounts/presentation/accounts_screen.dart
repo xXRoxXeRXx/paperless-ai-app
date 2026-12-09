@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
+import '../../../core/capabilities/capabilities_text.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/connection/user_avatar_provider.dart';
 import '../../../core/credentials/account.dart';
@@ -72,10 +73,15 @@ class _ActiveAccountRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final userName =
-        ref.watch(capabilitiesProvider).current?.userName ?? account.userName;
+    final caps = ref.watch(capabilitiesProvider).current;
+    final userName = caps?.userName ?? account.userName;
     return AppListItem(
       selected: true,
+      overline: instanceKindText(
+        l10n,
+        account.credentials.instanceType,
+        archiveMode: caps?.archiveMode,
+      ),
       leading: const AppListLeading.widget(
         UserAvatarCircle(size: AppSizeTokens.tonalIcon),
       ),
@@ -117,6 +123,7 @@ class _AccountRow extends ConsumerWidget {
           size: AppSizeTokens.tonalIcon,
         ),
       ),
+      overline: instanceTypeText(l10n, account.credentials.instanceType),
       title: account.userName ?? l10n.connectionInstance,
       subtitle: account.credentials.url.toString(),
       titleMaxLines: 1,

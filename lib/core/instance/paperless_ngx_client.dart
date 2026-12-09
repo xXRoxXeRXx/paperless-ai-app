@@ -85,6 +85,12 @@ class PaperlessNgxClient {
   _onError;
   final _permissionErrors = StreamController<InstanceError>.broadcast();
 
+  String? _serverVersion;
+
+  /// The Paperless-ngx release the Instance last sent in its `X-Version`
+  /// header, such as `2.20.0`; null before any answer carried it.
+  String? get serverVersion => _serverVersion;
+
   /// Every [ForbiddenError] a request ran into, except those of quiet
   /// requests. The Capabilities listen here to re-check what the user may
   /// do.
@@ -307,7 +313,7 @@ class PaperlessNgxClient {
     ProgressCallback? onSendProgress,
   }) async {
     try {
-      return await _dio.requestUri<T>(
+      final response = await _dio.requestUri<T>(
         url.resolve(withTrailingSlash(path), query),
         data: body,
         cancelToken: cancelToken,
@@ -324,6 +330,9 @@ class PaperlessNgxClient {
           receiveTimeout: receiveTimeout,
         ),
       );
+      final version = response.headers.value('x-version')?.trim();
+      if (version != null && version.isNotEmpty) _serverVersion = version;
+      return response;
     } on DioException catch (e) {
       if (e.type == DioExceptionType.cancel) {
         throw const InstanceRequestCancelled();

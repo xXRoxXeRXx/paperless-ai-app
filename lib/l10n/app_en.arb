@@ -126,7 +126,7 @@
   "@accentRose": {
     "description": "Name of the pink-red accent colour preset."
   },
-  "startIntro": "Connect your own Paperless-AI Instance to browse, search and chat with your documents.",
+  "startIntro": "Connect your own Paperless-AI or Paperless-ngx Instance to browse, search and work with your documents.",
   "@startIntro": {
     "description": "Short explanation on the start screen."
   },
@@ -162,6 +162,20 @@
   "@instanceTypePaperlessNgx": {
     "description": "Instance Type label: a Paperless-ngx server."
   },
+  "instanceTypeWithArchiveMode": "{instanceType} · {archiveMode}",
+  "@instanceTypeWithArchiveMode": {
+    "description": "Instance Type of a Paperless-AI Instance together with its archive mode.",
+    "placeholders": {
+      "instanceType": {
+        "type": "String",
+        "example": "Paperless-AI"
+      },
+      "archiveMode": {
+        "type": "String",
+        "example": "Built-in Archive"
+      }
+    }
+  },
   "connectInstanceTypeLabel": "Instance type",
   "@connectInstanceTypeLabel": {
     "description": "Label of the row on the sign-in step that shows which software the Instance runs."
@@ -170,7 +184,7 @@
   "@connectUrlLabel": {
     "description": "Label of the URL field."
   },
-  "connectUrlHelp": "The address you open Paperless-AI at in your browser. Only HTTPS is supported.",
+  "connectUrlHelp": "The address you open Paperless-AI or Paperless-ngx at in your browser. Only HTTPS is supported.",
   "@connectUrlHelp": {
     "description": "Help text under the URL field."
   },
@@ -330,7 +344,7 @@
   "@errorTwoFactorLocked": {
     "description": "Error: 2FA verification was locked after too many wrong codes."
   },
-  "errorMissingReadPermission": "This API Key is not allowed to read documents. Give it the \"read\" permission in Paperless-AI.",
+  "errorMissingReadPermission": "You are not allowed to read documents. In Paperless-AI, give the API Key the \"read\" permission; in Paperless-ngx, give your user the permission to view documents.",
   "@errorMissingReadPermission": {
     "description": "Error: key lacks the read scope."
   },
@@ -382,7 +396,7 @@
       }
     }
   },
-  "errorNotPaperlessAi": "This address does not look like Paperless-AI. Check the URL, and that no login page sits in front of it.",
+  "errorNotPaperlessAi": "This address does not look like Paperless-AI or Paperless-ngx. Check the URL, and that no login page sits in front of it.",
   "@errorNotPaperlessAi": {
     "description": "Error: response is not a Paperless-AI API."
   },
@@ -660,10 +674,6 @@
   "@connectionInstance": {
     "description": "Label of the Instance URL row, the Instance row in Settings and the title of the Instance page."
   },
-  "connectionArchiveMode": "Archive mode",
-  "@connectionArchiveMode": {
-    "description": "Label of the archive mode row."
-  },
   "archiveModeBuiltIn": "Built-in Archive",
   "@archiveModeBuiltIn": {
     "description": "Archive mode: the Instance stores the documents itself."
@@ -672,7 +682,7 @@
   "@archiveModeCompanion": {
     "description": "Archive mode: documents live in Paperless-ngx."
   },
-  "connectionVersion": "Paperless-AI version",
+  "connectionVersion": "Version",
   "@connectionVersion": {
     "description": "Label of the Instance version row."
   },
@@ -1908,6 +1918,16 @@
   "capabilityNoWritableLibrary": "No writable library",
   "@capabilityNoWritableLibrary": {
     "description": "Status text when the API Key may upload but has no writable Library."
+  },
+  "capabilityUnsupportedByInstanceType": "Not available for {instanceType}",
+  "@capabilityUnsupportedByInstanceType": {
+    "description": "Status text when the Instance Type has no such function.",
+    "placeholders": {
+      "instanceType": {
+        "type": "String",
+        "example": "Paperless-ngx"
+      }
+    }
   },
   "documentsSelectedCount": "{count} selected",
   "@documentsSelectedCount": {

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
+import '../../../core/connection/connection_controller.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_brand.dart';
 import '../../../core/widgets/app_icon_button.dart';
@@ -101,8 +102,31 @@ class AppShellMenuButton extends StatelessWidget {
   }
 }
 
-/// The connected App Shell: the four top-level tabs (Overview, Documents,
-/// Chat, Calendar) behind a bottom navigation bar, plus a Material 3
+/// The tabs the navigation bar shows: every [ShellTab] except those the
+/// Instance Type has no such function for (Chat and Calendar on
+/// Paperless-ngx). A Paperless-AI Instance that has a function switched off
+/// keeps its tab, which explains why.
+///
+/// Decided by the active Account's Instance Type, which is known before
+/// the Capabilities are detected, so no tab shows up only to disappear.
+final shownShellTabsProvider = Provider<List<ShellTab>>((ref) {
+  final type =
+      ref.watch(connectedCredentialsProvider.select((c) => c?.instanceType)) ??
+      InstanceType.paperlessAi;
+  return [
+    for (final tab in ShellTab.values)
+      if (switch (tab) {
+        ShellTab.overview || ShellTab.documents => true,
+        ShellTab.chat => type.hasChat,
+        ShellTab.calendar => type.hasCalendar,
+      })
+        tab,
+  ];
+});
+
+/// The connected App Shell: the top-level tabs (Overview, Documents, and
+/// Chat and Calendar where the Instance Type has them) behind a bottom
+/// navigation bar, plus a Material 3
 /// Expressive modal expanded navigation rail ([AppModalNavigationRail]) for
 /// secondary destinations. Each tab keeps its own navigation stack and scroll
 /// position while another one is shown.
@@ -143,6 +167,22 @@ class _AppShellState extends ConsumerState<AppShell> {
     context.push(AppRoutes.trash);
   }
 
+  bool _leavingHiddenTab = false;
+
+  /// Leaves a tab the Instance Type has no such function for, such as Chat
+  /// after switching to a Paperless-ngx Account, for the Overview.
+  void _showOverviewInstead() {
+    if (_leavingHiddenTab) return;
+    _leavingHiddenTab = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _leavingHiddenTab = false;
+      if (!mounted) return;
+      final current = ShellTab.at(widget.navigationShell.currentIndex);
+      if (ref.read(shownShellTabsProvider).contains(current)) return;
+      widget.navigationShell.goBranch(ShellTab.overview.index);
+    });
+  }
+
   void _openShareLinks() {
     _closeMenu();
     context.push(AppRoutes.shareLinks);
@@ -180,6 +220,9 @@ class _AppShellState extends ConsumerState<AppShell> {
       ),
     );
     final showUploads = canUpload || uploadBadge.hasItems;
+    final tabs = ref.watch(shownShellTabsProvider);
+    final currentTab = ShellTab.at(widget.navigationShell.currentIndex);
+    if (!tabs.contains(currentTab)) _showOverviewInstead();
     // Let a Document opened in the Documents tab keep the leading-edge back
     // swipe gesture (iOS) instead of opening the modal rail over it.
     final hasOpenDocument =
@@ -242,14 +285,16 @@ class _AppShellState extends ConsumerState<AppShell> {
         ),
         body: widget.navigationShell,
         bottomNavigationBar: AppNavigationBar(
-          selectedIndex: widget.navigationShell.currentIndex,
+          selectedIndex: tabs.contains(currentTab)
+              ? tabs.indexOf(currentTab)
+              : 0,
           // Tapping the shown tab again returns it to its first page.
           onSelected: (index) => widget.navigationShell.goBranch(
-            index,
-            initialLocation: index == widget.navigationShell.currentIndex,
+            tabs[index].index,
+            initialLocation: tabs[index] == currentTab,
           ),
           destinations: [
-            for (final tab in ShellTab.values)
+            for (final tab in tabs)
               switch (tab) {
                 ShellTab.overview => AppNavigationDestination(
                   label: l10n.navOverview,

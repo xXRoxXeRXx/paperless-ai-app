@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import '../instance/instance_type.dart';
+
 /// Where the app's source code lives.
 const sourceRepositoryUrl = 'https://github.com/xXRoxXeRXx/paperless-ai-app';
 
@@ -9,6 +11,7 @@ Uri issueReportUri({
   String? appVersion,
   String? platform,
   String? instanceVersion,
+  InstanceType instanceType = InstanceType.paperlessAi,
 }) {
   final resolvedPlatform = platform ?? Platform.operatingSystem;
   final lines = <String>[
@@ -16,7 +19,7 @@ Uri issueReportUri({
     '- App version: ${appVersion ?? 'unknown'}',
     '- Platform: $resolvedPlatform',
     if (instanceVersion != null && instanceVersion.isNotEmpty)
-      '- Paperless-AI version: $instanceVersion',
+      '- ${instanceType.productName} version: $instanceVersion',
     '',
     '### Description',
     '',

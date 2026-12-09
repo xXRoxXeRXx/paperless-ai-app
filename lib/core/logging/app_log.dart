@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../clock/now.dart';
+import '../instance/instance_type.dart';
 import '../storage/private_file_directory.dart';
 import 'log_redaction.dart';
 
@@ -282,11 +283,13 @@ String formatAppLogsExport({
   String? appVersion,
   String? platform,
   String? instanceVersion,
+  InstanceType? instanceType,
 }) {
   final buffer = StringBuffer()
     ..writeln('Paperless-AI App Logs')
     ..writeln('App version: ${appVersion ?? 'unknown'}')
     ..writeln('Platform: ${platform ?? Platform.operatingSystem}')
+    ..writeln('Instance type: ${instanceType?.productName ?? 'not connected'}')
     ..writeln('Instance version: ${instanceVersion ?? 'not connected'}')
     ..writeln('---');
   for (final entry in entries) {

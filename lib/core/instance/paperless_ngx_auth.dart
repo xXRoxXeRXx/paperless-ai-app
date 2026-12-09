@@ -75,7 +75,14 @@ class PaperlessNgxAuth {
   /// `GET /api/ui_settings/`: the user behind the client's API Token.
   /// Throws [UnauthorizedError] when the token is not accepted, and
   /// [NotPaperlessAiError] when the answer names no user.
-  Future<SessionUser> fetchUser({bool quiet = false}) async {
+  Future<SessionUser> fetchUser({bool quiet = false}) async =>
+      (await fetchProfile(quiet: quiet)).user;
+
+  /// `GET /api/ui_settings/`: the user behind the client's API Token with
+  /// their permissions, and the release the Instance runs. Parsed
+  /// defensively: anything but a list of strings counts as no permission.
+  /// Throws as [fetchUser] does.
+  Future<PaperlessNgxProfile> fetchProfile({bool quiet = false}) async {
     final json = await _client.getJson('/api/ui_settings/', quiet: quiet);
     final user = json is Map ? json['user'] : null;
     final username = user is Map ? user['username'] : null;
@@ -87,9 +94,49 @@ class PaperlessNgxAuth {
       _ => '',
     };
     final displayName = '${part('first_name')} ${part('last_name')}'.trim();
-    return SessionUser(
-      username: username,
-      displayName: displayName.isEmpty ? null : displayName,
+    final isSuperuser = user['is_superuser'] == true;
+    final permissions = (json as Map)['permissions'];
+    return PaperlessNgxProfile(
+      user: SessionUser(
+        username: username,
+        displayName: displayName.isEmpty ? null : displayName,
+        role: isSuperuser ? UserRole.admin : UserRole.member,
+      ),
+      isSuperuser: isSuperuser,
+      permissions: {
+        if (permissions is List)
+          for (final p in permissions)
+            if (p is String) p,
+      },
+      version: _client.serverVersion,
     );
   }
+}
+
+/// `documents.view_document`: may read Documents.
+const ngxViewDocumentPermission = 'documents.view_document';
+
+/// `documents.add_document`: may add Documents.
+const ngxAddDocumentPermission = 'documents.add_document';
+
+/// What `GET /api/ui_settings/` tells about the user behind an API Token.
+class PaperlessNgxProfile {
+  const PaperlessNgxProfile({
+    required this.user,
+    this.isSuperuser = false,
+    this.permissions = const {},
+    this.version,
+  });
+
+  final SessionUser user;
+
+  /// A superuser has every permission, listed or not.
+  final bool isSuperuser;
+
+  /// Django permissions such as [ngxViewDocumentPermission].
+  final Set<String> permissions;
+
+  /// The Paperless-ngx release from the `X-Version` header; null when the
+  /// Instance did not send it.
+  final String? version;
 }

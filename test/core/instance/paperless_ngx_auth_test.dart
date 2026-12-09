@@ -1,9 +1,13 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/instance/paperless_ngx_auth.dart';
 import 'package:paperless_ai/core/instance/paperless_ngx_client.dart';
+import 'package:paperless_ai/core/instance/session_info.dart';
 
 import '../../support/fake_instance.dart';
 import '../../support/fake_ngx_instance.dart';
@@ -124,6 +128,30 @@ void main() {
       expect((await auth.fetchUser()).displayName, isNull);
     });
 
+    test('fetchProfile reads permissions, role and the release', () async {
+      final profile = await authFor(
+        FakeNgxInstance(version: '2.18.1'),
+        token: FakeNgxInstance.validToken,
+      ).fetchProfile();
+      expect(profile.permissions, contains(ngxViewDocumentPermission));
+      expect(profile.isSuperuser, isFalse);
+      expect(profile.user.role, UserRole.member);
+      expect(profile.version, '2.18.1');
+    });
+
+    test('fetchProfile counts malformed permissions as none', () async {
+      final profile = await authFor(
+        _JsonAdapter({
+          'user': {'username': 'casey', 'is_superuser': 'yes'},
+          'permissions': [42, null, ngxAddDocumentPermission, {}],
+        }),
+        token: FakeNgxInstance.validToken,
+      ).fetchProfile();
+      expect(profile.permissions, {ngxAddDocumentPermission});
+      expect(profile.isSuperuser, isFalse);
+      expect(profile.version, isNull);
+    });
+
     test('throws UnauthorizedError for an unknown API Token', () async {
       await expectLater(
         authFor(FakeNgxInstance(), token: 'nope').fetchUser(),
@@ -131,4 +159,27 @@ void main() {
       );
     });
   });
+}
+
+/// Answers every request with [body] as JSON, without an `X-Version`.
+class _JsonAdapter implements HttpClientAdapter {
+  _JsonAdapter(this.body);
+
+  final Object? body;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async => ResponseBody.fromString(
+    jsonEncode(body),
+    200,
+    headers: {
+      Headers.contentTypeHeader: ['application/json'],
+    },
+  );
+
+  @override
+  void close({bool force = false}) {}
 }

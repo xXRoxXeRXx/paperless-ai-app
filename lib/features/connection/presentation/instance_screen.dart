@@ -18,7 +18,7 @@ import '../../../core/widgets/user_avatar.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
 /// The connected account and Instance: account header, signing out, Instance
-/// details (address, archive mode, Paperless-AI version), detected
+/// details (address, Instance Type with archive mode, version), detected
 /// Capabilities, and a "check again" action. Opened from the active Account
 /// row of Accounts.
 ///
@@ -33,6 +33,7 @@ class InstanceScreen extends ConsumerWidget {
     Access.disabledOnInstance => l10n.capabilityDisabledOnInstance,
     Access.missingPermission => l10n.capabilityMissingPermission,
     Access.noWritableLibrary => l10n.capabilityNoWritableLibrary,
+    Access.unsupportedByInstanceType => unsupportedByInstanceTypeText(l10n),
   };
 
   @override
@@ -83,17 +84,22 @@ class InstanceScreen extends ConsumerWidget {
                       Icons.inventory_2_outlined,
                       tone: _tone,
                     ),
-                    title: l10n.connectionArchiveMode,
-                    subtitle: archiveModeText(l10n, caps.archiveMode),
-                  ),
-                  AppListItem(
-                    leading: const AppListLeading.tonalIcon(
-                      Icons.tag,
-                      tone: _tone,
+                    title: l10n.connectInstanceTypeLabel,
+                    subtitle: instanceKindText(
+                      l10n,
+                      caps.instanceType,
+                      archiveMode: caps.archiveMode,
                     ),
-                    title: l10n.connectionVersion,
-                    subtitle: caps.instanceVersion,
                   ),
+                  if (caps.instanceVersion case final version?)
+                    AppListItem(
+                      leading: const AppListLeading.tonalIcon(
+                        Icons.tag,
+                        tone: _tone,
+                      ),
+                      title: l10n.connectionVersion,
+                      subtitle: version,
+                    ),
                 ] else if (state.detecting)
                   AppListItem(
                     leading: const AppListLeading.tonalIcon(
@@ -156,6 +162,8 @@ class InstanceScreen extends ConsumerWidget {
                     title: l10n.detailDelete,
                     subtitle: caps.canDelete
                         ? l10n.capabilityAvailable
+                        : caps.instanceType == InstanceType.paperlessNgx
+                        ? unsupportedByInstanceTypeText(l10n)
                         : l10n.capabilityMissingPermission,
                   ),
                   if (caps.hasLibraries)

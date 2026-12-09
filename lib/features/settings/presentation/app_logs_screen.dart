@@ -35,14 +35,12 @@ class _AppLogsScreenState extends ConsumerState<AppLogsScreen> {
 
   String _buildExport(List<AppLogEntry> entries) {
     final appVersion = ref.read(appVersionProvider).value;
-    final instanceVersion = ref
-        .read(capabilitiesProvider)
-        .current
-        ?.instanceVersion;
+    final caps = ref.read(capabilitiesProvider).current;
     return formatAppLogsExport(
       entries: entries,
       appVersion: appVersion,
-      instanceVersion: instanceVersion,
+      instanceVersion: caps?.instanceVersion,
+      instanceType: caps?.instanceType,
     );
   }
 

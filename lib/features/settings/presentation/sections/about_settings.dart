@@ -22,10 +22,7 @@ class AboutSettings extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final version = ref.watch(appVersionProvider).value;
-    final instanceVersion = ref
-        .watch(capabilitiesProvider)
-        .current
-        ?.instanceVersion;
+    final caps = ref.watch(capabilitiesProvider).current;
 
     return AppListGroup(
       children: [
@@ -52,7 +49,8 @@ class AboutSettings extends ConsumerWidget {
               .open(
                 issueReportUri(
                   appVersion: version,
-                  instanceVersion: instanceVersion,
+                  instanceVersion: caps?.instanceVersion,
+                  instanceType: caps?.instanceType ?? InstanceType.paperlessAi,
                 ),
               ),
         ),

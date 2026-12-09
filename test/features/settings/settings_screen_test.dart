@@ -419,7 +419,7 @@ void main() {
           colors.onErrorContainer,
         );
         expect(find.text(FakeInstance.baseUrl), findsOneWidget);
-        expect(find.text('Built-in Archive'), findsOneWidget);
+        expect(find.text('Paperless-AI · Built-in Archive'), findsOneWidget);
         expect(find.text('4.8.0'), findsOneWidget);
         expect(find.text('Archive Chat'), findsOneWidget);
         expect(find.text('Document Chat'), findsOneWidget);
@@ -439,7 +439,7 @@ void main() {
       await startConnected(tester, instance: instance);
       await openInstance(tester);
 
-      expect(find.text('Companion Mode'), findsOneWidget);
+      expect(find.text('Paperless-AI · Companion Mode'), findsOneWidget);
       expect(find.text('Libraries'), findsNothing);
     });
 
@@ -475,7 +475,7 @@ void main() {
       expect(find.widgetWithText(AppBar, 'Instanz'), findsOneWidget);
       expect(find.text('Abmelden'), findsOneWidget);
       expect(find.text('Trennen'), findsNothing);
-      expect(find.text('Companion-Modus'), findsOneWidget);
+      expect(find.text('Paperless-AI · Companion-Modus'), findsOneWidget);
       expect(find.text('Erneut prüfen'), findsOneWidget);
     });
 

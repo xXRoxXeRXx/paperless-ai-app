@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/instance/instance_type.dart';
 import 'package:paperless_ai/core/logging/app_log.dart';
 
 import '../../support/fake_app_log_store.dart';
@@ -243,8 +244,10 @@ void main() {
       appVersion: '1.2.3 (45)',
       platform: 'android',
       instanceVersion: '4.8.0',
+      instanceType: InstanceType.paperlessNgx,
     );
     expect(text, contains('App version: 1.2.3 (45)'));
+    expect(text, contains('Instance type: Paperless-ngx'));
     expect(text, contains('Platform: android'));
     expect(text, contains('Instance version: 4.8.0'));
     expect(text, contains('[ERROR] [instance] GET /api/documents failed'));

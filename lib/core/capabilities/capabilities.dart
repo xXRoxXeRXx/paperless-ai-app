@@ -3,11 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../connection/connection_controller.dart';
 import '../instance/instance_auth.dart';
 import '../instance/instance_client.dart';
+import '../instance/instance_error.dart';
+import '../instance/instance_type.dart';
 import '../instance/instance_version.dart';
 import '../instance/library.dart';
+import '../instance/paperless_ngx_auth.dart';
+import '../instance/paperless_ngx_client.dart';
 import '../instance/scope_probe.dart';
 import '../instance/session_info.dart';
 
+export '../instance/instance_type.dart' show InstanceType;
 export '../instance/library.dart' show Library, LibraryRole;
 
 /// Whether a function of the app can be used, and if not, why.
@@ -23,18 +28,33 @@ enum Access {
 
   /// Built-in Archive only: the key may upload, but there is no Library the
   /// user may add Documents to.
-  noWritableLibrary;
+  noWritableLibrary,
+
+  /// The Instance Type has no such function, such as chat on Paperless-ngx.
+  /// Its entry points are left out rather than explained.
+  unsupportedByInstanceType;
 
   bool get isAvailable => this == Access.available;
 }
 
+/// The functions an [InstanceType] has at all, whatever the permissions.
+extension InstanceTypeFunctions on InstanceType {
+  /// Archive Chat, Document Chat and semantic search.
+  bool get hasChat => this == InstanceType.paperlessAi;
+
+  /// The Calendar of dates found in Documents.
+  bool get hasCalendar => this == InstanceType.paperlessAi;
+}
+
 /// What the connected Instance allows the app to do: derived from its
-/// archive mode and the permissions (scopes) of the API Key.
+/// Instance Type, archive mode and the permissions (scopes) of the API Key,
+/// or on Paperless-ngx from the user's permissions.
 ///
 /// Read it through [capabilitiesProvider]; never decide from the archive
 /// mode or a scope directly.
 class Capabilities {
   const Capabilities({
+    this.instanceType = InstanceType.paperlessAi,
     required this.archiveMode,
     required this.instanceVersion,
     required this.canRead,
@@ -127,10 +147,48 @@ class Capabilities {
     );
   }
 
-  final ArchiveMode archiveMode;
+  /// Derives the Capabilities of a Paperless-ngx Instance from what
+  /// `GET /api/ui_settings/` reported for the user behind the API Token.
+  ///
+  /// Reading needs `documents.view_document`, adding Documents
+  /// `documents.add_document`; a superuser has every permission. Every
+  /// function Paperless-ngx does not offer through the app yet is
+  /// [Access.unsupportedByInstanceType] or false. There are no Libraries.
+  factory Capabilities.deriveNgx(PaperlessNgxProfile profile) {
+    bool may(String permission) =>
+        profile.isSuperuser || profile.permissions.contains(permission);
+    const unsupported = Access.unsupportedByInstanceType;
+    const type = InstanceType.paperlessNgx;
+    assert(!type.hasChat && !type.hasCalendar);
+    return Capabilities(
+      instanceType: type,
+      archiveMode: null,
+      instanceVersion: profile.version,
+      user: profile.user,
+      canRead: may(ngxViewDocumentPermission),
+      archiveChat: unsupported,
+      documentChat: unsupported,
+      calendar: unsupported,
+      trash: unsupported,
+      upload: may(ngxAddDocumentPermission)
+          ? Access.available
+          : Access.missingPermission,
+      hasLibraries: false,
+    );
+  }
 
-  /// Paperless-AI version of the Instance, for example `4.8.0`.
-  final String instanceVersion;
+  /// Paperless-AI or Paperless-ngx.
+  final InstanceType instanceType;
+
+  /// Built-in Archive or Companion Mode; null on Paperless-ngx.
+  final ArchiveMode? archiveMode;
+
+  /// Release of the Instance's software, for example `4.8.0` for
+  /// Paperless-AI or `2.20.0` for Paperless-ngx. Null when the Instance did
+  /// not tell.
+  final String? instanceVersion;
+
+  bool get _isPaperlessAi => instanceType == InstanceType.paperlessAi;
 
   /// The user behind the API Key. Null when the Instance reports no user (for
   /// example with a legacy global key).
@@ -186,19 +244,26 @@ class Capabilities {
   /// The Processing Status of an uploaded Document can be followed: the
   /// Built-in Archive returns the stored Document and the key may read it.
   /// Companion Mode returns no Document to follow.
-  bool get canTrackProcessing => archiveMode == ArchiveMode.builtIn && canRead;
+  bool get canTrackProcessing =>
+      _isPaperlessAi && archiveMode == ArchiveMode.builtIn && canRead;
 
   /// Whether the Instance supports bulk ZIP downloads (`GET /api/documents/download`,
   /// Paperless-AI 4.8.1+) and the API Key may read Documents.
   bool get canDownloadZip =>
-      canRead && isVersionAtLeast(instanceVersion, bulkDownloadMinimumVersion);
+      _isPaperlessAi && canRead && _versionAtLeast(bulkDownloadMinimumVersion);
 
   /// Whether the Instance supports Document Notes (Built-in Archive,
   /// Paperless-AI 4.8.1+) and the API Key may read Documents.
   bool get canReadNotes =>
+      _isPaperlessAi &&
       archiveMode == ArchiveMode.builtIn &&
       canRead &&
-      isVersionAtLeast(instanceVersion, notesMinimumVersion);
+      _versionAtLeast(notesMinimumVersion);
+
+  bool _versionAtLeast(String minimum) => switch (instanceVersion) {
+    final version? => isVersionAtLeast(version, minimum),
+    null => false,
+  };
 
   /// Whether the user may add a note to a Document belonging to [libraryId].
   /// Needs [canReadNotes], the `write` scope, and (with Libraries) write access
@@ -296,14 +361,26 @@ class CapabilitiesController extends AsyncNotifier<Capabilities?> {
       ),
     );
     final client = ref.watch(instanceClientProvider);
-    if (client == null || accountId == null) return null;
+    final ngxClient = ref.watch(paperlessNgxClientProvider);
+    if (accountId == null) return null;
+    final Stream<InstanceError> permissionErrorStream;
+    final Future<Capabilities> Function() detect;
+    if (client != null) {
+      permissionErrorStream = client.permissionErrors;
+      detect = () => _detect(client);
+    } else if (ngxClient != null) {
+      permissionErrorStream = ngxClient.permissionErrors;
+      detect = () => _detectNgx(ngxClient);
+    } else {
+      return null;
+    }
 
-    final permissionErrors = client.permissionErrors.listen(
+    final permissionErrors = permissionErrorStream.listen(
       (_) => ref.invalidateSelf(),
     );
     ref.onDispose(permissionErrors.cancel);
 
-    final capabilities = await _detect(client);
+    final capabilities = await detect();
     await ref
         .read(connectionControllerProvider.notifier)
         .rememberUser(accountId, capabilities.user);
@@ -334,6 +411,10 @@ class CapabilitiesController extends AsyncNotifier<Capabilities?> {
     );
   }
 }
+
+/// Detects the Capabilities of a Paperless-ngx Instance for [client].
+Future<Capabilities> _detectNgx(PaperlessNgxClient client) async =>
+    Capabilities.deriveNgx(await PaperlessNgxAuth(client).fetchProfile());
 
 /// Reads [capabilitiesProvider] past the Capabilities it still holds of
 /// the previous connection, such as the Account switched from, while
