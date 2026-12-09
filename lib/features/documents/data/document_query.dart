@@ -14,16 +14,7 @@ List<int> toggleId(List<int> ids, int id, {required bool picked}) => [
 ];
 
 /// What the Document list can be sorted by.
-enum DocumentSortField {
-  created('created'),
-  added('added'),
-  title('title');
-
-  const DocumentSortField(this.param);
-
-  /// The Instance's name for it in `sort`.
-  final String param;
-}
+enum DocumentSortField { created, added, title }
 
 /// A sort field and direction.
 @immutable
@@ -38,9 +29,6 @@ class DocumentSort {
 
   final DocumentSortField field;
   final bool descending;
-
-  /// The value of the `sort` parameter, for example `-created`.
-  String get param => descending ? '-${field.param}' : field.param;
 
   @override
   bool operator ==(Object other) =>
@@ -151,25 +139,6 @@ class DocumentQuery {
           correspondentIds: const [],
           documentTypeIds: const [],
         );
-
-  /// The parameters for `GET /api/documents` (and its facets), leaving out
-  /// empty ones. Paging parameters are added by the caller.
-  Map<String, String> toQueryParameters() {
-    String ids(List<int> values) => values.join(',');
-    final trimmed = text.trim();
-    return {
-      'sort': sort.param,
-      if (trimmed.isNotEmpty) 'q': trimmed,
-      if (!tags.isEmpty) 'tags': ids(tags.ids),
-      if (correspondentIds.isNotEmpty) 'correspondent': ids(correspondentIds),
-      if (documentTypeIds.isNotEmpty) 'documentType': ids(documentTypeIds),
-      if (created.from case final from?) 'createdFrom': DayRange.format(from),
-      if (created.to case final to?) 'createdTo': DayRange.format(to),
-      if (added.from case final from?) 'addedFrom': DayRange.format(from),
-      if (added.to case final to?) 'addedTo': DayRange.format(to),
-      if (libraryId != null) 'library': '$libraryId',
-    };
-  }
 
   @override
   bool operator ==(Object other) =>

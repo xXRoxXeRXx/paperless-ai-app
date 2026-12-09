@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/document_note.dart';
-import '../data/documents_repository.dart';
+import '../data/document_notes_repository.dart';
 import 'document_detail_controller.dart';
 
 /// The notes of one Document, newest first (Built-in Archive, Paperless-AI
@@ -13,15 +13,15 @@ class DocumentNotesController extends AsyncNotifier<List<DocumentNote>> {
 
   final int documentId;
 
-  DocumentsRepository get _repository {
-    final repository = ref.read(documentsRepositoryProvider);
+  DocumentNotesRepository get _repository {
+    final repository = ref.read(documentNotesRepositoryProvider);
     if (repository == null) throw StateError('Not connected');
     return repository;
   }
 
   @override
   Future<List<DocumentNote>> build() {
-    final repository = ref.watch(documentsRepositoryProvider);
+    final repository = ref.watch(documentNotesRepositoryProvider);
     if (repository == null) throw StateError('Not connected');
     return repository.fetchNotes(documentId);
   }

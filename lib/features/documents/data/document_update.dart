@@ -1,6 +1,3 @@
-import '../../../core/clock/iso_day.dart';
-import '../../../core/instance/instance_error.dart';
-
 /// A new correspondent or document type for a Document: the item called
 /// [name], or none when [name] is null.
 class MetadataChange {
@@ -45,15 +42,6 @@ class DocumentUpdate {
       documentType == null &&
       tags == null &&
       libraryId == null;
-
-  Map<String, Object?> toJson() => {
-    'title': ?title,
-    if (created case final created?) 'created': formatIsoDay(created),
-    if (correspondent case final change?) 'correspondent': change.name,
-    if (documentType case final change?) 'documentType': change.name,
-    'tags': ?tags,
-    'libraryId': ?libraryId,
-  };
 }
 
 /// One change applied to many Documents at once, for
@@ -71,13 +59,6 @@ class DocumentBulkEdit {
   final List<String> removeTags;
   final MetadataChange? correspondent;
   final MetadataChange? documentType;
-
-  Map<String, Object?> toJson() => {
-    if (addTags.isNotEmpty) 'addTags': addTags,
-    if (removeTags.isNotEmpty) 'removeTags': removeTags,
-    if (correspondent case final change?) 'correspondent': change.name,
-    if (documentType case final change?) 'documentType': change.name,
-  };
 }
 
 /// Outcome of a bulk edit: the Documents the Instance changed (or found
@@ -97,29 +78,4 @@ class DocumentBulkEditResult {
   final String? firstError;
 
   bool get allSucceeded => failed.isEmpty;
-
-  /// Reads the Instance's answer for a bulk edit of [ids]; throws
-  /// [NotPaperlessAiError] for anything that is no bulk result.
-  static DocumentBulkEditResult parse(List<int> ids, Object? json) {
-    if (json is! Map || json['ok'] is! int) throw const NotPaperlessAiError();
-    final failed = <int>[];
-    String? firstError;
-    final list = json['failed'];
-    if (list is List) {
-      for (final item in list) {
-        if (item is! Map || item['id'] is! int) continue;
-        failed.add(item['id'] as int);
-        final error = item['error'];
-        if (firstError == null && error is String) firstError = error;
-      }
-    }
-    return DocumentBulkEditResult(
-      succeeded: [
-        for (final id in ids)
-          if (!failed.contains(id)) id,
-      ],
-      failed: failed,
-      firstError: firstError,
-    );
-  }
 }

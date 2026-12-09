@@ -26,25 +26,4 @@ class DocumentFacets {
   int? correspondentCount(int id) => correspondents[id];
 
   int? documentTypeCount(int id) => documentTypes[id];
-
-  static DocumentFacets parse(Object? json) {
-    Map<int, int> counts(String key) {
-      final list = json is Map ? json[key] : null;
-      return {
-        if (list is List)
-          for (final item in list)
-            if (item is Map && item['id'] is int && item['count'] is int)
-              item['id'] as int: item['count'] as int,
-      };
-    }
-
-    final total = json is Map ? json['total'] : null;
-    return DocumentFacets(
-      tags: counts('tags'),
-      correspondents: counts('correspondents'),
-      documentTypes: counts('documentTypes'),
-      total: total is int ? total : null,
-      approximate: json is Map && json['approximate'] == true,
-    );
-  }
 }

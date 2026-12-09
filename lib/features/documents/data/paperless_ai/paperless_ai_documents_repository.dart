@@ -1,0 +1,146 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import '../../../../core/cache/app_cache.dart';
+import '../../../../core/instance/cursor_page.dart';
+import '../../../../core/instance/instance_client.dart';
+import '../../../../core/instance/instance_error.dart';
+import '../../../../core/pinned_documents/pinned_documents_store.dart';
+import '../document.dart';
+import '../document_binary_cache.dart';
+import '../document_detail.dart';
+import '../document_facets.dart';
+import '../document_file.dart';
+import '../document_metadata.dart';
+import '../document_query.dart';
+import '../document_update.dart';
+import '../documents_repository.dart';
+import 'paperless_ai_documents_json.dart';
+
+/// [DocumentsRepository] of a Paperless-AI Instance, through
+/// [InstanceClient].
+class PaperlessAiDocumentsRepository implements DocumentsRepository {
+  PaperlessAiDocumentsRepository({
+    required this._client,
+    required this._cache,
+    this._pinnedDocuments,
+  });
+
+  final InstanceClient _client;
+  final AppCache _cache;
+  final PinnedDocumentsStore? _pinnedDocuments;
+
+  /// `GET /api/documents`.
+  @override
+  Future<CursorPage<DocumentRow>> fetchPage(
+    DocumentQuery query, {
+    String? cursor,
+    int limit = DocumentsRepository.pageSize,
+  }) => _client.getPage(
+    '/api/documents',
+    parseItem: parsePaperlessAiDocumentRow,
+    cursor: cursor,
+    limit: limit,
+    query: paperlessAiDocumentQueryParameters(query),
+  );
+
+  /// `GET /api/metadata`.
+  @override
+  Future<DocumentMetadata> fetchMetadata() async =>
+      parsePaperlessAiDocumentMetadata(await _client.getJson('/api/metadata'));
+
+  /// `GET /api/documents/facets`.
+  @override
+  Future<DocumentFacets> fetchFacets(DocumentQuery query) async {
+    final parameters = paperlessAiDocumentQueryParameters(query)
+      ..remove('sort');
+    return parsePaperlessAiDocumentFacets(
+      await _client.getJson('/api/documents/facets', query: parameters),
+    );
+  }
+
+  /// `GET /api/documents/<id>`.
+  @override
+  Future<DocumentDetail> fetchDocument(int id) async {
+    final detail = parsePaperlessAiDocumentDetail(
+      await _client.getJson('/api/documents/$id'),
+    );
+    if (detail == null) throw const NotPaperlessAiError();
+    return detail;
+  }
+
+  /// `PATCH /api/documents/<id>`. Tags, correspondents and document types
+  /// go by name: the Instance looks them up in the Document's Library (and
+  /// creates a name it does not know).
+  @override
+  Future<DocumentDetail> updateDocument(int id, DocumentUpdate update) async {
+    final json = await _client.patchJson(
+      '/api/documents/$id',
+      paperlessAiDocumentUpdateJson(update),
+    );
+    final detail = parsePaperlessAiDocumentDetail(
+      json is Map ? json['document'] : null,
+    );
+    if (detail == null) throw const NotPaperlessAiError();
+    return detail;
+  }
+
+  /// `POST /api/documents/bulk` (`action: 'edit'`), best-effort per
+  /// Document.
+  @override
+  Future<DocumentBulkEditResult> bulkEdit(
+    List<int> ids,
+    DocumentBulkEdit edit,
+  ) async {
+    if (ids.isEmpty) {
+      return const DocumentBulkEditResult(succeeded: [], failed: []);
+    }
+    final json = await _client.postJson('/api/documents/bulk', {
+      'ids': ids,
+      'action': 'edit',
+      'edit': paperlessAiBulkEditJson(edit),
+    });
+    return parsePaperlessAiBulkEditResult(ids, json);
+  }
+
+  /// `DELETE /api/documents/<id>`.
+  @override
+  Future<void> deleteDocument(int id) async {
+    await _client.delete('/api/documents/$id');
+    await _cache.removeDocumentBinaries(id);
+  }
+
+  /// `GET /api/documents/download?ids=...&original=true`.
+  @override
+  Future<InstanceDownloadedFile> downloadZip(
+    List<int> ids, {
+    required File target,
+    InstanceCancelToken? cancelToken,
+    void Function(int received, int total)? onProgress,
+  }) => _client.downloadStream(
+    '/api/documents/download',
+    target: target,
+    query: {'ids': ids.join(','), 'original': 'true'},
+    cancelToken: cancelToken,
+    onProgress: onProgress,
+  );
+
+  /// `GET /api/documents/<id>/file`, through the cache.
+  @override
+  Future<DocumentFile> file(int id) async {
+    final (:bytes, :contentType) = await _cache.readThrough(
+      DocumentBinaryCache.fileKey(id),
+      fetch: () => _client.getBinary('/api/documents/$id/file'),
+      readPinned: () => _pinnedDocuments?.readFile(id),
+    );
+    return DocumentFile.fromBytes(bytes, contentType: contentType);
+  }
+
+  /// `GET /api/documents/<id>/thumb`, through the cache.
+  @override
+  Future<Uint8List> thumbnail(int id) async => (await _cache.readThrough(
+    DocumentBinaryCache.thumbnailKey(id),
+    fetch: () => _client.getBinary('/api/documents/$id/thumb'),
+    readPinned: () => _pinnedDocuments?.readThumbnail(id),
+  )).bytes;
+}

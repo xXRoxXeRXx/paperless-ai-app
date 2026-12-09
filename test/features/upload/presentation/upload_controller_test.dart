@@ -30,6 +30,15 @@ UploadFile _pdf(String name) => UploadFile.fromBytes(
   name: name,
 );
 
+/// Waits until [done] holds, checking every few milliseconds, for at most
+/// five seconds; the expectations after it report what is still missing.
+Future<void> _eventually(Future<bool> Function() done) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 5));
+  while (!await done() && DateTime.now().isBefore(deadline)) {
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -71,8 +80,17 @@ void main() {
 
     final controller = container.read(uploadControllerProvider.notifier);
     await controller.enqueue([_pdf('One.pdf'), _pdf('Two.pdf')]);
-    // Wait for async queue drain and persistence.
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    // Wait for the queue to drain and persist, however long the machine
+    // takes under load.
+    await _eventually(() async {
+      final items = container.read(uploadControllerProvider).items;
+      final persisted = await UploadQueueStore(preferences).read();
+      return items.length == 2 &&
+          items.every((i) => i.stage == UploadStage.processing) &&
+          staging.files.isEmpty &&
+          persisted.length == 2 &&
+          persisted.every((p) => p.kind == PersistedUploadKind.processing);
+    });
 
     final state = container.read(uploadControllerProvider);
     expect(state.items.map((i) => i.fileName), ['One.pdf', 'Two.pdf']);

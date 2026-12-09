@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/documents_repository.dart';
+import '../data/share_links_repository.dart';
 import '../data/share_link.dart';
 import 'share_links_overview_controller.dart';
 
@@ -25,15 +25,15 @@ class ShareLinksController extends AsyncNotifier<List<ShareLink>> {
 
   final int documentId;
 
-  DocumentsRepository get _repository {
-    final repository = ref.read(documentsRepositoryProvider);
+  ShareLinksRepository get _repository {
+    final repository = ref.read(shareLinksRepositoryProvider);
     if (repository == null) throw StateError('Not connected');
     return repository;
   }
 
   @override
   Future<List<ShareLink>> build() {
-    final repository = ref.watch(documentsRepositoryProvider);
+    final repository = ref.watch(shareLinksRepositoryProvider);
     if (repository == null) throw StateError('Not connected');
     return repository.fetchShareLinks(documentId);
   }

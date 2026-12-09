@@ -1,10 +1,10 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/features/trash/data/paperless_ai/paperless_ai_trash_repository.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/features/trash/data/trash_repository.dart';
-import 'package:paperless_ai/features/trash/data/trashed_document.dart';
 
 import '../../../support/fake_app_cache.dart';
 import '../../../support/fake_instance.dart';
@@ -34,7 +34,7 @@ void main() {
         ),
       ];
     cache = FakeAppCache();
-    repository = TrashRepository(
+    repository = PaperlessAiTrashRepository(
       client: InstanceClient(
         url: InstanceUrl.parse(FakeInstance.baseUrl),
         apiKey: FakeInstance.validKey,
@@ -44,9 +44,9 @@ void main() {
     );
   });
 
-  group('TrashedDocument.tryParse', () {
+  group('parsePaperlessAiTrashedDocument', () {
     test('parses Document fields and deletion metadata', () {
-      final parsed = TrashedDocument.tryParse({
+      final parsed = parsePaperlessAiTrashedDocument({
         'id': 10,
         'title': 'Old Invoice',
         'created': '2026-10-03',
@@ -68,7 +68,7 @@ void main() {
     });
 
     test('returns null when id is missing', () {
-      expect(TrashedDocument.tryParse({'title': 'No id'}), isNull);
+      expect(parsePaperlessAiTrashedDocument({'title': 'No id'}), isNull);
     });
   });
 

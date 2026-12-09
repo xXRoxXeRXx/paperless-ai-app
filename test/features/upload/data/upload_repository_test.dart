@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/features/upload/data/paperless_ai/paperless_ai_upload_repository.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
@@ -17,7 +18,7 @@ UploadFile _pdf(String name) => UploadFile.fromBytes(
 void main() {
   late FakeInstance instance;
 
-  UploadRepository repository() => UploadRepository(
+  UploadRepository repository() => PaperlessAiUploadRepository(
     client: InstanceClient(
       url: InstanceUrl.parse(FakeInstance.baseUrl),
       apiKey: FakeInstance.validKey,

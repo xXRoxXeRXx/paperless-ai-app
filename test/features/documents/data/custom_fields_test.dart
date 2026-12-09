@@ -1,12 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paperless_ai/features/documents/data/document_detail.dart';
-import 'package:paperless_ai/features/documents/data/document_metadata.dart';
+import 'package:paperless_ai/features/documents/data/paperless_ai/paperless_ai_documents_json.dart';
 
 void main() {
-  group('DocumentMetadata.parse customFields', () {
+  group('parsePaperlessAiDocumentMetadata customFields', () {
     test('reads the Custom Field definitions with type, currency, options '
         'and Library', () {
-      final metadata = DocumentMetadata.parse({
+      final metadata = parsePaperlessAiDocumentMetadata({
         'customFields': [
           {
             'id': 4,
@@ -48,7 +47,7 @@ void main() {
 
     test('numbers plain-string select options of Paperless-ngx by their '
         'position', () {
-      final metadata = DocumentMetadata.parse({
+      final metadata = parsePaperlessAiDocumentMetadata({
         'customFields': [
           {
             'id': 6,
@@ -72,7 +71,7 @@ void main() {
 
     test('skips definitions without id, name or type and tolerates a '
         'missing extra_data', () {
-      final metadata = DocumentMetadata.parse({
+      final metadata = parsePaperlessAiDocumentMetadata({
         'customFields': [
           {'id': 1, 'name': 'No type'},
           {'name': 'No id', 'data_type': 'string'},
@@ -86,7 +85,7 @@ void main() {
     });
 
     test('finds a definition by id within the Document\'s Library', () {
-      final metadata = DocumentMetadata.parse({
+      final metadata = parsePaperlessAiDocumentMetadata({
         'customFields': [
           {
             'id': 1,
@@ -105,9 +104,9 @@ void main() {
     });
   });
 
-  group('DocumentDetail.tryParse custom_fields', () {
+  group('parsePaperlessAiDocumentDetail custom_fields', () {
     test('reads each field id with its raw value, in order', () {
-      final detail = DocumentDetail.tryParse({
+      final detail = parsePaperlessAiDocumentDetail({
         'id': 42,
         'title': 'Invoice',
         'custom_fields': [
@@ -129,7 +128,10 @@ void main() {
     });
 
     test('has no Custom Fields when the payload carries none', () {
-      final detail = DocumentDetail.tryParse({'id': 42, 'title': 'Invoice'})!;
+      final detail = parsePaperlessAiDocumentDetail({
+        'id': 42,
+        'title': 'Invoice',
+      })!;
 
       expect(detail.customFields, isEmpty);
     });

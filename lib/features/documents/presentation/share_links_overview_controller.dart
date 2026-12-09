@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/instance/cursor_page.dart';
 import '../../../core/paging/cursor_list_controller.dart';
 import '../data/documents_repository.dart';
+import '../data/share_links_repository.dart';
 import '../data/share_link.dart';
 import 'share_links_controller.dart';
 
@@ -23,11 +24,11 @@ class ShareLinksOverviewController extends CursorListController<ShareLink> {
   ShareLinksOverviewController(this.filter);
 
   final ShareLinksFilter filter;
-  DocumentsRepository? _repository;
+  ShareLinksRepository? _repository;
 
   @override
   Future<ShareLinksOverviewState> build() {
-    _repository = ref.watch(documentsRepositoryProvider);
+    _repository = ref.watch(shareLinksRepositoryProvider);
     return loadFirstPage();
   }
 
@@ -48,7 +49,7 @@ class ShareLinksOverviewController extends CursorListController<ShareLink> {
   /// Revokes [link], removes it from this list in place, and invalidates the
   /// per-Document [shareLinksProvider] so both views stay in sync.
   Future<void> revoke(ShareLink link) async {
-    final repository = ref.read(documentsRepositoryProvider);
+    final repository = ref.read(shareLinksRepositoryProvider);
     if (repository == null) throw StateError('Not connected');
     await repository.revokeShareLink(link.id);
     if (!ref.mounted) return;

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/features/documents/data/paperless_ai/paperless_ai_documents_repository.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/features/documents/data/document_query.dart';
@@ -10,7 +11,7 @@ import '../../../support/fake_instance.dart';
 void main() {
   late FakeInstance instance;
 
-  DocumentsRepository repository() => DocumentsRepository(
+  DocumentsRepository repository() => PaperlessAiDocumentsRepository(
     client: InstanceClient(
       url: InstanceUrl.parse(FakeInstance.baseUrl),
       apiKey: FakeInstance.validKey,

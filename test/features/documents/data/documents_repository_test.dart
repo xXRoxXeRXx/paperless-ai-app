@@ -1,6 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/features/documents/data/share_links_repository.dart';
+import 'package:paperless_ai/features/documents/data/document_notes_repository.dart';
+import 'package:paperless_ai/features/documents/data/paperless_ai/paperless_ai_share_links_repository.dart';
+import 'package:paperless_ai/features/documents/data/paperless_ai/paperless_ai_document_notes_repository.dart';
+import 'package:paperless_ai/features/documents/data/paperless_ai/paperless_ai_documents_repository.dart';
+import 'package:paperless_ai/features/documents/data/paperless_ai/paperless_ai_documents_json.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
@@ -16,14 +22,20 @@ void main() {
   late FakeInstance instance;
   late FakeAppCache cache;
 
-  DocumentsRepository repository() => DocumentsRepository(
-    client: InstanceClient(
-      url: InstanceUrl.parse(FakeInstance.baseUrl),
-      apiKey: FakeInstance.validKey,
-      httpAdapter: instance,
-    ),
-    cache: cache,
+  InstanceClient client() => InstanceClient(
+    url: InstanceUrl.parse(FakeInstance.baseUrl),
+    apiKey: FakeInstance.validKey,
+    httpAdapter: instance,
   );
+
+  DocumentsRepository repository() =>
+      PaperlessAiDocumentsRepository(client: client(), cache: cache);
+
+  DocumentNotesRepository notesRepository() =>
+      PaperlessAiDocumentNotesRepository(client());
+
+  ShareLinksRepository shareLinks() =>
+      PaperlessAiShareLinksRepository(client());
 
   setUp(() {
     instance = FakeInstance();
@@ -32,13 +44,16 @@ void main() {
 
   group('document query', () {
     test('lists the newest created Documents first by default', () {
-      expect(const DocumentQuery().toQueryParameters(), {'sort': '-created'});
+      expect(paperlessAiDocumentQueryParameters(const DocumentQuery()), {
+        'sort': '-created',
+      });
     });
 
     test('sends every sort in both directions', () {
       String sortOf(DocumentSortField field, {required bool descending}) =>
-          DocumentQuery(sort: DocumentSort(field, descending: descending))
-              .toQueryParameters()['sort']!;
+          paperlessAiDocumentQueryParameters(
+            DocumentQuery(sort: DocumentSort(field, descending: descending)),
+          )['sort']!;
 
       expect(sortOf(DocumentSortField.created, descending: false), 'created');
       expect(sortOf(DocumentSortField.added, descending: true), '-added');
@@ -61,7 +76,7 @@ void main() {
         libraryId: 3,
       );
 
-      expect(query.toQueryParameters(), {
+      expect(paperlessAiDocumentQueryParameters(query), {
         'sort': '-created',
         'q': 'invoice',
         'tags': '5,7',
@@ -157,7 +172,7 @@ void main() {
         },
       ];
 
-      final links = await repository().fetchShareLinks(42);
+      final links = await shareLinks().fetchShareLinks(42);
 
       expect(links, hasLength(1));
       final link = links.single;
@@ -175,7 +190,7 @@ void main() {
 
     test('leaves out links without an http(s) URL', () {
       expect(
-        ShareLink.tryParse({
+        parsePaperlessAiShareLink({
           'id': 1,
           'documentId': 42,
           'url': 'javascript:alert(1)',
@@ -186,7 +201,7 @@ void main() {
     });
 
     test('a link without expiry is valid until revoked', () {
-      final link = ShareLink.tryParse({
+      final link = parsePaperlessAiShareLink({
         'id': 1,
         'documentId': 42,
         'url': 'https://fake.instance/share/x',
@@ -201,7 +216,7 @@ void main() {
     });
 
     test('creates a link that expires after some days', () async {
-      final link = await repository().createShareLink(
+      final link = await shareLinks().createShareLink(
         42,
         expiresInDays: 7,
         fileVersion: ShareLinkFileVersion.original,
@@ -217,7 +232,7 @@ void main() {
     });
 
     test('creates a link valid until revoked', () async {
-      final link = await repository().createShareLink(42);
+      final link = await shareLinks().createShareLink(42);
 
       expect(instance.shareLinkRequests.single, {
         'expiresAt': null,
@@ -230,13 +245,13 @@ void main() {
       instance.shareLinks = false;
 
       expect(
-        repository().createShareLink(42, expiresInDays: 7),
+        shareLinks().createShareLink(42, expiresInDays: 7),
         throwsA(isA<ForbiddenError>()),
       );
     });
 
     test('revokes a link', () async {
-      final repo = repository();
+      final repo = shareLinks();
       final link = await repo.createShareLink(42, expiresInDays: 1);
 
       await repo.revokeShareLink(link.id);
@@ -248,7 +263,7 @@ void main() {
   group('editing metadata', () {
     test('a bulk answer without a result is not taken for success', () {
       expect(
-        () => DocumentBulkEditResult.parse([1, 2], 'OK'),
+        () => parsePaperlessAiBulkEditResult([1, 2], 'OK'),
         throwsA(isA<NotPaperlessAiError>()),
       );
     });
@@ -344,7 +359,7 @@ void main() {
         },
       ];
 
-      final notes = await repository().fetchNotes(42);
+      final notes = await notesRepository().fetchNotes(42);
 
       expect(notes, hasLength(2));
       expect(notes[0].id, 2);
@@ -357,7 +372,7 @@ void main() {
     });
 
     test('adds a note and returns the updated list', () async {
-      final notes = await repository().addNote(42, 'Paid on 2 April');
+      final notes = await notesRepository().addNote(42, 'Paid on 2 April');
 
       expect(instance.noteRequests.single, {'text': 'Paid on 2 April'});
       expect(notes, hasLength(1));
@@ -366,7 +381,7 @@ void main() {
     });
 
     test('deletes a note', () async {
-      final repo = repository();
+      final repo = notesRepository();
       final created = await repo.addNote(42, 'Temporary note');
 
       await repo.deleteNote(42, created.single.id);
@@ -440,7 +455,7 @@ void main() {
     test(
       'fetches active links with documentTitle, libraryId and cursor paging',
       () async {
-        final repo = repository();
+        final repo = shareLinks();
 
         final first = await repo.fetchAllShareLinks(expired: false, limit: 1);
         expect(first.count, 2);
@@ -464,7 +479,7 @@ void main() {
     );
 
     test('filters expired links when expired is true', () async {
-      final page = await repository().fetchAllShareLinks(expired: true);
+      final page = await shareLinks().fetchAllShareLinks(expired: true);
 
       expect(page.count, 1);
       expect(page.items, hasLength(1));

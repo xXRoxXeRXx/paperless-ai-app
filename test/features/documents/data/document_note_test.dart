@@ -1,11 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paperless_ai/features/documents/data/document_detail.dart';
-import 'package:paperless_ai/features/documents/data/document_note.dart';
+import 'package:paperless_ai/features/documents/data/paperless_ai/paperless_ai_documents_json.dart';
 
 void main() {
-  group('DocumentNote.tryParse', () {
+  group('parsePaperlessAiNote', () {
     test('parses a full note payload with user, author and canDelete', () {
-      final note = DocumentNote.tryParse({
+      final note = parsePaperlessAiNote({
         'id': 1,
         'text': 'Paid on 2 April by bank transfer',
         'createdAt': 1732800000000,
@@ -29,7 +28,7 @@ void main() {
     test(
       'falls back to user displayName or username when author is absent',
       () {
-        final fromDisplayName = DocumentNote.tryParse({
+        final fromDisplayName = parsePaperlessAiNote({
           'id': 2,
           'text': 'Checked',
           'createdAt': 1732800000000,
@@ -38,7 +37,7 @@ void main() {
         expect(fromDisplayName.author, 'Alice');
         expect(fromDisplayName.canDelete, isFalse);
 
-        final fromUsername = DocumentNote.tryParse({
+        final fromUsername = parsePaperlessAiNote({
           'id': 3,
           'text': 'Checked',
           'createdAt': 1732800000000,
@@ -50,7 +49,7 @@ void main() {
     );
 
     test('handles missing user and author gracefully', () {
-      final note = DocumentNote.tryParse({
+      final note = parsePaperlessAiNote({
         'id': 4,
         'text': 'Anonymous note',
         'createdAt': 1732800000000,
@@ -62,43 +61,43 @@ void main() {
     });
 
     test('returns null when required fields are missing or malformed', () {
-      expect(DocumentNote.tryParse(null), isNull);
-      expect(DocumentNote.tryParse('not a map'), isNull);
+      expect(parsePaperlessAiNote(null), isNull);
+      expect(parsePaperlessAiNote('not a map'), isNull);
       expect(
-        DocumentNote.tryParse({'text': 'No id', 'createdAt': 1732800000000}),
+        parsePaperlessAiNote({'text': 'No id', 'createdAt': 1732800000000}),
         isNull,
       );
       expect(
-        DocumentNote.tryParse({'id': 1, 'createdAt': 1732800000000}),
+        parsePaperlessAiNote({'id': 1, 'createdAt': 1732800000000}),
         isNull,
       );
-      expect(DocumentNote.tryParse({'id': 1, 'text': 'No timestamp'}), isNull);
+      expect(parsePaperlessAiNote({'id': 1, 'text': 'No timestamp'}), isNull);
     });
   });
 
   group('DocumentDetail.noteCount', () {
     test('parses note_count when present and leaves null when absent', () {
-      final withNotes = DocumentDetail.tryParse({
+      final withNotes = parsePaperlessAiDocumentDetail({
         'id': 42,
         'title': 'Invoice',
         'note_count': 3,
       })!;
       expect(withNotes.noteCount, 3);
 
-      final zeroNotes = DocumentDetail.tryParse({
+      final zeroNotes = parsePaperlessAiDocumentDetail({
         'id': 42,
         'title': 'Invoice',
         'note_count': 0,
       })!;
       expect(zeroNotes.noteCount, 0);
 
-      final withoutNotes = DocumentDetail.tryParse({
+      final withoutNotes = parsePaperlessAiDocumentDetail({
         'id': 42,
         'title': 'Invoice',
       })!;
       expect(withoutNotes.noteCount, isNull);
 
-      final negativeNotes = DocumentDetail.tryParse({
+      final negativeNotes = parsePaperlessAiDocumentDetail({
         'id': 42,
         'title': 'Invoice',
         'note_count': -1,

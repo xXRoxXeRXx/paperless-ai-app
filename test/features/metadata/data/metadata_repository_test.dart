@@ -1,6 +1,7 @@
 import 'dart:ui' show Color;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/features/metadata/data/paperless_ai/paperless_ai_metadata_repository.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
@@ -36,7 +37,7 @@ void main() {
       ..documentTypes = const [
         FakeMetadataItem(1, 'Bill', documentCount: 2, libraryId: 1),
       ];
-    repository = MetadataRepository(
+    repository = PaperlessAiMetadataRepository(
       InstanceClient(
         url: InstanceUrl.parse(FakeInstance.baseUrl),
         apiKey: FakeInstance.validKey,

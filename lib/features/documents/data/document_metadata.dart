@@ -29,23 +29,6 @@ class MetadataItem implements LibraryScoped {
 
   /// Tags only; null when the Instance sent none or not as `#rrggbb`.
   final Color? color;
-
-  static MetadataItem? tryParse(Object? json) {
-    if (json is! Map) return null;
-    final id = json['id'];
-    final name = json['name'];
-    if (id is! int || name is! String) return null;
-    final count = json['document_count'];
-    final library = json['library_id'];
-    final color = json['color'];
-    return MetadataItem(
-      id: id,
-      name: name,
-      documentCount: count is int ? count : null,
-      libraryId: library is int ? library : null,
-      color: _parseColor(color),
-    );
-  }
 }
 
 /// The distinct names of [items], in their order: the same name may stand
@@ -53,14 +36,6 @@ class MetadataItem implements LibraryScoped {
 List<String> distinctNames(Iterable<MetadataItem> items) => [
   ...{for (final item in items) item.name},
 ];
-
-/// A CSS colour such as `#a6cee3`, fully opaque; null for anything else.
-Color? _parseColor(Object? css) {
-  final hex = RegExp(r'^#([0-9a-fA-F]{6})$')
-      .firstMatch(css is String ? css : '');
-  if (hex == null) return null;
-  return Color(0xFF000000 | int.parse(hex.group(1)!, radix: 16));
-}
 
 /// One option of a `select` Custom Field.
 class CustomFieldSelectOption {
@@ -101,38 +76,6 @@ class CustomFieldDefinition implements LibraryScoped {
   /// The Library it belongs to in the Built-in Archive.
   @override
   final int? libraryId;
-
-  static CustomFieldDefinition? tryParse(Object? json) {
-    if (json is! Map) return null;
-    final id = json['id'];
-    final name = json['name'];
-    final type = json['data_type'];
-    if (id is! int || name is! String || type is! String) return null;
-    final extra = json['extra_data'];
-    final currency = extra is Map ? extra['default_currency'] : null;
-    final options = extra is Map ? extra['select_options'] : null;
-    final library = json['library_id'];
-    return CustomFieldDefinition(
-      id: id,
-      name: name,
-      dataType: type,
-      defaultCurrency: currency is String && currency.isNotEmpty
-          ? currency
-          : null,
-      selectOptions: [
-        if (options is List)
-          for (final (index, option) in options.indexed)
-            if (option is String)
-              CustomFieldSelectOption(id: '$index', label: option)
-            else if (option is Map && option['label'] is String)
-              CustomFieldSelectOption(
-                id: '${option['id'] ?? index}',
-                label: option['label'] as String,
-              ),
-      ],
-      libraryId: library is int ? library : null,
-    );
-  }
 }
 
 /// The names behind the ids in Document rows and facets, across every
@@ -153,27 +96,6 @@ class DocumentMetadata {
 
   /// The Custom Field definitions, to read a Document's Custom Fields.
   final List<CustomFieldDefinition> customFields;
-
-  static DocumentMetadata parse(Object? json) {
-    List<MetadataItem> items(String key) {
-      final list = json is Map ? json[key] : null;
-      return [
-        if (list is List)
-          for (final item in list) ?MetadataItem.tryParse(item),
-      ];
-    }
-
-    return DocumentMetadata(
-      tags: items('tags'),
-      correspondents: items('correspondents'),
-      documentTypes: items('documentTypes'),
-      customFields: [
-        if (json is Map && json['customFields'] is List)
-          for (final item in json['customFields'] as List)
-            ?CustomFieldDefinition.tryParse(item),
-      ],
-    );
-  }
 
   /// The options for filtering within [libraryId]: that Library's items
   /// and those of no Library. Null (every Library) keeps them all, so the

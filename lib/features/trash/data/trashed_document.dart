@@ -1,6 +1,6 @@
 import '../../documents/data/document.dart';
 
-/// One soft-deleted Document listed by `GET /api/trash`.
+/// One soft-deleted Document in the Trash.
 class TrashedDocument {
   const TrashedDocument({
     required this.document,
@@ -25,32 +25,6 @@ class TrashedDocument {
   DateTime? get created => document.created;
   int? get correspondentId => document.correspondentId;
   int? get libraryId => document.libraryId;
-
-  /// Parses one row of `GET /api/trash`; null when it has no valid Document id.
-  static TrashedDocument? tryParse(Object? json) {
-    if (json is! Map) return null;
-    final document = DocumentRow.tryParse(json);
-    if (document == null) return null;
-    final deletedBy = json['deletedBy'];
-    return TrashedDocument(
-      document: document,
-      deletedAt: _parseTimestamp(json['deletedAt']),
-      deletedBy: deletedBy is String && deletedBy.trim().isNotEmpty
-          ? deletedBy.trim()
-          : null,
-      purgeAt: _parseTimestamp(json['purgeAt']),
-    );
-  }
-
-  static DateTime? _parseTimestamp(Object? value) {
-    if (value is int) {
-      return DateTime.fromMillisecondsSinceEpoch(value, isUtc: true).toLocal();
-    }
-    if (value is String && value.isNotEmpty) {
-      return DateTime.tryParse(value)?.toLocal();
-    }
-    return null;
-  }
 }
 
 /// One Document that failed during a restore or purge request.
@@ -59,14 +33,6 @@ class TrashActionFailure {
 
   final int id;
   final String error;
-
-  static TrashActionFailure? tryParse(Object? json) {
-    if (json is! Map) return null;
-    final id = json['id'];
-    final error = json['error'];
-    if (id is! int) return null;
-    return TrashActionFailure(id: id, error: error is String ? error : '');
-  }
 }
 
 /// Outcome of restoring or permanently deleting one or more trashed Documents.

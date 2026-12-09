@@ -8,13 +8,6 @@ class DocumentCustomFieldValue {
 
   final int fieldId;
   final Object? value;
-
-  static DocumentCustomFieldValue? tryParse(Object? json) {
-    if (json is! Map) return null;
-    final field = json['field'];
-    if (field is! int) return null;
-    return DocumentCustomFieldValue(fieldId: field, value: json['value']);
-  }
 }
 
 /// One Document as `GET /api/documents/<id>` returns it: the row fields
@@ -56,40 +49,4 @@ class DocumentDetail extends DocumentRow {
   /// `custom_fields`: the Document's Custom Field values, in the order the
   /// Instance sent them.
   final List<DocumentCustomFieldValue> customFields;
-
-  /// Parses the detail; null when [json] has no id.
-  static DocumentDetail? tryParse(Object? json) {
-    final row = DocumentRow.tryParse(json);
-    if (row == null) return null;
-    final map = json as Map;
-    final name = map['original_file_name'];
-    final rawContent = map['content'];
-    final trimmedContent = rawContent is String ? rawContent.trim() : null;
-    final rawNoteCount = map['note_count'];
-    final rawFields = map['custom_fields'];
-    return DocumentDetail(
-      id: row.id,
-      title: row.title,
-      created: row.created,
-      added: row.added,
-      correspondentId: row.correspondentId,
-      documentTypeId: row.documentTypeId,
-      tagIds: row.tagIds,
-      mimeType: row.mimeType,
-      pageCount: row.pageCount,
-      status: row.status,
-      libraryId: row.libraryId,
-      originalFileName: name is String && name.isNotEmpty ? name : null,
-      content: trimmedContent != null && trimmedContent.isNotEmpty
-          ? trimmedContent
-          : null,
-      hasArchive: map['has_archive'] == true,
-      noteCount: rawNoteCount is int && rawNoteCount >= 0 ? rawNoteCount : null,
-      customFields: [
-        if (rawFields is List)
-          for (final field in rawFields)
-            ?DocumentCustomFieldValue.tryParse(field),
-      ],
-    );
-  }
 }

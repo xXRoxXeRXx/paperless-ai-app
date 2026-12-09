@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/search_history/search_history_controller.dart';
-import '../data/documents_repository.dart';
+import '../data/semantic_search_repository.dart';
 import '../data/semantic_match.dart';
 
 /// Whether the semantic search may be offered: it needs the `chat` scope
@@ -45,7 +45,7 @@ final semanticResultsProvider = FutureProvider<List<SemanticMatch>?>((
   ref,
 ) async {
   final text = ref.watch(semanticQueryProvider);
-  final repository = ref.watch(documentsRepositoryProvider);
+  final repository = ref.watch(semanticSearchRepositoryProvider);
   if (text.isEmpty || repository == null) return null;
   return repository.semanticSearch(text);
   // Failures are shown with a "try again" action instead.
