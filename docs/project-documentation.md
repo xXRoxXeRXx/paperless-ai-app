@@ -47,7 +47,7 @@ The app is an unofficial community client for [Paperless-AI](https://github.com/
 - see dates found in Documents (**Calendar**),
 - protect the app with the device's biometrics / screen lock.
 
-**Out of scope by decision:** talking to Paperless-ngx directly. The app uses only the Instance's own `/api/*` surface; in **Companion Mode** the Instance forwards to Paperless-ngx behind the same endpoints ([ADR 0001](adr/0001-talk-only-to-paperless-ai-api.md)).
+**Paperless-ngx:** the app talks only to the active Account's Instance, through the Paperless-AI API or, for a Paperless-ngx Instance, the Paperless-ngx API ([ADR 0003](adr/0003-talk-to-paperless-ai-or-paperless-ngx-api.md), superseding ADR 0001). In **Companion Mode** the Paperless-AI Instance forwards to Paperless-ngx behind its own endpoints, unchanged. Direct Paperless-ngx support is being built in phases (spec #134).
 
 **Server requirements:** Paperless-AI **4.8.0 or newer** (`minimumInstanceVersion` in `lib/core/instance/instance_version.dart`; native app sign-in via `POST /api/auth/token` first appears there), reachable over **HTTPS**, with first-time setup completed.
 

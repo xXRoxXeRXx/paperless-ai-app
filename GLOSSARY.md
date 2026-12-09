@@ -1,19 +1,23 @@
 # Paperless-AI Mobile App
 
-A community mobile client (iOS and Android) for Paperless-AI. It lets people browse, search, upload and chat with the documents held in their own Paperless-AI archive.
+A community mobile client (iOS and Android) for Paperless-AI and Paperless-ngx. It lets people browse, search, upload and chat with the documents held in their own Paperless-AI archive, or browse, search and upload those of their own Paperless-ngx server.
 
 ## Language
 
 **Instance**:
-One self-hosted Paperless-AI server that the app connects to, identified by its URL.
+One self-hosted Paperless-AI or Paperless-ngx server that the app connects to, identified by its URL.
 _Avoid_: Server, backend, host
 
+**Instance Type**:
+Which software an Instance runs: Paperless-AI or Paperless-ngx. The app detects it from the URL and keeps it on the Account. A Paperless-AI Instance in Companion Mode is still of the Instance Type Paperless-AI; only a direct connection to a Paperless-ngx server is of the Instance Type Paperless-ngx.
+_Avoid_: Backend type, server type, flavour
+
 **Built-in Archive**:
-The Paperless-AI operating mode in which the Instance stores the documents itself.
+The operating mode of a Paperless-AI Instance in which it stores the documents itself.
 _Avoid_: Native mode, standalone mode
 
 **Companion Mode**:
-The Paperless-AI operating mode in which the documents live in a separate Paperless-ngx system and the Instance acts on top of it.
+The operating mode of a Paperless-AI Instance in which the documents live in a separate Paperless-ngx system and the Instance acts on top of it. The app talks only to the Paperless-AI Instance then, never to the Paperless-ngx system behind it; that is what sets it apart from a Paperless-ngx Instance.
 _Avoid_: ngx mode, sidecar mode
 
 **Document**:
@@ -37,7 +41,7 @@ A Document cited in a chat answer as evidence, shown with the passage it was dra
 _Avoid_: Reference, citation, hit
 
 **Capabilities**:
-What a given Instance allows the app to do, derived from its archive mode and the permissions of the API Key in use. The app hides functions the Capabilities do not cover.
+What a given Instance allows the app to do, derived from its Instance Type, its archive mode and the permissions of the API Key or API Token in use. The app hides functions the Capabilities do not cover.
 _Avoid_: Features, permissions, feature flags
 
 **Calendar**:
@@ -58,7 +62,7 @@ Whether an uploaded Document is still pending, processed, failed or skipped on t
 _Avoid_: Upload state, OCR state
 
 **Account**:
-One sign-in of the app: an Instance together with the API Key of one user there. The app can keep several Accounts on the device and works with one, the active Account, at a time; each keeps its own local data.
+One sign-in of the app: an Instance together with the API Key or API Token of one user there. The app can keep several Accounts on the device and works with one, the active Account, at a time; each keeps its own local data.
 _Avoid_: Profile, login, connection
 
 **Shortcut**:
@@ -75,5 +79,9 @@ A user-defined, typed metadata field (text, number, amount, date, yes/no, link, 
 _Avoid_: Extra field, attribute, property
 
 **API Key**:
-A personal, revocable credential issued by an Instance that authorises the app to act with a limited set of permissions.
-_Avoid_: Token, password
+A personal, revocable credential issued by a Paperless-AI Instance that authorises the app to act with a limited set of permissions.
+_Avoid_: Token (that is the API Token of Paperless-ngx), password
+
+**API Token**:
+The Paperless-ngx counterpart of an API Key: the one personal token of a user on a Paperless-ngx Instance, obtained with username and password or pasted by the user. It carries all the permissions of that user and is shared with the user's other clients, so the app never revokes or rotates it.
+_Avoid_: API Key (on Paperless-ngx), password, auth token

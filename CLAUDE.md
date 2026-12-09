@@ -43,7 +43,7 @@ dart format .        # format before committing
 ## Conventions
 
 - Use the terms from `GLOSSARY.md` in code, UI copy, issues and PRs.
-- Read `docs/adr/` before changing core boundaries. All server traffic goes through `lib/core/instance/` and only to the Paperless-AI API.
+- Read `docs/adr/` before changing core boundaries. All server traffic goes through `lib/core/instance/` and only to the Paperless-AI API or the Paperless-ngx API of the active Account's Instance (ADR 0003).
 - Reuse the theme tokens and wrappers in `lib/core/theme/` and `lib/core/widgets/`.
 - No hard-coded user-visible strings: add keys to both `lib/l10n/app_en.arb` and `lib/l10n/app_de.arb`, then run `flutter pub get`.
 - Lints come from `flutter_lints` (`analysis_options.yaml`); do not suppress them without a reason.
