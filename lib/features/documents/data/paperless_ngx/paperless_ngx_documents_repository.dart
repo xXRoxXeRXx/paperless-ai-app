@@ -101,15 +101,17 @@ class PaperlessNgxDocumentsRepository implements DocumentsRepository {
     }
   }
 
-  /// Exact counts for [query]: a one-Document page of it gives the `count`
-  /// and, in `all`, the ids of every Document it matches;
-  /// `POST /api/documents/selection_data/` counts their tags,
-  /// correspondents and document types. Without filters each item's global
-  /// `document_count` is exact already and the ids are not sent. When
-  /// `selection_data` fails or `all` is missing, the global counts stand in
-  /// as an upper bound (see [paperlessNgxFacets]).
+  /// Exact counts for [query], from a one-Document page of it that gives
+  /// the `count`. API v10 adds the counts of tags, correspondents and
+  /// document types to that page (`include_selection_data`); v9 lists the
+  /// ids of every matching Document in `all` instead, whose counts
+  /// `POST /api/documents/selection_data/` reads. Without filters each
+  /// item's global `document_count` is exact already and none of this is
+  /// asked. When it fails, the global counts stand in as an upper bound
+  /// (see [paperlessNgxFacets]).
   @override
   Future<DocumentFacets> fetchFacets(DocumentQuery query) async {
+    final filtered = paperlessNgxQueryIsFiltered(query);
     final (metadata, page) = await (
       _metadata ?? fetchMetadata(),
       _client.getJson(
@@ -117,6 +119,7 @@ class PaperlessNgxDocumentsRepository implements DocumentsRepository {
         query: {
           ...paperlessNgxDocumentQueryParameters(query),
           'page_size': '1',
+          if (filtered) 'include_selection_data': 'true',
         },
       ),
     ).wait;
@@ -124,8 +127,13 @@ class PaperlessNgxDocumentsRepository implements DocumentsRepository {
         ? page['count'] as int
         : null;
     final fallback = paperlessNgxFacets(metadata, query, total: total);
+    if (!filtered) return fallback;
+    final inline = page is Map ? page['selection_data'] : null;
+    if (inline != null) {
+      return parsePaperlessNgxSelectionData(inline, total: total) ?? fallback;
+    }
     final all = page is Map ? page['all'] : null;
-    if (!fallback.approximate || all is! List) return fallback;
+    if (all is! List) return fallback;
     final ids = [for (final id in all) ?(id is int ? id : null)];
     if (ids.isEmpty) return DocumentFacets(total: total);
     try {

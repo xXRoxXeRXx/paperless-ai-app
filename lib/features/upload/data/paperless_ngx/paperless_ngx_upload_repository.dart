@@ -54,30 +54,42 @@ class PaperlessNgxUploadRepository implements UploadRepository {
   Future<ProcessingStatus?> fetchStatus(int documentId) =>
       throw UnsupportedError('Processing Status by Document on Paperless-ngx');
 
-  /// `GET /api/tasks/?task_id=<uuid>`: a list of none or one task. The task
-  /// is not acknowledged, so the Paperless-ngx web app still lists it.
+  /// `GET /api/tasks/?task_id=<uuid>`: none or one task, as a plain list
+  /// (API v9) or a page (v10). The task is not acknowledged, so the
+  /// Paperless-ngx web app still lists it.
   @override
   Future<ProcessingUpdate?> fetchTaskStatus(String taskId) async {
     final json = await _client.getJson(
       '/api/tasks/',
       query: {'task_id': taskId},
     );
-    if (json is! List) throw const NotPaperlessAiError();
-    return json.isEmpty ? null : parsePaperlessNgxTask(json.first);
+    final tasks = switch (json) {
+      final List list => list,
+      {'results': final List list} => list,
+      _ => throw const NotPaperlessAiError(),
+    };
+    return tasks.isEmpty ? null : parsePaperlessNgxTask(tasks.first);
   }
 }
 
 /// How a Paperless-ngx task ended; null while `PENDING` or `STARTED` (or
-/// any status the app does not know). A `FAILURE` whose `result` names a
-/// duplicate is [ProcessingStatus.skipped]; `related_document` is a string
-/// on 2.x and a number on 3.x.
+/// any status the app does not know). A `FAILURE` whose result names a
+/// duplicate is [ProcessingStatus.skipped].
+///
+/// API v9 writes the status in capitals and the Document as
+/// `related_document` (a string on 2.x, a number on 3.x); v10 writes the
+/// status in lower case and the Documents as `related_document_ids`.
 ProcessingUpdate? parsePaperlessNgxTask(Object? json) {
   if (json is! Map) return null;
-  final result = json['result'];
-  return switch (json['status']) {
+  final result = json['result'] ?? json['result_message'];
+  final status = json['status'];
+  final related = json['related_document_ids'];
+  return switch (status is String ? status.toUpperCase() : null) {
     'SUCCESS' => ProcessingUpdate(
       ProcessingStatus.processed,
-      documentId: switch (json['related_document']) {
+      documentId: switch (related is List && related.isNotEmpty
+          ? related.first
+          : json['related_document']) {
         final int id => id,
         final String id => int.tryParse(id.trim()),
         _ => null,

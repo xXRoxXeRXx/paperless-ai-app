@@ -223,6 +223,78 @@ void main() {
 
       expect(await clientFor().getJson('/api/ui_settings/'), isA<Map>());
     });
+  });
+
+  group('API version', () {
+    List<String?> accepts() => [
+      for (final r in instance.requests) r.headers['accept'] as String?,
+    ];
+
+    test('stays 9 on an Instance that offers no newer one', () async {
+      final client = clientFor();
+      await client.getJson('/api/ui_settings/');
+      await client.getJson('/api/documents/');
+
+      expect(accepts(), everyElement('application/json; version=9'));
+      expect(client.apiVersion, 9);
+    });
+
+    test('becomes 10 once the Instance offers it', () async {
+      instance.apiVersions = {for (var v = 1; v <= 10; v++) v};
+      final client = clientFor();
+      await client.getJson('/api/ui_settings/');
+      await client.getJson('/api/documents/');
+
+      expect(accepts(), [
+        'application/json; version=9',
+        'application/json; version=10',
+      ]);
+      expect(client.apiVersion, 10);
+      expect(instance.servedApiVersions, [9, 10]);
+    });
+
+    test('a newer API than 10 is spoken as 10', () async {
+      instance.apiVersions = {9, 10, 11};
+      final client = clientFor();
+      await client.getJson('/api/ui_settings/');
+
+      expect(client.apiVersion, 10);
+    });
+
+    test('an Instance without version 9 is asked again with 10', () async {
+      instance.apiVersions = {10};
+      final client = clientFor();
+
+      expect(await client.getJson('/api/ui_settings/'), isA<Map>());
+      expect(accepts(), [
+        'application/json; version=9',
+        'application/json; version=10',
+      ]);
+      expect(client.apiVersion, 10);
+
+      await client.getJson('/api/documents/');
+      expect(accepts().last, 'application/json; version=10');
+    });
+
+    test('falls back to 9 when the Instance drops 10', () async {
+      instance.apiVersions = {9, 10};
+      final client = clientFor();
+      await client.getJson('/api/ui_settings/');
+      expect(client.apiVersion, 10);
+
+      instance.apiVersions = {9};
+      expect(await client.getJson('/api/documents/'), isA<Map>());
+      expect(client.apiVersion, 9);
+    });
+
+    test('an Instance offering neither 9 nor 10 is unsupported', () {
+      instance.apiVersions = {11};
+
+      expect(
+        clientFor().getJson('/api/ui_settings/'),
+        throwsA(isA<UnsupportedPaperlessNgxVersionError>()),
+      );
+    });
 
     test('a rejected body carries the DRF message', () async {
       await expectLater(

@@ -348,6 +348,12 @@ class FakeNgxInstance implements HttpClientAdapter {
   /// The `settings` of `GET /api/ui_settings/`.
   Map<String, Object?> uiSettings = {'trash_delay': 30};
 
+  /// The API version of the request being answered.
+  int _servedApiVersion = 9;
+
+  /// The API version each request was answered in, in order.
+  final List<int> servedApiVersions = [];
+
   /// Simulates a network failure for every request.
   FakeNetworkFailure? networkFailure;
 
@@ -463,6 +469,9 @@ class FakeNgxInstance implements HttpClientAdapter {
     if (requested != null && !apiVersions.contains(requested)) {
       return _json(406, {'detail': 'Invalid version in "Accept" header.'});
     }
+    // Without a version DRF answers in the newest one.
+    _servedApiVersion = requested ?? apiVersions.reduce(_max);
+    servedApiVersions.add(_servedApiVersion);
 
     if (path == '/api/token/') return _token(options, method);
 
@@ -690,7 +699,7 @@ class FakeNgxInstance implements HttpClientAdapter {
       'GET',
       r'/api/tasks/',
       'documents.view_paperlesstask',
-      (f, o, m, u) => _json(200, [?f.tasks[o.uri.queryParameters['task_id']]]),
+      (f, o, m, u) => f._tasks(o),
     ),
     _NgxRoute(
       'GET',
@@ -897,9 +906,15 @@ class FakeNgxInstance implements HttpClientAdapter {
         return descending ? -order : order;
       });
     }
+    final v10 = _servedApiVersion >= 10;
     return _page(
       options,
-      ids: [for (final d in matches) d.id],
+      // API v10 drops `all` and inlines `selection_data` on request.
+      ids: v10 ? null : [for (final d in matches) d.id],
+      selectionData:
+          v10 && options.uri.queryParameters['include_selection_data'] == 'true'
+          ? _selectionCounts({for (final d in matches) d.id})
+          : null,
       [
         for (final d in matches)
           {
@@ -1216,7 +1231,15 @@ class FakeNgxInstance implements HttpClientAdapter {
   /// also with 0).
   ResponseBody _selectionData(RequestOptions options) {
     final raw = _jsonBody(options)['documents'];
-    final ids = raw is List ? {for (final id in raw) id as int} : <int>{};
+    return _json(
+      200,
+      _selectionCounts(
+        raw is List ? {for (final id in raw) id as int} : <int>{},
+      ),
+    );
+  }
+
+  Map<String, Object?> _selectionCounts(Set<int> ids) {
     final docs = [
       for (final d in documents)
         if (ids.contains(d.id)) d,
@@ -1228,7 +1251,7 @@ class FakeNgxInstance implements HttpClientAdapter {
       for (final i in items)
         {'id': i.id, 'document_count': docs.where((d) => has(d, i.id)).length},
     ];
-    return _json(200, {
+    return {
       'selected_tags': counts(tags, (d, id) => d.tags.contains(id)),
       'selected_correspondents': counts(
         correspondents,
@@ -1240,7 +1263,7 @@ class FakeNgxInstance implements HttpClientAdapter {
       ),
       'selected_storage_paths': const <Object?>[],
       'selected_custom_fields': const <Object?>[],
-    });
+    };
   }
 
   /// The bodies of each `POST /api/documents/bulk_edit/`, in order.
@@ -1401,6 +1424,7 @@ class FakeNgxInstance implements HttpClientAdapter {
     RequestOptions options,
     List<Object?> all, {
     List<int>? ids,
+    Map<String, Object?>? selectionData,
   }) {
     final params = options.uri.queryParameters;
     final size = int.tryParse(params['page_size'] ?? '') ?? 25;
@@ -1418,6 +1442,7 @@ class FakeNgxInstance implements HttpClientAdapter {
       'next': page < pages ? link(page + 1) : null,
       'previous': page > 1 ? link(page - 1) : null,
       'all': ?ids,
+      'selection_data': ?selectionData,
       'results': all.sublist(start, (start + size).clamp(0, all.length)),
     });
   }
@@ -1470,6 +1495,31 @@ class FakeNgxInstance implements HttpClientAdapter {
       'related_document': null,
     };
     return _json(200, taskId);
+  }
+
+  /// `GET /api/tasks/?task_id=`: a plain list in API v9; in v10 a page
+  /// with renamed fields and a lower-case status.
+  ResponseBody _tasks(RequestOptions options) {
+    final task = tasks[options.uri.queryParameters['task_id']];
+    if (_servedApiVersion < 10) return _json(200, [?task]);
+    return _page(options, [
+      if (task != null)
+        {
+          'id': task['id'],
+          'task_id': task['task_id'],
+          'task_name': 'consume_file',
+          'task_file_name': task['task_file_name'],
+          'task_type': 'consume_file',
+          'trigger_source': 'api_upload',
+          'date_created': '2026-12-10T09:00:00Z',
+          'status': '${task['status']}'.toLowerCase(),
+          'result_message': task['result'],
+          'acknowledged': false,
+          'related_document_ids': [
+            if (task['related_document'] case final Object id) int.parse('$id'),
+          ],
+        },
+    ]);
   }
 
   /// The tasks by UUID, as `GET /api/tasks/` lists them; an upload adds a

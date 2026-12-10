@@ -329,6 +329,37 @@ void main() {
       expect(facets.totalApproximate, isFalse);
     });
 
+    test('on API version 10 come inline with the page', () async {
+      ngx.apiVersions = {10};
+      final facets = await repository().fetchFacets(
+        const DocumentQuery(text: 'rent'),
+      );
+      expect(facets.tagCount(1), 1);
+      expect(facets.tagCount(2), 0);
+      expect(facets.total, 1);
+      expect(facets.approximate, isFalse);
+
+      expect(lastQuery('/api/documents/')['include_selection_data'], 'true');
+      expect(
+        ngx.requests.where(
+          (r) => r.uri.path == '/api/documents/selection_data/',
+        ),
+        isEmpty,
+      );
+    });
+
+    test('on API version 10 are global without filters', () async {
+      ngx.apiVersions = {10};
+      final facets = await repository().fetchFacets(const DocumentQuery());
+      expect(facets.tagCount(1), 2);
+      expect(facets.total, 3);
+      expect(facets.approximate, isFalse);
+      expect(
+        lastQuery('/api/documents/').containsKey('include_selection_data'),
+        isFalse,
+      );
+    });
+
     test('reuse the metadata already read', () async {
       final repo = repository();
       await repo.fetchMetadata();

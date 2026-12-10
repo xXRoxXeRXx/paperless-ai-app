@@ -92,6 +92,59 @@ void main() {
     );
   });
 
+  for (final version in [9, 10]) {
+    group('on API version $version', () {
+      setUp(() => ngx.apiVersions = {version});
+
+      Future<String> upload() async {
+        final result = await repository().upload(
+          _pdf('Letter.pdf'),
+          idempotencyKey: 'key-$version',
+        );
+        return (result as UploadForwarded).taskId!;
+      }
+
+      test('a running task has no Processing Status yet', () async {
+        final taskId = await upload();
+        expect(await repository().fetchTaskStatus(taskId), isNull);
+      });
+
+      test('a finished task names its Document', () async {
+        final taskId = await upload();
+        ngx.finishTask(taskId, relatedDocument: '42');
+
+        final update = await repository().fetchTaskStatus(taskId);
+        expect(update?.status, ProcessingStatus.processed);
+        expect(update?.documentId, 42);
+      });
+
+      test('a duplicate is skipped', () async {
+        final taskId = await upload();
+        ngx.finishTask(
+          taskId,
+          status: 'FAILURE',
+          result: 'Letter.pdf: Not consuming Letter.pdf: It is a duplicate.',
+        );
+
+        final update = await repository().fetchTaskStatus(taskId);
+        expect(update?.status, ProcessingStatus.skipped);
+      });
+
+      test('a failed task is failed', () async {
+        final taskId = await upload();
+        ngx.finishTask(taskId, status: 'FAILURE', result: 'Broken PDF');
+
+        final update = await repository().fetchTaskStatus(taskId);
+        expect(update?.status, ProcessingStatus.failed);
+        expect(update?.documentId, isNull);
+      });
+
+      test('an unknown task is none', () async {
+        expect(await repository().fetchTaskStatus('nope'), isNull);
+      });
+    });
+  }
+
   test('the Processing Status is not offered', () {
     expect(() => repository().fetchStatus(1), throwsUnsupportedError);
   });

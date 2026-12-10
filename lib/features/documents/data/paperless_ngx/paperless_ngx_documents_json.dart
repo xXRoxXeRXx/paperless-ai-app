@@ -231,8 +231,7 @@ DocumentFacets paperlessNgxFacets(
   Map<int, int> counts(List<MetadataItem> items) => {
     for (final item in items) item.id: ?item.documentCount,
   };
-  final unfiltered =
-      query.copyWith(sort: DocumentSort.newestCreated) == const DocumentQuery();
+  final unfiltered = !paperlessNgxQueryIsFiltered(query);
   return DocumentFacets(
     tags: counts(metadata.tags),
     correspondents: counts(metadata.correspondents),
@@ -243,7 +242,12 @@ DocumentFacets paperlessNgxFacets(
   );
 }
 
-/// Exact filter counts from `POST /api/documents/selection_data/`:
+/// Whether [query] narrows the Documents down; its sort does not.
+bool paperlessNgxQueryIsFiltered(DocumentQuery query) =>
+    query.copyWith(sort: DocumentSort.newestCreated) != const DocumentQuery();
+
+/// Exact filter counts from `POST /api/documents/selection_data/`, or the
+/// `selection_data` of an API v10 list page:
 /// `selected_tags`, `selected_correspondents` and
 /// `selected_document_types` as `[{id, document_count}]`. Null when the
 /// answer has none of them.

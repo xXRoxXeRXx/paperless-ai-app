@@ -5,9 +5,14 @@ import 'instance_response_parser.dart' show parseRetryAfter;
 /// accepts API version [paperlessNgxApiVersion].
 const paperlessNgxMinimumVersion = '2.16.0';
 
-/// The Paperless-ngx API version the app speaks, pinned in every request's
-/// `Accept` header. 2.16–2.20 and every 3.x release accept it (ADR 0003).
+/// The oldest Paperless-ngx API version the app speaks, and the one it
+/// starts with: 2.16–2.20 and 3.x releases that still offer it accept it
+/// (ADR 0003).
 const paperlessNgxApiVersion = 9;
+
+/// The newest Paperless-ngx API version the app speaks, used wherever the
+/// Instance offers it (3.x).
+const paperlessNgxNewestApiVersion = 10;
 
 /// What a Paperless-ngx (Django REST framework) error body says, as one
 /// line: `detail`, else `error`, else `non_field_errors`, else the field

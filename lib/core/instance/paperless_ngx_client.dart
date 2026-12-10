@@ -20,7 +20,10 @@ import 'instance_url.dart';
 import 'paperless_ngx_errors.dart';
 
 export 'paperless_ngx_errors.dart'
-    show paperlessNgxApiVersion, paperlessNgxMinimumVersion;
+    show
+        paperlessNgxApiVersion,
+        paperlessNgxMinimumVersion,
+        paperlessNgxNewestApiVersion;
 
 /// The only code in the app that talks to a Paperless-ngx Instance over
 /// the network; [InstanceClient] does the same for Paperless-AI.
@@ -31,9 +34,12 @@ export 'paperless_ngx_errors.dart'
 ///   redirects a path without one.
 /// * The API Token goes in the `Authorization: Token …` header and
 ///   nowhere else. No logging interceptor is installed.
-/// * Every request pins API version [paperlessNgxApiVersion] in `Accept`;
-///   an Instance that does not offer it answers 406, thrown as
-///   [UnsupportedPaperlessNgxVersionError].
+/// * Every JSON request pins an API version in `Accept`: the newest the
+///   app speaks ([paperlessNgxNewestApiVersion]) once the Instance names
+///   it in `X-Api-Version`, else [paperlessNgxApiVersion]. An Instance
+///   that refuses the version sent (406) is asked once more with the
+///   other one; refusing both is [UnsupportedPaperlessNgxVersionError].
+///   Callers read both versions' answers.
 /// * Every failure is thrown as an [InstanceError].
 ///
 /// [httpAdapter] is the HTTP seam: tests pass a fake Paperless-ngx there.
@@ -57,7 +63,6 @@ class PaperlessNgxClient {
            validateStatus: (_) => true,
            headers: {
              'authorization': ?token == null ? null : 'Token $token',
-             'accept': jsonAccept,
              // Django translates error messages; English ones stay
              // comparable across Instances.
              'accept-language': 'en',
@@ -81,8 +86,15 @@ class PaperlessNgxClient {
          now: now,
        );
 
-  /// The `Accept` header of JSON requests: JSON in the pinned API version.
-  static const jsonAccept = 'application/json; version=$paperlessNgxApiVersion';
+  /// The `Accept` header of JSON requests in API [version].
+  static String jsonAccept([int version = paperlessNgxApiVersion]) =>
+      'application/json; version=$version';
+
+  int _apiVersion = paperlessNgxApiVersion;
+
+  /// The API version JSON requests pin now: [paperlessNgxApiVersion] until
+  /// the Instance tells it offers [paperlessNgxNewestApiVersion].
+  int get apiVersion => _apiVersion;
 
   final InstanceUrl url;
   final Dio _dio;
@@ -401,32 +413,62 @@ class PaperlessNgxClient {
     CancelToken? cancelToken,
     ProgressCallback? onSendProgress,
   }) async {
+    Future<Response<T>> send(int version, Object? data) => _dio.requestUri<T>(
+      url.resolve(withTrailingSlash(path), query),
+      data: data,
+      cancelToken: cancelToken,
+      onSendProgress: onSendProgress,
+      options: Options(
+        method: method,
+        // Dio sets the multipart boundary itself.
+        contentType: body == null || body is FormData
+            ? null
+            : Headers.jsonContentType,
+        responseType: responseType,
+        headers: {'accept': jsonAccept(version), ...?headers},
+        sendTimeout: sendTimeout,
+        receiveTimeout: receiveTimeout,
+      ),
+    );
+
     try {
-      final response = await _dio.requestUri<T>(
-        url.resolve(withTrailingSlash(path), query),
-        data: body,
-        cancelToken: cancelToken,
-        onSendProgress: onSendProgress,
-        options: Options(
-          method: method,
-          // Dio sets the multipart boundary itself.
-          contentType: body == null || body is FormData
-              ? null
-              : Headers.jsonContentType,
-          responseType: responseType,
-          headers: headers,
-          sendTimeout: sendTimeout,
-          receiveTimeout: receiveTimeout,
-        ),
-      );
-      final version = response.headers.value('x-version')?.trim();
-      if (version != null && version.isNotEmpty) _serverVersion = version;
+      final sent = _apiVersion;
+      var response = await send(sent, body);
+      // The version sent is not (or no longer) offered: ask once more with
+      // the other one. A multipart body is sent again as a fresh copy, its
+      // files read again from the start.
+      if (response.statusCode == 406) {
+        final other = sent == paperlessNgxApiVersion
+            ? paperlessNgxNewestApiVersion
+            : paperlessNgxApiVersion;
+        if (response.data case final ResponseBody stream) {
+          await stream.stream.listen(null).cancel();
+        }
+        response = await send(other, body is FormData ? body.clone() : body);
+        if (response.statusCode != 406) _apiVersion = other;
+      }
+      _learnVersions(response);
       return response;
     } on DioException catch (e) {
       if (e.type == DioExceptionType.cancel) {
         throw const InstanceRequestCancelled();
       }
       throw parser.mapDioException(e);
+    }
+  }
+
+  /// Takes the release from `X-Version` and, from `X-Api-Version` (the
+  /// newest API version the Instance offers), the API version to speak.
+  void _learnVersions(Response<Object?> response) {
+    final version = response.headers.value('x-version')?.trim();
+    if (version != null && version.isNotEmpty) _serverVersion = version;
+    final offered = int.tryParse(
+      response.headers.value('x-api-version')?.trim() ?? '',
+    );
+    if (offered != null && offered >= paperlessNgxApiVersion) {
+      _apiVersion = offered >= paperlessNgxNewestApiVersion
+          ? paperlessNgxNewestApiVersion
+          : paperlessNgxApiVersion;
     }
   }
 
