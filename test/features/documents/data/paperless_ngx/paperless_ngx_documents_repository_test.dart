@@ -293,7 +293,7 @@ void main() {
       expect(detail.hasArchive, isTrue);
       expect(detail.customFields.single.fieldId, 9);
       expect(detail.customFields.single.value, 'EUR12.50');
-      expect(detail.noteCount, isNull);
+      expect(detail.noteCount, 0);
     });
 
     test('a Document without an archive says so', () async {

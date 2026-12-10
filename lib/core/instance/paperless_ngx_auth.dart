@@ -96,6 +96,7 @@ class PaperlessNgxAuth {
     final displayName = '${part('first_name')} ${part('last_name')}'.trim();
     final isSuperuser = user['is_superuser'] == true;
     final permissions = (json as Map)['permissions'];
+    final settings = json['settings'];
     return PaperlessNgxProfile(
       user: SessionUser(
         username: username,
@@ -109,6 +110,7 @@ class PaperlessNgxAuth {
             if (p is String) p,
       },
       version: _client.serverVersion,
+      notesEnabled: settings is! Map || settings['notes_enabled'] != false,
     );
   }
 }
@@ -126,6 +128,12 @@ const ngxChangeDocumentPermission = 'documents.change_document';
 /// `documents.delete_document`: may delete Documents.
 const ngxDeleteDocumentPermission = 'documents.delete_document';
 
+/// `documents.view_note`, `documents.add_note`, `documents.delete_note`:
+/// may read, add and delete Document Notes.
+const ngxViewNotePermission = 'documents.view_note';
+const ngxAddNotePermission = 'documents.add_note';
+const ngxDeleteNotePermission = 'documents.delete_note';
+
 /// What `GET /api/ui_settings/` tells about the user behind an API Token.
 class PaperlessNgxProfile {
   const PaperlessNgxProfile({
@@ -133,9 +141,14 @@ class PaperlessNgxProfile {
     this.isSuperuser = false,
     this.permissions = const {},
     this.version,
+    this.notesEnabled = true,
   });
 
   final SessionUser user;
+
+  /// The user's `notes_enabled` UI setting: whether Document Notes are
+  /// switched on. On when the Instance does not say.
+  final bool notesEnabled;
 
   /// A superuser has every permission, listed or not.
   final bool isSuperuser;

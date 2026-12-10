@@ -1,10 +1,12 @@
 import 'dart:ui' show Color;
 
 import '../../../../core/clock/iso_day.dart';
+import '../../../../core/instance/instance_error.dart';
 import '../document.dart';
 import '../document_detail.dart';
 import '../document_facets.dart';
 import '../document_metadata.dart';
+import '../document_note.dart';
 import '../document_query.dart';
 
 // How the Paperless-ngx API (v9) writes Documents and their metadata, and
@@ -89,6 +91,11 @@ DocumentDetail? parsePaperlessNgxDocumentDetail(Object? json) {
     originalFileName: name is String && name.isNotEmpty ? name : null,
     content: content.isEmpty ? null : content,
     hasArchive: archived is String && archived.isNotEmpty,
+    noteCount: switch ((map['note_count'], map['notes'])) {
+      (final int count, _) when count >= 0 => count,
+      (_, final List notes) => notes.length,
+      _ => null,
+    },
     customFields: [
       if (rawFields is List)
         for (final field in rawFields)
@@ -98,6 +105,52 @@ DocumentDetail? parsePaperlessNgxDocumentDetail(Object? json) {
               value: field['value'],
             ),
     ],
+  );
+}
+
+/// The answer of `/api/documents/<id>/notes/`: a list of notes, newest
+/// first. Some failures come as 200 with `{"error": …}`, thrown as
+/// [BadRequestError]; anything else but a list is [NotPaperlessAiError].
+List<DocumentNote> parsePaperlessNgxNotes(Object? json) {
+  if (json is Map && json['error'] != null) {
+    throw BadRequestError(statusCode: 200, message: '${json['error']}');
+  }
+  if (json is! List) throw const NotPaperlessAiError();
+  return [for (final item in json) ?parsePaperlessNgxNote(item)];
+}
+
+/// One note; null without id, text or creation time. The author is shown
+/// by `first_name last_name`, else by username. Paperless-ngx tells no
+/// per-note delete permission, so [DocumentNote.canDelete] is true and the
+/// Capabilities decide.
+DocumentNote? parsePaperlessNgxNote(Object? json) {
+  if (json is! Map) return null;
+  final id = json['id'];
+  final text = json['note'];
+  final created = json['created'];
+  final createdAt = created is String ? DateTime.tryParse(created) : null;
+  if (id is! int || text is! String || createdAt == null) return null;
+  final user = json['user'];
+  DocumentNoteUser? author;
+  if (user is Map && user['id'] is int && user['username'] is String) {
+    String part(String key) => switch (user[key]) {
+      final String s => s.trim(),
+      _ => '',
+    };
+    final name = '${part('first_name')} ${part('last_name')}'.trim();
+    author = DocumentNoteUser(
+      id: user['id'] as int,
+      username: user['username'] as String,
+      displayName: name.isEmpty ? null : name,
+    );
+  }
+  return DocumentNote(
+    id: id,
+    text: text,
+    createdAt: createdAt,
+    author: author?.displayName ?? author?.username,
+    user: author,
+    canDelete: true,
   );
 }
 

@@ -7,6 +7,7 @@ import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/instance/paperless_ngx_auth.dart';
 import 'package:paperless_ai/core/instance/session_info.dart';
+import 'package:paperless_ai/features/documents/data/paperless_ngx/paperless_ngx_document_notes_repository.dart';
 import 'package:paperless_ai/features/calendar/data/calendar_repository.dart';
 import 'package:paperless_ai/features/chat/data/chat_repository.dart';
 import 'package:paperless_ai/features/documents/data/document_notes_repository.dart';
@@ -120,8 +121,6 @@ void main() {
       expect(caps.documentChat, unsupported);
       expect(caps.calendar, unsupported);
       expect(caps.trash, unsupported);
-      expect(caps.canReadNotes, isFalse);
-      expect(caps.canAddNote(), isFalse);
       expect(caps.canShareLinks(), isFalse);
       expect(caps.shareLinksOverview, isFalse);
       expect(caps.canTrackProcessing, isFalse);
@@ -290,7 +289,79 @@ void main() {
       ),
     );
     expect(caps.canDownloadZip, isTrue);
-    expect(caps.canReadNotes, isFalse);
+  });
+
+  group('Document Notes', () {
+    Capabilities caps(
+      Set<String> permissions, {
+      String version = '2.20.0',
+      bool notesEnabled = true,
+    }) => Capabilities.deriveNgx(
+      PaperlessNgxProfile(
+        user: const SessionUser(username: 'casey'),
+        permissions: permissions,
+        version: version,
+        notesEnabled: notesEnabled,
+      ),
+    );
+    const all = {
+      ngxViewDocumentPermission,
+      ngxChangeDocumentPermission,
+      ngxViewNotePermission,
+      ngxAddNotePermission,
+      ngxDeleteNotePermission,
+    };
+
+    test('follow the note permissions', () {
+      final full = caps(all);
+      expect(full.canReadNotes, isTrue);
+      expect(full.canAddNote(), isTrue);
+      expect(full.canDeleteNote(noteCanDelete: true), isTrue);
+
+      final readOnly = caps({ngxViewDocumentPermission, ngxViewNotePermission});
+      expect(readOnly.canReadNotes, isTrue);
+      expect(readOnly.canAddNote(), isFalse);
+      expect(readOnly.canDeleteNote(noteCanDelete: true), isFalse);
+
+      expect(caps({ngxViewDocumentPermission}).canReadNotes, isFalse);
+    });
+
+    test('are off when the notes_enabled setting is off', () {
+      final off = caps(all, notesEnabled: false);
+      expect(off.canReadNotes, isFalse);
+      expect(off.canAddNote(), isFalse);
+      expect(off.canDeleteNote(noteCanDelete: true), isFalse);
+    });
+
+    test('adding and deleting need the Document\'s own permission', () {
+      final full = caps(all);
+      expect(full.canAddNote(userCanChange: false), isFalse);
+      expect(
+        full.canDeleteNote(noteCanDelete: true, userCanChange: false),
+        isFalse,
+      );
+    });
+
+    test('on 3.x they also need the Document permissions', () {
+      const notesOnly = {
+        ngxViewNotePermission,
+        ngxAddNotePermission,
+        ngxDeleteNotePermission,
+      };
+      final v2 = caps(notesOnly);
+      expect(v2.canReadNotes, isTrue);
+      expect(v2.canAddNote(), isTrue);
+
+      final v3 = caps({
+        ...notesOnly,
+        ngxViewDocumentPermission,
+      }, version: '3.0.0');
+      expect(v3.canReadNotes, isTrue);
+      expect(v3.canAddNote(), isFalse);
+      expect(v3.canDeleteNote(noteCanDelete: true), isFalse);
+      expect(caps(notesOnly, version: '3.0.0').canReadNotes, isFalse);
+      expect(caps(all, version: '3.0.0').canAddNote(), isTrue);
+    });
   });
 
   test('a ZIP download needs only the view permission, on any version', () {
@@ -338,20 +409,21 @@ void main() {
     },
   );
 
-  test(
-    'Chat, Calendar and the Paperless-AI-only repositories are null',
-    () async {
-      final container = makeContainer();
-      await capabilitiesOnStart(container);
+  test('Chat, Calendar and the Paperless-AI-only repositories are null; '
+      'Notes have their own', () async {
+    final container = makeContainer();
+    await capabilitiesOnStart(container);
 
-      expect(container.read(chatRepositoryProvider), isNull);
-      expect(container.read(calendarRepositoryProvider), isNull);
-      expect(container.read(semanticSearchRepositoryProvider), isNull);
-      expect(container.read(documentNotesRepositoryProvider), isNull);
-      expect(container.read(shareLinksRepositoryProvider), isNull);
-      expect(container.read(trashRepositoryProvider), isNull);
-    },
-  );
+    expect(container.read(chatRepositoryProvider), isNull);
+    expect(container.read(calendarRepositoryProvider), isNull);
+    expect(container.read(semanticSearchRepositoryProvider), isNull);
+    expect(
+      container.read(documentNotesRepositoryProvider),
+      isA<PaperlessNgxDocumentNotesRepository>(),
+    );
+    expect(container.read(shareLinksRepositoryProvider), isNull);
+    expect(container.read(trashRepositoryProvider), isNull);
+  });
 
   test('the Instance Type decides which functions exist at all', () {
     expect(InstanceType.paperlessAi.hasChat, isTrue);

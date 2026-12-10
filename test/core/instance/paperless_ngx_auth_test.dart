@@ -152,6 +152,30 @@ void main() {
       expect(profile.version, isNull);
     });
 
+    test(
+      'fetchProfile reads the notes_enabled setting, on by default',
+      () async {
+        Future<bool> enabled(FakeNgxInstance ngx) async => (await authFor(
+          ngx,
+          token: FakeNgxInstance.validToken,
+        ).fetchProfile()).notesEnabled;
+
+        expect(await enabled(FakeNgxInstance()), isTrue);
+        expect(
+          await enabled(
+            FakeNgxInstance()..uiSettings = {'notes_enabled': false},
+          ),
+          isFalse,
+        );
+        expect(
+          await enabled(
+            FakeNgxInstance()..uiSettings = {'notes_enabled': true},
+          ),
+          isTrue,
+        );
+      },
+    );
+
     test('throws UnauthorizedError for an unknown API Token', () async {
       await expectLater(
         authFor(FakeNgxInstance(), token: 'nope').fetchUser(),

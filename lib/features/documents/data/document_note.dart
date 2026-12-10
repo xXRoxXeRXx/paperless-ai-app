@@ -11,8 +11,8 @@ class DocumentNoteUser {
   final String? displayName;
 }
 
-/// One note attached to a Document in the Built-in Archive (Paperless-AI
-/// 4.8.1+), as `GET /api/documents/<id>/notes` lists it.
+/// One note attached to a Document: in the Built-in Archive (Paperless-AI
+/// 4.8.1+) or on Paperless-ngx, as `GET /api/documents/<id>/notes` lists it.
 class DocumentNote {
   const DocumentNote({
     required this.id,

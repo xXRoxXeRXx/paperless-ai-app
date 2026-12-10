@@ -56,6 +56,17 @@ class MetadataRights {
   bool get any => add || change || delete;
 }
 
+/// What the user may do with Document Notes on Paperless-ngx.
+class NoteRights {
+  const NoteRights({this.read = false, this.add = false, this.delete = false});
+
+  static const none = NoteRights();
+
+  final bool read;
+  final bool add;
+  final bool delete;
+}
+
 /// The functions an [InstanceType] has at all, whatever the permissions.
 extension InstanceTypeFunctions on InstanceType {
   /// Archive Chat, Document Chat and semantic search.
@@ -92,6 +103,7 @@ class Capabilities {
     this.uploadLibraries = const [],
     this.ownerLibraries = const [],
     this.user,
+    this.noteRights = NoteRights.none,
     MetadataRights? tagRights,
     MetadataRights? correspondentRights,
     MetadataRights? documentTypeRights,
@@ -198,6 +210,16 @@ class Capabilities {
     final tagRights = rights('tag');
     final correspondentRights = rights('correspondent');
     final documentTypeRights = rights('documenttype');
+    // Paperless-ngx 3.x checks the Document permissions for notes, too.
+    final v3 = switch (profile.version) {
+      final version? => isVersionAtLeast(version, '3.0.0'),
+      null => false,
+    };
+    final readNotes =
+        profile.notesEnabled &&
+        may(ngxViewNotePermission) &&
+        (!v3 || may(ngxViewDocumentPermission));
+    final changeForNotes = !v3 || may(ngxChangeDocumentPermission);
     const unsupported = Access.unsupportedByInstanceType;
     const type = InstanceType.paperlessNgx;
     assert(!type.hasChat && !type.hasCalendar);
@@ -214,6 +236,11 @@ class Capabilities {
       tagRights: tagRights,
       correspondentRights: correspondentRights,
       documentTypeRights: documentTypeRights,
+      noteRights: NoteRights(
+        read: readNotes,
+        add: readNotes && changeForNotes && may(ngxAddNotePermission),
+        delete: readNotes && changeForNotes && may(ngxDeleteNotePermission),
+      ),
       archiveChat: unsupported,
       documentChat: unsupported,
       calendar: unsupported,
@@ -341,13 +368,19 @@ class Capabilities {
       canRead &&
       (!_isPaperlessAi || _versionAtLeast(bulkDownloadMinimumVersion));
 
-  /// Whether the Instance supports Document Notes (Built-in Archive,
-  /// Paperless-AI 4.8.1+) and the API Key may read Documents.
-  bool get canReadNotes =>
-      _isPaperlessAi &&
-      archiveMode == ArchiveMode.builtIn &&
-      canRead &&
-      _versionAtLeast(notesMinimumVersion);
+  /// What the user may do with Document Notes on Paperless-ngx, from the
+  /// note permissions and the `notes_enabled` UI setting; unused on
+  /// Paperless-AI.
+  final NoteRights noteRights;
+
+  /// Whether Document Notes may be read: on Paperless-AI the Instance
+  /// supports them (Built-in Archive, 4.8.1+) and the API Key may read
+  /// Documents; on Paperless-ngx see [noteRights].
+  bool get canReadNotes => _isPaperlessAi
+      ? archiveMode == ArchiveMode.builtIn &&
+            canRead &&
+            _versionAtLeast(notesMinimumVersion)
+      : noteRights.read;
 
   bool _versionAtLeast(String minimum) => switch (instanceVersion) {
     final version? => isVersionAtLeast(version, minimum),
@@ -356,15 +389,24 @@ class Capabilities {
 
   /// Whether the user may add a note to a Document belonging to [libraryId].
   /// Needs [canReadNotes], the `write` scope, and (with Libraries) write access
-  /// (`editor`, `owner`, or admin) to that Library.
-  bool canAddNote({int? libraryId}) =>
-      canReadNotes && canWrite && _hasLibraryAccess(uploadLibraries, libraryId);
+  /// (`editor`, `owner`, or admin) to that Library. On Paperless-ngx it
+  /// needs the add right of [noteRights] and the Document's own
+  /// [userCanChange] (null counts as allowed).
+  bool canAddNote({int? libraryId, bool? userCanChange}) => _isPaperlessAi
+      ? canReadNotes &&
+            canWrite &&
+            _hasLibraryAccess(uploadLibraries, libraryId)
+      : noteRights.add && (userCanChange ?? true);
 
   /// Whether the user may delete a note for which the Instance reported
   /// [noteCanDelete]. Needs [canReadNotes], the `write` scope, and
-  /// [noteCanDelete].
-  bool canDeleteNote({required bool noteCanDelete}) =>
-      canReadNotes && canWrite && noteCanDelete;
+  /// [noteCanDelete]. Paperless-ngx tells nothing per note: there it
+  /// needs the delete right of [noteRights] and the Document's own
+  /// [userCanChange].
+  bool canDeleteNote({required bool noteCanDelete, bool? userCanChange}) =>
+      _isPaperlessAi
+      ? canReadNotes && canWrite && noteCanDelete
+      : noteRights.delete && (userCanChange ?? true);
 
   /// Whether the user may change the metadata of a Document belonging to
   /// [libraryId] (title, date, correspondent, document type, tags,

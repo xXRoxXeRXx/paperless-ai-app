@@ -29,7 +29,43 @@ const allNgxDocumentPermissions = {
   'documents.delete_tag',
   'documents.delete_correspondent',
   'documents.delete_documenttype',
+  'documents.view_note',
+  'documents.add_note',
+  'documents.delete_note',
 };
+
+/// One note on a [FakeNgxDocument].
+class FakeNgxNote {
+  const FakeNgxNote({
+    required this.id,
+    required this.note,
+    this.created = '2026-01-20T10:15:00.123456+01:00',
+    this.userId = 3,
+    this.username = 'casey',
+    this.firstName = '',
+    this.lastName = '',
+  });
+
+  final int id;
+  final String note;
+  final String created;
+  final int userId;
+  final String username;
+  final String firstName;
+  final String lastName;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'note': note,
+    'created': created,
+    'user': {
+      'id': userId,
+      'username': username,
+      'first_name': firstName,
+      'last_name': lastName,
+    },
+  };
+}
 
 /// One user of a [FakeNgxInstance]: credentials, API Token, Django
 /// permissions and, when [mfaCode] is set, TOTP two-factor sign-in.
@@ -87,6 +123,7 @@ class FakeNgxDocument {
     this.userCanChange = true,
     this.userCanDelete = true,
     this.userCanView = true,
+    this.notes = const [],
   });
 
   final int id;
@@ -125,6 +162,9 @@ class FakeNgxDocument {
   /// list would not show it otherwise.
   bool userCanView;
 
+  /// Its notes, newest first.
+  List<FakeNgxNote> notes;
+
   Map<String, Object?> toJson() => {
     'id': id,
     'title': title,
@@ -145,7 +185,7 @@ class FakeNgxDocument {
     'owner': owner,
     'user_can_change': userCanChange,
     'is_shared_by_requester': false,
-    'notes': const <Object?>[],
+    'notes': [for (final n in notes) n.toJson()],
     'custom_fields': customFields,
   };
 }
@@ -585,6 +625,24 @@ class FakeNgxInstance implements HttpClientAdapter {
       (f, o, m, u) => f._bulkEdit(o),
     ),
     _NgxRoute(
+      'GET',
+      r'/api/documents/(\d+)/notes/',
+      'documents.view_note',
+      (f, o, m, u) => f._document(m, f._notes),
+    ),
+    _NgxRoute(
+      'POST',
+      r'/api/documents/(\d+)/notes/',
+      'documents.add_note',
+      (f, o, m, u) => f._document(m, (d) => f._addNote(o, d, u)),
+    ),
+    _NgxRoute(
+      'DELETE',
+      r'/api/documents/(\d+)/notes/',
+      'documents.delete_note',
+      (f, o, m, u) => f._document(m, (d) => f._deleteNote(o, d)),
+    ),
+    _NgxRoute(
       'POST',
       r'/api/documents/bulk_download/',
       'documents.view_document',
@@ -817,6 +875,59 @@ class FakeNgxInstance implements HttpClientAdapter {
     );
     _setItems(path, [..._items(path), item]);
     return _json(201, _item(item, const []));
+  }
+
+  /// When set, every notes request answers 200 with `{"error": …}`, as
+  /// Paperless-ngx does for some failures.
+  String? notesError;
+
+  ResponseBody _notes(FakeNgxDocument d) => notesError != null
+      ? _json(200, {'error': notesError})
+      : _json(200, [for (final n in d.notes) n.toJson()]);
+
+  /// Adding needs the change permission on the Document.
+  ResponseBody _addNote(
+    RequestOptions options,
+    FakeNgxDocument d,
+    FakeNgxUser user,
+  ) {
+    if (notesError != null) return _notes(d);
+    if (!d.userCanChange) {
+      return _html(403, 'Insufficient permissions to create notes');
+    }
+    final text = _jsonBody(options)['note'];
+    if (text is! String || text.isEmpty) {
+      return _json(400, {'error': 'Note text is required'});
+    }
+    final all = [for (final doc in documents) ...doc.notes];
+    d.notes = [
+      FakeNgxNote(
+        id: all.fold(100, (max, n) => n.id > max ? n.id : max) + 1,
+        note: text,
+        created: '2026-12-10T09:00:00.000000+01:00',
+        userId: user.id,
+        username: user.username,
+        firstName: user.firstName,
+        lastName: user.lastName,
+      ),
+      ...d.notes,
+    ];
+    return _notes(d);
+  }
+
+  /// `DELETE …/notes/?id=<noteId>`; needs the change permission on the
+  /// Document.
+  ResponseBody _deleteNote(RequestOptions options, FakeNgxDocument d) {
+    if (notesError != null) return _notes(d);
+    if (!d.userCanChange) {
+      return _html(403, 'Insufficient permissions to delete notes');
+    }
+    final id = int.tryParse(options.uri.queryParameters['id'] ?? '');
+    d.notes = [
+      for (final n in d.notes)
+        if (n.id != id) n,
+    ];
+    return _notes(d);
   }
 
   /// The bytes `POST /api/documents/bulk_download/` sends when

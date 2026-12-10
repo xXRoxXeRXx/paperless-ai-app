@@ -123,7 +123,11 @@ class _DocumentNotesSheetState extends ConsumerState<DocumentNotesSheet> {
     final detail = ref.watch(documentDetailProvider(widget.documentId));
     final canAddNote =
         detail.hasValue &&
-        (caps?.canAddNote(libraryId: detail.value!.libraryId) ?? false);
+        (caps?.canAddNote(
+              libraryId: detail.value!.libraryId,
+              userCanChange: detail.value!.userCanChange,
+            ) ??
+            false);
     final notes = ref.watch(documentNotesProvider(widget.documentId));
 
     return AppSheetLayout(
@@ -174,7 +178,11 @@ class _DocumentNotesSheetState extends ConsumerState<DocumentNotesSheet> {
               _NoteRow(
                 note: note,
                 canDelete:
-                    caps?.canDeleteNote(noteCanDelete: note.canDelete) ?? false,
+                    caps?.canDeleteNote(
+                      noteCanDelete: note.canDelete,
+                      userCanChange: detail.value?.userCanChange,
+                    ) ??
+                    false,
                 enabled: !_busy,
                 onDelete: () => _delete(note),
               ),

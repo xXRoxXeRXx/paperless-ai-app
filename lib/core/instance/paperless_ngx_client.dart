@@ -194,6 +194,11 @@ class PaperlessNgxClient {
     quiet: quiet,
   );
 
+  /// `DELETE` with [query], returning the decoded JSON answer, such as the
+  /// remaining notes of `/api/documents/<id>/notes/?id=…`.
+  Future<Object?> deleteJson(String path, {Map<String, String>? query}) =>
+      _send('DELETE', path, query: query);
+
   /// `GET` a binary resource such as `/api/documents/42/thumb/`. An HTML
   /// page instead of a file is [NotPaperlessAiError].
   Future<InstanceBinary> getBinary(String path, {Map<String, String>? query}) =>

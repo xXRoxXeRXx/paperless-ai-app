@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/connection/connection_controller.dart';
 import 'document_note.dart';
 import 'paperless_ai/paperless_ai_document_notes_repository.dart';
+import 'paperless_ngx/paperless_ngx_document_notes_repository.dart';
 
 /// Reads, adds and deletes the notes on a Document. One implementation per
 /// Instance Type.
@@ -22,7 +23,11 @@ abstract interface class DocumentNotesRepository {
 final documentNotesRepositoryProvider = Provider<DocumentNotesRepository?>((
   ref,
 ) {
-  final client = ref.watch(instanceClientProvider);
-  if (client == null) return null;
-  return PaperlessAiDocumentNotesRepository(client);
+  if (ref.watch(instanceClientProvider) case final client?) {
+    return PaperlessAiDocumentNotesRepository(client);
+  }
+  if (ref.watch(paperlessNgxClientProvider) case final client?) {
+    return PaperlessNgxDocumentNotesRepository(client);
+  }
+  return null;
 });
