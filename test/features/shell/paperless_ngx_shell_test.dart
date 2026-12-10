@@ -6,6 +6,8 @@ import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/features/chat/presentation/archive_chat_screen.dart';
+import 'package:paperless_ai/features/home/presentation/recent_chats.dart';
+import 'package:paperless_ai/features/home/presentation/recent_documents.dart';
 
 import '../../support/app_shell.dart';
 import '../../support/fake_credential_store.dart';
@@ -81,6 +83,39 @@ void main() {
     for (final tab in ['Overview', 'Documents', 'Chat', 'Calendar']) {
       expect(appShellTab(tab), findsOneWidget);
     }
+  });
+
+  testWidgets('the Overview of Paperless-ngx shows no recent chats', (
+    tester,
+  ) async {
+    await _pump(tester);
+
+    expect(overviewScreen, findsOneWidget);
+    expect(find.byType(RecentChats), findsNothing);
+    expect(find.text('Recent chats'), findsNothing);
+  });
+
+  testWidgets('the wide Overview of Paperless-ngx gives the Documents the '
+      'full width', (tester) async {
+    tester.view
+      ..devicePixelRatio = 1.0
+      ..physicalSize = const Size(1280, 900);
+    addTearDown(tester.view.reset);
+    await _pump(tester);
+
+    expect(find.byType(RecentChats), findsNothing);
+    expect(find.byType(RecentDocuments), findsOneWidget);
+    final documents = tester.getRect(find.byType(RecentDocuments));
+    final screen = tester.getRect(overviewScreen);
+    expect(documents.width, greaterThan(screen.width / 2));
+  });
+
+  testWidgets('the Overview of Paperless-AI keeps the recent chats', (
+    tester,
+  ) async {
+    await _pump(tester, active: 'ai');
+
+    expect(find.byType(RecentChats), findsOneWidget);
   });
 
   testWidgets('switching to a Paperless-ngx Account on the Chat tab shows '

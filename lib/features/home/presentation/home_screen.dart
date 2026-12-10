@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/capabilities/capabilities.dart';
+import '../../../core/connection/connection_controller.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_edge_to_edge_scaffold.dart';
 import '../../../core/widgets/app_refresh.dart';
@@ -24,7 +25,8 @@ import 'upcoming_events.dart';
 /// [AppBreakpoints.readingWidth] on expanded screens) that scrolls away behind
 /// a semi-transparent status bar, followed by the greeting, archive stats,
 /// pinned Documents, the next dates found in Documents (when the Calendar is
-/// available), the user's latest Documents and saved chats — stacked in one
+/// available), the user's latest Documents and saved chats (only where the
+/// Instance Type has chat, so not on Paperless-ngx) — stacked in one
 /// column on compact screens and arranged in two columns from
 /// [AppBreakpoints.expanded] upward — with the FAB menu for scanning and
 /// uploading ([AddDocumentFab]) when the [Capabilities] allow it.
@@ -88,7 +90,7 @@ class HomeScreen extends ConsumerWidget {
                     sliver: SliverList.list(
                       children: wide
                           ? _buildExpandedSections(ref)
-                          : _buildCompactSections(),
+                          : _buildCompactSections(ref),
                     ),
                   ),
                 ],
@@ -100,7 +102,14 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 
-  List<Widget> _buildCompactSections() => [
+  /// Whether the active Account's Instance Type has chat, decided like the
+  /// Chat tab so the saved chats never show where they cannot be opened.
+  static bool _hasChat(WidgetRef ref) =>
+      (ref.watch(connectedCredentialsProvider.select((c) => c?.instanceType)) ??
+              InstanceType.paperlessAi)
+          .hasChat;
+
+  List<Widget> _buildCompactSections(WidgetRef ref) => [
     const OverviewGreeting(),
     const PinnedDocuments(),
     CapabilitiesStateView(
@@ -113,7 +122,7 @@ class HomeScreen extends ConsumerWidget {
         ],
       ),
     ),
-    const RecentChats(),
+    if (_hasChat(ref)) const RecentChats(),
   ];
 
   List<Widget> _buildExpandedSections(WidgetRef ref) {
@@ -122,13 +131,22 @@ class HomeScreen extends ConsumerWidget {
         (ref.watch(pinnedDocumentsProvider).value ?? const []).isNotEmpty;
     final showRecentDocuments = capabilities?.canRead ?? false;
     final showUpcomingEvents = capabilities?.calendar.isAvailable ?? false;
+    final showRecentChats = _hasChat(ref);
     final hasPrimary = hasPinned || showRecentDocuments;
+    final hasSecondary = showUpcomingEvents || showRecentChats;
 
+    final primaryColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const PinnedDocuments(),
+        if (showRecentDocuments) const RecentDocuments(),
+      ],
+    );
     final secondaryColumn = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (showUpcomingEvents) const UpcomingEvents(),
-        const RecentChats(),
+        if (showRecentChats) const RecentChats(),
       ],
     );
 
@@ -138,23 +156,18 @@ class HomeScreen extends ConsumerWidget {
         builder: (context, capabilities) =>
             OverviewStatsStrip(capabilities: capabilities),
       ),
-      if (hasPrimary)
+      if (hasPrimary && hasSecondary)
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const PinnedDocuments(),
-                  if (showRecentDocuments) const RecentDocuments(),
-                ],
-              ),
-            ),
+            Expanded(child: primaryColumn),
             const SizedBox(width: AppSpacingTokens.lg),
             Expanded(child: secondaryColumn),
           ],
         )
+      // Nothing beside them (Paperless-ngx): the Documents take the width.
+      else if (hasPrimary)
+        primaryColumn
       else
         secondaryColumn,
     ];
