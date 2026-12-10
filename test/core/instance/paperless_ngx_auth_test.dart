@@ -87,6 +87,22 @@ void main() {
       expect(token, isNull);
     });
 
+    test('throws InvalidCredentialsError for a refusal that mentions a code '
+        'but not MFA', () async {
+      final auth = authFor(
+        _JsonAdapter({
+          'non_field_errors': ['Invalid status code from the upstream proxy'],
+        }, statusCode: 400),
+      );
+      await expectLater(
+        auth.obtainToken(
+          username: FakeNgxInstance.validUsername,
+          password: FakeNgxInstance.validPassword,
+        ),
+        throwsA(isA<InvalidCredentialsError>()),
+      );
+    });
+
     test('throws InvalidTwoFactorCodeError for a wrong code', () async {
       final auth = authFor(FakeNgxInstance(users: [_mfaUser]));
       await expectLater(
@@ -202,11 +218,13 @@ void main() {
   });
 }
 
-/// Answers every request with [body] as JSON, without an `X-Version`.
+/// Answers every request with [body] as JSON and [statusCode], without an
+/// `X-Version`.
 class _JsonAdapter implements HttpClientAdapter {
-  _JsonAdapter(this.body);
+  _JsonAdapter(this.body, {this.statusCode = 200});
 
   final Object? body;
+  final int statusCode;
 
   @override
   Future<ResponseBody> fetch(
@@ -215,7 +233,7 @@ class _JsonAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async => ResponseBody.fromString(
     jsonEncode(body),
-    200,
+    statusCode,
     headers: {
       Headers.contentTypeHeader: ['application/json'],
     },

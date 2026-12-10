@@ -66,11 +66,11 @@ class PaperlessNgxAuth {
 
   /// Whether a rejected token request is about the two-factor code
   /// ("MFA code is required", "Invalid MFA code") rather than username and
-  /// password ("Unable to log in with provided credentials.").
-  static bool _isAboutTwoFactorCode(String? message) {
-    final lower = message?.toLowerCase() ?? '';
-    return lower.contains('mfa') || lower.contains('code');
-  }
+  /// password ("Unable to log in with provided credentials."). Only "MFA"
+  /// counts: a refusal that merely mentions a code, such as from a proxy,
+  /// is about the credentials.
+  static bool _isAboutTwoFactorCode(String? message) =>
+      message?.toLowerCase().contains('mfa') ?? false;
 
   /// `GET /api/ui_settings/`: the user behind the client's API Token.
   /// Throws [UnauthorizedError] when the token is not accepted, and
