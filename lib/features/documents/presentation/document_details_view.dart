@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import '../../../app/router.dart';
 
+import '../../../core/connection/connection_value.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/links/link_opener.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -60,7 +61,7 @@ class DocumentDetailsView extends ConsumerWidget {
       return const AppStateView.loading();
     }
 
-    final metadata = ref.watch(documentMetadataProvider).value;
+    final metadata = ref.watch(documentMetadataProvider).currentValue;
     // Empty in Companion Mode and without Libraries: no Library row then.
     final libraryNames = ref.watch(libraryNamesProvider);
     final locale = Localizations.localeOf(context).toLanguageTag();

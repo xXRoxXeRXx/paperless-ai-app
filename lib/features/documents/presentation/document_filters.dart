@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/capabilities/capabilities.dart';
+import '../../../core/connection/connection_value.dart';
 import '../data/document_facets.dart';
 import '../data/document_metadata.dart';
 import '../data/document_query.dart';
@@ -43,7 +44,8 @@ typedef DocumentFilterOptions = ({
 final documentFilterOptionsProvider = Provider<DocumentFilterOptions>((ref) {
   final libraryId = ref.watch(documentQueryProvider.select((q) => q.libraryId));
   final metadata =
-      (ref.watch(documentMetadataProvider).value ?? DocumentMetadata.empty)
+      (ref.watch(documentMetadataProvider).currentValue ??
+              DocumentMetadata.empty)
           .inLibrary(libraryId);
   final libraryNames = ref.watch(libraryNamesProvider);
   FilterOptions options(List<MetadataItem> items) =>

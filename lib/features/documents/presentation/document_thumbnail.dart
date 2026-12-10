@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/connection/connection_value.dart';
 import '../../../core/widgets/app_thumbnail.dart';
 import 'document_list_controller.dart';
 
@@ -24,7 +25,7 @@ class DocumentThumbnail extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final bytes = ref.watch(documentThumbnailProvider(id)).value;
+    final bytes = ref.watch(documentThumbnailProvider(id)).currentValue;
     return switch (_variant) {
       _DocumentThumbnailVariant.standard => AppThumbnail(bytes: bytes),
       _DocumentThumbnailVariant.listImage => AppThumbnail.listImage(

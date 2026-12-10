@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/clock/now.dart';
+import '../../../core/connection/connection_value.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_selection_check_avatar.dart';
@@ -135,7 +136,7 @@ class DocumentListRow extends ConsumerWidget {
     String? resolvedCorrespondent = correspondent;
     List<String> resolvedTagNames = tagNames;
     if (_row case final row?) {
-      final metadata = ref.watch(documentMetadataProvider).value;
+      final metadata = ref.watch(documentMetadataProvider).currentValue;
       resolvedCorrespondent = row.correspondentId == null
           ? null
           : metadata?.correspondentName(

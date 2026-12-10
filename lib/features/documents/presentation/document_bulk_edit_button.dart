@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/capabilities/capabilities.dart';
+import '../../../core/connection/connection_value.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_menu_button.dart';
@@ -39,7 +40,7 @@ class DocumentBulkEditButton extends ConsumerWidget {
   ) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final metadata = ref.read(documentMetadataProvider).value;
+    final metadata = ref.read(documentMetadataProvider).currentValue;
     if (metadata == null) return;
     final rows = _selectedRows(ref);
     if (rows.isEmpty) return;
@@ -152,7 +153,8 @@ class DocumentBulkEditButton extends ConsumerWidget {
     if (!(caps?.canBulkEdit ?? false)) return const SizedBox.shrink();
     final multiselect = ref.watch(documentMultiselectProvider);
     final rows = ref.watch(documentListProvider.select((s) => s.value?.items));
-    final metadataLoaded = ref.watch(documentMetadataProvider).hasValue;
+    final metadataLoaded =
+        ref.watch(documentMetadataProvider).currentValue != null;
     final selectedEditable =
         multiselect.isActive &&
         multiselect.selectedIds.every(

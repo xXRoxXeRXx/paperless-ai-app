@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/clock/now.dart';
+import '../../../core/connection/connection_value.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_card.dart';
 import '../data/document.dart';
@@ -39,7 +40,7 @@ class DocumentCard extends ConsumerWidget {
       canSelect: canSelect,
       onTap: onTap,
     );
-    final metadata = ref.watch(documentMetadataProvider).value;
+    final metadata = ref.watch(documentMetadataProvider).currentValue;
     final correspondent = row.correspondentId == null
         ? null
         : metadata?.correspondentName(

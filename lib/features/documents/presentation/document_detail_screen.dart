@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/app_messenger.dart';
 import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
+import '../../../core/connection/connection_value.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_icon_button.dart';
@@ -156,7 +157,7 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
 
     final detail = ref.read(documentDetailProvider(widget.documentId)).value;
     final file = ref.read(documentFileProvider(widget.documentId)).value;
-    final metadata = ref.read(documentMetadataProvider).value;
+    final metadata = ref.read(documentMetadataProvider).currentValue;
     final correspondent = detail?.correspondentId == null
         ? null
         : metadata?.correspondentName(

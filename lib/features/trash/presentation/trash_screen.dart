@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/capabilities/capabilities_text.dart';
+import '../../../core/connection/connection_value.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_icon_button.dart';
@@ -398,7 +399,7 @@ class _TrashListRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final metadata = ref.watch(documentMetadataProvider).value;
+    final metadata = ref.watch(documentMetadataProvider).currentValue;
     final correspondent = item.correspondentId == null
         ? null
         : metadata?.correspondentName(
