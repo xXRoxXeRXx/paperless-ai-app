@@ -1,5 +1,5 @@
 name: paperless_ai
-description: "Unofficial community mobile client for Paperless-AI (iOS and Android)."
+description: "Unofficial community mobile client for Paperless-AI and Paperless-ngx (iOS and Android)."
 publish_to: 'none'
 version: 0.6.0+6
 

@@ -4,8 +4,8 @@
 
 # Paperless-AI Mobile App
 
-**An unofficial community mobile client for [Paperless-AI](https://github.com/clusterzx/paperless-ai) on Android and iOS.**  
-Scan, search, organize, and chat with the documents in your self-hosted Paperless-AI archive.
+**An unofficial community mobile client for [Paperless-AI](https://github.com/clusterzx/paperless-ai) and [Paperless-ngx](https://github.com/paperless-ngx/paperless-ngx) on Android and iOS.**  
+Scan, search, organize, and chat with the documents in your self-hosted Paperless-AI archive, or connect straight to a Paperless-ngx server.
 
 [![CI](https://github.com/xXRoxXeRXx/paperless-ai-app/actions/workflows/ci.yml/badge.svg)](https://github.com/xXRoxXeRXx/paperless-ai-app/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/xXRoxXeRXx/paperless-ai-app?label=Release)](https://github.com/xXRoxXeRXx/paperless-ai-app/releases)
@@ -13,12 +13,12 @@ Scan, search, organize, and chat with the documents in your self-hosted Paperles
 ![Platforms](https://img.shields.io/badge/Platforms-Android%20%7C%20iOS-informational)
 ![Flutter](https://img.shields.io/badge/Flutter-3.50-02569B?logo=flutter&logoColor=white)
 
-[Google Play Beta](#google-play-closed-beta) · [Screenshots](#screenshots) · [Features](#features) · [Requirements](#requirements) · [Installation](#installation) · [Development](#development)
+[Google Play Beta](#google-play-closed-beta) · [Screenshots](#screenshots) · [Features](#features) · [Requirements](#requirements) · [Paperless-ngx](#paperless-ngx) · [Installation](#installation) · [Development](#development)
 
 </div>
 
 > [!NOTE]
-> This app is an independent community project and is not made, endorsed, or supported by the Paperless-AI maintainers. Please report bugs and feature requests for the mobile app in this repository.
+> This app is an independent community project and is not made, endorsed, or supported by the Paperless-AI or Paperless-ngx maintainers. Please report bugs and feature requests for the mobile app in this repository.
 
 > [!IMPORTANT]
 > **Help bring Paperless-AI to Google Play — Android Beta Testers Needed!**  
@@ -46,6 +46,7 @@ Scan, search, organize, and chat with the documents in your self-hosted Paperles
 - **Android** 8.0 (API 26) or later, or **iOS** 15.0 or later
 - A self-hosted **Paperless-AI Instance** running **v4.8.0 or later** (in either **Built-in Archive** or **Companion Mode**), reachable over **HTTPS**, with first-time setup completed and a user account that may sign in with a password  
   *(Optional features such as Document Notes, ZIP downloads, and Share Links automatically unlock on Paperless-AI **4.8.1+** and **4.9.0+**.)*
+- **or** a self-hosted **Paperless-ngx Instance** running **v2.16.0 or later** (2.x or 3.x), reachable over **HTTPS**, with a user account (password, with a two-factor code if enabled, or an API Token). The app speaks Paperless-ngx API version 9 or 10, whichever the server offers.
 
 ### Archive Modes
 
@@ -58,6 +59,20 @@ The app supports both **Built-in Archive** and **Companion Mode** (Paperless-AI 
 | **Document editing & metadata** | Edit details, bulk edits, Tags / Correspondents / Document Types | Edit details & bulk edits where supported by Capabilities; Custom Fields are read-only in both modes |
 | **Notes, Share Links & Trash** | Supported (Notes & Share Links on 4.8.1+, Share Links overview on 4.9.0+, Trash restore/delete) | Hidden when not advertised by Instance Capabilities |
 | **Filter counts** | Exact counts | May be approximate on large archives (shown with `~`) |
+
+### Paperless-ngx
+
+The app also connects directly to a Paperless-ngx server, without Paperless-AI in between. It recognises which of the two an address runs, and an Account of each kind can be used side by side. All traffic goes only to the Paperless-ngx `/api/*` endpoints of the Account's Instance. What the user may do follows their permissions in Paperless-ngx.
+
+| Area | On Paperless-ngx |
+| --- | --- |
+| **Sign-in** | Password (with two-factor code) or API Token; servers older than 2.16.0 and reverse-proxy login pages are refused with a clear message |
+| **Documents** | Browse, keyword search, filter and sort with exact filter counts; PDF viewer with in-document search; thumbnails; Pinned Documents |
+| **Editing** | Edit details, bulk edits, delete; manage Tags, Correspondents and Document Types; Custom Fields are shown read-only |
+| **Notes, Share Links & Trash** | Supported, including the app-wide *Share links* overview; Trash restore and delete |
+| **ZIP download** | Supported, without a limit on the number of Documents |
+| **Uploads** | File picker, scanner and share intake through the persistent queue, with Processing Status tracking |
+| **Not available** | Archive Chat, Document Chat, semantic search, Calendar and Libraries (these need Paperless-AI); their tabs and entries are hidden |
 
 ## Installation
 
