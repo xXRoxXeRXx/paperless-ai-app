@@ -30,6 +30,10 @@ class PaperlessAiDocumentsRepository implements DocumentsRepository {
   final AppCache _cache;
   final PinnedDocumentsStore? _pinnedDocuments;
 
+  /// `GET /api/documents/download` refuses more than 1000 Documents.
+  @override
+  int? get maxZipDocuments => 1000;
+
   /// `GET /api/documents`.
   @override
   Future<CursorPage<DocumentRow>> fetchPage(

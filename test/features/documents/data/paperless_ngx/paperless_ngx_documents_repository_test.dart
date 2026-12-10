@@ -494,6 +494,10 @@ void main() {
       if (await dir.exists()) await dir.delete(recursive: true);
     });
 
+    test('sets no limit on the number of Documents', () {
+      expect(repository().maxZipDocuments, isNull);
+    });
+
     test('posts the ids for their originals and streams the ZIP', () async {
       final target = File('${dir.path}/out.zip');
       final progress = <(int, int)>[];

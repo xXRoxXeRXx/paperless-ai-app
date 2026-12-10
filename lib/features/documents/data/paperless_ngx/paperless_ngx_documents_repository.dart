@@ -36,6 +36,10 @@ class PaperlessNgxDocumentsRepository implements DocumentsRepository {
 
   late final _metadataRepository = PaperlessNgxMetadataRepository(_client);
 
+  /// `bulk_download` sets no limit.
+  @override
+  int? get maxZipDocuments => null;
+
   /// The metadata last read, for the filter counts and for names in an
   /// edit.
   Future<DocumentMetadata>? _metadata;

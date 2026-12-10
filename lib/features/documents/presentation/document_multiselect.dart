@@ -137,12 +137,12 @@ class DocumentMultiselectController extends Notifier<DocumentMultiselectState> {
   }) async {
     if (!state.isActive || state.isBusy) return null;
     final ids = state.selectedIds.toList();
-    if (ids.length > DocumentsRepository.maxZipDocuments) {
-      return const ZipDownloadTooMany(DocumentsRepository.maxZipDocuments);
-    }
     final repository = ref.read(documentsRepositoryProvider);
     if (repository == null) {
       return ZipDownloadFailed(StateError('Not connected'));
+    }
+    if (repository.maxZipDocuments case final limit? when ids.length > limit) {
+      return ZipDownloadTooMany(limit);
     }
     final shareService = ref.read(shareServiceProvider);
     final cancel = InstanceCancelToken();

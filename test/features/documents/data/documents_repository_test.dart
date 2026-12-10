@@ -121,6 +121,10 @@ void main() {
     expect(cache.entries, isEmpty);
   });
 
+  test('a ZIP download holds at most 1000 Documents', () {
+    expect(repository().maxZipDocuments, 1000);
+  });
+
   test('downloadZip requests GET /api/documents/download with ids and original=true', () async {
     final tempDir = await Directory.systemTemp.createTemp('repo_zip_test');
     addTearDown(() => tempDir.delete(recursive: true));

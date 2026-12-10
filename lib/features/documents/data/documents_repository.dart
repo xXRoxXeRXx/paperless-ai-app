@@ -26,8 +26,9 @@ abstract interface class DocumentsRepository {
   /// another number.
   static const pageSize = 25;
 
-  /// Maximum number of Documents one ZIP download may hold.
-  static const maxZipDocuments = 1000;
+  /// The most Documents one ZIP download may hold, as the Instance
+  /// allows; null when it sets no limit.
+  int? get maxZipDocuments;
 
   /// One page of the Documents [query] matches. Pass the previous page's
   /// [CursorPage.nextCursor] as [cursor] with the same [query].
