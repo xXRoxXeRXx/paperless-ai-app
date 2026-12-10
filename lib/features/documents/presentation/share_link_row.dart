@@ -61,6 +61,7 @@ class ShareLinkRow extends StatelessWidget {
     required this.onAction,
     this.showDocumentTitle = false,
     this.onTap,
+    this.canRevoke = true,
   });
 
   final ShareLink link;
@@ -73,6 +74,9 @@ class ShareLinkRow extends StatelessWidget {
 
   /// Optional tap handler on the row (for example, opening the Document).
   final VoidCallback? onTap;
+
+  /// Whether the menu offers to revoke the link.
+  final bool canRevoke;
 
   @override
   Widget build(BuildContext context) {
@@ -93,12 +97,14 @@ class ShareLinkRow extends StatelessWidget {
       if (link.fileVersion == ShareLinkFileVersion.original)
         l10n.shareLinksFileOriginal,
     ].join(' · ');
+    final usage = [
+      if (link.downloads case final downloads?)
+        l10n.shareLinksDownloads(downloads),
+      if (lastAccessAt != null) l10n.shareLinksLastAccess(day(lastAccessAt)),
+    ].join(' · ');
     final lines = [
       if (status.isNotEmpty) status,
-      [
-        l10n.shareLinksDownloads(link.downloads),
-        if (lastAccessAt != null) l10n.shareLinksLastAccess(day(lastAccessAt)),
-      ].join(' · '),
+      if (usage.isNotEmpty) usage,
       if (createdBy != null) l10n.shareLinksCreatedBy(createdBy),
     ];
     final firstLine = lines.isEmpty ? null : lines.first;
@@ -146,11 +152,12 @@ class ShareLinkRow extends StatelessWidget {
               icon: Icons.share_outlined,
               enabled: usable,
             ),
-            AppMenuOption(
-              value: ShareLinkAction.revoke,
-              label: l10n.shareLinksRevoke,
-              icon: Icons.link_off,
-            ),
+            if (canRevoke)
+              AppMenuOption(
+                value: ShareLinkAction.revoke,
+                label: l10n.shareLinksRevoke,
+                icon: Icons.link_off,
+              ),
           ],
           onSelected: onAction,
         ),

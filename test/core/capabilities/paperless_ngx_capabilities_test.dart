@@ -7,6 +7,7 @@ import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/instance/paperless_ngx_auth.dart';
 import 'package:paperless_ai/core/instance/session_info.dart';
+import 'package:paperless_ai/features/documents/data/paperless_ngx/paperless_ngx_share_links_repository.dart';
 import 'package:paperless_ai/features/documents/data/paperless_ngx/paperless_ngx_document_notes_repository.dart';
 import 'package:paperless_ai/features/calendar/data/calendar_repository.dart';
 import 'package:paperless_ai/features/chat/data/chat_repository.dart';
@@ -121,8 +122,6 @@ void main() {
       expect(caps.archiveChat, unsupported);
       expect(caps.documentChat, unsupported);
       expect(caps.calendar, unsupported);
-      expect(caps.canShareLinks(), isFalse);
-      expect(caps.shareLinksOverview, isFalse);
       expect(caps.canTrackProcessing, isFalse);
       expect(caps.hasLibraries, isFalse);
       expect(caps.libraries, isEmpty);
@@ -363,6 +362,33 @@ void main() {
     });
   });
 
+  test('Share Links follow the share link permissions', () {
+    Capabilities caps(Set<String> permissions) => Capabilities.deriveNgx(
+      PaperlessNgxProfile(
+        user: const SessionUser(username: 'casey'),
+        permissions: {ngxViewDocumentPermission, ...permissions},
+      ),
+    );
+    final full = caps({
+      ngxViewShareLinkPermission,
+      ngxAddShareLinkPermission,
+      ngxDeleteShareLinkPermission,
+    });
+    expect(full.canShareLinks(), isTrue);
+    expect(full.canShareLinks(userCanChange: false), isFalse);
+    expect(full.canRevokeShareLinks, isTrue);
+    expect(full.shareLinksOverview, isTrue);
+
+    final viewOnly = caps({ngxViewShareLinkPermission});
+    expect(viewOnly.canShareLinks(), isFalse);
+    expect(viewOnly.canRevokeShareLinks, isFalse);
+    expect(viewOnly.shareLinksOverview, isTrue);
+
+    final none = caps({});
+    expect(none.canShareLinks(), isFalse);
+    expect(none.shareLinksOverview, isFalse);
+  });
+
   test('the trash needs the delete permission', () {
     Capabilities caps(Set<String> permissions) => Capabilities.deriveNgx(
       PaperlessNgxProfile(
@@ -433,7 +459,7 @@ void main() {
   );
 
   test('Chat, Calendar and the Paperless-AI-only repositories are null; '
-      'Notes and Trash have their own', () async {
+      'Notes, Share Links and Trash have their own', () async {
     final container = makeContainer();
     await capabilitiesOnStart(container);
 
@@ -444,7 +470,10 @@ void main() {
       container.read(documentNotesRepositoryProvider),
       isA<PaperlessNgxDocumentNotesRepository>(),
     );
-    expect(container.read(shareLinksRepositoryProvider), isNull);
+    expect(
+      container.read(shareLinksRepositoryProvider),
+      isA<PaperlessNgxShareLinksRepository>(),
+    );
     expect(
       container.read(trashRepositoryProvider),
       isA<PaperlessNgxTrashRepository>(),

@@ -97,6 +97,7 @@ class Capabilities {
     this.canManageMetadata = false,
     this.shareLinksAvailable = false,
     this.shareLinkListAvailable = false,
+    this.shareLinksRevocable = true,
     this.calendar = Access.disabledOnInstance,
     this.trash = Access.disabledOnInstance,
     this.libraries = const [],
@@ -236,6 +237,10 @@ class Capabilities {
       tagRights: tagRights,
       correspondentRights: correspondentRights,
       documentTypeRights: documentTypeRights,
+      shareLinksAvailable:
+          may(ngxViewShareLinkPermission) && may(ngxAddShareLinkPermission),
+      shareLinkListAvailable: may(ngxViewShareLinkPermission),
+      shareLinksRevocable: may(ngxDeleteShareLinkPermission),
       noteRights: NoteRights(
         read: readNotes,
         add: readNotes && changeForNotes && may(ngxAddNotePermission),
@@ -294,21 +299,37 @@ class Capabilities {
 
   /// The Instance offers `GET /api/share-links` (Paperless-AI 4.9.0+).
   /// Use [shareLinksOverview] to check all prerequisites including Library
-  /// write access.
+  /// write access. On Paperless-ngx: `documents.view_sharelink`.
   final bool shareLinkListAvailable;
+
+  /// On Paperless-ngx: `documents.delete_sharelink`. Paperless-AI lets
+  /// whoever may share a Document revoke its links.
+  final bool shareLinksRevocable;
 
   /// Whether the user may list, create and revoke the Share Links of a
   /// Document belonging to [libraryId]. Needs [shareLinksAvailable]; with Libraries,
   /// the user must also have write access (`editor`, `owner`, or admin) to
-  /// that Library.
-  bool canShareLinks({int? libraryId}) =>
-      shareLinksAvailable && _hasLibraryAccess(uploadLibraries, libraryId);
+  /// that Library. On Paperless-ngx [shareLinksAvailable] means
+  /// `documents.view_sharelink` and `documents.add_sharelink`, and the
+  /// Document's own [userCanChange] must allow it (null counts as allowed).
+  bool canShareLinks({int? libraryId, bool? userCanChange}) =>
+      shareLinksAvailable &&
+      (_isPaperlessAi
+          ? _hasLibraryAccess(uploadLibraries, libraryId)
+          : userCanChange ?? true);
+
+  /// Whether the user may revoke Share Links: [shareLinksRevocable] and,
+  /// on Paperless-AI, sharing.
+  bool get canRevokeShareLinks =>
+      shareLinksRevocable && (!_isPaperlessAi || shareLinksAvailable);
 
   /// Whether the app-wide Share links overview is available: needs
   /// [shareLinkListAvailable] and everything [canShareLinks] needs (Built-in
   /// Archive, `archive.shareLinks`, `read` + `write` scopes, and at least one
-  /// writable Library when Libraries are enabled).
-  bool get shareLinksOverview => shareLinkListAvailable && canShareLinks();
+  /// writable Library when Libraries are enabled). On Paperless-ngx it
+  /// needs only [shareLinkListAvailable].
+  bool get shareLinksOverview =>
+      shareLinkListAvailable && (!_isPaperlessAi || canShareLinks());
 
   /// What the user may do with tags; on Paperless-AI all or nothing, as
   /// [canManageMetadata]. On Paperless-ngx from `documents.add_tag`,

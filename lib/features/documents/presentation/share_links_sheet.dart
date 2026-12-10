@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/capabilities/capabilities.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_choice_list_item.dart';
@@ -102,6 +103,8 @@ class _ShareLinksSheetState extends ConsumerState<ShareLinksSheet> {
             ?.hasArchive ??
         false;
     final links = ref.watch(shareLinksProvider(widget.documentId));
+    final canRevoke =
+        ref.watch(capabilitiesProvider).current?.canRevokeShareLinks ?? false;
 
     String expiryLabel(ShareLinkExpiry expiry) => switch (expiry) {
       ShareLinkExpiry.oneDay => l10n.shareLinksExpiryOneDay,
@@ -166,6 +169,7 @@ class _ShareLinksSheetState extends ConsumerState<ShareLinksSheet> {
               ShareLinkRow(
                 link: link,
                 enabled: !_busy,
+                canRevoke: canRevoke,
                 onAction: (action) => _onLinkAction(link, action),
               ),
           ]),

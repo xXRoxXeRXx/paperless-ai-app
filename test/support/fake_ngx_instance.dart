@@ -32,7 +32,29 @@ const allNgxDocumentPermissions = {
   'documents.view_note',
   'documents.add_note',
   'documents.delete_note',
+  'documents.view_sharelink',
+  'documents.add_sharelink',
+  'documents.delete_sharelink',
 };
+
+/// One Share Link of a [FakeNgxInstance].
+class FakeNgxShareLink {
+  const FakeNgxShareLink({
+    required this.id,
+    required this.document,
+    required this.slug,
+    this.created = '2026-11-01T10:00:00Z',
+    this.expiration,
+    this.fileVersion = 'archive',
+  });
+
+  final int id;
+  final int document;
+  final String slug;
+  final String created;
+  final String? expiration;
+  final String fileVersion;
+}
 
 /// One note on a [FakeNgxDocument].
 class FakeNgxNote {
@@ -653,6 +675,32 @@ class FakeNgxInstance implements HttpClientAdapter {
     ),
     _NgxRoute(
       'GET',
+      r'/api/share_links/',
+      'documents.view_sharelink',
+      (f, o, m, u) => f._page(o, [
+        for (final l in f.shareLinks) f._shareLinkJson(l, withDocument: true),
+      ]),
+    ),
+    _NgxRoute(
+      'POST',
+      r'/api/share_links/',
+      'documents.add_sharelink',
+      (f, o, m, u) => f._createShareLink(o),
+    ),
+    _NgxRoute(
+      'DELETE',
+      r'/api/share_links/(\d+)/',
+      'documents.delete_sharelink',
+      (f, o, m, u) => f._deleteShareLink(int.parse(m.group(1)!)),
+    ),
+    _NgxRoute(
+      'GET',
+      r'/api/documents/(\d+)/share_links/',
+      'documents.change_document',
+      (f, o, m, u) => f._document(m, f._documentShareLinks),
+    ),
+    _NgxRoute(
+      'GET',
       r'/api/trash/',
       'documents.delete_document',
       (f, o, m, u) => f._page(o, [
@@ -801,9 +849,11 @@ class FakeNgxInstance implements HttpClientAdapter {
     final allTags = ids('tags__id__all');
     final correspondents = ids('correspondent__id__in');
     final types = ids('document_type__id__in');
+    final only = ids('id__in');
     final matches = [
       for (final d in documents)
-        if ((query.isEmpty ||
+        if ((only.isEmpty || only.contains(d.id)) &&
+            (query.isEmpty ||
                 d.title.toLowerCase().contains(query) ||
                 d.content.toLowerCase().contains(query)) &&
             allTags.every(d.tags.contains) &&
@@ -1021,6 +1071,78 @@ class FakeNgxInstance implements HttpClientAdapter {
         'content-disposition': ['attachment; filename="$zipDownloadFileName"'],
       },
     );
+  }
+
+  /// The Share Links, oldest first.
+  List<FakeNgxShareLink> shareLinks = [];
+
+  /// The time against which links count as expired, and the `created` of
+  /// new ones.
+  DateTime shareLinkNow = DateTime.utc(2026, 12, 10, 12);
+
+  /// Whether Share Links name their Document's title, as on 3.x.
+  bool shareLinkTitles = false;
+
+  Map<String, Object?> _shareLinkJson(
+    FakeNgxShareLink l, {
+    required bool withDocument,
+  }) => {
+    'id': l.id,
+    'created': l.created,
+    'expiration': l.expiration,
+    'slug': l.slug,
+    'file_version': l.fileVersion,
+    if (withDocument) 'document': l.document,
+    if (withDocument && shareLinkTitles)
+      'document_title': [
+        for (final d in documents)
+          if (d.id == l.document) d.title,
+      ].firstOrNull,
+  };
+
+  ResponseBody _createShareLink(RequestOptions options) {
+    final body = _jsonBody(options);
+    final document = body['document'];
+    final d = documents.where((d) => d.id == document).firstOrNull;
+    if (d == null) {
+      return _json(400, {
+        'document': ['Invalid pk "$document" - object does not exist.'],
+      });
+    }
+    final link = FakeNgxShareLink(
+      id: shareLinks.fold(100, (max, l) => l.id > max ? l.id : max) + 1,
+      document: d.id,
+      slug: 'slug${shareLinks.length + 1}',
+      created: shareLinkNow.toIso8601String(),
+      expiration: body['expiration'] as String?,
+      fileVersion: body['file_version'] as String? ?? 'archive',
+    );
+    shareLinks = [...shareLinks, link];
+    return _json(201, _shareLinkJson(link, withDocument: true));
+  }
+
+  ResponseBody _deleteShareLink(int id) {
+    if (!shareLinks.any((l) => l.id == id)) {
+      return _json(404, {'detail': 'No ShareLink matches the given query.'});
+    }
+    shareLinks = [
+      for (final l in shareLinks)
+        if (l.id != id) l,
+    ];
+    return ResponseBody.fromString('', 204);
+  }
+
+  /// Only links that still work; needs the change permission on the
+  /// Document.
+  ResponseBody _documentShareLinks(FakeNgxDocument d) {
+    if (!d.userCanChange) return _noPermission();
+    return _json(200, [
+      for (final l in shareLinks.reversed)
+        if (l.document == d.id &&
+            (l.expiration == null ||
+                DateTime.parse(l.expiration!).isAfter(shareLinkNow)))
+          _shareLinkJson(l, withDocument: false),
+    ]);
   }
 
   /// `POST /api/trash/`: `restore` or `empty` the given Documents, or with

@@ -134,6 +134,12 @@ const ngxChangeDocumentPermission = 'documents.change_document';
 /// `documents.delete_document`: may delete Documents.
 const ngxDeleteDocumentPermission = 'documents.delete_document';
 
+/// `documents.view_sharelink`, `documents.add_sharelink`,
+/// `documents.delete_sharelink`: may list, create and revoke Share Links.
+const ngxViewShareLinkPermission = 'documents.view_sharelink';
+const ngxAddShareLinkPermission = 'documents.add_sharelink';
+const ngxDeleteShareLinkPermission = 'documents.delete_sharelink';
+
 /// `documents.view_note`, `documents.add_note`, `documents.delete_note`:
 /// may read, add and delete Document Notes.
 const ngxViewNotePermission = 'documents.view_note';

@@ -248,7 +248,11 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
     final canShareLinks =
         !gone &&
         detail.hasValue &&
-        (caps?.canShareLinks(libraryId: detail.value!.libraryId) ?? false);
+        (caps?.canShareLinks(
+              libraryId: detail.value!.libraryId,
+              userCanChange: detail.value!.userCanChange,
+            ) ??
+            false);
     final canEdit =
         !gone &&
         detail.hasValue &&

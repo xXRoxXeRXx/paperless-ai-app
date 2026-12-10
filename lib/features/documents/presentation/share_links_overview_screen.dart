@@ -200,6 +200,12 @@ class _ShareLinksOverviewScreenState
                 link: link,
                 enabled: !_busy,
                 showDocumentTitle: true,
+                canRevoke:
+                    ref
+                        .watch(capabilitiesProvider)
+                        .current
+                        ?.canRevokeShareLinks ??
+                    false,
                 onTap: () =>
                     context.push(AppRoutes.documentDetail(link.documentId)),
                 onAction: (action) => _onLinkAction(link, action),

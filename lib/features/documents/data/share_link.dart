@@ -8,8 +8,9 @@ enum ShareLinkFileVersion {
 }
 
 /// A secret, public URL (`/share/<slug>`) through which people without an
-/// account may open one Document of the Built-in Archive, as
-/// `GET /api/documents/<id>/share-links` lists it (`ShareLinkInfo`).
+/// account may open one Document: of the Built-in Archive, as
+/// `GET /api/documents/<id>/share-links` lists it (`ShareLinkInfo`), or of a
+/// Paperless-ngx Instance.
 class ShareLink {
   const ShareLink({
     required this.id,
@@ -20,7 +21,7 @@ class ShareLink {
     this.expiresAt,
     this.expired = false,
     this.fileVersion = ShareLinkFileVersion.archive,
-    this.downloads = 0,
+    this.downloads,
     this.lastAccessAt,
     this.documentTitle,
     this.libraryId,
@@ -43,8 +44,9 @@ class ShareLink {
   final bool expired;
   final ShareLinkFileVersion fileVersion;
 
-  /// How often the file was downloaded through the link.
-  final int downloads;
+  /// How often the file was downloaded through the link; null when the
+  /// Instance does not count it (Paperless-ngx).
+  final int? downloads;
 
   /// When the link was last opened; null when never.
   final DateTime? lastAccessAt;
