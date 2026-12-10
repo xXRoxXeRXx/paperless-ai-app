@@ -379,8 +379,15 @@ void main() {
 
         expect(caps!.canManageMetadata, isTrue);
         expect(caps.canManageMetadataItem(), isTrue);
+        expect(caps.tagColorOptional, isTrue);
       },
     );
+
+    test('a tag may have no colour on the Built-in Archive', () async {
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.tagColorOptional, isTrue);
+    });
 
     test('read-only key cannot manage metadata', () async {
       useKey(const FakeApiKey(scopes: {'read'}));

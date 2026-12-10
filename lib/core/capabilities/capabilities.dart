@@ -294,6 +294,10 @@ class Capabilities {
   /// scope. Use [canManageMetadataItem] to also check Library write access.
   final bool canManageMetadata;
 
+  /// A tag may be saved without a colour: Paperless-AI keeps none, while
+  /// Paperless-ngx gives every tag one.
+  bool get tagColorOptional => _isPaperlessAi;
+
   /// The Instance offers Share Links (Built-in Archive, switched on) and the
   /// key has the `read` and `write` scopes. Use [canShareLinks] to also
   /// check Library write access.

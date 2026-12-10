@@ -244,6 +244,11 @@ void main() {
       );
     });
 
+    test('every tag has a colour', () {
+      final caps = withPermissions({'documents.add_tag'});
+      expect(caps.tagColorOptional, isFalse);
+    });
+
     test('without any of them metadata cannot be managed', () {
       final caps = withPermissions({});
       expect(caps.canManageMetadata, isFalse);

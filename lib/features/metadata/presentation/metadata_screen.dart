@@ -91,7 +91,7 @@ class _MetadataScreenState extends ConsumerState<MetadataScreen> {
       existing: existing,
       defaultLibraryId: defaultLibraryId,
       writableLibraries: caps.uploadLibraries,
-      allowNoColor: caps.instanceType == InstanceType.paperlessAi,
+      allowNoColor: caps.tagColorOptional,
       onSave:
           ({required name, libraryId, colorHex, required clearColor}) async {
             final notifier = ref.read(metadataItemsProvider(kind).notifier);
