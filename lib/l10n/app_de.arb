@@ -458,6 +458,7 @@
   "homeStatsUpcomingWeek": "Termine nächste Woche",
   "trashTitle": "Papierkorb",
   "trashEmptyTitle": "Der Papierkorb ist leer",
+  "trashEmptyBodyNgx": "Gelöschte Dokumente bleiben hier, bevor sie endgültig entfernt werden, und können wiederhergestellt werden. Paperless-ngx zeigt nur Dokumente, die dir gehören oder keinen Eigentümer haben.",
   "trashEmptyBody": "Gelöschte Dokumente bleiben hier, bevor sie endgültig entfernt werden, und können wiederhergestellt werden.",
   "trashLoadFailedTitle": "Papierkorb konnte nicht geladen werden",
   "trashRefreshFailed": "Papierkorb konnte nicht aktualisiert werden: {reason}",

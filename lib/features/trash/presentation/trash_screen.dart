@@ -310,7 +310,9 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
               child: AppStateView(
                 icon: Icons.delete_outline,
                 title: l10n.trashEmptyTitle,
-                message: l10n.trashEmptyBody,
+                message: caps.instanceType == InstanceType.paperlessNgx
+                    ? l10n.trashEmptyBodyNgx
+                    : l10n.trashEmptyBody,
               ),
             ),
           ],

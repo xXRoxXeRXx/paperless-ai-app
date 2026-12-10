@@ -111,6 +111,12 @@ class PaperlessNgxAuth {
       },
       version: _client.serverVersion,
       notesEnabled: settings is! Map || settings['notes_enabled'] != false,
+      trashDelayDays: switch (settings is Map
+          ? settings['trash_delay']
+          : null) {
+        final int days when days >= 0 => days,
+        _ => PaperlessNgxProfile.defaultTrashDelayDays,
+      },
     );
   }
 }
@@ -142,7 +148,15 @@ class PaperlessNgxProfile {
     this.permissions = const {},
     this.version,
     this.notesEnabled = true,
+    this.trashDelayDays = defaultTrashDelayDays,
   });
+
+  /// Paperless-ngx's default `EMPTY_TRASH_DELAY`.
+  static const defaultTrashDelayDays = 30;
+
+  /// After how many days the Instance empties a Document from its trash
+  /// (`settings.trash_delay`).
+  final int trashDelayDays;
 
   final SessionUser user;
 

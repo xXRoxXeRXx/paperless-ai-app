@@ -2115,6 +2115,10 @@
   "@trashEmptyTitle": {
     "description": "Empty-state headline when there are no Documents in Trash."
   },
+  "trashEmptyBodyNgx": "Deleted documents stay here before they are permanently removed and can be restored. Paperless-ngx only shows documents you own or that have no owner.",
+  "@trashEmptyBodyNgx": {
+    "description": "Empty-state explanation on the Trash screen of a Paperless-ngx Account, which lists only owned or unowned Documents."
+  },
   "trashEmptyBody": "Deleted documents stay here before they are permanently removed and can be restored.",
   "@trashEmptyBody": {
     "description": "Empty-state explanation on the Trash screen."

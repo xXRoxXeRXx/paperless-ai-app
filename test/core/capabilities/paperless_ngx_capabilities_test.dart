@@ -13,6 +13,7 @@ import 'package:paperless_ai/features/chat/data/chat_repository.dart';
 import 'package:paperless_ai/features/documents/data/document_notes_repository.dart';
 import 'package:paperless_ai/features/documents/data/semantic_search_repository.dart';
 import 'package:paperless_ai/features/documents/data/share_links_repository.dart';
+import 'package:paperless_ai/features/trash/data/paperless_ngx/paperless_ngx_trash_repository.dart';
 import 'package:paperless_ai/features/trash/data/trash_repository.dart';
 
 import '../../support/fake_credential_store.dart';
@@ -120,11 +121,9 @@ void main() {
       expect(caps.archiveChat, unsupported);
       expect(caps.documentChat, unsupported);
       expect(caps.calendar, unsupported);
-      expect(caps.trash, unsupported);
       expect(caps.canShareLinks(), isFalse);
       expect(caps.shareLinksOverview, isFalse);
       expect(caps.canTrackProcessing, isFalse);
-      expect(caps.canRestoreDocument(), isFalse);
       expect(caps.hasLibraries, isFalse);
       expect(caps.libraries, isEmpty);
     },
@@ -364,6 +363,30 @@ void main() {
     });
   });
 
+  test('the trash needs the delete permission', () {
+    Capabilities caps(Set<String> permissions) => Capabilities.deriveNgx(
+      PaperlessNgxProfile(
+        user: const SessionUser(username: 'casey'),
+        permissions: permissions,
+      ),
+    );
+    final deleter = caps({
+      ngxViewDocumentPermission,
+      ngxDeleteDocumentPermission,
+    });
+    expect(deleter.trash, Access.available);
+    expect(deleter.canRestoreDocument(), isTrue);
+    expect(deleter.canPurgeDocument(), isTrue);
+
+    final editor = caps({
+      ngxViewDocumentPermission,
+      ngxChangeDocumentPermission,
+    });
+    expect(editor.trash, Access.missingPermission);
+    expect(editor.canRestoreDocument(), isFalse);
+    expect(editor.canPurgeDocument(), isFalse);
+  });
+
   test('a ZIP download needs only the view permission, on any version', () {
     Capabilities caps(Set<String> permissions) => Capabilities.deriveNgx(
       PaperlessNgxProfile(
@@ -410,7 +433,7 @@ void main() {
   );
 
   test('Chat, Calendar and the Paperless-AI-only repositories are null; '
-      'Notes have their own', () async {
+      'Notes and Trash have their own', () async {
     final container = makeContainer();
     await capabilitiesOnStart(container);
 
@@ -422,7 +445,10 @@ void main() {
       isA<PaperlessNgxDocumentNotesRepository>(),
     );
     expect(container.read(shareLinksRepositoryProvider), isNull);
-    expect(container.read(trashRepositoryProvider), isNull);
+    expect(
+      container.read(trashRepositoryProvider),
+      isA<PaperlessNgxTrashRepository>(),
+    );
   });
 
   test('the Instance Type decides which functions exist at all', () {

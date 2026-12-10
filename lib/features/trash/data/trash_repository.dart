@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/cache/app_cache.dart';
 import '../../../core/connection/connection_controller.dart';
 import 'paperless_ai/paperless_ai_trash_repository.dart';
+import 'paperless_ngx/paperless_ngx_trash_repository.dart';
 import 'trashed_document.dart';
 
 /// Reads and manages trashed Documents. One implementation per Instance
@@ -24,10 +25,17 @@ abstract interface class TrashRepository {
 
 /// The Trash repository for the current connection; null while disconnected.
 final trashRepositoryProvider = Provider<TrashRepository?>((ref) {
-  final client = ref.watch(instanceClientProvider);
-  if (client == null) return null;
-  return PaperlessAiTrashRepository(
-    client: client,
-    cache: ref.watch(appCacheProvider),
-  );
+  if (ref.watch(instanceClientProvider) case final client?) {
+    return PaperlessAiTrashRepository(
+      client: client,
+      cache: ref.watch(appCacheProvider),
+    );
+  }
+  if (ref.watch(paperlessNgxClientProvider) case final client?) {
+    return PaperlessNgxTrashRepository(
+      client: client,
+      cache: ref.watch(appCacheProvider),
+    );
+  }
+  return null;
 });

@@ -124,6 +124,7 @@ class FakeNgxDocument {
     this.userCanDelete = true,
     this.userCanView = true,
     this.notes = const [],
+    this.deletedAt,
   });
 
   final int id;
@@ -165,6 +166,9 @@ class FakeNgxDocument {
   /// Its notes, newest first.
   List<FakeNgxNote> notes;
 
+  /// `deleted_at`, once in the trash.
+  String? deletedAt;
+
   Map<String, Object?> toJson() => {
     'id': id,
     'title': title,
@@ -187,6 +191,7 @@ class FakeNgxDocument {
     'is_shared_by_requester': false,
     'notes': [for (final n in notes) n.toJson()],
     'custom_fields': customFields,
+    'deleted_at': ?deletedAt,
   };
 }
 
@@ -336,8 +341,12 @@ class FakeNgxInstance implements HttpClientAdapter {
   /// Every upload the Instance received, in order.
   final List<FakeNgxUpload> uploads = [];
 
-  /// The Documents deleted, in Paperless-ngx's trash.
-  final List<FakeNgxDocument> trashed = [];
+  /// The Documents deleted, in Paperless-ngx's trash, newest deletion
+  /// last. `GET /api/trash/` lists those the user owns or nobody owns.
+  List<FakeNgxDocument> trashed = [];
+
+  /// The `deleted_at` a Document gets when it is deleted.
+  String deletionTime = '2026-12-01T10:00:00Z';
 
   /// The bodies of each `POST` creating a tag, correspondent or document
   /// type, by list path such as `/api/tags/`.
@@ -643,6 +652,21 @@ class FakeNgxInstance implements HttpClientAdapter {
       (f, o, m, u) => f._document(m, (d) => f._deleteNote(o, d)),
     ),
     _NgxRoute(
+      'GET',
+      r'/api/trash/',
+      'documents.delete_document',
+      (f, o, m, u) => f._page(o, [
+        for (final d in f.trashed.reversed)
+          if (d.owner == null || d.owner == u.id) d.toJson(),
+      ]),
+    ),
+    _NgxRoute(
+      'POST',
+      r'/api/trash/',
+      'documents.delete_document',
+      (f, o, m, u) => f._trashAction(o, u),
+    ),
+    _NgxRoute(
       'POST',
       r'/api/documents/bulk_download/',
       'documents.view_document',
@@ -852,7 +876,7 @@ class FakeNgxInstance implements HttpClientAdapter {
       for (final other in documents)
         if (other.id != d.id) other,
     ];
-    trashed.add(d);
+    trashed.add(d..deletedAt = deletionTime);
     return ResponseBody.fromString('', 204);
   }
 
@@ -997,6 +1021,49 @@ class FakeNgxInstance implements HttpClientAdapter {
         'content-disposition': ['attachment; filename="$zipDownloadFileName"'],
       },
     );
+  }
+
+  /// `POST /api/trash/`: `restore` or `empty` the given Documents, or with
+  /// no `documents` empty every Document of the user. All or nothing: 400
+  /// when a Document is not in the trash or not the user's.
+  ResponseBody _trashAction(RequestOptions options, FakeNgxUser user) {
+    final body = _jsonBody(options);
+    final mine = [
+      for (final d in trashed)
+        if (d.owner == null || d.owner == user.id) d,
+    ];
+    final raw = body['documents'];
+    final ids = raw is List ? [for (final id in raw) id as int] : null;
+    final targets = ids == null
+        ? mine
+        : [for (final id in ids) ?mine.where((d) => d.id == id).firstOrNull];
+    if (ids != null && targets.length != ids.length) {
+      return _json(400, {
+        'documents': ['Some documents in the list have not yet been deleted.'],
+      });
+    }
+    switch (body['action']) {
+      case 'restore':
+        for (final d in targets) {
+          d.deletedAt = null;
+        }
+        documents = [...documents, ...targets];
+      case 'empty':
+        break;
+      default:
+        return _json(400, {
+          'action': ['"${body['action']}" is not a valid choice.'],
+        });
+    }
+    final gone = {for (final d in targets) d.id};
+    trashed = [
+      for (final d in trashed)
+        if (!gone.contains(d.id)) d,
+    ];
+    return _json(200, {
+      'result': 'OK',
+      'doc_ids': [for (final d in targets) d.id],
+    });
   }
 
   /// The bodies of each `POST /api/documents/bulk_edit/`, in order.

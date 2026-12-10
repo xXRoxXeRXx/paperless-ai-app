@@ -176,6 +176,23 @@ void main() {
       },
     );
 
+    test('fetchProfile reads trash_delay, 30 days by default', () async {
+      Future<int> delay(FakeNgxInstance ngx) async => (await authFor(
+        ngx,
+        token: FakeNgxInstance.validToken,
+      ).fetchProfile()).trashDelayDays;
+
+      expect(await delay(FakeNgxInstance()..uiSettings = {}), 30);
+      expect(
+        await delay(FakeNgxInstance()..uiSettings = {'trash_delay': 7}),
+        7,
+      );
+      expect(
+        await delay(FakeNgxInstance()..uiSettings = {'trash_delay': 'x'}),
+        30,
+      );
+    });
+
     test('throws UnauthorizedError for an unknown API Token', () async {
       await expectLater(
         authFor(FakeNgxInstance(), token: 'nope').fetchUser(),

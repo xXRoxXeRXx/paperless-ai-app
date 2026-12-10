@@ -196,8 +196,8 @@ class Capabilities {
   /// `documents.add_document`, editing `documents.change_document` and
   /// deleting `documents.delete_document`; a superuser has every
   /// permission. Each Document may further restrict editing (see
-  /// [canEditDocument]). Every
-  /// function Paperless-ngx does not offer through the app yet is
+  /// [canEditDocument]). The trash needs `documents.delete_document`.
+  /// Every function Paperless-ngx does not offer through the app yet is
   /// [Access.unsupportedByInstanceType] or false. There are no Libraries.
   factory Capabilities.deriveNgx(PaperlessNgxProfile profile) {
     bool may(String permission) =>
@@ -244,7 +244,9 @@ class Capabilities {
       archiveChat: unsupported,
       documentChat: unsupported,
       calendar: unsupported,
-      trash: unsupported,
+      trash: may(ngxDeleteDocumentPermission)
+          ? Access.available
+          : Access.missingPermission,
       upload: may(ngxAddDocumentPermission)
           ? Access.available
           : Access.missingPermission,
@@ -440,11 +442,13 @@ class Capabilities {
 
   /// Whether the user may restore a trashed Document belonging to [libraryId].
   /// Needs native Trash, the `write` scope, and (with Libraries) write access
-  /// (`editor`, `owner`, or admin) to that Library.
+  /// (`editor`, `owner`, or admin) to that Library. On Paperless-ngx it
+  /// needs `documents.delete_document`, as the trash does.
   bool canRestoreDocument({int? libraryId}) =>
       trash.isAvailable &&
-      canWrite &&
-      _hasLibraryAccess(uploadLibraries, libraryId);
+      (_isPaperlessAi
+          ? canWrite && _hasLibraryAccess(uploadLibraries, libraryId)
+          : canDelete);
 
   /// Whether the user may permanently delete a trashed Document belonging to
   /// [libraryId]. Needs native Trash, the `delete` scope, and (with Libraries)
@@ -472,7 +476,8 @@ class Capabilities {
   /// The Calendar: needs the `read` scope and date recognition switched on.
   final Access calendar;
 
-  /// The Trash: needs native Trash (Built-in Archive) and the `read` scope.
+  /// The Trash: needs native Trash (Built-in Archive) and the `read` scope;
+  /// on Paperless-ngx `documents.delete_document`.
   final Access trash;
 
   /// The Instance has Libraries (Built-in Archive). Library controls appear
