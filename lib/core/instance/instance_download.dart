@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
-import 'instance_client.dart';
+import 'instance_transport.dart';
 import 'instance_error.dart';
 import 'instance_response_parser.dart';
 
