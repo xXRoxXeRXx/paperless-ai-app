@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/instance/processing_status.dart';
 import 'package:paperless_ai/core/upload/upload_queue_store.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_item.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_item_codec.dart';
@@ -121,5 +122,58 @@ void main() {
         reason: id,
       );
     }
+  });
+
+  group('a Paperless-ngx task', () {
+    UploadItem item(UploadPhase phase) => UploadItem(
+      id: 't',
+      fileName: 'T.pdf',
+      createdAt: DateTime.fromMillisecondsSinceEpoch(1000),
+      phase: phase,
+    );
+
+    UploadItem roundTrip(UploadItem original) => restoreUploadItem(
+      PersistedUploadItem.tryParse(
+        jsonDecode(jsonEncode(persistUploadItem(original).toJson())),
+      )!,
+      staging: staging,
+      stagedExists: false,
+    );
+
+    test('being followed keeps its task id', () {
+      final stored = persistUploadItem(
+        item(const ProcessingPhase(null, taskId: 'uuid-1')),
+      );
+      expect(stored.toJson(), {
+        'id': 't',
+        'fileName': 'T.pdf',
+        'kind': 'processing',
+        'createdAtMs': 1000,
+        'taskId': 'uuid-1',
+      });
+
+      final phase =
+          roundTrip(
+                item(
+                  const ProcessingPhase(
+                    null,
+                    taskId: 'uuid-1',
+                    checkFailures: 3,
+                  ),
+                ),
+              ).phase
+              as ProcessingPhase;
+      expect(phase.taskId, 'uuid-1');
+      expect(phase.documentId, isNull);
+      expect(phase.statusUnknown, isTrue);
+    });
+
+    test('that ended without a Document keeps how it ended', () {
+      for (final status in ProcessingStatus.values) {
+        final restored = roundTrip(item(StoredPhase(null, status: status)));
+        expect((restored.phase as StoredPhase).status, status);
+        expect(restored.openableDocumentId, isNull);
+      }
+    });
   });
 }

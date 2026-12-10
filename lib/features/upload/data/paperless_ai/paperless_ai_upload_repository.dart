@@ -42,6 +42,11 @@ class PaperlessAiUploadRepository implements UploadRepository {
     if (json is! Map || json['id'] is! int) throw const NotPaperlessAiError();
     return parsePaperlessAiProcessingStatus(json['status']);
   }
+
+  /// Not offered: Paperless-AI names the stored Document, not a task.
+  @override
+  Future<ProcessingUpdate?> fetchTaskStatus(String taskId) =>
+      throw UnsupportedError('Task status on Paperless-AI');
 }
 
 /// One entry of the upload answer's `results`; null when it is none of the

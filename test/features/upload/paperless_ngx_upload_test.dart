@@ -70,7 +70,12 @@ void main() {
       staging = FakeUploadStagingStore();
     });
 
-    test('an accepted file is handed on and its staged copy deleted', () async {
+    test('without the permission to view tasks, an accepted file is handed '
+        'on and its staged copy deleted', () async {
+      ngx.users[0] = _userWith({
+        'documents.view_document',
+        'documents.add_document',
+      });
       final container = await connected();
 
       await container.read(uploadControllerProvider.notifier).enqueue([
@@ -102,12 +107,102 @@ void main() {
         final item = container.read(uploadControllerProvider).items.single;
         expect(item.canRetry, isTrue);
         await controller.retry(item.id);
-        await _eventually(() => stageOf(container) == UploadStage.forwarded);
+        await _eventually(() => stageOf(container) == UploadStage.processing);
 
-        expect(stageOf(container), UploadStage.forwarded);
+        expect(stageOf(container), UploadStage.processing);
         expect(ngx.uploads.single.fileName, 'Bill.pdf');
       },
     );
+
+    group('Processing Status', () {
+      Future<(ProviderContainer, String)> uploaded() async {
+        final container = await connected();
+        await container.read(uploadControllerProvider.notifier).enqueue([
+          _pdf('Bill.pdf'),
+        ]);
+        await _eventually(() => stageOf(container) == UploadStage.processing);
+        expect(stageOf(container), UploadStage.processing);
+        return (container, ngx.uploads.single.taskId);
+      }
+
+      Future<void> check(ProviderContainer container) =>
+          container.read(uploadControllerProvider.notifier).checkStatusNow();
+
+      UploadItem itemOf(ProviderContainer c) =>
+          c.read(uploadControllerProvider).items.single;
+
+      test('follows the task until it succeeds, on 2.x', () async {
+        final (container, taskId) = await uploaded();
+
+        await check(container);
+        expect(stageOf(container), UploadStage.processing);
+
+        ngx.tasks[taskId] = {...ngx.tasks[taskId]!, 'status': 'STARTED'};
+        await check(container);
+        expect(stageOf(container), UploadStage.processing);
+
+        ngx.finishTask(taskId, relatedDocument: '42');
+        await check(container);
+        expect(stageOf(container), UploadStage.processed);
+        expect(itemOf(container).openableDocumentId, 42);
+
+        final polls = ngx.requests.where((r) => r.uri.path == '/api/tasks/');
+        expect(polls.first.uri.queryParameters, {'task_id': taskId});
+        expect(
+          ngx.requests.where((r) => r.uri.path.contains('acknowledge')),
+          isEmpty,
+        );
+      });
+
+      test('reads the Document id as a number on 3.x', () async {
+        final (container, taskId) = await uploaded();
+
+        ngx.finishTask(taskId, relatedDocument: 43);
+        await check(container);
+        expect(itemOf(container).openableDocumentId, 43);
+      });
+
+      test('a duplicate is skipped', () async {
+        final (container, taskId) = await uploaded();
+
+        ngx.finishTask(
+          taskId,
+          status: 'FAILURE',
+          result:
+              'Bill.pdf: Not consuming Bill.pdf: It is a duplicate of '
+              'Bill (#7)',
+        );
+        await check(container);
+        expect(stageOf(container), UploadStage.processingSkipped);
+      });
+
+      test('a failure fails processing', () async {
+        final (container, taskId) = await uploaded();
+
+        ngx.finishTask(taskId, status: 'FAILURE', result: 'OCR failed');
+        await check(container);
+        expect(stageOf(container), UploadStage.processingFailed);
+        expect(itemOf(container).openableDocumentId, isNull);
+      });
+
+      test('a revoked task fails processing', () async {
+        final (container, taskId) = await uploaded();
+
+        ngx.finishTask(taskId, status: 'REVOKED');
+        await check(container);
+        expect(stageOf(container), UploadStage.processingFailed);
+      });
+
+      test('the status is unknown after three failed checks', () async {
+        final (container, _) = await uploaded();
+        ngx.failRequest = (r) => r.uri.path == '/api/tasks/' ? 500 : null;
+
+        for (var i = 0; i < 3; i++) {
+          await check(container);
+        }
+        expect(stageOf(container), UploadStage.statusUnknown);
+      });
+    });
 
     test('a file type Paperless-ngx refuses is rejected', () async {
       final container = await connected();

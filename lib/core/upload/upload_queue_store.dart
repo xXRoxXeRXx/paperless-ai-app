@@ -42,6 +42,7 @@ class PersistedUploadItem {
     this.fileLength,
     this.idempotencyKey,
     this.documentId,
+    this.taskId,
     this.errorMessage,
     this.afterLostAnswer = false,
   });
@@ -59,6 +60,10 @@ class PersistedUploadItem {
   final int? fileLength;
   final String? idempotencyKey;
   final int? documentId;
+
+  /// The Paperless-ngx task followed for its Processing Status; null for
+  /// queues stored before it was kept.
+  final String? taskId;
   final String? errorMessage;
   final bool afterLostAnswer;
 
@@ -72,6 +77,7 @@ class PersistedUploadItem {
     if (fileLength != null) 'fileLength': fileLength,
     if (idempotencyKey != null) 'idempotencyKey': idempotencyKey,
     if (documentId != null) 'documentId': documentId,
+    if (taskId != null) 'taskId': taskId,
     if (errorMessage != null) 'errorMessage': errorMessage,
     if (afterLostAnswer) 'afterLostAnswer': true,
   };
@@ -102,6 +108,7 @@ class PersistedUploadItem {
           ? json['idempotencyKey'] as String
           : null,
       documentId: json['documentId'] is int ? json['documentId'] as int : null,
+      taskId: json['taskId'] is String ? json['taskId'] as String : null,
       errorMessage: json['errorMessage'] is String
           ? json['errorMessage'] as String
           : null,
@@ -121,6 +128,7 @@ class PersistedUploadItem {
       other.fileLength == fileLength &&
       other.idempotencyKey == idempotencyKey &&
       other.documentId == documentId &&
+      other.taskId == taskId &&
       other.errorMessage == errorMessage &&
       other.afterLostAnswer == afterLostAnswer;
 
@@ -135,6 +143,7 @@ class PersistedUploadItem {
     fileLength,
     idempotencyKey,
     documentId,
+    taskId,
     errorMessage,
     afterLostAnswer,
   );

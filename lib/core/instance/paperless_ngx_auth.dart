@@ -134,6 +134,10 @@ const ngxChangeDocumentPermission = 'documents.change_document';
 /// `documents.delete_document`: may delete Documents.
 const ngxDeleteDocumentPermission = 'documents.delete_document';
 
+/// `documents.view_paperlesstask`: may read tasks, such as the one
+/// consuming an upload.
+const ngxViewTaskPermission = 'documents.view_paperlesstask';
+
 /// `documents.view_sharelink`, `documents.add_sharelink`,
 /// `documents.delete_sharelink`: may list, create and revoke Share Links.
 const ngxViewShareLinkPermission = 'documents.view_sharelink';

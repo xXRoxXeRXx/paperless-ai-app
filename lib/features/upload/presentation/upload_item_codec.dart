@@ -34,6 +34,10 @@ PersistedUploadItem persistUploadItem(UploadItem item) {
       DuplicatePhase(:final documentId) => documentId,
       _ => item.storedDocumentId,
     },
+    taskId: switch (item.phase) {
+      ProcessingPhase(:final taskId) => taskId,
+      _ => null,
+    },
     errorMessage: errorMessage,
     afterLostAnswer: afterLostAnswer,
   );
@@ -68,6 +72,8 @@ UploadItem restoreUploadItem(
   }
 
   final documentId = persisted.documentId;
+  final taskId = persisted.taskId;
+  final followable = documentId != null || taskId != null;
   final phase = switch (persisted.kind) {
     PersistedUploadKind.waiting ||
     PersistedUploadKind.sending => switch (request()) {
@@ -84,24 +90,31 @@ UploadItem restoreUploadItem(
       reason: persisted.errorMessage,
       afterLostAnswer: persisted.afterLostAnswer,
     ),
-    PersistedUploadKind.processing when documentId != null => ProcessingPhase(
+    PersistedUploadKind.processing when followable => ProcessingPhase(
       documentId,
+      taskId: taskId,
     ),
-    PersistedUploadKind.statusUnknown when documentId != null =>
-      ProcessingPhase(documentId, checkFailures: UploadItem.maxCheckFailures),
+    PersistedUploadKind.statusUnknown when followable => ProcessingPhase(
+      documentId,
+      taskId: taskId,
+      checkFailures: UploadItem.maxCheckFailures,
+    ),
     PersistedUploadKind.stored when documentId != null => StoredPhase(
       documentId,
     ),
-    PersistedUploadKind.processed when documentId != null => StoredPhase(
+    // A Paperless-ngx task may end without naming its Document.
+    PersistedUploadKind.processed => StoredPhase(
       documentId,
       status: ProcessingStatus.processed,
     ),
-    PersistedUploadKind.processingFailed when documentId != null => StoredPhase(
+    PersistedUploadKind.processingFailed => StoredPhase(
       documentId,
       status: ProcessingStatus.failed,
     ),
-    PersistedUploadKind.processingSkipped when documentId != null =>
-      StoredPhase(documentId, status: ProcessingStatus.skipped),
+    PersistedUploadKind.processingSkipped => StoredPhase(
+      documentId,
+      status: ProcessingStatus.skipped,
+    ),
     PersistedUploadKind.duplicate => DuplicatePhase(documentId),
     PersistedUploadKind.rejected => RejectedPhase(persisted.errorMessage),
     PersistedUploadKind.forwarded => const ForwardedPhase(),

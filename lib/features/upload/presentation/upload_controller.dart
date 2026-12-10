@@ -263,7 +263,10 @@ class UploadController extends Notifier<UploadQueueState> {
 
   /// The phase a retryable item in [phase] is retried from.
   static UploadPhase _resetForRetry(UploadPhase phase) => switch (phase) {
-    ProcessingPhase(:final documentId) => ProcessingPhase(documentId),
+    ProcessingPhase(:final documentId, :final taskId) => ProcessingPhase(
+      documentId,
+      taskId: taskId,
+    ),
     SendFailedPhase(:final request?, :final error, :final afterLostAnswer) =>
       WaitingPhase(
         request,
@@ -373,6 +376,10 @@ class UploadController extends Notifier<UploadQueueState> {
           reason: reason,
           afterLostAnswer: afterLostAnswer,
         ),
+        UploadForwarded(:final taskId?) when _canTrack() => ProcessingPhase(
+          null,
+          taskId: taskId,
+        ),
         UploadForwarded() => const ForwardedPhase(),
       };
       _update(item.id, (_) => phase);
@@ -442,17 +449,25 @@ class UploadController extends Notifier<UploadQueueState> {
     var ended = false;
     try {
       for (final item in pending) {
-        final id = item.storedDocumentId!;
+        final followed = item.phase as ProcessingPhase;
+        final id = followed.documentId;
+        final taskId = followed.taskId;
         try {
-          final status = await repository.fetchStatus(id);
+          final ProcessingUpdate? update;
+          if (taskId != null) {
+            update = await repository.fetchTaskStatus(taskId);
+          } else {
+            final status = await repository.fetchStatus(id!);
+            update = status == null ? null : ProcessingUpdate(status);
+          }
           if (!_isCurrent(repository)) return;
           _updateProcessing(
             item.id,
-            (_) => status == null
-                ? ProcessingPhase(id)
-                : StoredPhase(id, status: status),
+            (_) => update == null
+                ? ProcessingPhase(id, taskId: taskId)
+                : StoredPhase(update.documentId ?? id, status: update.status),
           );
-          if (status != null) ended = true;
+          if (update != null) ended = true;
         } on InstanceError catch (error) {
           if (!_isCurrent(repository)) return;
           _updateProcessing(
@@ -461,7 +476,11 @@ class UploadController extends Notifier<UploadQueueState> {
                 // Gone, or no longer readable: nothing left to follow.
                 ? StoredPhase(id)
                 // Unreachable for now: tried again later, then given up.
-                : ProcessingPhase(id, checkFailures: phase.checkFailures + 1),
+                : ProcessingPhase(
+                    id,
+                    taskId: taskId,
+                    checkFailures: phase.checkFailures + 1,
+                  ),
           );
         }
       }

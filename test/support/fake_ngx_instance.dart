@@ -35,6 +35,7 @@ const allNgxDocumentPermissions = {
   'documents.view_sharelink',
   'documents.add_sharelink',
   'documents.delete_sharelink',
+  'documents.view_paperlesstask',
 };
 
 /// One Share Link of a [FakeNgxInstance].
@@ -678,6 +679,12 @@ class FakeNgxInstance implements HttpClientAdapter {
       r'/api/documents/(\d+)/notes/',
       'documents.delete_note',
       (f, o, m, u) => f._document(m, (d) => f._deleteNote(o, d)),
+    ),
+    _NgxRoute(
+      'GET',
+      r'/api/tasks/',
+      'documents.view_paperlesstask',
+      (f, o, m, u) => _json(200, [?f.tasks[o.uri.queryParameters['task_id']]]),
     ),
     _NgxRoute(
       'GET',
@@ -1404,7 +1411,37 @@ class FakeNgxInstance implements HttpClientAdapter {
         taskId: taskId,
       ),
     );
+    tasks[taskId] = {
+      'id': tasks.length + 1,
+      'task_id': taskId,
+      'task_file_name': file.filename,
+      'type': 'file',
+      'status': 'PENDING',
+      'result': null,
+      'acknowledged': false,
+      'related_document': null,
+    };
     return _json(200, taskId);
+  }
+
+  /// The tasks by UUID, as `GET /api/tasks/` lists them; an upload adds a
+  /// `PENDING` one.
+  final Map<String, Map<String, Object?>> tasks = {};
+
+  /// Ends the task [taskId] with [status], its [result] text and the
+  /// [relatedDocument] (a string on 2.x, a number on 3.x).
+  void finishTask(
+    String taskId, {
+    String status = 'SUCCESS',
+    String? result,
+    Object? relatedDocument,
+  }) {
+    tasks[taskId] = {
+      ...tasks[taskId]!,
+      'status': status,
+      'result': result,
+      'related_document': relatedDocument,
+    };
   }
 
   static Map<String, Object?> _jsonBody(RequestOptions options) {

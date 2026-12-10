@@ -47,10 +47,24 @@ class UploadFailed extends UploadResult {
 }
 
 /// Handed on to Paperless-ngx, which processes it on its own: in Companion
-/// Mode, or uploaded to a Paperless-ngx Instance directly. There is nothing
-/// to follow.
+/// Mode, or uploaded to a Paperless-ngx Instance directly.
 class UploadForwarded extends UploadResult {
-  const UploadForwarded();
+  const UploadForwarded({this.taskId});
+
+  /// The UUID of the Paperless-ngx task that consumes the file, whose
+  /// Processing Status [UploadRepository.fetchTaskStatus] reads; null in
+  /// Companion Mode.
+  final String? taskId;
+}
+
+/// How processing of an upload ended, read from a task.
+class ProcessingUpdate {
+  const ProcessingUpdate(this.status, {this.documentId});
+
+  final ProcessingStatus status;
+
+  /// The Document it was stored as, when the Instance names it.
+  final int? documentId;
 }
 
 /// Adds Documents to the Instance and reads their Processing Status. One
@@ -73,6 +87,10 @@ abstract interface class UploadRepository {
   /// The Processing Status of Document [documentId]; null while it is
   /// still pending.
   Future<ProcessingStatus?> fetchStatus(int documentId);
+
+  /// How the task [taskId] of an [UploadForwarded] upload ended; null while
+  /// it is still pending.
+  Future<ProcessingUpdate?> fetchTaskStatus(String taskId);
 }
 
 /// The repository for the current connection; null while disconnected.

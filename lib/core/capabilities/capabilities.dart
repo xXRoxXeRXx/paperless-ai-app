@@ -98,6 +98,7 @@ class Capabilities {
     this.shareLinksAvailable = false,
     this.shareLinkListAvailable = false,
     this.shareLinksRevocable = true,
+    this.canViewTasks = false,
     this.calendar = Access.disabledOnInstance,
     this.trash = Access.disabledOnInstance,
     this.libraries = const [],
@@ -241,6 +242,7 @@ class Capabilities {
           may(ngxViewShareLinkPermission) && may(ngxAddShareLinkPermission),
       shareLinkListAvailable: may(ngxViewShareLinkPermission),
       shareLinksRevocable: may(ngxDeleteShareLinkPermission),
+      canViewTasks: may(ngxViewTaskPermission),
       noteRights: NoteRights(
         read: readNotes,
         add: readNotes && changeForNotes && may(ngxAddNotePermission),
@@ -377,11 +379,17 @@ class Capabilities {
   bool canManageMetadataItem({int? libraryId}) =>
       canManageMetadata && _hasLibraryAccess(uploadLibraries, libraryId);
 
+  /// On Paperless-ngx: `documents.view_paperlesstask`, which reading an
+  /// upload's task needs.
+  final bool canViewTasks;
+
   /// The Processing Status of an uploaded Document can be followed: the
   /// Built-in Archive returns the stored Document and the key may read it.
-  /// Companion Mode returns no Document to follow.
-  bool get canTrackProcessing =>
-      _isPaperlessAi && archiveMode == ArchiveMode.builtIn && canRead;
+  /// Companion Mode returns no Document to follow. Paperless-ngx returns
+  /// the upload's task, which the user may read with [canViewTasks].
+  bool get canTrackProcessing => _isPaperlessAi
+      ? archiveMode == ArchiveMode.builtIn && canRead
+      : canRead && canViewTasks;
 
   /// Whether several Documents may be downloaded as one ZIP: the user may
   /// read Documents, and on Paperless-AI the Instance is 4.8.1+

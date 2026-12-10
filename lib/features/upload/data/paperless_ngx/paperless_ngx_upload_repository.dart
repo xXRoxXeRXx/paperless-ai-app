@@ -17,8 +17,8 @@ class PaperlessNgxUploadRepository implements UploadRepository {
 
   /// `POST /api/documents/post_document/` with one [file] (multipart field
   /// `document`). Paperless-ngx answers with the UUID of the task that
-  /// consumes the file, which is [UploadForwarded]: there is no Processing
-  /// Status to follow. A refused file (400, such as an unsupported type) is
+  /// consumes the file: [UploadForwarded] with that task, whose Processing
+  /// Status [fetchTaskStatus] reads. A refused file (400, such as an unsupported type) is
   /// [UploadRejected] with the Instance's reason. [idempotencyKey] is not
   /// sent (see the class comment).
   @override
@@ -45,12 +45,48 @@ class PaperlessNgxUploadRepository implements UploadRepository {
     if (json is! String || json.trim().isEmpty) {
       throw const NotPaperlessAiError();
     }
-    return const UploadForwarded();
+    return UploadForwarded(taskId: json.trim());
   }
 
-  /// Not offered: Paperless-ngx returns no Document to follow (see
-  /// `Capabilities.canTrackProcessing`).
+  /// Not offered: Paperless-ngx's Processing Status is read from the
+  /// upload's task ([fetchTaskStatus]).
   @override
   Future<ProcessingStatus?> fetchStatus(int documentId) =>
-      throw UnsupportedError('Processing Status on Paperless-ngx');
+      throw UnsupportedError('Processing Status by Document on Paperless-ngx');
+
+  /// `GET /api/tasks/?task_id=<uuid>`: a list of none or one task. The task
+  /// is not acknowledged, so the Paperless-ngx web app still lists it.
+  @override
+  Future<ProcessingUpdate?> fetchTaskStatus(String taskId) async {
+    final json = await _client.getJson(
+      '/api/tasks/',
+      query: {'task_id': taskId},
+    );
+    if (json is! List) throw const NotPaperlessAiError();
+    return json.isEmpty ? null : parsePaperlessNgxTask(json.first);
+  }
+}
+
+/// How a Paperless-ngx task ended; null while `PENDING` or `STARTED` (or
+/// any status the app does not know). A `FAILURE` whose `result` names a
+/// duplicate is [ProcessingStatus.skipped]; `related_document` is a string
+/// on 2.x and a number on 3.x.
+ProcessingUpdate? parsePaperlessNgxTask(Object? json) {
+  if (json is! Map) return null;
+  final result = json['result'];
+  return switch (json['status']) {
+    'SUCCESS' => ProcessingUpdate(
+      ProcessingStatus.processed,
+      documentId: switch (json['related_document']) {
+        final int id => id,
+        final String id => int.tryParse(id.trim()),
+        _ => null,
+      },
+    ),
+    'FAILURE'
+        when result is String && result.toLowerCase().contains('duplicate') =>
+      const ProcessingUpdate(ProcessingStatus.skipped),
+    'FAILURE' || 'REVOKED' => const ProcessingUpdate(ProcessingStatus.failed),
+    _ => null,
+  };
 }

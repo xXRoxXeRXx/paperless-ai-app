@@ -122,7 +122,6 @@ void main() {
       expect(caps.archiveChat, unsupported);
       expect(caps.documentChat, unsupported);
       expect(caps.calendar, unsupported);
-      expect(caps.canTrackProcessing, isFalse);
       expect(caps.hasLibraries, isFalse);
       expect(caps.libraries, isEmpty);
     },
@@ -387,6 +386,22 @@ void main() {
     final none = caps({});
     expect(none.canShareLinks(), isFalse);
     expect(none.shareLinksOverview, isFalse);
+  });
+
+  test('following uploads needs the permission to view tasks', () {
+    Capabilities caps(Set<String> permissions) => Capabilities.deriveNgx(
+      PaperlessNgxProfile(
+        user: const SessionUser(username: 'casey'),
+        permissions: permissions,
+      ),
+    );
+    expect(
+      caps({ngxViewDocumentPermission, ngxViewTaskPermission})
+          .canTrackProcessing,
+      isTrue,
+    );
+    expect(caps({ngxViewDocumentPermission}).canTrackProcessing, isFalse);
+    expect(caps({ngxViewTaskPermission}).canTrackProcessing, isFalse);
   });
 
   test('the trash needs the delete permission', () {
