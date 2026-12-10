@@ -49,7 +49,7 @@ void main() {
     final container = makeContainer();
     await connect(container);
 
-    final items = await container.read(trashProvider.future);
+    final items = (await container.read(trashProvider.future)).items;
 
     expect(items.map((d) => d.id), [10, 11]);
   });
@@ -76,7 +76,7 @@ void main() {
 
     expect(outcome, isA<TrashActionCompleted>());
     expect((outcome as TrashActionCompleted).result.succeeded, [10]);
-    expect(container.read(trashProvider).value?.map((d) => d.id), [11]);
+    expect(container.read(trashProvider).value?.items.map((d) => d.id), [11]);
 
     await container.read(documentListProvider.future);
     await container.read(recentDocumentsPageProvider.future);
@@ -105,7 +105,7 @@ void main() {
       final result = (outcome as TrashActionCompleted).result;
       expect(result.succeeded, [10]);
       expect(result.failedIds, [11]);
-      expect(container.read(trashProvider).value?.map((d) => d.id), [11]);
+      expect(container.read(trashProvider).value?.items.map((d) => d.id), [11]);
     },
   );
 
@@ -125,7 +125,10 @@ void main() {
 
       expect(outcome, isA<TrashActionFailed>());
       expect((outcome as TrashActionFailed).error, isA<UnreachableError>());
-      expect(container.read(trashProvider).value?.map((d) => d.id), [10, 11]);
+      expect(container.read(trashProvider).value?.items.map((d) => d.id), [
+        10,
+        11,
+      ]);
     },
   );
 

@@ -74,7 +74,10 @@ void main() {
 
   group('TrashRepository', () {
     test('fetchTrash returns trashed Documents from GET /api/trash', () async {
-      final items = await repository.fetchTrash();
+      final page = await repository.fetchTrash();
+      final items = page.items;
+
+      expect(page.total, 2);
 
       expect(items.map((d) => d.id), [10, 11]);
       expect(items.first.deletedBy, 'anna');
@@ -113,6 +116,16 @@ void main() {
       expect(await cache.read('thumb/10'), isNull);
       expect(await cache.read('file/11'), isNotNull);
       expect(await cache.read('thumb/11'), isNotNull);
+    });
+
+    test('emptyTrash purges the listed Documents by id', () async {
+      await cache.write('file/10', Uint8List.fromList([1, 2]));
+
+      final result = await repository.emptyTrash(listedIds: [10]);
+
+      expect(result.succeeded, [10]);
+      expect(instance.trashedDocuments.map((t) => t.document.id), [11]);
+      expect(await cache.read('file/10'), isNull);
     });
   });
 }

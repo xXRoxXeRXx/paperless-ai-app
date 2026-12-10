@@ -43,8 +43,10 @@ void main() {
   });
 
   test('lists the trash with deletion and removal times', () async {
-    final items = await repository().fetchTrash();
+    final page = await repository().fetchTrash();
+    final items = page.items;
 
+    expect(page.total, 2);
     expect(items.map((i) => i.id), [11, 10]);
     expect(items.last.title, 'Old invoice');
     expect(items.last.deletedAt, DateTime.utc(2026, 11, 20, 14, 30).toLocal());
@@ -56,7 +58,7 @@ void main() {
 
   test('removal follows the trash_delay setting', () async {
     ngx.uiSettings = {'trash_delay': 7};
-    final items = await repository().fetchTrash();
+    final items = (await repository().fetchTrash()).items;
 
     expect(items.last.purgeAt, DateTime.utc(2026, 11, 27, 14, 30).toLocal());
   });
@@ -89,6 +91,58 @@ void main() {
     });
     expect(ngx.trashed.map((d) => d.id), [11, 12]);
     expect(await cache.read(DocumentBinaryCache.fileKey(10)), isNull);
+  });
+
+  group('with more than one page in the trash', () {
+    setUp(() {
+      ngx.trashed = [
+        for (var id = 100; id < 400; id++)
+          trashed(id, 'Document $id', '2026-11-20T14:30:00Z'),
+        trashed(12, 'Not mine', '2026-11-26T08:00:00Z', owner: 9),
+      ];
+    });
+
+    test('lists one page with the total', () async {
+      final page = await repository().fetchTrash();
+
+      expect(page.items, hasLength(TrashRepository.maxLimit));
+      expect(page.total, 300);
+    });
+
+    test('empties the whole trash without ids', () async {
+      final page = await repository().fetchTrash();
+      await cache.write(
+        DocumentBinaryCache.fileKey(100),
+        Uint8List.fromList([1, 2, 3]),
+      );
+      ngx.requests.clear();
+
+      final result = await repository().emptyTrash(
+        listedIds: [for (final item in page.items) item.id],
+      );
+
+      expect(ngx.requests.single.data, {'action': 'empty'});
+      expect(result.succeeded, hasLength(300));
+      expect(result.succeeded, containsAll([100, 399]));
+      expect(ngx.trashed.map((d) => d.id), [12]);
+      expect(await cache.read(DocumentBinaryCache.fileKey(100)), isNull);
+    });
+  });
+
+  test('emptying without the permission is explained', () async {
+    ngx.users[0] = FakeNgxUser(
+      id: 3,
+      username: FakeNgxInstance.validUsername,
+      password: FakeNgxInstance.validPassword,
+      token: FakeNgxInstance.validToken,
+      permissions: const {'documents.view_document'},
+    );
+
+    await expectLater(
+      repository().emptyTrash(listedIds: [10]),
+      throwsA(isA<NoSelectedDocumentPermissionError>()),
+    );
+    expect(ngx.trashed, hasLength(3));
   });
 
   test('a refusal fails all Documents', () async {

@@ -29,11 +29,11 @@ final class TrashActionFailed extends TrashActionOutcome {
 
 /// Loads the Instance's Trash and coordinates restore and permanent-delete
 /// actions with the rest of the app's cached state.
-class TrashController extends AsyncNotifier<List<TrashedDocument>> {
+class TrashController extends AsyncNotifier<TrashPage> {
   @override
-  Future<List<TrashedDocument>> build() async {
+  Future<TrashPage> build() async {
     final repository = ref.watch(trashRepositoryProvider);
-    if (repository == null) return const [];
+    if (repository == null) return const TrashPage(items: [], total: 0);
     return repository.fetchTrash();
   }
 
@@ -42,8 +42,8 @@ class TrashController extends AsyncNotifier<List<TrashedDocument>> {
   Future<void> refresh() async {
     final repository = ref.read(trashRepositoryProvider);
     if (repository == null) return;
-    final items = await repository.fetchTrash();
-    if (ref.mounted) state = AsyncData(items);
+    final page = await repository.fetchTrash();
+    if (ref.mounted) state = AsyncData(page);
   }
 
   /// Restores [ids] from Trash back into their Libraries and invalidates
@@ -57,8 +57,20 @@ class TrashController extends AsyncNotifier<List<TrashedDocument>> {
 
   /// Permanently deletes [ids] from Trash and invalidates their cached
   /// detail, file, thumbnail, and Document Chat state.
-  Future<TrashActionOutcome> purge(List<int> ids) => _runAction(
-    (repo) => repo.purge(ids),
+  Future<TrashActionOutcome> purge(List<int> ids) =>
+      _runPurge((repo) => repo.purge(ids));
+
+  /// Empties the whole Trash, also the Documents beyond the listed page
+  /// where the Instance can (see [TrashRepository.emptyTrash]), with the
+  /// same invalidation as [purge]. [listedIds] are the listed Documents
+  /// the user may delete.
+  Future<TrashActionOutcome> emptyTrash(List<int> listedIds) =>
+      _runPurge((repo) => repo.emptyTrash(listedIds: listedIds));
+
+  Future<TrashActionOutcome> _runPurge(
+    Future<TrashActionResult> Function(TrashRepository repo) call,
+  ) => _runAction(
+    call,
     onSucceeded: (succeeded) async {
       ref.read(documentInvalidationProvider).documentsPurged(succeeded);
       for (final id in succeeded) {
@@ -95,19 +107,28 @@ class TrashController extends AsyncNotifier<List<TrashedDocument>> {
     return TrashActionCompleted(result);
   }
 
+  /// Drops [ids] from the list and from the total; ids beyond the listed
+  /// page count too, as they left the Trash all the same.
   void _removeLocally(List<int> ids) {
     final current = state.value;
     if (current == null) return;
     final removed = ids.toSet();
-    state = AsyncData([
-      for (final item in current)
+    final items = [
+      for (final item in current.items)
         if (!removed.contains(item.id)) item,
-    ]);
+    ];
+    final total = current.total - removed.length;
+    state = AsyncData(
+      TrashPage(
+        items: items,
+        total: total > items.length ? total : items.length,
+      ),
+    );
   }
 }
 
 final trashProvider =
-    AsyncNotifierProvider.autoDispose<TrashController, List<TrashedDocument>>(
+    AsyncNotifierProvider.autoDispose<TrashController, TrashPage>(
       TrashController.new,
       retry: (_, _) => null,
     );

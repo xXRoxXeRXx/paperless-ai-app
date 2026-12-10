@@ -111,12 +111,11 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
     }
   }
 
-  Future<void> _emptyTrash(List<int> purgeableIds) async {
+  /// Empties the Trash: [count] Documents, the listed [purgeableIds] and
+  /// every one beyond the listed page.
+  Future<void> _emptyTrash(List<int> purgeableIds, {required int count}) async {
     if (purgeableIds.isEmpty || _actionBusy) return;
-    final confirmed = await confirmEmptyTrash(
-      context,
-      count: purgeableIds.length,
-    );
+    final confirmed = await confirmEmptyTrash(context, count: count);
     if (!confirmed || !mounted) return;
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -124,7 +123,7 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
     try {
       final outcome = await ref
           .read(trashProvider.notifier)
-          .purge(purgeableIds);
+          .emptyTrash(purgeableIds);
       showAppSnackBar(messenger, trashPurgeMessage(l10n, outcome));
     } finally {
       if (mounted) setState(() => _actionBusy = false);
@@ -139,7 +138,8 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
     final trashAsync = caps != null && caps.trash.isAvailable
         ? ref.watch(trashProvider)
         : null;
-    final items = trashAsync?.value ?? const <TrashedDocument>[];
+    final trash = trashAsync?.value;
+    final items = trash?.items ?? const <TrashedDocument>[];
     final multiselect = ref.watch(trashMultiselectProvider);
     final busy = _actionBusy || multiselect.isBusy;
 
@@ -155,6 +155,9 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
             for (final item in items)
               if (caps.canPurgeDocument(libraryId: item.libraryId)) item.id,
           ];
+    // Emptying also reaches the Documents beyond the listed page.
+    final emptyCount =
+        purgeableAllIds.length + (trash?.total ?? 0) - items.length;
     final selectedRestorableIds = caps == null
         ? const <int>[]
         : [
@@ -240,7 +243,8 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
                       tooltip: l10n.trashEmptyAction,
                       onPressed: busy
                           ? null
-                          : () => _emptyTrash(purgeableAllIds),
+                          : () =>
+                                _emptyTrash(purgeableAllIds, count: emptyCount),
                     ),
                 ],
               ),
@@ -258,7 +262,7 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
   Widget _buildBody(
     BuildContext context, {
     required AsyncValue<Capabilities?> capsAsync,
-    required AsyncValue<List<TrashedDocument>>? trashAsync,
+    required AsyncValue<TrashPage>? trashAsync,
     required TrashMultiselectState multiselect,
     required bool busy,
   }) {
@@ -298,7 +302,7 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
         onAction: () => ref.invalidate(trashProvider),
       );
     }
-    final items = state.value ?? const <TrashedDocument>[];
+    final items = state.value?.items ?? const <TrashedDocument>[];
     if (items.isEmpty) {
       return AppRefresh(
         onRefresh: _refresh,

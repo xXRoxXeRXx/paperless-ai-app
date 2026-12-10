@@ -13,19 +13,18 @@ class PaperlessAiTrashRepository implements TrashRepository {
   final InstanceClient _client;
   final AppCache _cache;
 
-  /// `GET /api/trash`.
+  /// `GET /api/trash`. It reports no total, so the total is what it lists.
   @override
-  Future<List<TrashedDocument>> fetchTrash({
-    int limit = TrashRepository.maxLimit,
-  }) async {
+  Future<TrashPage> fetchTrash({int limit = TrashRepository.maxLimit}) async {
     final json = await _client.getJson(
       '/api/trash',
       query: {'limit': '$limit'},
     );
-    return [
+    final items = [
       if (json is List)
         for (final item in json) ?parsePaperlessAiTrashedDocument(item),
     ];
+    return TrashPage(items: items, total: items.length);
   }
 
   /// `POST /api/documents/bulk` (`action: 'restore'`): back into their
@@ -55,6 +54,11 @@ class PaperlessAiTrashRepository implements TrashRepository {
     }
     return result;
   }
+
+  /// Paperless-AI purges by id only: [purge] of [listedIds].
+  @override
+  Future<TrashActionResult> emptyTrash({required List<int> listedIds}) =>
+      purge(listedIds);
 
   static TrashActionResult _parseActionResult(List<int> ids, Object? json) {
     final failed = <TrashActionFailure>[];

@@ -159,7 +159,7 @@ void main() {
       client: client,
       cache: FakeAppCache(),
     );
-    expect((await repo.fetchTrash()).single.id, 10);
+    expect((await repo.fetchTrash()).items.single.id, 10);
     final result = await repo.restore([10]);
     expect(result.failed, isEmpty);
     expect(ngx.trashed, isEmpty);

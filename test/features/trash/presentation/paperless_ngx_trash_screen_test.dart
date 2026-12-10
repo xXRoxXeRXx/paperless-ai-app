@@ -96,6 +96,33 @@ void main() {
     );
   });
 
+  testWidgets('empties Documents beyond the listed page too', (tester) async {
+    final ngx = _instance()
+      ..trashed = [
+        for (var id = 100; id < 400; id++)
+          FakeNgxDocument(
+            id: id,
+            title: 'Document $id',
+            owner: null,
+            deletedAt: '2026-12-01T10:00:00Z',
+          ),
+      ];
+    await _openTrash(tester, ngx);
+
+    await tester.tap(find.byTooltip('Empty trash'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('All 300 documents in Trash'), findsOneWidget);
+    await tester.tap(find.text('Delete forever'));
+    await tester.pumpAndSettle();
+
+    final empty = ngx.requests.lastWhere(
+      (r) => r.method == 'POST' && r.uri.path == '/api/trash/',
+    );
+    expect(empty.data, {'action': 'empty'});
+    expect(ngx.trashed, isEmpty);
+    expect(find.text('300 documents deleted forever.'), findsOneWidget);
+  });
+
   testWidgets('a refusal is explained and keeps the Documents', (tester) async {
     final ngx = _instance();
     await _openTrash(tester, ngx);

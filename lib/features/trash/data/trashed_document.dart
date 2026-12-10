@@ -47,3 +47,15 @@ class TrashActionResult {
   bool get allSucceeded => failed.isEmpty;
   bool get noneSucceeded => succeeded.isEmpty;
 }
+
+/// The trashed Documents one `TrashRepository.fetchTrash` lists, and how
+/// many Documents the Trash holds in all.
+class TrashPage {
+  const TrashPage({required this.items, required this.total});
+
+  final List<TrashedDocument> items;
+
+  /// Every Document in the Trash, including those beyond [items]; never
+  /// fewer than [items].
+  final int total;
+}
