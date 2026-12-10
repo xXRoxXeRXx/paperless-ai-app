@@ -225,6 +225,7 @@ class FakeNgxItem {
     required this.name,
     this.color,
     this.dataType,
+    this.extraData,
     this.userCanChange = true,
     this.parent,
   });
@@ -243,6 +244,7 @@ class FakeNgxItem {
     name: name,
     color: color ?? this.color,
     dataType: dataType,
+    extraData: extraData,
     userCanChange: userCanChange,
     parent: parent,
   );
@@ -252,6 +254,10 @@ class FakeNgxItem {
 
   /// Custom Fields only, such as `string` or `monetary`.
   final String? dataType;
+
+  /// Custom Fields only: `extra_data`, such as `select_options` or
+  /// `default_currency`; no options when null.
+  final Map<String, Object?>? extraData;
 }
 
 /// One file `POST /api/documents/post_document/` received.
@@ -768,7 +774,7 @@ class FakeNgxInstance implements HttpClientAdapter {
             'id': c.id,
             'name': c.name,
             'data_type': c.dataType ?? 'string',
-            'extra_data': const {'select_options': <Object?>[]},
+            'extra_data': c.extraData ?? const {'select_options': <Object?>[]},
             'document_count': f.documents
                 .where((d) => d.customFields.any((v) => v['field'] == c.id))
                 .length,
