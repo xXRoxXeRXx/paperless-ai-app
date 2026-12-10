@@ -35,18 +35,23 @@ class PaperlessAiUploadRepository implements UploadRepository {
     return result;
   }
 
-  /// `GET /api/documents/<id>`.
+  /// `GET /api/documents/<id>` of a [DocumentTarget]. Paperless-AI names
+  /// the stored Document, never a task: a [TaskTarget] is [NotFoundError].
   @override
-  Future<ProcessingStatus?> fetchStatus(int documentId) async {
+  Future<ProcessingUpdate?> fetchProcessingUpdate(
+    ProcessingTarget target,
+  ) async {
+    final documentId = switch (target) {
+      DocumentTarget(:final documentId) => documentId,
+      TaskTarget() => throw const NotFoundError(),
+    };
     final json = await _client.getJson('/api/documents/$documentId');
     if (json is! Map || json['id'] is! int) throw const NotPaperlessAiError();
-    return parsePaperlessAiProcessingStatus(json['status']);
+    final status = parsePaperlessAiProcessingStatus(json['status']);
+    return status == null
+        ? null
+        : ProcessingUpdate(status, documentId: documentId);
   }
-
-  /// Not offered: Paperless-AI names the stored Document, not a task.
-  @override
-  Future<ProcessingUpdate?> fetchTaskStatus(String taskId) =>
-      throw UnsupportedError('Task status on Paperless-AI');
 }
 
 /// One entry of the upload answer's `results`; null when it is none of the

@@ -35,7 +35,7 @@ PersistedUploadItem persistUploadItem(UploadItem item) {
       _ => item.storedDocumentId,
     },
     taskId: switch (item.phase) {
-      ProcessingPhase(:final taskId) => taskId,
+      ProcessingPhase(target: TaskTarget(:final taskId)) => taskId,
       _ => null,
     },
     errorMessage: errorMessage,
@@ -72,8 +72,14 @@ UploadItem restoreUploadItem(
   }
 
   final documentId = persisted.documentId;
-  final taskId = persisted.taskId;
-  final followable = documentId != null || taskId != null;
+  // Stored as `taskId` or `documentId`, the shape kept since before
+  // ProcessingTarget; a task wins, as its Document is only known once it
+  // ended.
+  final target = switch ((persisted.taskId, documentId)) {
+    (final String taskId, _) => TaskTarget(taskId),
+    (null, final int id) => DocumentTarget(id),
+    _ => null,
+  };
   final phase = switch (persisted.kind) {
     PersistedUploadKind.waiting ||
     PersistedUploadKind.sending => switch (request()) {
@@ -90,13 +96,11 @@ UploadItem restoreUploadItem(
       reason: persisted.errorMessage,
       afterLostAnswer: persisted.afterLostAnswer,
     ),
-    PersistedUploadKind.processing when followable => ProcessingPhase(
-      documentId,
-      taskId: taskId,
+    PersistedUploadKind.processing when target != null => ProcessingPhase(
+      target,
     ),
-    PersistedUploadKind.statusUnknown when followable => ProcessingPhase(
-      documentId,
-      taskId: taskId,
+    PersistedUploadKind.statusUnknown when target != null => ProcessingPhase(
+      target,
       checkFailures: UploadItem.maxCheckFailures,
     ),
     PersistedUploadKind.stored when documentId != null => StoredPhase(

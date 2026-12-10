@@ -156,8 +156,22 @@ void main() {
         FakeDocument(8, status: 'skipped'),
       ];
 
-      expect(await repository().fetchStatus(7), isNull);
-      expect(await repository().fetchStatus(8), ProcessingStatus.skipped);
+      expect(
+        await repository().fetchProcessingUpdate(const DocumentTarget(7)),
+        isNull,
+      );
+      final update = await repository().fetchProcessingUpdate(
+        const DocumentTarget(8),
+      );
+      expect(update?.status, ProcessingStatus.skipped);
+      expect(update?.documentId, 8);
     },
   );
+
+  test('a task has no Processing Status to follow', () async {
+    await expectLater(
+      repository().fetchProcessingUpdate(const TaskTarget('uuid-1')),
+      throwsA(isA<NotFoundError>()),
+    );
+  });
 }

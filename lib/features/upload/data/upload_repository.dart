@@ -13,6 +13,47 @@ export '../../../core/instance/instance_client.dart'
 export '../../../core/instance/processing_status.dart' show ProcessingStatus;
 export '../../../core/upload/upload_file.dart';
 
+/// What an upload's Processing Status is read from: the Document it was
+/// stored as (Paperless-AI) or the task that consumes it (Paperless-ngx).
+sealed class ProcessingTarget {
+  const ProcessingTarget();
+}
+
+/// The stored Document [documentId], whose Processing Status the Instance
+/// reports.
+final class DocumentTarget extends ProcessingTarget {
+  const DocumentTarget(this.documentId);
+
+  final int documentId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DocumentTarget && other.documentId == documentId;
+
+  @override
+  int get hashCode => documentId.hashCode;
+
+  @override
+  String toString() => 'DocumentTarget($documentId)';
+}
+
+/// The Paperless-ngx task [taskId] that consumes the file.
+final class TaskTarget extends ProcessingTarget {
+  const TaskTarget(this.taskId);
+
+  final String taskId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TaskTarget && other.taskId == taskId;
+
+  @override
+  int get hashCode => taskId.hashCode;
+
+  @override
+  String toString() => 'TaskTarget($taskId)';
+}
+
 /// What the Instance did with one uploaded file.
 sealed class UploadResult {
   const UploadResult();
@@ -23,6 +64,9 @@ sealed class UploadResult {
 class UploadStored extends UploadResult {
   const UploadStored(this.documentId);
   final int documentId;
+
+  /// Where its Processing Status is read from.
+  ProcessingTarget get target => DocumentTarget(documentId);
 }
 
 /// The Instance already holds this file.
@@ -49,12 +93,11 @@ class UploadFailed extends UploadResult {
 /// Handed on to Paperless-ngx, which processes it on its own: in Companion
 /// Mode, or uploaded to a Paperless-ngx Instance directly.
 class UploadForwarded extends UploadResult {
-  const UploadForwarded({this.taskId});
+  const UploadForwarded({this.target});
 
-  /// The UUID of the Paperless-ngx task that consumes the file, whose
-  /// Processing Status [UploadRepository.fetchTaskStatus] reads; null in
-  /// Companion Mode.
-  final String? taskId;
+  /// Where its Processing Status is read from: the Paperless-ngx task that
+  /// consumes the file. Null in Companion Mode, where it is not followed.
+  final ProcessingTarget? target;
 }
 
 /// How processing of an upload ended, read from a task.
@@ -84,13 +127,11 @@ abstract interface class UploadRepository {
     void Function(double sent)? onProgress,
   });
 
-  /// The Processing Status of Document [documentId]; null while it is
-  /// still pending.
-  Future<ProcessingStatus?> fetchStatus(int documentId);
-
-  /// How the task [taskId] of an [UploadForwarded] upload ended; null while
-  /// it is still pending.
-  Future<ProcessingUpdate?> fetchTaskStatus(String taskId);
+  /// How processing of the upload [target] ended; null while it is still
+  /// pending. A target this Instance Type does not keep (a task on
+  /// Paperless-AI, a Document on Paperless-ngx) is [NotFoundError]: there
+  /// is nothing to follow.
+  Future<ProcessingUpdate?> fetchProcessingUpdate(ProcessingTarget target);
 }
 
 /// The repository for the current connection; null while disconnected.

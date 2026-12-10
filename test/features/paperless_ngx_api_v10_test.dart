@@ -180,11 +180,11 @@ void main() {
       ),
       idempotencyKey: 'key-1',
     );
-    final taskId = (result as UploadForwarded).taskId!;
-    expect(await repo.fetchTaskStatus(taskId), isNull);
+    final target = (result as UploadForwarded).target! as TaskTarget;
+    expect(await repo.fetchProcessingUpdate(target), isNull);
 
-    ngx.finishTask(taskId, relatedDocument: 3);
-    final update = await repo.fetchTaskStatus(taskId);
+    ngx.finishTask(target.taskId, relatedDocument: 3);
+    final update = await repo.fetchProcessingUpdate(target);
     expect(update?.status, ProcessingStatus.processed);
     expect(update?.documentId, 3);
   });

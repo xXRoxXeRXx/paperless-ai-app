@@ -121,19 +121,22 @@ final class SendFailedPhase extends UploadPhase {
   final bool afterLostAnswer;
 }
 
-/// Stored as [documentId], or being consumed by the Paperless-ngx task
-/// [taskId]; its Processing Status is followed until processing ends
+/// Stored as a Document, or being consumed by a Paperless-ngx task: the
+/// Processing Status of its [target] is followed until processing ends
 /// (Built-in Archive with read access, or Paperless-ngx with the
 /// permission to view tasks).
 final class ProcessingPhase extends UploadPhase {
-  const ProcessingPhase(this.documentId, {this.taskId, this.checkFailures = 0})
-    : assert(documentId != null || taskId != null);
+  const ProcessingPhase(this.target, {this.checkFailures = 0});
 
-  /// Null while a Paperless-ngx task has not named its Document yet.
-  final int? documentId;
+  /// What the Processing Status is read from.
+  final ProcessingTarget target;
 
-  /// The Paperless-ngx task the Processing Status is read from.
-  final String? taskId;
+  /// The Document it was stored as; null while a Paperless-ngx task has
+  /// not named its Document yet.
+  int? get documentId => switch (target) {
+    DocumentTarget(:final documentId) => documentId,
+    TaskTarget() => null,
+  };
 
   /// Checks of the Processing Status that failed in a row. From
   /// [UploadItem.maxCheckFailures] on, it is no longer checked until the

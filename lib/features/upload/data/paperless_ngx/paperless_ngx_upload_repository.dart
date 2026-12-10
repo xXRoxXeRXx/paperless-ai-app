@@ -17,8 +17,9 @@ class PaperlessNgxUploadRepository implements UploadRepository {
 
   /// `POST /api/documents/post_document/` with one [file] (multipart field
   /// `document`). Paperless-ngx answers with the UUID of the task that
-  /// consumes the file: [UploadForwarded] with that task, whose Processing
-  /// Status [fetchTaskStatus] reads. A refused file (400, such as an unsupported type) is
+  /// consumes the file: [UploadForwarded] with that [TaskTarget], whose
+  /// Processing Status [fetchProcessingUpdate] reads. A refused file (400,
+  /// such as an unsupported type) is
   /// [UploadRejected] with the Instance's reason. [idempotencyKey] is not
   /// sent (see the class comment).
   @override
@@ -45,20 +46,22 @@ class PaperlessNgxUploadRepository implements UploadRepository {
     if (json is! String || json.trim().isEmpty) {
       throw const NotPaperlessAiError();
     }
-    return UploadForwarded(taskId: json.trim());
+    return UploadForwarded(target: TaskTarget(json.trim()));
   }
 
-  /// Not offered: Paperless-ngx's Processing Status is read from the
-  /// upload's task ([fetchTaskStatus]).
+  /// `GET /api/tasks/?task_id=<uuid>` of a [TaskTarget]: none or one task,
+  /// as a plain list (API v9) or a page (v10). The task is not
+  /// acknowledged, so the Paperless-ngx web app still lists it.
+  /// Paperless-ngx keeps no Processing Status on a Document: a
+  /// [DocumentTarget] is [NotFoundError].
   @override
-  Future<ProcessingStatus?> fetchStatus(int documentId) =>
-      throw UnsupportedError('Processing Status by Document on Paperless-ngx');
-
-  /// `GET /api/tasks/?task_id=<uuid>`: none or one task, as a plain list
-  /// (API v9) or a page (v10). The task is not acknowledged, so the
-  /// Paperless-ngx web app still lists it.
-  @override
-  Future<ProcessingUpdate?> fetchTaskStatus(String taskId) async {
+  Future<ProcessingUpdate?> fetchProcessingUpdate(
+    ProcessingTarget target,
+  ) async {
+    final taskId = switch (target) {
+      TaskTarget(:final taskId) => taskId,
+      DocumentTarget() => throw const NotFoundError(),
+    };
     final json = await _client.getJson(
       '/api/tasks/',
       query: {'task_id': taskId},

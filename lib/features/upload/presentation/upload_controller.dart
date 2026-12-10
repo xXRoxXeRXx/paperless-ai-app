@@ -263,10 +263,7 @@ class UploadController extends Notifier<UploadQueueState> {
 
   /// The phase a retryable item in [phase] is retried from.
   static UploadPhase _resetForRetry(UploadPhase phase) => switch (phase) {
-    ProcessingPhase(:final documentId, :final taskId) => ProcessingPhase(
-      documentId,
-      taskId: taskId,
-    ),
+    ProcessingPhase(:final target) => ProcessingPhase(target),
     SendFailedPhase(:final request?, :final error, :final afterLostAnswer) =>
       WaitingPhase(
         request,
@@ -365,9 +362,7 @@ class UploadController extends Notifier<UploadQueueState> {
       }
 
       final phase = switch (result) {
-        UploadStored(:final documentId) when _canTrack() => ProcessingPhase(
-          documentId,
-        ),
+        UploadStored(:final target) when _canTrack() => ProcessingPhase(target),
         UploadStored(:final documentId) => StoredPhase(documentId),
         UploadDuplicate(:final documentId) => DuplicatePhase(documentId),
         UploadRejected(:final reason) => RejectedPhase(reason),
@@ -376,9 +371,8 @@ class UploadController extends Notifier<UploadQueueState> {
           reason: reason,
           afterLostAnswer: afterLostAnswer,
         ),
-        UploadForwarded(:final taskId?) when _canTrack() => ProcessingPhase(
-          null,
-          taskId: taskId,
+        UploadForwarded(:final target?) when _canTrack() => ProcessingPhase(
+          target,
         ),
         UploadForwarded() => const ForwardedPhase(),
       };
@@ -450,21 +444,15 @@ class UploadController extends Notifier<UploadQueueState> {
     try {
       for (final item in pending) {
         final followed = item.phase as ProcessingPhase;
+        final target = followed.target;
         final id = followed.documentId;
-        final taskId = followed.taskId;
         try {
-          final ProcessingUpdate? update;
-          if (taskId != null) {
-            update = await repository.fetchTaskStatus(taskId);
-          } else {
-            final status = await repository.fetchStatus(id!);
-            update = status == null ? null : ProcessingUpdate(status);
-          }
+          final update = await repository.fetchProcessingUpdate(target);
           if (!_isCurrent(repository)) return;
           _updateProcessing(
             item.id,
             (_) => update == null
-                ? ProcessingPhase(id, taskId: taskId)
+                ? ProcessingPhase(target)
                 : StoredPhase(update.documentId ?? id, status: update.status),
           );
           if (update != null) ended = true;
@@ -477,8 +465,7 @@ class UploadController extends Notifier<UploadQueueState> {
                 ? StoredPhase(id)
                 // Unreachable for now: tried again later, then given up.
                 : ProcessingPhase(
-                    id,
-                    taskId: taskId,
+                    target,
                     checkFailures: phase.checkFailures + 1,
                   ),
           );

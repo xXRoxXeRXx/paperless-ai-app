@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paperless_ai/core/instance/processing_status.dart';
 import 'package:paperless_ai/core/upload/upload_queue_store.dart';
+import 'package:paperless_ai/features/upload/data/upload_repository.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_item.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_item_codec.dart';
 
@@ -124,6 +124,59 @@ void main() {
     }
   });
 
+  group('items stored before ProcessingTarget', () {
+    UploadPhase restoreJson(Map<String, Object?> json) => restoreUploadItem(
+      PersistedUploadItem.tryParse(json)!,
+      staging: staging,
+      stagedExists: false,
+    ).phase;
+
+    test('follow the Document they name', () {
+      final phase = restoreJson({
+        'id': 'a',
+        'fileName': 'A.pdf',
+        'kind': 'processing',
+        'createdAtMs': 1000,
+        'documentId': 7,
+      }) as ProcessingPhase;
+
+      expect(phase.target, const DocumentTarget(7));
+      expect(phase.documentId, 7);
+      expect(phase.statusUnknown, isFalse);
+    });
+
+    test('follow the task they name', () {
+      final phase = restoreJson({
+        'id': 't',
+        'fileName': 'T.pdf',
+        'kind': 'statusUnknown',
+        'createdAtMs': 1000,
+        'taskId': 'uuid-1',
+      }) as ProcessingPhase;
+
+      expect(phase.target, const TaskTarget('uuid-1'));
+      expect(phase.documentId, isNull);
+      expect(phase.statusUnknown, isTrue);
+    });
+
+    test('are stored again in the same shape', () {
+      final json = {
+        'id': 'a',
+        'fileName': 'A.pdf',
+        'kind': 'processing',
+        'createdAtMs': 1000,
+        'documentId': 7,
+      };
+      final item = restoreUploadItem(
+        PersistedUploadItem.tryParse(json)!,
+        staging: staging,
+        stagedExists: false,
+      );
+
+      expect(persistUploadItem(item).toJson(), json);
+    });
+  });
+
   group('a Paperless-ngx task', () {
     UploadItem item(UploadPhase phase) => UploadItem(
       id: 't',
@@ -142,7 +195,7 @@ void main() {
 
     test('being followed keeps its task id', () {
       final stored = persistUploadItem(
-        item(const ProcessingPhase(null, taskId: 'uuid-1')),
+        item(const ProcessingPhase(TaskTarget('uuid-1'))),
       );
       expect(stored.toJson(), {
         'id': 't',
@@ -155,15 +208,11 @@ void main() {
       final phase =
           roundTrip(
                 item(
-                  const ProcessingPhase(
-                    null,
-                    taskId: 'uuid-1',
-                    checkFailures: 3,
-                  ),
+                  const ProcessingPhase(TaskTarget('uuid-1'), checkFailures: 3),
                 ),
               ).phase
               as ProcessingPhase;
-      expect(phase.taskId, 'uuid-1');
+      expect(phase.target, const TaskTarget('uuid-1'));
       expect(phase.documentId, isNull);
       expect(phase.statusUnknown, isTrue);
     });

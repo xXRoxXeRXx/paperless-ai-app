@@ -101,19 +101,24 @@ void main() {
           _pdf('Letter.pdf'),
           idempotencyKey: 'key-$version',
         );
-        return (result as UploadForwarded).taskId!;
+        return ((result as UploadForwarded).target! as TaskTarget).taskId;
       }
 
       test('a running task has no Processing Status yet', () async {
         final taskId = await upload();
-        expect(await repository().fetchTaskStatus(taskId), isNull);
+        expect(
+          await repository().fetchProcessingUpdate(TaskTarget(taskId)),
+          isNull,
+        );
       });
 
       test('a finished task names its Document', () async {
         final taskId = await upload();
         ngx.finishTask(taskId, relatedDocument: '42');
 
-        final update = await repository().fetchTaskStatus(taskId);
+        final update = await repository().fetchProcessingUpdate(
+          TaskTarget(taskId),
+        );
         expect(update?.status, ProcessingStatus.processed);
         expect(update?.documentId, 42);
       });
@@ -126,7 +131,9 @@ void main() {
           result: 'Letter.pdf: Not consuming Letter.pdf: It is a duplicate.',
         );
 
-        final update = await repository().fetchTaskStatus(taskId);
+        final update = await repository().fetchProcessingUpdate(
+          TaskTarget(taskId),
+        );
         expect(update?.status, ProcessingStatus.skipped);
       });
 
@@ -134,18 +141,27 @@ void main() {
         final taskId = await upload();
         ngx.finishTask(taskId, status: 'FAILURE', result: 'Broken PDF');
 
-        final update = await repository().fetchTaskStatus(taskId);
+        final update = await repository().fetchProcessingUpdate(
+          TaskTarget(taskId),
+        );
         expect(update?.status, ProcessingStatus.failed);
         expect(update?.documentId, isNull);
       });
 
       test('an unknown task is none', () async {
-        expect(await repository().fetchTaskStatus('nope'), isNull);
+        expect(
+          await repository().fetchProcessingUpdate(TaskTarget('nope')),
+          isNull,
+        );
       });
     });
   }
 
-  test('the Processing Status is not offered', () {
-    expect(() => repository().fetchStatus(1), throwsUnsupportedError);
+  test('a Document has no Processing Status to follow', () async {
+    await expectLater(
+      repository().fetchProcessingUpdate(const DocumentTarget(1)),
+      throwsA(isA<NotFoundError>()),
+    );
+    expect(ngx.requests, isEmpty);
   });
 }
