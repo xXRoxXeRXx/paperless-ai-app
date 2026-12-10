@@ -333,10 +333,13 @@ class Capabilities {
   bool get canTrackProcessing =>
       _isPaperlessAi && archiveMode == ArchiveMode.builtIn && canRead;
 
-  /// Whether the Instance supports bulk ZIP downloads (`GET /api/documents/download`,
-  /// Paperless-AI 4.8.1+) and the API Key may read Documents.
+  /// Whether several Documents may be downloaded as one ZIP: the user may
+  /// read Documents, and on Paperless-AI the Instance is 4.8.1+
+  /// (`GET /api/documents/download`). Paperless-ngx always offers it
+  /// (`POST /api/documents/bulk_download/`).
   bool get canDownloadZip =>
-      _isPaperlessAi && canRead && _versionAtLeast(bulkDownloadMinimumVersion);
+      canRead &&
+      (!_isPaperlessAi || _versionAtLeast(bulkDownloadMinimumVersion));
 
   /// Whether the Instance supports Document Notes (Built-in Archive,
   /// Paperless-AI 4.8.1+) and the API Key may read Documents.

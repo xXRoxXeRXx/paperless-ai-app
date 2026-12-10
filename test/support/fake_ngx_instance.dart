@@ -86,6 +86,7 @@ class FakeNgxDocument {
     this.owner = 1,
     this.userCanChange = true,
     this.userCanDelete = true,
+    this.userCanView = true,
   });
 
   final int id;
@@ -119,6 +120,10 @@ class FakeNgxDocument {
   /// trying).
   bool userCanChange;
   bool userCanDelete;
+
+  /// Whether the user may view it; only `bulk_download` checks it, as the
+  /// list would not show it otherwise.
+  bool userCanView;
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -581,6 +586,12 @@ class FakeNgxInstance implements HttpClientAdapter {
     ),
     _NgxRoute(
       'POST',
+      r'/api/documents/bulk_download/',
+      'documents.view_document',
+      (f, o, m, u) => f._bulkDownload(o),
+    ),
+    _NgxRoute(
+      'POST',
       r'/api/documents/post_document/',
       'documents.add_document',
       (f, o, m, u) => f._postDocument(o),
@@ -806,6 +817,75 @@ class FakeNgxInstance implements HttpClientAdapter {
     );
     _setItems(path, [..._items(path), item]);
     return _json(201, _item(item, const []));
+  }
+
+  /// The bytes `POST /api/documents/bulk_download/` sends when
+  /// [zipDownloadStream] is null: an empty ZIP archive (its end record).
+  Uint8List zipDownloadBytes = Uint8List.fromList([
+    0x50, 0x4B, 0x05, 0x06, //
+    ...List.filled(18, 0),
+  ]);
+
+  /// The filename in `Content-Disposition` of ZIP downloads, as
+  /// Paperless-ngx names it.
+  String zipDownloadFileName = 'documents.zip';
+
+  /// When set, `bulk_download` streams the chunks the test adds here and
+  /// ends when the test closes it.
+  StreamController<Uint8List>? zipDownloadStream;
+
+  /// The `Content-Length` announced for [zipDownloadStream], if any.
+  int? zipDownloadLength;
+
+  /// How many ZIP downloads the app cancelled before they ended.
+  int zipDownloadCancellations = 0;
+
+  /// `POST /api/documents/bulk_download/`: 403 when the user may not view
+  /// one of the Documents, else the ZIP.
+  ResponseBody _bulkDownload(RequestOptions options) {
+    final body = _jsonBody(options);
+    final ids = [for (final id in body['documents'] as List) id as int];
+    final docs = [
+      for (final id in ids) ?documents.where((d) => d.id == id).firstOrNull,
+    ];
+    if (docs.length != ids.length || docs.any((d) => !d.userCanView)) {
+      return _json(403, {'detail': 'Insufficient permissions'});
+    }
+    final chunks = zipDownloadStream?.stream ?? Stream.value(zipDownloadBytes);
+    var ended = false;
+    late final StreamController<Uint8List> out;
+    out = StreamController<Uint8List>(
+      onListen: () {
+        final subscription = chunks.listen(
+          out.add,
+          onError: (Object error, StackTrace stack) {
+            ended = true;
+            out.addError(error, stack);
+          },
+          onDone: () {
+            ended = true;
+            out.close();
+          },
+        );
+        out.onCancel = () {
+          if (!ended) zipDownloadCancellations++;
+          return subscription.cancel();
+        };
+      },
+    );
+    return ResponseBody(
+      out.stream,
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['application/zip'],
+        if (zipDownloadStream == null
+                ? zipDownloadBytes.length
+                : zipDownloadLength
+            case final length?)
+          Headers.contentLengthHeader: ['$length'],
+        'content-disposition': ['attachment; filename="$zipDownloadFileName"'],
+      },
+    );
   }
 
   /// The bodies of each `POST /api/documents/bulk_edit/`, in order.

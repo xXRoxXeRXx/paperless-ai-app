@@ -16,6 +16,7 @@ Future<InstanceDownloadedFile> streamResponseToFile({
   required Response<ResponseBody> response,
   required File target,
   required String path,
+  String method = 'GET',
   CancelToken? cancelToken,
   void Function(int received, int total)? onProgress,
   void Function(String method, String path, InstanceError error)? onError,
@@ -77,7 +78,7 @@ Future<InstanceDownloadedFile> streamResponseToFile({
         final mapped = error is DioException
             ? mapDioException(error)
             : const UnreachableError();
-        onError?.call('GET', path, mapped);
+        onError?.call(method, path, mapped);
         finishWithError(mapped, stack);
       }
     },

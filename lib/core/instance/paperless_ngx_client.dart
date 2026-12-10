@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -7,7 +8,12 @@ import '../credentials/credentials.dart';
 import '../upload/upload_file.dart';
 import 'cursor_page.dart';
 import 'instance_client.dart'
-    show InstanceBinary, InstanceCancelToken, InstanceRequestCancelled;
+    show
+        InstanceBinary,
+        InstanceCancelToken,
+        InstanceDownloadedFile,
+        InstanceRequestCancelled;
+import 'instance_download.dart';
 import 'instance_error.dart';
 import 'instance_response_parser.dart' as parser;
 import 'instance_url.dart';
@@ -216,6 +222,56 @@ class PaperlessNgxClient {
         method: 'GET',
         path: path,
       );
+
+  /// `POST` a JSON [body] and stream the binary answer, such as the ZIP of
+  /// `/api/documents/bulk_download/`, into [target] with [onProgress].
+  /// [cancelToken] stops it and removes the partial file. An HTML page
+  /// instead of a file is [NotPaperlessAiError].
+  Future<InstanceDownloadedFile> postForDownload(
+    String path,
+    Object? body, {
+    required File target,
+    InstanceCancelToken? cancelToken,
+    void Function(int received, int total)? onProgress,
+    Duration receiveTimeout = const Duration(minutes: 5),
+  }) async {
+    if (cancelToken?.isCancelled ?? false) {
+      throw const InstanceRequestCancelled();
+    }
+    final response = await _guard(
+      () async {
+        final response = await _call<ResponseBody>(
+          'POST',
+          path,
+          body: body,
+          responseType: ResponseType.stream,
+          headers: {'accept': '*/*'},
+          receiveTimeout: receiveTimeout,
+          cancelToken: cancelToken?.dioToken,
+        );
+        if (!parser.isSuccessStatus(response.statusCode ?? 0)) {
+          _expectSuccess(response, await parser.readErrorText(response.data));
+        }
+        final contentType = response.headers.value(Headers.contentTypeHeader);
+        if (contentType?.contains('text/html') ?? false) {
+          await response.data?.stream.listen(null).cancel();
+          throw const NotPaperlessAiError();
+        }
+        return response;
+      },
+      method: 'POST',
+      path: path,
+    );
+    return streamResponseToFile(
+      response: response,
+      target: target,
+      path: path,
+      method: 'POST',
+      cancelToken: cancelToken?.dioToken,
+      onProgress: onProgress,
+      onError: _onError,
+    );
+  }
 
   /// `POST` a `multipart/form-data` body: [fields] (a field with several
   /// values is sent once per value) and each of [files] under its field

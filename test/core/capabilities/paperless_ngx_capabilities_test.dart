@@ -124,7 +124,6 @@ void main() {
       expect(caps.canAddNote(), isFalse);
       expect(caps.canShareLinks(), isFalse);
       expect(caps.shareLinksOverview, isFalse);
-      expect(caps.canDownloadZip, isFalse);
       expect(caps.canTrackProcessing, isFalse);
       expect(caps.canRestoreDocument(), isFalse);
       expect(caps.hasLibraries, isFalse);
@@ -290,8 +289,20 @@ void main() {
         version: '9.9.9',
       ),
     );
-    expect(caps.canDownloadZip, isFalse);
+    expect(caps.canDownloadZip, isTrue);
     expect(caps.canReadNotes, isFalse);
+  });
+
+  test('a ZIP download needs only the view permission, on any version', () {
+    Capabilities caps(Set<String> permissions) => Capabilities.deriveNgx(
+      PaperlessNgxProfile(
+        user: const SessionUser(username: 'casey'),
+        permissions: permissions,
+        version: '2.16.0',
+      ),
+    );
+    expect(caps({ngxViewDocumentPermission}).canDownloadZip, isTrue);
+    expect(caps({}).canDownloadZip, isFalse);
   });
 
   test('a user with no permissions listed may do nothing', () {

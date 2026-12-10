@@ -22,8 +22,7 @@ import '../../../metadata/data/paperless_ngx/paperless_ngx_metadata_repository.d
 import 'paperless_ngx_documents_json.dart';
 
 /// [DocumentsRepository] of a Paperless-ngx Instance, through
-/// [PaperlessNgxClient]. ZIP downloads are not offered on Paperless-ngx
-/// yet (see the Capabilities) and throw [UnsupportedError].
+/// [PaperlessNgxClient].
 class PaperlessNgxDocumentsRepository implements DocumentsRepository {
   PaperlessNgxDocumentsRepository({
     required this._client,
@@ -276,13 +275,29 @@ class PaperlessNgxDocumentsRepository implements DocumentsRepository {
     await _cache.removeDocumentBinaries(id);
   }
 
+  /// `POST /api/documents/bulk_download/` for the original files, streamed
+  /// into [target]. Paperless-ngx refuses the whole archive (403) when the
+  /// user may not view one of the Documents: thrown as
+  /// [NoSelectedDocumentPermissionError].
   @override
   Future<InstanceDownloadedFile> downloadZip(
     List<int> ids, {
     required File target,
     InstanceCancelToken? cancelToken,
     void Function(int received, int total)? onProgress,
-  }) => throw UnsupportedError('ZIP downloads on Paperless-ngx');
+  }) async {
+    try {
+      return await _client.postForDownload(
+        '/api/documents/bulk_download/',
+        {'documents': ids, 'content': 'originals'},
+        target: target,
+        cancelToken: cancelToken,
+        onProgress: onProgress,
+      );
+    } on ForbiddenError {
+      throw const NoSelectedDocumentPermissionError();
+    }
+  }
 
   /// `GET /api/documents/<id>/download/`, through the cache: the archived,
   /// searchable PDF, or the original file when there is none. Its type is

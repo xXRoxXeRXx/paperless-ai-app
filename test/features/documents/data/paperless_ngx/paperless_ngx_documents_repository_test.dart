@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' show Color;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/instance/paperless_ngx_client.dart';
@@ -481,11 +484,66 @@ void main() {
     });
   });
 
-  test('ZIP downloads are not offered on Paperless-ngx', () {
-    final repo = repository();
-    expect(
-      () => repo.downloadZip([1], target: File('unused.zip')),
-      throwsUnsupportedError,
-    );
+  group('ZIP download', () {
+    late Directory dir;
+
+    setUp(() async {
+      dir = await Directory.systemTemp.createTemp('ngx_zip_test');
+    });
+    tearDown(() async {
+      if (await dir.exists()) await dir.delete(recursive: true);
+    });
+
+    test('posts the ids for their originals and streams the ZIP', () async {
+      final target = File('${dir.path}/out.zip');
+      final progress = <(int, int)>[];
+      final downloaded = await repository().downloadZip(
+        [1, 3],
+        target: target,
+        onProgress: (received, total) => progress.add((received, total)),
+      );
+
+      final request = ngx.requests.singleWhere(
+        (r) => r.uri.path == '/api/documents/bulk_download/',
+      );
+      expect(request.method, 'POST');
+      expect(request.data, {
+        'documents': [1, 3],
+        'content': 'originals',
+      });
+      expect(await target.readAsBytes(), ngx.zipDownloadBytes);
+      expect(downloaded.fileName, 'documents.zip');
+      expect(downloaded.contentType, 'application/zip');
+      expect(progress.last, (22, 22));
+    });
+
+    test('a Document the user may not view refuses the whole ZIP', () async {
+      ngx.documents[1].userCanView = false;
+      final target = File('${dir.path}/out.zip');
+      await expectLater(
+        repository().downloadZip([1, 2], target: target),
+        throwsA(isA<NoSelectedDocumentPermissionError>()),
+      );
+      expect(await target.exists(), isFalse);
+    });
+
+    test('cancelling stops the stream and removes the partial file', () async {
+      final chunks = StreamController<Uint8List>();
+      ngx.zipDownloadStream = chunks;
+      final target = File('${dir.path}/out.zip');
+      final cancel = InstanceCancelToken();
+      final download = repository().downloadZip(
+        [1],
+        target: target,
+        cancelToken: cancel,
+        onProgress: (received, total) => cancel.cancel(),
+      );
+      chunks.add(Uint8List.fromList([1, 2, 3]));
+
+      await expectLater(download, throwsA(isA<InstanceRequestCancelled>()));
+      expect(await target.exists(), isFalse);
+      expect(ngx.zipDownloadCancellations, 1);
+      await chunks.close();
+    });
   });
 }
