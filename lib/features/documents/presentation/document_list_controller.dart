@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/connection/connection_controller.dart';
+import '../../../core/connection/connection_value.dart';
 import '../../../core/instance/cursor_page.dart';
 import '../../../core/paging/cursor_list_controller.dart';
 import '../../../core/search_history/search_history_controller.dart';
@@ -138,6 +139,16 @@ final documentMetadataProvider = FutureProvider<DocumentMetadata>((ref) async {
   if (repository == null) return DocumentMetadata.empty;
   return repository.fetchMetadata();
 }, retry: (_, _) => null);
+
+/// Whether the names for the ids in the rows are still on their way, with
+/// none of the current connection to show meanwhile, such as just after an
+/// Account switch. Lists of Documents wait for them instead of showing rows
+/// without their tags and correspondent. Not while the names are refreshed
+/// or after they failed to load: the rows show then, with what is known.
+final documentNamesPendingProvider = Provider<bool>((ref) {
+  final metadata = ref.watch(documentMetadataProvider);
+  return metadata.isLoading && metadata.currentValue == null;
+});
 
 /// The thumbnail bytes of one Document (cached on disk by the repository).
 final documentThumbnailProvider = FutureProvider.autoDispose

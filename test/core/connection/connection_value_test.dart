@@ -8,6 +8,7 @@ import 'package:paperless_ai/core/connection/connection_value.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/features/documents/presentation/document_list_controller.dart';
 
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
@@ -72,8 +73,10 @@ void main() {
     });
   });
 
-  testWidgets('after an Account switch the Document list does not name '
-      'tags with the names of the Account switched from', (tester) async {
+  testWidgets('after an Account switch the Document list waits for the '
+      'names of the new Account instead of showing those of the old one', (
+    tester,
+  ) async {
     const bobKey = 'pai_bbbb2222_B0bB0bB0bB0bB0bB0bB0bB0b';
     final url = InstanceUrl.parse(FakeInstance.baseUrl);
     final anna = Credentials(url: url, apiKey: FakeInstance.validKey);
@@ -108,13 +111,42 @@ void main() {
     await container
         .read(connectionControllerProvider.notifier)
         .switchAccount('bob');
+    // The loading indicator spins on, so the frames are pumped one by one.
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(container.read(documentListProvider).isLoading, isFalse);
+
+    // The list waits for the names instead of showing rows without them.
+    expect(find.text('Invoice · Tax'), findsNothing);
+    expect(find.text('Invoice ACME 2026-10'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsWidgets);
+
+    metadata.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Invoice ACME 2026-10'), findsOneWidget);
+    expect(find.text('Privacy · Travel'), findsOneWidget);
+  });
+
+  testWidgets('the Document list shows its rows without names when the '
+      'names fail to load', (tester) async {
+    final instance = FakeInstance()
+      ..failRequest = (r) => r.uri.path == '/api/metadata' ? 500 : null;
+
+    await pumpTestApp(
+      tester,
+      instance: instance,
+      store: FakeCredentialStore(
+        Credentials(
+          url: InstanceUrl.parse(FakeInstance.baseUrl),
+          apiKey: FakeInstance.validKey,
+        ),
+      ),
+    );
+    await tester.tap(find.text('Documents'));
     await tester.pumpAndSettle();
 
     expect(find.text('Invoice ACME 2026-10'), findsOneWidget);
     expect(find.text('Invoice · Tax'), findsNothing);
-
-    metadata.complete();
-    await tester.pumpAndSettle();
-    expect(find.text('Privacy · Travel'), findsOneWidget);
   });
 }

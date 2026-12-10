@@ -292,7 +292,8 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
     }
 
     final state = trashAsync!;
-    if (state.isLoading && !state.hasValue) {
+    if ((state.isLoading && !state.hasValue) ||
+        ref.watch(documentNamesPendingProvider)) {
       return const AppStateView.loading();
     }
     if (state.hasError && !state.hasValue) {

@@ -34,7 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Keep the Reminders scheduled earlier when Capability detection fails, for example on an offline app start, and never schedule Reminders from the Account switched from.
 - Show an Account's new username or display name on the Accounts screen right away, instead of only after switching Accounts or restarting the app.
 - Keep a deleted Document or revoked Share Link out of its list when the next page was still loading, and stop a refresh from mixing in a page of the list before it.
-- Stop the Document list, the Trash and the Document details from showing the tag and correspondent names or thumbnails of the Account switched from while those of the new Account are still loading.
+- Stop the Document list, the Trash and the Document details from showing the tag and correspondent names or thumbnails of the Account switched from while those of the new Account are still loading: the Document list, the Trash and the recent Documents on the Overview show that they are loading until the names are there, instead of rows without their tags and correspondent.
 
 ## [0.6.0] - 2026-12-05
 

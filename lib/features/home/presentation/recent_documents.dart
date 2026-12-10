@@ -8,6 +8,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../documents/data/document.dart';
 import '../../documents/data/document_query.dart';
 import '../../documents/data/documents_repository.dart';
+import '../../documents/presentation/document_list_controller.dart';
 import '../../documents/presentation/document_row.dart';
 import 'overview_preview.dart';
 
@@ -46,7 +47,9 @@ class RecentDocuments extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final documents = ref.watch(recentDocumentsProvider);
+    final documents = ref.watch(documentNamesPendingProvider)
+        ? const AsyncLoading<List<DocumentRow>>()
+        : ref.watch(recentDocumentsProvider);
     return OverviewPreview<DocumentRow>(
       title: l10n.homeRecentDocuments,
       onSeeAll: () => context.go(AppRoutes.documents),
