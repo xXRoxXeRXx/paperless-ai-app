@@ -134,6 +134,15 @@ final class NoDocumentPermissionError extends InstanceError {
   String toString() => 'NoDocumentPermissionError';
 }
 
+/// Paperless-ngx refused a bulk edit (403): the user lacks the permission
+/// for at least one of the selected Documents, so none was changed.
+final class NoSelectedDocumentPermissionError extends InstanceError {
+  const NoSelectedDocumentPermissionError();
+
+  @override
+  String toString() => 'NoSelectedDocumentPermissionError';
+}
+
 /// A tag, correspondent or document type with this name exists already
 /// (Paperless-ngx's unique constraint on owner and name).
 final class NameAlreadyExistsError extends InstanceError {

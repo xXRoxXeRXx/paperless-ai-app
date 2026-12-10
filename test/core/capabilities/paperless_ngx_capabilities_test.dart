@@ -120,7 +120,6 @@ void main() {
       expect(caps.documentChat, unsupported);
       expect(caps.calendar, unsupported);
       expect(caps.trash, unsupported);
-      expect(caps.canBulkEdit, isFalse);
       expect(caps.canReadNotes, isFalse);
       expect(caps.canAddNote(), isFalse);
       expect(caps.canShareLinks(), isFalse);
@@ -180,10 +179,12 @@ void main() {
       expect(caps.canDeleteDocument(), isTrue);
     });
 
-    test('bulk edits stay Paperless-AI only', () {
+    test("bulk edits need the global permission and each Document's own", () {
       final caps = withPermissions({ngxChangeDocumentPermission});
-      expect(caps.canBulkEdit, isFalse);
-      expect(caps.canBulkEditDocument(userCanChange: true), isFalse);
+      expect(caps.canBulkEdit, isTrue);
+      expect(caps.canBulkEditDocument(userCanChange: true), isTrue);
+      expect(caps.canBulkEditDocument(userCanChange: false), isFalse);
+      expect(withPermissions({}).canBulkEdit, isFalse);
     });
 
     test('on Paperless-AI the Document permission is never given, which '

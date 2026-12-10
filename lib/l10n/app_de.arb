@@ -84,6 +84,7 @@
   "errorMissingUnknownScope": "Diesem API-Schlüssel fehlt eine Berechtigung, die die App braucht.",
   "errorForbidden": "Dieser API-Schlüssel darf das nicht.",
   "errorNoDocumentPermission": "Keine Berechtigung für dieses Dokument.",
+  "errorNoSelectedDocumentPermission": "Für mindestens eines der ausgewählten Dokumente fehlt die Berechtigung.",
   "errorNameAlreadyExists": "Diesen Namen gibt es schon. Wähle einen anderen.",
   "errorRateLimited": "Zu viele Anfragen mit diesem API-Schlüssel. Versuche es in {seconds, plural, =1{1 Sekunde} other{{seconds} Sekunden}} erneut.",
   "errorRateLimitedNoDelay": "Zu viele Anfragen mit diesem API-Schlüssel. Versuche es gleich noch einmal.",

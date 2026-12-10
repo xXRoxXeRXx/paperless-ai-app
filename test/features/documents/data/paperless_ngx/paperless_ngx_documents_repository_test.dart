@@ -354,12 +354,135 @@ void main() {
     });
   });
 
-  test('bulk edits and ZIP downloads are not offered on Paperless-ngx', () {
+  group('bulk edit', () {
+    List<Object?> bulkBodies() => [
+      for (final r in ngx.requests)
+        if (r.uri.path == '/api/documents/bulk_edit/') r.data,
+    ];
+
+    for (final version in ['2.20.0', '3.0.0']) {
+      group('on $version', () {
+        setUp(() => ngx.version = version);
+
+        test('adds and removes tags by id, always sending both keys', () async {
+          final result = await repository().bulkEdit([
+            2,
+            3,
+          ], const DocumentBulkEdit(addTags: ['Tax']));
+          expect(result.allSucceeded, isTrue);
+          expect(result.succeeded, [2, 3]);
+          expect(bulkBodies().single, {
+            'documents': [2, 3],
+            'method': 'modify_tags',
+            'parameters': {
+              'add_tags': [2],
+              'remove_tags': <int>[],
+            },
+          });
+          expect(ngx.documents[1].tags, [1, 2]);
+          expect(ngx.documents[2].tags, [2]);
+
+          await repository().bulkEdit([
+            1,
+            2,
+          ], const DocumentBulkEdit(removeTags: ['Invoice']));
+          expect(bulkBodies().last, {
+            'documents': [1, 2],
+            'method': 'modify_tags',
+            'parameters': {
+              'add_tags': <int>[],
+              'remove_tags': [1],
+            },
+          });
+          expect(ngx.documents[0].tags, [2]);
+          expect(ngx.documents[1].tags, [2]);
+        });
+
+        test('sets and clears the correspondent', () async {
+          await repository().bulkEdit([
+            2,
+            3,
+          ], const DocumentBulkEdit(correspondent: MetadataChange('ACME')));
+          expect(bulkBodies().single, {
+            'documents': [2, 3],
+            'method': 'set_correspondent',
+            'parameters': {'correspondent': 5},
+          });
+          expect(ngx.documents[2].correspondent, 5);
+
+          final result = await repository().bulkEdit([
+            1,
+          ], const DocumentBulkEdit(correspondent: MetadataChange(null)));
+          expect(result.succeeded, [1]);
+          expect(bulkBodies().last, {
+            'documents': [1],
+            'method': 'set_correspondent',
+            'parameters': {'correspondent': null},
+          });
+          expect(ngx.documents[0].correspondent, isNull);
+        });
+
+        test('sets and clears the document type', () async {
+          await repository().bulkEdit([
+            3,
+          ], const DocumentBulkEdit(documentType: MetadataChange('Bill')));
+          expect(bulkBodies().single, {
+            'documents': [3],
+            'method': 'set_document_type',
+            'parameters': {'document_type': 7},
+          });
+          expect(ngx.documents[2].documentType, 7);
+
+          await repository().bulkEdit([
+            1,
+          ], const DocumentBulkEdit(documentType: MetadataChange(null)));
+          expect(ngx.documents[0].documentType, isNull);
+        });
+      });
+    }
+
+    test('a refusal fails every selected Document', () async {
+      ngx.documents[1].userCanChange = false;
+      final result = await repository().bulkEdit([
+        1,
+        2,
+      ], const DocumentBulkEdit(addTags: ['Tax']));
+      expect(result.succeeded, isEmpty);
+      expect(result.failed, [1, 2]);
+      expect(result.failure, isA<NoSelectedDocumentPermissionError>());
+      expect(ngx.documents[0].tags, [1, 2]);
+    });
+
+    test('a rejected request fails every selected Document', () async {
+      final result = await repository().bulkEdit([
+        1,
+        99,
+      ], const DocumentBulkEdit(documentType: MetadataChange('Bill')));
+      expect(result.failed, [1, 99]);
+      expect(result.failure, isA<BadRequestError>());
+    });
+
+    test('a name the metadata does not know fails without a request', () async {
+      final result = await repository().bulkEdit([
+        1,
+      ], const DocumentBulkEdit(addTags: ['Unknown']));
+      expect(result.failed, [1]);
+      expect(bulkBodies(), isEmpty);
+    });
+
+    test('nothing selected sends nothing', () async {
+      final result = await repository().bulkEdit(
+        [],
+        const DocumentBulkEdit(addTags: ['Tax']),
+      );
+      expect(result.succeeded, isEmpty);
+      expect(result.failed, isEmpty);
+      expect(bulkBodies(), isEmpty);
+    });
+  });
+
+  test('ZIP downloads are not offered on Paperless-ngx', () {
     final repo = repository();
-    expect(
-      () => repo.bulkEdit([1], const DocumentBulkEdit(addTags: ['x'])),
-      throwsUnsupportedError,
-    );
     expect(
       () => repo.downloadZip([1], target: File('unused.zip')),
       throwsUnsupportedError,

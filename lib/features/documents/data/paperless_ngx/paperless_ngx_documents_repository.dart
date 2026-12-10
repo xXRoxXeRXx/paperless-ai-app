@@ -22,8 +22,8 @@ import '../../../metadata/data/paperless_ngx/paperless_ngx_metadata_repository.d
 import 'paperless_ngx_documents_json.dart';
 
 /// [DocumentsRepository] of a Paperless-ngx Instance, through
-/// [PaperlessNgxClient]. Bulk edits and ZIP downloads are not offered on
-/// Paperless-ngx yet (see the Capabilities) and throw [UnsupportedError].
+/// [PaperlessNgxClient]. ZIP downloads are not offered on Paperless-ngx
+/// yet (see the Capabilities) and throw [UnsupportedError].
 class PaperlessNgxDocumentsRepository implements DocumentsRepository {
   PaperlessNgxDocumentsRepository({
     required this._client,
@@ -187,11 +187,80 @@ class PaperlessNgxDocumentsRepository implements DocumentsRepository {
     return fetchDocument(id);
   }
 
+  /// `POST /api/documents/bulk_edit/`, once per kind of change in [edit]:
+  /// `modify_tags`, `set_correspondent`, `set_document_type`. Names are
+  /// turned into ids through the metadata; bulk edits only offer names
+  /// that exist.
+  ///
+  /// Paperless-ngx changes all Documents or none: a refusal (403, 400) or
+  /// a name the metadata does not know fails every Document, with the
+  /// reason as [DocumentBulkEditResult.failure]. Paperless-ngx 3.x runs
+  /// the edit as a task and answers before it is done; the task is not
+  /// followed.
   @override
   Future<DocumentBulkEditResult> bulkEdit(
     List<int> ids,
     DocumentBulkEdit edit,
-  ) => throw UnsupportedError('Bulk editing on Paperless-ngx');
+  ) async {
+    if (ids.isEmpty) {
+      return const DocumentBulkEditResult(succeeded: [], failed: []);
+    }
+    final metadata = await (_metadata ?? fetchMetadata());
+    final calls = <(String, Map<String, Object?>)>[];
+    try {
+      int? idOf(List<MetadataItem> items, String? name) {
+        if (name == null) return null;
+        final item = items.where((i) => i.name == name).firstOrNull;
+        if (item == null) throw const NotFoundError();
+        return item.id;
+      }
+
+      if (edit.addTags.isNotEmpty || edit.removeTags.isNotEmpty) {
+        calls.add((
+          'modify_tags',
+          {
+            'add_tags': [for (final n in edit.addTags) idOf(metadata.tags, n)!],
+            'remove_tags': [
+              for (final n in edit.removeTags) idOf(metadata.tags, n)!,
+            ],
+          },
+        ));
+      }
+      if (edit.correspondent case final change?) {
+        calls.add((
+          'set_correspondent',
+          {'correspondent': idOf(metadata.correspondents, change.name)},
+        ));
+      }
+      if (edit.documentType case final change?) {
+        calls.add((
+          'set_document_type',
+          {'document_type': idOf(metadata.documentTypes, change.name)},
+        ));
+      }
+      for (final (method, parameters) in calls) {
+        await _client.postJson('/api/documents/bulk_edit/', {
+          'documents': ids,
+          'method': method,
+          'parameters': parameters,
+        });
+      }
+    } on InstanceError catch (error) {
+      if (error is! ForbiddenError &&
+          error is! BadRequestError &&
+          error is! NotFoundError) {
+        rethrow;
+      }
+      return DocumentBulkEditResult(
+        succeeded: const [],
+        failed: ids,
+        failure: error is ForbiddenError
+            ? const NoSelectedDocumentPermissionError()
+            : error,
+      );
+    }
+    return DocumentBulkEditResult(succeeded: ids, failed: const []);
+  }
 
   /// `DELETE /api/documents/<id>/` (204): the Document goes to
   /// Paperless-ngx's trash. Its cached file and thumbnail are removed from

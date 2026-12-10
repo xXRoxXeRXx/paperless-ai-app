@@ -378,13 +378,12 @@ class Capabilities {
       _hasLibraryAccess(uploadLibraries, libraryId);
 
   /// Whether several Documents may be edited at once: some Document may
-  /// be edited, on Paperless-AI only for now.
+  /// be edited.
   bool get canBulkEdit => canBulkEditDocument();
 
   /// Whether the Document belonging to [libraryId] may take part in a bulk
   /// edit; see [canEditDocument] and [canBulkEdit].
   bool canBulkEditDocument({int? libraryId, bool? userCanChange}) =>
-      _isPaperlessAi &&
       canEditDocument(libraryId: libraryId, userCanChange: userCanChange);
 
   /// Whether the user may delete a Document belonging to [libraryId].

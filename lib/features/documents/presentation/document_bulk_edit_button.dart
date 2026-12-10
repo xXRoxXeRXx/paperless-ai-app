@@ -133,7 +133,9 @@ class DocumentBulkEditButton extends ConsumerWidget {
           : l10n.documentsBulkEditPartialFailure(
               result.failed.length,
               result.succeeded.length + result.failed.length,
-              result.firstError ?? '',
+              result.failure != null
+                  ? errorText(l10n, result.failure!)
+                  : result.firstError ?? '',
             );
     } catch (error) {
       message = l10n.documentsBulkEditFailed(errorText(l10n, error));

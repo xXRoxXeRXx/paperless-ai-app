@@ -68,6 +68,7 @@ class DocumentBulkEditResult {
     required this.succeeded,
     required this.failed,
     this.firstError,
+    this.failure,
   });
 
   final List<int> succeeded;
@@ -76,6 +77,11 @@ class DocumentBulkEditResult {
   /// Why the first failed Document could not be changed, as the Instance
   /// said it.
   final String? firstError;
+
+  /// Why every Document failed, when the Instance refused the edit as a
+  /// whole (Paperless-ngx is all or nothing); shown translated instead of
+  /// [firstError].
+  final Object? failure;
 
   bool get allSucceeded => failed.isEmpty;
 }

@@ -369,6 +369,10 @@
   "@errorNoDocumentPermission": {
     "description": "Error: Paperless-ngx refused to change or delete this one Document (its own permissions)."
   },
+  "errorNoSelectedDocumentPermission": "No permission for at least one of the selected Documents.",
+  "@errorNoSelectedDocumentPermission": {
+    "description": "Error: Paperless-ngx refused a bulk edit because the user may not change at least one selected Document; none was changed."
+  },
   "errorNameAlreadyExists": "This name already exists. Choose another one.",
   "@errorNameAlreadyExists": {
     "description": "Error: a tag, correspondent or document type with this name exists already."

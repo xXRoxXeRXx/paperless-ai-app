@@ -575,6 +575,12 @@ class FakeNgxInstance implements HttpClientAdapter {
     ),
     _NgxRoute(
       'POST',
+      r'/api/documents/bulk_edit/',
+      'documents.change_document',
+      (f, o, m, u) => f._bulkEdit(o),
+    ),
+    _NgxRoute(
+      'POST',
       r'/api/documents/post_document/',
       'documents.add_document',
       (f, o, m, u) => f._postDocument(o),
@@ -800,6 +806,79 @@ class FakeNgxInstance implements HttpClientAdapter {
     );
     _setItems(path, [..._items(path), item]);
     return _json(201, _item(item, const []));
+  }
+
+  /// The bodies of each `POST /api/documents/bulk_edit/`, in order.
+  final List<Map<String, Object?>> bulkEdits = [];
+
+  /// `POST /api/documents/bulk_edit/`: all or nothing. Paperless-ngx 3.x
+  /// runs it as a task and answers with its id; 2.x answers when done.
+  ResponseBody _bulkEdit(RequestOptions options) {
+    final body = _jsonBody(options);
+    bulkEdits.add(body);
+    final ids = [for (final id in body['documents'] as List) id as int];
+    final params = body['parameters'] as Map;
+    final docs = [
+      for (final id in ids) ?documents.where((d) => d.id == id).firstOrNull,
+    ];
+    if (docs.length != ids.length) {
+      return _json(400, {
+        'documents': ['Some documents do not exist.'],
+      });
+    }
+    if (docs.any((d) => !d.userCanChange)) {
+      return _json(403, {'detail': 'Insufficient permissions'});
+    }
+    bool known(List<FakeNgxItem> items, Object? id) =>
+        id == null || items.any((i) => i.id == id);
+    switch (body['method']) {
+      case 'modify_tags':
+        final add = [for (final id in params['add_tags'] as List) id as int];
+        final remove = [
+          for (final id in params['remove_tags'] as List) id as int,
+        ];
+        if (!add.every((id) => known(tags, id))) {
+          return _json(400, {
+            'parameters': ["Some tags in add_tags don't exist."],
+          });
+        }
+        for (final d in docs) {
+          d.tags = [
+            for (final id in d.tags)
+              if (!remove.contains(id)) id,
+            for (final id in add)
+              if (!d.tags.contains(id)) id,
+          ];
+        }
+      case 'set_correspondent':
+        final id = params['correspondent'] as int?;
+        if (!known(correspondents, id)) {
+          return _json(400, {
+            'parameters': ['Correspondent does not exist.'],
+          });
+        }
+        for (final d in docs) {
+          d.correspondent = id;
+        }
+      case 'set_document_type':
+        final id = params['document_type'] as int?;
+        if (!known(documentTypes, id)) {
+          return _json(400, {
+            'parameters': ['Document type does not exist.'],
+          });
+        }
+        for (final d in docs) {
+          d.documentType = id;
+        }
+      default:
+        return _json(400, {
+          'method': ['"${body['method']}" is not a valid choice.'],
+        });
+    }
+    return _json(200, {
+      'result': 'OK',
+      if (version.startsWith('3.')) 'task_id': 'bulk-${bulkEdits.length}',
+    });
   }
 
   /// The bodies of each `PATCH` of a tag, correspondent or document type,

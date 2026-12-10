@@ -147,15 +147,107 @@ void main() {
     );
   });
 
-  testWidgets('several Documents are not offered for a bulk edit', (
-    tester,
-  ) async {
-    await _openDocuments(tester, _instance());
+  group('bulk edit', () {
+    FakeNgxInstance bulkInstance() => _instance()
+      ..tags = const [
+        FakeNgxItem(id: 1, name: 'Invoice'),
+        FakeNgxItem(id: 2, name: 'Tax'),
+      ]
+      ..correspondents = const [FakeNgxItem(id: 5, name: 'ACME')]
+      ..documents[2].correspondent = 5;
 
-    await tester.longPress(find.text('Power bill'));
-    await tester.pumpAndSettle();
+    Future<void> select(
+      WidgetTester tester,
+      FakeNgxInstance ngx,
+      List<String> titles,
+    ) async {
+      await _openDocuments(tester, ngx);
+      await tester.longPress(find.text(titles.first));
+      await tester.pumpAndSettle();
+      for (final title in titles.skip(1)) {
+        await tester.tap(find.text(title));
+        await tester.pumpAndSettle();
+      }
+    }
 
-    expect(find.byTooltip('Delete selected'), findsOneWidget);
-    expect(find.byTooltip('Edit selected'), findsNothing);
+    Future<void> runAction(WidgetTester tester, String label) async {
+      await tester.tap(find.byTooltip('Edit selected'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('adds tags to every selected Document', (tester) async {
+      final ngx = bulkInstance();
+      await select(tester, ngx, ['Power bill', 'Not mine']);
+
+      await runAction(tester, 'Add tags');
+      await tester.tap(find.widgetWithText(CheckboxListTile, 'Tax'));
+      await tester.pump();
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
+
+      expect(ngx.bulkEdits.single, {
+        'documents': unorderedEquals([1, 3]),
+        'method': 'modify_tags',
+        'parameters': {
+          'add_tags': [2],
+          'remove_tags': <int>[],
+        },
+      });
+      expect(ngx.documents[0].tags, [1, 2]);
+      expect(ngx.documents[2].tags, [2]);
+      expect(find.text('2 documents changed.'), findsOneWidget);
+    });
+
+    testWidgets('clears the correspondent', (tester) async {
+      final ngx = bulkInstance();
+      await select(tester, ngx, ['Not mine']);
+
+      await runAction(tester, 'Set correspondent');
+      await tester.tap(find.text('None'));
+      await tester.pump();
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
+
+      expect(ngx.bulkEdits.single['parameters'], {'correspondent': null});
+      expect(ngx.documents[2].correspondent, isNull);
+      expect(find.text('1 document changed.'), findsOneWidget);
+    });
+
+    testWidgets('a refusal fails every selected Document', (tester) async {
+      final ngx = bulkInstance();
+      await select(tester, ngx, ['Power bill', 'Not mine']);
+      // Paperless-ngx refuses although the list allowed it.
+      ngx.documents[2].userCanChange = false;
+
+      await runAction(tester, 'Add tags');
+      await tester.tap(find.widgetWithText(CheckboxListTile, 'Tax'));
+      await tester.pump();
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          '2 of 2 documents could not be changed. '
+          'No permission for at least one of the selected Documents.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('2 selected'), findsOneWidget);
+      expect(ngx.documents[0].tags, [1]);
+    });
+
+    testWidgets('a Document the user may not change blocks the bulk edit', (
+      tester,
+    ) async {
+      final ngx = bulkInstance();
+      await select(tester, ngx, ['Power bill', 'Shared with me']);
+
+      expect(find.text('2 selected'), findsOneWidget);
+      await tester.tap(find.byTooltip('Edit selected'));
+      await tester.pumpAndSettle();
+      expect(find.text('Add tags'), findsNothing);
+    });
   });
 }
