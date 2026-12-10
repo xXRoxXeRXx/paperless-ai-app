@@ -658,6 +658,12 @@ class FakeNgxInstance implements HttpClientAdapter {
     ),
     _NgxRoute(
       'POST',
+      r'/api/documents/selection_data/',
+      'documents.view_document',
+      (f, o, m, u) => f._selectionData(o),
+    ),
+    _NgxRoute(
+      'POST',
       r'/api/documents/bulk_edit/',
       'documents.change_document',
       (f, o, m, u) => f._bulkEdit(o),
@@ -891,20 +897,24 @@ class FakeNgxInstance implements HttpClientAdapter {
         return descending ? -order : order;
       });
     }
-    return _page(options, [
-      for (final d in matches)
-        {
-          ...d.toJson(),
-          if (query.isNotEmpty)
-            '__search_hit__': {
-              'score': 1.0,
-              'rank': 0,
-              'highlights': d.content.toLowerCase().contains(query)
-                  ? 'found <span class="match">$query</span> here'
-                  : '',
-            },
-        },
-    ]);
+    return _page(
+      options,
+      ids: [for (final d in matches) d.id],
+      [
+        for (final d in matches)
+          {
+            ...d.toJson(),
+            if (query.isNotEmpty)
+              '__search_hit__': {
+                'score': 1.0,
+                'rank': 0,
+                'highlights': d.content.toLowerCase().contains(query)
+                    ? 'found <span class="match">$query</span> here'
+                    : '',
+              },
+          },
+      ],
+    );
   }
 
   /// `PATCH /api/documents/<id>/`: applies the fields sent. The answer
@@ -1201,6 +1211,38 @@ class FakeNgxInstance implements HttpClientAdapter {
     });
   }
 
+  /// `POST /api/documents/selection_data/`: how many of the given Documents
+  /// carry each tag, correspondent and document type (every item listed,
+  /// also with 0).
+  ResponseBody _selectionData(RequestOptions options) {
+    final raw = _jsonBody(options)['documents'];
+    final ids = raw is List ? {for (final id in raw) id as int} : <int>{};
+    final docs = [
+      for (final d in documents)
+        if (ids.contains(d.id)) d,
+    ];
+    List<Map<String, int>> counts(
+      List<FakeNgxItem> items,
+      bool Function(FakeNgxDocument d, int id) has,
+    ) => [
+      for (final i in items)
+        {'id': i.id, 'document_count': docs.where((d) => has(d, i.id)).length},
+    ];
+    return _json(200, {
+      'selected_tags': counts(tags, (d, id) => d.tags.contains(id)),
+      'selected_correspondents': counts(
+        correspondents,
+        (d, id) => d.correspondent == id,
+      ),
+      'selected_document_types': counts(
+        documentTypes,
+        (d, id) => d.documentType == id,
+      ),
+      'selected_storage_paths': const <Object?>[],
+      'selected_custom_fields': const <Object?>[],
+    });
+  }
+
   /// The bodies of each `POST /api/documents/bulk_edit/`, in order.
   final List<Map<String, Object?>> bulkEdits = [];
 
@@ -1354,7 +1396,12 @@ class FakeNgxInstance implements HttpClientAdapter {
 
   /// One page of [all]: `page` (from 1) and `page_size` (default 25), with
   /// absolute `next` and `previous` links like DRF's page pagination.
-  ResponseBody _page(RequestOptions options, List<Object?> all) {
+  /// One page of [all]; [ids] become `all`, as document lists send it.
+  ResponseBody _page(
+    RequestOptions options,
+    List<Object?> all, {
+    List<int>? ids,
+  }) {
     final params = options.uri.queryParameters;
     final size = int.tryParse(params['page_size'] ?? '') ?? 25;
     final page = int.tryParse(params['page'] ?? '') ?? 1;
@@ -1370,6 +1417,7 @@ class FakeNgxInstance implements HttpClientAdapter {
       'count': all.length,
       'next': page < pages ? link(page + 1) : null,
       'previous': page > 1 ? link(page - 1) : null,
+      'all': ?ids,
       'results': all.sublist(start, (start + size).clamp(0, all.length)),
     });
   }

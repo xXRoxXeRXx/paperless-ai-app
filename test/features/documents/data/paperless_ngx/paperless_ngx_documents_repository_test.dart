@@ -261,18 +261,73 @@ void main() {
       expect(facets.approximate, isFalse);
     });
 
+    test('are exact for a filtered query, from selection_data', () async {
+      final facets = await repository().fetchFacets(
+        const DocumentQuery(text: 'rent'),
+      );
+      expect(facets.tagCount(1), 1);
+      expect(facets.tagCount(2), 0);
+      expect(facets.correspondentCount(5), 0);
+      expect(facets.approximate, isFalse);
+      expect(facets.total, 1);
+      expect(facets.totalApproximate, isFalse);
+
+      final selection = ngx.requests.singleWhere(
+        (r) => r.uri.path == '/api/documents/selection_data/',
+      );
+      expect(selection.data, {
+        'documents': [2],
+      });
+      final page = ngx.requests.singleWhere(
+        (r) => r.uri.path == '/api/documents/',
+      );
+      expect(page.uri.queryParameters['page_size'], '1');
+      expect(page.uri.queryParameters['query'], 'rent');
+    });
+
+    test('count the Documents added in a range exactly', () async {
+      final facets = await repository().fetchFacets(
+        DocumentQuery(
+          added: DayRange(
+            from: DateTime(2026, 2, 1),
+            to: DateTime(2026, 3, 31),
+          ),
+        ),
+      );
+      expect(facets.total, 2);
+      expect(facets.tagCount(1), 1);
+      expect(facets.approximate, isFalse);
+    });
+
     test(
-      'are approximate for a filtered query, the total stays exact',
+      'a query nothing matches counts nothing, without selection_data',
       () async {
         final facets = await repository().fetchFacets(
-          const DocumentQuery(text: 'rent'),
+          const DocumentQuery(text: 'nothing like this'),
         );
-        expect(facets.tagCount(1), 2);
-        expect(facets.approximate, isTrue);
-        expect(facets.total, 1);
-        expect(facets.totalApproximate, isFalse);
+        expect(facets.total, 0);
+        expect(facets.tagCount(1), isNull);
+        expect(facets.approximate, isFalse);
+        expect(
+          ngx.requests.where(
+            (r) => r.uri.path == '/api/documents/selection_data/',
+          ),
+          isEmpty,
+        );
       },
     );
+
+    test('fall back to the global counts when selection_data fails', () async {
+      ngx.failRequest = (r) =>
+          r.uri.path == '/api/documents/selection_data/' ? 500 : null;
+      final facets = await repository().fetchFacets(
+        const DocumentQuery(text: 'rent'),
+      );
+      expect(facets.tagCount(1), 2);
+      expect(facets.approximate, isTrue);
+      expect(facets.total, 1);
+      expect(facets.totalApproximate, isFalse);
+    });
 
     test('reuse the metadata already read', () async {
       final repo = repository();
@@ -280,7 +335,7 @@ void main() {
       final before = ngx.requests.length;
       await repo.fetchFacets(const DocumentQuery());
       await repo.fetchFacets(const DocumentQuery(text: 'rent'));
-      expect(ngx.requests.length - before, 2);
+      expect(ngx.requests.length - before, 3);
     });
   });
 

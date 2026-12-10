@@ -101,16 +101,44 @@ class PaperlessNgxDocumentsRepository implements DocumentsRepository {
     }
   }
 
-  /// Paperless-ngx has no facets endpoint: the counts are each item's
-  /// global `document_count` (see [paperlessNgxFacets]); the total is the
-  /// `count` of a one-Document page of [query].
+  /// Exact counts for [query]: a one-Document page of it gives the `count`
+  /// and, in `all`, the ids of every Document it matches;
+  /// `POST /api/documents/selection_data/` counts their tags,
+  /// correspondents and document types. Without filters each item's global
+  /// `document_count` is exact already and the ids are not sent. When
+  /// `selection_data` fails or `all` is missing, the global counts stand in
+  /// as an upper bound (see [paperlessNgxFacets]).
   @override
   Future<DocumentFacets> fetchFacets(DocumentQuery query) async {
     final (metadata, page) = await (
       _metadata ?? fetchMetadata(),
-      fetchPage(query, limit: 1),
+      _client.getJson(
+        '/api/documents/',
+        query: {
+          ...paperlessNgxDocumentQueryParameters(query),
+          'page_size': '1',
+        },
+      ),
     ).wait;
-    return paperlessNgxFacets(metadata, query, total: page.count);
+    final total = page is Map && page['count'] is int
+        ? page['count'] as int
+        : null;
+    final fallback = paperlessNgxFacets(metadata, query, total: total);
+    final all = page is Map ? page['all'] : null;
+    if (!fallback.approximate || all is! List) return fallback;
+    final ids = [for (final id in all) ?(id is int ? id : null)];
+    if (ids.isEmpty) return DocumentFacets(total: total);
+    try {
+      final selection = await _client.postJson(
+        '/api/documents/selection_data/',
+        {'documents': ids},
+        quiet: true,
+      );
+      return parsePaperlessNgxSelectionData(selection, total: total) ??
+          fallback;
+    } on InstanceError {
+      return fallback;
+    }
   }
 
   /// `GET /api/documents/<id>/`.

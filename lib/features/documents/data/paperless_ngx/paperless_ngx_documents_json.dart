@@ -220,8 +220,8 @@ CustomFieldDefinition? parsePaperlessNgxCustomFieldDefinition(Object? json) {
 }
 
 /// Filter counts from the global `document_count` of each item: exact for
-/// an unfiltered [query], otherwise only an upper bound, as Paperless-ngx
-/// has no facets endpoint. [total] is the number of Documents [query]
+/// an unfiltered [query], otherwise only an upper bound, used when exact
+/// counts cannot be read. [total] is the number of Documents [query]
 /// matches, which the list reports exactly.
 DocumentFacets paperlessNgxFacets(
   DocumentMetadata metadata,
@@ -240,6 +240,36 @@ DocumentFacets paperlessNgxFacets(
     total: total,
     approximate: !unfiltered,
     totalApproximate: false,
+  );
+}
+
+/// Exact filter counts from `POST /api/documents/selection_data/`:
+/// `selected_tags`, `selected_correspondents` and
+/// `selected_document_types` as `[{id, document_count}]`. Null when the
+/// answer has none of them.
+DocumentFacets? parsePaperlessNgxSelectionData(Object? json, {int? total}) {
+  if (json is! Map) return null;
+  Map<int, int>? counts(String key) {
+    final list = json[key];
+    if (list is! List) return null;
+    return {
+      for (final item in list)
+        if (item is Map && item['id'] is int && item['document_count'] is int)
+          item['id'] as int: item['document_count'] as int,
+    };
+  }
+
+  final tags = counts('selected_tags');
+  final correspondents = counts('selected_correspondents');
+  final documentTypes = counts('selected_document_types');
+  if (tags == null && correspondents == null && documentTypes == null) {
+    return null;
+  }
+  return DocumentFacets(
+    tags: tags ?? const {},
+    correspondents: correspondents ?? const {},
+    documentTypes: documentTypes ?? const {},
+    total: total,
   );
 }
 

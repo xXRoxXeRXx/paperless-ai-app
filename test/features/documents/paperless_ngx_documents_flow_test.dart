@@ -88,16 +88,16 @@ void main() {
     expect(find.text('Council letter'), findsNothing);
     expect(find.text('ACME bill'), findsOneWidget);
 
-    // Filter: the global counts are only approximate for a search.
+    // Filter: the counts are exact for the search too.
     await tester.tap(find.byTooltip('Filters'));
     await tester.pumpAndSettle();
-    expect(
-      find.descendant(
-        of: find.ancestor(of: _option('Tax'), matching: find.byType(ListTile)),
-        matching: find.text('~1'),
-      ),
-      findsOneWidget,
+    Finder count(String option, String text) => find.descendant(
+      of: find.ancestor(of: _option(option), matching: find.byType(ListTile)),
+      matching: find.text(text),
     );
+    expect(count('Tax', '1'), findsOneWidget);
+    expect(count('Invoice', '2'), findsOneWidget);
+    expect(find.textContaining('~'), findsNothing);
     await tester.tap(_option('Tax'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Done'));
