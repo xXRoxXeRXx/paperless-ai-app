@@ -50,13 +50,13 @@ void main() {
 
     expect(
       instanceErrorText(en, error),
-      'This Paperless-ngx server is too old. The app needs Paperless-ngx '
-      '2.16.0 or newer.',
+      'This Instance runs a Paperless-ngx version that is too old. The app '
+      'needs Paperless-ngx 2.16.0 or newer.',
     );
     expect(
       instanceErrorText(de, error),
-      'Dieser Paperless-ngx-Server ist zu alt. Die App benötigt '
-      'Paperless-ngx 2.16.0 oder neuer.',
+      'Diese Instanz läuft mit einer zu alten Paperless-ngx-Version. Die App '
+      'benötigt Paperless-ngx 2.16.0 oder neuer.',
     );
   });
 }

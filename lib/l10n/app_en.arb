@@ -424,7 +424,7 @@
       }
     }
   },
-  "errorUnsupportedPaperlessNgxVersion": "This Paperless-ngx server is too old. The app needs Paperless-ngx {minimum} or newer.",
+  "errorUnsupportedPaperlessNgxVersion": "This Instance runs a Paperless-ngx version that is too old. The app needs Paperless-ngx {minimum} or newer.",
   "@errorUnsupportedPaperlessNgxVersion": {
     "description": "Error: the Paperless-ngx Instance does not accept the API version the app speaks (too old).",
     "placeholders": {

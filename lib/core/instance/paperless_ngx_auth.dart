@@ -109,7 +109,7 @@ class PaperlessNgxAuth {
           for (final p in permissions)
             if (p is String) p,
       },
-      version: _client.serverVersion,
+      version: _client.instanceVersion,
       notesEnabled: settings is! Map || settings['notes_enabled'] != false,
       trashDelayDays: switch (settings is Map
           ? settings['trash_delay']

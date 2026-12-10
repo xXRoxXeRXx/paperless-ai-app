@@ -46,7 +46,7 @@ Scan, search, organize, and chat with the documents in your self-hosted Paperles
 - **Android** 8.0 (API 26) or later, or **iOS** 15.0 or later
 - A self-hosted **Paperless-AI Instance** running **v4.8.0 or later** (in either **Built-in Archive** or **Companion Mode**), reachable over **HTTPS**, with first-time setup completed and a user account that may sign in with a password  
   *(Optional features such as Document Notes, ZIP downloads, and Share Links automatically unlock on Paperless-AI **4.8.1+** and **4.9.0+**.)*
-- **or** a self-hosted **Paperless-ngx Instance** running **v2.16.0 or later** (2.x or 3.x), reachable over **HTTPS**, with a user account (password, with a two-factor code if enabled, or an API Token). The app speaks Paperless-ngx API version 9 or 10, whichever the server offers.
+- **or** a self-hosted **Paperless-ngx Instance** running **v2.16.0 or later** (2.x or 3.x), reachable over **HTTPS**, with a user account (password, with a two-factor code if enabled, or an API Token). The app speaks Paperless-ngx API version 9 or 10, whichever the Instance offers.
 
 ### Archive Modes
 
@@ -66,7 +66,7 @@ The app also connects directly to a Paperless-ngx server, without Paperless-AI i
 
 | Area | On Paperless-ngx |
 | --- | --- |
-| **Sign-in** | Password (with two-factor code) or API Token; servers older than 2.16.0 and reverse-proxy login pages are refused with a clear message |
+| **Sign-in** | Password (with two-factor code) or API Token; Instances older than 2.16.0 and reverse-proxy login pages are refused with a clear message |
 | **Documents** | Browse, keyword search, filter and sort with exact filter counts; PDF viewer with in-document search; thumbnails; Pinned Documents |
 | **Editing** | Edit details, bulk edits, delete; manage Tags, Correspondents and Document Types; Custom Fields are shown read-only |
 | **Notes, Share Links & Trash** | Supported, including the app-wide *Share links* overview; Trash restore and delete |

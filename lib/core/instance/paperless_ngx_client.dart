@@ -103,11 +103,11 @@ class PaperlessNgxClient {
   _onError;
   final _permissionErrors = StreamController<InstanceError>.broadcast();
 
-  String? _serverVersion;
+  String? _instanceVersion;
 
   /// The Paperless-ngx release the Instance last sent in its `X-Version`
   /// header, such as `2.20.0`; null before any answer carried it.
-  String? get serverVersion => _serverVersion;
+  String? get instanceVersion => _instanceVersion;
 
   /// Every [ForbiddenError] a request ran into, except those of quiet
   /// requests. The Capabilities listen here to re-check what the user may
@@ -461,7 +461,7 @@ class PaperlessNgxClient {
   /// newest API version the Instance offers), the API version to speak.
   void _learnVersions(Response<Object?> response) {
     final version = response.headers.value('x-version')?.trim();
-    if (version != null && version.isNotEmpty) _serverVersion = version;
+    if (version != null && version.isNotEmpty) _instanceVersion = version;
     final offered = int.tryParse(
       response.headers.value('x-api-version')?.trim() ?? '',
     );
