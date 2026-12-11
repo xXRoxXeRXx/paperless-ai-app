@@ -1,6 +1,7 @@
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_doc_scanner/flutter_doc_scanner.dart';
 import 'package:flutter_doc_scanner/flutter_doc_scanner_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +21,7 @@ class _FakeDocScannerPlatform extends FlutterDocScannerPlatform {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late FlutterDocScannerPlatform originalPlatform;
   late Directory tempDir;
 
@@ -102,6 +104,62 @@ void main() {
       () => const DeviceDocumentScanner().scan(),
       throwsA(isA<CameraAccessDenied>()),
     );
+  });
+
+  group('without a camera the scanner can use', () {
+    const channel = MethodChannel('paperless_ai/camera');
+    late List<String> calls;
+
+    void answer(bool available) {
+      calls = [];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            calls.add(call.method);
+            return available;
+          });
+    }
+
+    tearDown(() {
+      debugDefaultTargetPlatformOverride = null;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+    });
+
+    test(
+      'on iOS the scanner is never opened and says it is unavailable',
+      () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        answer(false);
+        final platform = _FakeDocScannerPlatform((page) async => null);
+        FlutterDocScannerPlatform.instance = platform;
+
+        expect(await const DeviceDocumentScanner().isAvailable(), isFalse);
+        await expectLater(
+          const DeviceDocumentScanner().scan(),
+          throwsA(isA<ScannerUnavailable>()),
+        );
+        expect(platform.lastPage, isNull);
+        expect(calls, ['scannerAvailable', 'scannerAvailable']);
+      },
+    );
+
+    test('on iOS with a camera the scanner opens', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      answer(true);
+      final platform = _FakeDocScannerPlatform((page) async => null);
+      FlutterDocScannerPlatform.instance = platform;
+
+      expect(await const DeviceDocumentScanner().scan(), isNull);
+      expect(platform.lastPage, 100);
+    });
+
+    test('on Android the app does not ask: the scanner reports it', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      answer(false);
+
+      expect(await const DeviceDocumentScanner().isAvailable(), isTrue);
+      expect(calls, isEmpty);
+    });
   });
 
   test('translates other DocScanException errors', () async {

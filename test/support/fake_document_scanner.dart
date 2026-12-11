@@ -17,11 +17,18 @@ class FakeDocumentScanner implements DocumentScanner {
 
   final List<Object?> results;
 
+  /// False stands for a device without a camera the scanner can use.
+  bool available = true;
+
   /// How many times [scan] was called.
   int scans = 0;
 
   @override
+  Future<bool> isAvailable() async => available;
+
+  @override
   Future<Uint8List?> scan() async {
+    if (!available) throw const ScannerUnavailable();
     scans++;
     if (results.isEmpty) return null;
     final next = results.removeAt(0);

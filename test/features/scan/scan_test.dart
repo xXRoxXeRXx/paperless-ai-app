@@ -144,6 +144,36 @@ void main() {
     expect(instance.uploads.single.fileName, 'Scan 2026-11-26 0942.pdf');
   });
 
+  testWidgets('a device without a camera says so and never asks for the '
+      'camera or opens the scanner', (tester) async {
+    final scanner = FakeDocumentScanner()..available = false;
+    final camera = FakeCameraPermission(CameraAccess.notAsked);
+    await _scanFromHome(tester, scanner: scanner, camera: camera);
+
+    expect(
+      find.text('This device has no camera the document scanner can use.'),
+      findsOneWidget,
+    );
+    expect(find.text('Camera access'), findsNothing);
+    expect(camera.requests, 0);
+    expect(scanner.scans, 0);
+  });
+
+  testWidgets('German: a device without a camera says so', (tester) async {
+    await _scanFromHome(
+      tester,
+      scanner: FakeDocumentScanner()..available = false,
+      locale: const Locale('de'),
+    );
+
+    expect(
+      find.text(
+        'Dieses Gerät hat keine Kamera, die der Dokumentenscanner nutzen kann.',
+      ),
+      findsOneWidget,
+    );
+  });
+
   group('camera permission', () {
     testWidgets('is explained before the system asks for it', (tester) async {
       final instance = FakeInstance();

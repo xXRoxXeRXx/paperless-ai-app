@@ -50,15 +50,21 @@ Future<void> startScan(BuildContext context, WidgetRef ref) async {
 }
 
 /// Opens the scanner and returns the captured PDF; `null` when the user
-/// cancelled or the camera may not be used.
+/// cancelled, the camera may not be used or the device has none.
 ///
-/// Before the system asks for the camera the first time, the app explains
-/// why it needs it. When access is denied, it offers the system settings.
+/// A device without a camera the scanner can use is told so first, before
+/// anything asks for the camera. Before the system asks for the camera the
+/// first time, the app explains why it needs it. When access is denied, it
+/// offers the system settings.
 Future<Uint8List?> _captureScan(BuildContext context, WidgetRef ref) async {
   // Read before any await: the widget behind [ref] may be gone after it.
   final permission = ref.read(cameraPermissionProvider);
   final scanner = ref.read(documentScannerProvider);
   final logger = ref.read(appLoggerProvider);
+  if (!await scanner.isAvailable()) {
+    if (context.mounted) _noCamera(context);
+    return null;
+  }
   var access = await permission.status();
   if (access == CameraAccess.notAsked) {
     if (!context.mounted || !await _explainCamera(context)) return null;
@@ -72,6 +78,8 @@ Future<Uint8List?> _captureScan(BuildContext context, WidgetRef ref) async {
     return await scanner.scan();
   } on CameraAccessDenied {
     if (context.mounted) await _cameraDenied(context, permission);
+  } on ScannerUnavailable {
+    if (context.mounted) _noCamera(context);
   } on Exception catch (error, stackTrace) {
     unawaited(
       logger.error(
@@ -92,6 +100,13 @@ Future<Uint8List?> _captureScan(BuildContext context, WidgetRef ref) async {
 String _formatScanError(Exception error, StackTrace stackTrace) {
   if (error is DocumentScanException) return error.diagnostics;
   return '${error.runtimeType}: $error\n$stackTrace';
+}
+
+/// Says that this device has no camera the scanner can use.
+void _noCamera(BuildContext context) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(AppLocalizations.of(context).scanNoCamera)),
+  );
 }
 
 /// Says why the camera is needed; true when the user wants to go on.

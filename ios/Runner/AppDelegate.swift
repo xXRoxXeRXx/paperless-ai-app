@@ -2,6 +2,7 @@ import AVFoundation
 import Flutter
 import UIKit
 import UserNotifications
+import VisionKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -50,7 +51,11 @@ import UserNotifications
   /// Lets Dart read and request the camera permission and open the app's
   /// settings, so it can explain the permission before the system asks.
   /// Paired with `DeviceCameraPermission` in
-  /// lib/core/scan/camera_permission.dart.
+  /// lib/core/scan/camera_permission.dart. `scannerAvailable` says whether
+  /// the VisionKit document camera can run at all (paired with
+  /// `DeviceDocumentScanner` in lib/core/scan/document_scanner.dart):
+  /// presenting it where it cannot, such as on a simulator or a device
+  /// without a camera, ends the app.
   private func registerCameraChannel(messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(name: "paperless_ai/camera", binaryMessenger: messenger)
     channel.setMethodCallHandler { call, result in
@@ -65,6 +70,10 @@ import UserNotifications
         AVCaptureDevice.requestAccess(for: .video) { _ in
           DispatchQueue.main.async { result(Self.cameraStatus()) }
         }
+      case "scannerAvailable":
+        result(
+          VNDocumentCameraViewController.isSupported
+            && AVCaptureDevice.default(for: .video) != nil)
       case "openSettings":
         if let url = URL(string: UIApplication.openSettingsURLString) {
           UIApplication.shared.open(url)

@@ -1680,6 +1680,10 @@
       }
     }
   },
+  "scanNoCamera": "This device has no camera the document scanner can use.",
+  "@scanNoCamera": {
+    "description": "Shown instead of the document scanner on a device without a usable camera, such as an iOS simulator."
+  },
   "scanFailed": "The scanner could not start.",
   "@scanFailed": {
     "description": "Shown when the document scanner fails for another reason than camera access."

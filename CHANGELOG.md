@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Leave the Document title room in the app bar of the Document detail on a phone: Search and Notes (with the number of notes) move into the More menu there, so the title is no longer cut to a few letters.
 - Remove the connection error in the first step of connecting as soon as the Instance URL is edited, instead of keeping it beside the corrected address until Next is tapped again.
 - Say in the delete dialog that a Document moves to the Trash and can be restored from there, on the Built-in Archive, in Companion Mode and on Paperless-ngx, instead of warning that it is deleted for good. Only an Instance without a Trash still gets the "permanently" warning, and every dialog quotes a name the same way.
+- Say that the device has no camera the document scanner can use, instead of closing the app, when Scan document is chosen on an iPhone or iPad without one (such as the iOS simulator). The app now checks this before it asks for camera access.
 
 ## [0.7.0] - 2026-12-11
 

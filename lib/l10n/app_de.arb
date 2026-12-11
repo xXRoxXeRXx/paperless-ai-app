@@ -368,6 +368,7 @@
   "addDocumentOpen": "Dokument hinzufügen",
   "addDocumentClose": "Schließen",
   "scanFileName": "Scan vom {stamp}",
+  "scanNoCamera": "Dieses Gerät hat keine Kamera, die der Dokumentenscanner nutzen kann.",
   "scanFailed": "Der Scanner konnte nicht starten.",
   "cameraExplainTitle": "Kamerazugriff",
   "cameraExplainBody": "Zum Scannen von Papier braucht die App deine Kamera. Die Seiten bleiben auf diesem Gerät, bis du sie hochlädst. Dein Gerät fragt gleich nach dem Zugriff.",
