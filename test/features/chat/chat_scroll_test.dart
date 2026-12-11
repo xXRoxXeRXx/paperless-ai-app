@@ -80,6 +80,47 @@ void main() {
     expect(question, lessThan(_conversationBottom(tester) / 2));
   });
 
+  testWidgets('the latest answer stays in view when the keyboard opens', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 900);
+    addTearDown(tester.view.reset);
+    final instance = FakeInstance()..chatChunks = _longAnswer(30);
+    await openArchiveChat(tester, instance);
+    await sendChatQuestion(tester, 'Everything?');
+    await tester.pumpAndSettle();
+    expect(_inView(tester, _point(30)), isTrue);
+
+    // The keyboard takes the lower part of the screen.
+    tester.view.viewInsets = const FakeViewPadding(bottom: 350);
+    await tester.pumpAndSettle();
+
+    expect(_inView(tester, _point(30)), isTrue);
+    expect(find.byTooltip('Jump to latest'), findsNothing);
+  });
+
+  testWidgets('scrolled up, the keyboard opening leaves the place alone', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 900);
+    addTearDown(tester.view.reset);
+    final instance = FakeInstance()..chatChunks = _longAnswer(30);
+    await openArchiveChat(tester, instance);
+    await sendChatQuestion(tester, 'Everything?');
+    await tester.pumpAndSettle();
+    await tester.drag(_point(28), const Offset(0, 500));
+    await tester.pumpAndSettle();
+    final offset = _scrollOffset(tester);
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 350);
+    await tester.pumpAndSettle();
+
+    expect(_scrollOffset(tester), offset);
+    expect(find.byTooltip('Jump to latest'), findsOneWidget);
+  });
+
   testWidgets('a streaming answer is followed while the user stays at the '
       'bottom', (tester) async {
     final stream = StreamController<String>();

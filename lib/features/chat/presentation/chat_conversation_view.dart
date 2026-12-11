@@ -102,10 +102,14 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
   }
 
   bool _onMetricsChanged(ScrollMetricsNotification notification) {
-    if (notification.depth == 0 &&
-        _anchor.onMetrics(extentAfter: notification.metrics.extentAfter)) {
+    if (notification.depth != 0) return false;
+    if (_anchor.onMetrics(extentAfter: notification.metrics.extentAfter)) {
       setState(() {});
     }
+    // The list changed size, such as when the keyboard opens and the view
+    // gets shorter: while following, the latest message stays in view
+    // instead of sliding behind the message field.
+    if (_anchor.anchored) _followBottom();
     return false;
   }
 

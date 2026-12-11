@@ -279,6 +279,50 @@ void main() {
     },
   );
 
+  testWidgets('a stopped answer keeps its text and Stopped when its chat is '
+      'reopened after a restart', (tester) async {
+    final instance = FakeInstance();
+    final history = FakeChatHistoryStore();
+    final stream = StreamController<String>();
+    instance.chatStream = stream;
+    await openArchiveChat(tester, instance, history: history);
+    await sendChatQuestion(tester, 'Which bills are open?');
+    stream.add(FakeSse.delta('The **water bill** is'));
+    await letAnswerArrive(tester);
+    await tester.tap(find.byTooltip('Stop answer'));
+    await tester.pumpAndSettle();
+
+    await reopenPastArchiveChat(
+      tester,
+      instance,
+      history,
+      'Which bills are open?',
+    );
+    expect(find.text('The water bill is', findRichText: true), findsOneWidget);
+    expect(find.text('Stopped'), findsOneWidget);
+  });
+
+  testWidgets('a stopped answer keeps its text and Stopped when its chat is '
+      'opened again from Past chats', (tester) async {
+    final instance = FakeInstance();
+    final history = FakeChatHistoryStore();
+    final stream = StreamController<String>();
+    instance.chatStream = stream;
+    await openArchiveChat(tester, instance, history: history);
+    await sendChatQuestion(tester, 'Which bills are open?');
+    stream.add(FakeSse.delta('The **water bill** is'));
+    await letAnswerArrive(tester);
+    await tester.tap(find.byTooltip('Stop answer'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Past chats'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Which bills are open?'));
+    await tester.pumpAndSettle();
+    expect(find.text('The water bill is', findRichText: true), findsOneWidget);
+    expect(find.text('Stopped'), findsOneWidget);
+  });
+
   testWidgets(
     'a failed regenerate of a later answer keeps the previous answer in '
     'device history',
