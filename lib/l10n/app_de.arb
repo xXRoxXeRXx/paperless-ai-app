@@ -208,6 +208,8 @@
   "detailDownloadSaved": "Dokument gespeichert.",
   "detailDownloadFailed": "Das Dokument konnte nicht gespeichert werden.",
   "detailShare": "Teilen",
+  "detailPrint": "Drucken",
+  "detailPrintFailed": "Dokument konnte nicht gedruckt werden",
   "detailOpenInOtherApp": "In anderer App öffnen",
   "detailDelete": "Löschen",
   "detailDeleteConfirmTitle": "Dokument löschen?",

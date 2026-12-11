@@ -4,10 +4,15 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:paperless_ai/core/print/print_service.dart';
 import 'package:paperless_ai/core/share/share_service.dart';
 import 'package:paperless_ai/features/documents/data/document_detail.dart';
 import 'package:paperless_ai/features/documents/data/document_file.dart';
 import 'package:paperless_ai/features/documents/presentation/document_detail_controller.dart';
+import 'package:pdf/pdf.dart';
+
+import '../../support/fake_print_service.dart';
 
 class _FakeShareService implements ShareService {
   Completer<bool>? saveCompleter;
@@ -136,6 +141,125 @@ void main() {
         HandOverOutcome.failed,
       );
       expect(container.read(documentDetailControllerProvider(42)), isFalse);
+    });
+  });
+
+  group('DocumentDetailController.print', () {
+    /// A container whose Document 42 has [file] and [detail], printed
+    /// through [printer].
+    Future<ProviderContainer> printContainer(
+      FakePrintService printer, {
+      DocumentFile? file,
+      DocumentDetail detail = sampleDetail,
+    }) async {
+      final container = ProviderContainer(
+        overrides: [
+          printServiceProvider.overrideWithValue(printer),
+          documentFileProvider(42)
+              .overrideWith((ref) async => file ?? sampleFile),
+          documentDetailProvider(42).overrideWith((ref) async => detail),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container.read(documentFileProvider(42).future);
+      await container.read(documentDetailProvider(42).future);
+      final sub = container.listen(
+        documentDetailControllerProvider(42),
+        (_, _) {},
+      );
+      addTearDown(sub.close);
+      return container;
+    }
+
+    Future<PrintOutcome> runPrint(ProviderContainer container) => container
+        .read(documentDetailControllerProvider(42).notifier)
+        .print(fallbackName: 'Document-42');
+
+    test('a PDF goes to the print dialog as it is, named after the title, '
+        'and completes', () async {
+      final printer = FakePrintService();
+      final container = await printContainer(printer);
+
+      expect(await runPrint(container), PrintOutcome.completed);
+
+      final job = printer.jobs.single;
+      expect(job.name, 'Invoice');
+      expect(await job.layout(PdfPageFormat.a4), sampleFile.bytes);
+      expect(container.read(documentDetailControllerProvider(42)), isFalse);
+    });
+
+    test('a cancelled print dialog is cancelled', () async {
+      final printer = FakePrintService()..confirmPrint = false;
+      final container = await printContainer(printer);
+
+      expect(await runPrint(container), PrintOutcome.cancelled);
+    });
+
+    test('a print dialog that fails is failed', () async {
+      final printer = FakePrintService()..failure = Exception('no printer');
+      final container = await printContainer(printer);
+
+      expect(await runPrint(container), PrintOutcome.failed);
+      expect(container.read(documentDetailControllerProvider(42)), isFalse);
+    });
+
+    test('an image is printed as a PDF', () async {
+      final printer = FakePrintService();
+      final container = await printContainer(
+        printer,
+        file: DocumentFile(
+          bytes: img.encodePng(img.Image(width: 4, height: 4)),
+          mimeType: 'image/png',
+        ),
+      );
+
+      expect(await runPrint(container), PrintOutcome.completed);
+
+      final pdf = await printer.jobs.single.layout(PdfPageFormat.letter);
+      expect(String.fromCharCodes(pdf.take(5)), '%PDF-');
+    });
+
+    test(
+      'an image that cannot be decoded fails before the dialog opens',
+      () async {
+        final printer = FakePrintService();
+        final container = await printContainer(
+          printer,
+          file: DocumentFile(
+            bytes: Uint8List.fromList([1, 2, 3]),
+            mimeType: 'image/tiff',
+          ),
+        );
+
+        expect(await runPrint(container), PrintOutcome.failed);
+        expect(printer.jobs, isEmpty);
+      },
+    );
+
+    test('a file type that cannot be printed is unavailable', () async {
+      final printer = FakePrintService();
+      final container = await printContainer(
+        printer,
+        file: DocumentFile(
+          bytes: Uint8List.fromList([1, 2, 3]),
+          mimeType: 'application/octet-stream',
+        ),
+      );
+
+      expect(await runPrint(container), PrintOutcome.unavailable);
+      expect(printer.jobs, isEmpty);
+    });
+
+    test('without a title the job gets the fallback name', () async {
+      final printer = FakePrintService();
+      final container = await printContainer(
+        printer,
+        detail: const DocumentDetail(id: 42, title: '  '),
+      );
+
+      await runPrint(container);
+
+      expect(printer.jobs.single.name, 'Document-42');
     });
   });
 }

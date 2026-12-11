@@ -1,5 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:pdf/pdf.dart';
+
+import '../../../core/print/print_service.dart';
+import '../../../core/print/printable_pdf.dart';
 import '../../../core/share/share_service.dart';
 import '../data/document_detail.dart';
 import '../data/document_file.dart';
@@ -29,6 +33,9 @@ enum DownloadOutcome { saved, cancelled, failed, unavailable }
 /// Result of sharing a Document or opening it in another app.
 enum HandOverOutcome { completed, noApp, failed, unavailable }
 
+/// Result of printing a Document.
+enum PrintOutcome { completed, cancelled, failed, unavailable }
+
 /// Result of deleting a Document from the detail view.
 typedef DocumentDetailDeleteResult = ({
   DocumentDeleteOutcome outcome,
@@ -36,8 +43,8 @@ typedef DocumentDetailDeleteResult = ({
 });
 
 /// Owns the in-flight action lock (`state == true` while busy) and
-/// download, share, open-in-other-app and delete orchestration for one
-/// Document.
+/// download, share, open-in-other-app, print and delete orchestration for
+/// one Document.
 class DocumentDetailController extends Notifier<bool> {
   DocumentDetailController(this.documentId);
 
@@ -118,6 +125,34 @@ class DocumentDetailController extends Notifier<bool> {
     },
   );
 
+  /// Sends the loaded file to the system print dialog as a job named after
+  /// the Document's title, or [fallbackName] without one. An image is
+  /// converted to a PDF first, so one that cannot be decoded fails before
+  /// the dialog opens.
+  Future<PrintOutcome> print({required String fallbackName}) async {
+    if (state) return PrintOutcome.unavailable;
+    final file = ref.read(documentFileProvider(documentId)).value;
+    if (file == null || !PrintablePdf.supports(file.mimeType)) {
+      return PrintOutcome.unavailable;
+    }
+    final title = ref.read(documentDetailProvider(documentId)).value?.title;
+    final name = (title == null || title.trim().isEmpty)
+        ? fallbackName
+        : title.trim();
+    final printable = PrintablePdf(bytes: file.bytes, mimeType: file.mimeType);
+    final service = ref.read(printServiceProvider);
+    return _runBusy(() async {
+      try {
+        await printable.build(PdfPageFormat.a4);
+        return await service.printPdf(name: name, layout: printable.build)
+            ? PrintOutcome.completed
+            : PrintOutcome.cancelled;
+      } catch (_) {
+        return PrintOutcome.failed;
+      }
+    });
+  }
+
   Future<DocumentDetailDeleteResult?> delete() async {
     if (state) return null;
     final deleter = ref.read(documentDeleterProvider);
@@ -130,7 +165,7 @@ class DocumentDetailController extends Notifier<bool> {
 }
 
 /// Action controller for one Document Detail screen; state is `true` while an
-/// action (download, share, open, or delete) is running.
+/// action (download, share, open, print or delete) is running.
 final documentDetailControllerProvider = NotifierProvider.autoDispose
     .family<DocumentDetailController, bool, int>(DocumentDetailController.new);
 

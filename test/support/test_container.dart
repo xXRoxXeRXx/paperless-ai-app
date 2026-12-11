@@ -12,6 +12,7 @@ import 'package:paperless_ai/core/logging/app_log.dart';
 import 'package:paperless_ai/core/notifications/local_notifications.dart';
 import 'package:paperless_ai/core/pinned_documents/pinned_documents_store.dart';
 import 'package:paperless_ai/core/preferences/preference_store.dart';
+import 'package:paperless_ai/core/print/print_service.dart';
 import 'package:paperless_ai/core/share/share_service.dart';
 import 'package:paperless_ai/core/upload/upload_staging_store.dart';
 
@@ -25,6 +26,7 @@ import 'fake_instance.dart';
 import 'fake_local_notifications.dart';
 import 'fake_pinned_documents_store.dart';
 import 'fake_preference_store.dart';
+import 'fake_print_service.dart';
 import 'fake_share_service.dart';
 import 'fake_upload_staging_store.dart';
 
@@ -43,6 +45,7 @@ ProviderContainer testContainer({
   FakeCredentialStore? store,
   FakeAppCache? cache,
   FakeShareService? share,
+  FakePrintService? print,
   FakeLocalNotifications? notifications,
   FakeChatHistoryStore? history,
   FakePinnedDocumentsStore? pinnedDocuments,
@@ -64,6 +67,7 @@ ProviderContainer testContainer({
       store: store,
       cache: cache,
       share: share,
+      print: print,
       notifications: notifications,
       history: history,
       pinnedDocuments: pinnedDocuments,
@@ -88,6 +92,7 @@ List<Override> testOverrides({
   FakeCredentialStore? store,
   FakeAppCache? cache,
   FakeShareService? share,
+  FakePrintService? print,
   FakeLocalNotifications? notifications,
   FakeChatHistoryStore? history,
   FakePinnedDocumentsStore? pinnedDocuments,
@@ -109,6 +114,7 @@ List<Override> testOverrides({
     accountStores: accountStores,
   ),
   shareServiceProvider.overrideWithValue(share ?? FakeShareService()),
+  printServiceProvider.overrideWithValue(print ?? FakePrintService()),
   localNotificationsProvider.overrideWithValue(
     notifications ?? FakeLocalNotifications(),
   ),

@@ -931,6 +931,14 @@
   "@detailShare": {
     "description": "Document detail: share the file."
   },
+  "detailPrint": "Print",
+  "@detailPrint": {
+    "description": "Document detail: send the file to the system print dialog."
+  },
+  "detailPrintFailed": "Couldn't print the Document",
+  "@detailPrintFailed": {
+    "description": "Document detail: printing failed, for example because the image could not be converted."
+  },
   "detailOpenInOtherApp": "Open in another app",
   "@detailOpenInOtherApp": {
     "description": "Document detail: open the file in another app."

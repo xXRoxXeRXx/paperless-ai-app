@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +18,9 @@ import 'package:paperless_ai/core/widgets/app_tonal_icon.dart';
 import 'package:paperless_ai/features/chat/data/chat_message.dart';
 import 'package:paperless_ai/features/chat/data/saved_chat.dart';
 import 'package:paperless_ai/features/chat/presentation/document_chat_screen.dart';
+import 'package:paperless_ai/features/documents/data/document_file.dart';
+import 'package:paperless_ai/features/documents/presentation/document_detail_controller.dart';
+import 'package:pdf/pdf.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../../support/fake_app_cache.dart';
@@ -22,6 +28,7 @@ import '../../support/fake_chat_history_store.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/fake_link_opener.dart';
+import '../../support/fake_print_service.dart';
 import '../../support/fake_share_service.dart';
 import '../../support/test_app.dart';
 
@@ -38,6 +45,7 @@ Future<void> _openDocument(
   required String title,
   FakeAppCache? cache,
   FakeShareService? share,
+  FakePrintService? print,
   FakeChatHistoryStore? history,
   FakeLinkOpener? links,
   Locale locale = const Locale('en'),
@@ -48,6 +56,7 @@ Future<void> _openDocument(
     instance: instance,
     cache: cache,
     share: share,
+    print: print,
     history: history,
     links: links,
     store: FakeCredentialStore(_credentials),
@@ -916,6 +925,185 @@ void main() {
       await _runMenuAction(tester, 'Download');
 
       expect(find.text('Could not save the document.'), findsOneWidget);
+    });
+  });
+
+  group('print action', () {
+    /// The overflow menu's item labelled [label].
+    Finder menuItem(String label) => find.ancestor(
+      of: find.text(label),
+      matching: find.byType(MenuItemButton),
+    );
+
+    Future<void> openMenu(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('More actions'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('sits between Share and Share links, with a printer icon', (
+      tester,
+    ) async {
+      final instance = FakeInstance()
+        ..shareLinks = true
+        ..documents = const [FakeDocument(42, title: 'Contract')];
+      await _openDocument(tester, instance, title: 'Contract');
+      await openMenu(tester);
+
+      double top(String label) => tester.getTopLeft(menuItem(label)).dy;
+      expect(top('Share'), lessThan(top('Print')));
+      expect(top('Print'), lessThan(top('Share links')));
+      expect(
+        find.descendant(
+          of: menuItem('Print'),
+          matching: find.byIcon(Icons.print_outlined),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.widget<MenuItemButton>(menuItem('Print')).enabled, isTrue);
+    });
+
+    testWidgets('prints the PDF as it is, named after the Document, and says '
+        'nothing once done', (tester) async {
+      final print = FakePrintService();
+      final instance = FakeInstance()
+        ..documents = const [FakeDocument(42, title: 'Contract')];
+      await _openDocument(tester, instance, title: 'Contract', print: print);
+
+      await _runMenuAction(tester, 'Print');
+
+      final job = print.jobs.single;
+      expect(job.name, 'Contract');
+      expect(
+        await job.layout(PdfPageFormat.a4),
+        FakeInstance.fileBytes(instance.documents.single),
+      );
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('says nothing when the print dialog is cancelled', (
+      tester,
+    ) async {
+      final print = FakePrintService()..confirmPrint = false;
+      final instance = FakeInstance()
+        ..documents = const [FakeDocument(42, title: 'Contract')];
+      await _openDocument(tester, instance, title: 'Contract', print: print);
+
+      await _runMenuAction(tester, 'Print');
+
+      expect(print.jobs, hasLength(1));
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('shows an error snackbar when printing fails', (tester) async {
+      final print = FakePrintService()..failure = Exception('no printer');
+      final instance = FakeInstance()
+        ..documents = const [FakeDocument(42, title: 'Contract')];
+      await _openDocument(tester, instance, title: 'Contract', print: print);
+
+      await _runMenuAction(tester, 'Print');
+
+      expect(find.text("Couldn't print the Document"), findsOneWidget);
+    });
+
+    testWidgets('reads Drucken in German, with its error snackbar', (
+      tester,
+    ) async {
+      final print = FakePrintService()..failure = Exception('no printer');
+      final instance = FakeInstance()
+        ..documents = const [FakeDocument(42, title: 'Contract')];
+      await _openDocument(
+        tester,
+        instance,
+        title: 'Contract',
+        print: print,
+        locale: const Locale('de'),
+      );
+
+      await tester.tap(find.byTooltip('Weitere Aktionen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Drucken'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Dokument konnte nicht gedruckt werden'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('an image Document is offered for printing', (tester) async {
+      final instance = FakeInstance()
+        ..documents = const [
+          FakeDocument(7, title: 'Receipt photo', mimeType: 'image/png'),
+        ];
+      await _openDocument(tester, instance, title: 'Receipt photo');
+      await openMenu(tester);
+
+      expect(tester.widget<MenuItemButton>(menuItem('Print')).enabled, isTrue);
+    });
+
+    testWidgets('is hidden for a file type that cannot be printed', (
+      tester,
+    ) async {
+      final instance = FakeInstance()
+        ..documents = const [FakeDocument(42, title: 'Notes')];
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        instance: instance,
+        store: FakeCredentialStore(_credentials),
+        overrides: [
+          documentFileProvider(42).overrideWith(
+            (ref) async => DocumentFile(
+              bytes: Uint8List.fromList(utf8.encode('plain text')),
+              mimeType: 'text/plain',
+            ),
+          ),
+        ],
+      );
+      await tester.tap(find.text('Documents'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Notes'));
+      await tester.pumpAndSettle();
+      await openMenu(tester);
+
+      expect(find.text('Share'), findsOneWidget);
+      expect(find.text('Print'), findsNothing);
+    });
+
+    testWidgets('is disabled while the file loads', (tester) async {
+      final file = Completer<DocumentFile>();
+      final instance = FakeInstance()
+        ..documents = const [FakeDocument(42, title: 'Contract')];
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        instance: instance,
+        store: FakeCredentialStore(_credentials),
+        overrides: [
+          documentFileProvider(42).overrideWith((ref) => file.future),
+        ],
+      );
+      await tester.tap(find.text('Documents'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Contract'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.byTooltip('More actions'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(tester.widget<MenuItemButton>(menuItem('Print')).enabled, isFalse);
+      expect(
+        tester.widget<MenuItemButton>(menuItem('Download')).enabled,
+        isFalse,
+      );
+
+      file.complete(
+        DocumentFile.fromBytes(
+          FakeInstance.fileBytes(instance.documents.single),
+        ),
+      );
+      await tester.pumpAndSettle();
     });
   });
 

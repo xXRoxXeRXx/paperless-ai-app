@@ -7,6 +7,7 @@ import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/connection/connection_value.dart';
 import '../../../core/instance/instance_error.dart';
+import '../../../core/print/printable_pdf.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_menu_button.dart';
@@ -29,6 +30,7 @@ enum _MenuAction {
   edit,
   download,
   share,
+  print,
   shareLinks,
   openInOtherApp,
   delete,
@@ -36,8 +38,9 @@ enum _MenuAction {
 
 /// One Document: the file edge to edge in an in-app viewer (with in-document
 /// search for PDFs), its metadata and extracted text in a sheet from the app
-/// bar, with Edit details (when permitted), download, share, Share Links (when permitted), "open in another
-/// app" and (when permitted) delete in the app bar's overflow menu and, when
+/// bar, with Edit details (when permitted), download, share, print (for a
+/// PDF or an image), Share Links (when permitted), "open in another app"
+/// and (when permitted) delete in the app bar's overflow menu and, when
 /// the Capabilities allow it, a Document Chat about it.
 class DocumentDetailScreen extends ConsumerStatefulWidget {
   const DocumentDetailScreen({
@@ -107,6 +110,20 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
     };
     if (message != null && messenger.mounted) {
       messenger.showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  Future<void> _print(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final outcome = await ref
+        .read(documentDetailControllerProvider(widget.documentId).notifier)
+        .print(
+          fallbackName: l10n.detailFallbackFileName('${widget.documentId}'),
+        );
+    // The system print dialog reports completion and cancellation itself.
+    if (outcome == PrintOutcome.failed && messenger.mounted) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.detailPrintFailed)));
     }
   }
 
@@ -191,6 +208,7 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
         ),
         _MenuAction.download => _download(context),
         _MenuAction.share => _handOver(context, share: true),
+        _MenuAction.print => _print(context),
         _MenuAction.shareLinks => _showShareLinks(context),
         _MenuAction.openInOtherApp => _handOver(context, share: false),
         _MenuAction.delete => _delete(context),
@@ -235,6 +253,10 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
     final busy = ref.watch(documentDetailControllerProvider(widget.documentId));
     final gone = _isGone(detail.error);
     final canHandOver = file.hasValue && !busy;
+    // Shown, disabled, while the file loads; hidden once it turns out to be
+    // a type that cannot be printed.
+    final showPrint =
+        !file.hasValue || PrintablePdf.supports(file.value!.mimeType);
     final canPin = isPinned || (!gone && (file.hasValue || detail.hasValue));
     final canSearch = !gone && (file.value?.isPdf ?? false);
     final caps = ref.watch(capabilitiesProvider).current;
@@ -330,6 +352,13 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
                 icon: Icons.share_outlined,
                 enabled: canHandOver,
               ),
+              if (showPrint)
+                AppMenuOption(
+                  value: _MenuAction.print,
+                  label: l10n.detailPrint,
+                  icon: Icons.print_outlined,
+                  enabled: canHandOver,
+                ),
               if (canShareLinks)
                 AppMenuOption(
                   value: _MenuAction.shareLinks,

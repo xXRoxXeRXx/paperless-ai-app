@@ -31,6 +31,7 @@ import 'fake_instance.dart';
 import 'fake_local_notifications.dart';
 import 'fake_pinned_documents_store.dart';
 import 'fake_preference_store.dart';
+import 'fake_print_service.dart';
 import 'fake_share_intake.dart';
 import 'fake_share_service.dart';
 import 'fake_upload_staging_store.dart';
@@ -50,6 +51,7 @@ Future<void> pumpTestApp(
   FakeCredentialStore? store,
   FakeAppCache? cache,
   FakeShareService? share,
+  FakePrintService? print,
   FakeDeviceCalendar? deviceCalendar,
   FakeChatHistoryStore? history,
   FakePinnedDocumentsStore? pinnedDocuments,
@@ -88,6 +90,7 @@ Future<void> pumpTestApp(
         store: store,
         cache: cache,
         share: share,
+        print: print,
         notifications: notifications,
         history: history,
         pinnedDocuments: pinnedDocuments,

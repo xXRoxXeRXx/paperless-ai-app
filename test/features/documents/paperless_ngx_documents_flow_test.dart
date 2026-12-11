@@ -2,10 +2,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:pdf/pdf.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_ngx_instance.dart';
+import '../../support/fake_print_service.dart';
 import '../../support/test_app.dart';
 
 final _credentials = Credentials(
@@ -40,11 +42,16 @@ FakeNgxInstance _instance() => FakeNgxInstance()
     FakeNgxDocument(id: 3, title: 'Council letter', created: '2026-09-10'),
   ];
 
-Future<void> _openDocuments(WidgetTester tester, FakeNgxInstance ngx) async {
+Future<void> _openDocuments(
+  WidgetTester tester,
+  FakeNgxInstance ngx, {
+  FakePrintService? print,
+}) async {
   await pumpTestApp(
     tester,
     locale: const Locale('en'),
     httpAdapter: ngx,
+    print: print,
     store: FakeCredentialStore(_credentials),
   );
   await tester.tap(find.text('Documents'));
@@ -161,5 +168,25 @@ void main() {
 
     expect(find.byKey(const ValueKey('document-image-viewer')), findsOneWidget);
     expect(find.byType(PdfViewer), findsNothing);
+  });
+
+  testWidgets('prints a Document of a Paperless-ngx Account from the detail '
+      'overflow menu', (tester) async {
+    final print = FakePrintService();
+    final ngx = _instance();
+    await _openDocuments(tester, ngx, print: print);
+    await tester.tap(find.text('Council letter'));
+    await tester.pumpAndSettle();
+    final requestsBefore = ngx.requests.length;
+
+    await tester.tap(find.byTooltip('More actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Print'));
+    await tester.pumpAndSettle();
+
+    final job = print.jobs.single;
+    expect(job.name, 'Council letter');
+    expect(await job.layout(PdfPageFormat.a4), FakeNgxInstance.fileBytes(3));
+    expect(ngx.requests, hasLength(requestsBefore), reason: 'no new traffic');
   });
 }
