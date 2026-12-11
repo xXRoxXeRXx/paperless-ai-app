@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Print a Document from the detail screen's overflow menu through the system print dialog (AirPrint on iOS, the Print Framework on Android), with a Paperless-AI or a Paperless-ngx Account. A PDF prints as it is; an image prints scaled to fit the paper, a multi-page TIFF with every page and an animated GIF with its first frame. Other file types do not offer Print.
 
+### Fixed
+- Show every cell of a wide table in a chat answer: the table scrolls sideways under a scrollbar that stays visible, and long cells wrap instead of running off the screen.
+
 ## [0.7.0] - 2026-12-11
 
 ### Added

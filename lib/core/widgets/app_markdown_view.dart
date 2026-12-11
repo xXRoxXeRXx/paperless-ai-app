@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:material_ui/material_ui.dart';
@@ -54,7 +56,10 @@ class AppMarkdownView extends StatelessWidget {
     return AppSelectableArea(
       child: MarkdownBody(
         data: data,
-        styleSheet: appMarkdownStyleSheet(Theme.of(context)),
+        styleSheet: appMarkdownStyleSheet(
+          Theme.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        ),
         extensionSet: md.ExtensionSet.gitHubFlavored,
         inlineSyntaxes: [
           for (final (tag, inline) in tagged) _InlineSyntax(tag, inline),
@@ -138,8 +143,13 @@ class _InlineBuilder extends MarkdownElementBuilder {
 
 /// The Markdown look, taken from the app theme: Material 3 Expressive type
 /// with emphasised headings, tonal containers for quotes, code and table
-/// headers.
-MarkdownStyleSheet appMarkdownStyleSheet(ThemeData theme) {
+/// headers. A table wider than the view scrolls sideways under a scrollbar
+/// that stays visible, and a long cell wraps instead of widening its column
+/// past [_maxCellEms] times the body font size (scaled by [textScaler]).
+MarkdownStyleSheet appMarkdownStyleSheet(
+  ThemeData theme, {
+  TextScaler textScaler = TextScaler.noScaling,
+}) {
   final colors = theme.colorScheme;
   final text = theme.textTheme;
   final body = text.bodyLarge?.copyWith(color: colors.onSurface);
@@ -219,9 +229,36 @@ MarkdownStyleSheet appMarkdownStyleSheet(ThemeData theme) {
     tableCellsPadding: cellPadding,
     tableHeadCellsPadding: cellPadding,
     tableHeadCellsDecoration: BoxDecoration(color: colors.surfaceContainerHigh),
-    tableColumnWidth: const IntrinsicColumnWidth(),
+    tableColumnWidth: _CappedIntrinsicColumnWidth(
+      textScaler.scale(body?.fontSize ?? 16) * _maxCellEms,
+    ),
+    tableScrollbarThumbVisibility: true,
+    // Room below the table for the scrollbar, so it never covers a row.
+    tablePadding: const EdgeInsets.only(bottom: AppSpacingTokens.smd),
     horizontalRuleDecoration: BoxDecoration(
       border: Border(top: BorderSide(color: colors.outlineVariant)),
     ),
   );
+}
+
+/// How wide a table cell may grow, in multiples of the body font size,
+/// before its text wraps.
+const _maxCellEms = 16.0;
+
+/// A column as wide as its widest cell, but no wider than [maxWidth]
+/// unless a single word needs more: a long cell wraps instead of pushing
+/// the table far off screen. It stays an [IntrinsicColumnWidth] because
+/// the Markdown package scrolls a table sideways only for that kind (or a
+/// fixed width).
+class _CappedIntrinsicColumnWidth extends IntrinsicColumnWidth {
+  const _CappedIntrinsicColumnWidth(this.maxWidth);
+
+  final double maxWidth;
+
+  @override
+  double maxIntrinsicWidth(Iterable<RenderBox> cells, double containerWidth) {
+    final natural = super.maxIntrinsicWidth(cells, containerWidth);
+    final longestWord = super.minIntrinsicWidth(cells, containerWidth);
+    return math.max(longestWord, math.min(natural, maxWidth));
+  }
 }
