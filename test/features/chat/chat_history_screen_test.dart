@@ -4,6 +4,7 @@ import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/widgets/app_brand.dart';
 import 'package:paperless_ai/core/widgets/app_state_view.dart';
+import 'package:paperless_ai/features/chat/presentation/saved_chat_row.dart';
 
 import '../../support/app_shell.dart';
 import '../../support/fake_chat_history_store.dart';
@@ -181,7 +182,7 @@ void main() {
     await tester.pumpAndSettle();
     await _ask(tester, instance, 'When does the lease end?', 'In 2027.');
     await _openPastChats(tester);
-    expect(find.byTooltip('Delete chat'), findsNothing);
+    expect(find.text('Delete chat'), findsNothing);
 
     await _swipeAway(tester, 'Water costs?');
 
@@ -198,6 +199,39 @@ void main() {
     await tester.tap(find.text('Water costs?'));
     await tester.pumpAndSettle();
     expect(find.text('40 EUR.', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('a past chat is deleted from its action menu and comes back '
+      'with Undo', (tester) async {
+    await _openArchiveChat(tester, instance, history);
+    await _ask(tester, instance, 'Water costs?', '40 EUR.');
+    await tester.tap(find.byTooltip('New chat'));
+    await tester.pumpAndSettle();
+    await _ask(tester, instance, 'When does the lease end?', 'In 2027.');
+    await _openPastChats(tester);
+    expect(find.byTooltip('Chat actions'), findsNWidgets(2));
+
+    final row = find.ancestor(
+      of: find.text('Water costs?'),
+      matching: find.byType(SavedChatRow),
+    );
+    await tester.tap(
+      find.descendant(of: row, matching: find.byTooltip('Chat actions')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete chat'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Water costs?'), findsNothing);
+    expect(find.text('When does the lease end?'), findsOneWidget);
+    expect(find.text('Chat deleted'), findsOneWidget);
+    expect(history.records, hasLength(1));
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Water costs?'), findsOneWidget);
+    expect(history.records, hasLength(2));
   });
 
   testWidgets('all past chats can be deleted after confirming', (tester) async {

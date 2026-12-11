@@ -16,8 +16,8 @@ import 'saved_chat_row.dart';
 
 /// The past Archive Chats and Document Chats kept on this device, most
 /// recent first, as a Material 3 segmented list. Tapping one continues
-/// it; swiping one away deletes it, with a moment to undo; all go at once
-/// after confirming.
+/// it; Delete chat in its action menu, or swiping it away, deletes it, with
+/// a moment to undo; all go at once after confirming.
 class ChatHistoryScreen extends ConsumerWidget {
   const ChatHistoryScreen({super.key});
 
@@ -108,8 +108,9 @@ class ChatHistoryScreen extends ConsumerWidget {
 }
 
 /// One past chat: a tonal icon for its kind, its first question, its kind
-/// and when it last changed. Swiped towards the start, it is deleted;
-/// screen readers offer the same as an action.
+/// and when it last changed. Delete chat in its action menu deletes it;
+/// swiping it towards the start is the shortcut, and screen readers offer
+/// the same as an action.
 class _PastChat extends StatelessWidget {
   const _PastChat({
     super.key,
@@ -129,7 +130,7 @@ class _PastChat extends StatelessWidget {
       dismissKey: ValueKey(chat.key),
       actionLabel: l10n.chatDelete,
       onDelete: onDelete,
-      child: SavedChatRow(chat: chat, onTap: onOpen),
+      child: SavedChatRow(chat: chat, onTap: onOpen, onDelete: onDelete),
     );
   }
 }

@@ -30,7 +30,7 @@ m3.material.io renders with JavaScript and cannot be read by a fetch. Take value
 - A long but fixed set of rows on a page (a form) is a `SingleChildScrollView` with a `Column`, not a `ListView`; the Upload screen is the exception: its rows (the sent files, the chosen files, the details) grow with the files, so it is a `ListView` with `listPagePadding`; in a sheet the rows go into `AppSheetLayout` as `appListSegments` groups.
 - Pages with lists, the Overview and Settings included, have a 12dp side gutter (`listPagePadding`, `AppSpacingTokens.smd`); headers above a list (search bar, chips) keep 16dp.
 - Rows are `AppListItem`s on the Material 3 row sizes:
-  - **Two-line** (recent chats, past chats): `titleMaxLines: 1` and `subtitleMaxLines: 1`, title then kind and day, each ending in an ellipsis.
+  - **Two-line** (recent chats, past chats): `titleMaxLines: 1` and `subtitleMaxLines: 1`, title then kind and day, each ending in an ellipsis. Recent chats end in a chevron, past chats in an action menu with Delete chat.
   - **Three-line** (every Document row: Documents, semantic results and the Overview's recent Documents, via `DocumentListRow`): correspondent as `overline`, one-line title, tag names or the search snippet as supporting text (two lines), date as `AppListTrailing.text` at the end of the first line so the lines below run to the edge.
   - **Calendar dates** (`CalendarEventItem`, Overview and Calendar): two-line, a `CalendarDayBadge` as leading image (56dp, 8dp corners; month and day on `surfaceContainerHighest`, today on `primaryContainer`) leading, how far away it is (and its time) as `AppListTrailing.text`, kind and Document below. The Calendar groups dates under `AppSectionHeading` month names; there each row also ends in an Add to calendar `AppIconButton` (`Icons.edit_calendar_outlined`, the row's `action`, beside the trailing text) that shares the date as an `.ics` file.
 - Leading Document thumbnails are Material 3 leading images (`AppListTokens`, Compose `ListTokens`): 56dp squares with 8dp corners (`ItemLeadingImageExpressiveShape`, `CornerSmall`), vertically centred (`DocumentThumbnail.listImage`).
@@ -119,6 +119,6 @@ The multi-select app bar holds Select all, Edit selected (an `AppActionMenuButto
 
 ### Deleting from a list
 
-Swipe the row away, then offer Undo in a SnackBar. Add a screen-reader action too, since swiping is not accessible.
+Swipe the row away, then offer Undo in a SnackBar. Add a screen-reader action too, since swiping is not accessible. The swipe is a shortcut that nothing on screen shows, so the row also offers Delete in a visible place, such as its action menu (`AppActionMenuButton` as trailing widget, as on past chats), with the same Undo.
 
 The exception is a delete the Instance cannot take back, such as a Document: swiping it (or its screen-reader action) first asks in a confirmation dialog (confirmDocumentDelete), the row only goes once the user confirms and the Instance has deleted it, and the outcome is a plain SnackBar without Undo.

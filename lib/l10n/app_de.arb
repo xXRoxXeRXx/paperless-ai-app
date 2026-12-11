@@ -306,6 +306,7 @@
   "chatHistoryArchive": "Archiv-Chat · {date}",
   "chatHistoryDocument": "Dokument-Chat · {date}",
   "chatDelete": "Chat löschen",
+  "chatActions": "Chat-Aktionen",
   "chatDeleted": "Chat gelöscht",
   "chatUndoDelete": "Rückgängig",
   "chatDeleteAll": "Alle Chats löschen",

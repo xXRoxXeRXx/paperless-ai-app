@@ -1392,7 +1392,11 @@
   },
   "chatDelete": "Delete chat",
   "@chatDelete": {
-    "description": "Chat history: screen reader action that deletes one past chat (sighted users swipe it away)."
+    "description": "Chat history: item of a past chat's action menu, and its screen reader action, that deletes it (it can also be swiped away)."
+  },
+  "chatActions": "Chat actions",
+  "@chatActions": {
+    "description": "Chat history: tooltip of a past chat's action menu."
   },
   "chatDeleted": "Chat deleted",
   "@chatDeleted": {
