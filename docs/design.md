@@ -39,6 +39,7 @@ m3.material.io renders with JavaScript and cannot be read by a fetch. Take value
 - Rows for picking several options (`AppCheckListItem`) are one `CheckboxListTile` each: the checkbox leading, one tap target for the whole row, a count as trailing supporting text (`labelSmall`, `onSurfaceVariant`).
 - Leading icons in settings-like lists sit in a tonal circle (`AppListLeading.tonalIcon`, `AppTonalIcon`), like Android's Settings app. One tone per group; `error` for destructive rows.
 - Lists carry no pills or chips inside rows; details such as tag colours belong on the detail screen.
+- A line of a row that is still loading, such as a Document's correspondent or tag names while the names are on their way, is an `AppTextPlaceholder` (`AppListItem(overlinePending:, subtitlePending:)`): a bar as tall as the line on `surfaceContainerHighest`, 4dp corners, part of the width; screen readers skip it. The row itself shows as soon as it is known, never held back for such a detail.
 - Actions that add to a list (choose files, scan) are rows at the end of that list's group.
 - A row that reports a failed outcome takes the `error` tone; actions that recover from it (Try again, change the URL) follow as rows.
 - Where a group of rows needs a title (filter sheets, forms), it is an `AppSectionHeading`: the Material 3 list subheader, `titleSmall` in `primary`, inset 16dp. Settings-like screens use none.

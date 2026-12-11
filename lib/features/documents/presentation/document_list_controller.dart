@@ -141,10 +141,10 @@ final documentMetadataProvider = FutureProvider<DocumentMetadata>((ref) async {
 }, retry: (_, _) => null);
 
 /// Whether the names for the ids in the rows are still on their way, with
-/// none of the current connection to show meanwhile, such as just after an
-/// Account switch. Lists of Documents wait for them instead of showing rows
-/// without their tags and correspondent. Not while the names are refreshed
-/// or after they failed to load: the rows show then, with what is known.
+/// none of the current connection to show meanwhile, such as on start or
+/// just after an Account switch. Rows show a placeholder where their tags
+/// and correspondent go meanwhile. Not while the names are refreshed or
+/// after they failed to load: the rows show what is known then.
 final documentNamesPendingProvider = Provider<bool>((ref) {
   final metadata = ref.watch(documentMetadataProvider);
   return metadata.isLoading && metadata.currentValue == null;

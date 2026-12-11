@@ -1,6 +1,6 @@
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/cache/app_cache.dart';
@@ -46,6 +46,11 @@ abstract interface class DocumentsRepository {
   /// matches. Sort does not matter there.
   Future<DocumentFacets> fetchFacets(DocumentQuery query);
 
+  /// How many Documents [query] matches, without the counts behind the
+  /// filter options and without reading the names, for a counter such as
+  /// those on the Overview. Sort does not matter there.
+  Future<DocumentCount> countDocuments(DocumentQuery query);
+
   /// The metadata of one Document.
   Future<DocumentDetail> fetchDocument(int id);
 
@@ -77,6 +82,27 @@ abstract interface class DocumentsRepository {
   /// The thumbnail of Document [id], from the [AppCache] or offline pinned
   /// store when available, otherwise from the Instance (and then cached).
   Future<Uint8List> thumbnail(int id);
+}
+
+/// How many Documents a query matches.
+@immutable
+class DocumentCount {
+  const DocumentCount(this.total, {this.approximate = false});
+
+  /// Null when the Instance gave no count.
+  final int? total;
+
+  /// True when [total] is rough, such as in Companion Mode over a size.
+  final bool approximate;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DocumentCount &&
+      other.total == total &&
+      other.approximate == approximate;
+
+  @override
+  int get hashCode => Object.hash(total, approximate);
 }
 
 /// The repository for the current connection, for the active Account's

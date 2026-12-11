@@ -13,6 +13,14 @@ import '../document_query.dart';
 // how the app's domain models map onto it. Only the Paperless-ngx
 // repositories use this.
 
+/// The `fields` of `GET /api/documents/` that [parsePaperlessNgxDocumentRow]
+/// reads. Asking for only these leaves out each Document's content, notes
+/// and permissions, which make a page many times larger. A full-text
+/// search's `__search_hit__` comes with them anyway.
+const paperlessNgxDocumentRowFields =
+    'id,title,created,added,correspondent,document_type,tags,mime_type,'
+    'page_count,user_can_change';
+
 /// One entry of `GET /api/documents/`; null when [json] has no id.
 ///
 /// `created` is a plain date in API v9; the deprecated `created_date` is

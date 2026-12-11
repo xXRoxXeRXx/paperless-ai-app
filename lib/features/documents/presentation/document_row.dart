@@ -135,7 +135,12 @@ class DocumentListRow extends ConsumerWidget {
 
     String? resolvedCorrespondent = correspondent;
     List<String> resolvedTagNames = tagNames;
+    var correspondentPending = false;
+    var tagsPending = false;
     if (_row case final row?) {
+      final namesPending = ref.watch(documentNamesPendingProvider);
+      correspondentPending = namesPending && row.correspondentId != null;
+      tagsPending = namesPending && row.tagIds.isNotEmpty;
       final metadata = ref.watch(documentMetadataProvider).currentValue;
       resolvedCorrespondent = row.correspondentId == null
           ? null
@@ -167,6 +172,7 @@ class DocumentListRow extends ConsumerWidget {
     return AppListItem(
       leading: AppListLeading.widget(leading),
       overline: resolvedCorrespondent,
+      overlinePending: correspondentPending,
       title: title,
       titleMaxLines: 1,
       trailing: created == null
@@ -175,6 +181,7 @@ class DocumentListRow extends ConsumerWidget {
       subtitle: hasSnippet || resolvedTagNames.isEmpty
           ? null
           : resolvedTagNames.join(' · '),
+      subtitlePending: tagsPending && !hasSnippet,
       subtitleMaxLines: 2,
       below: hasSnippet
           ? SnippetText(

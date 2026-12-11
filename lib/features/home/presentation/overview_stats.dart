@@ -53,16 +53,17 @@ class StatCount {
 
 /// Total readable Documents for the Overview stats strip. Reuses
 /// [recentDocumentsPageProvider] (0 extra requests when the Instance returns
-/// `count`), falling back to `GET /api/documents/facets` when `count` is null.
+/// `count`), falling back to [DocumentsRepository.countDocuments] when
+/// `count` is null.
 final overviewTotalDocumentsProvider = FutureProvider<StatCount>((ref) async {
   final repository = ref.watch(documentsRepositoryProvider);
   if (repository == null) return const StatCount(0);
   final page = await ref.watch(recentDocumentsPageProvider.future);
   if (page.count case final total?) return StatCount(total);
-  final facets = await repository.fetchFacets(const DocumentQuery());
+  final count = await repository.countDocuments(const DocumentQuery());
   return StatCount(
-    facets.total ?? page.items.length,
-    approximate: facets.totalApproximate,
+    count.total ?? page.items.length,
+    approximate: count.approximate,
   );
 }, retry: (_, _) => null);
 
@@ -72,10 +73,10 @@ final overviewRecentAddedCountProvider = FutureProvider<StatCount>((ref) async {
   final repository = ref.watch(documentsRepositoryProvider);
   if (repository == null) return const StatCount(0);
   final from = overviewRecentAddedCutoff(ref.read(nowProvider)());
-  final facets = await repository.fetchFacets(
+  final count = await repository.countDocuments(
     DocumentQuery(added: DayRange(from: from)),
   );
-  return StatCount(facets.total ?? 0, approximate: facets.totalApproximate);
+  return StatCount(count.total ?? 0, approximate: count.approximate);
 }, retry: (_, _) => null);
 
 /// Count of upcoming Calendar dates within the rolling next

@@ -8,6 +8,7 @@ import 'package:paperless_ai/core/connection/connection_value.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/widgets/app_text_placeholder.dart';
 import 'package:paperless_ai/features/documents/presentation/document_list_controller.dart';
 
 import '../../support/fake_credential_store.dart';
@@ -73,10 +74,9 @@ void main() {
     });
   });
 
-  testWidgets('after an Account switch the Document list waits for the '
-      'names of the new Account instead of showing those of the old one', (
-    tester,
-  ) async {
+  testWidgets('after an Account switch the Document list shows its rows '
+      'with placeholders until the names of the new Account are in, never '
+      'those of the old one', (tester) async {
     const bobKey = 'pai_bbbb2222_B0bB0bB0bB0bB0bB0bB0bB0b';
     final url = InstanceUrl.parse(FakeInstance.baseUrl);
     final anna = Credentials(url: url, apiKey: FakeInstance.validKey);
@@ -111,21 +111,20 @@ void main() {
     await container
         .read(connectionControllerProvider.notifier)
         .switchAccount('bob');
-    // The loading indicator spins on, so the frames are pumped one by one.
-    for (var i = 0; i < 10; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
+    await tester.pumpAndSettle();
     expect(container.read(documentListProvider).isLoading, isFalse);
 
-    // The list waits for the names instead of showing rows without them.
+    // The row shows at once, with placeholders for its correspondent and
+    // tags instead of the names of the Account switched from.
+    expect(find.text('Invoice ACME 2026-10'), findsOneWidget);
     expect(find.text('Invoice · Tax'), findsNothing);
-    expect(find.text('Invoice ACME 2026-10'), findsNothing);
-    expect(find.byType(CircularProgressIndicator), findsWidgets);
+    expect(find.text('ACME Corp'), findsNothing);
+    expect(find.byType(AppTextPlaceholder), findsNWidgets(2));
 
     metadata.complete();
     await tester.pumpAndSettle();
-    expect(find.text('Invoice ACME 2026-10'), findsOneWidget);
     expect(find.text('Privacy · Travel'), findsOneWidget);
+    expect(find.byType(AppTextPlaceholder), findsNothing);
   });
 
   testWidgets('the Document list shows its rows without names when the '
@@ -148,5 +147,6 @@ void main() {
 
     expect(find.text('Invoice ACME 2026-10'), findsOneWidget);
     expect(find.text('Invoice · Tax'), findsNothing);
+    expect(find.byType(AppTextPlaceholder), findsNothing);
   });
 }

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_tokens.dart';
+import 'app_text_placeholder.dart';
 import 'app_tonal_icon.dart';
 
 /// What sits at the start of an [AppListItem].
@@ -86,7 +87,9 @@ class AppListItem extends StatelessWidget {
     super.key,
     required this.title,
     this.overline,
+    this.overlinePending = false,
     this.subtitle,
+    this.subtitlePending = false,
     this.below,
     this.leading,
     this.trailing,
@@ -107,7 +110,15 @@ class AppListItem extends StatelessWidget {
   /// A short label above the [title], as in a Material 3 three-line list
   /// item, such as a Document's correspondent.
   final String? overline;
+
+  /// Shows an [AppTextPlaceholder] in place of the [overline] while it is
+  /// still loading.
+  final bool overlinePending;
   final String? subtitle;
+
+  /// Shows an [AppTextPlaceholder] in place of the [subtitle] while it is
+  /// still loading; it counts as a subtitle for [isThreeLine].
+  final bool subtitlePending;
 
   /// Extra content under the [subtitle], such as a search snippet.
   final Widget? below;
@@ -159,7 +170,9 @@ class AppListItem extends StatelessWidget {
           ? theme.colorScheme.onSecondaryContainer
           : theme.colorScheme.onSurfaceVariant,
     );
-    final subtitleText = subtitle == null
+    final subtitleText = subtitlePending
+        ? const AppTextPlaceholder(widthFactor: 0.6)
+        : subtitle == null
         ? null
         : Text(
             subtitle!,
@@ -174,8 +187,11 @@ class AppListItem extends StatelessWidget {
       maxLines: titleMaxLines,
       overflow: titleMaxLines == null ? null : TextOverflow.ellipsis,
     );
-    final threeLine = (isThreeLine && subtitle != null) || below != null;
-    final overlineText = overline == null
+    final threeLine =
+        (isThreeLine && (subtitle != null || subtitlePending)) || below != null;
+    final overlineText = overlinePending
+        ? AppTextPlaceholder(style: labelStyle, widthFactor: 0.4)
+        : overline == null
         ? null
         : Text(
             overline!,

@@ -34,7 +34,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Keep the Reminders scheduled earlier when Capability detection fails, for example on an offline app start, and never schedule Reminders from the Account switched from.
 - Show an Account's new username or display name on the Accounts screen right away, instead of only after switching Accounts or restarting the app.
 - Keep a deleted Document or revoked Share Link out of its list when the next page was still loading, and stop a refresh from mixing in a page of the list before it.
-- Stop the Document list, the Trash and the Document details from showing the tag and correspondent names or thumbnails of the Account switched from while those of the new Account are still loading: the Document list, the Trash and the recent Documents on the Overview show that they are loading until the names are there, instead of rows without their tags and correspondent.
+- Stop the Document list, the Trash and the Document details from showing the tag and correspondent names or thumbnails of the Account switched from while those of the new Account are still loading: the rows show at once, with a placeholder where their tags and correspondent go until the names are there.
+- Load a Paperless-ngx Instance's Documents and names much faster: each list of tags, correspondents, document types and Custom Fields comes in one answer instead of pages of 500, the counters on the Overview no longer read every name a second time nor ask the Instance to count per tag, and Document lists leave out each Document's text, notes and permissions, which no row shows.
 
 ## [0.6.0] - 2026-12-05
 

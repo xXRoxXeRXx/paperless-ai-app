@@ -44,7 +44,7 @@ class PaperlessNgxDocumentsRepository implements DocumentsRepository {
   /// edit.
   Future<DocumentMetadata>? _metadata;
 
-  /// `GET /api/documents/`.
+  /// `GET /api/documents/`, with only the [paperlessNgxDocumentRowFields].
   @override
   Future<CursorPage<DocumentRow>> fetchPage(
     DocumentQuery query, {
@@ -55,7 +55,10 @@ class PaperlessNgxDocumentsRepository implements DocumentsRepository {
     parseItem: parsePaperlessNgxDocumentRow,
     cursor: cursor,
     limit: limit,
-    query: paperlessNgxDocumentQueryParameters(query),
+    query: {
+      ...paperlessNgxDocumentQueryParameters(query),
+      'fields': paperlessNgxDocumentRowFields,
+    },
   );
 
   /// Every page of `/api/tags/`, `/api/correspondents/`,
@@ -101,6 +104,22 @@ class PaperlessNgxDocumentsRepository implements DocumentsRepository {
     }
   }
 
+  /// The `count` of a one-Document page of [query] holding only its id:
+  /// no counts per tag and no names, which cost the Instance far more.
+  @override
+  Future<DocumentCount> countDocuments(DocumentQuery query) async {
+    final page = await _client.getJson(
+      '/api/documents/',
+      query: {
+        ...paperlessNgxDocumentQueryParameters(query)..remove('ordering'),
+        'page_size': '1',
+        'fields': 'id',
+      },
+    );
+    final count = page is Map ? page['count'] : null;
+    return DocumentCount(count is int ? count : null);
+  }
+
   /// Exact counts for [query], from a one-Document page of it that gives
   /// the `count`. API v10 adds the counts of tags, correspondents and
   /// document types to that page (`include_selection_data`); v9 lists the
@@ -119,6 +138,7 @@ class PaperlessNgxDocumentsRepository implements DocumentsRepository {
         query: {
           ...paperlessNgxDocumentQueryParameters(query),
           'page_size': '1',
+          'fields': 'id',
           if (filtered) 'include_selection_data': 'true',
         },
       ),

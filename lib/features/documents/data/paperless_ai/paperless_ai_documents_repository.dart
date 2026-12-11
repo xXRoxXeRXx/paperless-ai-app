@@ -53,6 +53,13 @@ class PaperlessAiDocumentsRepository implements DocumentsRepository {
   Future<DocumentMetadata> fetchMetadata() async =>
       parsePaperlessAiDocumentMetadata(await _client.getJson('/api/metadata'));
 
+  /// The total of [fetchFacets]: Paperless-AI counts in the same answer.
+  @override
+  Future<DocumentCount> countDocuments(DocumentQuery query) async {
+    final facets = await fetchFacets(query);
+    return DocumentCount(facets.total, approximate: facets.totalApproximate);
+  }
+
   /// `GET /api/documents/facets`.
   @override
   Future<DocumentFacets> fetchFacets(DocumentQuery query) async {

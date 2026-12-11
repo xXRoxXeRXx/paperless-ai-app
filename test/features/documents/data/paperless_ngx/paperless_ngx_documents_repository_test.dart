@@ -147,6 +147,14 @@ void main() {
       expect(lastQuery('/api/documents/')['ordering'], '-created');
     });
 
+    test('asks only for the fields a row reads', () async {
+      await repository().fetchPage(const DocumentQuery());
+      expect(
+        lastQuery('/api/documents/')['fields'],
+        paperlessNgxDocumentRowFields,
+      );
+    });
+
     test('pages with page_size and page numbers', () async {
       final first = await repository().fetchPage(
         const DocumentQuery(),
@@ -204,20 +212,29 @@ void main() {
   });
 
   group('metadata', () {
-    test('reads every page of all four lists in parallel', () async {
+    test('reads each of the four lists in one page, in parallel', () async {
       ngx.tags = [
-        for (var id = 1; id <= 501; id++) FakeNgxItem(id: id, name: 'Tag $id'),
+        for (var id = 1; id <= 1542; id++) FakeNgxItem(id: id, name: 'Tag $id'),
       ];
       final metadata = await repository().fetchMetadata();
 
-      expect(metadata.tags, hasLength(501));
+      expect(metadata.tags, hasLength(1542));
       expect(metadata.correspondentName(5), 'ACME');
       expect(metadata.documentTypeName(7), 'Bill');
       expect(metadata.customField(9)!.dataType, 'monetary');
-      expect(
-        ngx.requests.where((r) => r.uri.path == '/api/tags/'),
-        hasLength(2),
-      );
+      for (final path in [
+        '/api/tags/',
+        '/api/correspondents/',
+        '/api/document_types/',
+        '/api/custom_fields/',
+      ]) {
+        final requests = ngx.requests.where((r) => r.uri.path == path);
+        expect(requests, hasLength(1), reason: path);
+        expect(
+          requests.single.uri.queryParameters['page_size'],
+          '${PaperlessNgxClient.maxPageSize}',
+        );
+      }
     });
 
     test('resolves ids to names and colours', () async {
@@ -367,6 +384,24 @@ void main() {
       await repo.fetchFacets(const DocumentQuery());
       await repo.fetchFacets(const DocumentQuery(text: 'rent'));
       expect(ngx.requests.length - before, 3);
+    });
+  });
+
+  group('count', () {
+    test('reads the count of a one-Document page holding only its id, '
+        'without names or counts per tag', () async {
+      final count = await repository().countDocuments(
+        DocumentQuery(tags: TagFilter([1])),
+      );
+
+      expect(count, const DocumentCount(2));
+      final page = ngx.requests.single;
+      expect(page.uri.path, '/api/documents/');
+      expect(page.uri.queryParameters, {
+        'tags__id__all': '1',
+        'page_size': '1',
+        'fields': 'id',
+      });
     });
   });
 

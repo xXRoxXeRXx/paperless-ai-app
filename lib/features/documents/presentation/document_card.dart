@@ -5,6 +5,7 @@ import '../../../core/clock/now.dart';
 import '../../../core/connection/connection_value.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_text_placeholder.dart';
 import '../data/document.dart';
 import 'document_list_controller.dart';
 import 'document_row.dart';
@@ -47,6 +48,8 @@ class DocumentCard extends ConsumerWidget {
             row.correspondentId!,
             libraryId: row.libraryId,
           );
+    final correspondentPending =
+        row.correspondentId != null && ref.watch(documentNamesPendingProvider);
     final now = ref.watch(nowProvider)();
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -94,7 +97,9 @@ class DocumentCard extends ConsumerWidget {
                         : colors.onSurface,
                   ),
                 ),
-                if (meta.isNotEmpty)
+                if (correspondentPending)
+                  AppTextPlaceholder(style: theme.textTheme.bodySmall)
+                else if (meta.isNotEmpty)
                   Text(
                     meta,
                     maxLines: 1,

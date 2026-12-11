@@ -102,6 +102,9 @@ class PaperlessNgxClient {
     bool quiet = false,
   }) => _transport.send('GET', path, query: query, quiet: quiet);
 
+  /// The largest `page_size` Paperless-ngx accepts.
+  static const maxPageSize = 100000;
+
   /// `GET` one page of a page-numbered list such as `/api/documents/`.
   ///
   /// Sends [limit] as `page_size` and, after the first page, the page
@@ -139,10 +142,15 @@ class PaperlessNgxClient {
 
   /// Every entry of a page-numbered list such as `/api/tags/`, reading
   /// page after page of [pageSize] until the last one. See [getPage].
+  ///
+  /// By default the page is as large as Paperless-ngx allows
+  /// ([maxPageSize]), so a list comes in one answer: every page costs the
+  /// Instance about as much as the whole list, such as `/api/tags/` with
+  /// its document counts.
   Future<List<T>> getAllPages<T>(
     String path, {
     required T? Function(Object? json) parseItem,
-    int pageSize = 500,
+    int pageSize = maxPageSize,
     Map<String, String> query = const {},
     bool quiet = false,
   }) async {

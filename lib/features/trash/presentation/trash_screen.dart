@@ -292,8 +292,7 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
     }
 
     final state = trashAsync!;
-    if ((state.isLoading && !state.hasValue) ||
-        ref.watch(documentNamesPendingProvider)) {
+    if (state.isLoading && !state.hasValue) {
       return const AppStateView.loading();
     }
     if (state.hasError && !state.hasValue) {
@@ -440,6 +439,9 @@ class _TrashListRow extends ConsumerWidget {
     return AppListItem(
       leading: AppListLeading.widget(leading),
       overline: correspondent,
+      overlinePending:
+          item.correspondentId != null &&
+          ref.watch(documentNamesPendingProvider),
       title: item.title,
       titleMaxLines: 1,
       subtitle: _subtitle(context, l10n),

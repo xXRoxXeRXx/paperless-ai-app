@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/widgets/app_choice_list_item.dart';
 import 'package:paperless_ai/core/widgets/app_list_item.dart';
 import 'package:paperless_ai/core/widgets/app_switch_list_item.dart';
+import 'package:paperless_ai/core/widgets/app_text_placeholder.dart';
 import 'package:paperless_ai/core/widgets/app_tonal_icon.dart';
 
 void main() {
@@ -19,6 +20,29 @@ void main() {
     );
 
     expect(find.byIcon(Icons.event), findsOneWidget);
+  });
+
+  testWidgets('an overline or subtitle still loading shows a placeholder '
+      'that screen readers skip', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Material(
+          child: AppListItem(
+            title: 'Power bill',
+            overlinePending: true,
+            subtitlePending: true,
+            isThreeLine: true,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byType(AppTextPlaceholder), findsNWidgets(2));
+    expect(find.text('Power bill'), findsOneWidget);
+    expect(tester.getSemantics(find.byType(ListTile)).label, 'Power bill');
+    expect(tester.widget<ListTile>(find.byType(ListTile)).isThreeLine, isTrue);
+    semantics.dispose();
   });
 
   testWidgets('renders a custom leading widget', (tester) async {

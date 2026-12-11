@@ -33,7 +33,6 @@ class DocumentListSliver extends ConsumerWidget {
     final loaded = state.value;
     final isMultiselect = ref.watch(documentMultiselectActiveProvider);
     final caps = ref.watch(capabilitiesProvider).current;
-    final namesPending = ref.watch(documentNamesPendingProvider);
 
     // A failed pull to refresh keeps the rows; say so without hiding them.
     ref.listen(documentListProvider.select((s) => s.value?.refreshError), (
@@ -59,9 +58,7 @@ class DocumentListSliver extends ConsumerWidget {
         ),
       );
     }
-    if (loaded == null ||
-        (state.isLoading && !state.isRefreshing) ||
-        namesPending) {
+    if (loaded == null || (state.isLoading && !state.isRefreshing)) {
       return const SliverFillRemaining(
         hasScrollBody: false,
         child: AppStateView.loading(),
