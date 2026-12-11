@@ -73,27 +73,31 @@ class _AppMessageFieldState extends State<AppMessageField> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    start: AppSpacingTokens.md,
-                    top: AppSpacingTokens.md,
-                    bottom: AppSpacingTokens.md,
-                  ),
-                  child: TextField(
-                    controller: _controller,
-                    minLines: 1,
-                    maxLines: 5,
-                    style: theme.textTheme.bodyLarge,
-                    textInputAction: TextInputAction.send,
-                    textCapitalization: TextCapitalization.sentences,
-                    onSubmitted: (_) => _send(),
-                    decoration: InputDecoration.collapsed(
-                      hintText: widget.hint,
-                      hintStyle: theme.textTheme.bodyLarge?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                // The padding belongs to the field, so the whole pill
+                // beside the button is its touch target (at least 48dp),
+                // not only the line of text.
+                child: TextField(
+                  controller: _controller,
+                  minLines: 1,
+                  maxLines: 5,
+                  style: theme.textTheme.bodyLarge,
+                  textInputAction: TextInputAction.send,
+                  textCapitalization: TextCapitalization.sentences,
+                  onSubmitted: (_) => _send(),
+                  decoration:
+                      InputDecoration.collapsed(
+                        hintText: widget.hint,
+                        hintStyle: theme.textTheme.bodyLarge?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ).copyWith(
+                        isDense: true,
+                        contentPadding: const EdgeInsetsDirectional.only(
+                          start: AppSpacingTokens.md,
+                          top: AppSpacingTokens.md,
+                          bottom: AppSpacingTokens.md,
+                        ),
                       ),
-                    ).copyWith(isDense: true),
-                  ),
                 ),
               ),
               Padding(

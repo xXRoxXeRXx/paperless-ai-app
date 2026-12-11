@@ -120,4 +120,51 @@ void main() {
     await tester.tap(find.byTooltip('Stop'));
     expect(stopped, 1);
   });
+
+  testWidgets('screen readers hear the hint as the name of the field', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(tester);
+
+    expect(
+      tester.getSemantics(find.byType(EditableText)),
+      matchesSemantics(
+        label: 'Ask a question',
+        isTextField: true,
+        isMultiline: true,
+        hasTapAction: true,
+        hasFocusAction: true,
+        isFocusable: true,
+        hasEnabledState: true,
+        isEnabled: true,
+      ),
+    );
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    semantics.dispose();
+  });
+
+  testWidgets('the whole pill beside the button is the touch target of the '
+      'field', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(tester);
+
+    final pill = tester.getRect(find.byType(AppMessageField));
+    final field = tester.getRect(find.byType(TextField));
+    expect(field.top, pill.top);
+    expect(field.bottom, pill.bottom);
+    expect(field.height, greaterThanOrEqualTo(kMinInteractiveDimension));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+
+    // A tap near the pill's top edge, above the line of text, still
+    // focuses the field.
+    await tester.tapAt(Offset(field.left + 40, pill.top + 4));
+    await tester.pump();
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
+      isTrue,
+    );
+    semantics.dispose();
+  });
 }
