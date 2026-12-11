@@ -10,6 +10,24 @@ import '../data/document_passage.dart';
 import 'document_pdf_passage.dart';
 import 'document_pdf_search_bar.dart';
 
+/// Gives the PDF viewer's own text, such as what screen readers announce
+/// for a page, in the app's language.
+final pdfViewerLocalizationsDelegate = PdfrxLocalizations.delegate(
+  _pdfViewerStrings,
+);
+
+PdfrxLocalizations _pdfViewerStrings(Locale locale) =>
+    _PdfViewerStrings(lookupAppLocalizations(locale));
+
+class _PdfViewerStrings extends PdfrxLocalizations {
+  const _PdfViewerStrings(this.l10n);
+
+  final AppLocalizations l10n;
+
+  @override
+  String pageLabel(int pageNumber) => l10n.detailPdfPageLabel(pageNumber);
+}
+
 /// A PDF in memory: pinch or double-tap to zoom, scroll through the pages,
 /// search text with match highlighting, jump to a Chat Source passage, and
 /// step page by page with the bar at the bottom.
@@ -88,38 +106,42 @@ class _DocumentPdfViewState extends State<DocumentPdfView> {
     final count = _pageCount;
     return Stack(
       children: [
-        PdfViewer.data(
-          widget.bytes,
-          sourceName: widget.sourceName,
-          controller: _controller,
-          params: PdfViewerParams(
-            // The pages fill the body edge to edge on this role, not the
-            // engine's grey.
-            backgroundColor: colors.surfaceContainer,
-            // Flat, as Material 3 surfaces are: no shadow around a page.
-            pageDropShadow: null,
-            matchTextColor: colors.secondary.withValues(
-              alpha: AppOpacityTokens.pdfSearchMatch,
+        Localizations.override(
+          context: context,
+          delegates: [pdfViewerLocalizationsDelegate],
+          child: PdfViewer.data(
+            widget.bytes,
+            sourceName: widget.sourceName,
+            controller: _controller,
+            params: PdfViewerParams(
+              // The pages fill the body edge to edge on this role, not the
+              // engine's grey.
+              backgroundColor: colors.surfaceContainer,
+              // Flat, as Material 3 surfaces are: no shadow around a page.
+              pageDropShadow: null,
+              matchTextColor: colors.secondary.withValues(
+                alpha: AppOpacityTokens.pdfSearchMatch,
+              ),
+              activeMatchTextColor: colors.primary.withValues(
+                alpha: AppOpacityTokens.pdfSearchActiveMatch,
+              ),
+              pagePaintCallbacks: [_searchSession.pageTextMatchPaintCallback],
+              onViewerReady: (document, controller) {
+                if (!mounted) return;
+                final pages = document.pages.length;
+                setState(() {
+                  _pageCount = pages;
+                  _page = controller.pageNumber ?? 1;
+                });
+                final passage = widget.passage;
+                if (passage != null) {
+                  _passageNavigator.apply(passage, pageCount: pages);
+                }
+              },
+              onPageChanged: (page) {
+                if (page != null && mounted) setState(() => _page = page);
+              },
             ),
-            activeMatchTextColor: colors.primary.withValues(
-              alpha: AppOpacityTokens.pdfSearchActiveMatch,
-            ),
-            pagePaintCallbacks: [_searchSession.pageTextMatchPaintCallback],
-            onViewerReady: (document, controller) {
-              if (!mounted) return;
-              final pages = document.pages.length;
-              setState(() {
-                _pageCount = pages;
-                _page = controller.pageNumber ?? 1;
-              });
-              final passage = widget.passage;
-              if (passage != null) {
-                _passageNavigator.apply(passage, pageCount: pages);
-              }
-            },
-            onPageChanged: (page) {
-              if (page != null && mounted) setState(() => _page = page);
-            },
           ),
         ),
         if (widget.searchOpen)

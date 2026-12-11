@@ -219,6 +219,7 @@
   "detailDeleteFailed": "Das Dokument konnte nicht gelöscht werden. {reason}",
   "detailNoAppToOpen": "Keine App auf diesem Gerät kann diese Datei öffnen.",
   "detailHandOverFailed": "Die Datei konnte nicht an eine andere App übergeben werden.",
+  "detailPdfPageLabel": "Seite {page}",
   "detailPageOf": "Seite {page} von {count}",
   "detailPreviousPage": "Vorherige Seite",
   "detailNextPage": "Nächste Seite",

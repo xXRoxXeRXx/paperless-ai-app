@@ -714,6 +714,24 @@ void main() {
     expect(file.bottom, screen.height);
   });
 
+  testWidgets('screen readers hear PDF pages in the app language', (
+    tester,
+  ) async {
+    final instance = FakeInstance()
+      ..documents = const [FakeDocument(42, title: 'Vertrag')];
+
+    await _openDocument(
+      tester,
+      instance,
+      title: 'Vertrag',
+      locale: const Locale('de'),
+    );
+
+    // The viewer looks the label up here for each page it describes.
+    final viewer = tester.element(find.byType(PdfViewer));
+    expect(PdfrxLocalizations.of(viewer).pageLabel(2), 'Seite 2');
+  });
+
   testWidgets('PDF pages lie flat, without a drop shadow', (tester) async {
     final instance = FakeInstance()
       ..documents = const [FakeDocument(42, title: 'Contract')];

@@ -990,6 +990,15 @@
   "@detailHandOverFailed": {
     "description": "Document detail: sharing or opening elsewhere failed."
   },
+  "detailPdfPageLabel": "Page {page}",
+  "@detailPdfPageLabel": {
+    "description": "PDF viewer: what screen readers announce for one page of the PDF.",
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
   "detailPageOf": "Page {page} of {count}",
   "@detailPageOf": {
     "description": "PDF viewer: the current page and the page count.",
