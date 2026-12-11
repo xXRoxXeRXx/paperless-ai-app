@@ -151,6 +151,37 @@ void main() {
       },
     );
 
+    test(
+      'editing the URL clears an error about the one checked before',
+      () async {
+        instance.notPaperlessAi = true;
+        await flow().submitUrl(FakeInstance.baseUrl);
+        expect(state().requestError, isNotNull);
+
+        flow().urlEdited();
+        expect(
+          state(),
+          isA<UrlStep>()
+              .having((s) => s.requestError, 'requestError', isNull)
+              .having((s) => s.urlError, 'urlError', isNull),
+        );
+
+        await flow().submitUrl('not a url');
+        expect((state() as UrlStep).urlError, isNotNull);
+        flow().urlEdited();
+        expect((state() as UrlStep).urlError, isNull);
+      },
+    );
+
+    test('editing the URL while it is checked changes nothing', () async {
+      final pending = flow().submitUrl(FakeInstance.baseUrl);
+      flow().urlEdited();
+
+      expect(state(), isA<UrlStep>().having((s) => s.busy, 'busy', isTrue));
+      await pending;
+      expect(state(), isA<SignInStep>());
+    });
+
     test('a corrected URL clears the earlier error', () async {
       await flow().submitUrl('not a url');
       await flow().submitUrl(FakeInstance.baseUrl);

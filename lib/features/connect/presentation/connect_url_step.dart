@@ -15,11 +15,16 @@ class ConnectUrlStep extends StatelessWidget {
     required this.flow,
     required this.urlController,
     required this.onSubmit,
+    this.onEdited,
   });
 
   final UrlStep flow;
   final TextEditingController urlController;
   final VoidCallback onSubmit;
+
+  /// Called when the user changes the URL, so an error about the URL
+  /// checked before can go.
+  final VoidCallback? onEdited;
 
   @override
   Widget build(BuildContext context) {
@@ -45,6 +50,7 @@ class ConnectUrlStep extends StatelessWidget {
           enabled: !flow.busy,
           keyboardType: TextInputType.url,
           textInputAction: TextInputAction.next,
+          onChanged: onEdited == null ? null : (_) => onEdited!(),
           onSubmitted: (_) => onSubmit(),
         ),
         const SizedBox(height: AppSpacingTokens.lg),

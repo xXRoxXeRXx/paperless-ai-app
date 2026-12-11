@@ -27,6 +27,7 @@ class AppOutlinedTextField extends StatefulWidget {
     this.minLines,
     this.maxLines = 1,
     this.maxLength,
+    this.onChanged,
     this.onSubmitted,
   });
 
@@ -56,6 +57,9 @@ class AppOutlinedTextField extends StatefulWidget {
   final int? minLines;
   final int? maxLines;
   final int? maxLength;
+
+  /// Called when the user changes the text.
+  final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
 
   @override
@@ -113,6 +117,7 @@ class _AppOutlinedTextFieldState extends State<AppOutlinedTextField> {
       minLines: widget.obscureText ? 1 : widget.minLines,
       maxLines: widget.obscureText ? 1 : widget.maxLines,
       maxLength: widget.maxLength,
+      onChanged: widget.onChanged,
       onSubmitted: widget.onSubmitted,
       decoration: InputDecoration(
         labelText: widget.label,

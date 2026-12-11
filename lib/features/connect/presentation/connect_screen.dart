@@ -136,6 +136,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                       flow: flow,
                       urlController: _urlController,
                       onSubmit: _submitUrl,
+                      onEdited: _flow.urlEdited,
                     ),
                     SignInStep() => ConnectSignInStep(
                       flow: flow,

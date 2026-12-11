@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Show the active Archive Chat filters just above the message field in every state of the chat, instead of only at the top of the conversation, where a filter set in a longer chat was out of sight.
 - Keep the latest answer of a chat in view when the keyboard opens, instead of letting it slide behind the message field, where a stopped answer looked as if it had lost its text.
 - Leave the Document title room in the app bar of the Document detail on a phone: Search and Notes (with the number of notes) move into the More menu there, so the title is no longer cut to a few letters.
+- Remove the connection error in the first step of connecting as soon as the Instance URL is edited, instead of keeping it beside the corrected address until Next is tapped again.
 
 ## [0.7.0] - 2026-12-11
 

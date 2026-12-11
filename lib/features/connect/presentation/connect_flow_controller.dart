@@ -227,6 +227,15 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
     }
   }
 
+  /// The user changed the typed URL: an error about the URL checked
+  /// before no longer applies to it, so it goes until the next check.
+  void urlEdited() {
+    final current = state;
+    if (current is! UrlStep || current.busy) return;
+    if (current.urlError == null && current.requestError == null) return;
+    state = const UrlStep();
+  }
+
   /// Signs in with [username] (trimmed) and [password]. Connects, or opens
   /// the 2FA prompt when the Instance asks for a code. The password is
   /// never kept. Returns whether the Instance is now connected, even if

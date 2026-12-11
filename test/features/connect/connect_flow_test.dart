@@ -283,6 +283,47 @@ void main() {
     });
   });
 
+  testWidgets('the connection error goes as soon as the URL is edited', (
+    tester,
+  ) async {
+    final instance = FakeInstance()..notPaperlessAi = true;
+    await pumpTestApp(
+      tester,
+      locale: const Locale('en'),
+      instance: instance,
+      store: FakeCredentialStore(),
+    );
+    await _openConnectFlow(tester);
+    await _enterUrl(tester, 'https://example.invalid');
+    expect(find.text('Could not connect'), findsOneWidget);
+
+    await tester.enterText(_urlField, FakeInstance.baseUrl);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Could not connect'), findsNothing);
+    expect(find.text('Step 1 of 2'), findsOneWidget);
+  });
+
+  testWidgets('an invalid URL message goes as soon as the URL is edited', (
+    tester,
+  ) async {
+    await pumpTestApp(
+      tester,
+      locale: const Locale('en'),
+      instance: FakeInstance(),
+      store: FakeCredentialStore(),
+    );
+    await _openConnectFlow(tester);
+    await _enterUrl(tester, 'http://fake.instance');
+    final field = tester.widget<TextField>(_urlField);
+    expect(field.decoration?.errorText, isNotNull);
+
+    await tester.enterText(_urlField, 'https://fake.instance');
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TextField>(_urlField).decoration?.errorText, isNull);
+  });
+
   testWidgets(
     'URL step advances after retrying a previously failing Instance',
     (tester) async {
