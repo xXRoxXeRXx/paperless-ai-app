@@ -578,6 +578,91 @@ void main() {
       );
     });
 
+    group('on a phone', () {
+      const title = 'Angebot zur Ratenzahlung der Abmahnkosten vom März';
+
+      /// A PDF with two notes on an Instance that offers every action.
+      FakeInstance everyAction() => FakeInstance()
+        ..version = '4.8.1'
+        ..documents = const [FakeDocument(42, title: title)]
+        ..noteRecords[42] = [
+          {'id': 1, 'text': 'Paid', 'createdAt': 1732800000000},
+          {'id': 2, 'text': 'Filed', 'createdAt': 1732800000000},
+        ];
+
+      Future<void> openOnPhone(WidgetTester tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(412, 915);
+        addTearDown(tester.view.reset);
+        await _openDocument(tester, everyAction(), title: title);
+      }
+
+      testWidgets('the title keeps at least two fifths of the app bar', (
+        tester,
+      ) async {
+        await openOnPhone(tester);
+
+        final titleText = find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text(title),
+        );
+        expect(
+          tester.getSize(titleText).width,
+          greaterThanOrEqualTo(412 * 0.4),
+        );
+      });
+
+      testWidgets('Ask and Details stay icons; Search and Notes, with their '
+          'count, move first into the More menu and still work', (
+        tester,
+      ) async {
+        await openOnPhone(tester);
+
+        expect(find.byTooltip('Ask about this document'), findsOneWidget);
+        expect(find.byTooltip('Details'), findsOneWidget);
+        expect(find.byTooltip('Search in document'), findsNothing);
+        expect(find.byTooltip('Notes'), findsNothing);
+
+        await tester.tap(find.byTooltip('More actions'));
+        await tester.pumpAndSettle();
+        final labels = [
+          for (final text in tester.widgetList<Text>(
+            find.descendant(
+              of: find.byType(MenuItemButton),
+              matching: find.byType(Text),
+            ),
+          ))
+            text.data,
+        ];
+        expect(labels.take(2), ['Search in document', 'Notes (2)']);
+
+        await tester.tap(find.text('Notes (2)'));
+        await tester.pumpAndSettle();
+        expect(find.text('Paid'), findsOneWidget);
+      });
+    });
+
+    testWidgets('on a wide screen every action is an icon and the menu holds '
+        'only the others', (tester) async {
+      final instance = FakeInstance()
+        ..version = '4.8.1'
+        ..documents = const [FakeDocument(42, title: 'Contract')];
+      await _openDocument(tester, instance, title: 'Contract');
+
+      for (final tooltip in [
+        'Search in document',
+        'Ask about this document',
+        'Notes',
+        'Details',
+      ]) {
+        expect(find.byTooltip(tooltip), findsOneWidget, reason: tooltip);
+      }
+      await tester.tap(find.byTooltip('More actions'));
+      await tester.pumpAndSettle();
+      expect(find.text('Search in document'), findsNothing);
+      expect(find.text('Notes'), findsNothing);
+    });
+
     testWidgets('offer no Document Chat for a Document that is gone', (
       tester,
     ) async {

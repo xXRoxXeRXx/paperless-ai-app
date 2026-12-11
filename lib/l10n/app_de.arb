@@ -593,6 +593,7 @@
   "shortcutScanPaper": "Papier scannen",
   "shortcutSearchDocuments": "Dokumente durchsuchen",
   "shortcutArchiveChat": "Archiv-Chat",
+  "detailNotesWithCount": "Notizen ({count})",
   "notesTitle": "Notizen",
   "notesNewSection": "Neue Notiz",
   "notesFieldLabel": "Notiz",

@@ -2865,6 +2865,15 @@
   "@shortcutArchiveChat": {
     "description": "Shortcut on the app icon (long-press) that opens the Archive Chat. Keep it short."
   },
+  "detailNotesWithCount": "Notes ({count})",
+  "@detailNotesWithCount": {
+    "description": "Document detail More menu: the Notes action, when it does not fit in the app bar, with the number of notes the Document has.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notesTitle": "Notes",
   "@notesTitle": {
     "description": "Document detail app bar tooltip and Notes sheet title."

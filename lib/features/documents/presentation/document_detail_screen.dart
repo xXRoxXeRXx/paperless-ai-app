@@ -25,7 +25,32 @@ import 'document_notes_sheet.dart';
 import 'pinned_documents_controller.dart';
 import 'share_links_sheet.dart';
 
+/// The actions shown as icons in the app bar while there is room, in the
+/// order they are given up when there is not: the first is the first to
+/// move into the More menu.
+enum _BarAction { search, notes, chat, details }
+
+/// The share of the app bar the title keeps at least, so it stays
+/// readable on a phone; icons that would take more move into the menu.
+const _titleShare = 0.4;
+
+/// How many of the [_BarAction] icons fit in an app bar [width] wide
+/// beside its title (at least [_titleShare] of it), the back button when
+/// [hasLeading], and the More button.
+int _fittingBarActions(double width, {required bool hasLeading}) {
+  final room =
+      width * (1 - _titleShare) -
+      (hasLeading ? kToolbarHeight : 0) -
+      NavigationToolbar.kMiddleSpacing -
+      kMinInteractiveDimension;
+  return room <= 0 ? 0 : (room / kMinInteractiveDimension).floor();
+}
+
 enum _MenuAction {
+  search,
+  chat,
+  notes,
+  details,
   togglePin,
   edit,
   download,
@@ -200,6 +225,10 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
 
   void _onMenuAction(BuildContext context, _MenuAction action) =>
       switch (action) {
+        _MenuAction.search => _toggleSearch(),
+        _MenuAction.chat => _openChat(context),
+        _MenuAction.notes => _showNotes(context),
+        _MenuAction.details => _showDetails(context),
         _MenuAction.togglePin => _togglePin(context),
         _MenuAction.edit => showDocumentEditSheet(
           context,
@@ -244,7 +273,13 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) =>
+        _buildScreen(context, constraints.maxWidth),
+  );
+
+  /// The screen, [width] wide: as wide as its app bar.
+  Widget _buildScreen(BuildContext context, double width) {
     final l10n = AppLocalizations.of(context);
     final detail = ref.watch(documentDetailProvider(widget.documentId));
     final file = ref.watch(documentFileProvider(widget.documentId));
@@ -284,9 +319,24 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
               userCanChange: detail.value!.userCanChange,
             ) ??
             false);
+    // The icons that fit beside a readable title; the rest move into the
+    // More menu, the first given up first.
+    final available = [
+      if (canSearch) _BarAction.search,
+      if (canNotes) _BarAction.notes,
+      if (canChat) _BarAction.chat,
+      if (!gone) _BarAction.details,
+    ];
+    final fitting = _fittingBarActions(
+      width,
+      hasLeading: !widget.besideList,
+    ).clamp(0, available.length);
+    final inBar = available.skip(available.length - fitting).toSet();
+    final inMenu = available.where((a) => !inBar.contains(a)).toSet();
     final menuEnabled =
-        !busy &&
-        (canPin || file.hasValue || canDelete || canShareLinks || canEdit);
+        inMenu.isNotEmpty ||
+        (!busy &&
+            (canPin || file.hasValue || canDelete || canShareLinks || canEdit));
 
     return Scaffold(
       appBar: AppBar(
@@ -296,19 +346,19 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
-          if (canSearch)
+          if (inBar.contains(_BarAction.search))
             AppIconButton(
               tooltip: l10n.detailSearchInDocument,
               icon: Icons.search,
               onPressed: _toggleSearch,
             ),
-          if (canChat)
+          if (inBar.contains(_BarAction.chat))
             AppIconButton(
               tooltip: l10n.chatAskAboutDocument,
               icon: Icons.forum_outlined,
               onPressed: () => _openChat(context),
             ),
-          if (canNotes)
+          if (inBar.contains(_BarAction.notes))
             AppIconButton.widget(
               tooltip: l10n.notesTitle,
               icon: Badge.count(
@@ -318,7 +368,7 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
               ),
               onPressed: () => _showNotes(context),
             ),
-          if (!gone)
+          if (inBar.contains(_BarAction.details))
             AppIconButton(
               tooltip: l10n.detailDetails,
               icon: Icons.info_outline,
@@ -328,17 +378,46 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
             tooltip: l10n.detailMoreActions,
             enabled: menuEnabled,
             options: [
+              // The app bar icons that did not fit, in the bar's order.
+              if (inMenu.contains(_BarAction.search))
+                AppMenuOption(
+                  value: _MenuAction.search,
+                  label: l10n.detailSearchInDocument,
+                  icon: Icons.search,
+                ),
+              if (inMenu.contains(_BarAction.chat))
+                AppMenuOption(
+                  value: _MenuAction.chat,
+                  label: l10n.chatAskAboutDocument,
+                  icon: Icons.forum_outlined,
+                ),
+              if (inMenu.contains(_BarAction.notes))
+                AppMenuOption(
+                  value: _MenuAction.notes,
+                  label: noteCount > 0
+                      ? l10n.detailNotesWithCount(noteCount)
+                      : l10n.notesTitle,
+                  icon: Icons.sticky_note_2_outlined,
+                ),
+              if (inMenu.contains(_BarAction.details))
+                AppMenuOption(
+                  value: _MenuAction.details,
+                  label: l10n.detailDetails,
+                  icon: Icons.info_outline,
+                ),
               if (canPin)
                 AppMenuOption(
                   value: _MenuAction.togglePin,
                   label: isPinned ? l10n.detailUnpin : l10n.detailPin,
                   icon: isPinned ? Icons.push_pin : Icons.push_pin_outlined,
+                  enabled: !busy,
                 ),
               if (canEdit)
                 AppMenuOption(
                   value: _MenuAction.edit,
                   label: l10n.editDetails,
                   icon: Icons.edit_outlined,
+                  enabled: !busy,
                 ),
               AppMenuOption(
                 value: _MenuAction.download,
@@ -364,6 +443,7 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
                   value: _MenuAction.shareLinks,
                   label: l10n.shareLinks,
                   icon: Icons.link,
+                  enabled: !busy,
                 ),
               AppMenuOption(
                 value: _MenuAction.openInOtherApp,

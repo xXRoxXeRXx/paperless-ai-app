@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Copy and Share a chat answer as plain readable text instead of raw Markdown: no `**` or heading markers, lists with bullets or numbers, links with their address, and each table row as one line of `Header: value` pairs.
 - Show the active Archive Chat filters just above the message field in every state of the chat, instead of only at the top of the conversation, where a filter set in a longer chat was out of sight.
 - Keep the latest answer of a chat in view when the keyboard opens, instead of letting it slide behind the message field, where a stopped answer looked as if it had lost its text.
+- Leave the Document title room in the app bar of the Document detail on a phone: Search and Notes (with the number of notes) move into the More menu there, so the title is no longer cut to a few letters.
 
 ## [0.7.0] - 2026-12-11
 
