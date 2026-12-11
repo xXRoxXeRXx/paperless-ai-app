@@ -6,6 +6,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_action_chip.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_scroll_edge_fade.dart';
 import '../../../core/widgets/app_selectable_area.dart';
 import '../../../core/widgets/date_format.dart';
 import '../../../core/widgets/snippet_text.dart';
@@ -46,8 +47,9 @@ Future<void> showSourcePreview(BuildContext context, ChatSource source) =>
     );
 
 /// The Sources under an answer: one line of small chips, each with its
-/// number and title, that scrolls sideways across the whole width. Tapping
-/// one previews it (see [showSourcePreview]).
+/// number and title, that scrolls sideways across the whole width. An edge
+/// fades where more chips lie beyond it, so every Source the answer cites
+/// can be found. Tapping one previews it (see [showSourcePreview]).
 class ChatSourceChips extends StatelessWidget {
   const ChatSourceChips(
     this.sources, {
@@ -66,26 +68,29 @@ class ChatSourceChips extends StatelessWidget {
     final hint = AppLocalizations.of(context).chatSourcePreview;
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacingTokens.sm),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: padding,
-        child: Row(
-          spacing: AppSpacingTokens.sm,
-          children: [
-            for (final source in sources)
-              // One button for screen readers, saying what a tap does.
-              MergeSemantics(
-                child: Semantics(
-                  button: true,
-                  onTapHint: hint,
-                  child: AppActionChip(
-                    leading: SourceNumberBadge(source.number),
-                    label: source.title,
-                    onPressed: () => showSourcePreview(context, source),
+      child: AppScrollEdgeFade(
+        builder: (context, controller) => SingleChildScrollView(
+          controller: controller,
+          scrollDirection: Axis.horizontal,
+          padding: padding,
+          child: Row(
+            spacing: AppSpacingTokens.sm,
+            children: [
+              for (final source in sources)
+                // One button for screen readers, saying what a tap does.
+                MergeSemantics(
+                  child: Semantics(
+                    button: true,
+                    onTapHint: hint,
+                    child: AppActionChip(
+                      leading: SourceNumberBadge(source.number),
+                      label: source.title,
+                      onPressed: () => showSourcePreview(context, source),
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

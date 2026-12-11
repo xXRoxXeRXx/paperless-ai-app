@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:paperless_ai/core/widgets/app_scroll_edge_fade.dart';
 import 'package:paperless_ai/core/theme/app_tokens.dart';
 import 'package:paperless_ai/core/widgets/app_brand.dart';
 import 'package:paperless_ai/features/chat/presentation/chat_conversation_view.dart';
@@ -140,9 +141,8 @@ void main() {
   });
 
   testWidgets('the Sources under an answer are one line of chips that '
-      'swipes sideways, the first in line with the answer text', (
-    tester,
-  ) async {
+      'swipes sideways, the first in line with the answer text, and fades '
+      'out where more chips lie beyond the edge', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(400, 800);
     addTearDown(tester.view.reset);
@@ -180,11 +180,15 @@ void main() {
     expect(first.left, tester.getTopLeft(answer).dx);
     final last = chip(titles.last);
     expect(tester.getRect(last).left, greaterThan(400));
+    AppScrollEdgeFadeState fade() =>
+        tester.state(find.byType(AppScrollEdgeFade));
+    expect((fade().fadesStart, fade().fadesEnd), (false, true));
 
     await tester.drag(chip(titles.first), const Offset(-600, 0));
     await tester.pumpAndSettle();
     expect(tester.getRect(chip(titles.first)).left, lessThan(first.left));
     expect(tester.getRect(last).right, lessThanOrEqualTo(400));
+    expect((fade().fadesStart, fade().fadesEnd), (true, false));
   });
 
   group('a chat that cannot be used is marked as not available', () {

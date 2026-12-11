@@ -10,7 +10,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../data/chat_event.dart';
 
 /// An answer text, rendered as selectable Markdown, with its Source
-/// markers shown as small numbered badges that name their Source. A marker
+/// markers (`[n]`, or full-width `【n】`) shown as small numbered badges that name their Source. A marker
 /// without a matching Source (the AI may invent one) stays plain text, as
 /// does a marker still cut in half while streaming. Raw HTML in the answer
 /// is never rendered, and images are shown only by their alt text: the
@@ -45,10 +45,12 @@ class ChatAnswerText extends StatelessWidget {
         AppMarkdownInline(
           // `[n]` counts only when n is the number of one of the answer's
           // Sources; any other number stays text. A number too long to
-          // read is no Source's number either.
-          pattern: r'\[(\d+)\]',
+          // read is no Source's number either. Some models cite in
+          // full-width form, `【n】` or `［n］`, at times with full-width
+          // digits: those count the same.
+          pattern: r'[\[【［]([0-9０-９]+)[\]】］]',
           recognise: (match) {
-            final number = int.tryParse(match[1]!);
+            final number = int.tryParse(_asciiDigits(match[1]!));
             return byNumber.containsKey(number) ? '$number' : null;
           },
           build: (context, value) {
@@ -63,6 +65,11 @@ class ChatAnswerText extends StatelessWidget {
     );
   }
 }
+
+/// [digits] with full-width digits (`０`–`９`) turned into ASCII ones.
+String _asciiDigits(String digits) => String.fromCharCodes(
+  digits.runes.map((c) => c >= 0xFF10 && c <= 0xFF19 ? c - 0xFF10 + 0x30 : c),
+);
 
 /// A marker in the answer text: the Source's number in a badge, with a
 /// tooltip naming the Source it cites. Tapping it calls [onTap].

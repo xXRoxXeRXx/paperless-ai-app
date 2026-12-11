@@ -76,6 +76,28 @@ void main() {
     expect(find.textContaining('Water 40 EUR', findRichText: true), findsOne);
   });
 
+  testWidgets('full-width markers become Source badges too', (tester) async {
+    final instance = FakeInstance()
+      ..chatChunks = [
+        FakeSse.sources(const [_waterBill]),
+        FakeSse.delta(
+          'Paid 40 EUR 【1】, again ［1］ and 【１】.\n\n'
+          'Not a Source: 【7】 and 【1',
+        ),
+        FakeSse.done(),
+      ];
+    await openArchiveChat(tester, instance);
+    await sendChatQuestion(tester, 'What did I pay?');
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Source 1: Water bill'), findsNWidgets(3));
+    expect(find.textContaining('【1】', findRichText: true), findsNothing);
+    expect(
+      find.textContaining('Not a Source: 【7】 and 【1', findRichText: true),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('a marker with a number too big to read stays text', (
     tester,
   ) async {
