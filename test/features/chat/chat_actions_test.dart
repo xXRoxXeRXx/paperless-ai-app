@@ -57,6 +57,35 @@ void main() {
     expect(find.text('Answer copied'), findsOneWidget);
   });
 
+  testWidgets('an answer in Markdown is copied and shared as plain text', (
+    tester,
+  ) async {
+    final copied = _recordClipboard(tester);
+    final share = FakeShareService();
+    final instance = FakeInstance();
+    await openArchiveChat(tester, instance, share: share);
+    await _ask(
+      tester,
+      instance,
+      'Which bills are open?',
+      '**Two** bills are open:\n\n'
+          '| Bill | Amount |\n| --- | --- |\n'
+          '| Water | 40 EUR |\n| Power | *60 EUR* |',
+    );
+
+    await tester.tap(find.byTooltip('Copy answer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Share answer'));
+    await tester.pumpAndSettle();
+
+    const expected =
+        'Two bills are open:\n\n'
+        'Bill: Water · Amount: 40 EUR\n'
+        'Bill: Power · Amount: 60 EUR';
+    expect(copied, [expected]);
+    expect(share.sharedTexts, [expected]);
+  });
+
   testWidgets('a question can be copied with a long press', (tester) async {
     final copied = _recordClipboard(tester);
     final instance = FakeInstance();

@@ -7,17 +7,20 @@ import '../../../app/app_messenger.dart';
 import '../../../core/share/share_service.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_tap_target.dart';
+import '../../../core/widgets/markdown_plain_text.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/chat_event.dart';
 
-/// Formats a chat answer for Copy or Share: keeps inline `[n]` markers and,
-/// when [sources] is non-empty, appends a localised Sources footnote list
-/// with each Source's title, correspondent and date.
+/// Formats a chat answer for Copy or Share: its Markdown as plain text
+/// (see [markdownToPlainText]), keeping inline `[n]` markers, and, when
+/// [sources] is non-empty, a localised Sources footnote list after it with
+/// each Source's title, correspondent and date.
 String formatChatAnswerForExport(
   BuildContext context,
-  String text,
+  String markdown,
   List<ChatSource> sources,
 ) {
+  final text = markdownToPlainText(markdown);
   if (sources.isEmpty) return text;
   final l10n = AppLocalizations.of(context);
   final locale = Localizations.localeOf(context).toLanguageTag();
@@ -25,7 +28,7 @@ String formatChatAnswerForExport(
   final lines = [
     for (final source in sources) _formatSourceFootnote(source, dateFormat),
   ];
-  return '${text.trimRight()}\n\n${l10n.chatSourcesHeading}\n${lines.join('\n')}';
+  return '$text\n\n${l10n.chatSourcesHeading}\n${lines.join('\n')}';
 }
 
 String _formatSourceFootnote(ChatSource source, DateFormat dateFormat) {
