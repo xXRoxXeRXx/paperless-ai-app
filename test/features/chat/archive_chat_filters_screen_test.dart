@@ -187,6 +187,31 @@ void main() {
     },
   );
 
+  testWidgets('a filter set in a long chat shows just above the message '
+      'field', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 700);
+    addTearDown(tester.view.reset);
+    final instance = FakeInstance();
+    await _openChat(tester, instance);
+    for (var i = 0; i < 8; i++) {
+      await _ask(tester, 'Question $i');
+    }
+    // The conversation is longer than the screen: its start is out of view.
+    expect(find.text('Question 0').hitTestable(), findsNothing);
+
+    await _openFilters(tester);
+    await tester.tap(find.text('City Water'));
+    await tester.pumpAndSettle();
+    await _closeFilters(tester);
+
+    final chip = find.text('From: City Water').hitTestable();
+    expect(chip, findsOneWidget);
+    final field = tester.getRect(find.byType(TextField));
+    expect(tester.getRect(chip).bottom, lessThanOrEqualTo(field.top));
+    expect(tester.getRect(chip).bottom, greaterThan(field.top - 64));
+  });
+
   testWidgets('only one correspondent can be picked at a time', (tester) async {
     final instance = FakeInstance();
     await _openChat(tester, instance);

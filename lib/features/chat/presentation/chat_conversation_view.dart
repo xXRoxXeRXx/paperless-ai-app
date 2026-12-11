@@ -35,7 +35,7 @@ class ChatConversationView extends ConsumerStatefulWidget {
     required this.emptyMessage,
     this.starterPrompts = const [],
     this.topPadding = 0,
-    this.header,
+    this.aboveField,
   });
 
   /// The conversation to show and drive.
@@ -52,9 +52,10 @@ class ChatConversationView extends ConsumerStatefulWidget {
   /// starts below sticky controls and scrolls behind the status bar.
   final double topPadding;
 
-  /// Optional widget shown above the messages (e.g. active filter chips)
-  /// that scrolls away with the conversation.
-  final Widget? header;
+  /// Optional widget shown just above the message field in every state of
+  /// the conversation, such as the active filter chips: it never scrolls
+  /// away, so what goes with the next question stays in sight.
+  final Widget? aboveField;
 
   @override
   ConsumerState<ChatConversationView> createState() =>
@@ -172,8 +173,6 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
     final controller = ref.read(widget.chat.notifier);
     final messages = conversation.messages;
 
-    final hasHeader = widget.header != null;
-
     return Column(
       children: [
         Expanded(
@@ -182,7 +181,6 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
                   children: [
                     if (widget.topPadding > 0)
                       SizedBox(height: widget.topPadding),
-                    if (hasHeader) widget.header!,
                     Expanded(
                       child: ChatEmptyView(
                         title: widget.emptyTitle,
@@ -204,25 +202,11 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
                               child: ListView.builder(
                                 controller: _scroll,
                                 padding: EdgeInsets.only(
-                                  top:
-                                      widget.topPadding +
-                                      (hasHeader ? 0 : AppSpacingTokens.md),
+                                  top: widget.topPadding + AppSpacingTokens.md,
                                   bottom: AppSpacingTokens.md,
                                 ),
-                                itemCount:
-                                    messages.length + (hasHeader ? 1 : 0),
-                                itemBuilder: (context, index) {
-                                  if (hasHeader && index == 0) {
-                                    return Padding(
-                                      padding: const EdgeInsets.only(
-                                        bottom: AppSpacingTokens.sm,
-                                      ),
-                                      child: widget.header!,
-                                    );
-                                  }
-                                  final position = hasHeader
-                                      ? index - 1
-                                      : index;
+                                itemCount: messages.length,
+                                itemBuilder: (context, position) {
                                   final message = messages[position];
                                   final sides = _readingPadding(
                                     constraints.maxWidth,
@@ -271,6 +255,17 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
                   ],
                 ),
         ),
+        if (widget.aboveField case final aboveField?)
+          // As wide as the field and its side room, so on a wide screen
+          // the chips start in line with the field.
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppBreakpoints.readingWidth + 2 * AppSpacingTokens.md,
+              ),
+              child: aboveField,
+            ),
+          ),
         SafeArea(
           top: false,
           child: Padding(

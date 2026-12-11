@@ -51,7 +51,7 @@ class ArchiveChatScreen extends ConsumerWidget {
           : ChatConversationView(
               chat: archiveChatProvider,
               topPadding: topInset,
-              header: const ArchiveChatFilterChips(),
+              aboveField: const ArchiveChatFilterChips(),
               emptyTitle: l10n.chatEmptyTitle,
               emptyMessage: l10n.chatEmptyBody,
               starterPrompts: [
