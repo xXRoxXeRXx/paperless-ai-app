@@ -8,6 +8,11 @@ abstract interface class DocumentPicker {
   /// Opens the system picker for PDFs and images, several at once. Empty
   /// when the user cancelled.
   Future<List<UploadFile>> pick();
+
+  /// Opens the device's photos, several at once: the photo library on iOS,
+  /// the system's image chooser (Photos, Gallery, Files) on Android. Empty
+  /// when the user cancelled.
+  Future<List<UploadFile>> pickPhotos();
 }
 
 /// [DocumentPicker] with the system file picker.
@@ -15,11 +20,29 @@ class DeviceDocumentPicker implements DocumentPicker {
   const DeviceDocumentPicker();
 
   @override
-  Future<List<UploadFile>> pick() async {
-    final picked = await FilePicker.pickFiles(
+  Future<List<UploadFile>> pick() async => _uploadFiles(
+    await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: UploadFile.supportedExtensions,
-    );
+    ),
+  );
+
+  /// On iOS the photo library needs no permission (the system picker runs
+  /// outside the app), and a photo comes as JPEG rather than HEIC, which
+  /// every Instance reads.
+  @override
+  Future<List<UploadFile>> pickPhotos() async => _uploadFiles(
+    await FilePicker.pickFiles(
+      type: FileType.image,
+      darwinOptions: const DarwinOptions(
+        assetRepresentationMode: DarwinAssetRepresentationMode.compatible,
+      ),
+    ),
+  );
+
+  static Future<List<UploadFile>> _uploadFiles(
+    List<PlatformFile> picked,
+  ) async {
     return [
       for (final file in picked)
         UploadFile(

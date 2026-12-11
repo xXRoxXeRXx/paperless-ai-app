@@ -1659,6 +1659,10 @@
   "@addDocumentScan": {
     "description": "FAB menu for adding Documents (Overview, Documents tab): scans paper with the camera."
   },
+  "addDocumentPhoto": "Upload photo",
+  "@addDocumentPhoto": {
+    "description": "FAB menu for adding Documents (Overview, Documents tab): uploads photos from the device's photo library or gallery as Documents."
+  },
   "addDocumentUpload": "Upload file",
   "@addDocumentUpload": {
     "description": "FAB menu for adding Documents (Overview, Documents tab): uploads files as Documents."

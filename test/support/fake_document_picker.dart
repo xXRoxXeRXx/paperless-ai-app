@@ -16,10 +16,23 @@ class FakeDocumentPicker implements DocumentPicker {
   /// How often the picker was opened.
   int opened = 0;
 
+  /// What the next [pickPhotos] returns; empty simulates a cancelled
+  /// picker.
+  List<UploadFile> photos = [fakeUploadFile('IMG_0001.jpg')];
+
+  /// How often the photos were opened.
+  int photosOpened = 0;
+
   @override
   Future<List<UploadFile>> pick() async {
     opened++;
     return files;
+  }
+
+  @override
+  Future<List<UploadFile>> pickPhotos() async {
+    photosOpened++;
+    return photos;
   }
 }
 

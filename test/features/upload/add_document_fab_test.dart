@@ -46,15 +46,25 @@ void main() {
     expect(find.text('Upload file'), findsNothing);
   });
 
-  testWidgets('tapping it shows "Scan document" and "Upload file" above it; '
-      'tapping again closes it', (tester) async {
+  testWidgets('tapping it shows "Scan document", "Upload photo" and "Upload '
+      'file" above it, in that order; tapping again closes it', (tester) async {
     await _startConnected(tester, FakeInstance());
 
     await tester.tap(addDocumentFab);
     await tester.pumpAndSettle();
 
-    expect(find.text('Scan document'), findsOneWidget);
-    expect(find.text('Upload file'), findsOneWidget);
+    final tops = [
+      for (final label in ['Scan document', 'Upload photo', 'Upload file'])
+        tester.getTopLeft(find.text(label)).dy,
+    ];
+    expect(tops, orderedEquals([...tops]..sort()));
+    expect(
+      find.ancestor(
+        of: find.byIcon(Icons.photo_library_outlined),
+        matching: find.byType(CompositedTransformFollower),
+      ),
+      findsOneWidget,
+    );
     expect(addDocumentFabBackdrop, findsOneWidget);
     expect(find.byTooltip('Close'), findsOneWidget);
 
@@ -91,6 +101,39 @@ void main() {
     expect(addDocumentFab, findsOneWidget, reason: 'stays on Overview');
   });
 
+  testWidgets('"Upload photo" closes the menu, opens the photos and uploads '
+      'the chosen ones directly', (tester) async {
+    final instance = FakeInstance();
+    final picker = FakeDocumentPicker()
+      ..photos = [
+        fakeUploadFile('IMG_0001.jpg'),
+        fakeUploadFile('IMG_0002.jpg'),
+      ];
+    await _startConnected(tester, instance, picker: picker);
+
+    await openFromAddDocumentFab(tester, 'Upload photo');
+
+    expect(picker.photosOpened, 1);
+    expect(picker.opened, 0, reason: 'not the file picker');
+    expect(addDocumentFabBackdrop, findsNothing);
+    expect(find.text('Uploading 2 files…'), findsOneWidget);
+    expect([
+      for (final upload in instance.uploads) upload.fileName,
+    ], unorderedEquals(['IMG_0001.jpg', 'IMG_0002.jpg']));
+  });
+
+  testWidgets('cancelling the photos uploads nothing', (tester) async {
+    final instance = FakeInstance();
+    final picker = FakeDocumentPicker()..photos = [];
+    await _startConnected(tester, instance, picker: picker);
+
+    await openFromAddDocumentFab(tester, 'Upload photo');
+
+    expect(picker.photosOpened, 1);
+    expect(instance.uploads, isEmpty);
+    expect(find.textContaining('Uploading'), findsNothing);
+  });
+
   testWidgets('"Scan document" closes it and starts a scan', (tester) async {
     final scanner = FakeDocumentScanner([]);
     await _startConnected(tester, FakeInstance(), scanner: scanner);
@@ -117,7 +160,7 @@ void main() {
       of: find.byType(CompositedTransformFollower),
       matching: find.byType(type),
     );
-    for (final label in ['Scan document', 'Upload file']) {
+    for (final label in ['Scan document', 'Upload photo', 'Upload file']) {
       final item = find.text(label);
       for (final layer in [FadeTransition, Opacity, SizeTransition]) {
         expect(
@@ -218,6 +261,7 @@ void main() {
     await tester.tap(addDocumentFab);
     await tester.pumpAndSettle();
     expect(find.text('Dokument scannen'), findsOneWidget);
+    expect(find.text('Foto hochladen'), findsOneWidget);
     expect(find.text('Datei hochladen'), findsOneWidget);
     expect(find.byTooltip('Schließen'), findsOneWidget);
   });

@@ -17,7 +17,7 @@ import 'upload_entry.dart';
 
 /// The floating button for adding Documents, on the Overview and the
 /// Documents tab, built as a Material 3 FAB menu: tapping it opens "Scan
-/// document" and "Upload file" above it. Shows nothing unless the
+/// document", "Upload photo" and "Upload file" above it. Shows nothing unless the
 /// [Capabilities] allow uploading, which a scan needs too.
 ///
 /// Lists under it keep [AppSizeTokens.fabClearance] free at their end, so
@@ -96,6 +96,11 @@ class _FabMenuState extends ConsumerState<_FabMenu>
     unawaited(ref.read(uploadEntryProvider).pickAndUpload());
   }
 
+  void _uploadPhoto() {
+    _close();
+    unawaited(ref.read(uploadEntryProvider).pickPhotosAndUpload());
+  }
+
   void _scan() {
     _close();
     startScan(context, ref);
@@ -122,6 +127,7 @@ class _FabMenuState extends ConsumerState<_FabMenu>
     final l10n = AppLocalizations.of(context);
     final items = [
       (Icons.document_scanner_outlined, l10n.addDocumentScan, _scan),
+      (Icons.photo_library_outlined, l10n.addDocumentPhoto, _uploadPhoto),
       (Icons.upload_file_outlined, l10n.addDocumentUpload, _upload),
     ];
     final settled = _progress.isCompleted;

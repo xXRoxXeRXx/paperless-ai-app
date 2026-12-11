@@ -21,6 +21,13 @@ class UploadEntry {
     await enqueue(files);
   }
 
+  /// Opens the device's photos and immediately enqueues any selected ones.
+  Future<void> pickPhotosAndUpload() async {
+    final files = await _ref.read(documentPickerProvider).pickPhotos();
+    if (files.isEmpty) return;
+    await enqueue(files);
+  }
+
   /// Stages and enqueues [files] immediately, showing a brief Snackbar with a
   /// "View" action to open the Uploads screen unless it is already open.
   Future<void> enqueue(List<UploadFile> files) async {
