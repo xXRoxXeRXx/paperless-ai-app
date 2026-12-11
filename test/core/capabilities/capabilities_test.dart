@@ -298,6 +298,7 @@ void main() {
       final caps = await capabilitiesOnStart(makeContainer());
 
       expect(caps!.trash, Access.available);
+      expect(caps.deleteMovesToTrash, isTrue);
       expect(caps.canRestoreDocument(libraryId: 1), isTrue);
       expect(caps.canRestoreDocument(libraryId: 2), isTrue);
       expect(caps.canRestoreDocument(libraryId: 3), isFalse);
@@ -312,6 +313,8 @@ void main() {
       final caps = await capabilitiesOnStart(makeContainer());
 
       expect(caps!.trash, Access.disabledOnInstance);
+      // Deleting still moves to the Trash of the Paperless-ngx behind it.
+      expect(caps.deleteMovesToTrash, isTrue);
       expect(caps.canRestoreDocument(), isFalse);
       expect(caps.canPurgeDocument(), isFalse);
     });
@@ -335,6 +338,7 @@ void main() {
       final caps = await capabilitiesOnStart(makeContainer());
 
       expect(caps!.trash, Access.missingPermission);
+      expect(caps.deleteMovesToTrash, isTrue);
       expect(caps.canRestoreDocument(libraryId: 1), isFalse);
       expect(caps.canPurgeDocument(libraryId: 1), isFalse);
     });

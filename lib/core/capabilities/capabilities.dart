@@ -101,6 +101,7 @@ class Capabilities {
     this.canViewTasks = false,
     this.calendar = Access.disabledOnInstance,
     this.trash = Access.disabledOnInstance,
+    this.deleteMovesToTrash = false,
     this.libraries = const [],
     this.uploadLibraries = const [],
     this.ownerLibraries = const [],
@@ -180,6 +181,7 @@ class Capabilities {
           ? Access.available
           : Access.disabledOnInstance,
       trash: trash,
+      deleteMovesToTrash: archive.deletesToTrash,
       hasLibraries: archive.hasLibraries,
       libraries: archive.hasLibraries ? libraries : const [],
       uploadLibraries: archive.hasLibraries
@@ -254,6 +256,7 @@ class Capabilities {
       trash: may(ngxDeleteDocumentPermission)
           ? Access.available
           : Access.missingPermission,
+      deleteMovesToTrash: true,
       upload: may(ngxAddDocumentPermission)
           ? Access.available
           : Access.missingPermission,
@@ -512,6 +515,13 @@ class Capabilities {
   /// The Trash: needs native Trash (Built-in Archive) and the `read` scope;
   /// on Paperless-ngx `documents.delete_document`.
   final Access trash;
+
+  /// Whether deleting a Document moves it to a Trash, where it can be
+  /// restored for a while, rather than deleting it for good: the Built-in
+  /// Archive's own Trash, the Paperless-ngx Trash behind an Instance in
+  /// Companion Mode, and always on Paperless-ngx. Also when the user may
+  /// not open that Trash in the app.
+  final bool deleteMovesToTrash;
 
   /// The Instance has Libraries (Built-in Archive). Library controls appear
   /// only when this is true.

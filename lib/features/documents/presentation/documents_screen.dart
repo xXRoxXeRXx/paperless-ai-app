@@ -186,6 +186,7 @@ class _DocumentListPane extends ConsumerWidget {
         : null;
     final confirmed = await confirmDocumentDelete(
       context,
+      ref,
       count: ids.length,
       title: title,
     );

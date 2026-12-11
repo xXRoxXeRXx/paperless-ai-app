@@ -103,6 +103,27 @@ void main() {
       expect(session?.archive?.hasTrash, isFalse);
     });
   });
+  group('SessionInfo.tryParse archive.deletesToTrash', () {
+    bool? parse(Object? trash) => SessionInfo.tryParse({
+      ..._sessionJson(),
+      'archive': {
+        'mode': trash == 'external' ? 'paperless' : 'builtin',
+        'capabilities': {'libraries': false, 'trash': ?trash},
+      },
+    })?.archive?.deletesToTrash;
+
+    test('is true for a native Trash and for the external Paperless-ngx '
+        'Trash in Companion Mode', () {
+      expect(parse('native'), isTrue);
+      expect(parse('external'), isTrue);
+    });
+
+    test('is false without a Trash or with an unknown kind', () {
+      expect(parse(null), isFalse);
+      expect(parse('none'), isFalse);
+    });
+  });
+
   group('SessionInfo.tryParse archive.shareLinks', () {
     SessionInfo? parse(Map<String, Object?> archive) =>
         SessionInfo.tryParse({..._sessionJson(), 'archive': archive});

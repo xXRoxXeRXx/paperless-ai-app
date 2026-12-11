@@ -150,6 +150,10 @@ void main() {
       expect(none.canEditDocument(), isFalse);
       expect(none.canDeleteDocument(), isFalse);
 
+      // Paperless-ngx always moves a deleted Document to its Trash.
+      expect(both.deleteMovesToTrash, isTrue);
+      expect(none.deleteMovesToTrash, isTrue);
+
       final changeOnly = withPermissions({ngxChangeDocumentPermission});
       expect(changeOnly.canEditDocument(), isTrue);
       expect(changeOnly.canDeleteDocument(), isFalse);

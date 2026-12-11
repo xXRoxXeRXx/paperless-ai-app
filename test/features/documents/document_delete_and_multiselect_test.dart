@@ -73,6 +73,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Delete document?'), findsOneWidget);
+      // The Built-in Archive keeps it in its Trash, so it is not lost.
+      expect(
+        find.text(
+          '“Contract” moves to the Trash on your Instance. You can restore '
+          'it from there until it is removed for good.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('permanently'), findsNothing);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
 
@@ -113,6 +122,38 @@ void main() {
         hasLength(1),
       );
       expect(cache.entries.keys, isNot(contains('thumb/1')));
+    });
+
+    testWidgets('without a Trash on the Instance, the dialog says the '
+        'Document is deleted for good', (tester) async {
+      final instance = FakeInstance()
+        ..reportsTrash = false
+        ..documents = const [FakeDocument(1, title: 'Contract')];
+      await _openDocuments(tester, instance);
+
+      await tester.drag(find.text('Contract'), const Offset(-400, 0));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          '“Contract” will be permanently deleted from your Instance. This '
+          'cannot be undone.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('in Companion Mode the dialog names the Trash too', (
+      tester,
+    ) async {
+      final instance = FakeInstance(archiveMode: FakeArchiveMode.paperless)
+        ..documents = const [FakeDocument(1, title: 'Contract')];
+      await _openDocuments(tester, instance);
+
+      await tester.drag(find.text('Contract'), const Offset(-400, 0));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('moves to the Trash'), findsOneWidget);
     });
 
     testWidgets('a failed swipe delete keeps the row and reports the error', (
@@ -293,6 +334,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Delete 2 documents?'), findsOneWidget);
+      expect(
+        find.text(
+          'These 2 documents move to the Trash on your Instance. You can '
+          'restore them from there until they are removed for good.',
+        ),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
 

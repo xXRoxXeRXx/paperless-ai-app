@@ -348,7 +348,7 @@
   "@errorMissingReadPermission": {
     "description": "Error: key lacks the read scope."
   },
-  "errorMissingScope": "This API Key lacks the \"{scope}\" permission.",
+  "errorMissingScope": "This API Key lacks the “{scope}” permission.",
   "@errorMissingScope": {
     "description": "Error: key lacks some other scope.",
     "placeholders": {
@@ -950,6 +950,15 @@
   "detailDeleteConfirmTitle": "Delete document?",
   "@detailDeleteConfirmTitle": {
     "description": "Document detail: confirmation dialog title before deleting a Document."
+  },
+  "detailDeleteToTrashConfirmBody": "“{title}” moves to the Trash on your Instance. You can restore it from there until it is removed for good.",
+  "@detailDeleteToTrashConfirmBody": {
+    "description": "Confirm dialog body before deleting one Document on an Instance with a Trash (Built-in Archive, Paperless-ngx).",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
   },
   "detailDeleteConfirmBody": "“{title}” will be permanently deleted from your Instance. This cannot be undone.",
   "@detailDeleteConfirmBody": {
@@ -1983,6 +1992,15 @@
       }
     }
   },
+  "documentsDeleteManyToTrashConfirmBody": "These {count} documents move to the Trash on your Instance. You can restore them from there until they are removed for good.",
+  "@documentsDeleteManyToTrashConfirmBody": {
+    "description": "Confirm dialog body before deleting several Documents on an Instance with a Trash (Built-in Archive, Paperless-ngx).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "documentsDeleteManyConfirmBody": "These {count} documents will be permanently deleted from your Instance. This cannot be undone.",
   "@documentsDeleteManyConfirmBody": {
     "description": "Document list multiselect: confirmation dialog body before deleting multiple Documents.",
@@ -2189,7 +2207,7 @@
   "@trashPurgeConfirmTitle": {
     "description": "Confirmation dialog headline before permanently deleting one Document."
   },
-  "trashPurgeConfirmBody": "\"{title}\" will be permanently deleted from your Instance. This cannot be undone.",
+  "trashPurgeConfirmBody": "“{title}” will be permanently deleted from your Instance. This cannot be undone.",
   "@trashPurgeConfirmBody": {
     "description": "Confirmation dialog body before permanently deleting one Document.",
     "placeholders": {

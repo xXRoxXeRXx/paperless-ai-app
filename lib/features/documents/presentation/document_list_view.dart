@@ -166,7 +166,11 @@ class _DocumentListRowItem extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final deleter = ref.read(documentDeleterProvider);
-    final confirmed = await confirmDocumentDelete(context, title: row.title);
+    final confirmed = await confirmDocumentDelete(
+      context,
+      ref,
+      title: row.title,
+    );
     if (!confirmed || !context.mounted) return false;
     final outcome = await deleter.delete(row.id);
     if (messenger.mounted) {

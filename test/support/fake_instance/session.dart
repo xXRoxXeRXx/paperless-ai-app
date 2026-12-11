@@ -65,6 +65,10 @@ class FakeApiKey {
 
 /// Sign-in, two-factor, `/api/session` and the signed-in user.
 mixin _Session on _FakeInstanceBase, _Metadata, _ShareLinks {
+  /// False reports no `archive.capabilities.trash`, as an Instance without
+  /// a Trash does: a delete there is for good.
+  bool reportsTrash = true;
+
   /// Credentials accepted by `POST /api/auth/token`.
   String signInUsername = FakeInstance.validUsername;
   String signInPassword = FakeInstance.validPassword;
@@ -148,7 +152,7 @@ mixin _Session on _FakeInstanceBase, _Metadata, _ShareLinks {
         'fileVersions': true,
         'libraries': builtinHasLibraries,
         'fullChangeLog': true,
-        'trash': 'native',
+        if (reportsTrash) 'trash': 'native',
         'externalLink': false,
         'manageMetadata': manageMetadata,
       },
@@ -165,7 +169,7 @@ mixin _Session on _FakeInstanceBase, _Metadata, _ShareLinks {
         'fileVersions': false,
         'libraries': false,
         'fullChangeLog': false,
-        'trash': 'external',
+        if (reportsTrash) 'trash': 'external',
         'externalLink': true,
         'manageMetadata': manageMetadata,
       },

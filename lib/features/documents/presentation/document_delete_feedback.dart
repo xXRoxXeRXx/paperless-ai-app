@@ -1,29 +1,40 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/capabilities/capabilities.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'document_delete.dart';
 
-/// Asks the user to confirm permanently deleting [count] Documents. A
-/// single Document is named by its [title] when known. True when the user
-/// confirmed.
+/// Asks the user to confirm deleting [count] Documents. A single Document
+/// is named by its [title] when known. Says that they move to the Trash
+/// and can be restored when the Instance has one (see
+/// [Capabilities.deleteMovesToTrash]), otherwise that they are deleted
+/// for good. True when the user confirmed.
 Future<bool> confirmDocumentDelete(
-  BuildContext context, {
+  BuildContext context,
+  WidgetRef ref, {
   int count = 1,
   String? title,
 }) {
   final l10n = AppLocalizations.of(context);
   final single = count == 1;
+  final name = title ?? l10n.documentsTitle;
+  final toTrash =
+      ref.read(capabilitiesProvider).current?.deleteMovesToTrash ?? false;
   return showAppConfirmDialog(
     context,
     icon: Icons.delete_outline,
     title: single
         ? l10n.detailDeleteConfirmTitle
         : l10n.documentsDeleteManyConfirmTitle(count),
-    body: single
-        ? l10n.detailDeleteConfirmBody(title ?? l10n.documentsTitle)
-        : l10n.documentsDeleteManyConfirmBody(count),
+    body: switch ((single, toTrash)) {
+      (true, true) => l10n.detailDeleteToTrashConfirmBody(name),
+      (true, false) => l10n.detailDeleteConfirmBody(name),
+      (false, true) => l10n.documentsDeleteManyToTrashConfirmBody(count),
+      (false, false) => l10n.documentsDeleteManyConfirmBody(count),
+    },
     confirmLabel: l10n.detailDelete,
   );
 }

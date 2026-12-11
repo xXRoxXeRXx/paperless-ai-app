@@ -158,7 +158,7 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
         .read(documentDetailProvider(widget.documentId))
         .value
         ?.title;
-    final confirmed = await confirmDocumentDelete(context, title: title);
+    final confirmed = await confirmDocumentDelete(context, ref, title: title);
     if (!confirmed || !context.mounted) return;
     final messenger = ref.read(appMessengerProvider);
     final localMessenger = ScaffoldMessenger.of(context);

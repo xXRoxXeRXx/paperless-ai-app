@@ -13,6 +13,7 @@ class ArchiveInfo {
     required this.mode,
     required this.hasLibraries,
     this.hasTrash = false,
+    this.deletesToTrash = false,
     this.canManageMetadata = true,
     this.shareLinks = false,
     this.shareLinkList = false,
@@ -26,6 +27,11 @@ class ArchiveInfo {
   /// `archive.capabilities.trash == 'native'`: true only when the Instance
   /// manages its own Trash (Built-in Archive).
   final bool hasTrash;
+
+  /// `archive.capabilities.trash` is `native` or `external`: deleting a
+  /// Document moves it to a Trash where it can be restored, the Instance's
+  /// own or, in Companion Mode, that of the Paperless-ngx behind it.
+  final bool deletesToTrash;
 
   /// `archive.capabilities.manageMetadata`: whether the Instance supports
   /// creating, editing and deleting tags, correspondents and document types.
@@ -150,6 +156,10 @@ class SessionInfo {
           hasLibraries:
               capabilities is Map && capabilities['libraries'] == true,
           hasTrash: capabilities is Map && capabilities['trash'] == 'native',
+          deletesToTrash:
+              capabilities is Map &&
+              (capabilities['trash'] == 'native' ||
+                  capabilities['trash'] == 'external'),
           canManageMetadata:
               capabilities is! Map || capabilities['manageMetadata'] != false,
           shareLinks: archiveJson['shareLinks'] == true,
