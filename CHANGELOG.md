@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-11
+
 ### Added
 - Connect to a Paperless-ngx Instance (2.16.0 or newer) as well as Paperless-AI: the app recognises which one an address runs, signs in with username and password (with a two-factor code if needed) or a pasted API Token, browses, searches, filters (with exact counts) and opens its Documents, adds Documents to it by upload, scan or sharing into the app and follows their processing, and edits (title, created date, correspondent, document type, tags) and deletes Documents (also several at once: add or remove tags, set the correspondent or document type), downloads several Documents as one ZIP of their original files, reads, adds and deletes Document Notes, restores Documents from its Trash or deletes them forever, creates, lists and revokes Share Links (also in the overview of all links), shows Custom Fields, and creates, renames, recolours and deletes tags, correspondents and document types (warning when a tag's child tags go with it), as the user's permissions in Paperless-ngx allow. Functions Paperless-ngx does not offer through the app yet, such as chat and the Calendar, are left out, Metadata and Share links take their places in the navigation bar, and the Accounts and the Instance page name each Account's Instance type. The app speaks Paperless-ngx API version 9 or 10, whichever the Instance offers, so it keeps working once Paperless-ngx drops version 9.
 
