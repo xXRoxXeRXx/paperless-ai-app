@@ -8,7 +8,8 @@ import 'package:pdf/pdf.dart';
 
 /// An uncompressed greyscale TIFF with one page per entry of [widths],
 /// each [height] pixels tall. The `image` encoder writes one page only.
-Uint8List _multiPageTiff(List<int> widths, {int height = 2}) {
+/// With [orientation], every page carries that Orientation tag.
+Uint8List _multiPageTiff(List<int> widths, {int height = 2, int? orientation}) {
   final out = BytesBuilder();
   void u16(int v) => out.add([v & 0xFF, v >> 8]);
   void u32(int v) =>
@@ -22,8 +23,8 @@ Uint8List _multiPageTiff(List<int> widths, {int height = 2}) {
 
   const short = 3;
   const long = 4;
-  const entries = 9;
-  const ifdSize = 2 + entries * 12 + 4;
+  final entries = orientation == null ? 9 : 10;
+  final ifdSize = 2 + entries * 12 + 4;
 
   out.add(ascii.encode('II'));
   u16(42);
@@ -41,6 +42,7 @@ Uint8List _multiPageTiff(List<int> widths, {int height = 2}) {
     entry(259, short, 1); // Compression: none
     entry(262, short, 1); // PhotometricInterpretation: BlackIsZero
     entry(273, long, dataOffset); // StripOffsets
+    if (orientation != null) entry(274, short, orientation); // Orientation
     entry(277, short, 1); // SamplesPerPixel
     entry(278, short, height); // RowsPerStrip
     entry(279, long, pixels); // StripByteCounts
@@ -128,15 +130,106 @@ void main() {
       expect(pages.single.width, 6);
     });
 
+    test('a TIFF page turns as its Orientation tag says', () {
+      // Orientation 6: stored 3 wide and 2 tall, shown rotated 90°.
+      final tiff = _multiPageTiff([3, 3], orientation: 6);
+
+      final pages = imagePages(tiff, mimeType: 'image/tiff').toList();
+
+      expect(pages.map((p) => (p.width, p.height)), [(2, 3), (2, 3)]);
+    });
+
     test('an image that cannot be decoded throws', () {
       expect(
-        () => imagePages(Uint8List.fromList([1, 2, 3]), mimeType: 'image/png'),
+        () => imagePages(
+          Uint8List.fromList([1, 2, 3]),
+          mimeType: 'image/png',
+        ).toList(),
         throwsFormatException,
       );
     });
   });
 
+  group('flattenOntoWhite', () {
+    test(
+      'prints transparent areas as white paper, opaque ones as they are',
+      () {
+        final image = img.Image(width: 3, height: 1, numChannels: 4)
+          ..setPixelRgba(0, 0, 0, 0, 0, 0) // fully transparent black
+          ..setPixelRgba(1, 0, 255, 0, 0, 128) // half transparent red
+          ..setPixelRgba(2, 0, 10, 20, 30, 255); // opaque
+
+        expect(flattenOntoWhite(image), [
+          255, 255, 255, 255, //
+          255, 127, 127, 255, //
+          10, 20, 30, 255, //
+        ]);
+      },
+    );
+
+    test('keeps an image without alpha opaque', () {
+      final image = img.Image(width: 1, height: 1)..setPixelRgb(0, 0, 1, 2, 3);
+
+      expect(flattenOntoWhite(image), [1, 2, 3, 255]);
+    });
+
+    test('prints the transparent colour of a GIF as white', () {
+      // A 1×1 GIF whose only pixel is its transparent colour; the image
+      // encoder writes no transparency.
+      final gif = img.decodeGif(
+        base64Decode(
+          'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+        ),
+      )!;
+
+      expect(flattenOntoWhite(gif), [255, 255, 255, 255]);
+    });
+  });
+
+  group('PrintablePdf.validate', () {
+    test('accepts a PDF and readable images', () {
+      PrintablePdf(
+        bytes: Uint8List.fromList(ascii.encode('%PDF-1.7')),
+        mimeType: 'application/pdf',
+      ).validate();
+      PrintablePdf(
+        bytes: _multiPageTiff([3, 4]),
+        mimeType: 'image/tiff',
+      ).validate();
+      PrintablePdf(
+        bytes: img.encodeJpg(img.Image(width: 2, height: 2)),
+        mimeType: 'image/jpeg',
+      ).validate();
+    });
+
+    test('rejects an image whose header cannot be read', () {
+      for (final type in ['image/png', 'image/jpeg', 'image/tiff']) {
+        expect(
+          () => PrintablePdf(
+            bytes: Uint8List.fromList([1, 2, 3]),
+            mimeType: type,
+          ).validate(),
+          throwsFormatException,
+          reason: type,
+        );
+      }
+    });
+  });
+
   group('PrintablePdf.build', () {
+    test('keeps only the PDF for the paper last asked for', () {
+      final printable = PrintablePdf(
+        bytes: img.encodePng(img.Image(width: 2, height: 2)),
+        mimeType: 'image/png',
+      );
+
+      final a4 = printable.build(PdfPageFormat.a4);
+      expect(printable.build(PdfPageFormat.a4), same(a4));
+      final letter = printable.build(PdfPageFormat.letter);
+      expect(letter, isNot(same(a4)));
+      expect(printable.build(PdfPageFormat.a4), isNot(same(a4)));
+    });
+
     test('hands a PDF over as it is', () async {
       final pdf = Uint8List.fromList(ascii.encode('%PDF-1.7 original'));
 

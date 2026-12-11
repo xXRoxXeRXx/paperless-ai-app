@@ -935,7 +935,7 @@
   "@detailPrint": {
     "description": "Document detail: send the file to the system print dialog."
   },
-  "detailPrintFailed": "Couldn't print the Document",
+  "detailPrintFailed": "Could not print the document.",
   "@detailPrintFailed": {
     "description": "Document detail: printing failed, for example because the image could not be converted."
   },

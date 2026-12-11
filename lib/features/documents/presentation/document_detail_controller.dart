@@ -1,7 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:pdf/pdf.dart';
-
+import '../../../core/logging/app_log.dart';
+import '../../../core/logging/log_redaction.dart';
 import '../../../core/print/print_service.dart';
 import '../../../core/print/printable_pdf.dart';
 import '../../../core/share/share_service.dart';
@@ -126,9 +128,10 @@ class DocumentDetailController extends Notifier<bool> {
   );
 
   /// Sends the loaded file to the system print dialog as a job named after
-  /// the Document's title, or [fallbackName] without one. An image is
-  /// converted to a PDF first, so one that cannot be decoded fails before
-  /// the dialog opens.
+  /// the Document's title, or [fallbackName] without one. An image whose
+  /// header cannot be read fails before the dialog opens. The action lock
+  /// is held only until the PDF for the dialog is built, not while the
+  /// dialog stays open.
   Future<PrintOutcome> print({required String fallbackName}) async {
     if (state) return PrintOutcome.unavailable;
     final file = ref.read(documentFileProvider(documentId)).value;
@@ -141,16 +144,51 @@ class DocumentDetailController extends Notifier<bool> {
         : title.trim();
     final printable = PrintablePdf(bytes: file.bytes, mimeType: file.mimeType);
     final service = ref.read(printServiceProvider);
-    return _runBusy(() async {
-      try {
-        await printable.build(PdfPageFormat.a4);
-        return await service.printPdf(name: name, layout: printable.build)
-            ? PrintOutcome.completed
-            : PrintOutcome.cancelled;
-      } catch (_) {
-        return PrintOutcome.failed;
-      }
-    });
+    final logger = ref.read(appLoggerProvider);
+
+    PrintOutcome failed(Object error) {
+      unawaited(
+        logger.warning(
+          'print',
+          'Failed to print a ${file.mimeType} file',
+          detail: describeErrorForLog(error),
+        ),
+      );
+      return PrintOutcome.failed;
+    }
+
+    try {
+      printable.validate();
+    } catch (error) {
+      return failed(error);
+    }
+
+    state = true;
+    // Once released, the lock may belong to another action started since.
+    var held = true;
+    void release() {
+      if (!held) return;
+      held = false;
+      if (ref.mounted) state = false;
+    }
+
+    try {
+      final printed = await service.printPdf(
+        name: name,
+        layout: (format) async {
+          try {
+            return await printable.build(format);
+          } finally {
+            release();
+          }
+        },
+      );
+      return printed ? PrintOutcome.completed : PrintOutcome.cancelled;
+    } catch (error) {
+      return failed(error);
+    } finally {
+      release();
+    }
   }
 
   Future<DocumentDetailDeleteResult?> delete() async {

@@ -1002,7 +1002,7 @@ void main() {
 
       await _runMenuAction(tester, 'Print');
 
-      expect(find.text("Couldn't print the Document"), findsOneWidget);
+      expect(find.text('Could not print the document.'), findsOneWidget);
     });
 
     testWidgets('reads Drucken in German, with its error snackbar', (
@@ -1025,7 +1025,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('Dokument konnte nicht gedruckt werden'),
+        find.text('Das Dokument konnte nicht gedruckt werden.'),
         findsOneWidget,
       );
     });
