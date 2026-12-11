@@ -2,7 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/l10n/generated/app_localizations.dart';
 
+import '../../support/app_shell.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_ngx_instance.dart';
 import '../../support/test_app.dart';
@@ -77,11 +79,16 @@ Future<void> _openDocument(
 
 Future<void> _openOverview(WidgetTester tester, FakeNgxInstance ngx) async {
   await _pump(tester, ngx);
-  await tester.tap(find.byTooltip('Open navigation menu'));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text('Share links'));
-  await tester.pumpAndSettle();
+  await openTab(tester, 'Share links');
 }
+
+/// The Share links action of the open Document, not the Share links tab.
+final _shareLinksAction = find.byElementPredicate(
+  (element) =>
+      element.widget is Text &&
+      (element.widget as Text).data == 'Share links' &&
+      element.findAncestorWidgetOfExactType<NavigationBar>() == null,
+);
 
 Future<void> _runLinkAction(WidgetTester tester, String label) async {
   await tester.tap(find.byTooltip('Link actions').first);
@@ -96,7 +103,7 @@ void main() {
       tester,
     ) async {
       await _openDocument(tester, _instance(), 'Invoice');
-      await tester.tap(find.text('Share links'));
+      await tester.tap(_shareLinksAction);
       await tester.pumpAndSettle();
 
       expect(
@@ -111,7 +118,7 @@ void main() {
     testWidgets('creates a link', (tester) async {
       final ngx = _instance();
       await _openDocument(tester, ngx, 'Invoice');
-      await tester.tap(find.text('Share links'));
+      await tester.tap(_shareLinksAction);
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Create link'));
@@ -127,7 +134,7 @@ void main() {
     testWidgets('revokes a link', (tester) async {
       final ngx = _instance();
       await _openDocument(tester, ngx, 'Invoice');
-      await tester.tap(find.text('Share links'));
+      await tester.tap(_shareLinksAction);
       await tester.pumpAndSettle();
 
       await _runLinkAction(tester, 'Revoke');
@@ -143,7 +150,7 @@ void main() {
     ) async {
       await _openDocument(tester, _instance(), 'Locked');
 
-      expect(find.text('Share links'), findsNothing);
+      expect(_shareLinksAction, findsNothing);
     });
 
     testWidgets('without the add permission there are no links', (
@@ -156,7 +163,7 @@ void main() {
         });
       await _openDocument(tester, ngx, 'Invoice');
 
-      expect(find.text('Share links'), findsNothing);
+      expect(_shareLinksAction, findsNothing);
     });
 
     testWidgets('without the delete permission links cannot be revoked', (
@@ -169,7 +176,7 @@ void main() {
           'documents.add_sharelink',
         });
       await _openDocument(tester, ngx, 'Invoice');
-      await tester.tap(find.text('Share links'));
+      await tester.tap(_shareLinksAction);
       await tester.pumpAndSettle();
 
       await tester.tap(find.byTooltip('Link actions'));
@@ -208,15 +215,20 @@ void main() {
       expect(find.text('Revoke'), findsNothing);
     });
 
-    testWidgets('without the view permission there is no overview', (
+    testWidgets('without the view permission the tab explains why', (
       tester,
     ) async {
       final ngx = _instance()..users[0] = _userWith(_documentPermissions);
-      await _pump(tester, ngx);
-      await tester.tap(find.byTooltip('Open navigation menu'));
-      await tester.pumpAndSettle();
+      await _openOverview(tester, ngx);
 
-      expect(find.text('Share links'), findsNothing);
+      expect(
+        find.text(
+          lookupAppLocalizations(const Locale('en'))
+              .shareLinksOverviewUnavailable,
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Invoice'), findsNothing);
     });
   });
 }

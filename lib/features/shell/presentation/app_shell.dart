@@ -102,10 +102,11 @@ class AppShellMenuButton extends StatelessWidget {
   }
 }
 
-/// The tabs the navigation bar shows: every [ShellTab] except those the
-/// Instance Type has no such function for (Chat and Calendar on
-/// Paperless-ngx). A Paperless-AI Instance that has a function switched off
-/// keeps its tab, which explains why.
+/// The tabs the navigation bar shows: Overview and Documents, then Chat and
+/// Calendar on Paperless-AI, or Metadata and Share links on Paperless-ngx,
+/// which has no Chat and Calendar (on Paperless-AI those two stay in the
+/// navigation menu). A tab whose function is switched off or not permitted
+/// stays and explains why.
 ///
 /// Decided by the active Account's Instance Type, which is known before
 /// the Capabilities are detected, so no tab shows up only to disappear.
@@ -119,14 +120,18 @@ final shownShellTabsProvider = Provider<List<ShellTab>>((ref) {
         ShellTab.overview || ShellTab.documents => true,
         ShellTab.chat => type.hasChat,
         ShellTab.calendar => type.hasCalendar,
+        ShellTab.metadata || ShellTab.shareLinks => _hasMenuTabs(type),
       })
         tab,
   ];
 });
 
-/// The connected App Shell: the top-level tabs (Overview, Documents, and
-/// Chat and Calendar where the Instance Type has them) behind a bottom
-/// navigation bar, plus a Material 3
+/// Whether Metadata and Share links are tabs rather than destinations of
+/// the navigation menu: on Paperless-ngx, in the places of Chat and Calendar.
+bool _hasMenuTabs(InstanceType type) => type == InstanceType.paperlessNgx;
+
+/// The connected App Shell: the top-level tabs (see [shownShellTabsProvider])
+/// behind a bottom navigation bar, plus a Material 3
 /// Expressive modal expanded navigation rail ([AppModalNavigationRail]) for
 /// secondary destinations. Each tab keeps its own navigation stack and scroll
 /// position while another one is shown.
@@ -221,6 +226,10 @@ class _AppShellState extends ConsumerState<AppShell> {
     );
     final showUploads = canUpload || uploadBadge.hasItems;
     final tabs = ref.watch(shownShellTabsProvider);
+    // As tabs they leave the navigation menu.
+    final metadataInMenu = showMetadata && !tabs.contains(ShellTab.metadata);
+    final shareLinksInMenu =
+        showShareLinks && !tabs.contains(ShellTab.shareLinks);
     final currentTab = ShellTab.at(widget.navigationShell.currentIndex);
     if (!tabs.contains(currentTab)) _showOverviewInstead();
     // Let a Document opened in the Documents tab keep the leading-edge back
@@ -254,7 +263,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                 badgeIsError: uploadBadge.hasError,
                 onSelected: _openUploads,
               ),
-            if (showMetadata)
+            if (metadataInMenu)
               AppNavigationRailDestination(
                 label: l10n.metadataTitle,
                 icon: Icons.label_outlined,
@@ -268,7 +277,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                 selectedIcon: Icons.delete,
                 onSelected: _openTrash,
               ),
-            if (showShareLinks)
+            if (shareLinksInMenu)
               AppNavigationRailDestination(
                 label: l10n.shareLinks,
                 icon: Icons.link,
@@ -315,6 +324,15 @@ class _AppShellState extends ConsumerState<AppShell> {
                   label: l10n.navCalendar,
                   icon: Icons.calendar_month_outlined,
                   selectedIcon: Icons.calendar_month,
+                ),
+                ShellTab.metadata => AppNavigationDestination(
+                  label: l10n.metadataTitle,
+                  icon: Icons.label_outlined,
+                  selectedIcon: Icons.label,
+                ),
+                ShellTab.shareLinks => AppNavigationDestination(
+                  label: l10n.shareLinks,
+                  icon: Icons.link,
                 ),
               },
           ],

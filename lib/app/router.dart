@@ -66,14 +66,22 @@ abstract final class AppRoutes {
   /// hands it the files.
   static const upload = '/home/upload';
 
-  /// Tags, correspondents and document types management.
+  /// Tags, correspondents and document types management, opened from the
+  /// navigation menu (Paperless-AI).
   static const metadata = '/home/metadata';
+
+  /// The same management as the Metadata tab (Paperless-ngx).
+  static const metadataTab = '/home/metadata-tab';
 
   /// Soft-deleted Documents in the Instance's Trash (Built-in Archive).
   static const trash = '/home/trash';
 
-  /// App-wide overview of Share Links across all writable Libraries.
+  /// App-wide overview of Share Links across all writable Libraries,
+  /// opened from the navigation menu (Paperless-AI).
   static const shareLinks = '/home/share-links';
+
+  /// The same overview as the Share links tab (Paperless-ngx).
+  static const shareLinksTab = '/home/share-links-tab';
 
   /// Settings. Reachable with and without a connection (from the Accounts
   /// page while connected, or the app bar button while disconnected).
@@ -96,7 +104,13 @@ enum ShellTab {
   overview,
   documents,
   chat,
-  calendar;
+  calendar,
+
+  /// Paperless-ngx only, in place of Chat and Calendar.
+  metadata,
+
+  /// Paperless-ngx only, in place of Chat and Calendar.
+  shareLinks;
 
   /// The tab of the shell branch at [index].
   static ShellTab at(int index) => values[index];
@@ -269,6 +283,24 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: AppRoutes.calendar,
                     builder: (context, state) => const CalendarScreen(),
+                  ),
+                ],
+              ),
+              ShellTab.metadata => StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: AppRoutes.metadataTab,
+                    builder: (context, state) =>
+                        const MetadataScreen(asTab: true),
+                  ),
+                ],
+              ),
+              ShellTab.shareLinks => StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: AppRoutes.shareLinksTab,
+                    builder: (context, state) =>
+                        const ShareLinksOverviewScreen(asTab: true),
                   ),
                 ],
               ),

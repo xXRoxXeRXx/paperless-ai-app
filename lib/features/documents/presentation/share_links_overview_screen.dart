@@ -13,6 +13,7 @@ import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../shell/presentation/app_shell.dart';
 import '../data/share_link.dart';
 import 'share_link_row.dart';
 import 'share_links_overview_controller.dart';
@@ -21,7 +22,11 @@ import 'share_links_overview_controller.dart';
 /// audit active or expired Share Links, open their Document, copy or share
 /// active URLs, and revoke links.
 class ShareLinksOverviewScreen extends ConsumerStatefulWidget {
-  const ShareLinksOverviewScreen({super.key});
+  const ShareLinksOverviewScreen({super.key, this.asTab = false});
+
+  /// Shown as a tab of the App Shell (Paperless-ngx): the app bar leads
+  /// with the navigation menu button instead of a back button.
+  final bool asTab;
 
   @override
   ConsumerState<ShareLinksOverviewScreen> createState() =>
@@ -68,12 +73,17 @@ class _ShareLinksOverviewScreenState
     final caps = capsAsync.current;
     if (caps == null || !caps.shareLinksOverview) {
       return Scaffold(
-        appBar: AppBar(title: Text(l10n.shareLinks)),
+        appBar: _appBar(l10n),
         body: _buildCapabilityState(l10n, capsAsync),
       );
     }
     return _buildOverview(context, l10n);
   }
+
+  PreferredSizeWidget _appBar(AppLocalizations l10n) => AppBar(
+    leading: widget.asTab ? const AppShellMenuButton() : null,
+    title: Text(l10n.shareLinks),
+  );
 
   /// The loading, error or unavailable view while the Capabilities do not
   /// allow the overview, so the screen never asks for Share Links then.
@@ -111,7 +121,7 @@ class _ShareLinksOverviewScreenState
     });
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.shareLinks)),
+      appBar: _appBar(l10n),
       body: AppRefresh(
         onRefresh: controller.refresh,
         child: CustomScrollView(

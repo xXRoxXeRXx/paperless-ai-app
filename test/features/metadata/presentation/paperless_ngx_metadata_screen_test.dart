@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 
+import '../../../support/app_shell.dart';
 import '../../../support/fake_credential_store.dart';
 import '../../../support/fake_ngx_instance.dart';
 import '../../../support/test_app.dart';
@@ -38,10 +39,7 @@ Future<void> _openMetadata(WidgetTester tester, FakeNgxInstance ngx) async {
     httpAdapter: ngx,
     store: FakeCredentialStore(_credentials),
   );
-  await tester.tap(find.byTooltip('Open navigation menu'));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text('Metadata'));
-  await tester.pumpAndSettle();
+  await openTab(tester, 'Metadata');
 }
 
 Finder _actionsOf(String name) => find.descendant(
