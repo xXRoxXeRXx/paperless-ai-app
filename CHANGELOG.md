@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Keep the field being typed in and the step's main button (Next, Sign in, Verify) above the keyboard in the connect flow. The page now scrolls them into view when the keyboard opens and when the focus moves to the next field. Before, at a large text size, on a small screen or on a tablet, the keyboard covered the Password field and the Sign in button (#234).
+
 ## [0.8.0] - 2026-12-12
 
 ### Added

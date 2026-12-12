@@ -180,6 +180,39 @@ void main() {
     expect(find.byType(AppOutlinedTextField), findsNWidgets(2));
   });
 
+  testWidgets('at a large text size the keyboard leaves the focused field, '
+      'the next one and Sign in visible', (tester) async {
+    const screen = Size(412, 915);
+    const keyboard = 330.0;
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = screen;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpTestApp(tester, locale: const Locale('en'));
+    await _openConnectFlow(tester);
+    await _enterUrl(tester, FakeInstance.baseUrl);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    await tester.pumpAndSettle();
+
+    bool aboveKeyboard(Finder finder) {
+      final rect = tester.getRect(finder);
+      return rect.top >= 0 && rect.bottom <= screen.height - keyboard;
+    }
+
+    final signIn = find.widgetWithText(FilledButton, 'Sign in');
+    await tester.showKeyboard(_usernameField);
+    tester.view.viewInsets = const FakeViewPadding(bottom: keyboard);
+    await tester.pumpAndSettle();
+    expect(aboveKeyboard(_usernameField), isTrue);
+    expect(aboveKeyboard(_passwordField), isTrue);
+
+    await tester.showKeyboard(_passwordField);
+    await tester.pumpAndSettle();
+    expect(aboveKeyboard(_passwordField), isTrue);
+    expect(aboveKeyboard(signIn), isTrue);
+  });
+
   testWidgets('empty username and password are validated before sending', (
     tester,
   ) async {
