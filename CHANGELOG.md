@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-12
+
 ### Added
 - Connect to an Instance in the home network or a VPN over plain HTTP: turn on Allow local HTTP under Advanced sign-in options below the address. It works only for local addresses (such as 192.168.x.x, Tailscale's 100.x.x.x, `.local`, `.lan`, `.home.arpa`, `.internal` or a name without a dot) and only when `http://` is typed out; any other address still needs HTTPS. The Instance page marks such an Account as Unencrypted (HTTP) (#253).
 - Upload photos from the device's photo library with Upload photo in the add button's menu on the Overview and the Documents tab: the photo library on iOS (no photo permission needed; photos arrive as JPEG), the system's image chooser such as Photos or Gallery on Android. Several photos can be chosen at once.
