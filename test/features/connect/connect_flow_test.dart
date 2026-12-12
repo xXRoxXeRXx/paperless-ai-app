@@ -208,9 +208,82 @@ void main() {
     await _openConnectFlow(tester);
     await _enterUrl(tester, 'http://fake.instance');
 
-    expect(find.textContaining('must start with https://'), findsOneWidget);
+    expect(
+      find.textContaining('only works for addresses in your home network'),
+      findsOneWidget,
+    );
     expect(find.text('Step 1 of 2'), findsOneWidget);
     expect(instance.requests, isEmpty);
+  });
+
+  group('Advanced sign-in options', () {
+    final allowSwitch = find.widgetWithText(SwitchListTile, 'Allow local HTTP');
+
+    testWidgets('are collapsed, with local HTTP off and explained', (
+      tester,
+    ) async {
+      await pumpTestApp(tester, locale: const Locale('en'));
+      await _openConnectFlow(tester);
+
+      expect(find.text('Advanced sign-in options'), findsOneWidget);
+      expect(allowSwitch, findsNothing);
+
+      await tester.tap(find.text('Advanced sign-in options'));
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<SwitchListTile>(allowSwitch).value, isFalse);
+      expect(
+        find.textContaining('home network or VPN, such as 192.168.x.x'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('sent in plain text'), findsOneWidget);
+    });
+
+    testWidgets('open by themselves when local http needs the switch, and '
+        'connect once it is on', (tester) async {
+      final instance = FakeInstance();
+      final store = FakeCredentialStore();
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        instance: instance,
+        store: store,
+      );
+      await _openConnectFlow(tester);
+
+      await _enterUrl(tester, 'http://192.168.1.5:8000');
+
+      expect(find.textContaining('turn on Allow local HTTP'), findsOneWidget);
+      expect(allowSwitch, findsOneWidget);
+      expect(instance.requests, isEmpty);
+
+      await tester.tap(allowSwitch);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('turn on Allow local HTTP'), findsNothing);
+      expect(tester.widget<SwitchListTile>(allowSwitch).value, isTrue);
+
+      await tester.ensureVisible(find.text('Next'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      expect(find.text('Step 2 of 2'), findsOneWidget);
+      await _signIn(tester);
+
+      expect(store.stored!.url.toString(), 'http://192.168.1.5:8000');
+      expect(store.stored!.url.isPlainHttp, isTrue);
+    });
+
+    testWidgets('are translated to German', (tester) async {
+      await pumpTestApp(tester, locale: const Locale('de'));
+      await tester.tap(find.text('Mit einer Instanz verbinden'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Erweiterte Anmeldeoptionen'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Lokales HTTP erlauben'), findsOneWidget);
+      expect(find.textContaining('im Klartext übertragen'), findsOneWidget);
+    });
   });
 
   testWidgets('an invalid URL is explained', (tester) async {

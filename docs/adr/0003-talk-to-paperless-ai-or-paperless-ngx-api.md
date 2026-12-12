@@ -1,6 +1,6 @@
 # The app talks to the Paperless-AI API or the Paperless-ngx API of the active Account
 
-Supersedes [ADR 0001](0001-talk-only-to-paperless-ai-api.md).
+Supersedes [ADR 0001](0001-talk-only-to-paperless-ai-api.md). Its "HTTPS only" rule is narrowed by [ADR 0004](0004-local-http-on-request.md).
 
 The app connects to one Instance at a time, that of the active Account, and talks only to that Instance's own API: the Paperless-AI API when the Instance is a Paperless-AI server, the Paperless-ngx API when it is a Paperless-ngx server. It talks to nothing else. Which of the two applies is the Account's **Instance Type**, detected when the user enters the URL and stored on the Account.
 

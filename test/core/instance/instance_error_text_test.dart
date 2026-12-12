@@ -78,4 +78,32 @@ void main() {
       );
     },
   );
+
+  test('says plain http works only in the home network', () {
+    expect(
+      instanceErrorText(en, const InsecureUrlError()),
+      'Plain http only works for addresses in your home network or VPN, '
+      'because it would expose your credentials. Use https:// for this '
+      'address.',
+    );
+    expect(
+      instanceErrorText(de, const InsecureUrlError()),
+      'Unverschlüsseltes http geht nur für Adressen im Heimnetz oder VPN, '
+      'weil es deine Zugangsdaten preisgeben würde. Verwende für diese '
+      'Adresse https://.',
+    );
+  });
+
+  test('names the switch that allows local http', () {
+    expect(
+      instanceErrorText(en, const LocalHttpNotAllowedError()),
+      'This address uses unencrypted http. To use it, turn on Allow local '
+      'HTTP under Advanced sign-in options.',
+    );
+    expect(
+      instanceErrorText(de, const LocalHttpNotAllowedError()),
+      'Diese Adresse nutzt unverschlüsseltes http. Schalte dafür unter '
+      'Erweiterte Anmeldeoptionen „Lokales HTTP erlauben“ ein.',
+    );
+  });
 }

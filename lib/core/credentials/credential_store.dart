@@ -74,7 +74,7 @@ class SecureCredentialStore implements CredentialStore {
     try {
       final account = Account(
         id: Account.legacyId,
-        credentials: Credentials(url: InstanceUrl.parse(url), apiKey: apiKey),
+        credentials: Credentials(url: InstanceUrl.stored(url), apiKey: apiKey),
       );
       return AccountList(accounts: [account], activeId: account.id);
     } on InstanceError {

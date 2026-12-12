@@ -91,6 +91,34 @@ void main() {
       expect(instance.requests, isEmpty);
     });
 
+    test('local http is refused until it is allowed', () async {
+      await flow().submitUrl('http://192.168.1.5');
+
+      expect(
+        state(),
+        isA<UrlStep>().having(
+          (s) => s.urlError,
+          'urlError',
+          isA<LocalHttpNotAllowedError>(),
+        ),
+      );
+      expect(instance.requests, isEmpty);
+    });
+
+    test('allowed local http is checked and moves on to sign-in', () async {
+      await flow().submitUrl('http://192.168.1.5', allowLocalHttp: true);
+
+      expect(
+        state(),
+        isA<SignInStep>().having(
+          (s) => s.url.toString(),
+          'url',
+          'http://192.168.1.5',
+        ),
+      );
+      expect(instance.requests.first.uri.scheme, 'http');
+    });
+
     test('plain http is refused before anything is sent', () async {
       await flow().submitUrl('http://fake.instance');
 

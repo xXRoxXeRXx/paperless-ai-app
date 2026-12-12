@@ -100,8 +100,9 @@ abstract class InstanceProtocol {
 /// The HTTP transport under both Instance clients. Only they use it.
 ///
 /// It owns the rules ADR 0003 sets for every Instance Type, in one place:
-/// * HTTPS only: it takes an [InstanceUrl], which cannot hold `http://`,
-///   and never follows redirects (no silent downgrade, no login pages).
+/// * HTTPS only, or plain HTTP to a local host the user allowed (ADR
+///   0004): it takes an [InstanceUrl], which holds nothing else, and
+///   never follows redirects (no silent downgrade, no login pages).
 /// * The secret goes only in a header, from [InstanceProtocol.headers]. No
 ///   logging interceptor is installed, so neither headers nor bodies are
 ///   printed.

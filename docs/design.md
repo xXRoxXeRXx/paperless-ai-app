@@ -81,6 +81,8 @@ Text fields first, then the choices as rows in an `AppSegmentedList` under an `A
 
 As in Connect: the step label in `labelLarge` `primary`, a step indicator on colour roles without a frame, the step title in `headlineSmall`, the main action filled and Back a text button.
 
+Connect's URL step has a collapsed Advanced sign-in options section (`ExpansionTile`, no borders, flush with the field) under the URL field. It holds one `AppSwitchListItem`, Allow local HTTP, whose supporting text says what it allows and what it costs. The section opens by itself when an error names the switch.
+
 ### Sheets
 
 `AppSheetLayout` under the drag handle: the title in `headlineSmall` (a heading for screen readers), groups as `AppSectionHeading` plus `appListSegments`, `AppCheckListItem` for picking several, actions full width at the bottom (`AppBottomActions`). Filter sheets apply each change at once and close with Done.

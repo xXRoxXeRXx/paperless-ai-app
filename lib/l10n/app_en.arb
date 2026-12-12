@@ -184,9 +184,21 @@
   "@connectUrlLabel": {
     "description": "Label of the URL field."
   },
-  "connectUrlHelp": "The address you open Paperless-AI or Paperless-ngx at in your browser. Only HTTPS is supported.",
+  "connectUrlHelp": "The address you open Paperless-AI or Paperless-ngx at in your browser. HTTPS, or HTTP in your home network through Advanced sign-in options.",
   "@connectUrlHelp": {
     "description": "Help text under the URL field."
+  },
+  "connectAdvancedOptions": "Advanced sign-in options",
+  "@connectAdvancedOptions": {
+    "description": "Collapsed section under the URL field of the connect flow."
+  },
+  "connectAllowLocalHttp": "Allow local HTTP",
+  "@connectAllowLocalHttp": {
+    "description": "Switch in Advanced sign-in options: accept http:// addresses in the home network or VPN."
+  },
+  "connectAllowLocalHttpHelp": "Only for addresses in your home network or VPN, such as 192.168.x.x, .local or .lan. The connection is unencrypted: your password and other credentials are sent in plain text.",
+  "@connectAllowLocalHttpHelp": {
+    "description": "Explanation under the Allow local HTTP switch."
   },
   "connectNext": "Next",
   "@connectNext": {
@@ -300,9 +312,13 @@
   "@errorInvalidUrl": {
     "description": "Error: the URL cannot be parsed."
   },
-  "errorInsecureUrl": "The address must start with https://. Plain http is not supported because it would expose your credentials.",
+  "errorInsecureUrl": "Plain http only works for addresses in your home network or VPN, because it would expose your credentials. Use https:// for this address.",
   "@errorInsecureUrl": {
-    "description": "Error: the URL uses plain http."
+    "description": "Error: the URL uses plain http to a host outside the home network."
+  },
+  "errorLocalHttpNotAllowed": "This address uses unencrypted http. To use it, turn on Allow local HTTP under Advanced sign-in options.",
+  "@errorLocalHttpNotAllowed": {
+    "description": "Error: the URL uses plain http to a local host, but local HTTP is not allowed."
   },
   "errorUnreachable": "The Instance cannot be reached. Check the address and your network connection.",
   "@errorUnreachable": {
@@ -685,6 +701,14 @@
   "connectionInstance": "Instance",
   "@connectionInstance": {
     "description": "Label of the Instance URL row, the Instance row in Settings and the title of the Instance page."
+  },
+  "connectionUnencrypted": "Unencrypted (HTTP)",
+  "@connectionUnencrypted": {
+    "description": "Row on the Instance page when the Instance is reached over plain http."
+  },
+  "connectionUnencryptedHelp": "Everything, your credentials included, crosses your network in plain text.",
+  "@connectionUnencryptedHelp": {
+    "description": "Supporting text of the Unencrypted (HTTP) row."
   },
   "archiveModeBuiltIn": "Built-in Archive",
   "@archiveModeBuiltIn": {

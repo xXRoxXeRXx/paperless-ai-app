@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/app/router.dart';
+import 'package:paperless_ai/core/credentials/credentials.dart';
+import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/logging/app_log.dart';
 import 'package:paperless_ai/core/theme/accent_picker.dart';
 import 'package:paperless_ai/core/theme/app_theme.dart';
@@ -383,6 +385,38 @@ void main() {
       await tester.tap(find.byIcon(Icons.chevron_right));
       await tester.pumpAndSettle();
     }
+
+    testWidgets('the Instance page marks a local http Account as unencrypted', (
+      tester,
+    ) async {
+      tallScreen(tester);
+      await startConnected(
+        tester,
+        store: FakeCredentialStore(
+          Credentials(
+            url: InstanceUrl.parse(
+              'http://192.168.1.5:8000',
+              allowLocalHttp: true,
+            ),
+            apiKey: FakeInstance.validKey,
+          ),
+        ),
+      );
+      await openInstance(tester);
+
+      expect(find.text('http://192.168.1.5:8000'), findsOneWidget);
+      expect(find.text('Unencrypted (HTTP)'), findsOneWidget);
+    });
+
+    testWidgets('the Instance page has no unencrypted mark over HTTPS', (
+      tester,
+    ) async {
+      tallScreen(tester);
+      await startConnected(tester);
+      await openInstance(tester);
+
+      expect(find.text('Unencrypted (HTTP)'), findsNothing);
+    });
 
     testWidgets(
       'the active account row opens the Instance page with account '

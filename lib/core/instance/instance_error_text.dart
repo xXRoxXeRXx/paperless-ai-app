@@ -8,6 +8,7 @@ String instanceErrorText(
 ) => switch (error) {
   InvalidUrlError() => l10n.errorInvalidUrl,
   InsecureUrlError() => l10n.errorInsecureUrl,
+  LocalHttpNotAllowedError() => l10n.errorLocalHttpNotAllowed,
   UnreachableError() => l10n.errorUnreachable,
   CertificateError() => l10n.errorCertificate,
   TimeoutError() => l10n.errorTimeout,

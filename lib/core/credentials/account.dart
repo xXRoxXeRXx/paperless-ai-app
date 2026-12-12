@@ -84,7 +84,7 @@ class Account {
         return Account(
           id: id,
           credentials: Credentials(
-            url: InstanceUrl.parse(url),
+            url: InstanceUrl.stored(url),
             apiKey: apiKey,
             // Missing on Accounts stored before Instance Types existed.
             instanceType: InstanceType.fromName(json['instanceType']),

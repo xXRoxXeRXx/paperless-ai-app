@@ -35,6 +35,10 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
   final _twoFactorController = TextEditingController();
   final _tokenController = TextEditingController();
 
+  /// The Allow local HTTP switch of the advanced sign-in options. Kept for
+  /// this flow only: a stored `http://` Account needs no switch.
+  bool _allowLocalHttp = false;
+
   ConnectFlowController get _flow =>
       ref.read(connectFlowControllerProvider.notifier);
 
@@ -59,7 +63,14 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     if (next is! TwoFactorStep) _twoFactorController.clear();
   }
 
-  void _submitUrl() => _flow.submitUrl(_urlController.text);
+  void _submitUrl() =>
+      _flow.submitUrl(_urlController.text, allowLocalHttp: _allowLocalHttp);
+
+  void _setAllowLocalHttp(bool value) {
+    setState(() => _allowLocalHttp = value);
+    // An error about the URL may not hold under the other choice.
+    _flow.urlEdited();
+  }
 
   /// Once connected, offers the password manager to save the sign-in (even
   /// when the router already left this screen) and drops the password.
@@ -137,6 +148,8 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                       urlController: _urlController,
                       onSubmit: _submitUrl,
                       onEdited: _flow.urlEdited,
+                      allowLocalHttp: _allowLocalHttp,
+                      onAllowLocalHttpChanged: _setAllowLocalHttp,
                     ),
                     SignInStep() => ConnectSignInStep(
                       flow: flow,

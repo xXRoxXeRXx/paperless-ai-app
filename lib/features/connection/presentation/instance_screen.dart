@@ -69,6 +69,15 @@ class InstanceScreen extends ConsumerWidget {
                   title: l10n.connectionInstance,
                   subtitle: url,
                 ),
+                if (url.startsWith('http://'))
+                  AppListItem(
+                    leading: const AppListLeading.tonalIcon(
+                      Icons.lock_open_outlined,
+                      tone: _tone,
+                    ),
+                    title: l10n.connectionUnencrypted,
+                    subtitle: l10n.connectionUnencryptedHelp,
+                  ),
                 if (failed)
                   AppListItem(
                     leading: const AppListLeading.tonalIcon(

@@ -30,10 +30,12 @@ final instanceHttpAdapterProvider = Provider<HttpClientAdapter?>((ref) => null);
 
 /// The only code in the app that talks to a Paperless-AI Instance over
 /// the network; [PaperlessNgxClient] does the same for Paperless-ngx. Both
-/// speak through an [InstanceTransport], which keeps the rules of ADR 0003:
+/// speak through an [InstanceTransport], which keeps the rules of ADR 0003
+/// and ADR 0004:
 ///
-/// * HTTPS only: it takes an [InstanceUrl], which cannot hold `http://`,
-///   and never follows redirects (no silent downgrade, no login pages).
+/// * HTTPS only, or plain HTTP to a local host the user allowed (ADR
+///   0004): it takes an [InstanceUrl], which holds nothing else, and
+///   never follows redirects (no silent downgrade, no login pages).
 /// * The API Key goes in the `x-api-key` header of every request and
 ///   nowhere else. No logging interceptor is installed, so neither headers
 ///   nor bodies are printed.

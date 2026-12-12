@@ -38,15 +38,15 @@ Scan, search, organize, and chat with the documents in your self-hosted Paperles
 - **Calendar & Reminders**: View appointments, due dates, and deadlines extracted from your documents; enable local Reminders (1, 3, or 7 days in advance — privacy-safe when app lock is active) and export any date to your device calendar via `.ics` share.
 - **Share Links**: Create, copy, share, and revoke time-limited or permanent public links to archived PDFs or original files — directly on a Document (Paperless-AI 4.8.1+) or across all writable Libraries in the app-wide *Share links* overview (4.9.0+).
 - **Camera Scanner, Uploads & Share Intake**: Scan paper documents with the native system scanner (ML Kit on Android, VisionKit on iOS) with edge detection, perspective correction, and page reordering; upload multiple PDFs or images via a persistent queue with foreground Processing Status tracking; share files directly from other apps (including the iOS Share Extension).
-- **Multi-Account & Security**: Switch between multiple Accounts or Instances from the avatar; HTTPS-only sign-in with two-factor authentication and personal API Key storage in the platform Keychain / Keystore (passwords are never saved); automatic Capability detection; optional biometric app lock with `FLAG_SECURE` screen protection.
+- **Multi-Account & Security**: Switch between multiple Accounts or Instances from the avatar; HTTPS sign-in (plain HTTP only to local addresses, on request) with two-factor authentication and personal API Key storage in the platform Keychain / Keystore (passwords are never saved); automatic Capability detection; optional biometric app lock with `FLAG_SECURE` screen protection.
 - **Native Polish**: Material 3 Expressive Light, Dark, and System themes, English and German translations, and long-press App Shortcuts (*Scan paper*, *Search Documents*, *Archive Chat*).
 
 ## Requirements
 
 - **Android** 8.0 (API 26) or later, or **iOS** 15.0 or later
-- A self-hosted **Paperless-AI Instance** running **v4.8.0 or later** (in either **Built-in Archive** or **Companion Mode**), reachable over **HTTPS**, with first-time setup completed and a user account that may sign in with a password  
+- A self-hosted **Paperless-AI Instance** running **v4.8.0 or later** (in either **Built-in Archive** or **Companion Mode**), reachable over **HTTPS** (or plain HTTP in your home network or VPN, see Advanced sign-in options), with first-time setup completed and a user account that may sign in with a password  
   *(Optional features such as Document Notes, ZIP downloads, and Share Links automatically unlock on Paperless-AI **4.8.1+** and **4.9.0+**.)*
-- **or** a self-hosted **Paperless-ngx Instance** running **v2.16.0 or later** (2.x or 3.x), reachable over **HTTPS**, with a user account (password, with a two-factor code if enabled, or an API Token). The app speaks Paperless-ngx API version 9 or 10, whichever the Instance offers.
+- **or** a self-hosted **Paperless-ngx Instance** running **v2.16.0 or later** (2.x or 3.x), reachable over **HTTPS** (or plain HTTP in your home network or VPN), with a user account (password, with a two-factor code if enabled, or an API Token). The app speaks Paperless-ngx API version 9 or 10, whichever the Instance offers.
 
 ### Archive Modes
 

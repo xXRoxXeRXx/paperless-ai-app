@@ -204,12 +204,14 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
       ref.read(connectionControllerProvider.notifier);
 
   /// Parses [input] and checks it reaches a usable Instance; moves to the
-  /// sign-in step when it does.
-  Future<void> submitUrl(String input) async {
+  /// sign-in step when it does. [allowLocalHttp] is the switch in the
+  /// advanced sign-in options: it lets an `http://` address to a local
+  /// host through.
+  Future<void> submitUrl(String input, {bool allowLocalHttp = false}) async {
     if (state is! UrlStep || state.busy) return;
     final InstanceUrl url;
     try {
-      url = InstanceUrl.parse(input);
+      url = InstanceUrl.parse(input, allowLocalHttp: allowLocalHttp);
     } on InstanceError catch (e) {
       state = UrlStep(urlError: e);
       return;

@@ -24,7 +24,8 @@ export 'paperless_ngx_errors.dart'
 ///
 /// It speaks through an [InstanceTransport], which keeps the same rules
 /// (ADR 0003):
-/// * HTTPS only, through an [InstanceUrl], and redirects are never
+/// * HTTPS only (or local HTTP the user allowed, ADR 0004), through an
+///   [InstanceUrl], and redirects are never
 ///   followed. Every path ends with a trailing slash, because Django
 ///   redirects a path without one.
 /// * The API Token goes in the `Authorization: Token …` header and

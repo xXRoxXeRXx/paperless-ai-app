@@ -15,9 +15,16 @@ final class InvalidUrlError extends InstanceError {
   const InvalidUrlError();
 }
 
-/// The URL uses plain `http://`. The app only talks HTTPS.
+/// The URL uses plain `http://` to a host that is not local. Plain HTTP is
+/// only ever allowed to a local host (see `isLocalHost`).
 final class InsecureUrlError extends InstanceError {
   const InsecureUrlError();
+}
+
+/// The URL uses plain `http://` to a local host, but the user has not
+/// allowed local HTTP in the advanced sign-in options.
+final class LocalHttpNotAllowedError extends InstanceError {
+  const LocalHttpNotAllowedError();
 }
 
 /// DNS lookup or TCP connection failed.
