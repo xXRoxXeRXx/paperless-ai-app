@@ -22,7 +22,7 @@ You can expect an acknowledgement within a few days. Once a fix is ready, we wil
 
 ## Security Design Notes
 
-- Connections to a Paperless-AI Instance require **HTTPS**.
+- Connections to a Paperless-AI Instance require **HTTPS**, and the Instance's certificate is always verified. Besides the system CAs, the app trusts CA certificates the user installed on the device (on Android the user CA store, on iOS a fully trusted profile), so an Instance behind an internal CA works. Self-signed certificates without such a CA are rejected.
 - API Keys are stored in the OS **Keychain** (iOS) or **Keystore** (Android) via `flutter_secure_storage`.
 - Archive Chat and Document Chat histories are stored on-device only and cleared when disconnecting from an Instance.
 - Please make sure never to include real API Keys, private server URLs, or personal documents in bug reports or logs.

@@ -308,7 +308,7 @@
   "@errorUnreachable": {
     "description": "Error: DNS or connection failure."
   },
-  "errorCertificate": "The Instance's certificate is not trusted. Check that it is valid and issued for this address.",
+  "errorCertificate": "The Instance's certificate is not trusted. Check that it is valid and issued for this address. If it comes from your own CA, install that CA's certificate on this device and restart the app.",
   "@errorCertificate": {
     "description": "Error: TLS certificate problem."
   },

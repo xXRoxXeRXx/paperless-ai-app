@@ -10,6 +10,7 @@ import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.security.KeyStore
 
 /**
  * A FragmentActivity, so local_auth can show the biometric prompt for the
@@ -21,6 +22,7 @@ class MainActivity : FlutterFragmentActivity() {
         registerCameraChannel(flutterEngine)
         registerAppLockChannel(flutterEngine)
         registerCalendarChannel(flutterEngine)
+        registerTrustStoreChannel(flutterEngine)
     }
 
     /**
@@ -110,6 +112,34 @@ class MainActivity : FlutterFragmentActivity() {
                             result.success(true)
                         } catch (_: ActivityNotFoundException) {
                             result.error("NO_CALENDAR_APP", "No calendar app available", null)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    /**
+     * Hands Dart the CA certificates the user installed on the device
+     * (Settings > Security > Encryption & credentials), DER-encoded. Dart's
+     * TLS trusts only the system CAs on Android, so an Instance behind an
+     * internal CA fails without them. Paired with `DeviceTrustStore` in
+     * lib/core/instance/device_trust_store.dart.
+     */
+    private fun registerTrustStoreChannel(flutterEngine: FlutterEngine) {
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "paperless_ai/trust_store")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "userCertificates" -> {
+                        try {
+                            val store = KeyStore.getInstance("AndroidCAStore")
+                            store.load(null)
+                            val certificates = store.aliases().toList()
+                                .filter { it.startsWith("user:") }
+                                .mapNotNull { store.getCertificate(it)?.encoded }
+                            result.success(certificates)
+                        } catch (e: Exception) {
+                            result.error("TRUST_STORE", e.javaClass.simpleName, null)
                         }
                     }
                     else -> result.notImplemented()

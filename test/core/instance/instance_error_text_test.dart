@@ -59,4 +59,23 @@ void main() {
       'benötigt Paperless-ngx 2.16.0 oder neuer.',
     );
   });
+
+  test(
+    'points to installing an own CA when the certificate is not trusted',
+    () {
+      expect(
+        instanceErrorText(en, const CertificateError()),
+        "The Instance's certificate is not trusted. Check that it is valid and "
+        'issued for this address. If it comes from your own CA, install that '
+        "CA's certificate on this device and restart the app.",
+      );
+      expect(
+        instanceErrorText(de, const CertificateError()),
+        'Das Zertifikat der Instanz ist nicht vertrauenswürdig. Prüfe, ob es '
+        'gültig und für diese Adresse ausgestellt ist. Stammt es von einer '
+        'eigenen CA, installiere deren Zertifikat auf diesem Gerät und starte '
+        'die App neu.',
+      );
+    },
+  );
 }

@@ -70,7 +70,7 @@
   "errorInvalidUrl": "Das ist keine gültige Adresse.",
   "errorInsecureUrl": "Die Adresse muss mit https:// beginnen. Unverschlüsseltes http wird nicht unterstützt, weil es deine Zugangsdaten preisgeben würde.",
   "errorUnreachable": "Die Instanz ist nicht erreichbar. Prüfe die Adresse und deine Netzwerkverbindung.",
-  "errorCertificate": "Das Zertifikat der Instanz ist nicht vertrauenswürdig. Prüfe, ob es gültig und für diese Adresse ausgestellt ist.",
+  "errorCertificate": "Das Zertifikat der Instanz ist nicht vertrauenswürdig. Prüfe, ob es gültig und für diese Adresse ausgestellt ist. Stammt es von einer eigenen CA, installiere deren Zertifikat auf diesem Gerät und starte die App neu.",
   "errorTimeout": "Die Instanz hat nicht rechtzeitig geantwortet. Versuche es später erneut.",
   "errorUnauthorized": "Der API-Schlüssel ist ungültig oder abgelaufen.",
   "errorInvalidApiToken": "Dieses API-Token ist ungültig. Kopiere es erneut aus deinem Paperless-ngx-Profil.",

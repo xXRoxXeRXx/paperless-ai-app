@@ -1,0 +1,93 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+/// The CA certificates the user installed on the device (device seam).
+///
+/// Dart's TLS trusts the system CAs on its own, but on Android not the CAs
+/// a user installed, such as the root of an internal CA. Those come from
+/// here and are trusted in addition; the certificate check itself stays.
+abstract interface class DeviceTrustStore {
+  /// The user-installed CA certificates, DER-encoded. Empty when there are
+  /// none or the platform needs none.
+  Future<List<Uint8List>> userCertificates();
+}
+
+/// [DeviceTrustStore] of the device.
+///
+/// On Android it reads the `user:` entries of `AndroidCAStore` through the
+/// `paperless_ai/trust_store` channel in MainActivity.kt. iOS needs
+/// nothing: Dart's TLS asks the system trust, which includes a profile the
+/// user fully trusted.
+class DeviceTrustStoreChannel implements DeviceTrustStore {
+  const DeviceTrustStoreChannel({@visibleForTesting this._platform});
+
+  static const _channel = MethodChannel('paperless_ai/trust_store');
+
+  final TargetPlatform? _platform;
+
+  @override
+  Future<List<Uint8List>> userCertificates() async {
+    if ((_platform ?? defaultTargetPlatform) != TargetPlatform.android) {
+      return const [];
+    }
+    try {
+      final certificates = await _channel.invokeListMethod<Uint8List>(
+        'userCertificates',
+      );
+      return certificates ?? const [];
+    } on PlatformException {
+      return const [];
+    } on MissingPluginException {
+      return const [];
+    }
+  }
+}
+
+/// [der] as a PEM `CERTIFICATE` block, the form [SecurityContext] reads.
+String derToPem(Uint8List der) {
+  final base64 = base64Encode(der);
+  final lines = [
+    for (var i = 0; i < base64.length; i += 64)
+      base64.substring(i, i + 64 > base64.length ? base64.length : i + 64),
+  ];
+  return '-----BEGIN CERTIFICATE-----\n'
+      '${lines.join('\n')}\n'
+      '-----END CERTIFICATE-----\n';
+}
+
+/// A [SecurityContext] that trusts the system CAs and [certificates]
+/// (DER-encoded). A certificate that cannot be read is skipped and
+/// reported to [onSkipped].
+SecurityContext trustingCertificates(
+  List<Uint8List> certificates, {
+  void Function(Object error)? onSkipped,
+}) {
+  final context = SecurityContext(withTrustedRoots: true);
+  for (final der in certificates) {
+    try {
+      context.setTrustedCertificatesBytes(utf8.encode(derToPem(der)));
+    } on TlsException catch (e) {
+      onSkipped?.call(e);
+    }
+  }
+  return context;
+}
+
+/// The HTTP adapter for the Instance clients: dio's network adapter, with
+/// [certificates] trusted besides the system CAs. Null when there are
+/// none, which means dio's default adapter.
+HttpClientAdapter? trustingHttpAdapter(
+  List<Uint8List> certificates, {
+  void Function(Object error)? onSkipped,
+}) {
+  if (certificates.isEmpty) return null;
+  final context = trustingCertificates(certificates, onSkipped: onSkipped);
+  return IOHttpClientAdapter(
+    createHttpClient: () => HttpClient(context: context),
+  );
+}

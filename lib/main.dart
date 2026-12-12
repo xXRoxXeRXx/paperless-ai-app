@@ -3,9 +3,11 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app/app.dart';
 import 'app/bundled_licences.dart';
+import 'core/instance/device_trust_store.dart';
+import 'core/instance/instance_client.dart';
 import 'core/logging/app_log.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   registerBundledLicences();
 
@@ -13,11 +15,24 @@ void main() {
   final logger = AppLogger(store: logStore, now: DateTime.now);
   installCrashLogHooks(logger);
 
+  // Read once at start: a CA installed later is trusted after a restart.
+  final userCertificates = await const DeviceTrustStoreChannel()
+      .userCertificates();
+  final httpAdapter = trustingHttpAdapter(
+    userCertificates,
+    onSkipped: (error) => logger.warning(
+      'instance',
+      'skipped a user CA certificate (${error.runtimeType})',
+    ),
+  );
+
   runApp(
     ProviderScope(
       overrides: [
         appLogStoreProvider.overrideWithValue(logStore),
         appLoggerProvider.overrideWithValue(logger),
+        if (httpAdapter != null)
+          instanceHttpAdapterProvider.overrideWithValue(httpAdapter),
       ],
       child: const PaperlessAiApp(),
     ),

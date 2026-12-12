@@ -23,7 +23,9 @@ export 'instance_transport.dart'
         InstanceRequestCancelled;
 
 /// The HTTP seam under every [InstanceClient]. Null means dio's real
-/// network adapter; tests override it with a fake Instance.
+/// network adapter. `main` overrides it when the device has user-installed
+/// CA certificates (see `trustingHttpAdapter`); tests override it with a
+/// fake Instance.
 final instanceHttpAdapterProvider = Provider<HttpClientAdapter?>((ref) => null);
 
 /// The only code in the app that talks to a Paperless-AI Instance over
