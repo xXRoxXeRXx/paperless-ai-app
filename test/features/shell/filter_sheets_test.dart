@@ -43,12 +43,14 @@ Future<({List<String> options, List<String> dates})> _inspectSheet(
     'done': _inSheet(find.text('Done')),
   });
 
-  await tester.tap(
-    find.descendant(
-      of: _inSheet(find.byType(AppButtonGroup<FilterCategory>)),
-      matching: find.text('Date'),
-    ),
+  final date = find.descendant(
+    of: _inSheet(find.byType(AppButtonGroup<FilterCategory>)),
+    matching: find.text('Date'),
   );
+  // The test font's wide letters make the categories scroll sideways.
+  await tester.ensureVisible(date);
+  await tester.pumpAndSettle();
+  await tester.tap(date);
   await tester.pumpAndSettle();
   expect(_inSheet(find.byType(AppSearchField)), findsNothing);
   expect(_inSheet(find.byType(AppCheckListItem)), findsNothing);

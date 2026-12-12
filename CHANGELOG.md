@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- Show every label of the switches at the top of the Metadata screen, the filter sheets and the theme choice in full at a large text size or on a narrow screen. Before, the labels were cut off and the selected one could show as an empty pill. When the labels do not fit side by side, the row now scrolls sideways, fading at the edge where more lies beyond (#235).
 - Keep the field being typed in and the step's main button (Next, Sign in, Verify) above the keyboard in the connect flow. The page now scrolls them into view when the keyboard opens and when the focus moves to the next field. Before, at a large text size, on a small screen or on a tablet, the keyboard covered the Password field and the Sign in button (#234).
 
 ## [0.8.0] - 2026-12-12

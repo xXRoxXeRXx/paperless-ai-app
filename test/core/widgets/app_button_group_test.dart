@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/theme/app_theme.dart';
 import 'package:paperless_ai/core/widgets/app_button_group.dart';
+import 'package:paperless_ai/core/widgets/app_scroll_edge_fade.dart';
 
 enum _Kind { tags, correspondent, documentType }
 
@@ -12,9 +13,15 @@ Future<void> _pump(
   ValueChanged<_Kind>? onChanged,
   ThemeData? theme,
   double width = 336,
+  double textScale = 1,
 }) => tester.pumpWidget(
   MaterialApp(
     theme: theme ?? AppTheme.light(),
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context)
+          .copyWith(textScaler: TextScaler.linear(textScale)),
+      child: child!,
+    ),
     home: Scaffold(
       body: Center(
         child: SizedBox(
@@ -107,6 +114,58 @@ void main() {
       final text = tester.renderObject<RenderParagraph>(find.text(label));
       expect(text.didExceedMaxLines, isFalse, reason: label);
     }
+  });
+
+  group('when the whole labels do not fit side by side', () {
+    const labels = ['Tags', 'Correspondent', 'Document type'];
+
+    bool cutOff(WidgetTester tester, String label) => tester
+        .renderObject<RenderParagraph>(find.text(label))
+        .didExceedMaxLines;
+
+    testWidgets('no label is cut off and the row scrolls sideways', (
+      tester,
+    ) async {
+      await _pump(tester, selected: _Kind.tags, width: 300, textScale: 2);
+      await tester.pumpAndSettle();
+
+      for (final label in labels) {
+        expect(cutOff(tester, label), isFalse, reason: label);
+        expect(tester.getSize(find.text(label)).width, greaterThan(0));
+      }
+      final fade = tester.state<AppScrollEdgeFadeState>(
+        find.byType(AppScrollEdgeFade),
+      );
+      expect(fade.fadesStart, isFalse);
+      expect(fade.fadesEnd, isTrue);
+    });
+
+    testWidgets('the selected button is scrolled into view', (tester) async {
+      await _pump(tester, selected: _Kind.documentType, width: 300);
+      await tester.pumpAndSettle();
+
+      final row = tester.getRect(find.byType(AppButtonGroup<_Kind>));
+      final selected = tester.getRect(find.text('Document type'));
+      expect(selected.left, greaterThanOrEqualTo(row.left));
+      expect(selected.right, lessThanOrEqualTo(row.right));
+    });
+
+    testWidgets('a button scrolled to can be selected', (tester) async {
+      final picked = <_Kind>[];
+      await _pump(
+        tester,
+        selected: _Kind.tags,
+        width: 300,
+        onChanged: picked.add,
+      );
+      await tester.pumpAndSettle();
+
+      await tester.drag(find.text('Correspondent'), const Offset(-400, 0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Document type'));
+
+      expect(picked, [_Kind.documentType]);
+    });
   });
 
   testWidgets('tapping another button selects it, the selected one stays', (

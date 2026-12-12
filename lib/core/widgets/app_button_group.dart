@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
+import 'app_scroll_edge_fade.dart';
 
 /// One button of an [AppButtonGroup].
 class AppButtonGroupOption<T> {
@@ -18,9 +19,11 @@ class AppButtonGroupOption<T> {
 ///
 /// Flutter has no button group, so this builds one from filled buttons in
 /// the selected state. The buttons share the width by the length of their
-/// labels, so a label is cut off only when the labels together do not
-/// fit. Screen readers hear each button as one checked or unchecked
-/// choice of a group.
+/// labels. Where the whole labels do not fit side by side, such as at a
+/// large text size, no label is cut off: each button keeps its whole label
+/// and the row scrolls sideways, its edge fading where more of it lies
+/// beyond, with the selected button scrolled into view. Screen readers
+/// hear each button as one checked or unchecked choice of a group.
 class AppButtonGroup<T> extends StatelessWidget {
   const AppButtonGroup({
     super.key,
@@ -51,23 +54,53 @@ class AppButtonGroup<T> extends StatelessWidget {
       return width.ceil().clamp(1, 1 << 20);
     }
 
-    return Row(
-      spacing: AppButtonGroupTokens.gap,
-      children: [
-        for (final (index, option) in options.indexed)
-          Expanded(
-            flex: naturalWidth(option.label),
-            child: _GroupButton(
-              label: option.label,
-              first: index == 0,
-              last: index == options.length - 1,
-              selected: option.value == selected,
-              onPressed: () {
-                if (option.value != selected) onChanged(option.value);
-              },
+    final widths = [for (final option in options) naturalWidth(option.label)];
+    final needed =
+        widths.fold(0, (sum, width) => sum + width) +
+        AppButtonGroupTokens.gap * (options.length - 1);
+
+    Widget button(int index, {required bool scrolls}) {
+      final option = options[index];
+      return _GroupButton(
+        label: option.label,
+        first: index == 0,
+        last: index == options.length - 1,
+        selected: option.value == selected,
+        revealWhenSelected: scrolls,
+        onPressed: () {
+          if (option.value != selected) onChanged(option.value);
+        },
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (needed <= constraints.maxWidth) {
+          return Row(
+            spacing: AppButtonGroupTokens.gap,
+            children: [
+              for (var i = 0; i < options.length; i++)
+                Expanded(flex: widths[i], child: button(i, scrolls: false)),
+            ],
+          );
+        }
+        return AppScrollEdgeFade(
+          builder: (context, controller) => SingleChildScrollView(
+            controller: controller,
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              spacing: AppButtonGroupTokens.gap,
+              children: [
+                for (var i = 0; i < options.length; i++)
+                  SizedBox(
+                    width: widths[i].toDouble(),
+                    child: button(i, scrolls: true),
+                  ),
+              ],
             ),
           ),
-      ],
+        );
+      },
     );
   }
 }
@@ -78,6 +111,7 @@ class _GroupButton extends StatefulWidget {
     required this.first,
     required this.last,
     required this.selected,
+    required this.revealWhenSelected,
     required this.onPressed,
   });
 
@@ -85,6 +119,10 @@ class _GroupButton extends StatefulWidget {
   final bool first;
   final bool last;
   final bool selected;
+
+  /// Scrolls the group's row to show this button while it is selected:
+  /// the row scrolls when the labels do not fit side by side.
+  final bool revealWhenSelected;
   final VoidCallback onPressed;
 
   @override
@@ -97,9 +135,38 @@ class _GroupButtonState extends State<_GroupButton> {
   });
 
   @override
+  void initState() {
+    super.initState();
+    _revealIfSelected();
+  }
+
+  @override
   void didUpdateWidget(_GroupButton oldWidget) {
     super.didUpdateWidget(oldWidget);
     _states.update(WidgetState.selected, widget.selected);
+    if (!oldWidget.selected || !oldWidget.revealWhenSelected) {
+      _revealIfSelected();
+    }
+  }
+
+  /// After the next layout, scrolls the row so this button shows whole.
+  void _revealIfSelected() {
+    if (!widget.selected || !widget.revealWhenSelected) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !widget.selected || !widget.revealWhenSelected) return;
+      // Only the row: the page around the group stays where it is.
+      final row = Scrollable.maybeOf(context, axis: Axis.horizontal);
+      final box = context.findRenderObject();
+      if (row == null || box == null || !box.attached) return;
+      row.position.ensureVisible(
+        box,
+        alignment: 0.5,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : AppMotionTokens.short,
+        curve: AppMotionTokens.standard,
+      );
+    });
   }
 
   @override
