@@ -43,8 +43,12 @@ void main() {
     );
     expect(pill.color, colors.inputPillSurface);
     expect(pill.elevation, 0);
-    final shape = pill.shape! as StadiumBorder;
+    // At one line as round as a stadium; the corners stay that round
+    // when the field grows.
+    final shape = pill.shape! as RoundedRectangleBorder;
     expect(shape.side, BorderSide.none);
+    expect(shape.borderRadius, BorderRadius.circular(28));
+    expect(AppSizeTokens.searchBar / 2, 28);
     expect(
       tester.getSize(find.byType(AppMessageField)).height,
       greaterThanOrEqualTo(AppSizeTokens.searchBar),
@@ -63,6 +67,42 @@ void main() {
           tester.getTopLeft(find.byType(AppMessageField)).dx,
       AppSpacingTokens.md,
     );
+  });
+
+  testWidgets('a long question at a large text size grows no taller than a '
+      'third of the screen above the keyboard and can still be sent', (
+    tester,
+  ) async {
+    const screen = Size(820, 1180);
+    const keyboard = 400.0;
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = screen;
+    tester.platformDispatcher.textScaleFactorTestValue = 3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final sent = await _pump(tester);
+
+    final question =
+        '${'Wann beginnt meine Rente? ' * 8}\n'
+        '${'Und wie hoch ist sie? ' * 8}\n'
+        '${'Was muss ich tun? ' * 4}';
+    await tester.enterText(find.byType(TextField), question);
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: keyboard);
+    await tester.pumpAndSettle();
+
+    final pill = tester.getRect(find.byType(AppMessageField));
+    expect(pill.height, lessThanOrEqualTo((screen.height - keyboard) / 3));
+    // The button lies inside the pill, clear of its rounded corners.
+    final send = tester.getRect(find.byTooltip('Send'));
+    expect(pill.contains(send.topLeft), isTrue);
+    expect(pill.contains(send.bottomRight), isTrue);
+    expect(send.bottom, lessThanOrEqualTo(pill.bottom - 4));
+
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pump();
+    expect(sent, [question.trim()]);
   });
 
   testWidgets('send is a filled icon button that sends the trimmed text and '

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
@@ -6,8 +8,11 @@ import 'app_icon_button.dart';
 
 /// A multi-line message box in a flat pill on the high surface container,
 /// shaped like the search bar, with a filled send button inside it that
-/// turns into a tonal stop button while [busy]. Grows up to five lines.
-/// Feature code uses this wrapper, never a raw [TextField], for writing
+/// turns into a tonal stop button while [busy]. Grows up to five lines,
+/// but no taller than a third of the screen above the keyboard, and then
+/// scrolls inside, so the conversation and the button stay in view. Its
+/// corners stay as round as a one-line pill's, so a taller field clips
+/// neither its text nor the button. Feature code uses this wrapper, never a raw [TextField], for writing
 /// messages.
 class AppMessageField extends StatefulWidget {
   const AppMessageField({
@@ -37,14 +42,27 @@ class AppMessageField extends StatefulWidget {
   State<AppMessageField> createState() => _AppMessageFieldState();
 }
 
-class _AppMessageFieldState extends State<AppMessageField> {
+class _AppMessageFieldState extends State<AppMessageField>
+    with WidgetsBindingObserver {
   final _controller = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
     super.dispose();
   }
+
+  /// The keyboard opened, closed or changed height: the field's greatest
+  /// height follows it.
+  @override
+  void didChangeMetrics() => setState(() {});
 
   void _send() {
     final text = _controller.text.trim();
@@ -56,6 +74,12 @@ class _AppMessageFieldState extends State<AppMessageField> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // The view's own metrics: a Scaffold takes the keyboard out of its
+    // body's MediaQuery, so the field would not see it there.
+    final media = MediaQueryData.fromView(View.of(context));
+    final visibleHeight =
+        media.size.height - media.viewInsets.bottom - media.padding.vertical;
+    final maxHeight = math.max(AppSizeTokens.searchBar, visibleHeight / 3);
     // The app's input theme outlines text fields; inside the pill
     // the field must stay plain, as in the search bar.
     return Theme(
@@ -64,11 +88,16 @@ class _AppMessageFieldState extends State<AppMessageField> {
       ),
       child: Material(
         color: theme.colorScheme.inputPillSurface,
-        shape: const StadiumBorder(),
+        // A stadium's corners grow with its height and would cut into the
+        // text and hide the button of a field several lines tall.
+        shape: const RoundedRectangleBorder(borderRadius: AppRadii.extraLarge),
         elevation: 0,
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppSizeTokens.searchBar),
+          constraints: BoxConstraints(
+            minHeight: AppSizeTokens.searchBar,
+            maxHeight: maxHeight,
+          ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
