@@ -519,7 +519,16 @@ _instanceErrorLogger(AppLogger logger) => (method, path, error) {
     TimeoutError() => AppLogLevel.error,
     _ => AppLogLevel.warning,
   };
-  logger.log(level, 'instance', '$method $path failed (${error.runtimeType})');
+  final cause = switch (error) {
+    UnreachableError(:final cause) || CertificateError(:final cause) => cause,
+    _ => null,
+  };
+  logger.log(
+    level,
+    'instance',
+    '$method $path failed (${error.runtimeType})',
+    detail: cause,
+  );
 };
 
 /// The credentials of the active Account, or null when disconnected.

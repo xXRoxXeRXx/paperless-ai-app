@@ -29,12 +29,18 @@ final class LocalHttpNotAllowedError extends InstanceError {
 
 /// DNS lookup or TCP connection failed.
 final class UnreachableError extends InstanceError {
-  const UnreachableError();
+  const UnreachableError({this.cause});
+
+  /// What went wrong underneath (exception type and text), for the log only.
+  final String? cause;
 }
 
 /// The TLS handshake failed (untrusted, expired or mismatched certificate).
 final class CertificateError extends InstanceError {
-  const CertificateError();
+  const CertificateError({this.cause});
+
+  /// What went wrong underneath (exception type and text), for the log only.
+  final String? cause;
 }
 
 /// The Instance did not answer in time.

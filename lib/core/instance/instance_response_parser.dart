@@ -107,18 +107,26 @@ ApiKeyScope? parseMissingScope(Object? json) {
   );
 }
 
+/// The type and text of what lies under [e] (a socket or TLS exception),
+/// for the log. Carries no headers or bodies.
+String describeDioCause(DioException e) {
+  final cause = e.error ?? e.message;
+  return '${e.type.name}: ${cause.runtimeType}: $cause';
+}
+
 /// Maps a dio transport [DioException] to its [InstanceError].
 InstanceError mapDioException(DioException e) {
   final cause = e.error;
+  final description = describeDioCause(e);
   if (cause is HandshakeException || cause is TlsException) {
-    return const CertificateError();
+    return CertificateError(cause: description);
   }
   return switch (e.type) {
     DioExceptionType.connectionTimeout ||
     DioExceptionType.sendTimeout ||
     DioExceptionType.receiveTimeout => const TimeoutError(),
-    DioExceptionType.badCertificate => const CertificateError(),
-    _ => const UnreachableError(),
+    DioExceptionType.badCertificate => CertificateError(cause: description),
+    _ => UnreachableError(cause: description),
   };
 }
 

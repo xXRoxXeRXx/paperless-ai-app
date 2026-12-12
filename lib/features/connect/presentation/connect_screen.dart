@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_icon_button.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'connect_flow_controller.dart';
 import 'connect_sign_in_step.dart';
@@ -118,6 +119,13 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
         title: Text(
           widget.addingAccount ? l10n.accountsAdd : l10n.connectTitle,
         ),
+        actions: [
+          AppIconButton(
+            icon: Icons.bug_report_outlined,
+            tooltip: l10n.logsTitle,
+            onPressed: () => context.push(AppRoutes.logs),
+          ),
+        ],
       ),
       body: SafeArea(
         child: Center(
