@@ -12,6 +12,7 @@ import '../../../core/widgets/app_pulsing_dots.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'chat_answer_text.dart';
 import 'chat_controller.dart';
+import 'chat_disclaimer.dart';
 import 'chat_empty_view.dart';
 import 'chat_message_actions.dart';
 import 'chat_scroll_anchor.dart';
@@ -176,6 +177,7 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
     final conversation = ref.watch(widget.chat);
     final controller = ref.read(widget.chat.notifier);
     final messages = conversation.messages;
+    final disclaimerPosition = chatDisclaimerPosition(messages);
 
     return Column(
       children: [
@@ -223,6 +225,8 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
                                       : _Answer(
                                           sides: sides,
                                           answer: message,
+                                          showDisclaimer:
+                                              position == disclaimerPosition,
                                           onOpenLink: (url) =>
                                               _confirmAndOpenLink(context, url),
                                           onRegenerate:
@@ -353,6 +357,7 @@ class _Answer extends StatelessWidget {
   const _Answer({
     required this.sides,
     required this.answer,
+    this.showDisclaimer = false,
     required this.onOpenLink,
     required this.onRegenerate,
   });
@@ -362,6 +367,9 @@ class _Answer extends StatelessWidget {
   final EdgeInsets sides;
 
   final ChatMessage answer;
+
+  /// Whether the AI disclaimer closes this answer, under its Sources.
+  final bool showDisclaimer;
 
   /// Called when the user taps an `http`/`https` link in the answer.
   final ValueChanged<Uri> onOpenLink;
@@ -443,6 +451,8 @@ class _Answer extends StatelessWidget {
           ),
           if (answer.sources.isNotEmpty)
             ChatSourceChips(answer.sources, padding: sides),
+          if (showDisclaimer)
+            Padding(padding: sides, child: const ChatDisclaimer()),
         ],
       ),
     );

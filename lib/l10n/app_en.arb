@@ -1276,6 +1276,10 @@
   "@chatStop": {
     "description": "Chat: tooltip of the button that stops the arriving answer."
   },
+  "chatAiDisclaimer": "AI-generated and may contain mistakes. Check important details in the Sources.",
+  "@chatAiDisclaimer": {
+    "description": "Chat: quiet note under the latest answer that it was written by an AI and may be wrong."
+  },
   "chatStopped": "Stopped",
   "@chatStopped": {
     "description": "Chat: note under an answer the user stopped."

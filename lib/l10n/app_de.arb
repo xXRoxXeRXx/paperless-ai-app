@@ -279,6 +279,7 @@
   "chatInputHint": "Frage stellen",
   "chatSend": "Senden",
   "chatStop": "Antwort stoppen",
+  "chatAiDisclaimer": "KI-generiert, kann Fehler enthalten. Prüfe wichtige Angaben in den Quellen.",
   "chatStopped": "Gestoppt",
   "chatJumpToLatest": "Zur neuesten Nachricht",
   "chatThinking": "Denkt nach",
