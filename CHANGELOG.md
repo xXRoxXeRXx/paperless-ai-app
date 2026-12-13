@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-13
+
 ### Added
 - The Document list remembers its sort order. The order last picked in the sort menu is still there after the app is closed and opened again, and after switching Accounts. Search, filters and the Library still start empty (#256).
 - A quiet note under the latest answer in the Archive Chat and the Document Chat says that the answer is AI-generated and may contain mistakes, and asks you to check important details in the Sources. It appears once the answer has arrived or was stopped.
