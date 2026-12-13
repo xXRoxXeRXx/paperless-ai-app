@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-13
+
 ### Fixed
 - Retrying an upload to Paperless-ngx after its answer was lost (a timeout or a dropped connection) no longer stores the file twice on Paperless-ngx 3.x, which keeps duplicates by default. Before sending the file again, the app checks whether the Instance already holds it, and if so shows the upload as stored with that Document (#225).
 - An upload that Paperless-ngx refuses as a duplicate shows as skipped instead of failed on Paperless-ngx 3.x with API version 10. The row now opens the Document that already holds the file, on every API version where Paperless-ngx names it (#224).
