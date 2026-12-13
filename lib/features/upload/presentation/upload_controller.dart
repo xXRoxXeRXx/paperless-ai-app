@@ -335,6 +335,7 @@ class UploadController extends Notifier<UploadQueueState> {
       var result = await repository.upload(
         request.file,
         idempotencyKey: request.idempotencyKey,
+        afterLostAnswer: afterLostAnswer,
         cancelToken: cancelToken,
         onProgress: (sent) {
           if (!_isCurrent(repository)) return;

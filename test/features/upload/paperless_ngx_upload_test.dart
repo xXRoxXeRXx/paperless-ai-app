@@ -114,6 +114,43 @@ void main() {
       },
     );
 
+    for (final (release, versions) in [
+      ('2.20.0', {9}),
+      ('3.0.0', {9, 10}),
+    ]) {
+      test('on $release, retrying an upload whose answer was lost does not '
+          'store it twice', () async {
+        ngx
+          ..version = release
+          ..apiVersions = versions;
+        final container = await connected();
+        ngx.loseNextUploadAnswer = true;
+
+        final controller = container.read(uploadControllerProvider.notifier);
+        await controller.enqueue([_pdf('Bill.pdf')]);
+        await _eventually(() => stageOf(container) == UploadStage.failed);
+        expect(stageOf(container), UploadStage.failed);
+        final document = ngx.consumeTask(ngx.uploads.single.taskId)!;
+
+        final item = container.read(uploadControllerProvider).items.single;
+        await controller.retry(item.id);
+        await controller.checkStatusNow();
+        await _eventually(() => stageOf(container) == UploadStage.stored);
+
+        expect(stageOf(container), UploadStage.stored);
+        expect(
+          container
+              .read(uploadControllerProvider)
+              .items
+              .single
+              .openableDocumentId,
+          document.id,
+        );
+        expect(ngx.uploads, hasLength(1), reason: 'not posted again');
+        expect(ngx.documents, hasLength(1));
+      });
+    }
+
     group('Processing Status', () {
       Future<(ProviderContainer, String)> uploaded() async {
         final container = await connected();

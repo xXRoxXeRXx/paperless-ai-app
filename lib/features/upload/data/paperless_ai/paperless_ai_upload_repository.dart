@@ -10,11 +10,14 @@ class PaperlessAiUploadRepository implements UploadRepository {
   final InstanceClient _client;
 
   /// `POST /api/documents/upload` with one [file] (multipart field `file`),
-  /// sending [idempotencyKey] as `Idempotency-Key`.
+  /// sending [idempotencyKey] as `Idempotency-Key`. That key already keeps
+  /// a retry after a lost answer from storing the file twice, so
+  /// [afterLostAnswer] changes nothing.
   @override
   Future<UploadResult> upload(
     UploadFile file, {
     required String idempotencyKey,
+    bool afterLostAnswer = false,
     InstanceCancelToken? cancelToken,
     void Function(double sent)? onProgress,
   }) async {

@@ -1,3 +1,5 @@
+import 'package:crypto/crypto.dart';
+
 import '../../../../core/instance/instance_error.dart';
 import '../../../../core/instance/paperless_ngx_client.dart';
 import '../upload_repository.dart';
@@ -7,9 +9,18 @@ import '../upload_repository.dart';
 ///
 /// Paperless-ngx has no idempotent upload: `post_document` ignores an
 /// `Idempotency-Key`, so none is sent. When the Instance took a file but
-/// its answer was lost (a timeout), the upload queue's retry posts it
-/// again; Paperless-ngx then runs a second task that fails as a duplicate
-/// (a failed task in its web UI), and no second Document is created.
+/// its answer was lost (a timeout), posting it again behaves per release:
+///
+/// - 2.x always refuses a duplicate (by MD5, trash included): the second
+///   task fails as a duplicate and no second Document is created.
+/// - 3.x consumes a duplicate by default and only logs a warning; it
+///   refuses one only with `PAPERLESS_CONSUMER_DELETE_DUPLICATES=true`.
+///   Posting again would create a second Document.
+///
+/// So a retry after a lost answer first looks for a Document with the
+/// file's checksum (SHA-256 on 3.x, MD5 on 2.x) and, when there is one,
+/// does not post again. The lookup misses a file whose first task is still
+/// consuming it, and Documents the user may not view.
 class PaperlessNgxUploadRepository implements UploadRepository {
   PaperlessNgxUploadRepository({required this._client});
 
@@ -22,13 +33,23 @@ class PaperlessNgxUploadRepository implements UploadRepository {
   /// such as an unsupported type) is
   /// [UploadRejected] with the Instance's reason. [idempotencyKey] is not
   /// sent (see the class comment).
+  ///
+  /// [afterLostAnswer]: when the Instance already holds a Document with the
+  /// file's checksum, nothing is posted and the result is [UploadDuplicate]
+  /// of it.
   @override
   Future<UploadResult> upload(
     UploadFile file, {
     required String idempotencyKey,
+    bool afterLostAnswer = false,
     InstanceCancelToken? cancelToken,
     void Function(double sent)? onProgress,
   }) async {
+    if (afterLostAnswer) {
+      if (await _storedAs(file) case final documentId?) {
+        return UploadDuplicate(documentId);
+      }
+    }
     final Object? json;
     try {
       json = await _client.postMultipart(
@@ -47,6 +68,35 @@ class PaperlessNgxUploadRepository implements UploadRepository {
       throw const NotPaperlessAiError();
     }
     return UploadForwarded(target: TaskTarget(json.trim()));
+  }
+
+  /// The Document that holds [file], found by its checksum through
+  /// `GET /api/documents/?checksum__iexact=<hex>`; null when there is none
+  /// or the user may not list Documents. While the release is unknown both
+  /// checksums are tried.
+  Future<int?> _storedAs(UploadFile file) async {
+    final major = int.tryParse(
+      _client.instanceVersion?.split('.').first.trim() ?? '',
+    );
+    final hashes = [
+      if (major == null || major >= 3) sha256,
+      if (major == null || major < 3) md5,
+    ];
+    for (final hash in hashes) {
+      final digest = await hash.bind(file.openRead()).first;
+      final Object? json;
+      try {
+        json = await _client.getJson(
+          '/api/documents/',
+          query: {'checksum__iexact': '$digest', 'page_size': '1'},
+          quiet: true,
+        );
+      } on ForbiddenError {
+        return null;
+      }
+      if (json case {'results': [{'id': final int id}, ...]}) return id;
+    }
+    return null;
   }
 
   /// `GET /api/tasks/?task_id=<uuid>` of a [TaskTarget]: none or one task,

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 
 import 'fake_instance.dart' show FakeNetworkFailure;
@@ -148,10 +149,15 @@ class FakeNgxDocument {
     this.userCanView = true,
     this.notes = const [],
     this.deletedAt,
+    this.checksum,
   });
 
   final int id;
   String title;
+
+  /// The checksum of its original file, in lower-case hex: SHA-256 on
+  /// 3.x, MD5 on 2.x. `checksum__iexact` filters by it.
+  String? checksum;
 
   /// `created`: a plain date in API v9 (`YYYY-MM-DD`).
   String created;
@@ -269,11 +275,15 @@ class FakeNgxUpload {
     required this.length,
     required this.fields,
     required this.taskId,
+    required this.bytes,
   });
 
   final String fileName;
   final String? contentType;
   final int length;
+
+  /// The file's content.
+  final Uint8List bytes;
 
   /// The form fields besides the file.
   final Map<String, List<String>> fields;
@@ -388,6 +398,29 @@ class FakeNgxInstance implements HttpClientAdapter {
   final Map<String, List<Map<String, Object?>>> created = {};
 
   int _nextTask = 1;
+  int _nextDocumentId = 500;
+
+  /// `PAPERLESS_CONSUMER_DELETE_DUPLICATES`: 3.x refuses a duplicate only
+  /// with it, and consumes one into a second Document by default. 2.x
+  /// always refuses a duplicate.
+  bool consumerDeleteDuplicates = false;
+
+  /// Whether consuming refuses a file whose checksum a Document has.
+  bool get refusesDuplicates => _major < 3 || consumerDeleteDuplicates;
+
+  int get _major => int.tryParse(version.split('.').first) ?? 2;
+
+  /// The checksum Paperless-ngx keeps of [bytes]: SHA-256 on 3.x, MD5 on
+  /// 2.x.
+  String checksumOf(List<int> bytes) =>
+      '${(_major >= 3 ? sha256 : md5).convert(bytes)}';
+
+  /// When true, the next `post_document` takes the file but its answer is
+  /// lost on the way back, like a connection that drops. Resets itself.
+  bool loseNextUploadAnswer = false;
+
+  /// The body of the multipart request being answered.
+  Uint8List? _multipartBody;
 
   /// The thumbnail `/thumb/` answers: a WebP header followed by the id, so
   /// every Document's bytes differ.
@@ -425,7 +458,11 @@ class FakeNgxInstance implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     requests.add(options);
-    if (options.data is FormData) await requestStream?.drain<void>();
+    if (options.data is FormData) {
+      final body = BytesBuilder(copy: false);
+      await requestStream?.forEach(body.add);
+      _multipartBody = body.takeBytes();
+    }
     switch (networkFailure) {
       case FakeNetworkFailure.unreachable:
         throw DioException.connectionError(
@@ -878,9 +915,11 @@ class FakeNgxInstance implements HttpClientAdapter {
     final correspondents = ids('correspondent__id__in');
     final types = ids('document_type__id__in');
     final only = ids('id__in');
+    final checksum = params['checksum__iexact']?.toLowerCase();
     final matches = [
       for (final d in documents)
         if ((only.isEmpty || only.contains(d.id)) &&
+            (checksum == null || d.checksum?.toLowerCase() == checksum) &&
             (query.isEmpty ||
                 d.title.toLowerCase().contains(query) ||
                 d.content.toLowerCase().contains(query)) &&
@@ -1482,6 +1521,7 @@ class FakeNgxInstance implements HttpClientAdapter {
         length: file.length,
         fields: fields,
         taskId: taskId,
+        bytes: _filePart(form.boundary, 'document'),
       ),
     );
     tasks[taskId] = {
@@ -1494,7 +1534,58 @@ class FakeNgxInstance implements HttpClientAdapter {
       'acknowledged': false,
       'related_document': null,
     };
+    if (loseNextUploadAnswer) {
+      loseNextUploadAnswer = false;
+      throw DioException.connectionError(
+        requestOptions: options,
+        reason: 'Connection closed while receiving data',
+      );
+    }
     return _json(200, taskId);
+  }
+
+  /// The content of the multipart file field [name] in the request being
+  /// answered.
+  Uint8List _filePart(String boundary, String name) {
+    final body = _multipartBody ?? Uint8List(0);
+    final text = latin1.decode(body);
+    final start = text.indexOf('name="$name"');
+    if (start < 0) return Uint8List(0);
+    final from = text.indexOf('\r\n\r\n', start) + 4;
+    final to = text.indexOf('\r\n--$boundary', from);
+    return Uint8List.sublistView(body, from, to);
+  }
+
+  /// Consumes the upload of the task [taskId], as the Paperless-ngx
+  /// consumer would: a file whose checksum a Document has is refused as its
+  /// duplicate when [refusesDuplicates]; otherwise it becomes a new
+  /// Document (owned by the uploader) and the task names it. Returns that
+  /// Document, or null when refused.
+  FakeNgxDocument? consumeTask(String taskId) {
+    final upload = uploads.lastWhere((u) => u.taskId == taskId);
+    final checksum = checksumOf(upload.bytes);
+    final existing = documents.where((d) => d.checksum == checksum);
+    if (refusesDuplicates && existing.isNotEmpty) {
+      finishTaskAsDuplicate(taskId, existing.first.id);
+      return null;
+    }
+    final name = upload.fileName;
+    final document = FakeNgxDocument(
+      id: _nextDocumentId++,
+      title: name.contains('.')
+          ? name.substring(0, name.lastIndexOf('.'))
+          : name,
+      originalFileName: name,
+      mimeType: upload.contentType ?? 'application/pdf',
+      owner: defaultUser.id,
+      checksum: checksum,
+    );
+    documents.add(document);
+    finishTask(
+      taskId,
+      relatedDocument: _major >= 3 ? document.id : '${document.id}',
+    );
+    return document;
   }
 
   /// `GET /api/tasks/?task_id=`: a plain list in API v9; in v10 a page

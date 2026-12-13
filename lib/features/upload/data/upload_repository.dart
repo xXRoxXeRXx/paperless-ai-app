@@ -117,12 +117,18 @@ abstract interface class UploadRepository {
   /// [idempotencyKey] never creates a second Document where the Instance
   /// supports it.
   ///
+  /// [afterLostAnswer] tells that an earlier attempt got no answer and may
+  /// have stored the file already. Where the Instance has no idempotent
+  /// upload, the repository then looks for that Document first and answers
+  /// [UploadDuplicate] of it.
+  ///
   /// [onProgress] gets the share sent so far, from 0 to 1. Cancelling
   /// [cancelToken] aborts the request and throws [InstanceRequestCancelled].
   /// Throws an [InstanceError] when the request fails.
   Future<UploadResult> upload(
     UploadFile file, {
     required String idempotencyKey,
+    bool afterLostAnswer = false,
     InstanceCancelToken? cancelToken,
     void Function(double sent)? onProgress,
   });

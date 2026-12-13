@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
+import 'package:dio/dio.dart' show RequestOptions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
@@ -153,6 +155,141 @@ void main() {
       });
     });
   }
+
+  group('a retry after a lost answer', () {
+    List<RequestOptions> lookups() => [
+      for (final r in ngx.requests)
+        if (r.method == 'GET' && r.uri.path == '/api/documents/') r,
+    ];
+
+    /// Posts Letter.pdf, whose answer is lost although the Instance took
+    /// it; returns its task.
+    /// A repository whose client has had an answer naming the release, as
+    /// the app's has by the time it retries.
+    Future<UploadRepository> connected() async {
+      final client = PaperlessNgxClient(
+        url: InstanceUrl.parse(FakeNgxInstance.baseUrl),
+        token: FakeNgxInstance.validToken,
+        httpAdapter: ngx,
+      );
+      await client.getJson('/api/ui_settings/');
+      return PaperlessNgxUploadRepository(client: client);
+    }
+
+    Future<String> lostUpload(UploadRepository repo) async {
+      ngx.loseNextUploadAnswer = true;
+      await expectLater(
+        repo.upload(_pdf('Letter.pdf'), idempotencyKey: 'key'),
+        throwsA(isA<UnreachableError>()),
+      );
+      return ngx.uploads.single.taskId;
+    }
+
+    for (final (release, versions, checksum) in [
+      ('2.20.0', {9}, md5),
+      ('3.0.0', {9, 10}, sha256),
+    ]) {
+      group('on Paperless-ngx $release', () {
+        setUp(() {
+          ngx.version = release;
+          ngx.apiVersions = versions;
+        });
+
+        test('a first upload looks nothing up', () async {
+          await repository().upload(_pdf('Letter.pdf'), idempotencyKey: 'k');
+          expect(lookups(), isEmpty);
+        });
+
+        test('answers the Document the first attempt stored and posts '
+            'nothing', () async {
+          final repo = await connected();
+          final document = ngx.consumeTask(await lostUpload(repo))!;
+
+          final result = await repo.upload(
+            _pdf('Letter.pdf'),
+            idempotencyKey: 'key',
+            afterLostAnswer: true,
+          );
+
+          expect(result, isA<UploadDuplicate>());
+          expect((result as UploadDuplicate).documentId, document.id);
+          expect(ngx.uploads, hasLength(1));
+          expect(ngx.documents, hasLength(1));
+          final lookup = lookups().single;
+          expect(
+            lookup.uri.queryParameters['checksum__iexact'],
+            '${checksum.convert(ngx.uploads.single.bytes)}',
+          );
+        });
+
+        test('posts again when the first attempt stored nothing', () async {
+          final repo = await connected();
+          await lostUpload(repo);
+
+          final result = await repo.upload(
+            _pdf('Letter.pdf'),
+            idempotencyKey: 'key',
+            afterLostAnswer: true,
+          );
+
+          expect(result, isA<UploadForwarded>());
+          expect(ngx.uploads, hasLength(2));
+        });
+      });
+    }
+
+    test('without the lookup, Paperless-ngx 3.x consumes the file twice by '
+        'default', () async {
+      ngx
+        ..version = '3.0.0'
+        ..apiVersions = {9, 10};
+      final repo = repository();
+      ngx.consumeTask(await lostUpload(repo));
+      final again = await repo.upload(_pdf('Letter.pdf'), idempotencyKey: 'k');
+      ngx.consumeTask(
+        ((again as UploadForwarded).target! as TaskTarget).taskId,
+      );
+
+      expect(ngx.documents, hasLength(2));
+    });
+
+    test('with an unknown release, both checksums are looked up', () async {
+      final taskId = await lostUpload(repository());
+      final document = ngx.consumeTask(taskId)!;
+
+      // A new client has had no answer naming the release yet.
+      final result = await repository().upload(
+        _pdf('Letter.pdf'),
+        idempotencyKey: 'key',
+        afterLostAnswer: true,
+      );
+
+      expect((result as UploadDuplicate).documentId, document.id);
+      expect(lookups(), hasLength(2), reason: 'SHA-256 first, then MD5');
+      expect(ngx.uploads, hasLength(1));
+    });
+
+    test('without the permission to view Documents, posts again', () async {
+      ngx.users[0] = FakeNgxUser(
+        id: 3,
+        username: FakeNgxInstance.validUsername,
+        password: FakeNgxInstance.validPassword,
+        token: FakeNgxInstance.validToken,
+        permissions: {'documents.add_document'},
+      );
+      final repo = repository();
+      ngx.consumeTask(await lostUpload(repo));
+
+      final result = await repo.upload(
+        _pdf('Letter.pdf'),
+        idempotencyKey: 'key',
+        afterLostAnswer: true,
+      );
+
+      expect(result, isA<UploadForwarded>());
+      expect(ngx.uploads, hasLength(2));
+    });
+  });
 
   group('parsePaperlessNgxTask', () {
     test('a v9 duplicate without a Document number is skipped', () {
