@@ -13,6 +13,7 @@ import '../../support/fake_chat_history_store.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/fake_preference_store.dart';
+import '../../support/predictive_back.dart';
 import '../../support/test_app.dart';
 
 Future<void> _startConnected(
@@ -290,6 +291,103 @@ void main() {
 
       expect(await pressBack(tester), isFalse);
       expect(find.byType(NavigationBar), findsOneWidget);
+      expect(_selectedTab(tester), 1);
+    });
+  });
+
+  group('predictive back', () {
+    const phone = Size(400, 860);
+    final lease = FakeInstance()
+      ..documents = const [
+        FakeDocument(4, title: 'Lease', mimeType: 'image/png'),
+      ];
+
+    Future<void> openLease(WidgetTester tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = phone;
+      addTearDown(tester.view.reset);
+      await _startConnected(tester, lease);
+      await openTab(tester, 'Documents');
+      await tester.tap(find.text('Lease'));
+      await tester.pumpAndSettle();
+    }
+
+    /// The Document list, also while the opened Document covers it.
+    final documentList = find.byKey(
+      const ValueKey('document-list'),
+      skipOffstage: false,
+    );
+
+    testWidgets('on the open Document previews the list and closes the '
+        'Document, then leads to the Overview, then leaves the app', (
+      tester,
+    ) async {
+      await openLease(tester);
+      expect(documentList.hitTestable(), findsNothing);
+
+      final exited = await predictiveBack(
+        tester,
+        whileHeld: () async =>
+            expect(find.byKey(const ValueKey('document-list')), findsOne),
+      );
+
+      expect(exited, isFalse);
+      expect(_selectedTab(tester), 1);
+      expect(documentList.hitTestable(), findsOneWidget);
+
+      expect(await predictiveBack(tester), isFalse);
+      expect(_selectedTab(tester), 0);
+
+      expect(await predictiveBack(tester), isTrue);
+    });
+
+    testWidgets('a cancelled gesture keeps the open Document', (tester) async {
+      await openLease(tester);
+
+      await predictiveBack(tester, commit: false);
+
+      expect(documentList.hitTestable(), findsNothing);
+      expect(_selectedTab(tester), 1);
+    });
+
+    testWidgets('on another tab leads to the Overview and keeps the '
+        'Document open in the Documents tab', (tester) async {
+      await openLease(tester);
+      await openTab(tester, 'Chat');
+
+      expect(await predictiveBack(tester), isFalse);
+      expect(_selectedTab(tester), 0);
+
+      await openTab(tester, 'Documents');
+      expect(documentList.hitTestable(), findsNothing);
+    });
+
+    testWidgets('on a Document Chat over the open Document closes only the '
+        'Document Chat', (tester) async {
+      await openLease(tester);
+      await tester.tap(find.byTooltip('Ask about this document'));
+      await tester.pumpAndSettle();
+      expect(find.text('Document Chat'), findsOneWidget);
+
+      expect(await predictiveBack(tester), isFalse);
+
+      expect(find.text('Document Chat'), findsNothing);
+      expect(_selectedTab(tester), 1);
+      expect(documentList.hitTestable(), findsNothing);
+    });
+
+    testWidgets('in multiselect leaves multiselect, not the tab', (
+      tester,
+    ) async {
+      await _startConnected(tester, lease);
+      await openTab(tester, 'Documents');
+      await tester.longPress(find.text('Lease'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 selected'), findsOneWidget);
+
+      expect(await predictiveBack(tester), isFalse);
+
+      expect(find.text('1 selected'), findsNothing);
       expect(_selectedTab(tester), 1);
     });
   });

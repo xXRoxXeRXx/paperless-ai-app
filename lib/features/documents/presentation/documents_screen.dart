@@ -9,6 +9,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_back_button.dart';
 import '../../../core/widgets/app_edge_to_edge_scaffold.dart';
 import '../../../core/widgets/app_icon_button.dart';
+import '../../../core/widgets/app_nested_page.dart';
 import '../../../core/widgets/app_refresh.dart';
 import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_state_view.dart';
@@ -110,7 +111,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
             pages: [
               MaterialPage<void>(key: _listPage, child: list),
               if (detail != null)
-                MaterialPage<void>(key: _detailPage, child: detail),
+                AppNestedPage<void>(key: _detailPage, child: detail),
             ],
             onDidRemovePage: (page) {
               // Back or the swipe closed the Document; once the selection
