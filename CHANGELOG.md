@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-13
+
 ### Added
 - Connect to an Instance behind a reverse proxy that checks its own credentials, such as Authelia or Cloudflare Access. Under Advanced sign-in options, Proxy headers takes header names and values that the app sends with every request, kept in the device's secure storage. The Instance page lists their names. When the proxy redirects the app to its sign-in page, the connect screen says so and opens the options (#257).
 
