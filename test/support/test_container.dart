@@ -104,7 +104,10 @@ List<Override> testOverrides({
   String deviceName = 'Pixel 8',
   List<Override> overrides = const [],
 }) => [
-  instanceHttpAdapterProvider.overrideWithValue(httpAdapter ?? FakeInstance()),
+  // One fake for every client, so it keeps its state across them.
+  instanceHttpAdapterFactoryProvider.overrideWithValue(
+    _sameAdapter(httpAdapter ?? FakeInstance()),
+  ),
   credentialStoreProvider.overrideWithValue(store ?? FakeCredentialStore()),
   ...accountStoreOverrides(
     cache: cache,
@@ -155,3 +158,6 @@ List<Override> accountStoreOverrides({
     ),
   ];
 }
+
+HttpClientAdapter Function() _sameAdapter(HttpClientAdapter adapter) =>
+    () => adapter;

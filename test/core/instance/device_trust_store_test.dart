@@ -107,21 +107,27 @@ void main() {
     });
   });
 
-  group('trustingHttpAdapter', () {
+  group('trustingHttpAdapters', () {
     test('is null without user certificates, so dio keeps its default', () {
-      expect(trustingHttpAdapter(const []), isNull);
+      expect(trustingHttpAdapters(const []), isNull);
     });
 
     test('skips a certificate it cannot read and reports it', () {
       final skipped = <Object>[];
 
-      final adapter = trustingHttpAdapter([
+      final adapters = trustingHttpAdapters([
         Uint8List.fromList([1, 2, 3]),
         _caDer(),
       ], onSkipped: skipped.add);
 
-      expect(adapter, isNotNull);
+      expect(adapters, isNotNull);
       expect(skipped, hasLength(1));
+    });
+
+    test('makes a new adapter for every client', () {
+      final adapters = trustingHttpAdapters([_caDer()])!;
+
+      expect(identical(adapters(), adapters()), isFalse);
     });
   });
 
@@ -170,10 +176,31 @@ void main() {
       final client = InstanceClient(
         url: url,
         apiKey: 'key',
-        httpAdapter: trustingHttpAdapter([_caDer()]),
+        httpAdapter: trustingHttpAdapters([_caDer()])!(),
       );
 
       expect(await client.getJson('/api/session'), {'ok': true});
+    });
+
+    // #254: the connect flow closes its probe client; the next client
+    // must still reach the Instance.
+    test('a closed client does not cut off the next one', () async {
+      final adapters = trustingHttpAdapters([_caDer()])!;
+      final probe = InstanceClient(
+        url: url,
+        apiKey: 'key',
+        httpAdapter: adapters(),
+      );
+      expect(await probe.getJson('/api/session'), {'ok': true});
+      probe.close();
+
+      final next = InstanceClient(
+        url: url,
+        apiKey: 'key',
+        httpAdapter: adapters(),
+      );
+
+      expect(await next.getJson('/api/session'), {'ok': true});
     });
 
     test('a different installed CA does not make it trusted', () async {
@@ -181,7 +208,7 @@ void main() {
       final client = InstanceClient(
         url: url,
         apiKey: 'key',
-        httpAdapter: trustingHttpAdapter([other]),
+        httpAdapter: trustingHttpAdapters([other])!(),
       );
 
       await expectLater(

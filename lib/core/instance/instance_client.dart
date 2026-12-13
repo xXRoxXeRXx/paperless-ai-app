@@ -22,11 +22,15 @@ export 'instance_transport.dart'
         InstanceDownloadedFile,
         InstanceRequestCancelled;
 
-/// The HTTP seam under every [InstanceClient]. Null means dio's real
-/// network adapter. `main` overrides it when the device has user-installed
-/// CA certificates (see `trustingHttpAdapter`); tests override it with a
-/// fake Instance.
-final instanceHttpAdapterProvider = Provider<HttpClientAdapter?>((ref) => null);
+/// The HTTP seam under every Instance client: makes the adapter for a new
+/// client. Null means dio's real network adapter. `main` overrides it when
+/// the device has user-installed CA certificates (see
+/// `trustingHttpAdapters`); tests override it with a fake Instance.
+///
+/// A factory, not one adapter: closing a client closes its adapter, so
+/// each client needs its own.
+final instanceHttpAdapterFactoryProvider =
+    Provider<HttpClientAdapter Function()?>((ref) => null);
 
 /// The only code in the app that talks to a Paperless-AI Instance over
 /// the network; [PaperlessNgxClient] does the same for Paperless-ngx. Both

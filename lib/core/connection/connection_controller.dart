@@ -116,7 +116,7 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   ) async {
     final client = InstanceClient(
       url: url,
-      httpAdapter: ref.read(instanceHttpAdapterProvider),
+      httpAdapter: ref.read(instanceHttpAdapterFactoryProvider)?.call(),
       onError: _instanceErrorLogger(ref.read(appLoggerProvider)),
     );
     try {
@@ -132,7 +132,7 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   ) async {
     final client = InstanceClient.forCredentials(
       credentials,
-      httpAdapter: ref.read(instanceHttpAdapterProvider),
+      httpAdapter: ref.read(instanceHttpAdapterFactoryProvider)?.call(),
       onError: _instanceErrorLogger(ref.read(appLoggerProvider)),
     );
     try {
@@ -150,7 +150,7 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     final client = PaperlessNgxClient(
       url: url,
       token: token,
-      httpAdapter: ref.read(instanceHttpAdapterProvider),
+      httpAdapter: ref.read(instanceHttpAdapterFactoryProvider)?.call(),
       onError: _instanceErrorLogger(ref.read(appLoggerProvider)),
     );
     try {
@@ -561,7 +561,7 @@ final instanceClientProvider = Provider<InstanceClient?>((ref) {
   final logger = ref.watch(appLoggerProvider);
   final client = InstanceClient.forCredentials(
     credentials,
-    httpAdapter: ref.watch(instanceHttpAdapterProvider),
+    httpAdapter: ref.watch(instanceHttpAdapterFactoryProvider)?.call(),
     onError: _instanceErrorLogger(logger),
     now: ref.watch(nowProvider),
   );
@@ -581,7 +581,7 @@ final paperlessNgxClientProvider = Provider<PaperlessNgxClient?>((ref) {
   }
   final client = PaperlessNgxClient.forCredentials(
     credentials,
-    httpAdapter: ref.watch(instanceHttpAdapterProvider),
+    httpAdapter: ref.watch(instanceHttpAdapterFactoryProvider)?.call(),
     onError: _instanceErrorLogger(ref.watch(appLoggerProvider)),
     now: ref.watch(nowProvider),
   );

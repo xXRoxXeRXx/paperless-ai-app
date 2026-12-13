@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Android's back button on the Documents, Chat, Calendar, Metadata or Share links tab now leads to the Overview instead of closing the app. The tab you leave stays where it was. An open Document, the selection of several Documents or the navigation menu closes first. Back on the Overview still closes the app (#255).
 - Android 14 and later show where the back gesture leads while you swipe: the Document list behind an open Document, or the home screen when back closes the app from the Overview. A back swipe no longer closes a Document left open in the Documents tab while another tab, a page or a dialog is in front of it (#258).
 
+### Fixed
+- Connect to an Instance behind an internal CA installed on the device. With a user-installed CA certificate, every request after the connect screen's first check failed with "cannot be reached" (#254).
+
 ## [0.8.1] - 2026-12-12
 
 ### Added

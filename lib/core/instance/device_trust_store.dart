@@ -78,16 +78,20 @@ SecurityContext trustingCertificates(
   return context;
 }
 
-/// The HTTP adapter for the Instance clients: dio's network adapter, with
-/// [certificates] trusted besides the system CAs. Null when there are
-/// none, which means dio's default adapter.
-HttpClientAdapter? trustingHttpAdapter(
+/// Makes the HTTP adapters for the Instance clients: dio's network
+/// adapter, with [certificates] trusted besides the system CAs. Null when
+/// there are none, which means dio's default adapter.
+///
+/// Every call makes a new adapter, so each client owns one: closing a
+/// client closes its adapter for good, and a shared one would leave every
+/// later client unable to connect (#254). The certificates are read once
+/// and shared.
+HttpClientAdapter Function()? trustingHttpAdapters(
   List<Uint8List> certificates, {
   void Function(Object error)? onSkipped,
 }) {
   if (certificates.isEmpty) return null;
   final context = trustingCertificates(certificates, onSkipped: onSkipped);
-  return IOHttpClientAdapter(
-    createHttpClient: () => HttpClient(context: context),
-  );
+  return () =>
+      IOHttpClientAdapter(createHttpClient: () => HttpClient(context: context));
 }

@@ -33,7 +33,7 @@ enum FakeNetworkFailure { unreachable, certificate, timeout }
 /// (auth order, error bodies, `/api/session`, scope checks, rate limit).
 ///
 /// Use it by passing it as the adapter to the Instance client, or by
-/// overriding `instanceHttpAdapterProvider` in widget tests.
+/// overriding `instanceHttpAdapterFactoryProvider` in widget tests.
 ///
 /// Configure it through the public fields; inspect [requests] to check what
 /// the app sent. The state and routes of each domain live in their own
