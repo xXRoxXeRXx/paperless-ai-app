@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Android's back button on the Documents, Chat, Calendar, Metadata or Share links tab now leads to the Overview instead of closing the app. The tab you leave stays where it was. An open Document, the selection of several Documents or the navigation menu closes first. Back on the Overview still closes the app (#255).
+
 ## [0.8.1] - 2026-12-12
 
 ### Added

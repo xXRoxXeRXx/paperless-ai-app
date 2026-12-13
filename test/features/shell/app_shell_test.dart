@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -194,6 +195,103 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(_selectedTab(tester), 1);
+  });
+
+  group('system back', () {
+    /// Presses system back; true when it reached the platform, which
+    /// closes the app on Android.
+    Future<bool> pressBack(WidgetTester tester) async {
+      var exited = false;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'SystemNavigator.pop') exited = true;
+          return null;
+        },
+      );
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      );
+      return exited;
+    }
+
+    testWidgets('on a tab other than the Overview leads to the Overview', (
+      tester,
+    ) async {
+      await _startConnected(tester, FakeInstance(calendarEnabled: true));
+
+      for (final tab in ['Documents', 'Chat', 'Calendar']) {
+        await openTab(tester, tab);
+        expect(await pressBack(tester), isFalse, reason: tab);
+        expect(_selectedTab(tester), 0, reason: tab);
+        expect(overviewScreen, findsOneWidget, reason: tab);
+      }
+    });
+
+    testWidgets('on the Overview leaves the app', (tester) async {
+      await _startConnected(tester, FakeInstance());
+
+      expect(await pressBack(tester), isTrue);
+    });
+
+    testWidgets('in the Documents tab closes the open Document first, and '
+        'the list stays where it was', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(400, 860);
+      addTearDown(tester.view.reset);
+      await _startConnected(
+        tester,
+        FakeInstance()
+          ..documents = const [
+            FakeDocument(4, title: 'Lease', mimeType: 'image/png'),
+          ],
+      );
+      await openTab(tester, 'Documents');
+      await tester.tap(find.text('Lease'));
+      await tester.pumpAndSettle();
+      expect(find.byType(NavigationBar), findsOneWidget);
+
+      expect(await pressBack(tester), isFalse);
+      expect(_selectedTab(tester), 1);
+      expect(find.text('Lease'), findsOneWidget);
+
+      expect(await pressBack(tester), isFalse);
+      expect(_selectedTab(tester), 0);
+
+      await openTab(tester, 'Documents');
+      expect(find.text('Lease'), findsOneWidget);
+    });
+
+    testWidgets('closes the open navigation menu before leaving the tab', (
+      tester,
+    ) async {
+      await _startConnected(tester, FakeInstance());
+      await openTab(tester, 'Documents');
+      await tester.tap(find.byIcon(Icons.menu, skipOffstage: true));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Close navigation menu'), findsOneWidget);
+
+      expect(await pressBack(tester), isFalse);
+      expect(find.byTooltip('Close navigation menu'), findsNothing);
+      expect(_selectedTab(tester), 1);
+    });
+
+    testWidgets('on a page over the tabs closes that page', (tester) async {
+      await _startConnected(tester, FakeInstance());
+      await openTab(tester, 'Documents');
+      await tester.tap(find.byIcon(Icons.menu, skipOffstage: true));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      expect(find.byType(NavigationBar), findsNothing);
+
+      expect(await pressBack(tester), isFalse);
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(_selectedTab(tester), 1);
+    });
   });
 
   testWidgets('modal expanded navigation rail opens Settings and closes', (

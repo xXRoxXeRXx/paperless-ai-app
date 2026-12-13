@@ -193,6 +193,19 @@ class _AppShellState extends ConsumerState<AppShell> {
     context.push(AppRoutes.shareLinks);
   }
 
+  /// System back on a tab other than the Overview: the tabs keep no history
+  /// between them, so back leads to the Overview rather than out of the app.
+  /// The tab left keeps its state. Back inside a tab (an open Document,
+  /// multiselect) is handled there first; an open navigation menu closes
+  /// before the tab is left.
+  void _backToOverview() {
+    if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
+      _closeMenu();
+      return;
+    }
+    widget.navigationShell.goBranch(ShellTab.overview.index);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -242,100 +255,106 @@ class _AppShellState extends ConsumerState<AppShell> {
       open: _openMenu,
       showStatusDot: uploadBadge.count > 0,
       statusIsError: uploadBadge.hasError,
-      child: Scaffold(
-        key: _scaffoldKey,
-        drawerEnableOpenDragGesture: !hasOpenDocument,
-        drawerScrimColor: colors.scrim.withValues(
-          alpha: AppNavigationRailTokens.scrimOpacity,
-        ),
-        drawer: AppModalNavigationRail(
-          header: const AppWordmark(),
-          closeTooltip: l10n.navMenuClose,
-          semanticLabel: l10n.navMenuLabel,
-          onClose: _closeMenu,
-          destinations: [
-            if (showUploads)
-              AppNavigationRailDestination(
-                label: l10n.uploadTitle,
-                icon: Icons.cloud_upload_outlined,
-                selectedIcon: Icons.cloud_upload,
-                badgeCount: uploadBadge.count,
-                badgeIsError: uploadBadge.hasError,
-                onSelected: _openUploads,
-              ),
-            if (metadataInMenu)
-              AppNavigationRailDestination(
-                label: l10n.metadataTitle,
-                icon: Icons.label_outlined,
-                selectedIcon: Icons.label,
-                onSelected: _openMetadata,
-              ),
-            if (showTrash)
-              AppNavigationRailDestination(
-                label: l10n.trashTitle,
-                icon: Icons.delete_outline,
-                selectedIcon: Icons.delete,
-                onSelected: _openTrash,
-              ),
-            if (shareLinksInMenu)
-              AppNavigationRailDestination(
-                label: l10n.shareLinks,
-                icon: Icons.link,
-                selectedIcon: Icons.link,
-                onSelected: _openShareLinks,
-              ),
-            AppNavigationRailDestination(
-              label: l10n.settingsTitle,
-              icon: Icons.settings_outlined,
-              selectedIcon: Icons.settings,
-              onSelected: _openSettings,
-            ),
-          ],
-        ),
-        body: widget.navigationShell,
-        bottomNavigationBar: AppNavigationBar(
-          selectedIndex: tabs.contains(currentTab)
-              ? tabs.indexOf(currentTab)
-              : 0,
-          // Tapping the shown tab again returns it to its first page.
-          onSelected: (index) => widget.navigationShell.goBranch(
-            tabs[index].index,
-            initialLocation: tabs[index] == currentTab,
+      child: PopScope(
+        canPop: currentTab == ShellTab.overview,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _backToOverview();
+        },
+        child: Scaffold(
+          key: _scaffoldKey,
+          drawerEnableOpenDragGesture: !hasOpenDocument,
+          drawerScrimColor: colors.scrim.withValues(
+            alpha: AppNavigationRailTokens.scrimOpacity,
           ),
-          destinations: [
-            for (final tab in tabs)
-              switch (tab) {
-                ShellTab.overview => AppNavigationDestination(
-                  label: l10n.navOverview,
-                  icon: Icons.space_dashboard_outlined,
-                  selectedIcon: Icons.space_dashboard,
+          drawer: AppModalNavigationRail(
+            header: const AppWordmark(),
+            closeTooltip: l10n.navMenuClose,
+            semanticLabel: l10n.navMenuLabel,
+            onClose: _closeMenu,
+            destinations: [
+              if (showUploads)
+                AppNavigationRailDestination(
+                  label: l10n.uploadTitle,
+                  icon: Icons.cloud_upload_outlined,
+                  selectedIcon: Icons.cloud_upload,
+                  badgeCount: uploadBadge.count,
+                  badgeIsError: uploadBadge.hasError,
+                  onSelected: _openUploads,
                 ),
-                ShellTab.documents => AppNavigationDestination(
-                  label: l10n.navDocuments,
-                  icon: Icons.description_outlined,
-                  selectedIcon: Icons.description,
-                ),
-                ShellTab.chat => AppNavigationDestination(
-                  label: l10n.navChat,
-                  icon: Icons.forum_outlined,
-                  selectedIcon: Icons.forum,
-                ),
-                ShellTab.calendar => AppNavigationDestination(
-                  label: l10n.navCalendar,
-                  icon: Icons.calendar_month_outlined,
-                  selectedIcon: Icons.calendar_month,
-                ),
-                ShellTab.metadata => AppNavigationDestination(
+              if (metadataInMenu)
+                AppNavigationRailDestination(
                   label: l10n.metadataTitle,
                   icon: Icons.label_outlined,
                   selectedIcon: Icons.label,
+                  onSelected: _openMetadata,
                 ),
-                ShellTab.shareLinks => AppNavigationDestination(
+              if (showTrash)
+                AppNavigationRailDestination(
+                  label: l10n.trashTitle,
+                  icon: Icons.delete_outline,
+                  selectedIcon: Icons.delete,
+                  onSelected: _openTrash,
+                ),
+              if (shareLinksInMenu)
+                AppNavigationRailDestination(
                   label: l10n.shareLinks,
                   icon: Icons.link,
+                  selectedIcon: Icons.link,
+                  onSelected: _openShareLinks,
                 ),
-              },
-          ],
+              AppNavigationRailDestination(
+                label: l10n.settingsTitle,
+                icon: Icons.settings_outlined,
+                selectedIcon: Icons.settings,
+                onSelected: _openSettings,
+              ),
+            ],
+          ),
+          body: widget.navigationShell,
+          bottomNavigationBar: AppNavigationBar(
+            selectedIndex: tabs.contains(currentTab)
+                ? tabs.indexOf(currentTab)
+                : 0,
+            // Tapping the shown tab again returns it to its first page.
+            onSelected: (index) => widget.navigationShell.goBranch(
+              tabs[index].index,
+              initialLocation: tabs[index] == currentTab,
+            ),
+            destinations: [
+              for (final tab in tabs)
+                switch (tab) {
+                  ShellTab.overview => AppNavigationDestination(
+                    label: l10n.navOverview,
+                    icon: Icons.space_dashboard_outlined,
+                    selectedIcon: Icons.space_dashboard,
+                  ),
+                  ShellTab.documents => AppNavigationDestination(
+                    label: l10n.navDocuments,
+                    icon: Icons.description_outlined,
+                    selectedIcon: Icons.description,
+                  ),
+                  ShellTab.chat => AppNavigationDestination(
+                    label: l10n.navChat,
+                    icon: Icons.forum_outlined,
+                    selectedIcon: Icons.forum,
+                  ),
+                  ShellTab.calendar => AppNavigationDestination(
+                    label: l10n.navCalendar,
+                    icon: Icons.calendar_month_outlined,
+                    selectedIcon: Icons.calendar_month,
+                  ),
+                  ShellTab.metadata => AppNavigationDestination(
+                    label: l10n.metadataTitle,
+                    icon: Icons.label_outlined,
+                    selectedIcon: Icons.label,
+                  ),
+                  ShellTab.shareLinks => AppNavigationDestination(
+                    label: l10n.shareLinks,
+                    icon: Icons.link,
+                  ),
+                },
+            ],
+          ),
         ),
       ),
     );
