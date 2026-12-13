@@ -12,6 +12,7 @@ import '../data/document.dart';
 import '../data/document_metadata.dart';
 import '../data/document_query.dart';
 import '../data/documents_repository.dart';
+import 'document_sort_preference.dart';
 
 /// Holds the [DocumentQuery] the list shows. Sort, search, filters and
 /// Library selection change it here; the list reloads on every change.
@@ -19,16 +20,30 @@ class DocumentQueryController extends Notifier<DocumentQuery> {
   @override
   DocumentQuery build() {
     // A new connection starts afresh: a Library or filter of the previous
-    // Instance may not exist on the next one.
+    // Instance may not exist on the next one. The sort order is the one
+    // last picked on the device.
     ref.watch(connectedCredentialsProvider);
-    return const DocumentQuery();
+    // Patched in once the stored sort order is read, rather than rebuilt,
+    // so a filter set meanwhile (such as from the Overview) stays.
+    ref.listen(documentSortPreferenceProvider, (previous, next) {
+      final sort = next.value;
+      if ((previous?.isLoading ?? true) && sort != null) {
+        state = state.copyWith(sort: sort);
+      }
+    });
+    final stored = ref.read(documentSortPreferenceProvider).value;
+    return DocumentQuery(sort: stored ?? DocumentSort.newestCreated);
   }
 
   /// Replaces the query with what [change] makes of it.
   void update(DocumentQuery Function(DocumentQuery query) change) =>
       state = change(state);
 
-  void setSort(DocumentSort sort) => update((q) => q.copyWith(sort: sort));
+  /// Sorts the list by [sort] and keeps it for the next app start.
+  void setSort(DocumentSort sort) {
+    update((q) => q.copyWith(sort: sort));
+    unawaited(ref.read(documentSortPreferenceProvider.notifier).select(sort));
+  }
 }
 
 final documentQueryProvider =
@@ -104,6 +119,12 @@ class DocumentListController extends CursorListController<DocumentRow> {
   Future<DocumentListState> build() {
     _repository = ref.watch(documentsRepositoryProvider);
     _query = ref.watch(documentQueryProvider);
+    // Load once, in the stored sort order: until it is read the list stays
+    // loading, and the query's update to it rebuilds this.
+    final sortLoading = ref.watch(
+      documentSortPreferenceProvider.select((s) => s.isLoading),
+    );
+    if (sortLoading) return Completer<DocumentListState>().future;
     return loadFirstPage();
   }
 

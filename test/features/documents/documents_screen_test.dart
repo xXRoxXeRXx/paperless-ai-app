@@ -9,6 +9,7 @@ import 'package:paperless_ai/core/instance/instance_url.dart';
 import '../../support/fake_app_cache.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
+import '../../support/fake_preference_store.dart';
 import '../../support/test_app.dart';
 
 final _credentials = Credentials(
@@ -308,6 +309,48 @@ void main() {
       instance.requests.where(_isPage).last.uri.queryParameters['sort'],
       'title',
     );
+  });
+
+  testWidgets('the picked sort order is still there after a restart, and the '
+      'list loads once, in that order', (tester) async {
+    final instance = FakeInstance()
+      ..documents = const [
+        FakeDocument(1, title: 'Banana', created: '2026-03-01'),
+        FakeDocument(2, title: 'Apple', created: '2026-01-01'),
+      ];
+    final preferences = FakePreferenceStore();
+    Future<void> start() async {
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        instance: instance,
+        preferences: preferences,
+        store: FakeCredentialStore(_credentials),
+      );
+      await tester.tap(find.text('Documents'));
+      await tester.pumpAndSettle();
+    }
+
+    await start();
+    await tester.tap(find.byTooltip('Sort'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.ancestor(
+        of: find.text('Title A–Z'),
+        matching: find.byType(MenuItemButton),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.pumpWidget(const SizedBox());
+    instance.requests.clear();
+    await start();
+
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(top('Apple'), lessThan(top('Banana')));
+    final pages = instance.requests.where(_isPage).toList();
+    expect(pages, hasLength(1));
+    expect(pages.single.uri.queryParameters['sort'], 'title');
   });
 
   testWidgets('an empty archive says so', (tester) async {
