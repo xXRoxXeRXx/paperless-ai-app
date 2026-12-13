@@ -174,6 +174,18 @@ void main() {
         );
         await check(container);
         expect(stageOf(container), UploadStage.processingSkipped);
+        expect(itemOf(container).openableDocumentId, 7);
+      });
+
+      test('a duplicate is skipped on API v10 and opens the Document it '
+          'duplicates', () async {
+        ngx.apiVersions = {9, 10};
+        final (container, taskId) = await uploaded();
+
+        ngx.finishTaskAsDuplicate(taskId, 8);
+        await check(container);
+        expect(stageOf(container), UploadStage.processingSkipped);
+        expect(itemOf(container).openableDocumentId, 8);
       });
 
       test('a failure fails processing', () async {

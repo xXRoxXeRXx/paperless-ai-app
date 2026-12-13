@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- An upload that Paperless-ngx refuses as a duplicate shows as skipped instead of failed on Paperless-ngx 3.x with API version 10. The row now opens the Document that already holds the file, on every API version where Paperless-ngx names it (#224).
+
 ## [0.9.1] - 2026-12-13
 
 ### Added

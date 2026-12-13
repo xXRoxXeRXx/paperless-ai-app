@@ -1513,10 +1513,20 @@ class FakeNgxInstance implements HttpClientAdapter {
           'trigger_source': 'api_upload',
           'date_created': '2026-12-10T09:00:00Z',
           'status': '${task['status']}'.toLowerCase(),
-          'result_message': task['result'],
+          // v10 has no result text: a refused duplicate names the Document
+          // it duplicates in result_data and related_document_ids.
+          'result_data': switch (task['duplicate_of']) {
+            final Object id => {
+              'duplicate_of': id,
+              'duplicate_in_trash': false,
+            },
+            _ => null,
+          },
           'acknowledged': false,
           'related_document_ids': [
-            if (task['related_document'] case final Object id) int.parse('$id'),
+            if (task['duplicate_of'] ?? task['related_document']
+                case final Object id)
+              int.parse('$id'),
           ],
         },
     ]);
@@ -1527,7 +1537,8 @@ class FakeNgxInstance implements HttpClientAdapter {
   final Map<String, Map<String, Object?>> tasks = {};
 
   /// Ends the task [taskId] with [status], its [result] text and the
-  /// [relatedDocument] (a string on 2.x, a number on 3.x).
+  /// [relatedDocument] (a string on 2.x, a number on 3.x). API v10 serves
+  /// no result text.
   void finishTask(
     String taskId, {
     String status = 'SUCCESS',
@@ -1539,6 +1550,21 @@ class FakeNgxInstance implements HttpClientAdapter {
       'status': status,
       'result': result,
       'related_document': relatedDocument,
+    };
+  }
+
+  /// Ends the task [taskId] as Paperless-ngx refusing a duplicate of the
+  /// Document [documentId]: v9 says so in the result text, v10 in
+  /// `result_data.duplicate_of`.
+  void finishTaskAsDuplicate(String taskId, int documentId) {
+    final name = tasks[taskId]!['task_file_name'];
+    tasks[taskId] = {
+      ...tasks[taskId]!,
+      'status': 'FAILURE',
+      'result':
+          '$name: Not consuming $name: It is a duplicate of document '
+          '#$documentId',
+      'duplicate_of': documentId,
     };
   }
 
