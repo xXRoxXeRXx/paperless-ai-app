@@ -5,6 +5,7 @@ import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/instance/instance_type.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/instance/proxy_headers.dart';
 import 'package:paperless_ai/features/connect/presentation/connect_flow_controller.dart';
 
 import '../../support/fake_app_log_store.dart';
@@ -238,6 +239,114 @@ void main() {
       // The user can try again.
       await flow().submitUrl(FakeInstance.baseUrl);
       expect(checks, 2);
+    });
+  });
+
+  group('Proxy Headers', () {
+    const proxyHeader = ('X-Proxy-Auth', 'Basic YWxpY2U6c2VjcmV0');
+
+    test('a redirect from a proxy points to the advanced options', () async {
+      instance.proxyHeader = proxyHeader;
+
+      await flow().submitUrl(FakeInstance.baseUrl);
+
+      expect(
+        state(),
+        isA<UrlStep>()
+            .having(
+              (s) => s.requestError,
+              'requestError',
+              isA<NotPaperlessAiError>().having(
+                (e) => e.redirected,
+                'redirected',
+                isTrue,
+              ),
+            )
+            .having(
+              (s) => s.pointsToAdvancedOptions,
+              'pointsToAdvancedOptions',
+              isTrue,
+            ),
+      );
+    });
+
+    test('go with the check, the sign-in and every request after, and are '
+        'kept with the Account', () async {
+      instance.proxyHeader = proxyHeader;
+
+      await flow().submitUrl(
+        FakeInstance.baseUrl,
+        proxyHeaders: [proxyHeader, ('', '')],
+      );
+      expect(
+        state(),
+        isA<SignInStep>().having((s) => s.proxyHeaders.names, 'proxyHeaders', [
+          'X-Proxy-Auth',
+        ]),
+      );
+      await flow().submitSignIn(
+        username: FakeInstance.validUsername,
+        password: FakeInstance.validPassword,
+      );
+
+      expectConnectedAndIdle();
+      expect(instance.requests, isNotEmpty);
+      for (final request in instance.requests) {
+        expect(request.headers['X-Proxy-Auth'], proxyHeader.$2);
+      }
+      expect(store.stored!.proxyHeaders.headers, {
+        'X-Proxy-Auth': proxyHeader.$2,
+      });
+    });
+
+    test('also through the 2FA prompt', () async {
+      instance.proxyHeader = proxyHeader;
+      instance.twoFactorRequired = true;
+
+      await flow().submitUrl(FakeInstance.baseUrl, proxyHeaders: [proxyHeader]);
+      await flow().submitSignIn(
+        username: FakeInstance.validUsername,
+        password: FakeInstance.validPassword,
+      );
+      expect(
+        state(),
+        isA<TwoFactorStep>().having(
+          (s) => s.proxyHeaders.isNotEmpty,
+          'proxyHeaders',
+          isTrue,
+        ),
+      );
+      await flow().submitTwoFactor(FakeInstance.validTwoFactorCode);
+
+      expectConnectedAndIdle();
+      expect(store.stored!.proxyHeaders.names, ['X-Proxy-Auth']);
+    });
+
+    test('that cannot be sent stay on the URL step before anything is sent, '
+        'until edited', () async {
+      await flow().submitUrl(
+        FakeInstance.baseUrl,
+        proxyHeaders: [('Authorization', 'Basic abc')],
+      );
+
+      expect(
+        state(),
+        isA<UrlStep>()
+            .having(
+              (s) => s.proxyHeadersError?.problem,
+              'problem',
+              ProxyHeaderProblem.reservedName,
+            )
+            .having(
+              (s) => s.pointsToAdvancedOptions,
+              'pointsToAdvancedOptions',
+              isTrue,
+            ),
+      );
+      expect(instance.requests, isEmpty);
+
+      flow().urlEdited();
+      expect((state() as UrlStep).proxyHeadersError, isNull);
     });
   });
 
@@ -581,7 +690,10 @@ class _FailingCheck extends ConnectionController {
   final void Function() onCheck;
 
   @override
-  Future<InstanceType> checkInstance(InstanceUrl url) async {
+  Future<InstanceType> checkInstance(
+    InstanceUrl url, {
+    ProxyHeaders proxyHeaders = ProxyHeaders.none,
+  }) async {
     onCheck();
     throw failure;
   }

@@ -306,6 +306,92 @@ void main() {
       expect(store.stored!.url.isPlainHttp, isTrue);
     });
 
+    testWidgets('open by themselves when a proxy redirects, and connect '
+        'once its Proxy Header is added', (tester) async {
+      final instance = FakeInstance()
+        ..proxyHeader = ('X-Proxy-Auth', 'Basic YWxpY2U6c2VjcmV0');
+      final store = FakeCredentialStore();
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        instance: instance,
+        store: store,
+      );
+      await _openConnectFlow(tester);
+
+      await _enterUrl(tester, FakeInstance.baseUrl);
+      expect(find.textContaining('This address redirects'), findsOneWidget);
+      expect(find.text('Proxy headers'), findsOneWidget);
+      expect(
+        find.textContaining('Authelia or Cloudflare Access'),
+        findsOneWidget,
+      );
+
+      final add = find.text('Add header');
+      await tester.ensureVisible(add);
+      await tester.pumpAndSettle();
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      await tester.enterText(_textFieldLabeled('Header name'), 'X-Proxy-Auth');
+      await tester.enterText(
+        _textFieldLabeled('Value'),
+        'Basic YWxpY2U6c2VjcmV0',
+      );
+      expect(
+        tester
+            .widget<EditableText>(
+              find.descendant(
+                of: _textFieldLabeled('Value'),
+                matching: find.byType(EditableText),
+              ),
+            )
+            .obscureText,
+        isTrue,
+      );
+      expect(find.textContaining('This address redirects'), findsNothing);
+
+      await tester.ensureVisible(find.text('Next'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      expect(find.text('Step 2 of 2'), findsOneWidget);
+      await _signIn(tester);
+
+      expect(store.stored!.proxyHeaders.headers, {
+        'X-Proxy-Auth': 'Basic YWxpY2U6c2VjcmV0',
+      });
+    });
+
+    testWidgets('explain a Proxy Header that cannot be sent, and drop it '
+        'when removed', (tester) async {
+      final instance = FakeInstance();
+      await pumpTestApp(tester, locale: const Locale('en'), instance: instance);
+      await _openConnectFlow(tester);
+      await tester.tap(find.text('Advanced sign-in options'));
+      await tester.pumpAndSettle();
+      final add = find.text('Add header');
+      await tester.ensureVisible(add);
+      await tester.pumpAndSettle();
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      await tester.enterText(_textFieldLabeled('Header name'), 'Authorization');
+      await tester.enterText(_textFieldLabeled('Value'), 'Basic abc');
+      await tester.enterText(_urlField, FakeInstance.baseUrl);
+      await tester.testTextInput.receiveAction(TextInputAction.next);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('The app sets “Authorization” itself.'),
+        findsOneWidget,
+      );
+      expect(instance.requests, isEmpty);
+
+      await tester.tap(find.byTooltip('Remove header'));
+      await tester.pumpAndSettle();
+      expect(_textFieldLabeled('Header name'), findsNothing);
+      expect(find.textContaining('itself.'), findsNothing);
+    });
+
     testWidgets('are translated to German', (tester) async {
       await pumpTestApp(tester, locale: const Locale('de'));
       await tester.tap(find.text('Mit einer Instanz verbinden'));

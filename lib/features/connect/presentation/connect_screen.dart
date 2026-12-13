@@ -40,6 +40,10 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
   /// this flow only: a stored `http://` Account needs no switch.
   bool _allowLocalHttp = false;
 
+  /// The Proxy Header rows of the advanced sign-in options, kept while
+  /// this screen is open so Change URL offers them again.
+  final _proxyHeaders = <ProxyHeaderFields>[];
+
   ConnectFlowController get _flow =>
       ref.read(connectFlowControllerProvider.notifier);
 
@@ -50,6 +54,9 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     _passwordController.dispose();
     _twoFactorController.dispose();
     _tokenController.dispose();
+    for (final fields in _proxyHeaders) {
+      fields.dispose();
+    }
     super.dispose();
   }
 
@@ -64,8 +71,22 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     if (next is! TwoFactorStep) _twoFactorController.clear();
   }
 
-  void _submitUrl() =>
-      _flow.submitUrl(_urlController.text, allowLocalHttp: _allowLocalHttp);
+  void _submitUrl() => _flow.submitUrl(
+    _urlController.text,
+    allowLocalHttp: _allowLocalHttp,
+    proxyHeaders: [for (final fields in _proxyHeaders) fields.entry],
+  );
+
+  void _addProxyHeader() =>
+      setState(() => _proxyHeaders.add(ProxyHeaderFields()));
+
+  void _removeProxyHeader(int index) {
+    final removed = _proxyHeaders[index];
+    setState(() => _proxyHeaders.removeAt(index));
+    // Its fields let go of the controllers only once they are rebuilt.
+    WidgetsBinding.instance.addPostFrameCallback((_) => removed.dispose());
+    _flow.urlEdited();
+  }
 
   void _setAllowLocalHttp(bool value) {
     setState(() => _allowLocalHttp = value);
@@ -158,6 +179,9 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                       onEdited: _flow.urlEdited,
                       allowLocalHttp: _allowLocalHttp,
                       onAllowLocalHttpChanged: _setAllowLocalHttp,
+                      proxyHeaders: _proxyHeaders,
+                      onAddProxyHeader: _addProxyHeader,
+                      onRemoveProxyHeader: _removeProxyHeader,
                     ),
                     SignInStep() => ConnectSignInStep(
                       flow: flow,

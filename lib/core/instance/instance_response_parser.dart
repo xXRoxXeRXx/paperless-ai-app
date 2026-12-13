@@ -139,7 +139,9 @@ InstanceError mapHttpError({
   required DateTime Function() now,
 }) {
   final code = json is Map ? json['code'] as String? : null;
-  if (status >= 300 && status < 400) return const NotPaperlessAiError();
+  if (status >= 300 && status < 400) {
+    return const NotPaperlessAiError(redirected: true);
+  }
   if (status >= 500) return InternalError(statusCode: status);
   return switch (status) {
     401 => UnauthorizedError(code: code),

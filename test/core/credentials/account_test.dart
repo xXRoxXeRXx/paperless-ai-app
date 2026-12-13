@@ -52,6 +52,51 @@ void main() {
       });
     }
 
+    test('Proxy Headers survive saving and loading', () {
+      final account = Account(
+        id: 'p1',
+        credentials: Credentials(
+          url: InstanceUrl.parse('https://paperless.example'),
+          apiKey: 'key',
+          proxyHeaders: ProxyHeaders.parse([('X-Proxy-Auth', 'Basic abc')]),
+        ),
+      );
+
+      final json = account.toJson();
+      final loaded = Account.tryParse(json)!;
+
+      expect(json['proxyHeaders'], {'X-Proxy-Auth': 'Basic abc'});
+      expect(loaded.credentials.proxyHeaders.headers, {
+        'X-Proxy-Auth': 'Basic abc',
+      });
+    });
+
+    test('an Account stored before Proxy Headers loads without any', () {
+      final account = Account(
+        id: 'p1',
+        credentials: Credentials(
+          url: InstanceUrl.parse('https://paperless.example'),
+          apiKey: 'key',
+        ),
+      );
+
+      final json = account.toJson();
+
+      expect(json.containsKey('proxyHeaders'), isFalse);
+      expect(Account.tryParse(json)!.credentials.proxyHeaders.isEmpty, isTrue);
+    });
+
+    test('credentials never print a Proxy Header value', () {
+      final credentials = Credentials(
+        url: InstanceUrl.parse('https://paperless.example'),
+        apiKey: 'key',
+        proxyHeaders: ProxyHeaders.parse([('X-Proxy-Auth', 'Basic abc')]),
+      );
+
+      expect(credentials.toString(), contains('X-Proxy-Auth'));
+      expect(credentials.toString(), isNot(contains('Basic abc')));
+    });
+
     test('credentials never print their secret', () {
       final credentials = Credentials(
         url: InstanceUrl.parse('https://ngx.example'),

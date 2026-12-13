@@ -200,6 +200,30 @@
   "@connectAllowLocalHttpHelp": {
     "description": "Explanation under the Allow local HTTP switch."
   },
+  "connectProxyHeaders": "Proxy headers",
+  "@connectProxyHeaders": {
+    "description": "Group in Advanced sign-in options: request headers for a reverse proxy in front of the Instance. Also the Instance page row listing them."
+  },
+  "connectProxyHeadersHelp": "Only if a reverse proxy such as Authelia or Cloudflare Access checks its own credentials in front of your Instance. The app sends these headers with every request and keeps them in the device's secure storage.",
+  "@connectProxyHeadersHelp": {
+    "description": "Explanation under the Proxy headers group."
+  },
+  "connectProxyHeaderName": "Header name",
+  "@connectProxyHeaderName": {
+    "description": "Label of the name field of one proxy header."
+  },
+  "connectProxyHeaderValue": "Value",
+  "@connectProxyHeaderValue": {
+    "description": "Label of the value field of one proxy header."
+  },
+  "connectProxyHeaderAdd": "Add header",
+  "@connectProxyHeaderAdd": {
+    "description": "Button that adds a row for one more proxy header."
+  },
+  "connectProxyHeaderRemove": "Remove header",
+  "@connectProxyHeaderRemove": {
+    "description": "Tooltip of the button that removes one proxy header row."
+  },
   "connectNext": "Next",
   "@connectNext": {
     "description": "Button that goes to the next step."
@@ -427,6 +451,50 @@
   "errorNotPaperlessAi": "This address does not look like Paperless-AI or Paperless-ngx. Check the URL, and that no login page sits in front of it.",
   "@errorNotPaperlessAi": {
     "description": "Error: response is not a Paperless-AI API."
+  },
+  "errorRedirected": "This address redirects, probably to the sign-in page of a reverse proxy. If one guards your Instance, add the headers it checks under Proxy headers in Advanced sign-in options.",
+  "@errorRedirected": {
+    "description": "Error: the Instance answered with a redirect, most likely a proxy sign-in page."
+  },
+  "errorProxyHeaderIncomplete": "Each proxy header needs a name and a value.",
+  "@errorProxyHeaderIncomplete": {
+    "description": "Error: a proxy header row has a name or a value only."
+  },
+  "errorProxyHeaderInvalidName": "“{name}” is not a valid header name.",
+  "@errorProxyHeaderInvalidName": {
+    "description": "Error: the proxy header name contains characters not allowed in HTTP header names.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "errorProxyHeaderReserved": "The app sets “{name}” itself. Use another header name and let your proxy map it.",
+  "@errorProxyHeaderReserved": {
+    "description": "Error: the proxy header name is one the app sends itself, such as Authorization.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "errorProxyHeaderDuplicate": "“{name}” is entered twice.",
+  "@errorProxyHeaderDuplicate": {
+    "description": "Error: two proxy headers have the same name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "errorProxyHeaderInvalidValue": "The value of “{name}” must be one line of plain text without special characters.",
+  "@errorProxyHeaderInvalidValue": {
+    "description": "Error: the proxy header value has line breaks or non-ASCII characters.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "errorUnsupportedVersion": "This Instance runs Paperless-AI {found}. The app needs Paperless-AI {minimum} or newer.",
   "@errorUnsupportedVersion": {

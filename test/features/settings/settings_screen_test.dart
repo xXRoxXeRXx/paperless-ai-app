@@ -418,6 +418,41 @@ void main() {
       expect(find.text('Unencrypted (HTTP)'), findsNothing);
     });
 
+    testWidgets('the Instance page names the Proxy Headers in use, never '
+        'their values', (tester) async {
+      tallScreen(tester);
+      final instance = FakeInstance()
+        ..proxyHeader = ('X-Proxy-Auth', 'Basic secret');
+      await startConnected(
+        tester,
+        instance: instance,
+        store: FakeCredentialStore(
+          Credentials(
+            url: InstanceUrl.parse(FakeInstance.baseUrl),
+            apiKey: FakeInstance.validKey,
+            proxyHeaders: ProxyHeaders.parse([
+              ('X-Proxy-Auth', 'Basic secret'),
+            ]),
+          ),
+        ),
+      );
+      await openInstance(tester);
+
+      expect(find.text('Proxy headers'), findsOneWidget);
+      expect(find.text('X-Proxy-Auth'), findsOneWidget);
+      expect(find.textContaining('Basic secret'), findsNothing);
+    });
+
+    testWidgets('the Instance page has no Proxy Headers row without them', (
+      tester,
+    ) async {
+      tallScreen(tester);
+      await startConnected(tester);
+      await openInstance(tester);
+
+      expect(find.text('Proxy headers'), findsNothing);
+    });
+
     testWidgets(
       'the active account row opens the Instance page with account '
       'header, Sign out above instance details, capabilities and check again',

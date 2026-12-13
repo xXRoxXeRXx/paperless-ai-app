@@ -47,6 +47,29 @@ void main() {
     );
   });
 
+  test('the clients of an Account send its Proxy Headers', () async {
+    final ngx = FakeNgxInstance();
+    final credentials = Credentials(
+      url: InstanceUrl.parse(FakeNgxInstance.baseUrl),
+      apiKey: FakeNgxInstance.validToken,
+      instanceType: InstanceType.paperlessNgx,
+      proxyHeaders: ProxyHeaders.parse([('X-Proxy-Auth', 'Basic abc')]),
+    );
+    final container = testContainer(
+      httpAdapter: ngx,
+      store: FakeCredentialStore(credentials),
+    );
+    await container.read(connectionControllerProvider.future);
+
+    await container
+        .read(paperlessNgxClientProvider)!
+        .getJson('/api/ui_settings/');
+
+    final headers = ngx.requests.single.headers;
+    expect(headers['X-Proxy-Auth'], 'Basic abc');
+    expect(headers['authorization'], 'Token ${FakeNgxInstance.validToken}');
+  });
+
   test('disconnected, there is no client and no credentials', () async {
     final container = testContainer(store: FakeCredentialStore());
     await container.read(connectionControllerProvider.future);

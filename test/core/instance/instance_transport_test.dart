@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_transport.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/instance/proxy_headers.dart';
 
 const _baseUrl = 'https://archive.example.com';
 
@@ -114,6 +115,41 @@ void main() {
         () => InstanceUrl.parse('http://archive.example.com'),
         throwsA(isA<InsecureUrlError>()),
       );
+    });
+  });
+
+  group('Proxy Headers', () {
+    test('go with every request, next to the secret', () async {
+      final adapter = _Adapter((_) => _json(200, '{}'));
+      final client = InstanceTransport(
+        url: InstanceUrl.parse(_baseUrl),
+        protocol: const _TestProtocol(),
+        proxyHeaders: ProxyHeaders.parse([('X-Proxy-Auth', 'Basic abc')]),
+        httpAdapter: adapter,
+      );
+
+      await client.send('GET', '/api/things');
+      await client.getBinary('/api/file');
+
+      for (final request in adapter.requests) {
+        expect(request.headers['X-Proxy-Auth'], 'Basic abc');
+        expect(request.headers['x-secret'], 'top-secret');
+      }
+      expect(adapter.requests.first.uri.toString(), isNot(contains('abc')));
+    });
+
+    test('never replace a header of the protocol', () async {
+      final adapter = _Adapter((_) => _json(200, '{}'));
+      final client = InstanceTransport(
+        url: InstanceUrl.parse(_baseUrl),
+        protocol: const _TestProtocol(),
+        proxyHeaders: ProxyHeaders.parse([('x-secret', 'from-the-proxy')]),
+        httpAdapter: adapter,
+      );
+
+      await client.send('GET', '/api/things');
+
+      expect(adapter.requests.single.headers['x-secret'], 'top-secret');
     });
   });
 

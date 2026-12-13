@@ -9,6 +9,7 @@ import 'instance_download.dart';
 import 'instance_error.dart';
 import 'instance_response_parser.dart' as parser;
 import 'instance_url.dart';
+import 'proxy_headers.dart';
 
 /// A file the Instance sent (a thumbnail or a Document file).
 class InstanceBinary {
@@ -106,6 +107,8 @@ abstract class InstanceProtocol {
 /// * The secret goes only in a header, from [InstanceProtocol.headers]. No
 ///   logging interceptor is installed, so neither headers nor bodies are
 ///   printed.
+/// * The Account's [ProxyHeaders] go with every request (ADR 0005). They
+///   never replace a header of the protocol or of the request.
 /// * Every failure is thrown as an [InstanceError], or
 ///   [InstanceRequestCancelled] when the caller cancelled; an HTML page
 ///   instead of a file is [NotPaperlessAiError].
@@ -113,6 +116,7 @@ class InstanceTransport {
   InstanceTransport({
     required this.url,
     required this._protocol,
+    ProxyHeaders proxyHeaders = ProxyHeaders.none,
     HttpClientAdapter? httpAdapter,
     Duration timeout = const Duration(seconds: 15),
     this._onError,
@@ -129,7 +133,7 @@ class InstanceTransport {
            maxRedirects: 0,
            responseType: ResponseType.plain,
            validateStatus: (_) => true,
-           headers: _protocol.headers,
+           headers: {...proxyHeaders.headers, ..._protocol.headers},
          ),
        ) {
     if (httpAdapter != null) _dio.httpClientAdapter = httpAdapter;

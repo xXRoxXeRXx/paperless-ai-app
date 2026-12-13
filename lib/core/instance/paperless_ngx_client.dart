@@ -43,6 +43,7 @@ class PaperlessNgxClient {
   PaperlessNgxClient({
     required this.url,
     String? token,
+    ProxyHeaders proxyHeaders = ProxyHeaders.none,
     HttpClientAdapter? httpAdapter,
     Duration timeout = const Duration(seconds: 15),
     void Function(String method, String path, InstanceError error)? onError,
@@ -51,6 +52,7 @@ class PaperlessNgxClient {
     _transport = InstanceTransport(
       url: url,
       protocol: _protocol,
+      proxyHeaders: proxyHeaders,
       httpAdapter: httpAdapter,
       timeout: timeout,
       onError: onError,
@@ -67,6 +69,7 @@ class PaperlessNgxClient {
   }) : this(
          url: credentials.url,
          token: credentials.apiKey,
+         proxyHeaders: credentials.proxyHeaders,
          httpAdapter: httpAdapter,
          onError: onError,
          now: now,

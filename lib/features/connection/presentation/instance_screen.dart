@@ -18,7 +18,8 @@ import '../../../core/widgets/user_avatar.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
 /// The connected account and Instance: account header, signing out, Instance
-/// details (address, Instance Type with archive mode, version), detected
+/// details (address, the names of its Proxy Headers, Instance Type with
+/// archive mode, version), detected
 /// Capabilities, and a "check again" action. Opened from the active Account
 /// row of Accounts.
 ///
@@ -40,6 +41,9 @@ class InstanceScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final url = ref.watch(connectedInstanceUrlProvider) ?? '';
+    final proxyHeaderNames =
+        ref.watch(connectedCredentialsProvider)?.proxyHeaders.names ??
+        const <String>[];
     final state = ref.watch(capabilitiesProvider);
     final failed = state.detectionFailed;
     final caps = state.current;
@@ -77,6 +81,15 @@ class InstanceScreen extends ConsumerWidget {
                     ),
                     title: l10n.connectionUnencrypted,
                     subtitle: l10n.connectionUnencryptedHelp,
+                  ),
+                if (proxyHeaderNames.isNotEmpty)
+                  AppListItem(
+                    leading: const AppListLeading.tonalIcon(
+                      Icons.vpn_key_outlined,
+                      tone: _tone,
+                    ),
+                    title: l10n.connectProxyHeaders,
+                    subtitle: proxyHeaderNames.join(', '),
                   ),
                 if (failed)
                   AppListItem(

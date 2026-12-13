@@ -34,12 +34,32 @@ sealed class ConnectFlowState {
   ConnectStage get stage;
 }
 
-/// Step 1: the user types the Instance URL.
+/// Step 1: the user types the Instance URL and, under the advanced
+/// sign-in options, any Proxy Headers.
 final class UrlStep extends ConnectFlowState {
-  const UrlStep({super.busy, super.requestError, this.urlError});
+  const UrlStep({
+    super.busy,
+    super.requestError,
+    this.urlError,
+    this.proxyHeadersError,
+  });
 
   /// Why the typed URL was refused before anything was sent.
   final InstanceError? urlError;
+
+  /// Why the typed Proxy Headers were refused before anything was sent.
+  final InvalidProxyHeaderError? proxyHeadersError;
+
+  /// Whether an error names something under the advanced sign-in options,
+  /// so they should open: the Allow local HTTP switch, a Proxy Header, or
+  /// a redirect that a reverse proxy's missing Proxy Headers may cause.
+  bool get pointsToAdvancedOptions =>
+      urlError is LocalHttpNotAllowedError ||
+      proxyHeadersError != null ||
+      switch (requestError) {
+        NotPaperlessAiError(redirected: true) => true,
+        _ => false,
+      };
 
   @override
   ConnectStage get stage => ConnectStage.instanceUrl;
@@ -50,11 +70,16 @@ sealed class InstanceCheckedStep extends ConnectFlowState {
   const InstanceCheckedStep({
     required this.url,
     required this.instanceType,
+    this.proxyHeaders = ProxyHeaders.none,
     super.busy,
     super.requestError,
   });
 
   final InstanceUrl url;
+
+  /// The Proxy Headers [url] was checked with; every later request and the
+  /// Account carry them. Secret values.
+  final ProxyHeaders proxyHeaders;
 
   /// What the check found at [url]; shown so the user can confirm it.
   final InstanceType instanceType;
@@ -68,6 +93,7 @@ final class SignInStep extends InstanceCheckedStep {
   const SignInStep({
     required super.url,
     required super.instanceType,
+    super.proxyHeaders,
     super.busy,
     super.requestError,
     this.method = SignInMethod.password,
@@ -103,6 +129,7 @@ final class SignInStep extends InstanceCheckedStep {
   }) => SignInStep(
     url: url,
     instanceType: instanceType,
+    proxyHeaders: proxyHeaders,
     busy: busy,
     requestError: requestError,
     method: method ?? this.method,
@@ -149,6 +176,7 @@ final class TwoFactorStep extends InstanceCheckedStep {
   const TwoFactorStep({
     required super.url,
     required super.instanceType,
+    super.proxyHeaders,
     required this.challenge,
     super.busy,
     super.requestError,
@@ -175,6 +203,7 @@ final class TwoFactorStep extends InstanceCheckedStep {
   }) => TwoFactorStep(
     url: url,
     instanceType: instanceType,
+    proxyHeaders: proxyHeaders,
     challenge: challenge,
     busy: busy,
     requestError: requestError,
@@ -183,8 +212,8 @@ final class TwoFactorStep extends InstanceCheckedStep {
 
   @override
   String toString() =>
-      'TwoFactorStep(url: $url, challenge: <redacted>, busy: $busy, '
-      'requestError: $requestError, codeMissing: $codeMissing)';
+      'TwoFactorStep(url: $url, $proxyHeaders, challenge: <redacted>, '
+      'busy: $busy, requestError: $requestError, codeMissing: $codeMissing)';
 }
 
 /// Runs the connect flow: Instance URL check (which also finds the Instance
@@ -203,11 +232,15 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
   ConnectionController get _connection =>
       ref.read(connectionControllerProvider.notifier);
 
-  /// Parses [input] and checks it reaches a usable Instance; moves to the
-  /// sign-in step when it does. [allowLocalHttp] is the switch in the
-  /// advanced sign-in options: it lets an `http://` address to a local
-  /// host through.
-  Future<void> submitUrl(String input, {bool allowLocalHttp = false}) async {
+  /// Parses [input] and [proxyHeaders] (one `(name, value)` pair per row)
+  /// and checks they reach a usable Instance; moves to the sign-in step
+  /// when they do. [allowLocalHttp] is the switch in the advanced sign-in
+  /// options: it lets an `http://` address to a local host through.
+  Future<void> submitUrl(
+    String input, {
+    bool allowLocalHttp = false,
+    Iterable<(String, String)> proxyHeaders = const [],
+  }) async {
     if (state is! UrlStep || state.busy) return;
     final InstanceUrl url;
     try {
@@ -216,11 +249,20 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
       state = UrlStep(urlError: e);
       return;
     }
+    final ProxyHeaders headers;
+    try {
+      headers = ProxyHeaders.parse(proxyHeaders);
+    } on InvalidProxyHeaderError catch (e) {
+      state = UrlStep(proxyHeadersError: e);
+      return;
+    }
 
     state = const UrlStep(busy: true);
     try {
-      final type = await _connection.checkInstance(url);
-      if (ref.mounted) state = SignInStep(url: url, instanceType: type);
+      final type = await _connection.checkInstance(url, proxyHeaders: headers);
+      if (ref.mounted) {
+        state = SignInStep(url: url, instanceType: type, proxyHeaders: headers);
+      }
     } on InstanceError catch (e) {
       if (ref.mounted) state = UrlStep(requestError: e);
     } on Object catch (e) {
@@ -229,12 +271,16 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
     }
   }
 
-  /// The user changed the typed URL: an error about the URL checked
-  /// before no longer applies to it, so it goes until the next check.
+  /// The user changed the typed URL or Proxy Headers: an error about what
+  /// was checked before no longer applies, so it goes until the next check.
   void urlEdited() {
     final current = state;
     if (current is! UrlStep || current.busy) return;
-    if (current.urlError == null && current.requestError == null) return;
+    if (current.urlError == null &&
+        current.proxyHeadersError == null &&
+        current.requestError == null) {
+      return;
+    }
     state = const UrlStep();
   }
 
@@ -267,6 +313,7 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
             url: current.url,
             username: name,
             password: password,
+            proxyHeaders: current.proxyHeaders,
           );
           challenge = switch (result) {
             SignInSuccess() => null,
@@ -277,6 +324,7 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
             url: current.url,
             username: name,
             password: password,
+            proxyHeaders: current.proxyHeaders,
           );
           challenge = connected
               ? null
@@ -288,6 +336,7 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
             : TwoFactorStep(
                 url: current.url,
                 instanceType: current.instanceType,
+                proxyHeaders: current.proxyHeaders,
                 challenge: challenge,
               );
       }
@@ -328,6 +377,7 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
             url: current.url,
             ticket: ticket,
             code: trimmed,
+            proxyHeaders: current.proxyHeaders,
           );
         case CredentialsChallenge(:final username, :final password):
           final connected = await _connection.signInToPaperlessNgx(
@@ -335,6 +385,7 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
             username: username,
             password: password,
             code: trimmed,
+            proxyHeaders: current.proxyHeaders,
           );
           // Asked for a code again although one was sent: a wrong code.
           if (!connected) throw const InvalidTwoFactorCodeError();
@@ -343,6 +394,7 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
         state = SignInStep(
           url: current.url,
           instanceType: current.instanceType,
+          proxyHeaders: current.proxyHeaders,
         );
       }
       return true;
@@ -381,6 +433,7 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
           url: current.url,
           apiKey: trimmed,
           instanceType: current.instanceType,
+          proxyHeaders: current.proxyHeaders,
         ),
       );
       if (ref.mounted) state = current.withStatus();
@@ -425,7 +478,11 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
   void returnToCredentials() {
     final current = state;
     if (current is! TwoFactorStep || current.busy) return;
-    state = SignInStep(url: current.url, instanceType: current.instanceType);
+    state = SignInStep(
+      url: current.url,
+      instanceType: current.instanceType,
+      proxyHeaders: current.proxyHeaders,
+    );
   }
 
   /// Back to an empty URL step, dropping any 2FA challenge.

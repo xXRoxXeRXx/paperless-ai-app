@@ -81,7 +81,7 @@ Text fields first, then the choices as rows in an `AppSegmentedList` under an `A
 
 As in Connect: the step label in `labelLarge` `primary`, a step indicator on colour roles without a frame, the step title in `headlineSmall`, the main action filled and Back a text button.
 
-Connect's URL step has a collapsed Advanced sign-in options section (`ExpansionTile`, no borders, flush with the field) under the URL field. It holds one `AppSwitchListItem`, Allow local HTTP, whose supporting text says what it allows and what it costs. The section opens by itself when an error names the switch.
+Connect's URL step has a collapsed Advanced sign-in options section (`ExpansionTile`, no borders, flush with the field) under the URL field. It holds an `AppSwitchListItem`, Allow local HTTP, whose supporting text says what it allows and what it costs, then the Proxy Headers: a `titleSmall` heading and a `bodySmall` explanation in `onSurfaceVariant`, one row per header (a monospace name field above an obscured monospace value field, with a trailing remove `AppIconButton`), an error line in `error` when a header cannot be sent, and a text `AppButton` Add header. The section opens by itself when an error names something in it, including a redirect from a proxy. The Instance page lists the names of an Account's Proxy Headers in one row, never their values.
 
 ### Sheets
 

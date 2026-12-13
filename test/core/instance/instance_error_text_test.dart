@@ -106,4 +106,33 @@ void main() {
       'Erweiterte Anmeldeoptionen „Lokales HTTP erlauben“ ein.',
     );
   });
+
+  group('Proxy Headers', () {
+    test('a redirect points to the Proxy Headers, in English and German', () {
+      const error = NotPaperlessAiError(redirected: true);
+
+      expect(instanceErrorText(en, error), contains('Proxy headers'));
+      expect(instanceErrorText(de, error), contains('Proxy-Header'));
+      expect(
+        instanceErrorText(en, const NotPaperlessAiError()),
+        startsWith('This address does not look like Paperless-AI'),
+      );
+    });
+
+    test('every problem names the header', () {
+      for (final problem in ProxyHeaderProblem.values) {
+        final error = InvalidProxyHeaderError(problem, 'X-Proxy-Auth');
+        final text = instanceErrorText(en, error);
+        final german = instanceErrorText(de, error);
+
+        if (problem == ProxyHeaderProblem.incomplete) {
+          expect(text, 'Each proxy header needs a name and a value.');
+          expect(german, isNotEmpty);
+        } else {
+          expect(text, contains('X-Proxy-Auth'));
+          expect(german, contains('X-Proxy-Auth'));
+        }
+      }
+    });
+  });
 }

@@ -47,7 +47,9 @@ InstanceError mapPaperlessNgxHttpError({
 }) {
   // Django redirects to its login page or to add a missing trailing slash;
   // a proxy login redirects as well. None of them is an answer to use.
-  if (status >= 300 && status < 400) return const NotPaperlessAiError();
+  if (status >= 300 && status < 400) {
+    return const NotPaperlessAiError(redirected: true);
+  }
   if (status >= 500) return InternalError(statusCode: status);
   final message = paperlessNgxErrorMessage(json);
   return switch (status) {

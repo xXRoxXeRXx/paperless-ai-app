@@ -78,6 +78,10 @@ In code, the Recent Searches of an Account are its search history (SearchHistory
 A user-defined, typed metadata field (text, number, amount, date, yes/no, link, choice or Document link) that the Instance keeps per Library in the Built-in Archive, or takes from Paperless-ngx in Companion Mode. The app shows a Document's Custom Fields read-only.
 _Avoid_: Extra field, attribute, property
 
+**Proxy Header**:
+A request header the user enters for an Account, sent with every request to its Instance so a reverse proxy in front of the Instance (such as Authelia or Cloudflare Access) lets the app through. Stored with the API Key or API Token; the Instance itself never reads it.
+_Avoid_: Custom header, extra header, proxy auth
+
 **API Key**:
 A personal, revocable credential issued by a Paperless-AI Instance that authorises the app to act with a limited set of permissions.
 _Avoid_: Token (that is the API Token of Paperless-ngx), password

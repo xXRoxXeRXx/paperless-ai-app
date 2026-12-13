@@ -67,6 +67,8 @@ class Account {
     'url': credentials.url.toString(),
     'apiKey': credentials.apiKey,
     'instanceType': credentials.instanceType.name,
+    if (credentials.proxyHeaders.isNotEmpty)
+      'proxyHeaders': credentials.proxyHeaders.toJson(),
     if (username != null) 'username': username,
     if (displayName != null) 'displayName': displayName,
   };
@@ -88,6 +90,8 @@ class Account {
             apiKey: apiKey,
             // Missing on Accounts stored before Instance Types existed.
             instanceType: InstanceType.fromName(json['instanceType']),
+            // Missing on Accounts stored before Proxy Headers existed.
+            proxyHeaders: ProxyHeaders.stored(json['proxyHeaders']),
           ),
           username: json['username'] is String
               ? json['username'] as String

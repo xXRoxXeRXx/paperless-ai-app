@@ -27,6 +27,38 @@ final class LocalHttpNotAllowedError extends InstanceError {
   const LocalHttpNotAllowedError();
 }
 
+/// What is wrong with a Proxy Header the user entered.
+enum ProxyHeaderProblem {
+  /// A name without a value, or a value without a name.
+  incomplete,
+
+  /// The name is no valid HTTP header name.
+  invalidName,
+
+  /// The name is one the app sets itself, such as `Authorization`.
+  reservedName,
+
+  /// The name was entered twice.
+  duplicateName,
+
+  /// The value is not one line of visible text.
+  invalidValue,
+}
+
+/// A Proxy Header the user entered cannot be sent. Carries the header's
+/// [name], never its value.
+final class InvalidProxyHeaderError extends InstanceError {
+  const InvalidProxyHeaderError(this.problem, this.name);
+
+  final ProxyHeaderProblem problem;
+
+  /// The header's name as typed; empty when only a value was typed.
+  final String name;
+
+  @override
+  String toString() => 'InvalidProxyHeaderError(${problem.name})';
+}
+
 /// DNS lookup or TCP connection failed.
 final class UnreachableError extends InstanceError {
   const UnreachableError({this.cause});
@@ -223,7 +255,15 @@ final class InternalError extends InstanceError {
 /// or Paperless-ngx (HTML, a redirect to a login page, missing version,
 /// ...).
 final class NotPaperlessAiError extends InstanceError {
-  const NotPaperlessAiError();
+  const NotPaperlessAiError({this.redirected = false});
+
+  /// The answer was a redirect, most often a reverse proxy sending the app
+  /// to its sign-in page: Proxy Headers may be missing or wrong.
+  final bool redirected;
+
+  @override
+  String toString() =>
+      redirected ? 'NotPaperlessAiError(redirected)' : 'NotPaperlessAiError';
 }
 
 /// The Instance runs a Paperless-AI version older than [minimum].

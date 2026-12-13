@@ -114,6 +114,10 @@ class FakeInstance extends _FakeInstanceBase
   /// When true unauthenticated requests are redirected to `/login` (v3).
   bool redirectsToLogin = false;
 
+  /// When set, an auth proxy sits in front of the Instance: a request
+  /// without this header name and value is redirected to its sign-in page.
+  (String, String)? proxyHeader;
+
   /// When false, `scope_missing` answers leave the scope out of the
   /// message (the scope is only ever named there).
   bool namesMissingScope = true;
@@ -161,6 +165,16 @@ class FakeInstance extends _FakeInstanceBase
     }
     if (serverErrorStatus != null) {
       return _html(serverErrorStatus!, '<h1>Bad Gateway</h1>');
+    }
+    if (proxyHeader case (final name, final value)
+        when options.headers[name] != value) {
+      return ResponseBody.fromString(
+        '',
+        302,
+        headers: {
+          'location': ['https://auth.fake.instance/?rd=${options.uri}'],
+        },
+      );
     }
     if (redirectsToLogin) {
       return ResponseBody.fromString(
