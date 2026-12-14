@@ -5,6 +5,22 @@ import '../instance/proxy_headers.dart';
 export '../instance/instance_type.dart';
 export '../instance/proxy_headers.dart' show ProxyHeaders;
 
+/// Where the API Key (or API Token) of an Account came from.
+enum KeyOrigin {
+  /// Issued to the app by a sign-in (password, two-factor, single
+  /// sign-on): the app revokes it on sign-out and when it is replaced.
+  issued,
+
+  /// Pasted by the user, who may use it elsewhere too: the app only
+  /// removes it from the device, never revokes it.
+  pasted;
+
+  /// [issued] for anything but `pasted`: before pasted Paperless-AI API
+  /// Keys existed, every stored one came from a sign-in.
+  static KeyOrigin fromName(Object? name) =>
+      name == pasted.name ? pasted : issued;
+}
+
 /// What the app needs to talk to one Instance: its URL, its Instance Type,
 /// the secret (an API Key on Paperless-AI, an API Token on Paperless-ngx)
 /// and the Proxy Headers a reverse proxy in front of it checks.
@@ -14,6 +30,7 @@ class Credentials {
     required this.apiKey,
     this.instanceType = InstanceType.paperlessAi,
     this.proxyHeaders = ProxyHeaders.none,
+    this.keyOrigin = KeyOrigin.issued,
   });
 
   final InstanceUrl url;
@@ -28,9 +45,18 @@ class Credentials {
   /// store read them.
   final ProxyHeaders proxyHeaders;
 
+  final KeyOrigin keyOrigin;
+
+  /// Whether signing out or replacing these credentials revokes the API
+  /// Key on the Instance: only a Paperless-AI API Key the app was issued.
+  /// A pasted key belongs to the user, and Paperless-ngx has no endpoint
+  /// to revoke an API Token.
+  bool get revocable =>
+      instanceType == InstanceType.paperlessAi && keyOrigin == KeyOrigin.issued;
+
   /// Never prints the API Key or a Proxy Header's value.
   @override
   String toString() =>
-      'Credentials($url, ${instanceType.name}, apiKey: <redacted>, '
-      '$proxyHeaders)';
+      'Credentials($url, ${instanceType.name}, ${keyOrigin.name} apiKey: '
+      '<redacted>, $proxyHeaders)';
 }

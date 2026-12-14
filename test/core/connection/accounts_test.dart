@@ -7,6 +7,7 @@ import 'package:paperless_ai/core/capabilities/capabilities.dart';
 import 'package:paperless_ai/core/chat_history/chat_history_store.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
+import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/logging/app_log.dart';
 import 'package:paperless_ai/core/upload/upload_queue_store.dart';
@@ -162,6 +163,38 @@ void main() {
     expect(again.credentials.apiKey, isNot(first.credentials.apiKey));
     expect(store.accounts.accounts, hasLength(2));
     expect(instance.keys.containsKey(first.credentials.apiKey), isFalse);
+  });
+
+  test('signing in again as the same user leaves the API Key they pasted '
+      'for the replaced Account valid on the Instance', () async {
+    const pastedKey = 'pai_cccc3333_P4st3dP4st3dP4st3dP4st3d';
+    instance.keys[pastedKey] = const FakeApiKey(
+      username: FakeInstance.validUsername,
+    );
+    final container = makeContainer();
+    await container.read(connectionControllerProvider.future);
+    await controllerOf(container).connect(
+      Credentials(url: url, apiKey: pastedKey, keyOrigin: KeyOrigin.pasted),
+    );
+    final first = connectedOf(container).account;
+
+    await controllerOf(container).signIn(
+      url: url,
+      username: FakeInstance.validUsername,
+      password: FakeInstance.validPassword,
+    );
+
+    final again = connectedOf(container).account;
+    expect(again.id, first.id);
+    expect(again.credentials.apiKey, isNot(pastedKey));
+    expect(again.credentials.keyOrigin, KeyOrigin.issued);
+    expect(instance.keys.containsKey(pastedKey), isTrue);
+    expect(
+      instance.requests.where(
+        (r) => r.method == 'DELETE' && r.uri.path == '/api/auth/token',
+      ),
+      isEmpty,
+    );
   });
 
   test('switching Accounts connects with the other key without a network '

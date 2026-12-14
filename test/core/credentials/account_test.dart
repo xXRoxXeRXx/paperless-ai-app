@@ -108,4 +108,55 @@ void main() {
       expect(credentials.toString(), contains('paperlessNgx'));
     });
   });
+
+  group('Key Origin of a stored Account', () {
+    test('a pasted API Key survives saving and loading as pasted', () {
+      final account = Account(
+        id: 'a1',
+        credentials: Credentials(
+          url: InstanceUrl.parse('https://paperless.example'),
+          apiKey: 'pai_abcd1234_secret',
+          keyOrigin: KeyOrigin.pasted,
+        ),
+      );
+
+      final loaded = Account.tryParse(account.toJson())!;
+
+      expect(account.toJson()['keyOrigin'], 'pasted');
+      expect(loaded.credentials.keyOrigin, KeyOrigin.pasted);
+      expect(loaded.credentials.revocable, isFalse);
+    });
+
+    test('an Account stored before Key Origins loads as issued', () {
+      final account = Account.tryParse({
+        'id': 'a1',
+        'url': 'https://paperless.example',
+        'apiKey': 'pai_abcd1234_secret',
+      })!;
+
+      expect(account.credentials.keyOrigin, KeyOrigin.issued);
+      expect(account.credentials.revocable, isTrue);
+    });
+
+    test('an unknown Key Origin loads as issued', () {
+      final account = Account.tryParse({
+        'id': 'a1',
+        'url': 'https://paperless.example',
+        'apiKey': 'pai_abcd1234_secret',
+        'keyOrigin': 'somethingNewer',
+      })!;
+
+      expect(account.credentials.keyOrigin, KeyOrigin.issued);
+    });
+
+    test('a Paperless-ngx API Token is never revocable', () {
+      final credentials = Credentials(
+        url: InstanceUrl.parse('https://ngx.example'),
+        apiKey: '0123456789abcdef',
+        instanceType: InstanceType.paperlessNgx,
+      );
+
+      expect(credentials.revocable, isFalse);
+    });
+  });
 }

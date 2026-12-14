@@ -694,6 +694,10 @@
   "@disconnectConfirmBody": {
     "description": "Body of the sign-out confirmation dialog."
   },
+  "disconnectConfirmBodyPastedKey": "The URL, the API Key and the cached data of this account are removed from this device. App logs go with the last account. You pasted this API Key yourself, so it stays valid on the Instance: revoke it in Paperless-AI under Settings, API keys if you no longer need it.",
+  "@disconnectConfirmBodyPastedKey": {
+    "description": "Body of the sign-out confirmation dialog for an account signed in with an API Key the user pasted, which the app does not revoke."
+  },
   "accountsTitle": "Accounts",
   "@accountsTitle": {
     "description": "Title of the Accounts page, opened from the user avatar on the Overview; also the avatar's tooltip."

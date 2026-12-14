@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
+import 'package:paperless_ai/core/credentials/credentials.dart' show KeyOrigin;
 import 'package:paperless_ai/core/instance/instance_type.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
@@ -510,6 +511,7 @@ void main() {
       expectConnectedAndIdle();
       expect(store.stored!.apiKey, FakeInstance.validKey);
       expect(store.stored!.instanceType, InstanceType.paperlessAi);
+      expect(store.stored!.keyOrigin, KeyOrigin.pasted);
       expect(
         instance.requests.where((r) => r.uri.path == '/api/auth/token'),
         isEmpty,

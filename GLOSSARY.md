@@ -83,7 +83,7 @@ A request header the user enters for an Account, sent with every request to its 
 _Avoid_: Custom header, extra header, proxy auth
 
 **API Key**:
-A personal, revocable credential issued by a Paperless-AI Instance that authorises the app to act with a limited set of permissions.
+A personal, revocable credential issued by a Paperless-AI Instance that authorises the app to act with a limited set of permissions. The app gets one from a sign-in, or the user creates one in the web UI and pastes it. The app revokes only keys it was issued (on sign-out, or when signing in again as the same user replaces the Account), never one the user pasted, which may be in use elsewhere.
 _Avoid_: Token (that is the API Token of Paperless-ngx), password
 
 **API Token**:

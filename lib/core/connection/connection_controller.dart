@@ -500,9 +500,10 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
       },
     );
 
-    // Signing in again as the same user leaves the earlier key unused.
+    // Signing in again as the same user leaves the earlier key unused;
+    // a pasted one may still be in use elsewhere.
     if (replaced != null &&
-        replaced.instanceType == InstanceType.paperlessAi &&
+        replaced.revocable &&
         replaced.apiKey != credentials.apiKey) {
       await _withCredentialsClient(replaced, _signOutBestEffort);
     }
@@ -647,7 +648,8 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   }
 
   /// Signs out of the active Account: best-effort revokes its API Key on
-  /// a Paperless-AI Instance (a Paperless-ngx API Token is left as it is),
+  /// a Paperless-AI Instance when the app was issued it (a pasted API Key
+  /// and a Paperless-ngx API Token are left as they are),
   /// then deletes it with its cached data, chat history and the uploads
   /// kept for the next start. Continues with the next Account
   /// on the device; signing out of the last one also deletes the app logs
@@ -655,7 +657,7 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   Future<void> disconnect() async {
     final status = state.value;
     if (status is Connected) {
-      if (status.credentials.instanceType == InstanceType.paperlessAi) {
+      if (status.credentials.revocable) {
         await _withCredentialsClient(status.credentials, _signOutBestEffort);
       }
       final remaining = [

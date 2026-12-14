@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Sign in to a Paperless-AI Instance with a pasted API Key, for users on single sign-on without a password. The sign-in step offers it next to username and password and says where to create a key in Paperless-AI. When the Instance has password sign-in turned off, the app switches to the API Key by itself instead of showing an error with no way forward (#259).
 
 ### Changed
+- Signing out of an Account that uses a pasted Paperless-AI API Key, or signing in again as the same user, no longer revokes that key on the Instance, so scripts, other devices and other apps that use it keep working. The sign-out confirmation says that the key stays valid and where to revoke it. Keys the app was issued by a sign-in are still revoked (#262).
 - The API Token field for Paperless-ngx explains more clearly where to find the token: under My Profile in the user menu, where it can also be generated (#259).
 
 ## [0.9.2] - 2026-12-13

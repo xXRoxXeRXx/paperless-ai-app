@@ -6,6 +6,7 @@ import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/capabilities/capabilities_text.dart';
 import '../../../core/connection/connection_controller.dart';
+import '../../../core/credentials/credentials.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/instance/session_info.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -237,10 +238,18 @@ class _SignOutRow extends StatelessWidget {
     // Signing out may replace this screen before it ends: read through the
     // container, which outlives it.
     final container = ProviderScope.containerOf(context, listen: false);
+    final credentials = container.read(connectedCredentialsProvider);
+    // A pasted Paperless-AI API Key is not revoked: say where to do that.
+    final keepsPastedKey =
+        credentials != null &&
+        credentials.instanceType == InstanceType.paperlessAi &&
+        credentials.keyOrigin == KeyOrigin.pasted;
     final confirmed = await showAppConfirmDialog(
       context,
       title: l10n.disconnectConfirmTitle,
-      body: l10n.disconnectConfirmBody,
+      body: keepsPastedKey
+          ? l10n.disconnectConfirmBodyPastedKey
+          : l10n.disconnectConfirmBody,
       confirmLabel: l10n.disconnectButton,
     );
     if (!confirmed) return;

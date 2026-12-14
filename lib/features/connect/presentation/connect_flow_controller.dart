@@ -538,6 +538,7 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
           apiKey: trimmed,
           instanceType: current.instanceType,
           proxyHeaders: current.proxyHeaders,
+          keyOrigin: KeyOrigin.pasted,
         ),
       );
       if (ref.mounted) state = current.withStatus();

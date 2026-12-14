@@ -485,6 +485,49 @@ void main() {
   });
 
   group('disconnect Instance sign-out', () {
+    test('leaves a pasted API Key valid on the Instance and only removes it '
+        'from the device', () async {
+      store.stored = Credentials(
+        url: InstanceUrl.parse(FakeInstance.baseUrl),
+        apiKey: FakeInstance.validKey,
+        keyOrigin: KeyOrigin.pasted,
+      );
+      final container = makeContainer();
+      await container.read(connectionControllerProvider.future);
+
+      await container.read(connectionControllerProvider.notifier).disconnect();
+
+      expect(instance.requests.where(isSignOutRequest), isEmpty);
+      expect(instance.keys.containsKey(FakeInstance.validKey), isTrue);
+      expect(store.stored, isNull);
+      expect(
+        container.read(connectionControllerProvider).value,
+        isA<Disconnected>(),
+      );
+    });
+
+    test('revokes the API Key of an Account stored before Key Origins '
+        'existed', () async {
+      final legacy = Account.tryParse({
+        'id': Account.legacyId,
+        'url': FakeInstance.baseUrl,
+        'apiKey': FakeInstance.validKey,
+        'instanceType': 'paperlessAi',
+      })!;
+      store.accounts = AccountList(
+        accounts: [legacy],
+        activeId: Account.legacyId,
+      );
+      final container = makeContainer();
+      await container.read(connectionControllerProvider.future);
+
+      await container.read(connectionControllerProvider.notifier).disconnect();
+
+      final signOutRequest = instance.requests.singleWhere(isSignOutRequest);
+      expect(signOutRequest.headers['x-api-key'], FakeInstance.validKey);
+      expect(instance.keys.containsKey(FakeInstance.validKey), isFalse);
+    });
+
     test(
       'revokes the active API Key via DELETE /api/auth/token before clearing '
       'local state',

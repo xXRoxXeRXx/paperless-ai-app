@@ -142,6 +142,7 @@
   "disconnectSubtitle": "Von diesem Konto abmelden und seine lokalen Daten entfernen",
   "disconnectConfirmTitle": "Von diesem Konto abmelden?",
   "disconnectConfirmBody": "Adresse, API-Schlüssel und zwischengespeicherte Daten dieses Kontos werden von diesem Gerät entfernt. App-Logs gehen mit dem letzten Konto.",
+  "disconnectConfirmBodyPastedKey": "Adresse, API-Schlüssel und zwischengespeicherte Daten dieses Kontos werden von diesem Gerät entfernt. App-Logs gehen mit dem letzten Konto. Den API-Schlüssel hast du selbst eingefügt, daher bleibt er auf der Instanz gültig: Widerrufe ihn in Paperless-AI unter Einstellungen, API-Schlüssel, wenn du ihn nicht mehr brauchst.",
   "accountsTitle": "Konten",
   "accountsAdd": "Konto hinzufügen",
   "accountsActive": "Aktives Konto",
