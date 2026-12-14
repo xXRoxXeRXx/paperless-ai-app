@@ -3,7 +3,10 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
+import 'package:paperless_ai/core/instance/paperless_ngx_sso.dart'
+    show ssoRedirectUri;
 
 // One part per domain (its models, state, helpers and routes), plus the
 // shared base and the Document model.

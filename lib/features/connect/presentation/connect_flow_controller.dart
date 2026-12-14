@@ -67,6 +67,21 @@ final class UrlStep extends ConnectFlowState {
   ConnectStage get stage => ConnectStage.instanceUrl;
 }
 
+/// A Paperless-AI Instance lets apps sign in with single sign-on.
+class AppSsoOffer {
+  const AppSsoOffer({this.label});
+
+  /// The button label the admin chose; null for the app's own.
+  final String? label;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AppSsoOffer && other.label == label;
+
+  @override
+  int get hashCode => label.hashCode;
+}
+
 /// A step after the Instance at [url] passed the check.
 sealed class InstanceCheckedStep extends ConnectFlowState {
   const InstanceCheckedStep({
@@ -74,6 +89,7 @@ sealed class InstanceCheckedStep extends ConnectFlowState {
     required this.instanceType,
     this.proxyHeaders = ProxyHeaders.none,
     this.ssoProviders = const [],
+    this.appSso,
     super.busy,
     super.requestError,
   });
@@ -84,6 +100,10 @@ sealed class InstanceCheckedStep extends ConnectFlowState {
   /// button on the sign-in step. Only a Paperless-ngx Instance (3.0 and
   /// newer) names any.
   final List<NgxSsoProvider> ssoProviders;
+
+  /// Whether a Paperless-AI Instance (4.10+) lets the app sign in with
+  /// single sign-on; null when it does not.
+  final AppSsoOffer? appSso;
 
   /// The Proxy Headers [url] was checked with; every later request and the
   /// Account carry them. Secret values.
@@ -103,6 +123,7 @@ final class SignInStep extends InstanceCheckedStep {
     required super.instanceType,
     super.proxyHeaders,
     super.ssoProviders,
+    super.appSso,
     super.busy,
     super.requestError,
     this.method = SignInMethod.password,
@@ -110,6 +131,7 @@ final class SignInStep extends InstanceCheckedStep {
     this.passwordMissing = false,
     this.tokenMissing = false,
     this.passwordSignInDisabled = false,
+    this.appSsoHint = false,
   });
 
   final SignInMethod method;
@@ -117,6 +139,12 @@ final class SignInStep extends InstanceCheckedStep {
   /// The Instance refused password sign-in for everyone: only a pasted API
   /// Key gets in, so the step offers nothing else.
   final bool passwordSignInDisabled;
+
+  /// The browser of a single sign-on at Paperless-AI was closed without an
+  /// answer. Paperless-AI shows a refusal for an app it does not allow in
+  /// the browser, never to the app, so the step says how an admin allows
+  /// it.
+  final bool appSsoHint;
 
   /// The username was left empty.
   final bool usernameMissing;
@@ -138,11 +166,13 @@ final class SignInStep extends InstanceCheckedStep {
     bool passwordMissing = false,
     bool tokenMissing = false,
     bool? passwordSignInDisabled,
+    bool appSsoHint = false,
   }) => SignInStep(
     url: url,
     instanceType: instanceType,
     proxyHeaders: proxyHeaders,
     ssoProviders: ssoProviders,
+    appSso: appSso,
     busy: busy,
     requestError: requestError,
     method: method ?? this.method,
@@ -151,6 +181,7 @@ final class SignInStep extends InstanceCheckedStep {
     tokenMissing: tokenMissing,
     passwordSignInDisabled:
         passwordSignInDisabled ?? this.passwordSignInDisabled,
+    appSsoHint: appSsoHint,
   );
 }
 
@@ -204,6 +235,7 @@ final class TwoFactorStep extends InstanceCheckedStep {
     required super.instanceType,
     super.proxyHeaders,
     super.ssoProviders,
+    super.appSso,
     required this.challenge,
     super.busy,
     super.requestError,
@@ -232,6 +264,7 @@ final class TwoFactorStep extends InstanceCheckedStep {
     instanceType: instanceType,
     proxyHeaders: proxyHeaders,
     ssoProviders: ssoProviders,
+    appSso: appSso,
     challenge: challenge,
     busy: busy,
     requestError: requestError,
@@ -288,18 +321,28 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
     state = const UrlStep(busy: true);
     try {
       final type = await _connection.checkInstance(url, proxyHeaders: headers);
-      final providers = type == InstanceType.paperlessNgx
-          ? await _connection.fetchPaperlessNgxSsoProviders(
-              url,
-              proxyHeaders: headers,
-            )
-          : const <NgxSsoProvider>[];
+      var providers = const <NgxSsoProvider>[];
+      AppSsoOffer? appSso;
+      switch (type) {
+        case InstanceType.paperlessNgx:
+          providers = await _connection.fetchPaperlessNgxSsoProviders(
+            url,
+            proxyHeaders: headers,
+          );
+        case InstanceType.paperlessAi:
+          final (offered, label) = await _connection.fetchPaperlessAiAppSso(
+            url,
+            proxyHeaders: headers,
+          );
+          if (offered) appSso = AppSsoOffer(label: label);
+      }
       if (ref.mounted) {
         state = SignInStep(
           url: url,
           instanceType: type,
           proxyHeaders: headers,
           ssoProviders: providers,
+          appSso: appSso,
         );
       }
     } on InstanceError catch (e) {
@@ -381,6 +424,7 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
                 instanceType: current.instanceType,
                 proxyHeaders: current.proxyHeaders,
                 ssoProviders: current.ssoProviders,
+                appSso: current.appSso,
                 challenge: challenge,
               );
       }
@@ -456,6 +500,7 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
           instanceType: current.instanceType,
           proxyHeaders: current.proxyHeaders,
           ssoProviders: current.ssoProviders,
+          appSso: current.appSso,
         );
       }
       return true;
@@ -547,6 +592,7 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
             instanceType: current.instanceType,
             proxyHeaders: current.proxyHeaders,
             ssoProviders: current.ssoProviders,
+            appSso: current.appSso,
             challenge: SsoSessionChallenge(sessionToken),
           ),
         };
@@ -557,6 +603,45 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
       return false;
     } on InstanceError catch (e) {
       if (ref.mounted) state = current.withStatus(requestError: e);
+      return false;
+    } on Object catch (e) {
+      _logUnexpected('Single sign-on', e);
+      if (ref.mounted) state = current.withStatus(requestError: e);
+      return false;
+    }
+  }
+
+  /// Signs in to a Paperless-AI Instance that offers
+  /// [InstanceCheckedStep.appSso]: its sign-in opens in the system
+  /// browser. Closing the browser, or cancelling on the Instance's
+  /// confirmation page, just ends the attempt; after a closed browser the
+  /// step says how an admin allows the app. Returns whether the Instance
+  /// is now connected, even if the flow was disposed meanwhile.
+  Future<bool> submitAppSso() async {
+    final current = state;
+    if (current is! SignInStep || current.busy || current.appSso == null) {
+      return false;
+    }
+    state = current.withStatus(busy: true);
+    try {
+      await _connection.signInToPaperlessAiWithSso(
+        url: current.url,
+        proxyHeaders: current.proxyHeaders,
+      );
+      if (ref.mounted) state = current.withStatus();
+      return true;
+    } on SsoCancelledError {
+      if (ref.mounted) state = current.withStatus(appSsoHint: true);
+      return false;
+    } on InstanceError catch (e) {
+      // Cancelled on the confirmation page of the Instance: no error.
+      final cancelled =
+          e is SsoProviderError &&
+          e.code == 'access_denied' &&
+          e.description == null;
+      if (ref.mounted) {
+        state = current.withStatus(requestError: cancelled ? null : e);
+      }
       return false;
     } on Object catch (e) {
       _logUnexpected('Single sign-on', e);
@@ -595,6 +680,7 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
       instanceType: current.instanceType,
       proxyHeaders: current.proxyHeaders,
       ssoProviders: current.ssoProviders,
+      appSso: current.appSso,
     );
   }
 

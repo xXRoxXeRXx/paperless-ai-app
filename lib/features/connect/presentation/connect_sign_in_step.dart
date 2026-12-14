@@ -1,13 +1,16 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/instance/instance_type.dart';
 import '../../../core/instance/paperless_ngx_sso.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_keyboard_aware_form.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_outlined_text_field.dart';
 import '../../../core/widgets/app_segmented_list.dart';
+import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'connect_flow_controller.dart';
@@ -25,6 +28,7 @@ class ConnectSignInStep extends StatelessWidget {
     required this.onSubmit,
     required this.onUseMethod,
     required this.onSso,
+    required this.onAppSso,
     required this.onBack,
   });
 
@@ -39,6 +43,9 @@ class ConnectSignInStep extends StatelessWidget {
 
   /// Signs in with single sign-on at one of [flow]'s providers.
   final ValueChanged<NgxSsoProvider> onSso;
+
+  /// Signs in with the single sign-on of a Paperless-AI Instance.
+  final VoidCallback onAppSso;
   final VoidCallback onBack;
 
   @override
@@ -65,7 +72,9 @@ class ConnectSignInStep extends StatelessWidget {
                     tone: AppIconTone.secondary,
                   ),
                   title: l10n.connectPasswordSignInDisabledTitle,
-                  subtitle: l10n.connectPasswordSignInDisabledBody,
+                  subtitle: flow.appSso != null
+                      ? l10n.connectPasswordSignInDisabledBodySso
+                      : l10n.connectPasswordSignInDisabledBody,
                 ),
               ],
             ),
@@ -135,6 +144,40 @@ class ConnectSignInStep extends StatelessWidget {
               onPressed: flow.busy ? null : onSubmit,
             ),
           ),
+          if (flow.appSso case final offer?) ...[
+            const SizedBox(height: AppSpacingTokens.sm),
+            AppButton(
+              label: offer.label ?? l10n.connectSignInWithSso,
+              style: AppButtonStyle.tonal,
+              onPressed: flow.busy ? null : onAppSso,
+            ),
+          ],
+          if (flow.appSsoHint) ...[
+            const SizedBox(height: AppSpacingTokens.md),
+            AppSegmentedList(
+              children: [
+                AppListItem(
+                  leading: const AppListLeading.tonalIcon(
+                    Icons.info_outline,
+                    tone: AppIconTone.secondary,
+                  ),
+                  title: l10n.connectAppSsoHintTitle,
+                  subtitle: l10n.connectAppSsoHintBody(ssoRedirectUri),
+                  action: AppIconButton.compact(
+                    icon: Icons.content_copy_outlined,
+                    tooltip: l10n.connectCopyRedirectUri,
+                    onPressed: () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      await Clipboard.setData(
+                        const ClipboardData(text: ssoRedirectUri),
+                      );
+                      showAppSnackBar(messenger, l10n.connectRedirectUriCopied);
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ],
           for (final provider in flow.ssoProviders) ...[
             const SizedBox(height: AppSpacingTokens.sm),
             AppButton(

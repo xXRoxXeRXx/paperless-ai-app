@@ -44,9 +44,13 @@ Scan, search, organize, and chat with the documents in your self-hosted Paperles
 ## Requirements
 
 - **Android** 8.0 (API 26) or later, or **iOS** 15.0 or later
-- A self-hosted **Paperless-AI Instance** running **v4.8.0 or later** (in either **Built-in Archive** or **Companion Mode**), reachable over **HTTPS** (or plain HTTP in your home network or VPN, see Advanced sign-in options), with first-time setup completed and a user account that may sign in with a password  
+- A self-hosted **Paperless-AI Instance** running **v4.8.0 or later** (in either **Built-in Archive** or **Companion Mode**), reachable over **HTTPS** (or plain HTTP in your home network or VPN, see Advanced sign-in options), with first-time setup completed and a user account (password, single sign-on on 4.10 or later, or a pasted API Key)  
   *(Optional features such as Document Notes, ZIP downloads, and Share Links automatically unlock on Paperless-AI **4.8.1+** and **4.9.0+**.)*
 - **or** a self-hosted **Paperless-ngx Instance** running **v2.16.0 or later** (2.x or 3.x), reachable over **HTTPS** (or plain HTTP in your home network or VPN), with a user account (password, with a two-factor code if enabled, single sign-on on 3.0 or later, or an API Token). The app speaks Paperless-ngx API version 9 or 10, whichever the Instance offers.
+
+### Single sign-on on Paperless-AI
+
+On Paperless-AI 4.10 or later, the sign-in step offers the Instance's single sign-on button when apps may use it. The sign-in opens in the system browser, you confirm the app there, and the app gets a personal API Key named after the device (*App: <device>*), revocable under *Settings → API keys*. Nothing changes at the identity provider. An admin allows the app once under *Settings → Sign-in → Apps that may sign in with single sign-on* (`OIDC_APP_REDIRECT_URIS`) with the address **`io.github.xxroxxerxx.paperlessai:/oauth/callback`**. When the browser is closed without an answer, the app shows this address with a copy button.
 
 ### Archive Modes
 

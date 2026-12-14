@@ -273,6 +273,35 @@
       }
     }
   },
+  "connectSignInWithSso": "Sign in with single sign-on",
+  "@connectSignInWithSso": {
+    "description": "Button on the sign-in step of a Paperless-AI Instance that lets apps sign in with single sign-on, when the admin chose no label."
+  },
+  "connectAppSsoHintTitle": "Did the browser say this app may not sign in?",
+  "@connectAppSsoHintTitle": {
+    "description": "Title of the note shown after the browser of a Paperless-AI single sign-on was closed without an answer."
+  },
+  "connectAppSsoHintBody": "An admin allows it in Paperless-AI under Settings, Sign-in, Apps that may sign in with single sign-on, with the address {redirectUri}.",
+  "@connectAppSsoHintBody": {
+    "description": "Body of that note: where an admin allows the app, and the address to enter.",
+    "placeholders": {
+      "redirectUri": {
+        "type": "String"
+      }
+    }
+  },
+  "connectCopyRedirectUri": "Copy address",
+  "@connectCopyRedirectUri": {
+    "description": "Tooltip of the button that copies the app's redirect URI."
+  },
+  "connectRedirectUriCopied": "Address copied",
+  "@connectRedirectUriCopied": {
+    "description": "Snack bar after the app's redirect URI was copied."
+  },
+  "connectPasswordSignInDisabledBodySso": "This Instance does not let anyone sign in with a password. Sign in with single sign-on or an API Key instead.",
+  "@connectPasswordSignInDisabledBodySso": {
+    "description": "Body of the password-sign-in-off note when the Paperless-AI Instance also offers single sign-on to apps."
+  },
   "connectApiTokenLabel": "API Token",
   "@connectApiTokenLabel": {
     "description": "Label of the API Token field (Paperless-ngx)."
@@ -405,11 +434,24 @@
   "@errorSsoCancelled": {
     "description": "Error: the user closed the browser during single sign-on."
   },
-  "errorSsoProvider": "The sign-in at your provider did not work ({code}). Try again, or sign in with an API Token.",
+  "errorSsoProvider": "The sign-in at your provider did not work ({code}). Try again.",
   "@errorSsoProvider": {
     "description": "Error: the identity provider refused or broke off the single sign-on; code is the OAuth error code.",
     "placeholders": {
       "code": {
+        "type": "String"
+      }
+    }
+  },
+  "errorSsoExpired": "The sign-in took too long or was already used. Try again.",
+  "@errorSsoExpired": {
+    "description": "Error: the one-time code of a Paperless-AI single sign-on expired, was used, or did not match."
+  },
+  "errorSsoRefused": "The sign-in was refused: {reason}",
+  "@errorSsoRefused": {
+    "description": "Error: Paperless-AI or its provider refused the single sign-on and said why (the reason is in the Instance's language).",
+    "placeholders": {
+      "reason": {
         "type": "String"
       }
     }

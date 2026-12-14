@@ -133,6 +133,8 @@ class SessionInfo {
     this.calendarEnabled = false,
     this.archive,
     this.user,
+    this.appSso = false,
+    this.ssoLabel,
   });
 
   /// Returns null when [json] does not look like a Paperless-AI 4.x session.
@@ -170,7 +172,13 @@ class SessionInfo {
 
     final userJson = json['user'];
     final features = json['features'];
+    final login = json['login'];
     return SessionInfo(
+      appSso: login is Map && login['appSso'] == true,
+      ssoLabel: switch (login is Map ? login['sso'] : null) {
+        final String label when label.trim().isNotEmpty => label.trim(),
+        _ => null,
+      },
       version: version,
       authenticated: json['authenticated'] == true,
       setupRequired: json['setupRequired'] == true,
@@ -213,4 +221,12 @@ class SessionInfo {
   final ArchiveInfo? archive;
 
   final SessionUser? user;
+
+  /// `login.appSso` (Paperless-AI 4.10+): apps may sign in with single
+  /// sign-on, because an admin allowed an app address.
+  final bool appSso;
+
+  /// `login.sso`: the label of the single sign-on button the admin chose,
+  /// such as `Sign in with Keycloak`; null without single sign-on.
+  final String? ssoLabel;
 }

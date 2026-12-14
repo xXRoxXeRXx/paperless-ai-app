@@ -1,5 +1,6 @@
 import 'instance_client.dart';
 import 'instance_error.dart';
+import 'paperless_ngx_sso.dart' show SsoPkce, ssoRedirectUri;
 import 'instance_version.dart';
 import 'session_info.dart';
 
@@ -148,6 +149,49 @@ class InstanceAuth {
       if (e.statusCode == 423) throw const TwoFactorLockedError();
       final mapped = _mapTwoFactorErrorCode(e.code);
       if (mapped != null) throw mapped;
+      rethrow;
+    }
+    return _successFrom(json) ?? (throw const NotPaperlessAiError());
+  }
+
+  /// The page that starts a sign-in with single sign-on for this app
+  /// (Paperless-AI 4.10+), opened in the system browser: the Instance
+  /// signs the user in at its provider, asks them to confirm the app
+  /// named [deviceName], and sends the browser back to [ssoRedirectUri]
+  /// with a one-time code and [SsoPkce.state].
+  Uri appSsoUrl({required SsoPkce pkce, required String deviceName}) =>
+      _client.url.resolve('/api/auth/oidc/login', {
+        'app': '1',
+        'redirect_uri': ssoRedirectUri,
+        'code_challenge': pkce.challenge,
+        'code_challenge_method': 'S256',
+        'state': pkce.state,
+        'device_name': deviceName,
+      });
+
+  /// `POST /api/auth/token`: exchanges the one-time [code] of a sign-in
+  /// with single sign-on, proven with the PKCE [codeVerifier], for a
+  /// personal API Key named after [deviceName].
+  ///
+  /// Throws [SsoProviderError] with code `invalid_code` when the code
+  /// expired, was used or does not match the verifier, or another
+  /// [InstanceError].
+  Future<SignInSuccess> exchangeSsoCode({
+    required String code,
+    required String codeVerifier,
+    required String deviceName,
+  }) async {
+    final Object? json;
+    try {
+      json = await _client.postJson('/api/auth/token', {
+        'code': code,
+        'codeVerifier': codeVerifier,
+        'deviceName': deviceName,
+      });
+    } on BadRequestError catch (e) {
+      if (e.statusCode == 400) {
+        throw SsoProviderError(code: e.code ?? 'invalid_code');
+      }
       rethrow;
     }
     return _successFrom(json) ?? (throw const NotPaperlessAiError());

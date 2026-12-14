@@ -115,6 +115,14 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     }
   }
 
+  /// Signs in with the single sign-on of a Paperless-AI Instance.
+  Future<void> _submitAppSso() async {
+    final connected = await _flow.submitAppSso();
+    if (connected && mounted && widget.addingAccount) {
+      context.go(AppRoutes.home);
+    }
+  }
+
   Future<void> _submitSignIn() async {
     final flow = ref.read(connectFlowControllerProvider);
     if (flow is SignInStep && flow.method == SignInMethod.apiToken) {
@@ -201,6 +209,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                       onSubmit: _submitSignIn,
                       onUseMethod: _flow.useSignInMethod,
                       onSso: _submitSso,
+                      onAppSso: _submitAppSso,
                       onBack: _flow.changeUrl,
                     ),
                     TwoFactorStep() => ConnectTwoFactorStep(

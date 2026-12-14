@@ -379,6 +379,58 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     return result;
   }
 
+  /// Whether the Paperless-AI Instance at [url] lets apps sign in with
+  /// single sign-on (4.10+, `login.appSso`), and the label of its button:
+  /// the admin's label, or null for the app's own. Returns `(false, null)`
+  /// when it does not or cannot be asked.
+  Future<(bool, String?)> fetchPaperlessAiAppSso(
+    InstanceUrl url, {
+    ProxyHeaders proxyHeaders = ProxyHeaders.none,
+  }) async {
+    try {
+      final session = await _withClient(
+        url,
+        proxyHeaders,
+        (client) => InstanceAuth(client).fetchSession(),
+      );
+      return (session.appSso, session.appSso ? session.ssoLabel : null);
+    } on InstanceError {
+      return (false, null);
+    }
+  }
+
+  /// Signs in to the Paperless-AI Instance at [url] with single sign-on
+  /// (4.10+): the Instance's sign-in opens in the system browser, the user
+  /// confirms this device there, and the one-time code that comes back is
+  /// exchanged for a personal API Key, kept as an Account like one from
+  /// the password sign-in. Nothing of the sign-in but the key is kept.
+  ///
+  /// Throws [SsoCancelledError] when the user closed the browser,
+  /// [SsoProviderError] when the Instance or its provider refused or the
+  /// code expired, or another [InstanceError].
+  Future<void> signInToPaperlessAiWithSso({
+    required InstanceUrl url,
+    ProxyHeaders proxyHeaders = ProxyHeaders.none,
+  }) async {
+    final deviceName = await ref.read(deviceNameProvider.future);
+    final result = await _withClient(url, proxyHeaders, (client) async {
+      final auth = InstanceAuth(client);
+      final pkce = SsoPkce.create();
+      final callback = await ref
+          .read(ssoBrowserProvider)
+          .signIn(auth.appSsoUrl(pkce: pkce, deviceName: deviceName));
+      return auth.exchangeSsoCode(
+        code: ssoCodeFromCallback(callback, pkce),
+        codeVerifier: pkce.verifier,
+        deviceName: deviceName,
+      );
+    });
+    await _connect(
+      Credentials(url: url, apiKey: result.apiKey, proxyHeaders: proxyHeaders),
+      revokeOnFailure: true,
+    );
+  }
+
   /// Completes a two-factor sign-in challenge for [url] using the transient
   /// [ticket] and verification [code], then verifies the issued API Key,
   /// keeps only [url], [proxyHeaders] and the issued API Key as an Account,

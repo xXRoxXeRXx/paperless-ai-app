@@ -178,4 +178,46 @@ void main() {
       expect(session?.archive?.shareLinkList, isFalse);
     });
   });
+
+  group('SessionInfo.tryParse login', () {
+    Map<String, Object?> withLogin(Object? login) => {
+      ..._sessionJson(),
+      'login': login,
+    };
+
+    test('apps may sign in with single sign-on under the admin label', () {
+      final session = SessionInfo.tryParse(
+        withLogin({
+          'password': true,
+          'sso': ' Sign in with Keycloak ',
+          'appSso': true,
+        }),
+      );
+
+      expect(session?.appSso, isTrue);
+      expect(session?.ssoLabel, 'Sign in with Keycloak');
+    });
+
+    test('single sign-on for the browser only is no app sign-in', () {
+      final session = SessionInfo.tryParse(
+        withLogin({'password': true, 'sso': 'SSO', 'appSso': false}),
+      );
+
+      expect(session?.appSso, isFalse);
+    });
+
+    for (final login in [
+      null,
+      'yes',
+      <String, Object?>{},
+      {'appSso': 'true'},
+    ]) {
+      test('no app sign-in from $login', () {
+        final session = SessionInfo.tryParse(withLogin(login));
+
+        expect(session?.appSso, isFalse);
+        expect(session?.ssoLabel, isNull);
+      });
+    }
+  });
 }

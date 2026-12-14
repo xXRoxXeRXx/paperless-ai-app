@@ -77,6 +77,43 @@ mixin _Session on _FakeInstanceBase, _Metadata, _ShareLinks {
   /// `password_login_disabled` on `POST /api/auth/token`).
   bool passwordLoginEnabled = true;
 
+  /// `login.appSso` (4.10+): apps may sign in with single sign-on.
+  bool appSso = false;
+
+  /// `login.sso`: the label of the single sign-on button; null without
+  /// single sign-on.
+  String? ssoLabel;
+
+  /// The username a single sign-on of an app signs in.
+  String ssoUsername = FakeInstance.validUsername;
+
+  final Map<String, ({String challenge, String deviceName})> _ssoCodes = {};
+  int _nextSsoCode = 1;
+
+  /// Runs a single sign-on of an app as the system browser would, for the
+  /// sign-in page [url] the app opened: the user signs in at the provider
+  /// and confirms the app. Returns the one-time code Paperless-AI sends
+  /// back. Throws [StateError] for a page Paperless-AI would refuse.
+  String authorizeApp(Uri url) {
+    final q = url.queryParameters;
+    if (url.path != '/api/auth/oidc/login' ||
+        !appSso ||
+        q['app'] != '1' ||
+        q['redirect_uri'] != ssoRedirectUri ||
+        q['code_challenge_method'] != 'S256' ||
+        (q['code_challenge'] ?? '').length < 43 ||
+        (q['state'] ?? '').isEmpty ||
+        (q['device_name'] ?? '').isEmpty) {
+      throw StateError('app sign-in refused: $url');
+    }
+    final code = 'sso-code-${_nextSsoCode++}';
+    _ssoCodes[code] = (
+      challenge: q['code_challenge']!,
+      deviceName: q['device_name']!,
+    );
+    return code;
+  }
+
   /// When true, `POST /api/auth/token` answers HTTP 429.
   bool signInRateLimited = false;
 
@@ -138,7 +175,11 @@ mixin _Session on _FakeInstanceBase, _Metadata, _ShareLinks {
       'version': version,
       'features': {'rag': ragEnabled, 'calendar': calendarEnabled},
       if (is45) 'archive': setupRequired ? null : _archive(),
-      'login': {'password': passwordLoginEnabled, 'sso': null},
+      'login': {
+        'password': passwordLoginEnabled,
+        'sso': ssoLabel ?? (appSso ? 'Sign in with SSO' : null),
+        'appSso': appSso,
+      },
     };
   }
 
@@ -202,6 +243,7 @@ mixin _Session on _FakeInstanceBase, _Metadata, _ShareLinks {
     if (body.containsKey('ticket')) {
       return _handleTwoFactorVerification(body);
     }
+    if (body.containsKey('code')) return _handleSsoCode(body);
     if (!passwordLoginEnabled) {
       return _json(403, {
         'error': 'Password sign-in is disabled on this Instance',
@@ -235,6 +277,31 @@ mixin _Session on _FakeInstanceBase, _Metadata, _ShareLinks {
       deviceName: deviceName is String && deviceName.isNotEmpty
           ? deviceName
           : 'Mobile',
+    );
+  }
+
+  /// The one-time code of an app's single sign-on, proven with the PKCE
+  /// verifier: used up by any attempt, valid or not.
+  ResponseBody _handleSsoCode(Map<Object?, Object?> body) {
+    final issued = _ssoCodes.remove(body['code']);
+    final verifier = body['codeVerifier'] ?? body['code_verifier'];
+    final challenge = verifier is String
+        ? base64Url
+              .encode(sha256.convert(ascii.encode(verifier)).bytes)
+              .replaceAll('=', '')
+        : null;
+    if (issued == null || challenge != issued.challenge) {
+      return _json(400, {
+        'error': 'The sign-in code is invalid or expired',
+        'code': 'invalid_code',
+      });
+    }
+    final deviceName = body['deviceName'];
+    return _issueAppKey(
+      username: ssoUsername,
+      deviceName: deviceName is String && deviceName.isNotEmpty
+          ? deviceName
+          : issued.deviceName,
     );
   }
 

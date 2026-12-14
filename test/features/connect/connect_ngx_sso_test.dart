@@ -67,7 +67,7 @@ void main() {
 
   setUp(() {
     ngx = _ngxWithSso();
-    browser = FakeSsoBrowser(ngx);
+    browser = FakeSsoBrowser(ngx.authorize);
     store = FakeCredentialStore();
   });
 

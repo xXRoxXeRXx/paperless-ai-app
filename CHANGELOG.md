@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Sign in to Paperless-AI 4.10 or later with single sign-on. When the Instance lets apps use it, the sign-in step shows its single sign-on button; the sign-in runs in the system browser, you confirm the app there, and the app gets a personal API Key for the device. An admin allows the app under Settings, Sign-in, Apps that may sign in with single sign-on, with the address `io.github.xxroxxerxx.paperlessai:/oauth/callback`; if the browser is closed without an answer, the app shows this address with a copy button (#261).
 - Sign in to Paperless-ngx 3.0 or later with single sign-on. The sign-in step shows a *Sign in with …* button for every OpenID Connect provider the Instance offers. The sign-in runs in the system browser, and a two-factor code of Paperless-ngx is asked for afterwards if the user has one. An admin makes the provider's client for Paperless-ngx a public client with PKCE and allows the redirect URI `io.github.xxroxxerxx.paperlessai:/oauth/callback`; until then the app explains this and the API Token still works (#260).
 - Sign in to a Paperless-AI Instance with a pasted API Key, for users on single sign-on without a password. The sign-in step offers it next to username and password and says where to create a key in Paperless-AI. When the Instance has password sign-in turned off, the app switches to the API Key by itself instead of showing an error with no way forward (#259).
 

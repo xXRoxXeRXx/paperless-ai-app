@@ -25,6 +25,9 @@ String instanceErrorText(
   InvalidApiTokenError() => l10n.errorInvalidApiToken,
   InvalidApiKeyError() => l10n.errorInvalidApiKey,
   SsoCancelledError() => l10n.errorSsoCancelled,
+  SsoProviderError(code: 'invalid_code') => l10n.errorSsoExpired,
+  SsoProviderError(code: 'access_denied', :final description?) =>
+    l10n.errorSsoRefused(description),
   SsoProviderError(:final code) when _isSetupProblem(code) =>
     l10n.errorSsoSetup(ssoRedirectUri),
   SsoProviderError(:final code) => l10n.errorSsoProvider(code ?? '?'),
