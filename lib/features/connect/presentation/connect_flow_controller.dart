@@ -7,6 +7,7 @@ import '../../../core/credentials/credentials.dart';
 import '../../../core/instance/instance_auth.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_url.dart';
+import '../../../core/instance/paperless_ngx_sso.dart';
 import '../../../core/logging/app_log.dart';
 
 /// The two stages the connect flow shows the user. The 2FA prompt is part
@@ -72,11 +73,17 @@ sealed class InstanceCheckedStep extends ConnectFlowState {
     required this.url,
     required this.instanceType,
     this.proxyHeaders = ProxyHeaders.none,
+    this.ssoProviders = const [],
     super.busy,
     super.requestError,
   });
 
   final InstanceUrl url;
+
+  /// The single sign-on providers the Instance offers apps; each gets a
+  /// button on the sign-in step. Only a Paperless-ngx Instance (3.0 and
+  /// newer) names any.
+  final List<NgxSsoProvider> ssoProviders;
 
   /// The Proxy Headers [url] was checked with; every later request and the
   /// Account carry them. Secret values.
@@ -95,6 +102,7 @@ final class SignInStep extends InstanceCheckedStep {
     required super.url,
     required super.instanceType,
     super.proxyHeaders,
+    super.ssoProviders,
     super.busy,
     super.requestError,
     this.method = SignInMethod.password,
@@ -134,6 +142,7 @@ final class SignInStep extends InstanceCheckedStep {
     url: url,
     instanceType: instanceType,
     proxyHeaders: proxyHeaders,
+    ssoProviders: ssoProviders,
     busy: busy,
     requestError: requestError,
     method: method ?? this.method,
@@ -174,6 +183,17 @@ final class CredentialsChallenge extends TwoFactorChallenge {
   String toString() => 'CredentialsChallenge(<redacted>)';
 }
 
+/// Paperless-ngx signed the user in with single sign-on and waits for the
+/// code under this session of its headless API.
+final class SsoSessionChallenge extends TwoFactorChallenge {
+  const SsoSessionChallenge(this.sessionToken);
+
+  final String sessionToken;
+
+  @override
+  String toString() => 'SsoSessionChallenge(<redacted>)';
+}
+
 /// Step 2, inline: the Instance at [url] asked for a two-factor code.
 ///
 /// [challenge] is transient: it lives only in this state while the prompt
@@ -183,6 +203,7 @@ final class TwoFactorStep extends InstanceCheckedStep {
     required super.url,
     required super.instanceType,
     super.proxyHeaders,
+    super.ssoProviders,
     required this.challenge,
     super.busy,
     super.requestError,
@@ -210,6 +231,7 @@ final class TwoFactorStep extends InstanceCheckedStep {
     url: url,
     instanceType: instanceType,
     proxyHeaders: proxyHeaders,
+    ssoProviders: ssoProviders,
     challenge: challenge,
     busy: busy,
     requestError: requestError,
@@ -266,8 +288,19 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
     state = const UrlStep(busy: true);
     try {
       final type = await _connection.checkInstance(url, proxyHeaders: headers);
+      final providers = type == InstanceType.paperlessNgx
+          ? await _connection.fetchPaperlessNgxSsoProviders(
+              url,
+              proxyHeaders: headers,
+            )
+          : const <NgxSsoProvider>[];
       if (ref.mounted) {
-        state = SignInStep(url: url, instanceType: type, proxyHeaders: headers);
+        state = SignInStep(
+          url: url,
+          instanceType: type,
+          proxyHeaders: headers,
+          ssoProviders: providers,
+        );
       }
     } on InstanceError catch (e) {
       if (ref.mounted) state = UrlStep(requestError: e);
@@ -347,6 +380,7 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
                 url: current.url,
                 instanceType: current.instanceType,
                 proxyHeaders: current.proxyHeaders,
+                ssoProviders: current.ssoProviders,
                 challenge: challenge,
               );
       }
@@ -408,12 +442,20 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
           );
           // Asked for a code again although one was sent: a wrong code.
           if (!connected) throw const InvalidTwoFactorCodeError();
+        case SsoSessionChallenge(:final sessionToken):
+          await _connection.verifyPaperlessNgxSsoTwoFactor(
+            url: current.url,
+            sessionToken: sessionToken,
+            code: trimmed,
+            proxyHeaders: current.proxyHeaders,
+          );
       }
       if (ref.mounted) {
         state = SignInStep(
           url: current.url,
           instanceType: current.instanceType,
           proxyHeaders: current.proxyHeaders,
+          ssoProviders: current.ssoProviders,
         );
       }
       return true;
@@ -477,6 +519,52 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
     }
   }
 
+  /// Signs in with single sign-on at [provider], one of the step's
+  /// [InstanceCheckedStep.ssoProviders]: the provider's sign-in opens in
+  /// the system browser. Connects, or opens the 2FA prompt when the
+  /// Paperless-ngx user has two-factor sign-in. Closing the browser just
+  /// ends the attempt. Returns whether the Instance is now connected, even
+  /// if the flow was disposed meanwhile.
+  Future<bool> submitSso(NgxSsoProvider provider) async {
+    final current = state;
+    if (current is! SignInStep ||
+        current.busy ||
+        !current.ssoProviders.contains(provider)) {
+      return false;
+    }
+    state = current.withStatus(busy: true);
+    try {
+      final outcome = await _connection.signInToPaperlessNgxWithSso(
+        url: current.url,
+        provider: provider,
+        proxyHeaders: current.proxyHeaders,
+      );
+      if (ref.mounted) {
+        state = switch (outcome) {
+          NgxSsoSignedIn() => current.withStatus(),
+          NgxSsoTwoFactorRequired(:final sessionToken) => TwoFactorStep(
+            url: current.url,
+            instanceType: current.instanceType,
+            proxyHeaders: current.proxyHeaders,
+            ssoProviders: current.ssoProviders,
+            challenge: SsoSessionChallenge(sessionToken),
+          ),
+        };
+      }
+      return outcome is NgxSsoSignedIn;
+    } on SsoCancelledError {
+      if (ref.mounted) state = current.withStatus();
+      return false;
+    } on InstanceError catch (e) {
+      if (ref.mounted) state = current.withStatus(requestError: e);
+      return false;
+    } on Object catch (e) {
+      _logUnexpected('Single sign-on', e);
+      if (ref.mounted) state = current.withStatus(requestError: e);
+      return false;
+    }
+  }
+
   /// Switches the sign-in step to [method], dropping its error.
   void useSignInMethod(SignInMethod method) {
     final current = state;
@@ -506,6 +594,7 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
       url: current.url,
       instanceType: current.instanceType,
       proxyHeaders: current.proxyHeaders,
+      ssoProviders: current.ssoProviders,
     );
   }
 

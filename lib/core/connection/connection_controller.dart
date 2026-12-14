@@ -12,6 +12,8 @@ import '../instance/instance_error.dart';
 import '../instance/instance_url.dart';
 import '../instance/paperless_ngx_auth.dart';
 import '../instance/paperless_ngx_client.dart';
+import '../instance/paperless_ngx_sso.dart';
+import '../instance/sso_browser.dart';
 import '../instance/scope_probe.dart';
 import '../instance/session_info.dart';
 import '../install/install_marker.dart';
@@ -163,6 +165,123 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
       client.close();
     }
   }
+
+  Future<T> _withNgxHeadless<T>(
+    InstanceUrl url,
+    ProxyHeaders proxyHeaders,
+    Future<T> Function(PaperlessNgxHeadless headless) run,
+  ) async {
+    final headless = PaperlessNgxHeadless(
+      url: url,
+      proxyHeaders: proxyHeaders,
+      httpAdapter: ref.read(instanceHttpAdapterFactoryProvider)?.call(),
+      onError: _instanceErrorLogger(ref.read(appLoggerProvider)),
+    );
+    try {
+      return await run(headless);
+    } finally {
+      headless.close();
+    }
+  }
+
+  /// The single sign-on providers the Paperless-ngx Instance at [url]
+  /// offers apps (Paperless-ngx 3.0 and newer); empty when it offers none
+  /// or cannot be asked.
+  Future<List<NgxSsoProvider>> fetchPaperlessNgxSsoProviders(
+    InstanceUrl url, {
+    ProxyHeaders proxyHeaders = ProxyHeaders.none,
+  }) => _withNgxHeadless(url, proxyHeaders, (h) => h.fetchProviders());
+
+  /// Signs in to the Paperless-ngx Instance at [url] with single sign-on
+  /// at [provider] (ADR 0006): the user signs in at the provider in the
+  /// system browser, the Instance takes the provider's `id_token` and
+  /// hands out the user's API Token, which is kept as an Account like a
+  /// pasted one. Nothing of the sign-in but that token is kept.
+  ///
+  /// Returns [NgxSsoTwoFactorRequired] when the Paperless-ngx user has
+  /// two-factor sign-in; finish with [verifyPaperlessNgxSsoTwoFactor].
+  /// Throws [SsoCancelledError] when the user closed the browser,
+  /// [SsoProviderError] when the provider refused, [SsoNotAcceptedError]
+  /// when the Instance did, or another [InstanceError].
+  Future<NgxSsoOutcome> signInToPaperlessNgxWithSso({
+    required InstanceUrl url,
+    required NgxSsoProvider provider,
+    ProxyHeaders proxyHeaders = ProxyHeaders.none,
+  }) async {
+    final outcome = await _withNgxHeadless(url, proxyHeaders, (headless) async {
+      final scope =
+          await headless.fetchScope(provider.id) ?? 'openid profile email';
+      final idp = IdentityProviderClient(
+        httpAdapter: ref.read(instanceHttpAdapterFactoryProvider)?.call(),
+      );
+      final String idToken;
+      try {
+        final endpoints = await idp.fetchDiscovery(
+          provider.openIdConfigurationUrl,
+        );
+        final pkce = SsoPkce.create();
+        final callback = await ref
+            .read(ssoBrowserProvider)
+            .signIn(
+              ssoAuthorizationUrl(
+                authorizationEndpoint: endpoints.authorization,
+                provider: provider,
+                scope: scope,
+                pkce: pkce,
+              ),
+            );
+        idToken = await idp.exchangeCode(
+          tokenEndpoint: endpoints.token,
+          clientId: provider.clientId,
+          code: ssoCodeFromCallback(callback, pkce),
+          verifier: pkce.verifier,
+        );
+      } finally {
+        idp.close();
+      }
+      return headless.signInWithIdToken(
+        providerId: provider.id,
+        clientId: provider.clientId,
+        idToken: idToken,
+      );
+    });
+    if (outcome case NgxSsoSignedIn(:final token)) {
+      await _connectNgxToken(url, token, proxyHeaders);
+    }
+    return outcome;
+  }
+
+  /// Finishes a sign-in with single sign-on that asked for a two-factor
+  /// [code], with the transient [sessionToken] of
+  /// [NgxSsoTwoFactorRequired], and keeps the API Token as an Account.
+  /// Throws [InvalidTwoFactorCodeError], [TwoFactorTicketExpiredError] or
+  /// another [InstanceError].
+  Future<void> verifyPaperlessNgxSsoTwoFactor({
+    required InstanceUrl url,
+    required String sessionToken,
+    required String code,
+    ProxyHeaders proxyHeaders = ProxyHeaders.none,
+  }) async {
+    final token = await _withNgxHeadless(
+      url,
+      proxyHeaders,
+      (h) => h.confirmTwoFactor(sessionToken: sessionToken, code: code),
+    );
+    await _connectNgxToken(url, token, proxyHeaders);
+  }
+
+  Future<void> _connectNgxToken(
+    InstanceUrl url,
+    String token,
+    ProxyHeaders proxyHeaders,
+  ) => connect(
+    Credentials(
+      url: url,
+      apiKey: token,
+      instanceType: InstanceType.paperlessNgx,
+      proxyHeaders: proxyHeaders,
+    ),
+  );
 
   /// Checks that [url], with [proxyHeaders] for a reverse proxy in front
   /// of it, reaches a supported Instance without authenticating, and tells

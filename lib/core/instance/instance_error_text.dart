@@ -1,5 +1,6 @@
 import '../../l10n/generated/app_localizations.dart';
 import 'instance_error.dart';
+import 'paperless_ngx_sso.dart' show ssoRedirectUri;
 
 /// The translated, user-facing message for an [InstanceError].
 String instanceErrorText(
@@ -23,6 +24,11 @@ String instanceErrorText(
   InvalidCredentialsError() => l10n.errorInvalidCredentials,
   InvalidApiTokenError() => l10n.errorInvalidApiToken,
   InvalidApiKeyError() => l10n.errorInvalidApiKey,
+  SsoCancelledError() => l10n.errorSsoCancelled,
+  SsoProviderError(:final code) when _isSetupProblem(code) =>
+    l10n.errorSsoSetup(ssoRedirectUri),
+  SsoProviderError(:final code) => l10n.errorSsoProvider(code ?? '?'),
+  SsoNotAcceptedError() => l10n.errorSsoNotAccepted(ssoRedirectUri),
   PasswordSignInDisabledError() => l10n.errorPasswordSignInDisabled,
   InvalidTwoFactorCodeError() => l10n.errorInvalidTwoFactorCode,
   TwoFactorTicketExpiredError() => l10n.errorTwoFactorTicketExpired,
@@ -59,3 +65,14 @@ String instanceErrorText(
 String errorText(AppLocalizations l10n, Object? error) => error is InstanceError
     ? instanceErrorText(l10n, error)
     : l10n.errorUnexpected;
+
+/// OAuth errors that mean the provider's client is not set up for the
+/// app (no public client, PKCE or redirect URI), not a passing failure.
+bool _isSetupProblem(String? code) => switch (code) {
+  'invalid_client' ||
+  'unauthorized_client' ||
+  'invalid_request' ||
+  'invalid_grant' ||
+  'unsupported_response_type' => true,
+  _ => code != null && code.startsWith('http_4'),
+};

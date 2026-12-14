@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
+import '../../../core/instance/paperless_ngx_sso.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -105,6 +106,15 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     if (widget.addingAccount) context.go(AppRoutes.home);
   }
 
+  /// Signs in with single sign-on at [provider]: no password, so nothing
+  /// to offer the password manager.
+  Future<void> _submitSso(NgxSsoProvider provider) async {
+    final connected = await _flow.submitSso(provider);
+    if (connected && mounted && widget.addingAccount) {
+      context.go(AppRoutes.home);
+    }
+  }
+
   Future<void> _submitSignIn() async {
     final flow = ref.read(connectFlowControllerProvider);
     if (flow is SignInStep && flow.method == SignInMethod.apiToken) {
@@ -190,6 +200,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                       tokenController: _tokenController,
                       onSubmit: _submitSignIn,
                       onUseMethod: _flow.useSignInMethod,
+                      onSso: _submitSso,
                       onBack: _flow.changeUrl,
                     ),
                     TwoFactorStep() => ConnectTwoFactorStep(

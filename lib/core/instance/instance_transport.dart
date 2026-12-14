@@ -374,12 +374,15 @@ class InstanceTransport {
 
   /// Sends one request through [InstanceProtocol.exchange]; a transport
   /// failure becomes an [InstanceError], a cancellation
-  /// [InstanceRequestCancelled].
+  /// [InstanceRequestCancelled]. A [body] goes as JSON unless
+  /// [contentType] says otherwise, such as
+  /// `application/x-www-form-urlencoded` for a [Map] sent as a form.
   Future<Response<T>> call<T>(
     String method,
     String path, {
     Map<String, String>? query,
     Object? body,
+    String? contentType,
     ResponseType? responseType,
     Map<String, Object?>? headers,
     Duration? sendTimeout,
@@ -402,7 +405,7 @@ class InstanceTransport {
           // Dio sets the multipart boundary itself.
           contentType: body == null || body is FormData
               ? null
-              : Headers.jsonContentType,
+              : contentType ?? Headers.jsonContentType,
           responseType: responseType,
           headers: {...protocolHeaders, ...?headers},
           sendTimeout: sendTimeout,

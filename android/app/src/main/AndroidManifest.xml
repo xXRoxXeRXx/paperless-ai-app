@@ -59,6 +59,21 @@
                 <data android:mimeType="image/*"/>
             </intent-filter>
         </activity>
+        <!-- flutter_web_auth_2: takes the browser back to the app after a
+             sign-in with single sign-on (ADR 0006). The scheme has no "_"
+             (RFC 3986), so it is not the package name; admins register
+             io.github.xxroxxerxx.paperlessai:/oauth/callback, never change it. -->
+        <activity
+            android:name="com.linusu.flutter_web_auth_2.CallbackActivity"
+            android:exported="true"
+            android:taskAffinity="">
+            <intent-filter android:label="flutter_web_auth_2">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="io.github.xxroxxerxx.paperlessai"/>
+            </intent-filter>
+        </activity>
         <!-- flutter_local_notifications: shows the scheduled Reminders and
              schedules them again after a restart or an app update. -->
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />

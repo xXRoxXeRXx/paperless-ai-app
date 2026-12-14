@@ -6,6 +6,9 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 
+import 'package:paperless_ai/core/instance/paperless_ngx_sso.dart'
+    show ssoRedirectUri;
+
 import 'fake_instance.dart' show FakeNetworkFailure;
 
 export 'fake_instance.dart' show FakeNetworkFailure;
@@ -125,6 +128,20 @@ class FakeNgxUser {
 
   bool may(String permission) =>
       isSuperuser || permissions.contains(permission);
+}
+
+/// An OpenID Connect app of a [FakeNgxInstance]'s django-allauth setup,
+/// offered to apps through its headless API.
+class FakeNgxSsoProvider {
+  const FakeNgxSsoProvider({
+    this.id = 'keycloak',
+    this.name = 'Keycloak',
+    this.clientId = 'paperless',
+  });
+
+  final String id;
+  final String name;
+  final String clientId;
 }
 
 /// One Document of a [FakeNgxInstance], with Paperless-ngx field names.
@@ -380,8 +397,63 @@ class FakeNgxInstance implements HttpClientAdapter {
   /// after auth and permission checks.
   int? Function(RequestOptions request)? failRequest;
 
-  /// Every request the app sent, in order.
+  /// Every request the app sent, in order, those to the identity
+  /// provider at [idpBaseUrl] included.
   final List<RequestOptions> requests = [];
+
+  // --- single sign-on --------------------------------------------------
+
+  /// The identity provider the [ssoProviders] sign in at; requests to its
+  /// host are answered by this fake too.
+  static const idpBaseUrl = 'https://idp.fake.ngx';
+
+  /// The single sign-on providers the headless API (3.x only) offers apps.
+  List<FakeNgxSsoProvider> ssoProviders = [];
+
+  /// The user the identity provider signs in.
+  FakeNgxUser? ssoUser = defaultUser;
+
+  /// False: no Paperless-ngx user is linked to the provider's account and
+  /// sign-up is closed, so the Instance asks for a sign-up.
+  bool ssoUserLinked = true;
+
+  /// When set, the provider's token endpoint refuses with this OAuth error,
+  /// such as `invalid_client` for a confidential client.
+  String? idpTokenError;
+
+  /// The scope the Instance asks its provider for.
+  String ssoScope = 'openid profile email groups';
+
+  /// The CSRF cookie the browser endpoints set.
+  static const csrfToken = 'fake-csrf-token';
+
+  final Map<String, ({String clientId, String challenge})> _codes = {};
+  final Map<String, ({String clientId, FakeNgxUser user})> _idTokens = {};
+  final Map<String, FakeNgxUser> _pendingSessions = {};
+  int _nextSso = 1;
+
+  /// Ends every sign-in that waits for its two-factor code.
+  void expireSsoSessions() => _pendingSessions.clear();
+
+  /// Signs [ssoUser] in at the identity provider for the authorization
+  /// request [url], as the browser would, and returns the code the
+  /// provider sends back. Throws [StateError] for a request the provider
+  /// would refuse.
+  String authorize(Uri url) {
+    final q = url.queryParameters;
+    if ('${url.scheme}://${url.host}${url.path}' != '$idpBaseUrl/authorize' ||
+        q['redirect_uri'] != ssoRedirectUri ||
+        q['response_type'] != 'code' ||
+        q['code_challenge_method'] != 'S256' ||
+        (q['code_challenge'] ?? '').isEmpty ||
+        (q['state'] ?? '').isEmpty ||
+        !ssoProviders.any((p) => p.clientId == q['client_id'])) {
+      throw StateError('authorization request refused: $url');
+    }
+    final code = 'code-${_nextSso++}';
+    _codes[code] = (clientId: q['client_id']!, challenge: q['code_challenge']!);
+    return code;
+  }
 
   /// Every upload the Instance received, in order.
   final List<FakeNgxUpload> uploads = [];
@@ -480,6 +552,7 @@ class FakeNgxInstance implements HttpClientAdapter {
       case null:
         break;
     }
+    if (options.uri.host == Uri.parse(idpBaseUrl).host) return _idp(options);
     if (serverErrorStatus case final status?) {
       return _html(status, '<h1>Bad Gateway</h1>');
     }
@@ -489,6 +562,10 @@ class FakeNgxInstance implements HttpClientAdapter {
 
     final path = options.uri.path;
     final method = options.method.toUpperCase();
+
+    if (path.startsWith('/api/auth/headless/') && _major >= 3) {
+      return _headless(options, path, method);
+    }
 
     // Django's APPEND_SLASH: a known route without its slash redirects;
     // anything else outside the API ends at the login page.
@@ -597,6 +674,196 @@ class FakeNgxInstance implements HttpClientAdapter {
     }
     return _json(200, {'token': user.token});
   }
+
+  /// The identity provider: discovery document and token endpoint.
+  ResponseBody _idp(RequestOptions options) {
+    final path = options.uri.path;
+    if (options.method == 'GET' &&
+        path == '/.well-known/openid-configuration') {
+      return _json(200, {
+        'issuer': idpBaseUrl,
+        'authorization_endpoint': '$idpBaseUrl/authorize',
+        'token_endpoint': '$idpBaseUrl/token',
+      });
+    }
+    if (options.method == 'POST' && path == '/token') {
+      if (idpTokenError case final error?) {
+        return _json(400, {
+          'error': error,
+          'error_description': 'Refused by the fake provider',
+        });
+      }
+      final form = _jsonBody(options);
+      final issued = _codes.remove(form['code']);
+      final verifier = form['code_verifier'];
+      final challenge = verifier is String
+          ? base64Url
+                .encode(sha256.convert(ascii.encode(verifier)).bytes)
+                .replaceAll('=', '')
+          : null;
+      if (issued == null ||
+          form['grant_type'] != 'authorization_code' ||
+          form['client_id'] != issued.clientId ||
+          form['redirect_uri'] !=
+              'io.github.xxroxxerxx.paperlessai:/oauth/callback' ||
+          challenge != issued.challenge ||
+          ssoUser == null) {
+        return _json(400, {'error': 'invalid_grant'});
+      }
+      final idToken = 'id-token-${_nextSso++}';
+      _idTokens[idToken] = (clientId: issued.clientId, user: ssoUser!);
+      return _json(200, {
+        'access_token': 'idp-access-token',
+        'id_token': idToken,
+        'token_type': 'Bearer',
+      });
+    }
+    return _json(404, {'error': 'not_found'});
+  }
+
+  /// django-allauth's headless API under `/api/auth/headless/`.
+  ResponseBody _headless(RequestOptions options, String path, String method) {
+    const app = '/api/auth/headless/app/v1';
+    const browser = '/api/auth/headless/browser/v1';
+    final providers = [
+      for (final p in ssoProviders)
+        {
+          'id': p.id,
+          'name': p.name,
+          'flows': ['provider_redirect', 'provider_token'],
+          'client_id': p.clientId,
+          'openid_configuration_url':
+              '$idpBaseUrl/.well-known/openid-configuration',
+        },
+    ];
+    switch ((method, path)) {
+      case ('GET', '$app/config'):
+        return _json(200, {
+          'status': 200,
+          'data': {
+            'socialaccount': {'providers': providers},
+          },
+        });
+      case ('GET', '$browser/config'):
+        return _json(
+          200,
+          {
+            'status': 200,
+            'data': {
+              'socialaccount': {'providers': providers},
+            },
+          },
+          headers: {
+            'set-cookie': ['csrftoken=$csrfToken; Path=/; SameSite=Lax'],
+          },
+        );
+      case ('POST', '$browser/auth/provider/redirect'):
+        final cookie = _header(options, 'cookie') ?? '';
+        final form = _jsonBody(options);
+        if (!cookie.contains('csrftoken=$csrfToken') ||
+            _header(options, 'x-csrftoken') != csrfToken ||
+            _header(options, 'referer') == null) {
+          return _html(403, '<h1>CSRF verification failed.</h1>');
+        }
+        final provider = ssoProviders
+            .where((p) => p.id == form['provider'])
+            .firstOrNull;
+        if (provider == null) return _html(400, '<h1>Bad provider</h1>');
+        return _redirect(
+          302,
+          Uri.parse('$idpBaseUrl/authorize')
+              .replace(
+                queryParameters: {
+                  'client_id': provider.clientId,
+                  'scope': ssoScope,
+                  'response_type': 'code',
+                },
+              )
+              .toString(),
+        );
+      case ('POST', '$app/auth/provider/token'):
+        final body = _jsonBody(options);
+        final token = body['token'];
+        final issued = token is Map ? _idTokens[token['id_token']] : null;
+        final provider = ssoProviders
+            .where((p) => p.id == body['provider'])
+            .firstOrNull;
+        if (issued == null ||
+            provider == null ||
+            token is! Map ||
+            token['client_id'] != provider.clientId ||
+            issued.clientId != provider.clientId) {
+          return _json(400, {
+            'status': 400,
+            'errors': [
+              {'message': 'Invalid token.', 'code': 'invalid_token'},
+            ],
+          });
+        }
+        if (!ssoUserLinked) {
+          return _json(401, {
+            'status': 401,
+            'data': {
+              'flows': [
+                {'id': 'provider_signup', 'is_pending': true},
+              ],
+            },
+            'meta': {'is_authenticated': false, 'session_token': 'signup'},
+          });
+        }
+        final user = issued.user;
+        if (user.mfaCode != null) {
+          final session = 'session-${_nextSso++}';
+          _pendingSessions[session] = user;
+          return _json(401, {
+            'status': 401,
+            'data': {
+              'flows': [
+                {'id': 'provider_token'},
+                {
+                  'id': 'mfa_authenticate',
+                  'is_pending': true,
+                  'types': ['totp'],
+                },
+              ],
+            },
+            'meta': {'is_authenticated': false, 'session_token': session},
+          });
+        }
+        return _signedIn(user);
+      case ('POST', '$app/auth/2fa/authenticate'):
+        final user = _pendingSessions[_header(options, 'x-session-token')];
+        if (user == null) {
+          return _json(410, {
+            'status': 410,
+            'meta': {'is_authenticated': false},
+          });
+        }
+        if (_jsonBody(options)['code'] != user.mfaCode) {
+          return _json(400, {
+            'status': 400,
+            'errors': [
+              {'message': 'Incorrect code.', 'code': 'incorrect_code'},
+            ],
+          });
+        }
+        _pendingSessions.remove(_header(options, 'x-session-token'));
+        return _signedIn(user);
+    }
+    return _json(404, {'status': 404});
+  }
+
+  static ResponseBody _signedIn(FakeNgxUser user) => _json(200, {
+    'status': 200,
+    'data': {
+      'user': {'id': user.id, 'username': user.username},
+    },
+    'meta': {
+      'is_authenticated': true,
+      'session_token': 'signed-in',
+      'access_token': user.token,
+    },
+  });
 
   FakeNgxUser? _authenticatedUser(RequestOptions options) {
     final token = _presentedToken(options);

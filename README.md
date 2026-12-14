@@ -46,7 +46,7 @@ Scan, search, organize, and chat with the documents in your self-hosted Paperles
 - **Android** 8.0 (API 26) or later, or **iOS** 15.0 or later
 - A self-hosted **Paperless-AI Instance** running **v4.8.0 or later** (in either **Built-in Archive** or **Companion Mode**), reachable over **HTTPS** (or plain HTTP in your home network or VPN, see Advanced sign-in options), with first-time setup completed and a user account that may sign in with a password  
   *(Optional features such as Document Notes, ZIP downloads, and Share Links automatically unlock on Paperless-AI **4.8.1+** and **4.9.0+**.)*
-- **or** a self-hosted **Paperless-ngx Instance** running **v2.16.0 or later** (2.x or 3.x), reachable over **HTTPS** (or plain HTTP in your home network or VPN), with a user account (password, with a two-factor code if enabled, or an API Token). The app speaks Paperless-ngx API version 9 or 10, whichever the Instance offers.
+- **or** a self-hosted **Paperless-ngx Instance** running **v2.16.0 or later** (2.x or 3.x), reachable over **HTTPS** (or plain HTTP in your home network or VPN), with a user account (password, with a two-factor code if enabled, single sign-on on 3.0 or later, or an API Token). The app speaks Paperless-ngx API version 9 or 10, whichever the Instance offers.
 
 ### Archive Modes
 
@@ -66,13 +66,22 @@ The app also connects directly to a Paperless-ngx server, without Paperless-AI i
 
 | Area | On Paperless-ngx |
 | --- | --- |
-| **Sign-in** | Password (with two-factor code) or API Token; Instances older than 2.16.0 and reverse-proxy login pages are refused with a clear message |
+| **Sign-in** | Password (with two-factor code), single sign-on with the Instance's OpenID Connect providers (3.0 or later, see below), or API Token; Instances older than 2.16.0 and reverse-proxy login pages are refused with a clear message |
 | **Documents** | Browse, keyword search, filter and sort with exact filter counts; PDF viewer with in-document search; thumbnails; Pinned Documents |
 | **Editing** | Edit details, bulk edits, delete; manage Tags, Correspondents and Document Types; Custom Fields are shown read-only |
 | **Notes, Share Links & Trash** | Supported, including the app-wide *Share links* overview; Trash restore and delete |
 | **ZIP download** | Supported, without a limit on the number of Documents |
 | **Uploads** | File picker, scanner and share intake through the persistent queue, with Processing Status tracking |
 | **Not available** | Archive Chat, Document Chat, semantic search, Calendar and Libraries (these need Paperless-AI); their tabs and entries are hidden |
+
+#### Single sign-on on Paperless-ngx
+
+On Paperless-ngx 3.0 or later, the sign-in step offers a *Sign in with …* button for every OpenID Connect provider set up in Paperless-ngx (`PAPERLESS_SOCIALACCOUNT_PROVIDERS`). The sign-in opens in the system browser, never inside the app; afterwards Paperless-ngx hands the app the user's API Token. The app signs in at the provider as the client Paperless-ngx uses, so an admin sets up that client once at the identity provider:
+
+- make it a **public client with PKCE** (no client secret), because an app cannot keep a secret, and
+- allow the redirect URI **`io.github.xxroxxerxx.paperlessai:/oauth/callback`**.
+
+A confidential client (client authentication on), as in the Keycloak example of the Paperless-ngx docs, does not work as is. Until the client is set up, users sign in with an API Token.
 
 ## Installation
 

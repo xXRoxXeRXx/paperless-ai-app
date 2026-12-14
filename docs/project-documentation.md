@@ -246,6 +246,13 @@ A two-step flow in `ConnectScreen`:
 2. **Sign-in.** Username and password are sent to `POST /api/auth/token` together with the device name (`deviceNameProvider`), without `scopes`, so the Instance grants its default app scopes and issues a personal **API Key**.
    - If the Instance answers `twoFactor: true`, the screen shows an inline code prompt. The transient `ticket` is kept only in widget state; `verifyTwoFactor` exchanges ticket + code for the API Key.
    - Password and ticket are never persisted.
+   - Instead of a password the user can paste an API Key (Paperless-AI) or API Token (Paperless-ngx). When Paperless-AI answers `PasswordSignInDisabledError`, the step switches to the API Key by itself.
+3. **Single sign-on on Paperless-ngx 3.0+** ([ADR 0006](adr/0006-sign-in-at-the-identity-provider-of-a-paperless-ngx-instance.md)). After the URL check, `fetchPaperlessNgxSsoProviders` reads `GET /api/auth/headless/app/v1/config`; each OpenID Connect provider gets a button. `signInToPaperlessNgxWithSso` (`lib/core/instance/paperless_ngx_sso.dart`):
+   - reads the scope Paperless-ngx asks its provider for (`POST …/browser/v1/auth/provider/redirect` with a CSRF cookie and `Referer`, redirect not followed; falls back to `openid profile email`),
+   - fetches the provider's discovery document and opens the authorization request (code + PKCE S256 + `state`, `redirect_uri` `io.github.xxroxxerxx.paperlessai:/oauth/callback`) in the system browser (`SsoBrowser`, `flutter_web_auth_2`),
+   - exchanges the code at the provider's token endpoint (`IdentityProviderClient`: HTTPS only, no redirects, no Proxy Headers) for the `id_token`,
+   - hands it to `POST …/app/v1/auth/provider/token`, which returns the user's API Token in `meta.access_token`, or a pending `mfa_authenticate` flow with a `session_token`; the code then goes to `POST …/app/v1/auth/2fa/authenticate` with `X-Session-Token`.
+   Only the API Token is kept; cookies, PKCE values, provider tokens and the session token live for the one sign-in.
 
 ```mermaid
 sequenceDiagram

@@ -104,6 +104,32 @@ final class InvalidApiKeyError extends InstanceError {
   const InvalidApiKeyError();
 }
 
+/// The user closed the browser before signing in with single sign-on.
+final class SsoCancelledError extends InstanceError {
+  const SsoCancelledError();
+}
+
+/// The identity provider refused the single sign-on, or answered in a way
+/// that does not fit it (such as a callback for another sign-in). [code]
+/// is the OAuth `error`, for example `access_denied` or `invalid_client`;
+/// [description] its `error_description`. Neither carries a secret.
+final class SsoProviderError extends InstanceError {
+  const SsoProviderError({this.code, this.description});
+
+  final String? code;
+  final String? description;
+
+  @override
+  String toString() => 'SsoProviderError($code)';
+}
+
+/// The Instance did not accept the sign-in at its identity provider: the
+/// provider's client is not set up for the app, no user there belongs to
+/// this account, or new users may not sign up.
+final class SsoNotAcceptedError extends InstanceError {
+  const SsoNotAcceptedError();
+}
+
 /// HTTP 403 on `POST /api/auth/token`: password sign-in is disabled on this
 /// Instance (for example SSO/OIDC-only setups).
 final class PasswordSignInDisabledError extends InstanceError {

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/instance/instance_type.dart';
+import '../../../core/instance/paperless_ngx_sso.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_keyboard_aware_form.dart';
@@ -23,6 +24,7 @@ class ConnectSignInStep extends StatelessWidget {
     required this.tokenController,
     required this.onSubmit,
     required this.onUseMethod,
+    required this.onSso,
     required this.onBack,
   });
 
@@ -34,6 +36,9 @@ class ConnectSignInStep extends StatelessWidget {
   /// Signs in with what [flow]'s method asks for.
   final VoidCallback onSubmit;
   final ValueChanged<SignInMethod> onUseMethod;
+
+  /// Signs in with single sign-on at one of [flow]'s providers.
+  final ValueChanged<NgxSsoProvider> onSso;
   final VoidCallback onBack;
 
   @override
@@ -130,6 +135,14 @@ class ConnectSignInStep extends StatelessWidget {
               onPressed: flow.busy ? null : onSubmit,
             ),
           ),
+          for (final provider in flow.ssoProviders) ...[
+            const SizedBox(height: AppSpacingTokens.sm),
+            AppButton(
+              label: l10n.connectSignInWithProvider(provider.name),
+              style: AppButtonStyle.tonal,
+              onPressed: flow.busy ? null : () => onSso(provider),
+            ),
+          ],
           if (!flow.passwordSignInDisabled) ...[
             const SizedBox(height: AppSpacingTokens.sm),
             AppButton(

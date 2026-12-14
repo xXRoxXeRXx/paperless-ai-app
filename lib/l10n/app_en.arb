@@ -264,6 +264,15 @@
   "@connectUsePassword": {
     "description": "Button on the API Token sign-in that switches back to username and password."
   },
+  "connectSignInWithProvider": "Sign in with {provider}",
+  "@connectSignInWithProvider": {
+    "description": "Button on the sign-in step of a Paperless-ngx Instance that signs in with single sign-on at the named provider in the browser.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
   "connectApiTokenLabel": "API Token",
   "@connectApiTokenLabel": {
     "description": "Label of the API Token field (Paperless-ngx)."
@@ -391,6 +400,37 @@
   "errorInvalidApiKey": "This API Key is not valid. Check it in Paperless-AI under Settings, API keys.",
   "@errorInvalidApiKey": {
     "description": "Error: the pasted Paperless-AI API Key is not accepted."
+  },
+  "errorSsoCancelled": "The sign-in was cancelled.",
+  "@errorSsoCancelled": {
+    "description": "Error: the user closed the browser during single sign-on."
+  },
+  "errorSsoProvider": "The sign-in at your provider did not work ({code}). Try again, or sign in with an API Token.",
+  "@errorSsoProvider": {
+    "description": "Error: the identity provider refused or broke off the single sign-on; code is the OAuth error code.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "errorSsoSetup": "Your sign-in provider is not set up for this app yet. An admin has to make the client Paperless-ngx uses a public client with PKCE and allow the redirect URI {redirectUri}. Until then, sign in with an API Token.",
+  "@errorSsoSetup": {
+    "description": "Error: the identity provider refused the app's client or redirect URI.",
+    "placeholders": {
+      "redirectUri": {
+        "type": "String"
+      }
+    }
+  },
+  "errorSsoNotAccepted": "Paperless-ngx did not accept this sign-in. Either no Paperless-ngx user belongs to this account yet, or the provider's client is not set up for the app (a public client with PKCE that allows {redirectUri}). Until then, sign in with an API Token.",
+  "@errorSsoNotAccepted": {
+    "description": "Error: Paperless-ngx refused the single sign-on (id_token not accepted, no linked user, or sign-up closed).",
+    "placeholders": {
+      "redirectUri": {
+        "type": "String"
+      }
+    }
   },
   "errorInvalidCredentials": "The username or password is incorrect.",
   "@errorInvalidCredentials": {
