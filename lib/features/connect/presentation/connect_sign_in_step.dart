@@ -1,15 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/instance/instance_type.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_keyboard_aware_form.dart';
+import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_outlined_text_field.dart';
+import '../../../core/widgets/app_segmented_list.dart';
+import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'connect_flow_controller.dart';
 import 'connect_step_shared.dart';
 
-/// Step 2 of the connect flow: sign in with username and password or, on a
-/// Paperless-ngx Instance, with a pasted API Token.
+/// Step 2 of the connect flow: sign in with username and password or with
+/// a pasted API Key (Paperless-AI) or API Token (Paperless-ngx).
 class ConnectSignInStep extends StatelessWidget {
   const ConnectSignInStep({
     super.key,
@@ -37,6 +41,7 @@ class ConnectSignInStep extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final byToken = flow.method == SignInMethod.apiToken;
+    final ngx = flow.instanceType == InstanceType.paperlessNgx;
     return AppKeyboardAwareForm(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -46,12 +51,29 @@ class ConnectSignInStep extends StatelessWidget {
           const SizedBox(height: AppSpacingTokens.md),
           ConnectUrlSummary(url: flow.url, instanceType: flow.instanceType),
           const SizedBox(height: AppSpacingTokens.lg),
+          if (flow.passwordSignInDisabled) ...[
+            AppSegmentedList(
+              children: [
+                AppListItem(
+                  leading: const AppListLeading.tonalIcon(
+                    Icons.info_outline,
+                    tone: AppIconTone.secondary,
+                  ),
+                  title: l10n.connectPasswordSignInDisabledTitle,
+                  subtitle: l10n.connectPasswordSignInDisabledBody,
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacingTokens.lg),
+          ],
           if (byToken)
             AppOutlinedTextField(
               controller: tokenController,
-              label: l10n.connectApiTokenLabel,
-              helper: l10n.connectApiTokenHelp,
-              error: flow.tokenMissing ? l10n.connectApiTokenEmpty : null,
+              label: ngx ? l10n.connectApiTokenLabel : l10n.connectApiKeyLabel,
+              helper: ngx ? l10n.connectApiTokenHelp : l10n.connectApiKeyHelp,
+              error: flow.tokenMissing
+                  ? (ngx ? l10n.connectApiTokenEmpty : l10n.connectApiKeyEmpty)
+                  : null,
               obscureText: true,
               autofocus: true,
               autocorrect: false,
@@ -108,12 +130,14 @@ class ConnectSignInStep extends StatelessWidget {
               onPressed: flow.busy ? null : onSubmit,
             ),
           ),
-          if (flow.offersApiToken) ...[
+          if (!flow.passwordSignInDisabled) ...[
             const SizedBox(height: AppSpacingTokens.sm),
             AppButton(
               label: byToken
                   ? l10n.connectUsePassword
-                  : l10n.connectUseApiToken,
+                  : ngx
+                  ? l10n.connectUseApiToken
+                  : l10n.connectUseApiKey,
               style: AppButtonStyle.text,
               onPressed: flow.busy
                   ? null

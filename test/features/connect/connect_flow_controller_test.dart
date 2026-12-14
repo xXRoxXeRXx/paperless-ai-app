@@ -496,6 +496,119 @@ void main() {
     });
   });
 
+  group('pasted API Key on Paperless-AI', () {
+    setUp(() async => reachSignIn());
+
+    test('a valid key connects without username and password', () async {
+      flow().useSignInMethod(SignInMethod.apiToken);
+
+      expect(
+        await flow().submitApiToken('  ${FakeInstance.validKey}  '),
+        isTrue,
+      );
+
+      expectConnectedAndIdle();
+      expect(store.stored!.apiKey, FakeInstance.validKey);
+      expect(store.stored!.instanceType, InstanceType.paperlessAi);
+      expect(
+        instance.requests.where((r) => r.uri.path == '/api/auth/token'),
+        isEmpty,
+      );
+    });
+
+    test('an empty key is flagged before sending', () async {
+      flow().useSignInMethod(SignInMethod.apiToken);
+      final requestsBefore = instance.requests.length;
+
+      expect(await flow().submitApiToken('  '), isFalse);
+
+      expect(
+        state(),
+        isA<SignInStep>().having((s) => s.tokenMissing, 'tokenMissing', isTrue),
+      );
+      expect(instance.requests, hasLength(requestsBefore));
+    });
+
+    test('a key the Instance does not accept is named as an API Key', () async {
+      flow().useSignInMethod(SignInMethod.apiToken);
+
+      expect(await flow().submitApiToken('pai_wrong_key'), isFalse);
+
+      expect(
+        state(),
+        isA<SignInStep>().having(
+          (s) => s.requestError,
+          'requestError',
+          isA<InvalidApiKeyError>(),
+        ),
+      );
+      expect(store.stored, isNull);
+    });
+
+    test('disabled password sign-in switches to the API Key and stays '
+        'there', () async {
+      instance.passwordLoginEnabled = false;
+
+      expect(await signIn(), isFalse);
+
+      expect(
+        state(),
+        isA<SignInStep>()
+            .having((s) => s.method, 'method', SignInMethod.apiToken)
+            .having(
+              (s) => s.passwordSignInDisabled,
+              'passwordSignInDisabled',
+              isTrue,
+            )
+            .having((s) => s.requestError, 'requestError', isNull)
+            .having((s) => s.busy, 'busy', isFalse),
+      );
+
+      flow().useSignInMethod(SignInMethod.password);
+      expect((state() as SignInStep).method, SignInMethod.apiToken);
+      final requestsBefore = instance.requests.length;
+      expect(await signIn(), isFalse);
+      expect(instance.requests, hasLength(requestsBefore));
+
+      await flow().submitApiToken('pai_wrong_key');
+      expect(
+        state(),
+        isA<SignInStep>()
+            .having(
+              (s) => s.passwordSignInDisabled,
+              'passwordSignInDisabled',
+              isTrue,
+            )
+            .having(
+              (s) => s.requestError,
+              'requestError',
+              isA<InvalidApiKeyError>(),
+            ),
+      );
+      expect(await flow().submitApiToken(FakeInstance.validKey), isTrue);
+      expectConnectedAndIdle();
+    });
+
+    test('changing the URL forgets that password sign-in is off', () async {
+      instance.passwordLoginEnabled = false;
+      await signIn();
+
+      flow().changeUrl();
+      await reachSignIn();
+
+      expect(
+        state(),
+        isA<SignInStep>()
+            .having((s) => s.method, 'method', SignInMethod.password)
+            .having(
+              (s) => s.passwordSignInDisabled,
+              'passwordSignInDisabled',
+              isFalse,
+            ),
+      );
+    });
+  });
+
   group('2FA step', () {
     late String ticket;
 

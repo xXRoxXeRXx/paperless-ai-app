@@ -543,11 +543,6 @@ void main() {
           'wrong-password',
           'The username or password is incorrect.',
         ),
-        'disabled password sign-in': (
-          (f) => f.passwordLoginEnabled = false,
-          FakeInstance.validPassword,
-          'Password sign-in is disabled on this Instance.',
-        ),
         'rate limited with retry timing': (
           (f) => f
             ..signInRateLimited = true
@@ -596,7 +591,7 @@ void main() {
   testWidgets('sign-in error messages are translated to German', (
     tester,
   ) async {
-    final instance = FakeInstance()..passwordLoginEnabled = false;
+    final instance = FakeInstance();
     await pumpTestApp(tester, locale: const Locale('de'), instance: instance);
 
     await tester.tap(find.text('Mit einer Instanz verbinden'));
@@ -604,18 +599,9 @@ void main() {
     await tester.enterText(_urlField, FakeInstance.baseUrl);
     await tester.tap(find.text('Weiter'));
     await tester.pumpAndSettle();
-    await _signIn(tester, button: 'Anmelden');
+    await _signIn(tester, password: 'wrong', button: 'Anmelden');
 
     expect(find.text('Anmeldung fehlgeschlagen'), findsOneWidget);
-    expect(
-      find.text(
-        'Die Anmeldung mit Passwort ist auf dieser Instanz deaktiviert.',
-      ),
-      findsOneWidget,
-    );
-
-    instance.passwordLoginEnabled = true;
-    await _signIn(tester, password: 'wrong', button: 'Anmelden');
     expect(find.text('Benutzername oder Passwort ist falsch.'), findsOneWidget);
 
     instance
@@ -623,6 +609,118 @@ void main() {
       ..signInRetryAfterSeconds = 42;
     await _signIn(tester, button: 'Anmelden');
     expect(find.textContaining('in 42 Sekunden'), findsOneWidget);
+  });
+
+  group('pasted API Key', () {
+    final apiKeyField = _textFieldLabeled('API Key', 'API-Schlüssel');
+
+    Future<void> submitKey(
+      WidgetTester tester,
+      String key, {
+      String button = 'Sign in',
+    }) async {
+      await tester.enterText(apiKeyField, key);
+      final submit = find.widgetWithText(FilledButton, button);
+      await tester.ensureVisible(submit);
+      await tester.pumpAndSettle();
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('connects a Paperless-AI Instance without a password', (
+      tester,
+    ) async {
+      final store = FakeCredentialStore();
+      await pumpTestApp(tester, locale: const Locale('en'), store: store);
+
+      await _openConnectFlow(tester);
+      await _enterUrl(tester, FakeInstance.baseUrl);
+      final useKey = find.text('Sign in with an API Key instead');
+      await tester.ensureVisible(useKey);
+      await tester.tap(useKey);
+      await tester.pumpAndSettle();
+
+      expect(_usernameField, findsNothing);
+      expect(
+        find.text(
+          'Create one in Paperless-AI under Settings, API keys. It is '
+          'stored securely on this device.',
+        ),
+        findsOneWidget,
+      );
+
+      await submitKey(tester, '');
+      expect(find.text('Enter the API Key first.'), findsOneWidget);
+
+      await submitKey(tester, 'pai_wrong_key');
+      expect(
+        find.text(
+          'This API Key is not valid. Check it in Paperless-AI under '
+          'Settings, API keys.',
+        ),
+        findsOneWidget,
+      );
+      expect(store.stored, isNull);
+
+      await submitKey(tester, FakeInstance.validKey);
+      expect(overviewScreen, findsOneWidget);
+      expect(store.stored!.apiKey, FakeInstance.validKey);
+    });
+
+    testWidgets('is offered in place of the password when the Instance has '
+        'password sign-in turned off', (tester) async {
+      final instance = FakeInstance()..passwordLoginEnabled = false;
+      final store = FakeCredentialStore();
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        instance: instance,
+        store: store,
+      );
+
+      await _openConnectFlow(tester);
+      await _enterUrl(tester, FakeInstance.baseUrl);
+      await _signIn(tester);
+
+      expect(find.text('Could not sign in'), findsNothing);
+      expect(find.text('Password sign-in is turned off'), findsOneWidget);
+      expect(_usernameField, findsNothing);
+      expect(_passwordField, findsNothing);
+      expect(apiKeyField, findsOneWidget);
+      expect(
+        find.text('Sign in with username and password instead'),
+        findsNothing,
+      );
+
+      await submitKey(tester, FakeInstance.validKey);
+      expect(overviewScreen, findsOneWidget);
+      expect(store.stored!.apiKey, FakeInstance.validKey);
+    });
+
+    testWidgets('is explained in German', (tester) async {
+      final instance = FakeInstance()..passwordLoginEnabled = false;
+      await pumpTestApp(tester, locale: const Locale('de'), instance: instance);
+
+      await tester.tap(find.text('Mit einer Instanz verbinden'));
+      await tester.pumpAndSettle();
+      await tester.enterText(_urlField, FakeInstance.baseUrl);
+      await tester.tap(find.text('Weiter'));
+      await tester.pumpAndSettle();
+      await _signIn(tester, button: 'Anmelden');
+
+      expect(
+        find.text('Anmeldung mit Passwort ist ausgeschaltet'),
+        findsOneWidget,
+      );
+      await submitKey(tester, 'pai_wrong_key', button: 'Anmelden');
+      expect(
+        find.text(
+          'Dieser API-Schlüssel ist ungültig. Prüfe ihn in Paperless-AI '
+          'unter Einstellungen, API-Schlüssel.',
+        ),
+        findsOneWidget,
+      );
+    });
   });
 
   testWidgets('a failure in the app during sign-in is explained and the '

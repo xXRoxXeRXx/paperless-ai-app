@@ -99,6 +99,11 @@ final class InvalidApiTokenError extends InstanceError {
   const InvalidApiTokenError();
 }
 
+/// A pasted Paperless-AI API Key is not accepted by the Instance.
+final class InvalidApiKeyError extends InstanceError {
+  const InvalidApiKeyError();
+}
+
 /// HTTP 403 on `POST /api/auth/token`: password sign-in is disabled on this
 /// Instance (for example SSO/OIDC-only setups).
 final class PasswordSignInDisabledError extends InstanceError {

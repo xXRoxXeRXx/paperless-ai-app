@@ -268,13 +268,37 @@
   "@connectApiTokenLabel": {
     "description": "Label of the API Token field (Paperless-ngx)."
   },
-  "connectApiTokenHelp": "Find it in Paperless-ngx under My Profile, API Auth Token. It is stored securely on this device.",
+  "connectApiTokenHelp": "In Paperless-ngx, open My Profile from the user menu and copy the API Auth Token; if there is none, generate one there. It is stored securely on this device.",
   "@connectApiTokenHelp": {
     "description": "Help text under the API Token field."
   },
   "connectApiTokenEmpty": "Enter the API Token first.",
   "@connectApiTokenEmpty": {
     "description": "Error under the API Token field when it was left empty."
+  },
+  "connectUseApiKey": "Sign in with an API Key instead",
+  "@connectUseApiKey": {
+    "description": "Button on the sign-in step of a Paperless-AI Instance that switches to pasting an API Key (for single sign-on users without a password)."
+  },
+  "connectApiKeyLabel": "API Key",
+  "@connectApiKeyLabel": {
+    "description": "Label of the API Key field (Paperless-AI)."
+  },
+  "connectApiKeyHelp": "Create one in Paperless-AI under Settings, API keys. It is stored securely on this device.",
+  "@connectApiKeyHelp": {
+    "description": "Help text under the API Key field (Paperless-AI): where to create a key."
+  },
+  "connectApiKeyEmpty": "Enter the API Key first.",
+  "@connectApiKeyEmpty": {
+    "description": "Error under the API Key field when it was left empty."
+  },
+  "connectPasswordSignInDisabledTitle": "Password sign-in is turned off",
+  "@connectPasswordSignInDisabledTitle": {
+    "description": "Title of the note on the sign-in step when the Paperless-AI Instance does not allow password sign-in."
+  },
+  "connectPasswordSignInDisabledBody": "This Instance does not let anyone sign in with a password. Sign in with an API Key instead.",
+  "@connectPasswordSignInDisabledBody": {
+    "description": "Body of the note on the sign-in step when the Paperless-AI Instance does not allow password sign-in."
   },
   "connectSignInButton": "Sign in",
   "@connectSignInButton": {
@@ -363,6 +387,10 @@
   "errorInvalidApiToken": "This API Token is not valid. Copy it again from your Paperless-ngx profile.",
   "@errorInvalidApiToken": {
     "description": "Error: the pasted Paperless-ngx API Token is not accepted."
+  },
+  "errorInvalidApiKey": "This API Key is not valid. Check it in Paperless-AI under Settings, API keys.",
+  "@errorInvalidApiKey": {
+    "description": "Error: the pasted Paperless-AI API Key is not accepted."
   },
   "errorInvalidCredentials": "The username or password is incorrect.",
   "@errorInvalidCredentials": {

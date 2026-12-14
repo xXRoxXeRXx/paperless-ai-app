@@ -13,9 +13,10 @@ import '../../../core/logging/app_log.dart';
 /// of [signIn].
 enum ConnectStage { instanceUrl, signIn }
 
-/// How the user signs in on the [SignInStep]. A Paperless-AI Instance
-/// knows only [password]; a Paperless-ngx Instance also takes a pasted
-/// [apiToken], for users on SSO without a local password.
+/// How the user signs in on the [SignInStep]: with username and
+/// [password], or with a pasted [apiToken] (an API Key on Paperless-AI, an
+/// API Token on Paperless-ngx) for users on single sign-on without a
+/// password.
 enum SignInMethod { password, apiToken }
 
 /// Where the connect flow stands. Each step carries only what it needs, so
@@ -100,9 +101,14 @@ final class SignInStep extends InstanceCheckedStep {
     this.usernameMissing = false,
     this.passwordMissing = false,
     this.tokenMissing = false,
+    this.passwordSignInDisabled = false,
   });
 
   final SignInMethod method;
+
+  /// The Instance refused password sign-in for everyone: only a pasted API
+  /// Key gets in, so the step offers nothing else.
+  final bool passwordSignInDisabled;
 
   /// The username was left empty.
   final bool usernameMissing;
@@ -113,12 +119,9 @@ final class SignInStep extends InstanceCheckedStep {
   /// The API Token was left empty.
   final bool tokenMissing;
 
-  /// Whether the user may sign in with an API Token instead of a password:
-  /// on a Paperless-ngx Instance only.
-  bool get offersApiToken => instanceType == InstanceType.paperlessNgx;
-
   /// This step at the same Instance with a fresh status: anything not given
-  /// is cleared, except the sign-in [method] unless one is given.
+  /// is cleared, except the sign-in [method] and [passwordSignInDisabled]
+  /// unless given.
   SignInStep withStatus({
     bool busy = false,
     Object? requestError,
@@ -126,6 +129,7 @@ final class SignInStep extends InstanceCheckedStep {
     bool usernameMissing = false,
     bool passwordMissing = false,
     bool tokenMissing = false,
+    bool? passwordSignInDisabled,
   }) => SignInStep(
     url: url,
     instanceType: instanceType,
@@ -136,6 +140,8 @@ final class SignInStep extends InstanceCheckedStep {
     usernameMissing: usernameMissing,
     passwordMissing: passwordMissing,
     tokenMissing: tokenMissing,
+    passwordSignInDisabled:
+        passwordSignInDisabled ?? this.passwordSignInDisabled,
   );
 }
 
@@ -217,7 +223,7 @@ final class TwoFactorStep extends InstanceCheckedStep {
 }
 
 /// Runs the connect flow: Instance URL check (which also finds the Instance
-/// Type), sign-in with username and password or, on Paperless-ngx, an API
+/// Type), sign-in with username and password or a pasted API Key or API
 /// Token, and an optional two-factor verification. Holds no secrets beyond
 /// the open 2FA prompt: passwords, tokens and codes are passed in per call,
 /// and only [TwoFactorStep.challenge] keeps what the code is checked with
@@ -293,7 +299,11 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
     required String password,
   }) async {
     final current = state;
-    if (current is! SignInStep || current.busy) return false;
+    if (current is! SignInStep ||
+        current.busy ||
+        current.passwordSignInDisabled) {
+      return false;
+    }
     final name = username.trim();
     if (name.isEmpty || password.isEmpty) {
       state = current.withStatus(
@@ -341,6 +351,15 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
               );
       }
       return challenge == null;
+    } on PasswordSignInDisabledError {
+      // No password gets in here: go straight to the way that does.
+      if (ref.mounted) {
+        state = current.withStatus(
+          method: SignInMethod.apiToken,
+          passwordSignInDisabled: true,
+        );
+      }
+      return false;
     } on InstanceError catch (e) {
       if (ref.mounted) state = current.withStatus(requestError: e);
       return false;
@@ -408,15 +427,13 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
     }
   }
 
-  /// Signs in to a Paperless-ngx Instance with a pasted API [token]
-  /// (trimmed), which is checked before the Account is kept. Returns
+  /// Signs in with a pasted API Key or API [token] (trimmed), which is
+  /// checked before the Account is kept. Returns
   /// whether the Instance is now connected, even if the flow was disposed
   /// meanwhile.
   Future<bool> submitApiToken(String token) async {
     final current = state;
-    if (current is! SignInStep || current.busy || !current.offersApiToken) {
-      return false;
-    }
+    if (current is! SignInStep || current.busy) return false;
     final trimmed = token.trim();
     if (trimmed.isEmpty) {
       state = current.withStatus(
@@ -439,17 +456,22 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
       if (ref.mounted) state = current.withStatus();
       return true;
     } on UnauthorizedError {
-      // The pasted token is the credential: say so, not that a stored key
+      // The pasted secret is the credential: say so, not that a stored key
       // stopped working.
       if (ref.mounted) {
-        state = current.withStatus(requestError: const InvalidApiTokenError());
+        state = current.withStatus(
+          requestError: switch (current.instanceType) {
+            InstanceType.paperlessAi => const InvalidApiKeyError(),
+            InstanceType.paperlessNgx => const InvalidApiTokenError(),
+          },
+        );
       }
       return false;
     } on InstanceError catch (e) {
       if (ref.mounted) state = current.withStatus(requestError: e);
       return false;
     } on Object catch (e) {
-      _logUnexpected('API Token sign-in', e);
+      _logUnexpected('API Key sign-in', e);
       if (ref.mounted) state = current.withStatus(requestError: e);
       return false;
     }
@@ -459,7 +481,9 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
   void useSignInMethod(SignInMethod method) {
     final current = state;
     if (current is! SignInStep || current.busy) return;
-    if (method == SignInMethod.apiToken && !current.offersApiToken) return;
+    if (method == SignInMethod.password && current.passwordSignInDisabled) {
+      return;
+    }
     state = current.withStatus(method: method);
   }
 

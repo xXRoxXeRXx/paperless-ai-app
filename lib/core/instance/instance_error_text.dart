@@ -22,6 +22,7 @@ String instanceErrorText(
   UnauthorizedError() => l10n.errorUnauthorized,
   InvalidCredentialsError() => l10n.errorInvalidCredentials,
   InvalidApiTokenError() => l10n.errorInvalidApiToken,
+  InvalidApiKeyError() => l10n.errorInvalidApiKey,
   PasswordSignInDisabledError() => l10n.errorPasswordSignInDisabled,
   InvalidTwoFactorCodeError() => l10n.errorInvalidTwoFactorCode,
   TwoFactorTicketExpiredError() => l10n.errorTwoFactorTicketExpired,

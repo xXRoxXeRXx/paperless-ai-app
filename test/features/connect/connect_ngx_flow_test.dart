@@ -76,7 +76,7 @@ void main() {
     }
   });
 
-  testWidgets('a Paperless-AI Instance offers no API Token sign-in', (
+  testWidgets('a Paperless-AI Instance offers an API Key, not an API Token', (
     tester,
   ) async {
     await pumpTestApp(tester, locale: const Locale('en'));
@@ -85,6 +85,22 @@ void main() {
 
     expect(find.text('Paperless-AI'), findsOneWidget);
     expect(find.text('Sign in with an API Token instead'), findsNothing);
+    expect(find.text('Sign in with an API Key instead'), findsOneWidget);
+  });
+
+  testWidgets('the API Token field says where Paperless-ngx shows it', (
+    tester,
+  ) async {
+    await pumpTestApp(
+      tester,
+      locale: const Locale('en'),
+      httpAdapter: FakeNgxInstance(),
+    );
+
+    await _enterUrl(tester, FakeNgxInstance.baseUrl);
+    await _tapButton(tester, 'Sign in with an API Token instead');
+
+    expect(find.textContaining('My Profile'), findsOneWidget);
   });
 
   testWidgets('signing in with username and password keeps the API Token', (
