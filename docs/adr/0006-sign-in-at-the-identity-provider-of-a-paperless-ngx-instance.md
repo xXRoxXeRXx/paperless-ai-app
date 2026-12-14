@@ -1,0 +1,18 @@
+# Sign-in at the identity provider of a Paperless-ngx Instance
+
+Extends [ADR 0003](0003-talk-to-paperless-ai-or-paperless-ngx-api.md): besides the active Account's Instance, the app may talk to one more server, the identity provider that a Paperless-ngx Instance names, and only to sign in.
+
+People who sign in to Paperless-ngx with single sign-on (django-allauth social accounts) often have no password, and pasting the API Token from the web UI is clumsy (#259). Paperless-ngx 3.0 and newer offer a sign-in for native apps through django-allauth's headless API under `/api/auth/headless/` (#260). In that flow the Instance never sees the browser: the app signs the user in at the identity provider itself (Authorization Code with PKCE in the system browser), takes the `id_token` from the provider's token endpoint and hands it to the Instance, which checks it and answers with the regular API Token. Without talking to the identity provider, the app cannot use this flow.
+
+Paperless-AI needs no such exception. Its sign-in for apps (Paperless-AI 4.10, #261) runs through the Instance: the browser starts and ends at the Instance, and the app talks only to the Instance's API.
+
+We rejected two alternatives. Signing in to Paperless-ngx in a WebView and reading the API Token from `/api/profile/` with the session cookie stays within ADR 0003, but some identity providers refuse embedded WebViews (Google among them), passkeys rarely work there, the app sees everything typed into the sign-in page, and it is the WebView cookie scraping we refused for Paperless-AI and for auth proxies (ADR 0005). A second, app-only client at the identity provider, registered as another provider in Paperless-ngx, gives users a second, separate social account in Paperless-ngx and a second button on the web sign-in page.
+
+## Consequences
+
+- **Only providers the Instance names.** The app talks to an identity provider only at the addresses the Instance's `/api/auth/headless/app/v1/config` gives for it: the discovery document behind its `openid_configuration_url`, and the authorization and token endpoints that document lists. Nothing the user types, nothing else on that server.
+- **Only for sign-in.** The identity provider is contacted while the user signs in to an Account, never afterwards. The app keeps only the API Token it gets from the Instance; the provider's tokens, the PKCE verifier and the cookies needed for the sign-in live in memory for that one sign-in and are then dropped.
+- **System browser, never a WebView.** The authorization step runs in Custom Tabs or ASWebAuthenticationSession and returns to `io.github.xxroxxerxx.paperlessai:/oauth/callback`. The scheme has no `_` (RFC 3986), so it is not the Android package name. Admins register this URI, so it never changes once released; the Paperless-AI sign-in uses the same one.
+- **Admin setup.** The app cannot keep a client secret, and Paperless-ngx accepts an `id_token` only if its audience is the `client_id` it knows. The client Paperless-ngx uses must therefore be a public client with PKCE and no secret, with the app's redirect URI added. The app documents this setup; when the provider or the Instance refuses, it says so and keeps pasting the API Token as the way in.
+- **Proxy Headers stay with the Instance.** Requests to the Instance during sign-in carry the Account's Proxy Headers (ADR 0005); requests to the identity provider never do.
+- **The same rules as every other request.** HTTPS only, unless the user allowed local HTTP for the Instance (ADR 0004), which does not extend to the identity provider; redirects are not followed except inside the system browser; every failure ends in an `InstanceError`.
