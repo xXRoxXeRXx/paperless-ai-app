@@ -20,6 +20,7 @@ class DocumentDetail extends DocumentRow {
     super.added,
     super.correspondentId,
     super.documentTypeId,
+    super.storagePathId,
     super.tagIds,
     super.mimeType,
     super.pageCount,

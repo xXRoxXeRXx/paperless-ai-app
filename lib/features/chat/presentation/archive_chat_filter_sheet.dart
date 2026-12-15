@@ -96,7 +96,9 @@ class ArchiveChatFilterSheet extends ConsumerWidget {
           filters.documentType,
           (f, v) => f.copyWith(documentType: v),
         ),
-        FilterCategory.tags || FilterCategory.dates => const [],
+        FilterCategory.tags ||
+        FilterCategory.storagePath ||
+        FilterCategory.dates => const [],
       },
       emptyText: l10n.chatFilterNoOptions,
       placeholder: switch (options) {

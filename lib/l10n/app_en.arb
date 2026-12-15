@@ -1014,6 +1014,10 @@
   "@detailDocumentType": {
     "description": "Document detail: label of the document type."
   },
+  "detailStoragePath": "Storage path",
+  "@detailStoragePath": {
+    "description": "Document detail and Edit details: label of the storage path (Paperless-ngx, Built-in Archive)."
+  },
   "detailTags": "Tags",
   "@detailTags": {
     "description": "Document detail: label of the tags."
@@ -1317,6 +1321,10 @@
   "@filterSearchDocumentTypes": {
     "description": "Filter sheet: hint of the search field above the document type options."
   },
+  "filterSearchStoragePaths": "Search storage paths",
+  "@filterSearchStoragePaths": {
+    "description": "Filter sheet and storage path pickers: hint of the search field above the storage path options."
+  },
   "filterNoMatches": "No matching entries.",
   "@filterNoMatches": {
     "description": "Filter sheet: shown in place of the options when none matches the search."
@@ -1346,6 +1354,10 @@
   "@filterDocumentType": {
     "description": "Filter sheet: button of the category button group that lists the document types."
   },
+  "filterStoragePath": "Storage path",
+  "@filterStoragePath": {
+    "description": "Filter sheet: button of the category button group that lists the storage paths."
+  },
   "filterChipCorrespondent": "From: {name}",
   "@filterChipCorrespondent": {
     "description": "Active filter chip: correspondent.",
@@ -1358,6 +1370,15 @@
   "filterChipDocumentType": "Type: {name}",
   "@filterChipDocumentType": {
     "description": "Active filter chip: document type.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "filterChipStoragePath": "Storage path: {name}",
+  "@filterChipStoragePath": {
+    "description": "Active filter chip: storage path.",
     "placeholders": {
       "name": {
         "type": "String"
@@ -3064,6 +3085,10 @@
   "documentsSetDocumentType": "Set document type",
   "@documentsSetDocumentType": {
     "description": "Document list multiselect: bulk action and picker title setting the document type of every selected Document."
+  },
+  "documentsSetStoragePath": "Set storage path",
+  "@documentsSetStoragePath": {
+    "description": "Document list multiselect: bulk action and picker title setting the storage path of every selected Document."
   },
   "documentsBulkApply": "Apply",
   "@documentsBulkApply": {

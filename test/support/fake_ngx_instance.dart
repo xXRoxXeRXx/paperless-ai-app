@@ -23,6 +23,7 @@ const allNgxDocumentPermissions = {
   'view_tag',
   'view_correspondent',
   'view_documenttype',
+  'view_storagepath',
   'view_customfield',
   'add_tag',
   'add_correspondent',
@@ -153,6 +154,7 @@ class FakeNgxDocument {
     this.added = '2026-01-16T09:30:00+01:00',
     this.correspondent,
     this.documentType,
+    this.storagePath,
     this.tags = const [],
     this.mimeType = 'application/pdf',
     this.originalFileName,
@@ -183,6 +185,7 @@ class FakeNgxDocument {
   String added;
   int? correspondent;
   int? documentType;
+  int? storagePath;
   List<int> tags;
   String mimeType;
   String? originalFileName;
@@ -224,7 +227,7 @@ class FakeNgxDocument {
     'modified': added,
     'correspondent': correspondent,
     'document_type': documentType,
-    'storage_path': null,
+    'storage_path': storagePath,
     'tags': tags,
     'content': content,
     'archive_serial_number': null,
@@ -358,6 +361,7 @@ class FakeNgxInstance implements HttpClientAdapter {
   List<FakeNgxItem> tags = [];
   List<FakeNgxItem> correspondents = [];
   List<FakeNgxItem> documentTypes = [];
+  List<FakeNgxItem> storagePaths = [];
   List<FakeNgxItem> customFields = [];
 
   /// The file types `post_document` accepts; anything else is refused
@@ -1092,6 +1096,15 @@ class FakeNgxInstance implements HttpClientAdapter {
     ),
     _NgxRoute(
       'GET',
+      r'/api/storage_paths/',
+      'view_storagepath',
+      (f, o, m, u) => f._page(o, [
+        for (final p in f.storagePaths)
+          _item(p, f.documents.where((d) => d.storagePath == p.id)),
+      ]),
+    ),
+    _NgxRoute(
+      'GET',
       r'/api/custom_fields/',
       'view_customfield',
       (f, o, m, u) => f._page(o, [
@@ -1186,6 +1199,7 @@ class FakeNgxInstance implements HttpClientAdapter {
     final allTags = ids('tags__id__all');
     final correspondents = ids('correspondent__id__in');
     final types = ids('document_type__id__in');
+    final paths = ids('storage_path__id__in');
     final only = ids('id__in');
     final checksum = params['checksum__iexact']?.toLowerCase();
     final matches = [
@@ -1199,6 +1213,7 @@ class FakeNgxInstance implements HttpClientAdapter {
             (correspondents.isEmpty ||
                 correspondents.contains(d.correspondent)) &&
             (types.isEmpty || types.contains(d.documentType)) &&
+            (paths.isEmpty || paths.contains(d.storagePath)) &&
             within(d.created, 'created__gte', 'created__lte') &&
             within(day(d.added), 'added__date__gte', 'added__date__lte'))
           d,
@@ -1258,6 +1273,9 @@ class FakeNgxInstance implements HttpClientAdapter {
     }
     if (body.containsKey('document_type')) {
       d.documentType = body['document_type'] as int?;
+    }
+    if (body.containsKey('storage_path')) {
+      d.storagePath = body['storage_path'] as int?;
     }
     if (ids(body['tags']) case final tags?) d.tags = tags;
     final json = d.toJson()
@@ -1572,7 +1590,10 @@ class FakeNgxInstance implements HttpClientAdapter {
         documentTypes,
         (d, id) => d.documentType == id,
       ),
-      'selected_storage_paths': const <Object?>[],
+      'selected_storage_paths': counts(
+        storagePaths,
+        (d, id) => d.storagePath == id,
+      ),
       'selected_custom_fields': const <Object?>[],
     };
   }
@@ -1638,6 +1659,16 @@ class FakeNgxInstance implements HttpClientAdapter {
         }
         for (final d in docs) {
           d.documentType = id;
+        }
+      case 'set_storage_path':
+        final id = params['storage_path'] as int?;
+        if (!known(storagePaths, id)) {
+          return _json(400, {
+            'parameters': ['Storage path does not exist.'],
+          });
+        }
+        for (final d in docs) {
+          d.storagePath = id;
         }
       default:
         return _json(400, {

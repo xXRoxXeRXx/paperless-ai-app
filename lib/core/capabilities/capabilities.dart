@@ -469,6 +469,25 @@ class Capabilities {
   bool canBulkEditDocument({int? libraryId, bool? userCanChange}) =>
       canEditDocument(libraryId: libraryId, userCanChange: userCanChange);
 
+  /// Whether the Instance has storage paths at all: Paperless-ngx and the
+  /// Built-in Archive. Companion Mode refuses them ("Storage paths are set
+  /// in Paperless-ngx"). Shown only where storage paths exist, too.
+  bool get hasStoragePaths =>
+      !_isPaperlessAi || archiveMode == ArchiveMode.builtIn;
+
+  /// Whether a bulk edit may set the storage path: [canBulkEdit] and
+  /// [hasStoragePaths]; on Paperless-AI the Instance is 4.11.0+, whose
+  /// `POST /api/documents/bulk` takes `edit.storagePath`.
+  bool get canBulkEditStoragePath =>
+      canBulkEdit &&
+      hasStoragePaths &&
+      (!_isPaperlessAi || _versionAtLeast(bulkStoragePathMinimumVersion));
+
+  /// Whether the Document list may be filtered by several storage paths
+  /// at once: Paperless-ngx (`storage_path__id__in`). Paperless-AI's
+  /// `storagePath` takes one.
+  bool get filtersManyStoragePaths => !_isPaperlessAi;
+
   /// Whether the user may delete a Document belonging to [libraryId].
   /// Needs the `delete` scope; in the Built-in Archive with Libraries,
   /// the user must also have write access (`editor`, `owner`, or admin)

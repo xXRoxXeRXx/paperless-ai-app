@@ -62,7 +62,8 @@ class PaperlessNgxDocumentsRepository implements DocumentsRepository {
   );
 
   /// Every page of `/api/tags/`, `/api/correspondents/`,
-  /// `/api/document_types/` and `/api/custom_fields/`, read in parallel.
+  /// `/api/document_types/`, `/api/storage_paths/` and
+  /// `/api/custom_fields/`, read in parallel.
   /// A list the user may not see stays empty.
   @override
   Future<DocumentMetadata> fetchMetadata() {
@@ -77,16 +78,24 @@ class PaperlessNgxDocumentsRepository implements DocumentsRepository {
   }
 
   Future<DocumentMetadata> _fetchMetadata() async {
-    final (tags, correspondents, documentTypes, customFields) = await (
+    final (
+      tags,
+      correspondents,
+      documentTypes,
+      storagePaths,
+      customFields,
+    ) = await (
       _readable('/api/tags/', parsePaperlessNgxMetadataItem),
       _readable('/api/correspondents/', parsePaperlessNgxMetadataItem),
       _readable('/api/document_types/', parsePaperlessNgxMetadataItem),
+      _readable('/api/storage_paths/', parsePaperlessNgxMetadataItem),
       _readable('/api/custom_fields/', parsePaperlessNgxCustomFieldDefinition),
     ).wait;
     return DocumentMetadata(
       tags: tags,
       correspondents: correspondents,
       documentTypes: documentTypes,
+      storagePaths: storagePaths,
       customFields: customFields,
     );
   }
@@ -183,8 +192,8 @@ class PaperlessNgxDocumentsRepository implements DocumentsRepository {
   /// Document read again: the answer carries `permissions` instead of
   /// `user_can_change`.
   ///
-  /// [DocumentUpdate] names correspondent, document type and tags;
-  /// Paperless-ngx takes ids, looked up in the metadata. A name it does not
+  /// [DocumentUpdate] names correspondent, document type and tags (the
+  /// storage path goes by id already); Paperless-ngx takes ids, looked up in the metadata. A name it does not
   /// know is created first with Auto matching, as the Paperless-ngx web
   /// app does; that needs the user's permission to add such items, else
   /// the Instance refuses (403). Tags are sent as the full list, which
@@ -230,6 +239,7 @@ class PaperlessNgxDocumentsRepository implements DocumentsRepository {
           metadata.documentTypes,
           change.name,
         ),
+      if (update.storagePath case final change?) 'storage_path': change.id,
       if (update.tags case final tags?)
         'tags': [
           for (final name in tags)
@@ -247,8 +257,8 @@ class PaperlessNgxDocumentsRepository implements DocumentsRepository {
   }
 
   /// `POST /api/documents/bulk_edit/`, once per kind of change in [edit]:
-  /// `modify_tags`, `set_correspondent`, `set_document_type`. Names are
-  /// turned into ids through the metadata; bulk edits only offer names
+  /// `modify_tags`, `set_correspondent`, `set_document_type`,
+  /// `set_storage_path`. Names are turned into ids through the metadata; bulk edits only offer names
   /// that exist.
   ///
   /// Paperless-ngx changes all Documents or none: a refusal (403, 400) or
@@ -296,6 +306,9 @@ class PaperlessNgxDocumentsRepository implements DocumentsRepository {
           'set_document_type',
           {'document_type': idOf(metadata.documentTypes, change.name)},
         ));
+      }
+      if (edit.storagePath case final change?) {
+        calls.add(('set_storage_path', {'storage_path': change.id}));
       }
       for (final (method, parameters) in calls) {
         await _client.postJson('/api/documents/bulk_edit/', {

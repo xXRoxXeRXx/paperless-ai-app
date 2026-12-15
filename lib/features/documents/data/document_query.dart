@@ -80,6 +80,7 @@ class DocumentQuery {
     this.tags = TagFilter.empty,
     this.correspondentIds = const [],
     this.documentTypeIds = const [],
+    this.storagePathIds = const [],
     this.created = DayRange.any,
     this.added = DayRange.any,
     this.libraryId,
@@ -98,6 +99,10 @@ class DocumentQuery {
   /// Documents of one of these types.
   final List<int> documentTypeIds;
 
+  /// Documents with one of these storage paths. Paperless-AI filters by
+  /// one storage path only.
+  final List<int> storagePathIds;
+
   /// When the Documents were created and added.
   final DayRange created;
   final DayRange added;
@@ -113,6 +118,7 @@ class DocumentQuery {
     TagFilter? tags,
     List<int>? correspondentIds,
     List<int>? documentTypeIds,
+    List<int>? storagePathIds,
     DayRange? created,
     DayRange? added,
     Object? libraryId = unset,
@@ -122,13 +128,14 @@ class DocumentQuery {
     tags: tags ?? this.tags,
     correspondentIds: correspondentIds ?? this.correspondentIds,
     documentTypeIds: documentTypeIds ?? this.documentTypeIds,
+    storagePathIds: storagePathIds ?? this.storagePathIds,
     created: created ?? this.created,
     added: added ?? this.added,
     libraryId: identical(libraryId, unset) ? this.libraryId : libraryId as int?,
   );
 
   /// The query limited to Library [id] (null: every readable Library).
-  /// Tag, correspondent and document type ids are namespaced per Library,
+  /// Tag, correspondent, document type and storage path ids are namespaced per Library,
   /// so a change of Library drops those filters: the same id would mean
   /// another item there.
   DocumentQuery inLibrary(int? id) => id == libraryId
@@ -138,6 +145,7 @@ class DocumentQuery {
           tags: TagFilter.empty,
           correspondentIds: const [],
           documentTypeIds: const [],
+          storagePathIds: const [],
         );
 
   @override
@@ -148,6 +156,7 @@ class DocumentQuery {
       other.tags == tags &&
       listEquals(other.correspondentIds, correspondentIds) &&
       listEquals(other.documentTypeIds, documentTypeIds) &&
+      listEquals(other.storagePathIds, storagePathIds) &&
       other.created == created &&
       other.added == added &&
       other.libraryId == libraryId;
@@ -159,6 +168,7 @@ class DocumentQuery {
     tags,
     Object.hashAll(correspondentIds),
     Object.hashAll(documentTypeIds),
+    Object.hashAll(storagePathIds),
     created,
     added,
     libraryId,

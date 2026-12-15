@@ -24,6 +24,7 @@ import 'document_detail_controller.dart';
 import 'document_editor.dart';
 import 'document_filters.dart';
 import 'document_list_controller.dart';
+import 'storage_path_options.dart';
 
 /// Opens the Edit details sheet of Document [documentId]. The names of
 /// tags, correspondents and document types are read again first, so the
@@ -42,8 +43,9 @@ void showDocumentEditSheet(
 }
 
 /// The content of the Edit details sheet: the title as a text field, then
-/// the created date, correspondent, document type, tags and (with
-/// Libraries) the Library as rows, and Save at the bottom. Only the fields
+/// the created date, correspondent, document type, storage path (where
+/// the Document's Library has any), tags and (with Libraries) the Library
+/// as rows, and Save at the bottom. Only the fields
 /// the user changed are sent; the sheet closes once the Instance saved
 /// them.
 class DocumentEditSheet extends ConsumerWidget {
@@ -104,6 +106,7 @@ class _DocumentEditFormState extends ConsumerState<_DocumentEditForm> {
   late DateTime? _created = widget.detail.created;
   late String? _correspondent = _initialCorrespondent;
   late String? _documentType = _initialDocumentType;
+  late int? _storagePathId = widget.detail.storagePathId;
   late Set<String> _tags = {..._initialTags};
   late int? _libraryId = widget.detail.libraryId;
   String? _titleError;
@@ -158,6 +161,13 @@ class _DocumentEditFormState extends ConsumerState<_DocumentEditForm> {
       documentType: _documentType == _initialDocumentType
           ? null
           : MetadataChange(_documentType),
+      // The picked storage path belongs to the Document's Library; it is
+      // not sent along a move to another Library.
+      storagePath:
+          _storagePathId == detail.storagePathId ||
+              _libraryId != detail.libraryId
+          ? null
+          : StoragePathChange(_storagePathId),
       tags: _tags.length == initialTags.length && _tags.containsAll(initialTags)
           ? null
           : _tags.toList(),
@@ -239,6 +249,18 @@ class _DocumentEditFormState extends ConsumerState<_DocumentEditForm> {
         library.id,
     ];
     final metadata = widget.metadata;
+    final storagePaths = storagePathOptions(
+      caps,
+      metadata,
+      libraryId: widget.detail.libraryId,
+    );
+    final storagePathName = switch (_storagePathId) {
+      final id? => metadata.storagePathName(
+        id,
+        libraryId: widget.detail.libraryId,
+      ),
+      null => null,
+    };
 
     return AppSheetLayout(
       title: l10n.editDetails,
@@ -299,6 +321,25 @@ class _DocumentEditFormState extends ConsumerState<_DocumentEditForm> {
               onChanged: (picked) => _documentType = picked.firstOrNull,
             ),
           ),
+          if (storagePaths.isNotEmpty)
+            AppListItem(
+              leading: const AppListLeading.icon(Icons.account_tree_outlined),
+              title: l10n.detailStoragePath,
+              subtitle: storagePathName ?? l10n.editNone,
+              enabled: !_saving && _libraryId == widget.detail.libraryId,
+              onTap: () => _pick(
+                title: l10n.detailStoragePath,
+                searchHint: l10n.filterSearchStoragePaths,
+                items: storagePaths,
+                selected: {?storagePathName},
+                onChanged: (picked) =>
+                    _storagePathId = switch (picked.firstOrNull) {
+                      final name? =>
+                        storagePaths.firstWhere((p) => p.name == name).id,
+                      null => null,
+                    },
+              ),
+            ),
           AppListItem(
             leading: const AppListLeading.icon(Icons.label_outline),
             title: l10n.detailTags,

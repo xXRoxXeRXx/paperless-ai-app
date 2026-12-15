@@ -12,6 +12,24 @@ mixin _DocumentEdits on _FakeInstanceBase, _Metadata, _Documents {
   /// Document ids whose change fails with an error message in a bulk edit.
   Set<int> failEditIds = {};
 
+  /// The new storage path of [document] from an edit [body]: kept when
+  /// absent, else the id or null. A String is the refusal: Companion
+  /// Mode has no storage paths, and one must belong to the Document's
+  /// Library.
+  Object? _storagePathOf(Map<Object?, Object?> body, FakeDocument document) {
+    if (!body.containsKey('storagePath')) return FakeDocument.keep;
+    if (archiveMode != FakeArchiveMode.builtin) {
+      return 'Storage paths are set in Paperless-ngx';
+    }
+    final id = body['storagePath'];
+    if (id == null) return null;
+    final path = storagePaths.where((p) => p.id == id).firstOrNull;
+    if (path == null || (path.libraryId ?? 1) != _libraryOf(document)) {
+      return 'Storage path not found in this library';
+    }
+    return id;
+  }
+
   /// `PATCH /api/documents/<id>`: changes the metadata of one Document.
   ResponseBody _editDocument(RequestOptions options, int id) {
     final document = _document(id);
@@ -25,11 +43,14 @@ mixin _DocumentEdits on _FakeInstanceBase, _Metadata, _Documents {
     final created = body['created'];
     final tags = body['tags'];
     final libraryId = body['libraryId'];
+    final storagePath = _storagePathOf(body, document);
+    if (storagePath is String) return _json(400, {'error': storagePath});
     final updated = document.edited(
       title: title is String && title.trim().isNotEmpty ? title : null,
       created: created is String ? created : null,
       correspondent: _resolveField(body, 'correspondent', 'correspondents'),
       documentType: _resolveField(body, 'documentType', 'document-types'),
+      storagePath: storagePath,
       tags: tags is List
           ? [
               for (final name in tags.whereType<String>())
@@ -58,6 +79,10 @@ mixin _DocumentEdits on _FakeInstanceBase, _Metadata, _Documents {
       return _json(400, {'error': 'Nothing to change'});
     }
     bulkEditRequests.add(edit);
+    if (edit.containsKey('storagePath') &&
+        archiveMode != FakeArchiveMode.builtin) {
+      return _json(400, {'error': 'Storage paths are set in Paperless-ngx'});
+    }
     var ok = 0;
     final failed = <Map<String, Object?>>[];
     for (final id in rawIds.whereType<int>()) {
@@ -69,6 +94,11 @@ mixin _DocumentEdits on _FakeInstanceBase, _Metadata, _Documents {
       if (failEditIds.contains(id) ||
           _denyUnlessWritable(options, document) != null) {
         failed.add({'id': id, 'error': 'Not allowed to change this document'});
+        continue;
+      }
+      final storagePath = _storagePathOf(edit, document);
+      if (storagePath is String) {
+        failed.add({'id': id, 'error': storagePath});
         continue;
       }
       final add = edit['addTags'];
@@ -89,6 +119,7 @@ mixin _DocumentEdits on _FakeInstanceBase, _Metadata, _Documents {
           ],
           correspondent: _resolveField(edit, 'correspondent', 'correspondents'),
           documentType: _resolveField(edit, 'documentType', 'document-types'),
+          storagePath: storagePath,
         ),
       );
       ok++;

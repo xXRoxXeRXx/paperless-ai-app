@@ -7,6 +7,7 @@ import '../data/document_metadata.dart';
 import '../data/document_query.dart';
 import '../data/documents_repository.dart';
 import 'document_list_controller.dart';
+import 'storage_path_options.dart';
 
 /// The counts behind the filter options for the current query. Empty
 /// while disconnected; an error just leaves the counts out.
@@ -33,16 +34,19 @@ final libraryNamesProvider = Provider<Map<int, String>>((ref) {
   };
 });
 
-/// The tag, correspondent and document type options for the chosen
-/// Library, shared by the filter sheet and the chips.
+/// The tag, correspondent, document type and storage path options for
+/// the chosen Library, shared by the filter sheet and the chips. No
+/// storage paths where the Instance has none.
 typedef DocumentFilterOptions = ({
   FilterOptions tags,
   FilterOptions correspondents,
   FilterOptions documentTypes,
+  FilterOptions storagePaths,
 });
 
 final documentFilterOptionsProvider = Provider<DocumentFilterOptions>((ref) {
   final libraryId = ref.watch(documentQueryProvider.select((q) => q.libraryId));
+  final caps = ref.watch(capabilitiesProvider).current;
   final metadata =
       (ref.watch(documentMetadataProvider).currentValue ??
               DocumentMetadata.empty)
@@ -54,11 +58,12 @@ final documentFilterOptionsProvider = Provider<DocumentFilterOptions>((ref) {
     tags: options(metadata.tags),
     correspondents: options(metadata.correspondents),
     documentTypes: options(metadata.documentTypes),
+    storagePaths: options(storagePathOptions(caps, metadata)),
   );
 });
 
-/// The filter options of one kind (tags, correspondents or document
-/// types) for the chosen Library. Ids are only unique within a Library:
+/// The filter options of one kind (tags, correspondents, document types
+/// or storage paths) for the chosen Library. Ids are only unique within a Library:
 /// with every Library chosen, one id can stand for items of several, and
 /// the Instance filters and counts them as one.
 class FilterOptions {

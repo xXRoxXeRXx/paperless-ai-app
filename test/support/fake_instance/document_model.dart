@@ -12,6 +12,7 @@ class FakeDocument {
     this.added = '2026-10-04T08:12:00.000Z',
     this.correspondent = 3,
     this.documentType = 1,
+    this.storagePath,
     this.tags = const [5, 7],
     this.mimeType = 'application/pdf',
     this.pageCount = 2,
@@ -36,6 +37,9 @@ class FakeDocument {
   final String? added;
   final int? correspondent;
   final int? documentType;
+
+  /// `storage_path`: a storage path of [FakeInstance.storagePaths].
+  final int? storagePath;
   final List<int> tags;
   final String mimeType;
   final int? pageCount;
@@ -72,6 +76,7 @@ class FakeDocument {
     String? created,
     Object? correspondent = keep,
     Object? documentType = keep,
+    Object? storagePath = keep,
     List<int>? tags,
     int? libraryId,
   }) => FakeDocument(
@@ -85,6 +90,9 @@ class FakeDocument {
     documentType: identical(documentType, keep)
         ? this.documentType
         : documentType as int?,
+    storagePath: identical(storagePath, keep)
+        ? this.storagePath
+        : storagePath as int?,
     tags: tags ?? this.tags,
     mimeType: mimeType,
     pageCount: pageCount,
@@ -108,6 +116,7 @@ class FakeDocument {
     added: added,
     correspondent: correspondent,
     documentType: documentType,
+    storagePath: storagePath,
     tags: tags,
     mimeType: mimeType,
     pageCount: pageCount,

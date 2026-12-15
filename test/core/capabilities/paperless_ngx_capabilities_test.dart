@@ -97,6 +97,17 @@ void main() {
     });
   });
 
+  test('storage paths: in a bulk edit and several in the filter', () async {
+    final caps = await capabilitiesOnStart(makeContainer());
+    expect(caps.hasStoragePaths, isTrue);
+    expect(caps.canBulkEditStoragePath, isTrue);
+    expect(caps.filtersManyStoragePaths, isTrue);
+
+    ngx.users[0] = _user(permissions: {ngxViewDocumentPermission});
+    final readOnly = await capabilitiesOnStart(makeContainer());
+    expect(readOnly.canBulkEditStoragePath, isFalse);
+  });
+
   test('a member with add_document may upload (#264)', () async {
     ngx.users[0] = _user(permissions: {'view_document', 'add_document'});
     final caps = await capabilitiesOnStart(makeContainer());

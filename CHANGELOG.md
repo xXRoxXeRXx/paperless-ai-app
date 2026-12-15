@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Show and change the storage path of a Document on Paperless-ngx and in the Built-in Archive of Paperless-AI. The details show its name, Edit details picks one of the existing storage paths of the Document's Library or none, and the Document list filters by storage path (by one on Paperless-AI). Edit selected sets the storage path of several Documents at once on Paperless-ngx and on Paperless-AI 4.11.0 or later, when they share one Library. Storage paths stay hidden in Companion Mode and wherever none exist (#263).
+
 ### Fixed
 - On Paperless-ngx, users who are not superusers no longer see uploads, editing, Document Notes, Share Links, the Trash and tag, correspondent and document type management reported as *Missing permission* although their permissions allow them. Paperless-ngx lists permissions without the `documents.` prefix, which the app did not recognise (#264).
 

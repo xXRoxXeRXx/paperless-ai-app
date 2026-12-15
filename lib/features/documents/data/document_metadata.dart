@@ -7,7 +7,7 @@ abstract interface class LibraryScoped {
   int? get libraryId;
 }
 
-/// A tag, correspondent or document type.
+/// A tag, correspondent, document type or storage path.
 class MetadataItem implements LibraryScoped {
   const MetadataItem({
     required this.id,
@@ -96,6 +96,7 @@ class DocumentMetadata {
     this.tags = const [],
     this.correspondents = const [],
     this.documentTypes = const [],
+    this.storagePaths = const [],
     this.customFields = const [],
   });
 
@@ -104,6 +105,11 @@ class DocumentMetadata {
   final List<MetadataItem> tags;
   final List<MetadataItem> correspondents;
   final List<MetadataItem> documentTypes;
+
+  /// The storage paths: Paperless-ngx's `/api/storage_paths/` or the
+  /// Built-in Archive's `/api/storage-paths`; empty when the Instance
+  /// offers none to the user.
+  final List<MetadataItem> storagePaths;
 
   /// The Custom Field definitions, to read a Document's Custom Fields.
   final List<CustomFieldDefinition> customFields;
@@ -121,6 +127,7 @@ class DocumentMetadata {
       tags: own(tags),
       correspondents: own(correspondents),
       documentTypes: own(documentTypes),
+      storagePaths: own(storagePaths),
       customFields: own(customFields),
     );
   }
@@ -137,6 +144,9 @@ class DocumentMetadata {
 
   String? documentTypeName(int id, {int? libraryId}) =>
       _find(documentTypes, id, libraryId)?.name;
+
+  String? storagePathName(int id, {int? libraryId}) =>
+      _find(storagePaths, id, libraryId)?.name;
 
   /// The Custom Field definition with [id], preferring the Document's
   /// [libraryId] like [tag].

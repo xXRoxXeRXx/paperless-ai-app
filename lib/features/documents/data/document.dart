@@ -2,8 +2,8 @@ import '../../../core/instance/processing_status.dart';
 
 export '../../../core/instance/processing_status.dart';
 
-/// One Document as `GET /api/documents` lists it. Correspondent, type and
-/// tags are ids; their names come from the metadata.
+/// One Document as `GET /api/documents` lists it. Correspondent, type,
+/// storage path and tags are ids; their names come from the metadata.
 class DocumentRow {
   const DocumentRow({
     required this.id,
@@ -12,6 +12,7 @@ class DocumentRow {
     this.added,
     this.correspondentId,
     this.documentTypeId,
+    this.storagePathId,
     this.tagIds = const [],
     this.mimeType,
     this.pageCount,
@@ -31,6 +32,9 @@ class DocumentRow {
   final DateTime? added;
   final int? correspondentId;
   final int? documentTypeId;
+
+  /// The storage path (`storage_path`); null when the Document has none.
+  final int? storagePathId;
   final List<int> tagIds;
   final String? mimeType;
   final int? pageCount;

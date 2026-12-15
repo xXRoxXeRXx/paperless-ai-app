@@ -469,6 +469,48 @@ void main() {
       expect(caps!.canDownloadZip, isFalse);
     });
   });
+  group('storage paths', () {
+    test('the Built-in Archive has them; 4.11.0+ also in a bulk edit, '
+        'by one storage path in the filter', () async {
+      instance.version = '4.11.0';
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.hasStoragePaths, isTrue);
+      expect(caps.canBulkEditStoragePath, isTrue);
+      expect(caps.filtersManyStoragePaths, isFalse);
+    });
+
+    test('before 4.11.0 a bulk edit cannot set them', () async {
+      instance.version = '4.10.0';
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.hasStoragePaths, isTrue);
+      expect(caps.canBulkEditStoragePath, isFalse);
+    });
+
+    test('Companion Mode has none', () async {
+      instance
+        ..version = '4.11.0'
+        ..archiveMode = FakeArchiveMode.paperless;
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.hasStoragePaths, isFalse);
+      expect(caps.canBulkEditStoragePath, isFalse);
+    });
+
+    test('a bulk edit needs the write scope', () async {
+      instance.version = '4.11.0';
+      useKey(const FakeApiKey(scopes: {'read'}));
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canBulkEditStoragePath, isFalse);
+    });
+  });
+
   group('Share Links', () {
     setUp(() => instance.shareLinks = true);
 

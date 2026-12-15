@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -48,10 +49,51 @@ class PaperlessAiDocumentsRepository implements DocumentsRepository {
     query: paperlessAiDocumentQueryParameters(query),
   );
 
-  /// `GET /api/metadata`.
+  /// `GET /api/metadata` and `GET /api/storage-paths`, read in parallel.
+  /// Storage paths stay empty where the Instance offers none: in
+  /// Companion Mode it refuses them, and older releases lack the list.
   @override
-  Future<DocumentMetadata> fetchMetadata() async =>
-      parsePaperlessAiDocumentMetadata(await _client.getJson('/api/metadata'));
+  Future<DocumentMetadata> fetchMetadata() async {
+    final Object? json;
+    final List<MetadataItem> storagePaths;
+    try {
+      (json, storagePaths) = await (
+        _client.getJson('/api/metadata'),
+        _storagePaths(),
+      ).wait;
+    } on ParallelWaitError<
+      (Object?, List<MetadataItem>?),
+      (AsyncError?, AsyncError?)
+    > catch (error) {
+      // The first failure as it was thrown, as a single read throws it.
+      final first = (error.errors.$1 ?? error.errors.$2)!;
+      Error.throwWithStackTrace(first.error, first.stackTrace);
+    }
+    final metadata = parsePaperlessAiDocumentMetadata(json);
+    return DocumentMetadata(
+      tags: metadata.tags,
+      correspondents: metadata.correspondents,
+      documentTypes: metadata.documentTypes,
+      storagePaths: storagePaths,
+      customFields: metadata.customFields,
+    );
+  }
+
+  Future<List<MetadataItem>> _storagePaths() async {
+    try {
+      return parsePaperlessAiStoragePaths(
+        await _client.getJson('/api/storage-paths', quiet: true),
+      );
+    } on InstanceError catch (error) {
+      if (error is BadRequestError ||
+          error is NotFoundError ||
+          error is ForbiddenError ||
+          error is MissingScopeError) {
+        return const [];
+      }
+      rethrow;
+    }
+  }
 
   /// The total of [fetchFacets]: Paperless-AI counts in the same answer.
   @override

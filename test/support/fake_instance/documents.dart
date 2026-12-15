@@ -34,7 +34,12 @@ mixin _Documents on _FakeInstanceBase {
   /// cursor only fits the query it came from.
   static const _listParams = {
     'q', 'query', 'sort', 'tags', 'tagsAll', 'tagsNone', 'correspondent', //
-    'documentType', 'library', 'createdFrom', 'createdTo', 'addedFrom',
+    'documentType',
+    'storagePath',
+    'library',
+    'createdFrom',
+    'createdTo',
+    'addedFrom',
     'addedTo',
   };
 
@@ -134,6 +139,7 @@ mixin _Documents on _FakeInstanceBase {
     final tagsNone = ids('tagsNone');
     final correspondents = ids('correspondent');
     final types = ids('documentType');
+    final storagePath = query['storagePath'];
     final libraries = ids('library');
     final indexed = [
       for (final (i, d) in documents.indexed)
@@ -146,6 +152,10 @@ mixin _Documents on _FakeInstanceBase {
                 correspondents.contains(d.correspondent)) &&
             (query['documentType'] != 'none' || d.documentType == null) &&
             (types.isEmpty || types.contains(d.documentType)) &&
+            (storagePath == null ||
+                (storagePath == 'none'
+                    ? d.storagePath == null
+                    : '${d.storagePath}' == storagePath)) &&
             (libraries.isEmpty || libraries.contains(_libraryOf(d))) &&
             _inRange(d.created, query['createdFrom'], query['createdTo']) &&
             _inRange(d.added, query['addedFrom'], query['addedTo']))
@@ -193,7 +203,7 @@ mixin _Documents on _FakeInstanceBase {
     'mime_type': d.mimeType,
     'page_count': d.pageCount,
     'archive_serial_number': null,
-    'storage_path': null,
+    'storage_path': d.storagePath,
     'owner': null,
     'library_id': _libraryOf(d),
     'custom_fields': [

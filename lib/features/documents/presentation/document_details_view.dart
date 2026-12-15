@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import '../../../app/router.dart';
 
+import '../../../core/capabilities/capabilities.dart';
 import '../../../core/connection/connection_value.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/links/link_opener.dart';
@@ -27,6 +28,7 @@ import 'document_detail_controller.dart';
 import 'document_filters.dart';
 import 'document_list_controller.dart';
 import 'document_selection.dart';
+import 'storage_path_options.dart';
 
 /// The content of the Details sheet: the read-only metadata of one
 /// Document as Material 3 segmented groups: what the Document is (title,
@@ -80,6 +82,15 @@ class DocumentDetailsView extends ConsumerWidget {
             loaded.documentTypeId!,
             libraryId: library,
           );
+    // Hidden where the Instance or the Document's Library has none.
+    final showStoragePath = storagePathOptions(
+      ref.watch(capabilitiesProvider).current,
+      metadata,
+      libraryId: library,
+    ).isNotEmpty;
+    final storagePath = loaded.storagePathId == null
+        ? null
+        : metadata?.storagePathName(loaded.storagePathId!, libraryId: library);
     final tags = [
       for (final id in loaded.tagIds) ?metadata?.tag(id, libraryId: library),
     ];
@@ -127,6 +138,12 @@ class DocumentDetailsView extends ConsumerWidget {
             label: l10n.detailDocumentType,
             value: type,
           ),
+          if (showStoragePath)
+            _Field(
+              icon: Icons.account_tree_outlined,
+              label: l10n.detailStoragePath,
+              value: storagePath,
+            ),
           _Field(
             icon: Icons.label_outline,
             label: l10n.detailTags,

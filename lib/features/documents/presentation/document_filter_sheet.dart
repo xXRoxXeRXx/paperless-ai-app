@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/capabilities/capabilities.dart';
 import '../../../core/clock/now.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_date_range_picker.dart';
@@ -20,8 +21,10 @@ Future<void> showDocumentFilterSheet(BuildContext context) =>
     );
 
 /// Filters for the Document list (an [AppFilterSheet]): tags,
-/// correspondent and document type, then the Created and Added date
-/// ranges. Options come from the metadata of the chosen Library (with
+/// correspondent, document type and (where the Instance has any) storage
+/// path, then the Created and Added date ranges. Paperless-AI filters by
+/// one storage path: picking one there replaces the other. Storage paths
+/// show no count. Options come from the metadata of the chosen Library (with
 /// every Library, each names its own), their counts from the facets of the
 /// current query. Picked tags keep the query's tag match (any, unless set
 /// otherwise).
@@ -64,8 +67,8 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
   List<AppFilterOption> _options(
     FilterOptions options, {
     required List<int> picked,
-    required int? Function(int id)? facetCount,
-    required bool approximate,
+    int? Function(int id)? facetCount,
+    bool approximate = false,
     required DocumentQuery Function(DocumentQuery q, int id, bool checked)
     toggle,
   }) => [
@@ -89,18 +92,22 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final query = ref.watch(documentQueryProvider);
-    final (:tags, :correspondents, :documentTypes) = ref.watch(
+    final (:tags, :correspondents, :documentTypes, :storagePaths) = ref.watch(
       documentFilterOptionsProvider,
     );
+    final manyStoragePaths =
+        ref.watch(capabilitiesProvider).current?.filtersManyStoragePaths ??
+        true;
     final facets = ref.watch(documentFacetsProvider).value;
     final approximate = facets?.approximate ?? false;
 
     return AppFilterSheet(
       scroll: widget.scroll,
-      categories: const [
+      categories: [
         FilterCategory.tags,
         FilterCategory.correspondent,
         FilterCategory.documentType,
+        if (storagePaths.items.isNotEmpty) FilterCategory.storagePath,
         FilterCategory.dates,
       ],
       optionsOf: (category) => switch (category) {
@@ -128,6 +135,15 @@ class _DocumentFilterSheetState extends ConsumerState<DocumentFilterSheet> {
           approximate: approximate,
           toggle: (q, id, checked) => q.copyWith(
             documentTypeIds: toggleId(q.documentTypeIds, id, picked: checked),
+          ),
+        ),
+        FilterCategory.storagePath => _options(
+          storagePaths,
+          picked: query.storagePathIds,
+          toggle: (q, id, checked) => q.copyWith(
+            storagePathIds: manyStoragePaths
+                ? toggleId(q.storagePathIds, id, picked: checked)
+                : [if (checked) id],
           ),
         ),
         FilterCategory.dates => const [],

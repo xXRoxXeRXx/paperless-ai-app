@@ -6,6 +6,15 @@ class MetadataChange {
   final String? name;
 }
 
+/// A new storage path for one or many Documents: the storage path with
+/// [id], or none when [id] is null. Storage paths go by id, as both
+/// Instance Types take them: they are picked from a list, never created.
+class StoragePathChange {
+  const StoragePathChange(this.id);
+
+  final int? id;
+}
+
 /// A change to the metadata of one Document, for
 /// `PATCH /api/documents/<id>`. Fields left null stay as they are.
 ///
@@ -18,6 +27,7 @@ class DocumentUpdate {
     this.created,
     this.correspondent,
     this.documentType,
+    this.storagePath,
     this.tags,
     this.libraryId,
   });
@@ -28,6 +38,7 @@ class DocumentUpdate {
   final DateTime? created;
   final MetadataChange? correspondent;
   final MetadataChange? documentType;
+  final StoragePathChange? storagePath;
 
   /// The full set of tag names the Document should carry.
   final List<String>? tags;
@@ -40,6 +51,7 @@ class DocumentUpdate {
       created == null &&
       correspondent == null &&
       documentType == null &&
+      storagePath == null &&
       tags == null &&
       libraryId == null;
 }
@@ -53,12 +65,14 @@ class DocumentBulkEdit {
     this.removeTags = const [],
     this.correspondent,
     this.documentType,
+    this.storagePath,
   });
 
   final List<String> addTags;
   final List<String> removeTags;
   final MetadataChange? correspondent;
   final MetadataChange? documentType;
+  final StoragePathChange? storagePath;
 }
 
 /// Outcome of a bulk edit: the Documents the Instance changed (or found

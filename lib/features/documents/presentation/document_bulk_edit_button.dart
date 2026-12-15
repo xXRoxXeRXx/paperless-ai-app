@@ -13,12 +13,21 @@ import '../data/document_metadata.dart';
 import '../data/document_update.dart';
 import 'document_list_controller.dart';
 import 'document_multiselect.dart';
+import 'storage_path_options.dart';
 
-enum _BulkAction { addTags, removeTags, setCorrespondent, setDocumentType }
+enum _BulkAction {
+  addTags,
+  removeTags,
+  setCorrespondent,
+  setDocumentType,
+  setStoragePath,
+}
 
 /// The Edit selected menu of the Document list's multiselect app bar: add
-/// or remove tags, set the correspondent or the document type of every
-/// selected Document. Each opens a picker sheet; Apply sends the change,
+/// or remove tags, set the correspondent, the document type or the storage
+/// path of every selected Document. The storage path is offered where the
+/// Instance takes it in a bulk edit and the selected Documents share one
+/// Library: storage paths go by id, which is only valid in its Library. Each opens a picker sheet; Apply sends the change,
 /// dismissing it changes nothing. Hidden when the API Key may change no
 /// Document, disabled while a selected Document may not be changed.
 class DocumentBulkEditButton extends ConsumerWidget {
@@ -33,6 +42,21 @@ class DocumentBulkEditButton extends ConsumerWidget {
     ];
   }
 
+  /// The storage paths a bulk edit of [rows] may set: those of their one
+  /// Library; empty when they span several Libraries or none exist.
+  static List<MetadataItem> _storagePaths(
+    Capabilities? caps,
+    DocumentMetadata? metadata,
+    List<DocumentRow> rows,
+  ) {
+    if (!(caps?.canBulkEditStoragePath ?? false) || rows.isEmpty) {
+      return const [];
+    }
+    final libraries = {for (final row in rows) row.libraryId};
+    if (libraries.length != 1) return const [];
+    return storagePathOptions(caps, metadata, libraryId: libraries.single);
+  }
+
   Future<void> _run(
     BuildContext context,
     WidgetRef ref,
@@ -44,6 +68,11 @@ class DocumentBulkEditButton extends ConsumerWidget {
     if (metadata == null) return;
     final rows = _selectedRows(ref);
     if (rows.isEmpty) return;
+    final storagePaths = _storagePaths(
+      ref.read(capabilitiesProvider).current,
+      metadata,
+      rows,
+    );
     final libraries = {for (final row in rows) row.libraryId};
     // The Instance looks names up in each Document's Library and creates
     // the missing ones: offer only names every selected Library has.
@@ -92,6 +121,12 @@ class DocumentBulkEditButton extends ConsumerWidget {
         commonNames((m) => m.documentTypes),
         false,
       ),
+      _BulkAction.setStoragePath => (
+        l10n.documentsSetStoragePath,
+        l10n.filterSearchStoragePaths,
+        distinctNames(storagePaths),
+        false,
+      ),
     };
 
     final picked = await showAppBottomSheet<Set<String>>(
@@ -120,6 +155,12 @@ class DocumentBulkEditButton extends ConsumerWidget {
       ),
       _BulkAction.setDocumentType => DocumentBulkEdit(
         documentType: MetadataChange(picked.firstOrNull),
+      ),
+      _BulkAction.setStoragePath => DocumentBulkEdit(
+        storagePath: StoragePathChange(switch (picked.firstOrNull) {
+          final name? => storagePaths.firstWhere((p) => p.name == name).id,
+          null => null,
+        }),
       ),
     };
 
@@ -153,8 +194,8 @@ class DocumentBulkEditButton extends ConsumerWidget {
     if (!(caps?.canBulkEdit ?? false)) return const SizedBox.shrink();
     final multiselect = ref.watch(documentMultiselectProvider);
     final rows = ref.watch(documentListProvider.select((s) => s.value?.items));
-    final metadataLoaded =
-        ref.watch(documentMetadataProvider).currentValue != null;
+    final metadata = ref.watch(documentMetadataProvider).currentValue;
+    final metadataLoaded = metadata != null;
     final selectedEditable =
         multiselect.isActive &&
         multiselect.selectedIds.every(
@@ -195,6 +236,15 @@ class DocumentBulkEditButton extends ConsumerWidget {
           label: l10n.documentsSetDocumentType,
           icon: Icons.category_outlined,
         ),
+        if (_storagePaths(caps, metadata, [
+          for (final row in rows ?? const <DocumentRow>[])
+            if (multiselect.selectedIds.contains(row.id)) row,
+        ]).isNotEmpty)
+          AppMenuOption(
+            value: _BulkAction.setStoragePath,
+            label: l10n.documentsSetStoragePath,
+            icon: Icons.account_tree_outlined,
+          ),
       ],
       onSelected: (action) => _run(context, ref, action),
     );

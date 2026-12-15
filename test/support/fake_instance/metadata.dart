@@ -62,6 +62,10 @@ mixin _Metadata on _FakeInstanceBase {
   /// Document types `GET /api/metadata` lists.
   List<FakeMetadataItem> documentTypes = const [FakeMetadataItem(1, 'Bill')];
 
+  /// Storage paths `GET /api/storage-paths` lists (Built-in Archive);
+  /// one without a Library belongs to Library 1.
+  List<FakeMetadataItem> storagePaths = const [];
+
   /// Custom Field definitions `GET /api/metadata` lists.
   List<FakeCustomField> customFields = const [];
 
@@ -235,6 +239,21 @@ mixin _Metadata on _FakeInstanceBase {
 }
 
 final _metadataRoutes = [
+  _Route('GET', r'/api/storage-paths', 'read', (fake, options, _) {
+    if (fake.archiveMode != FakeArchiveMode.builtin) {
+      return _json(400, {'error': 'Storage paths are set in Paperless-ngx'});
+    }
+    return _json(200, [
+      for (final p in fake.storagePaths)
+        {
+          'id': p.id,
+          'libraryId': p.libraryId ?? 1,
+          'name': p.name,
+          'template': '{{ correspondent }}/{{ title }}',
+          'documentCount': p.documentCount,
+        },
+    ]);
+  }),
   _Route('GET', r'/api/metadata', 'read', (fake, options, _) {
     final builtin = fake.archiveMode == FakeArchiveMode.builtin;
     Map<String, Object?> item(FakeMetadataItem i) => {

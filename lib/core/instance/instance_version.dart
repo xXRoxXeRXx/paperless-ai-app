@@ -6,6 +6,10 @@ const minimumInstanceVersion = '4.8.0';
 /// (`GET /api/documents/download`).
 const bulkDownloadMinimumVersion = '4.8.1';
 
+/// Paperless-AI release whose `POST /api/documents/bulk` takes
+/// `edit.storagePath`.
+const bulkStoragePathMinimumVersion = '4.11.0';
+
 /// Oldest Paperless-AI version that supports Document Notes
 /// (`GET /api/documents/:id/notes`).
 const notesMinimumVersion = '4.8.1';

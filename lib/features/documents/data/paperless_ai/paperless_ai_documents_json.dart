@@ -40,6 +40,7 @@ DocumentRow? parsePaperlessAiDocumentRow(Object? json) {
     added: tryParseIsoDateOrDay(json['added']),
     correspondentId: _int(json['correspondent']),
     documentTypeId: _int(json['document_type']),
+    storagePathId: _int(json['storage_path']),
     tagIds: [
       if (tags is List)
         for (final tag in tags) ?_int(tag),
@@ -77,6 +78,7 @@ DocumentDetail? parsePaperlessAiDocumentDetail(Object? json) {
     added: row.added,
     correspondentId: row.correspondentId,
     documentTypeId: row.documentTypeId,
+    storagePathId: row.storagePathId,
     tagIds: row.tagIds,
     mimeType: row.mimeType,
     pageCount: row.pageCount,
@@ -111,6 +113,27 @@ MetadataItem? parsePaperlessAiMetadataItem(Object? json) {
     color: _parseColor(json['color']),
   );
 }
+
+/// One `StoragePathInfo` of `GET /api/storage-paths`; null without id or
+/// name. Its template is not read: the app shows names only.
+MetadataItem? parsePaperlessAiStoragePath(Object? json) {
+  if (json is! Map) return null;
+  final id = json['id'];
+  final name = json['name'];
+  if (id is! int || name is! String) return null;
+  return MetadataItem(
+    id: id,
+    name: name,
+    documentCount: _int(json['documentCount']),
+    libraryId: _int(json['libraryId']),
+  );
+}
+
+/// The storage paths of a `GET /api/storage-paths` answer.
+List<MetadataItem> parsePaperlessAiStoragePaths(Object? json) => [
+  if (json is List)
+    for (final item in json) ?parsePaperlessAiStoragePath(item),
+];
 
 /// A Custom Field definition; null without id, name or data type.
 CustomFieldDefinition? parsePaperlessAiCustomFieldDefinition(Object? json) {
@@ -213,6 +236,9 @@ Map<String, String> paperlessAiDocumentQueryParameters(DocumentQuery query) {
       'correspondent': ids(query.correspondentIds),
     if (query.documentTypeIds.isNotEmpty)
       'documentType': ids(query.documentTypeIds),
+    // Paperless-AI filters by one storage path.
+    if (query.storagePathIds.isNotEmpty)
+      'storagePath': '${query.storagePathIds.first}',
     if (query.created.from case final from?)
       'createdFrom': DayRange.format(from),
     if (query.created.to case final to?) 'createdTo': DayRange.format(to),
@@ -228,6 +254,7 @@ Map<String, Object?> paperlessAiDocumentUpdateJson(DocumentUpdate update) => {
   if (update.created case final created?) 'created': formatIsoDay(created),
   if (update.correspondent case final change?) 'correspondent': change.name,
   if (update.documentType case final change?) 'documentType': change.name,
+  if (update.storagePath case final change?) 'storagePath': change.id,
   'tags': ?update.tags,
   'libraryId': ?update.libraryId,
 };
@@ -238,6 +265,7 @@ Map<String, Object?> paperlessAiBulkEditJson(DocumentBulkEdit edit) => {
   if (edit.removeTags.isNotEmpty) 'removeTags': edit.removeTags,
   if (edit.correspondent case final change?) 'correspondent': change.name,
   if (edit.documentType case final change?) 'documentType': change.name,
+  if (edit.storagePath case final change?) 'storagePath': change.id,
 };
 
 /// The answer of `POST /api/documents/bulk` for a bulk edit of [ids];

@@ -54,7 +54,7 @@ class ActiveFilterChips extends ConsumerWidget {
     DocumentQuery query,
     DocumentFilterOptions options,
   ) {
-    final (:tags, :correspondents, :documentTypes) = options;
+    final (:tags, :correspondents, :documentTypes, :storagePaths) = options;
     return [
       for (final id in query.tags.ids)
         _Chip(
@@ -73,6 +73,13 @@ class ActiveFilterChips extends ConsumerWidget {
           l10n.filterChipDocumentType(documentTypes.label(id)),
           (q) => q.copyWith(
             documentTypeIds: toggleId(q.documentTypeIds, id, picked: false),
+          ),
+        ),
+      for (final id in query.storagePathIds)
+        _Chip(
+          l10n.filterChipStoragePath(storagePaths.label(id)),
+          (q) => q.copyWith(
+            storagePathIds: toggleId(q.storagePathIds, id, picked: false),
           ),
         ),
       if (!query.created.isAny)

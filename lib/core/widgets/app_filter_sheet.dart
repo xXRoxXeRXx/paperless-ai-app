@@ -10,7 +10,7 @@ import 'app_search_field.dart';
 import 'app_sheet_layout.dart';
 
 /// A kind of filter value whose options a filter sheet lists.
-enum FilterCategory { tags, correspondent, documentType, dates }
+enum FilterCategory { tags, correspondent, documentType, storagePath, dates }
 
 /// One option of a [FilterCategory] in an [AppFilterSheet].
 class AppFilterOption {
@@ -95,6 +95,7 @@ class _AppFilterSheetState extends State<AppFilterSheet> {
         FilterCategory.tags => l10n.filterTags,
         FilterCategory.correspondent => l10n.filterCorrespondent,
         FilterCategory.documentType => l10n.filterDocumentType,
+        FilterCategory.storagePath => l10n.filterStoragePath,
         FilterCategory.dates => l10n.filterDates,
       };
 
@@ -102,6 +103,7 @@ class _AppFilterSheetState extends State<AppFilterSheet> {
     FilterCategory.tags => l10n.filterSearchTags,
     FilterCategory.correspondent => l10n.filterSearchCorrespondents,
     FilterCategory.documentType => l10n.filterSearchDocumentTypes,
+    FilterCategory.storagePath => l10n.filterSearchStoragePaths,
     FilterCategory.dates => '',
   };
 

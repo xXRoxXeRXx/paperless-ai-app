@@ -18,8 +18,8 @@ import '../document_query.dart';
 /// and permissions, which make a page many times larger. A full-text
 /// search's `__search_hit__` comes with them anyway.
 const paperlessNgxDocumentRowFields =
-    'id,title,created,added,correspondent,document_type,tags,mime_type,'
-    'page_count,user_can_change';
+    'id,title,created,added,correspondent,document_type,storage_path,tags,'
+    'mime_type,page_count,user_can_change';
 
 /// One entry of `GET /api/documents/`; null when [json] has no id.
 ///
@@ -40,6 +40,7 @@ DocumentRow? parsePaperlessNgxDocumentRow(Object? json) {
     added: tryParseIsoDateOrDay(json['added']),
     correspondentId: _int(json['correspondent']),
     documentTypeId: _int(json['document_type']),
+    storagePathId: _int(json['storage_path']),
     tagIds: [
       if (tags is List)
         for (final tag in tags) ?_int(tag),
@@ -92,6 +93,7 @@ DocumentDetail? parsePaperlessNgxDocumentDetail(Object? json) {
     added: row.added,
     correspondentId: row.correspondentId,
     documentTypeId: row.documentTypeId,
+    storagePathId: row.storagePathId,
     tagIds: row.tagIds,
     mimeType: row.mimeType,
     pageCount: row.pageCount,
@@ -162,7 +164,8 @@ DocumentNote? parsePaperlessNgxNote(Object? json) {
   );
 }
 
-/// A tag, correspondent or document type; null without id or name.
+/// A tag, correspondent, document type or storage path; null without id
+/// or name.
 ///
 /// `document_count` counts the Documents the user may see, across the
 /// whole Instance.
@@ -313,6 +316,8 @@ Map<String, String> paperlessNgxDocumentQueryParameters(DocumentQuery query) {
       'correspondent__id__in': ids(query.correspondentIds),
     if (query.documentTypeIds.isNotEmpty)
       'document_type__id__in': ids(query.documentTypeIds),
+    if (query.storagePathIds.isNotEmpty)
+      'storage_path__id__in': ids(query.storagePathIds),
     if (query.created.from case final from?)
       'created__gte': DayRange.format(from),
     if (query.created.to case final to?) 'created__lte': DayRange.format(to),
