@@ -155,12 +155,12 @@ void main() {
   ) async {
     final ngx = _instance()
       ..users[0] = _userWith({
-        'documents.view_document',
-        'documents.view_tag',
-        'documents.view_correspondent',
-        'documents.view_documenttype',
-        'documents.change_tag',
-        'documents.add_correspondent',
+        'view_document',
+        'view_tag',
+        'view_correspondent',
+        'view_documenttype',
+        'change_tag',
+        'add_correspondent',
       });
     await _openMetadata(tester, ngx);
 

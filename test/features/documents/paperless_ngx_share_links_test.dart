@@ -23,10 +23,7 @@ FakeNgxUser _userWith(Set<String> permissions) => FakeNgxUser(
   permissions: permissions,
 );
 
-const _documentPermissions = {
-  'documents.view_document',
-  'documents.change_document',
-};
+const _documentPermissions = {'view_document', 'change_document'};
 
 FakeNgxInstance _instance() => FakeNgxInstance()
   ..documents = [
@@ -157,10 +154,7 @@ void main() {
       tester,
     ) async {
       final ngx = _instance()
-        ..users[0] = _userWith({
-          ..._documentPermissions,
-          'documents.view_sharelink',
-        });
+        ..users[0] = _userWith({..._documentPermissions, 'view_sharelink'});
       await _openDocument(tester, ngx, 'Invoice');
 
       expect(_shareLinksAction, findsNothing);
@@ -172,8 +166,8 @@ void main() {
       final ngx = _instance()
         ..users[0] = _userWith({
           ..._documentPermissions,
-          'documents.view_sharelink',
-          'documents.add_sharelink',
+          'view_sharelink',
+          'add_sharelink',
         });
       await _openDocument(tester, ngx, 'Invoice');
       await tester.tap(_shareLinksAction);
@@ -203,10 +197,7 @@ void main() {
 
     testWidgets('needs only the view permission', (tester) async {
       final ngx = _instance()
-        ..users[0] = _userWith({
-          'documents.view_document',
-          'documents.view_sharelink',
-        });
+        ..users[0] = _userWith({'view_document', 'view_sharelink'});
       await _openOverview(tester, ngx);
 
       expect(find.text('Invoice'), findsOneWidget);

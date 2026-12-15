@@ -97,6 +97,13 @@ void main() {
     });
   });
 
+  test('a member with add_document may upload (#264)', () async {
+    ngx.users[0] = _user(permissions: {'view_document', 'add_document'});
+    final caps = await capabilitiesOnStart(makeContainer());
+    expect(caps.canRead, isTrue);
+    expect(caps.upload, Access.available);
+  });
+
   test('a superuser may read and add without listed permissions', () async {
     ngx.users[0] = _user(isSuperuser: true);
     final caps = Capabilities.deriveNgx(
@@ -215,9 +222,9 @@ void main() {
 
     test('follows add_, change_ and delete_ of each kind', () {
       final caps = withPermissions({
-        'documents.add_tag',
-        'documents.change_correspondent',
-        'documents.delete_documenttype',
+        'add_tag',
+        'change_correspondent',
+        'delete_documenttype',
       });
       expect(caps.canManageMetadata, isTrue);
       expect(caps.canAddMetadataItem(caps.tagRights), isTrue);
@@ -230,10 +237,7 @@ void main() {
 
     test('an item the user may not change can be neither renamed nor '
         'deleted', () {
-      final caps = withPermissions({
-        'documents.change_tag',
-        'documents.delete_tag',
-      });
+      final caps = withPermissions({'change_tag', 'delete_tag'});
       expect(
         caps.canChangeMetadataItem(caps.tagRights, userCanChange: false),
         isFalse,
@@ -249,7 +253,7 @@ void main() {
     });
 
     test('every tag has a colour', () {
-      final caps = withPermissions({'documents.add_tag'});
+      final caps = withPermissions({'add_tag'});
       expect(caps.tagColorOptional, isFalse);
     });
 

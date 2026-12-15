@@ -168,6 +168,49 @@ void main() {
       expect(profile.version, isNull);
     });
 
+    test('fetchProfile reads bare codenames, as Paperless-ngx sends them '
+        '(#264)', () async {
+      final profile = await authFor(
+        _JsonAdapter({
+          'user': {
+            'id': 4,
+            'username': 'sven',
+            'is_staff': true,
+            'is_superuser': false,
+            'groups': [1],
+          },
+          'permissions': [
+            'add_document',
+            'view_document',
+            'change_document',
+            'delete_document',
+          ],
+        }),
+        token: FakeNgxInstance.validToken,
+      ).fetchProfile();
+      expect(profile.isSuperuser, isFalse);
+      expect(
+        profile.permissions,
+        containsAll({
+          ngxAddDocumentPermission,
+          ngxViewDocumentPermission,
+          ngxChangeDocumentPermission,
+          ngxDeleteDocumentPermission,
+        }),
+      );
+    });
+
+    test('fetchProfile drops an app label in front of a codename', () async {
+      final profile = await authFor(
+        _JsonAdapter({
+          'user': {'username': 'casey'},
+          'permissions': ['documents.add_document', 'auth.view_user'],
+        }),
+        token: FakeNgxInstance.validToken,
+      ).fetchProfile();
+      expect(profile.permissions, {'add_document', 'view_user'});
+    });
+
     test(
       'fetchProfile reads the notes_enabled setting, on by default',
       () async {

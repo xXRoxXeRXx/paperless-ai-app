@@ -196,20 +196,20 @@ class Capabilities {
   /// Derives the Capabilities of a Paperless-ngx Instance from what
   /// `GET /api/ui_settings/` reported for the user behind the API Token.
   ///
-  /// Reading needs `documents.view_document`, adding Documents
-  /// `documents.add_document`, editing `documents.change_document` and
-  /// deleting `documents.delete_document`; a superuser has every
+  /// Reading needs `view_document`, adding Documents
+  /// `add_document`, editing `change_document` and
+  /// deleting `delete_document`; a superuser has every
   /// permission. Each Document may further restrict editing (see
-  /// [canEditDocument]). The trash needs `documents.delete_document`.
+  /// [canEditDocument]). The trash needs `delete_document`.
   /// Every function Paperless-ngx does not offer through the app yet is
   /// [Access.unsupportedByInstanceType] or false. There are no Libraries.
   factory Capabilities.deriveNgx(PaperlessNgxProfile profile) {
     bool may(String permission) =>
         profile.isSuperuser || profile.permissions.contains(permission);
     MetadataRights rights(String model) => MetadataRights(
-      add: may('documents.add_$model'),
-      change: may('documents.change_$model'),
-      delete: may('documents.delete_$model'),
+      add: may('add_$model'),
+      change: may('change_$model'),
+      delete: may('delete_$model'),
     );
     final tagRights = rights('tag');
     final correspondentRights = rights('correspondent');
@@ -308,10 +308,10 @@ class Capabilities {
 
   /// The Instance offers `GET /api/share-links` (Paperless-AI 4.9.0+).
   /// Use [shareLinksOverview] to check all prerequisites including Library
-  /// write access. On Paperless-ngx: `documents.view_sharelink`.
+  /// write access. On Paperless-ngx: `view_sharelink`.
   final bool shareLinkListAvailable;
 
-  /// On Paperless-ngx: `documents.delete_sharelink`. Paperless-AI lets
+  /// On Paperless-ngx: `delete_sharelink`. Paperless-AI lets
   /// whoever may share a Document revoke its links.
   final bool shareLinksRevocable;
 
@@ -319,7 +319,7 @@ class Capabilities {
   /// Document belonging to [libraryId]. Needs [shareLinksAvailable]; with Libraries,
   /// the user must also have write access (`editor`, `owner`, or admin) to
   /// that Library. On Paperless-ngx [shareLinksAvailable] means
-  /// `documents.view_sharelink` and `documents.add_sharelink`, and the
+  /// `view_sharelink` and `add_sharelink`, and the
   /// Document's own [userCanChange] must allow it (null counts as allowed).
   bool canShareLinks({int? libraryId, bool? userCanChange}) =>
       shareLinksAvailable &&
@@ -341,7 +341,7 @@ class Capabilities {
       shareLinkListAvailable && (!_isPaperlessAi || canShareLinks());
 
   /// What the user may do with tags; on Paperless-AI all or nothing, as
-  /// [canManageMetadata]. On Paperless-ngx from `documents.add_tag`,
+  /// [canManageMetadata]. On Paperless-ngx from `add_tag`,
   /// `change_tag` and `delete_tag`.
   final MetadataRights tagRights;
 
@@ -386,7 +386,7 @@ class Capabilities {
   bool canManageMetadataItem({int? libraryId}) =>
       canManageMetadata && _hasLibraryAccess(uploadLibraries, libraryId);
 
-  /// On Paperless-ngx: `documents.view_paperlesstask`, which reading an
+  /// On Paperless-ngx: `view_paperlesstask`, which reading an
   /// upload's task needs.
   final bool canViewTasks;
 
@@ -479,7 +479,7 @@ class Capabilities {
   /// Whether the user may restore a trashed Document belonging to [libraryId].
   /// Needs native Trash, the `write` scope, and (with Libraries) write access
   /// (`editor`, `owner`, or admin) to that Library. On Paperless-ngx it
-  /// needs `documents.delete_document`, as the trash does.
+  /// needs `delete_document`, as the trash does.
   bool canRestoreDocument({int? libraryId}) =>
       trash.isAvailable &&
       (_isPaperlessAi
@@ -513,7 +513,7 @@ class Capabilities {
   final Access calendar;
 
   /// The Trash: needs native Trash (Built-in Archive) and the `read` scope;
-  /// on Paperless-ngx `documents.delete_document`.
+  /// on Paperless-ngx `delete_document`.
   final Access trash;
 
   /// Whether deleting a Document moves it to a Trash, where it can be

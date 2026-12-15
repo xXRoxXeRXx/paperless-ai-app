@@ -251,7 +251,7 @@ void main() {
         password: FakeNgxInstance.validPassword,
         token: FakeNgxInstance.validToken,
         permissions: allNgxDocumentPermissions
-            .where((p) => p != 'documents.view_customfield')
+            .where((p) => p != 'view_customfield')
             .toSet(),
       );
       final metadata = await repository().fetchMetadata();

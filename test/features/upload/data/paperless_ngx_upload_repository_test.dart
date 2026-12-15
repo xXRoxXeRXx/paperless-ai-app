@@ -86,7 +86,7 @@ void main() {
       username: FakeNgxInstance.validUsername,
       password: FakeNgxInstance.validPassword,
       token: FakeNgxInstance.validToken,
-      permissions: {'documents.view_document'},
+      permissions: {'view_document'},
     );
     await expectLater(
       repository().upload(_pdf('Letter.pdf'), idempotencyKey: 'key-4'),
@@ -275,7 +275,7 @@ void main() {
         username: FakeNgxInstance.validUsername,
         password: FakeNgxInstance.validPassword,
         token: FakeNgxInstance.validToken,
-        permissions: {'documents.add_document'},
+        permissions: {'add_document'},
       );
       final repo = repository();
       ngx.consumeTask(await lostUpload(repo));

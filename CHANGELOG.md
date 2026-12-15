@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- On Paperless-ngx, users who are not superusers no longer see uploads, editing, Document Notes, Share Links, the Trash and tag, correspondent and document type management reported as *Missing permission* although their permissions allow them. Paperless-ngx lists permissions without the `documents.` prefix, which the app did not recognise (#264).
+
 ## [0.10.0] - 2026-12-14
 
 ### Added

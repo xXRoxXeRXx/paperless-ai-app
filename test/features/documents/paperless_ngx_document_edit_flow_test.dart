@@ -92,7 +92,7 @@ void main() {
   ) async {
     final ngx = _instance()
       ..users[0] = _userWith(
-        allNgxDocumentPermissions.difference({'documents.change_document'}),
+        allNgxDocumentPermissions.difference({'change_document'}),
       );
     await _openDocument(tester, ngx, 'Power bill');
     await _openMenu(tester);
@@ -105,7 +105,7 @@ void main() {
   ) async {
     final ngx = _instance()
       ..users[0] = _userWith(
-        allNgxDocumentPermissions.difference({'documents.delete_document'}),
+        allNgxDocumentPermissions.difference({'delete_document'}),
       );
     await _openDocument(tester, ngx, 'Power bill');
     await _openMenu(tester);

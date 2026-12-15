@@ -150,10 +150,7 @@ void main() {
         username: FakeNgxInstance.validUsername,
         password: FakeNgxInstance.validPassword,
         token: FakeNgxInstance.validToken,
-        permissions: const {
-          'documents.view_document',
-          'documents.change_document',
-        },
+        permissions: const {'view_document', 'change_document'},
       );
     await _openMenu(tester, ngx);
 

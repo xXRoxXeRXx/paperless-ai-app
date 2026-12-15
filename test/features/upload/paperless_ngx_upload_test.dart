@@ -72,10 +72,7 @@ void main() {
 
     test('without the permission to view tasks, an accepted file is handed '
         'on and its staged copy deleted', () async {
-      ngx.users[0] = _userWith({
-        'documents.view_document',
-        'documents.add_document',
-      });
+      ngx.users[0] = _userWith({'view_document', 'add_document'});
       final container = await connected();
 
       await container.read(uploadControllerProvider.notifier).enqueue([
@@ -292,8 +289,7 @@ void main() {
 
     testWidgets('without the add permission there is no way to add '
         'Documents', (tester) async {
-      final ngx = FakeNgxInstance()
-        ..users[0] = _userWith({'documents.view_document'});
+      final ngx = FakeNgxInstance()..users[0] = _userWith({'view_document'});
       await start(tester, ngx);
 
       expect(overviewScreen, findsOneWidget);

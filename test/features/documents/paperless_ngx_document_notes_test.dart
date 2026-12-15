@@ -139,11 +139,7 @@ void main() {
     tester,
   ) async {
     final ngx = _instance()
-      ..users[0] = _userWith({
-        'documents.view_document',
-        'documents.change_document',
-        'documents.view_note',
-      });
+      ..users[0] = _userWith({'view_document', 'change_document', 'view_note'});
     await _openDocument(tester, ngx);
     await _openNotes(tester);
 
@@ -155,7 +151,7 @@ void main() {
   testWidgets('without the view permission there is no Notes action', (
     tester,
   ) async {
-    final ngx = _instance()..users[0] = _userWith({'documents.view_document'});
+    final ngx = _instance()..users[0] = _userWith({'view_document'});
     await _openDocument(tester, ngx);
 
     expect(find.byTooltip('Notes'), findsNothing);

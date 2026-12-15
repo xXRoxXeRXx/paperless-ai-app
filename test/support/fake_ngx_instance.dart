@@ -16,30 +16,30 @@ export 'fake_instance.dart' show FakeNetworkFailure;
 /// Every Django permission on Documents and their metadata that the app
 /// reads, as `GET /api/ui_settings/` lists them.
 const allNgxDocumentPermissions = {
-  'documents.view_document',
-  'documents.add_document',
-  'documents.change_document',
-  'documents.delete_document',
-  'documents.view_tag',
-  'documents.view_correspondent',
-  'documents.view_documenttype',
-  'documents.view_customfield',
-  'documents.add_tag',
-  'documents.add_correspondent',
-  'documents.add_documenttype',
-  'documents.change_tag',
-  'documents.change_correspondent',
-  'documents.change_documenttype',
-  'documents.delete_tag',
-  'documents.delete_correspondent',
-  'documents.delete_documenttype',
-  'documents.view_note',
-  'documents.add_note',
-  'documents.delete_note',
-  'documents.view_sharelink',
-  'documents.add_sharelink',
-  'documents.delete_sharelink',
-  'documents.view_paperlesstask',
+  'view_document',
+  'add_document',
+  'change_document',
+  'delete_document',
+  'view_tag',
+  'view_correspondent',
+  'view_documenttype',
+  'view_customfield',
+  'add_tag',
+  'add_correspondent',
+  'add_documenttype',
+  'change_tag',
+  'change_correspondent',
+  'change_documenttype',
+  'delete_tag',
+  'delete_correspondent',
+  'delete_documenttype',
+  'view_note',
+  'add_note',
+  'delete_note',
+  'view_sharelink',
+  'add_sharelink',
+  'delete_sharelink',
+  'view_paperlesstask',
 };
 
 /// One Share Link of a [FakeNgxInstance].
@@ -116,7 +116,7 @@ class FakeNgxUser {
   /// The user's one API Token, as `POST /api/token/` hands it out.
   final String token;
 
-  /// Global Django permissions such as `documents.view_document`. A
+  /// Global Django permission codenames such as `view_document`. A
   /// superuser has every permission whatever this says.
   final Set<String> permissions;
   final bool isSuperuser;
@@ -904,25 +904,25 @@ class FakeNgxInstance implements HttpClientAdapter {
     _NgxRoute(
       'GET',
       r'/api/documents/',
-      'documents.view_document',
+      'view_document',
       (f, o, m, u) => f._documentList(o),
     ),
     _NgxRoute(
       'GET',
       r'/api/documents/(\d+)/',
-      'documents.view_document',
+      'view_document',
       (f, o, m, u) => f._document(m, (d) => _json(200, d.toJson())),
     ),
     _NgxRoute(
       'PATCH',
       r'/api/documents/(\d+)/',
-      'documents.change_document',
+      'change_document',
       (f, o, m, u) => f._document(m, (d) => f._patchDocument(o, d)),
     ),
     _NgxRoute(
       'DELETE',
       r'/api/documents/(\d+)/',
-      'documents.delete_document',
+      'delete_document',
       (f, o, m, u) => f._document(m, f._deleteDocument),
     ),
     for (final (path, model) in const [
@@ -933,35 +933,35 @@ class FakeNgxInstance implements HttpClientAdapter {
       _NgxRoute(
         'POST',
         path,
-        'documents.add_$model',
+        'add_$model',
         (f, o, m, u) => f._createItem(path, o),
       ),
       _NgxRoute(
         'PATCH',
         '$path'
             r'(\d+)/',
-        'documents.change_$model',
+        'change_$model',
         (f, o, m, u) => f._patchItem(path, int.parse(m.group(1)!), o),
       ),
       _NgxRoute(
         'DELETE',
         '$path'
             r'(\d+)/',
-        'documents.delete_$model',
+        'delete_$model',
         (f, o, m, u) => f._deleteItem(path, int.parse(m.group(1)!)),
       ),
     ],
     _NgxRoute(
       'GET',
       r'/api/documents/(\d+)/thumb/',
-      'documents.view_document',
+      'view_document',
       (f, o, m, u) =>
           f._document(m, (d) => _bytes(thumbnailBytes(d.id), 'image/webp')),
     ),
     _NgxRoute(
       'GET',
       r'/api/documents/(\d+)/download/',
-      'documents.view_document',
+      'view_document',
       (f, o, m, u) => f._document(
         m,
         (d) => d.hasArchive
@@ -972,43 +972,43 @@ class FakeNgxInstance implements HttpClientAdapter {
     _NgxRoute(
       'POST',
       r'/api/documents/selection_data/',
-      'documents.view_document',
+      'view_document',
       (f, o, m, u) => f._selectionData(o),
     ),
     _NgxRoute(
       'POST',
       r'/api/documents/bulk_edit/',
-      'documents.change_document',
+      'change_document',
       (f, o, m, u) => f._bulkEdit(o),
     ),
     _NgxRoute(
       'GET',
       r'/api/documents/(\d+)/notes/',
-      'documents.view_note',
+      'view_note',
       (f, o, m, u) => f._document(m, f._notes),
     ),
     _NgxRoute(
       'POST',
       r'/api/documents/(\d+)/notes/',
-      'documents.add_note',
+      'add_note',
       (f, o, m, u) => f._document(m, (d) => f._addNote(o, d, u)),
     ),
     _NgxRoute(
       'DELETE',
       r'/api/documents/(\d+)/notes/',
-      'documents.delete_note',
+      'delete_note',
       (f, o, m, u) => f._document(m, (d) => f._deleteNote(o, d)),
     ),
     _NgxRoute(
       'GET',
       r'/api/tasks/',
-      'documents.view_paperlesstask',
+      'view_paperlesstask',
       (f, o, m, u) => f._tasks(o),
     ),
     _NgxRoute(
       'GET',
       r'/api/share_links/',
-      'documents.view_sharelink',
+      'view_sharelink',
       (f, o, m, u) => f._page(o, [
         for (final l in f.shareLinks) f._shareLinkJson(l, withDocument: true),
       ]),
@@ -1016,25 +1016,25 @@ class FakeNgxInstance implements HttpClientAdapter {
     _NgxRoute(
       'POST',
       r'/api/share_links/',
-      'documents.add_sharelink',
+      'add_sharelink',
       (f, o, m, u) => f._createShareLink(o),
     ),
     _NgxRoute(
       'DELETE',
       r'/api/share_links/(\d+)/',
-      'documents.delete_sharelink',
+      'delete_sharelink',
       (f, o, m, u) => f._deleteShareLink(int.parse(m.group(1)!)),
     ),
     _NgxRoute(
       'GET',
       r'/api/documents/(\d+)/share_links/',
-      'documents.change_document',
+      'change_document',
       (f, o, m, u) => f._document(m, f._documentShareLinks),
     ),
     _NgxRoute(
       'GET',
       r'/api/trash/',
-      'documents.delete_document',
+      'delete_document',
       (f, o, m, u) => f._page(o, [
         for (final d in f.trashed.reversed)
           if (d.owner == null || d.owner == u.id) d.toJson(),
@@ -1043,25 +1043,25 @@ class FakeNgxInstance implements HttpClientAdapter {
     _NgxRoute(
       'POST',
       r'/api/trash/',
-      'documents.delete_document',
+      'delete_document',
       (f, o, m, u) => f._trashAction(o, u),
     ),
     _NgxRoute(
       'POST',
       r'/api/documents/bulk_download/',
-      'documents.view_document',
+      'view_document',
       (f, o, m, u) => f._bulkDownload(o),
     ),
     _NgxRoute(
       'POST',
       r'/api/documents/post_document/',
-      'documents.add_document',
+      'add_document',
       (f, o, m, u) => f._postDocument(o),
     ),
     _NgxRoute(
       'GET',
       r'/api/tags/',
-      'documents.view_tag',
+      'view_tag',
       (f, o, m, u) => f._page(o, [
         for (final t in f.tags)
           {
@@ -1075,7 +1075,7 @@ class FakeNgxInstance implements HttpClientAdapter {
     _NgxRoute(
       'GET',
       r'/api/correspondents/',
-      'documents.view_correspondent',
+      'view_correspondent',
       (f, o, m, u) => f._page(o, [
         for (final c in f.correspondents)
           _item(c, f.documents.where((d) => d.correspondent == c.id)),
@@ -1084,7 +1084,7 @@ class FakeNgxInstance implements HttpClientAdapter {
     _NgxRoute(
       'GET',
       r'/api/document_types/',
-      'documents.view_documenttype',
+      'view_documenttype',
       (f, o, m, u) => f._page(o, [
         for (final t in f.documentTypes)
           _item(t, f.documents.where((d) => d.documentType == t.id)),
@@ -1093,7 +1093,7 @@ class FakeNgxInstance implements HttpClientAdapter {
     _NgxRoute(
       'GET',
       r'/api/custom_fields/',
-      'documents.view_customfield',
+      'view_customfield',
       (f, o, m, u) => f._page(o, [
         for (final c in f.customFields)
           {
@@ -1152,10 +1152,15 @@ class FakeNgxInstance implements HttpClientAdapter {
       if (user.lastName.isNotEmpty) 'last_name': user.lastName,
     },
     'settings': uiSettings,
+    // Django's `get_all_permissions()` names them `app_label.codename`;
+    // Paperless-ngx drops the label: `re.sub(r"^\w+.", "", perm)`.
     'permissions': [
       for (final p
           in user.isSuperuser ? allNgxDocumentPermissions : user.permissions)
-        p,
+        (p.contains('.') ? p : 'documents.$p').replaceFirst(
+          RegExp(r'^\w+.'),
+          '',
+        ),
     ],
   });
 

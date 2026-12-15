@@ -135,7 +135,7 @@ void main() {
       username: FakeNgxInstance.validUsername,
       password: FakeNgxInstance.validPassword,
       token: FakeNgxInstance.validToken,
-      permissions: const {'documents.view_document'},
+      permissions: const {'view_document'},
     );
 
     await expectLater(

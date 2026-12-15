@@ -149,7 +149,7 @@ void main() {
       'without the permission to add a tag, creating one is refused',
       () async {
         ngx.users[0] = _userWith(
-          allNgxDocumentPermissions.difference({'documents.add_tag'}),
+          allNgxDocumentPermissions.difference({'add_tag'}),
         );
 
         await expectLater(
@@ -211,7 +211,7 @@ void main() {
 
     test('without the global delete permission it is refused too', () async {
       ngx.users[0] = _userWith(
-        allNgxDocumentPermissions.difference({'documents.delete_document'}),
+        allNgxDocumentPermissions.difference({'delete_document'}),
       );
       await expectLater(
         repository().deleteDocument(1),

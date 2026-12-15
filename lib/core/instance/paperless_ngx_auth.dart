@@ -107,7 +107,7 @@ class PaperlessNgxAuth {
       permissions: {
         if (permissions is List)
           for (final p in permissions)
-            if (p is String) p,
+            if (p is String) _codename(p),
       },
       version: _client.instanceVersion,
       notesEnabled: settings is! Map || settings['notes_enabled'] != false,
@@ -121,34 +121,40 @@ class PaperlessNgxAuth {
   }
 }
 
-/// `documents.view_document`: may read Documents.
-const ngxViewDocumentPermission = 'documents.view_document';
+/// A Django permission without its app label: Paperless-ngx's
+/// `GET /api/ui_settings/` sends bare codenames such as `add_document`,
+/// so the app compares those; a label sent anyway is dropped.
+String _codename(String permission) =>
+    permission.substring(permission.indexOf('.') + 1);
 
-/// `documents.add_document`: may add Documents.
-const ngxAddDocumentPermission = 'documents.add_document';
+/// `view_document`: may read Documents.
+const ngxViewDocumentPermission = 'view_document';
 
-/// `documents.change_document`: may edit Documents (where the Document's
+/// `add_document`: may add Documents.
+const ngxAddDocumentPermission = 'add_document';
+
+/// `change_document`: may edit Documents (where the Document's
 /// own permissions allow it, too).
-const ngxChangeDocumentPermission = 'documents.change_document';
+const ngxChangeDocumentPermission = 'change_document';
 
-/// `documents.delete_document`: may delete Documents.
-const ngxDeleteDocumentPermission = 'documents.delete_document';
+/// `delete_document`: may delete Documents.
+const ngxDeleteDocumentPermission = 'delete_document';
 
-/// `documents.view_paperlesstask`: may read tasks, such as the one
+/// `view_paperlesstask`: may read tasks, such as the one
 /// consuming an upload.
-const ngxViewTaskPermission = 'documents.view_paperlesstask';
+const ngxViewTaskPermission = 'view_paperlesstask';
 
-/// `documents.view_sharelink`, `documents.add_sharelink`,
-/// `documents.delete_sharelink`: may list, create and revoke Share Links.
-const ngxViewShareLinkPermission = 'documents.view_sharelink';
-const ngxAddShareLinkPermission = 'documents.add_sharelink';
-const ngxDeleteShareLinkPermission = 'documents.delete_sharelink';
+/// `view_sharelink`, `add_sharelink`,
+/// `delete_sharelink`: may list, create and revoke Share Links.
+const ngxViewShareLinkPermission = 'view_sharelink';
+const ngxAddShareLinkPermission = 'add_sharelink';
+const ngxDeleteShareLinkPermission = 'delete_sharelink';
 
-/// `documents.view_note`, `documents.add_note`, `documents.delete_note`:
+/// `view_note`, `add_note`, `delete_note`:
 /// may read, add and delete Document Notes.
-const ngxViewNotePermission = 'documents.view_note';
-const ngxAddNotePermission = 'documents.add_note';
-const ngxDeleteNotePermission = 'documents.delete_note';
+const ngxViewNotePermission = 'view_note';
+const ngxAddNotePermission = 'add_note';
+const ngxDeleteNotePermission = 'delete_note';
 
 /// What `GET /api/ui_settings/` tells about the user behind an API Token.
 class PaperlessNgxProfile {
@@ -177,7 +183,8 @@ class PaperlessNgxProfile {
   /// A superuser has every permission, listed or not.
   final bool isSuperuser;
 
-  /// Django permissions such as [ngxViewDocumentPermission].
+  /// Django permission codenames, without their app label, such as
+  /// [ngxViewDocumentPermission].
   final Set<String> permissions;
 
   /// The Paperless-ngx release from the `X-Version` header; null when the
