@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-15
+
 ### Added
 - Show and change the storage path of a Document on Paperless-ngx and in the Built-in Archive of Paperless-AI. The details show its name, Edit details picks one of the existing storage paths of the Document's Library or none, and the Document list filters by storage path (by one on Paperless-AI). Edit selected sets the storage path of several Documents at once on Paperless-ngx and on Paperless-AI 4.11.0 or later, when they share one Library. Storage paths stay hidden in Companion Mode and wherever none exist (#263).
 
