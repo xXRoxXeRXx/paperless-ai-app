@@ -270,6 +270,147 @@ void main() {
     );
   });
 
+  group('"Open with" on Android', () {
+    // The plugin hands out a file opened with the app (ACTION_VIEW) like a
+    // share: copied to the cache, typed by the MIME type of the intent.
+    late Directory tempDir;
+
+    setUp(() {
+      tempDir = Directory.systemTemp.createTempSync('open_with_test');
+    });
+
+    tearDown(() {
+      if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+    });
+
+    SharedMediaFile opened(String name, SharedMediaType type, String mime) {
+      final file = File('${tempDir.path}${Platform.pathSeparator}$name')
+        ..writeAsBytesSync([0x25, 0x50, 0x44, 0x46]);
+      return SharedMediaFile(path: file.path, type: type, mimeType: mime);
+    }
+
+    Future<void> pumpWhile(WidgetTester tester, bool Function() waiting) async {
+      for (var i = 0; i < 20 && waiting(); i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a PDF opened with the closed app uploads when it starts', (
+      tester,
+    ) async {
+      final instance = FakeInstance();
+      final pdf = opened(
+        'Invoice.pdf',
+        SharedMediaType.file,
+        'application/pdf',
+      );
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        instance: instance,
+        store: FakeCredentialStore(_credentials),
+        shareIntake: DeviceShareIntake(
+          getInitialMedia: () async => [pdf],
+          getMediaStream: () => const Stream.empty(),
+          reset: () async {},
+        ),
+      );
+      await pumpWhile(tester, () => instance.uploads.isEmpty);
+
+      expect(instance.uploads.map((u) => u.fileName), ['Invoice.pdf']);
+      expect(find.text('Uploading 1 file…'), findsOneWidget);
+    });
+
+    testWidgets('an image opened while the app runs uploads in the running '
+        'app', (tester) async {
+      final stream = StreamController<List<SharedMediaFile>>.broadcast();
+      addTearDown(stream.close);
+      final instance = FakeInstance();
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        instance: instance,
+        store: FakeCredentialStore(_credentials),
+        shareIntake: DeviceShareIntake(
+          getInitialMedia: () async => const [],
+          getMediaStream: () => stream.stream,
+          reset: () async {},
+        ),
+      );
+
+      stream.add([opened('Scan.jpg', SharedMediaType.image, 'image/jpeg')]);
+      await pumpWhile(tester, () => instance.uploads.isEmpty);
+
+      expect(instance.uploads.map((u) => u.fileName), ['Scan.jpg']);
+      expect(addDocumentFab, findsOneWidget);
+    });
+
+    testWidgets('a file opened without a MIME type is not taken and shows no '
+        'error', (tester) async {
+      final stream = StreamController<List<SharedMediaFile>>.broadcast();
+      addTearDown(stream.close);
+      final instance = FakeInstance();
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        instance: instance,
+        store: FakeCredentialStore(_credentials),
+        shareIntake: DeviceShareIntake(
+          getInitialMedia: () async => const [],
+          getMediaStream: () => stream.stream,
+          reset: () async {},
+        ),
+      );
+
+      // Without a type the plugin passes on the bare URI as a link.
+      stream.add([
+        SharedMediaFile(
+          path: 'content://downloads/public_downloads/42',
+          type: SharedMediaType.url,
+        ),
+      ]);
+      await pumpWhile(tester, () => false);
+
+      expect(instance.uploads, isEmpty);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('a file opened without the upload Capability uploads nothing '
+        'and says why', (tester) async {
+      final instance = FakeInstance();
+      instance.keys[FakeInstance.validKey] = const FakeApiKey(
+        scopes: {'read', 'write', 'delete', 'metadata', 'chat'},
+      );
+      final pdf = opened(
+        'Invoice.pdf',
+        SharedMediaType.file,
+        'application/pdf',
+      );
+      const reason =
+          'The shared files were not uploaded. Your API Key lacks the upload '
+          'permission.';
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        instance: instance,
+        store: FakeCredentialStore(_credentials),
+        shareIntake: DeviceShareIntake(
+          getInitialMedia: () async => [pdf],
+          getMediaStream: () => const Stream.empty(),
+          reset: () async {},
+        ),
+      );
+      await pumpWhile(tester, () => find.text(reason).evaluate().isEmpty);
+
+      expect(instance.uploads, isEmpty);
+      expect(find.text(reason), findsOneWidget);
+    });
+  });
+
   testWidgets('a share where every file is unreadable reports how many were '
       'skipped', (tester) async {
     final instance = FakeInstance();

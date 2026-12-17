@@ -60,6 +60,42 @@ void main() {
     }
   });
 
+  test('the app is offered in "Open with" for PDFs and images, without '
+      'asking to be the default', () {
+    final manifest = _readNormalizedManifest();
+
+    expect(
+      manifest,
+      contains(
+        '<intent-filter> '
+        '<action android:name="android.intent.action.VIEW"/> '
+        '<category android:name="android.intent.category.DEFAULT"/> '
+        '<data android:scheme="content"/> '
+        '<data android:scheme="file"/> '
+        '<data android:mimeType="application/pdf"/> '
+        '<data android:mimeType="image/*"/> '
+        '</intent-filter>',
+      ),
+    );
+    expect(manifest, isNot(contains('android:priority')));
+  });
+
+  test('the sign-in redirect still reaches the single sign-on callback', () {
+    final manifest = _readNormalizedManifest();
+
+    expect(
+      manifest,
+      contains(
+        '<intent-filter android:label="flutter_web_auth_2"> '
+        '<action android:name="android.intent.action.VIEW"/> '
+        '<category android:name="android.intent.category.DEFAULT"/> '
+        '<category android:name="android.intent.category.BROWSABLE"/> '
+        '<data android:scheme="io.github.xxroxxerxx.paperlessai"/> '
+        '</intent-filter>',
+      ),
+    );
+  });
+
   test('cleartext HTTP traffic is explicitly disabled on Android', () {
     // minSdk is 26, where Android permits cleartext traffic by default on
     // API 26-27 unless the application element opts out explicitly.

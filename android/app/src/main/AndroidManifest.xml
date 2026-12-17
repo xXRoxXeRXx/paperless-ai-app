@@ -58,6 +58,17 @@
                 <data android:mimeType="application/pdf"/>
                 <data android:mimeType="image/*"/>
             </intent-filter>
+            <!-- "Open with": tapping a PDF or image in a mail, a download or
+                 a file manager. The same types as the share menu; no
+                 priority, so the app never becomes the default viewer. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="content"/>
+                <data android:scheme="file"/>
+                <data android:mimeType="application/pdf"/>
+                <data android:mimeType="image/*"/>
+            </intent-filter>
         </activity>
         <!-- flutter_web_auth_2: takes the browser back to the app after a
              sign-in with single sign-on (ADR 0006). The scheme has no "_"
