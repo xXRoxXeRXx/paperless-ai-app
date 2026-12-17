@@ -34,14 +34,20 @@ final class ClientCertificate {
   ///
   /// Throws [InvalidClientCertificateError] when the password does not
   /// open the file, it holds no private key, or it is no PKCS#12 file the
-  /// app can read.
+  /// app can read. A file larger than [maxClientCertificateBytes] is
+  /// refused unread.
   static Future<ClientCertificate> read(
     Uint8List pkcs12,
     String password,
   ) async {
-    final identity = SecurityContext(withTrustedRoots: false);
-    _present(identity, pkcs12, password);
-    final certificate = await _certificateShownBy(identity);
+    if (pkcs12.length > maxClientCertificateBytes) {
+      throw const InvalidClientCertificateError(
+        ClientCertificateProblem.unreadable,
+      );
+    }
+    final serverContext = SecurityContext(withTrustedRoots: false);
+    _present(serverContext, pkcs12, password);
+    final certificate = await _certificateShownBy(serverContext);
     if (certificate == null) {
       throw const InvalidClientCertificateError(
         ClientCertificateProblem.unreadable,
@@ -157,16 +163,16 @@ final class ClientCertificate {
     }
   }
 
-  /// The certificate a TLS server with [identity] shows, read by letting
+  /// The certificate a TLS server with [serverContext] shows, read by letting
   /// it serve one handshake on the loopback address. Null when the
   /// handshake fails, such as for a key that does not fit the certificate.
   static Future<X509Certificate?> _certificateShownBy(
-    SecurityContext identity,
+    SecurityContext serverContext,
   ) async {
     final server = await SecureServerSocket.bind(
       InternetAddress.loopbackIPv4,
       0,
-      identity,
+      serverContext,
     );
     final connections = server.listen(
       (socket) => socket.destroy(),

@@ -58,6 +58,16 @@ void main() {
         _invalid(ClientCertificateProblem.unreadable),
       );
     });
+
+    test('refuses a file far too large for a certificate unread', () async {
+      // Starts like DER, so only the size can refuse it.
+      final large = Uint8List(maxClientCertificateBytes + 1)..[0] = 0x30;
+
+      await expectLater(
+        ClientCertificate.read(large, testCertificatePassword),
+        _invalid(ClientCertificateProblem.unreadable),
+      );
+    });
   });
 
   group('storage', () {

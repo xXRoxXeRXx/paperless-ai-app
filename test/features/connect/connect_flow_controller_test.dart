@@ -292,32 +292,6 @@ void main() {
       expect((state() as UrlStep).clientCertificateError, isNull);
     });
 
-    test('a file far too large for a certificate is refused unread', () async {
-      var read = false;
-      container = testContainer(
-        instance: instance,
-        overrides: [
-          clientCertificateReaderProvider.overrideWithValue((_, _) {
-            read = true;
-            throw StateError('not read');
-          }),
-        ],
-      );
-      container.listen(connectFlowControllerProvider, (_, _) {});
-
-      final certificate = await flow().checkClientCertificate(
-        Uint8List(maxClientCertificateBytes + 1),
-        '',
-      );
-
-      expect(certificate, isNull);
-      expect(read, isFalse);
-      expect(
-        (state() as UrlStep).clientCertificateError?.problem,
-        ClientCertificateProblem.unreadable,
-      );
-    });
-
     test('goes with the check and the sign-in, and is kept with the '
         'Account', () async {
       final certificate = await testClientCertificate();

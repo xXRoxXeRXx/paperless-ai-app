@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/credentials/credentials.dart';
-import '../../../core/instance/client_certificate.dart';
 import '../../../core/instance/instance_auth.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_url.dart';
@@ -323,11 +322,10 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
     if (state is! UrlStep || state.busy) return null;
     state = const UrlStep(busy: true);
     try {
-      final certificate = pkcs12.length > maxClientCertificateBytes
-          ? throw const InvalidClientCertificateError(
-              ClientCertificateProblem.unreadable,
-            )
-          : await ref.read(clientCertificateReaderProvider)(pkcs12, password);
+      final certificate = await ref.read(clientCertificateReaderProvider)(
+        pkcs12,
+        password,
+      );
       if (ref.mounted) state = const UrlStep();
       return certificate;
     } on InvalidClientCertificateError catch (e) {

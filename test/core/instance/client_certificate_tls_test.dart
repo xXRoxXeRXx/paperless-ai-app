@@ -65,6 +65,12 @@ void main() {
     timeout: const Duration(seconds: 5),
   );
 
+  // These tests assert only an InstanceError: Dart's SecureServerSocket
+  // closes a refused connection without sending a TLS alert, so the client
+  // sees "Connection closed before full header was received" (an
+  // UnreachableError). Servers that send the alert, such as OpenSSL's on
+  // TLS 1.2 and 1.3, give a ClientCertificateRequiredError; that mapping
+  // is covered in instance_response_parser_test.dart.
   test('the handshake fails without a client certificate', () async {
     final noCertificate = client(null);
     addTearDown(noCertificate.close);
