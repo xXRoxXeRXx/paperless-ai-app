@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/connection/connection_controller.dart';
+import '../../../core/credentials/credentials.dart';
 import '../../../core/instance/instance_client.dart';
+import '../../../core/instance/instance_client_factory.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/processing_status.dart';
 import '../../../core/upload/upload_file.dart';
@@ -138,6 +140,61 @@ abstract interface class UploadRepository {
   /// Paperless-AI, a Document on Paperless-ngx) is [NotFoundError]: there
   /// is nothing to follow.
   Future<ProcessingUpdate?> fetchProcessingUpdate(ProcessingTarget target);
+}
+
+/// The [UploadRepository] of any stored Account's Instance, the active one
+/// or not, built from that Account's [Credentials] with [clients]: it
+/// uploads only to that Instance, with that Account's secret.
+///
+/// Needs no Riverpod or UI, so a background isolate can use it. It owns
+/// its Instance client: [close] it when done.
+final class AccountUploadRepository implements UploadRepository {
+  factory AccountUploadRepository(
+    Credentials credentials,
+    InstanceClientFactory clients,
+  ) {
+    switch (credentials.instanceType) {
+      case InstanceType.paperlessAi:
+        final client = clients.paperlessAi(credentials);
+        return AccountUploadRepository._(
+          PaperlessAiUploadRepository(client: client),
+          client.close,
+        );
+      case InstanceType.paperlessNgx:
+        final client = clients.paperlessNgx(credentials);
+        return AccountUploadRepository._(
+          PaperlessNgxUploadRepository(client: client),
+          client.close,
+        );
+    }
+  }
+
+  AccountUploadRepository._(this._repository, this._close);
+
+  final UploadRepository _repository;
+  final void Function() _close;
+
+  @override
+  Future<UploadResult> upload(
+    UploadFile file, {
+    required String idempotencyKey,
+    bool afterLostAnswer = false,
+    InstanceCancelToken? cancelToken,
+    void Function(double sent)? onProgress,
+  }) => _repository.upload(
+    file,
+    idempotencyKey: idempotencyKey,
+    afterLostAnswer: afterLostAnswer,
+    cancelToken: cancelToken,
+    onProgress: onProgress,
+  );
+
+  @override
+  Future<ProcessingUpdate?> fetchProcessingUpdate(ProcessingTarget target) =>
+      _repository.fetchProcessingUpdate(target);
+
+  /// Closes the Instance client; the repository is unusable afterwards.
+  void close() => _close();
 }
 
 /// The repository for the current connection; null while disconnected.

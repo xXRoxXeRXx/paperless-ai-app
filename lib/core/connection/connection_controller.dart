@@ -8,6 +8,7 @@ import '../credentials/credential_store.dart';
 import '../credentials/credentials.dart';
 import '../instance/instance_auth.dart';
 import '../instance/instance_client.dart';
+import '../instance/instance_client_factory.dart';
 import '../instance/instance_error.dart';
 import '../instance/paperless_ngx_auth.dart';
 import '../instance/paperless_ngx_client.dart';
@@ -121,7 +122,7 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
       httpAdapter: ref.read(instanceHttpAdapterFactoryProvider)(
         settings.clientCertificate,
       ),
-      onError: _instanceErrorLogger(ref.read(appLoggerProvider)),
+      onError: instanceErrorLogger(ref.read(appLoggerProvider)),
     );
     try {
       return await run(client);
@@ -134,13 +135,9 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     Credentials credentials,
     Future<T> Function(InstanceClient client) run,
   ) async {
-    final client = InstanceClient.forCredentials(
-      credentials,
-      httpAdapter: ref.read(instanceHttpAdapterFactoryProvider)(
-        credentials.clientCertificate,
-      ),
-      onError: _instanceErrorLogger(ref.read(appLoggerProvider)),
-    );
+    final client = ref
+        .read(instanceClientFactoryProvider)
+        .paperlessAi(credentials);
     try {
       return await run(client);
     } finally {
@@ -160,7 +157,7 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
       httpAdapter: ref.read(instanceHttpAdapterFactoryProvider)(
         settings.clientCertificate,
       ),
-      onError: _instanceErrorLogger(ref.read(appLoggerProvider)),
+      onError: instanceErrorLogger(ref.read(appLoggerProvider)),
     );
     try {
       return await run(client);
@@ -179,7 +176,7 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
       httpAdapter: ref.read(instanceHttpAdapterFactoryProvider)(
         settings.clientCertificate,
       ),
-      onError: _instanceErrorLogger(ref.read(appLoggerProvider)),
+      onError: instanceErrorLogger(ref.read(appLoggerProvider)),
     );
     try {
       return await run(headless);
@@ -684,8 +681,10 @@ final connectedInstanceUrlProvider = Provider<String?>((ref) {
   return status is Connected ? status.credentials.url.toString() : null;
 });
 
+/// Logs each failed Instance request: what failed and the error's type,
+/// never a header, body or secret. For [InstanceClientFactory.onError].
 void Function(String method, String path, InstanceError error)
-_instanceErrorLogger(AppLogger logger) => (method, path, error) {
+instanceErrorLogger(AppLogger logger) => (method, path, error) {
   final level = switch (error) {
     InternalError() ||
     UnreachableError() ||
@@ -722,6 +721,16 @@ final connectedCredentialsProvider = Provider<Credentials?>(
   ),
 );
 
+/// Builds the Instance client for any stored Account, the active one or
+/// not. The clients of the current connection below come from it too.
+final instanceClientFactoryProvider = Provider<InstanceClientFactory>(
+  (ref) => InstanceClientFactory(
+    httpAdapters: ref.watch(instanceHttpAdapterFactoryProvider),
+    onError: instanceErrorLogger(ref.watch(appLoggerProvider)),
+    now: ref.watch(nowProvider),
+  ),
+);
+
 /// The Paperless-AI client for the current connection; null when
 /// disconnected or when the active Account is not a Paperless-AI Instance.
 /// Rebuilt (and the old one closed) when the credentials change. Feature
@@ -732,15 +741,9 @@ final instanceClientProvider = Provider<InstanceClient?>((ref) {
       credentials.instanceType != InstanceType.paperlessAi) {
     return null;
   }
-  final logger = ref.watch(appLoggerProvider);
-  final client = InstanceClient.forCredentials(
-    credentials,
-    httpAdapter: ref.watch(instanceHttpAdapterFactoryProvider)(
-      credentials.clientCertificate,
-    ),
-    onError: _instanceErrorLogger(logger),
-    now: ref.watch(nowProvider),
-  );
+  final client = ref
+      .watch(instanceClientFactoryProvider)
+      .paperlessAi(credentials);
   ref.onDispose(client.close);
   return client;
 });
@@ -755,14 +758,9 @@ final paperlessNgxClientProvider = Provider<PaperlessNgxClient?>((ref) {
       credentials.instanceType != InstanceType.paperlessNgx) {
     return null;
   }
-  final client = PaperlessNgxClient.forCredentials(
-    credentials,
-    httpAdapter: ref.watch(instanceHttpAdapterFactoryProvider)(
-      credentials.clientCertificate,
-    ),
-    onError: _instanceErrorLogger(ref.watch(appLoggerProvider)),
-    now: ref.watch(nowProvider),
-  );
+  final client = ref
+      .watch(instanceClientFactoryProvider)
+      .paperlessNgx(credentials);
   ref.onDispose(client.close);
   return client;
 });
