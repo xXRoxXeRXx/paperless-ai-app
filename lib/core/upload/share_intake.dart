@@ -82,10 +82,11 @@ class DeviceShareIntake implements ShareIntake {
   /// path of its copy in place of the text.
   static bool _isFile(SharedMediaFile file) => switch (file.type) {
     SharedMediaType.image || SharedMediaType.file => true,
-    SharedMediaType.text =>
-      File(file.path).isAbsolute && File(file.path).existsSync(),
+    SharedMediaType.text => _isCopiedFile(File(file.path)),
     _ => false,
   };
+
+  static bool _isCopiedFile(File copy) => copy.isAbsolute && copy.existsSync();
 
   /// The type by the file's extension; else what the sending app said.
   static String? _mimeTypeOf(SharedMediaFile file) =>

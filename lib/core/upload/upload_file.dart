@@ -1,5 +1,6 @@
 import 'dart:io';
-import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
 
 /// A file on its way to the upload form, from any source on the device:
 /// the file picker, the share menu or a camera scan.
@@ -121,7 +122,9 @@ class UploadFile {
   );
 
   /// The MIME types of the files the app uploads, each once, images
-  /// included one by one: what other apps may hand over.
+  /// included one by one: what other apps may hand over. The Android
+  /// manifest lists them by hand; its test checks them against these.
+  @visibleForTesting
   static final mimeTypes = List<String>.unmodifiable(_uploadableTypes);
 
   /// The type of a file named [name]: that of an uploadable file, else the
