@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/instance/instance_error_text.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_icon_button.dart';
@@ -71,27 +72,31 @@ class SavedViewsSheet extends ConsumerWidget {
     return AppSheetLayout(
       title: l10n.savedViews,
       scroll: scroll,
-      children: appListSegments([
-        for (final view in views)
-          AppListItem(
-            key: ValueKey('saved-view-${view.id}'),
-            title: view.name,
-            subtitle: supporting(view),
-            leading: AppListLeading.icon(
-              view.pinned ? Icons.push_pin_outlined : Icons.bookmark_outline,
-              semanticLabel: view.pinned ? l10n.savedViewPinned : null,
+      children: [
+        // No section heading brings its space: the rows keep it themselves.
+        const SizedBox(height: AppSpacingTokens.md),
+        ...appListSegments([
+          for (final view in views)
+            AppListItem(
+              key: ValueKey('saved-view-${view.id}'),
+              title: view.name,
+              subtitle: supporting(view),
+              leading: AppListLeading.icon(
+                view.pinned ? Icons.push_pin_outlined : Icons.bookmark_outline,
+                semanticLabel: view.pinned ? l10n.savedViewPinned : null,
+              ),
+              trailing: _actions(context, ref, view, rights),
+              enabled: view.canOpen,
+              selected: open?.id == view.id,
+              onTap: view.canOpen
+                  ? () {
+                      ref.read(openSavedViewProvider.notifier).open(view);
+                      Navigator.of(context).pop();
+                    }
+                  : null,
             ),
-            trailing: _actions(context, ref, view, rights),
-            enabled: view.canOpen,
-            selected: open?.id == view.id,
-            onTap: view.canOpen
-                ? () {
-                    ref.read(openSavedViewProvider.notifier).open(view);
-                    Navigator.of(context).pop();
-                  }
-                : null,
-          ),
-      ]),
+        ]),
+      ],
     );
   }
 
