@@ -108,6 +108,29 @@ void main() {
     expect(find.text('Active & failed'), findsNothing);
   });
 
+  testWidgets('an Office file the Instance refuses shows its reason and '
+      'offers no retry', (tester) async {
+    final instance = FakeInstance()
+      ..uploadOutcome = (_) => FakeUploadOutcome.rejected;
+    final picker = FakeDocumentPicker([fakeUploadFile('Invoice.docx')]);
+    await _openUploadsScreen(tester, instance: instance, picker: picker);
+
+    await tester.tap(find.text('Upload file'));
+    await tester.pumpAndSettle();
+
+    expect(
+      instance.uploads.single.contentType,
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    );
+    expect(find.text('Invoice.docx'), findsOneWidget);
+    expect(
+      find.text('Rejected by the Instance: Unsupported file type'),
+      findsOneWidget,
+    );
+    expect(find.byTooltip('Try again'), findsNothing);
+    expect(instance.uploads, hasLength(1));
+  });
+
   testWidgets('cancelling a waiting upload removes it from the queue', (
     tester,
   ) async {

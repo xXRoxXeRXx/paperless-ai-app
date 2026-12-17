@@ -187,7 +187,8 @@ void main() {
     ]);
   });
 
-  testWidgets('only PDFs and images of a share are uploaded', (tester) async {
+  testWidgets('a mixed share uploads every file of a type the app takes, '
+      'with its MIME type', (tester) async {
     final instance = FakeInstance();
     final intake = FakeShareIntake();
     await pumpTestApp(
@@ -198,32 +199,54 @@ void main() {
       shareIntake: intake,
     );
 
-    intake.share([fakeUploadFile('Letter.pdf'), fakeUploadFile('Notes.txt')]);
+    intake.share([
+      fakeUploadFile('Letter.pdf'),
+      fakeUploadFile('Invoice.docx'),
+      fakeUploadFile('Statement.csv'),
+      fakeUploadFile('Order.eml'),
+      fakeUploadFile('Movie.mp4'),
+    ]);
     await tester.pumpAndSettle();
-    expect(instance.uploads.map((u) => u.fileName), ['Letter.pdf']);
-  });
-
-  testWidgets('a share with no PDF or image leaves the app where it is and '
-      'says why', (tester) async {
-    final instance = FakeInstance();
-    final intake = FakeShareIntake();
-    await pumpTestApp(
-      tester,
-      locale: const Locale('en'),
-      instance: instance,
-      store: FakeCredentialStore(_credentials),
-      shareIntake: intake,
-    );
-
-    intake.share([fakeUploadFile('Movie.mp4')]);
-    await tester.pumpAndSettle();
-    expect(instance.uploads, isEmpty);
-    expect(addDocumentFab, findsOneWidget);
     expect(
-      find.text('Nothing to upload: only PDFs and images can be added.'),
-      findsOneWidget,
+      {for (final u in instance.uploads) u.fileName: u.contentType},
+      {
+        'Letter.pdf': 'application/pdf',
+        'Invoice.docx':
+            'application/vnd.openxmlformats-officedocument.'
+            'wordprocessingml.document',
+        'Statement.csv': 'text/csv',
+        'Order.eml': 'message/rfc822',
+      },
     );
   });
+
+  testWidgets(
+    'a share with no file the app takes leaves the app where it is and '
+    'says why',
+    (tester) async {
+      final instance = FakeInstance();
+      final intake = FakeShareIntake();
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        instance: instance,
+        store: FakeCredentialStore(_credentials),
+        shareIntake: intake,
+      );
+
+      intake.share([fakeUploadFile('Movie.mp4')]);
+      await tester.pumpAndSettle();
+      expect(instance.uploads, isEmpty);
+      expect(addDocumentFab, findsOneWidget);
+      expect(
+        find.text(
+          'Nothing to upload: only PDFs, images, Office documents, text files '
+          'and e-mails can be added.',
+        ),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets('a share with one missing and one valid file enqueues the valid '
       'file and reports the skipped one', (tester) async {
@@ -347,6 +370,37 @@ void main() {
 
       expect(instance.uploads.map((u) => u.fileName), ['Scan.jpg']);
       expect(addDocumentFab, findsOneWidget);
+    });
+
+    testWidgets('a text file arrives as text with its copy\'s path and '
+        'uploads; a text snippet does not', (tester) async {
+      final stream = StreamController<List<SharedMediaFile>>.broadcast();
+      addTearDown(stream.close);
+      final instance = FakeInstance();
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        instance: instance,
+        store: FakeCredentialStore(_credentials),
+        shareIntake: DeviceShareIntake(
+          getInitialMedia: () async => const [],
+          getMediaStream: () => stream.stream,
+          reset: () async {},
+        ),
+      );
+
+      stream.add([
+        opened('Statement.csv', SharedMediaType.text, 'text/csv'),
+        SharedMediaFile(
+          path: 'Call me back',
+          type: SharedMediaType.text,
+          mimeType: 'text/plain',
+        ),
+      ]);
+      await pumpWhile(tester, () => instance.uploads.isEmpty);
+
+      expect(instance.uploads.map((u) => u.fileName), ['Statement.csv']);
+      expect(instance.uploads.single.contentType, 'text/csv');
     });
 
     testWidgets('a file opened without a MIME type is not taken and shows no '

@@ -38,8 +38,8 @@ class SharedFilesInbox {
   late final StreamSubscription<SharedBatch> _subscription;
   final List<UploadFile> _waiting = [];
 
-  /// Keeps the PDFs and images of a share; the share menu may also hand
-  /// over other files sent along with them. Unreadable files are skipped and
+  /// Keeps the files of a share the app uploads; the share menu may also
+  /// hand over other files sent along with them. Unreadable files are skipped and
   /// reported; a share with no supported files is explained.
   void _receive(SharedBatch batch) {
     if (batch.isEmpty) return;
@@ -49,7 +49,7 @@ class SharedFilesInbox {
           .show((l10n) => l10n.shareFilesSkipped(batch.skipped));
     }
     if (batch.files.isEmpty) return;
-    final supported = batch.files.where((f) => f.isPdfOrImage);
+    final supported = batch.files.where((f) => f.isUploadable);
     if (supported.isEmpty) {
       if (batch.skipped == 0) {
         _ref

@@ -261,6 +261,44 @@ void main() {
       expect(stageOf(container), UploadStage.rejected);
       expect(ngx.uploads, isEmpty);
     });
+
+    const docx =
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+    test('an Office file is sent with its MIME type and stored when the '
+        'Instance has Tika', () async {
+      ngx.supportedUploadTypes.add(docx);
+      final container = await connected();
+
+      await container.read(uploadControllerProvider.notifier).enqueue([
+        UploadFile.fromBytes(Uint8List.fromList([1, 2, 3]), name: 'Bill.docx'),
+      ]);
+      await _eventually(() => stageOf(container) == UploadStage.processing);
+
+      expect(stageOf(container), UploadStage.processing);
+      expect(ngx.uploads.single.fileName, 'Bill.docx');
+      expect(ngx.uploads.single.contentType, docx);
+    });
+
+    test('an Office file the Instance refuses without Tika shows its reason '
+        'and is not retried', () async {
+      final container = await connected();
+
+      await container.read(uploadControllerProvider.notifier).enqueue([
+        UploadFile.fromBytes(Uint8List.fromList([1, 2, 3]), name: 'Bill.docx'),
+      ]);
+      await _eventually(() => stageOf(container) == UploadStage.rejected);
+
+      final item = container.read(uploadControllerProvider).items.single;
+      expect(item.stage, UploadStage.rejected);
+      expect(
+        (item.phase as RejectedPhase).reason,
+        'document: Unsupported mime type $docx',
+      );
+      expect(item.canRetry, isFalse);
+      await container.read(uploadControllerProvider.notifier).retryAllFailed();
+      expect(ngx.uploads, isEmpty);
+    });
   });
 
   group('entry points', () {

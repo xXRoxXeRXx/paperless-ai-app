@@ -414,8 +414,9 @@ class FakeNgxInstance implements HttpClientAdapter {
   Set<int> rejectCustomFieldIds = {};
 
   /// The file types `post_document` accepts; anything else is refused
-  /// with 400, as Paperless-ngx refuses a type it cannot consume.
-  static const supportedUploadTypes = {
+  /// with 400, as Paperless-ngx refuses a type it cannot consume. Without
+  /// Tika, as here, that includes Office files; add them to switch it on.
+  final Set<String> supportedUploadTypes = {
     'application/pdf',
     'image/png',
     'image/jpeg',

@@ -5,7 +5,8 @@ import 'upload_file.dart';
 
 /// Lets the user choose files to upload from the device (device seam).
 abstract interface class DocumentPicker {
-  /// Opens the system picker for PDFs and images, several at once. Empty
+  /// Opens the system picker for every file type the app uploads, several
+  /// at once. Empty
   /// when the user cancelled.
   Future<List<UploadFile>> pick();
 

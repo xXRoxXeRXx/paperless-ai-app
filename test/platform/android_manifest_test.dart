@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/upload/upload_file.dart';
 
 String _readNormalizedManifest() =>
     File('android/app/src/main/AndroidManifest.xml')
@@ -41,29 +42,51 @@ void main() {
     }
   });
 
-  test('the app is offered in the share menu for one or several PDFs and '
-      'images', () {
+  // What the filters of MainActivity offer the app for.
+  Set<String> filterTypes(String action) {
     final manifest = _readNormalizedManifest();
+    final filter = RegExp(
+      '<intent-filter> <action android:name="android.intent.action.$action"/>'
+      '(.*?)</intent-filter>',
+    ).firstMatch(manifest)!.group(1)!;
+    return {
+      for (final m in RegExp(r'android:mimeType="([^"]+)"').allMatches(filter))
+        m.group(1)!,
+    };
+  }
 
+  // Every type of UploadFile, the images as one image/*.
+  final uploadTypes = {
+    for (final type in UploadFile.mimeTypes)
+      type.startsWith('image/') ? 'image/*' : type,
+  };
+
+  test('the app is offered in the share menu for one or several files of '
+      'every type it uploads', () {
     for (final action in ['SEND', 'SEND_MULTIPLE']) {
       expect(
-        manifest,
-        contains(
-          '<intent-filter> '
-          '<action android:name="android.intent.action.$action"/> '
-          '<category android:name="android.intent.category.DEFAULT"/> '
-          '<data android:mimeType="application/pdf"/> '
-          '<data android:mimeType="image/*"/> '
-          '</intent-filter>',
-        ),
+        filterTypes(action),
+        uploadTypes.difference({'text/plain', 'message/rfc822'}),
+        reason: action,
       );
     }
   });
 
-  test('the app is offered in "Open with" for PDFs and images, without '
-      'asking to be the default', () {
+  test('links, text snippets and e-mail choosers do not offer the app', () {
+    for (final action in ['SEND', 'SEND_MULTIPLE']) {
+      final types = filterTypes(action);
+      expect(types, isNot(contains('text/plain')), reason: action);
+      expect(types, isNot(contains('message/rfc822')), reason: action);
+      expect(types, isNot(contains('*/*')), reason: action);
+      expect(types, isNot(contains('text/*')), reason: action);
+    }
+  });
+
+  test('the app is offered in "Open with" for every type it uploads, '
+      'without asking to be the default', () {
     final manifest = _readNormalizedManifest();
 
+    expect(filterTypes('VIEW'), uploadTypes);
     expect(
       manifest,
       contains(
@@ -71,10 +94,7 @@ void main() {
         '<action android:name="android.intent.action.VIEW"/> '
         '<category android:name="android.intent.category.DEFAULT"/> '
         '<data android:scheme="content"/> '
-        '<data android:scheme="file"/> '
-        '<data android:mimeType="application/pdf"/> '
-        '<data android:mimeType="image/*"/> '
-        '</intent-filter>',
+        '<data android:scheme="file"/> ',
       ),
     );
     expect(manifest, isNot(contains('android:priority')));

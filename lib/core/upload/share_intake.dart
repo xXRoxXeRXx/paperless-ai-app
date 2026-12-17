@@ -65,10 +65,7 @@ class DeviceShareIntake implements ShareIntake {
     final files = <UploadFile>[];
     var skipped = 0;
     for (final file in shared) {
-      if (file.type != SharedMediaType.image &&
-          file.type != SharedMediaType.file) {
-        continue;
-      }
+      if (!_isFile(file)) continue;
       try {
         files.add(
           await UploadFile.fromPath(file.path, mimeType: _mimeTypeOf(file)),
@@ -79,6 +76,16 @@ class DeviceShareIntake implements ShareIntake {
     }
     return SharedBatch(files: files, skipped: skipped);
   }
+
+  /// Whether [file] is a file rather than a link or a text snippet. Android
+  /// hands over a shared or opened text file (CSV, HTML) as text, with the
+  /// path of its copy in place of the text.
+  static bool _isFile(SharedMediaFile file) => switch (file.type) {
+    SharedMediaType.image || SharedMediaType.file => true,
+    SharedMediaType.text =>
+      File(file.path).isAbsolute && File(file.path).existsSync(),
+    _ => false,
+  };
 
   /// The type by the file's extension; else what the sending app said.
   static String? _mimeTypeOf(SharedMediaFile file) =>
