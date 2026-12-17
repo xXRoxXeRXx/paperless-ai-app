@@ -65,7 +65,7 @@ void main() {
     final container = makeContainer();
     await container.read(connectionControllerProvider.future);
     await controllerOf(container).signIn(
-      url: url,
+      settings: ConnectionSettings(url),
       username: FakeInstance.validUsername,
       password: FakeInstance.validPassword,
     );
@@ -95,7 +95,7 @@ void main() {
     expect(share.clears, 0);
 
     await controllerOf(container).signIn(
-      url: url,
+      settings: ConnectionSettings(url),
       username: FakeInstance.validUsername,
       password: FakeInstance.validPassword,
     );
@@ -153,7 +153,7 @@ void main() {
     final first = connectedOf(container).account;
 
     await controllerOf(container).signIn(
-      url: url,
+      settings: ConnectionSettings(url),
       username: FakeInstance.validUsername,
       password: FakeInstance.validPassword,
     );
@@ -179,7 +179,7 @@ void main() {
     final first = connectedOf(container).account;
 
     await controllerOf(container).signIn(
-      url: url,
+      settings: ConnectionSettings(url),
       username: FakeInstance.validUsername,
       password: FakeInstance.validPassword,
     );
@@ -410,7 +410,7 @@ void main() {
       final annas = onlyItem(container);
       expect(annas.stage, UploadStage.processing);
       await controllerOf(container).signIn(
-        url: url,
+        settings: ConnectionSettings(url),
         username: FakeInstance.validUsername,
         password: FakeInstance.validPassword,
       );

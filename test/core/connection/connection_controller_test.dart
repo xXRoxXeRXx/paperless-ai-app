@@ -200,7 +200,7 @@ void main() {
 
     final type = await container
         .read(connectionControllerProvider.notifier)
-        .checkInstance(credentials.url);
+        .checkInstance(ConnectionSettings(credentials.url));
 
     expect(type, InstanceType.paperlessAi);
     expect(instance.requests.single.uri.path, '/api/session');
@@ -220,7 +220,7 @@ void main() {
     await expectLater(
       container
           .read(connectionControllerProvider.notifier)
-          .checkInstance(credentials.url),
+          .checkInstance(ConnectionSettings(credentials.url)),
       throwsA(
         isA<UnsupportedVersionError>()
             .having((e) => e.found, 'found', '4.7.0')
@@ -497,15 +497,15 @@ void main() {
     await container.read(connectionControllerProvider.future);
     final controller = container.read(connectionControllerProvider.notifier);
 
-    final type = await controller.checkInstance(
+    final settings = ConnectionSettings(
       credentials.url,
       clientCertificate: certificate,
     );
+    final type = await controller.checkInstance(settings);
     await controller.signIn(
-      url: credentials.url,
+      settings: settings,
       username: FakeInstance.validUsername,
       password: FakeInstance.validPassword,
-      clientCertificate: certificate,
     );
     container.read(instanceClientProvider);
 
@@ -728,7 +728,7 @@ void main() {
         final result = await container
             .read(connectionControllerProvider.notifier)
             .signIn(
-              url: credentials.url,
+              settings: ConnectionSettings(credentials.url),
               username: FakeInstance.validUsername,
               password: FakeInstance.validPassword,
             );
@@ -770,7 +770,7 @@ void main() {
         container
             .read(connectionControllerProvider.notifier)
             .signIn(
-              url: credentials.url,
+              settings: ConnectionSettings(credentials.url),
               username: FakeInstance.validUsername,
               password: 'wrong-password',
             ),
@@ -793,7 +793,7 @@ void main() {
         container
             .read(connectionControllerProvider.notifier)
             .signIn(
-              url: credentials.url,
+              settings: ConnectionSettings(credentials.url),
               username: FakeInstance.validUsername,
               password: FakeInstance.validPassword,
             ),
@@ -815,7 +815,7 @@ void main() {
           container
               .read(connectionControllerProvider.notifier)
               .signIn(
-                url: credentials.url,
+                settings: ConnectionSettings(credentials.url),
                 username: FakeInstance.validUsername,
                 password: FakeInstance.validPassword,
               ),
@@ -845,7 +845,7 @@ void main() {
           container
               .read(connectionControllerProvider.notifier)
               .signIn(
-                url: credentials.url,
+                settings: ConnectionSettings(credentials.url),
                 username: FakeInstance.validUsername,
                 password: FakeInstance.validPassword,
               ),
@@ -873,7 +873,7 @@ void main() {
         final result = await container
             .read(connectionControllerProvider.notifier)
             .signIn(
-              url: credentials.url,
+              settings: ConnectionSettings(credentials.url),
               username: FakeInstance.validUsername,
               password: FakeInstance.validPassword,
             );
@@ -898,7 +898,7 @@ void main() {
           await container
                   .read(connectionControllerProvider.notifier)
                   .signIn(
-                    url: credentials.url,
+                    settings: ConnectionSettings(credentials.url),
                     username: FakeInstance.validUsername,
                     password: FakeInstance.validPassword,
                   )
@@ -907,7 +907,7 @@ void main() {
       await container
           .read(connectionControllerProvider.notifier)
           .verifyTwoFactor(
-            url: credentials.url,
+            settings: ConnectionSettings(credentials.url),
             ticket: challenge.ticket,
             code: FakeInstance.validTwoFactorCode,
           );
@@ -943,7 +943,7 @@ void main() {
             await container
                     .read(connectionControllerProvider.notifier)
                     .signIn(
-                      url: credentials.url,
+                      settings: ConnectionSettings(credentials.url),
                       username: FakeInstance.validUsername,
                       password: FakeInstance.validPassword,
                     )
@@ -953,7 +953,7 @@ void main() {
           container
               .read(connectionControllerProvider.notifier)
               .verifyTwoFactor(
-                url: credentials.url,
+                settings: ConnectionSettings(credentials.url),
                 ticket: challenge.ticket,
                 code: '000000',
               ),
@@ -981,7 +981,7 @@ void main() {
             await container
                     .read(connectionControllerProvider.notifier)
                     .signIn(
-                      url: credentials.url,
+                      settings: ConnectionSettings(credentials.url),
                       username: FakeInstance.validUsername,
                       password: FakeInstance.validPassword,
                     )
@@ -991,7 +991,7 @@ void main() {
           container
               .read(connectionControllerProvider.notifier)
               .verifyTwoFactor(
-                url: credentials.url,
+                settings: ConnectionSettings(credentials.url),
                 ticket: challenge.ticket,
                 code: FakeInstance.validTwoFactorCode,
               ),
@@ -1022,7 +1022,7 @@ void main() {
       await expectLater(
         container
             .read(connectionControllerProvider.notifier)
-            .checkInstance(credentials.url),
+            .checkInstance(ConnectionSettings(credentials.url)),
         throwsA(isA<TimeoutError>()),
       );
 
@@ -1041,7 +1041,7 @@ void main() {
         container
             .read(connectionControllerProvider.notifier)
             .signIn(
-              url: credentials.url,
+              settings: ConnectionSettings(credentials.url),
               username: FakeInstance.validUsername,
               password: 'wrong-password',
             ),
@@ -1095,7 +1095,9 @@ void main() {
 
       final type = await container
           .read(connectionControllerProvider.notifier)
-          .checkInstance(InstanceUrl.parse(FakeNgxInstance.baseUrl));
+          .checkInstance(
+            ConnectionSettings(InstanceUrl.parse(FakeNgxInstance.baseUrl)),
+          );
 
       expect(type, InstanceType.paperlessNgx);
       expect(

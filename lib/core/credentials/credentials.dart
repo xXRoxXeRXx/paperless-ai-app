@@ -1,9 +1,11 @@
 import '../instance/client_certificate.dart';
+import '../instance/connection_settings.dart';
 import '../instance/instance_type.dart';
 import '../instance/instance_url.dart';
 import '../instance/proxy_headers.dart';
 
 export '../instance/client_certificate.dart' show ClientCertificate;
+export '../instance/connection_settings.dart';
 export '../instance/instance_type.dart';
 export '../instance/proxy_headers.dart' show ProxyHeaders;
 
@@ -37,6 +39,21 @@ class Credentials {
     this.keyOrigin = KeyOrigin.issued,
   });
 
+  /// The credentials for the Instance reached with [settings].
+  Credentials.at(
+    ConnectionSettings settings, {
+    required String apiKey,
+    InstanceType instanceType = InstanceType.paperlessAi,
+    KeyOrigin keyOrigin = KeyOrigin.issued,
+  }) : this(
+         url: settings.url,
+         apiKey: apiKey,
+         instanceType: instanceType,
+         proxyHeaders: settings.proxyHeaders,
+         clientCertificate: settings.clientCertificate,
+         keyOrigin: keyOrigin,
+       );
+
   final InstanceUrl url;
 
   /// Secret: the API Key, or on a Paperless-ngx Instance the API Token.
@@ -54,6 +71,13 @@ class Credentials {
   final ClientCertificate? clientCertificate;
 
   final KeyOrigin keyOrigin;
+
+  /// How the app reaches the Instance of these credentials.
+  ConnectionSettings get connectionSettings => ConnectionSettings(
+    url,
+    proxyHeaders: proxyHeaders,
+    clientCertificate: clientCertificate,
+  );
 
   /// Whether signing out or replacing these credentials revokes the API
   /// Key on the Instance: only a Paperless-AI API Key the app was issued.

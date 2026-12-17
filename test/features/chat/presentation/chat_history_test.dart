@@ -404,7 +404,9 @@ void main() {
       await container
           .read(connectionControllerProvider.notifier)
           .signIn(
-            url: InstanceUrl.parse(FakeInstance.baseUrl),
+            settings: ConnectionSettings(
+              InstanceUrl.parse(FakeInstance.baseUrl),
+            ),
             username: FakeInstance.validUsername,
             password: FakeInstance.validPassword,
           );

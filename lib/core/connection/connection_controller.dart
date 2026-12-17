@@ -9,7 +9,6 @@ import '../credentials/credentials.dart';
 import '../instance/instance_auth.dart';
 import '../instance/instance_client.dart';
 import '../instance/instance_error.dart';
-import '../instance/instance_url.dart';
 import '../instance/paperless_ngx_auth.dart';
 import '../instance/paperless_ngx_client.dart';
 import '../instance/paperless_ngx_sso.dart';
@@ -113,16 +112,14 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   }
 
   Future<T> _withClient<T>(
-    InstanceUrl url,
-    ProxyHeaders proxyHeaders,
-    ClientCertificate? clientCertificate,
+    ConnectionSettings settings,
     Future<T> Function(InstanceClient client) run,
   ) async {
     final client = InstanceClient(
-      url: url,
-      proxyHeaders: proxyHeaders,
+      url: settings.url,
+      proxyHeaders: settings.proxyHeaders,
       httpAdapter: ref.read(instanceHttpAdapterFactoryProvider)(
-        clientCertificate,
+        settings.clientCertificate,
       ),
       onError: _instanceErrorLogger(ref.read(appLoggerProvider)),
     );
@@ -152,18 +149,16 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   }
 
   Future<T> _withNgxClient<T>(
-    InstanceUrl url,
-    ProxyHeaders proxyHeaders,
-    ClientCertificate? clientCertificate,
+    ConnectionSettings settings,
     String? token,
     Future<T> Function(PaperlessNgxClient client) run,
   ) async {
     final client = PaperlessNgxClient(
-      url: url,
+      url: settings.url,
       token: token,
-      proxyHeaders: proxyHeaders,
+      proxyHeaders: settings.proxyHeaders,
       httpAdapter: ref.read(instanceHttpAdapterFactoryProvider)(
-        clientCertificate,
+        settings.clientCertificate,
       ),
       onError: _instanceErrorLogger(ref.read(appLoggerProvider)),
     );
@@ -175,16 +170,14 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   }
 
   Future<T> _withNgxHeadless<T>(
-    InstanceUrl url,
-    ProxyHeaders proxyHeaders,
-    ClientCertificate? clientCertificate,
+    ConnectionSettings settings,
     Future<T> Function(PaperlessNgxHeadless headless) run,
   ) async {
     final headless = PaperlessNgxHeadless(
-      url: url,
-      proxyHeaders: proxyHeaders,
+      url: settings.url,
+      proxyHeaders: settings.proxyHeaders,
       httpAdapter: ref.read(instanceHttpAdapterFactoryProvider)(
-        clientCertificate,
+        settings.clientCertificate,
       ),
       onError: _instanceErrorLogger(ref.read(appLoggerProvider)),
     );
@@ -195,25 +188,19 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     }
   }
 
-  /// The single sign-on providers the Paperless-ngx Instance at [url]
-  /// offers apps (Paperless-ngx 3.0 and newer); empty when it offers none
-  /// or cannot be asked.
+  /// The single sign-on providers the Paperless-ngx Instance reached with
+  /// [settings] offers apps (Paperless-ngx 3.0 and newer); empty when it
+  /// offers none or cannot be asked.
   Future<List<NgxSsoProvider>> fetchPaperlessNgxSsoProviders(
-    InstanceUrl url, {
-    ProxyHeaders proxyHeaders = ProxyHeaders.none,
-    ClientCertificate? clientCertificate,
-  }) => _withNgxHeadless(
-    url,
-    proxyHeaders,
-    clientCertificate,
-    (h) => h.fetchProviders(),
-  );
+    ConnectionSettings settings,
+  ) => _withNgxHeadless(settings, (h) => h.fetchProviders());
 
-  /// Signs in to the Paperless-ngx Instance at [url] with single sign-on
-  /// at [provider] (ADR 0006): the user signs in at the provider in the
-  /// system browser, the Instance takes the provider's `id_token` and
-  /// hands out the user's API Token, which is kept as an Account like a
-  /// pasted one. Nothing of the sign-in but that token is kept.
+  /// Signs in to the Paperless-ngx Instance reached with [settings] with
+  /// single sign-on at [provider] (ADR 0006): the user signs in at the
+  /// provider in the system browser, the Instance takes the provider's
+  /// `id_token` and hands out the user's API Token, which is kept as an
+  /// Account like a pasted one. Nothing of the sign-in but that token is
+  /// kept.
   ///
   /// Returns [NgxSsoTwoFactorRequired] when the Paperless-ngx user has
   /// two-factor sign-in; finish with [verifyPaperlessNgxSsoTwoFactor].
@@ -221,57 +208,50 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   /// [SsoProviderError] when the provider refused, [SsoNotAcceptedError]
   /// when the Instance did, or another [InstanceError].
   Future<NgxSsoOutcome> signInToPaperlessNgxWithSso({
-    required InstanceUrl url,
+    required ConnectionSettings settings,
     required NgxSsoProvider provider,
-    ProxyHeaders proxyHeaders = ProxyHeaders.none,
-    ClientCertificate? clientCertificate,
   }) async {
-    final outcome = await _withNgxHeadless(
-      url,
-      proxyHeaders,
-      clientCertificate,
-      (headless) async {
-        final scope =
-            await headless.fetchScope(provider.id) ?? 'openid profile email';
-        // The identity provider is no part of the Instance: it gets no
-        // Client Certificate.
-        final idp = IdentityProviderClient(
-          httpAdapter: ref.read(instanceHttpAdapterFactoryProvider)(null),
+    final outcome = await _withNgxHeadless(settings, (headless) async {
+      final scope =
+          await headless.fetchScope(provider.id) ?? 'openid profile email';
+      // The identity provider is no part of the Instance: it gets no
+      // Client Certificate.
+      final idp = IdentityProviderClient(
+        httpAdapter: ref.read(instanceHttpAdapterFactoryProvider)(null),
+      );
+      final String idToken;
+      try {
+        final endpoints = await idp.fetchDiscovery(
+          provider.openIdConfigurationUrl,
         );
-        final String idToken;
-        try {
-          final endpoints = await idp.fetchDiscovery(
-            provider.openIdConfigurationUrl,
-          );
-          final pkce = SsoPkce.create();
-          final callback = await ref
-              .read(ssoBrowserProvider)
-              .signIn(
-                ssoAuthorizationUrl(
-                  authorizationEndpoint: endpoints.authorization,
-                  provider: provider,
-                  scope: scope,
-                  pkce: pkce,
-                ),
-              );
-          idToken = await idp.exchangeCode(
-            tokenEndpoint: endpoints.token,
-            clientId: provider.clientId,
-            code: ssoCodeFromCallback(callback, pkce),
-            verifier: pkce.verifier,
-          );
-        } finally {
-          idp.close();
-        }
-        return headless.signInWithIdToken(
-          providerId: provider.id,
+        final pkce = SsoPkce.create();
+        final callback = await ref
+            .read(ssoBrowserProvider)
+            .signIn(
+              ssoAuthorizationUrl(
+                authorizationEndpoint: endpoints.authorization,
+                provider: provider,
+                scope: scope,
+                pkce: pkce,
+              ),
+            );
+        idToken = await idp.exchangeCode(
+          tokenEndpoint: endpoints.token,
           clientId: provider.clientId,
-          idToken: idToken,
+          code: ssoCodeFromCallback(callback, pkce),
+          verifier: pkce.verifier,
         );
-      },
-    );
+      } finally {
+        idp.close();
+      }
+      return headless.signInWithIdToken(
+        providerId: provider.id,
+        clientId: provider.clientId,
+        idToken: idToken,
+      );
+    });
     if (outcome case NgxSsoSignedIn(:final token)) {
-      await _connectNgxToken(url, token, proxyHeaders, clientCertificate);
+      await _connectNgxToken(settings, token);
     }
     return outcome;
   }
@@ -282,39 +262,28 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   /// Throws [InvalidTwoFactorCodeError], [TwoFactorTicketExpiredError] or
   /// another [InstanceError].
   Future<void> verifyPaperlessNgxSsoTwoFactor({
-    required InstanceUrl url,
+    required ConnectionSettings settings,
     required String sessionToken,
     required String code,
-    ProxyHeaders proxyHeaders = ProxyHeaders.none,
-    ClientCertificate? clientCertificate,
   }) async {
     final token = await _withNgxHeadless(
-      url,
-      proxyHeaders,
-      clientCertificate,
+      settings,
       (h) => h.confirmTwoFactor(sessionToken: sessionToken, code: code),
     );
-    await _connectNgxToken(url, token, proxyHeaders, clientCertificate);
+    await _connectNgxToken(settings, token);
   }
 
-  Future<void> _connectNgxToken(
-    InstanceUrl url,
-    String token,
-    ProxyHeaders proxyHeaders,
-    ClientCertificate? clientCertificate,
-  ) => connect(
-    Credentials(
-      url: url,
-      apiKey: token,
-      instanceType: InstanceType.paperlessNgx,
-      proxyHeaders: proxyHeaders,
-      clientCertificate: clientCertificate,
-    ),
-  );
+  Future<void> _connectNgxToken(ConnectionSettings settings, String token) =>
+      connect(
+        Credentials.at(
+          settings,
+          apiKey: token,
+          instanceType: InstanceType.paperlessNgx,
+        ),
+      );
 
-  /// Checks that [url], with [proxyHeaders] and [clientCertificate] for a
-  /// reverse proxy in front of it, reaches a supported Instance without authenticating, and tells
-  /// which Instance Type it is: a set-up
+  /// Checks that the Instance reached with [settings] is a supported one,
+  /// without authenticating, and tells which Instance Type it is: a set-up
   /// Paperless-AI Instance answers `/api/session`; when nothing there
   /// does, a Paperless-ngx Instance is recognised by its token endpoint.
   ///
@@ -323,24 +292,16 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   /// error of the Paperless-AI check (usually [NotPaperlessAiError]) for
   /// anything else, such as a proxy login page. Does not change connection
   /// state or store credentials.
-  Future<InstanceType> checkInstance(
-    InstanceUrl url, {
-    ProxyHeaders proxyHeaders = ProxyHeaders.none,
-    ClientCertificate? clientCertificate,
-  }) async {
+  Future<InstanceType> checkInstance(ConnectionSettings settings) async {
     try {
       await _withClient(
-        url,
-        proxyHeaders,
-        clientCertificate,
+        settings,
         (client) => InstanceAuth(client).fetchReachableSession(),
       );
       return InstanceType.paperlessAi;
     } on NotPaperlessAiError {
       final ngx = await _withNgxClient(
-        url,
-        proxyHeaders,
-        clientCertificate,
+        settings,
         null,
         (client) => PaperlessNgxAuth(client).isPaperlessNgx(),
       );
@@ -349,27 +310,23 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     }
   }
 
-  /// Signs in to the Paperless-ngx Instance at [url] with [username],
-  /// [password] and, for a user with two-factor sign-in, [code]. Keeps the
-  /// API Token the Instance hands out as an Account, with [proxyHeaders]
-  /// and [clientCertificate],
-  /// and makes it the active one; never persists [password] or [code].
+  /// Signs in to the Paperless-ngx Instance reached with [settings] with
+  /// [username], [password] and, for a user with two-factor sign-in,
+  /// [code]. Keeps the API Token the Instance hands out as an Account,
+  /// with [settings], and makes it the active one; never persists
+  /// [password] or [code].
   ///
   /// Returns false, without connecting, when the Instance asks for a
   /// two-factor code that was not given. Throws [InvalidCredentialsError],
   /// [InvalidTwoFactorCodeError] or another [InstanceError].
   Future<bool> signInToPaperlessNgx({
-    required InstanceUrl url,
+    required ConnectionSettings settings,
     required String username,
     required String password,
     String? code,
-    ProxyHeaders proxyHeaders = ProxyHeaders.none,
-    ClientCertificate? clientCertificate,
   }) async {
     final token = await _withNgxClient(
-      url,
-      proxyHeaders,
-      clientCertificate,
+      settings,
       null,
       (client) =>
           PaperlessNgxAuth(client)
@@ -377,66 +334,50 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     );
     if (token == null) return false;
     await connect(
-      Credentials(
-        url: url,
+      Credentials.at(
+        settings,
         apiKey: token,
         instanceType: InstanceType.paperlessNgx,
-        proxyHeaders: proxyHeaders,
-        clientCertificate: clientCertificate,
       ),
     );
     return true;
   }
 
-  /// Signs in to [url] with [username] and [password] using this device's
-  /// resolved name, then verifies the issued API Key, keeps only [url],
-  /// [proxyHeaders], [clientCertificate] and the issued API Key as an
-  /// Account, and makes it the
-  /// active one. Never persists [password].
+  /// Signs in to the Instance reached with [settings] with [username] and
+  /// [password] using this device's resolved name, then verifies the
+  /// issued API Key, keeps only [settings] and the issued API Key as an
+  /// Account, and makes it the active one. Never persists [password].
   Future<SignInResult> signIn({
-    required InstanceUrl url,
+    required ConnectionSettings settings,
     required String username,
     required String password,
-    ProxyHeaders proxyHeaders = ProxyHeaders.none,
-    ClientCertificate? clientCertificate,
   }) async {
     final deviceName = await ref.read(deviceNameProvider.future);
     final result = await _withClient(
-      url,
-      proxyHeaders,
-      clientCertificate,
+      settings,
       (client) => InstanceAuth(
         client,
       ).signIn(username: username, password: password, deviceName: deviceName),
     );
     if (result case SignInSuccess(:final apiKey)) {
       await _connect(
-        Credentials(
-          url: url,
-          apiKey: apiKey,
-          proxyHeaders: proxyHeaders,
-          clientCertificate: clientCertificate,
-        ),
+        Credentials.at(settings, apiKey: apiKey),
         revokeOnFailure: true,
       );
     }
     return result;
   }
 
-  /// Whether the Paperless-AI Instance at [url] lets apps sign in with
-  /// single sign-on (4.10+, `login.appSso`), and the label of its button:
-  /// the admin's label, or null for the app's own. Returns `(false, null)`
-  /// when it does not or cannot be asked.
+  /// Whether the Paperless-AI Instance reached with [settings] lets apps
+  /// sign in with single sign-on (4.10+, `login.appSso`), and the label of
+  /// its button: the admin's label, or null for the app's own. Returns
+  /// `(false, null)` when it does not or cannot be asked.
   Future<(bool, String?)> fetchPaperlessAiAppSso(
-    InstanceUrl url, {
-    ProxyHeaders proxyHeaders = ProxyHeaders.none,
-    ClientCertificate? clientCertificate,
-  }) async {
+    ConnectionSettings settings,
+  ) async {
     try {
       final session = await _withClient(
-        url,
-        proxyHeaders,
-        clientCertificate,
+        settings,
         (client) => InstanceAuth(client).fetchSession(),
       );
       return (session.appSso, session.appSso ? session.ssoLabel : null);
@@ -445,24 +386,19 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     }
   }
 
-  /// Signs in to the Paperless-AI Instance at [url] with single sign-on
-  /// (4.10+): the Instance's sign-in opens in the system browser, the user
-  /// confirms this device there, and the one-time code that comes back is
-  /// exchanged for a personal API Key, kept as an Account like one from
-  /// the password sign-in. Nothing of the sign-in but the key is kept.
+  /// Signs in to the Paperless-AI Instance reached with [settings] with
+  /// single sign-on (4.10+): the Instance's sign-in opens in the system
+  /// browser, the user confirms this device there, and the one-time code
+  /// that comes back is exchanged for a personal API Key, kept as an
+  /// Account like one from the password sign-in. Nothing of the sign-in
+  /// but the key is kept.
   ///
   /// Throws [SsoCancelledError] when the user closed the browser,
   /// [SsoProviderError] when the Instance or its provider refused or the
   /// code expired, or another [InstanceError].
-  Future<void> signInToPaperlessAiWithSso({
-    required InstanceUrl url,
-    ProxyHeaders proxyHeaders = ProxyHeaders.none,
-    ClientCertificate? clientCertificate,
-  }) async {
+  Future<void> signInToPaperlessAiWithSso(ConnectionSettings settings) async {
     final deviceName = await ref.read(deviceNameProvider.future);
-    final result = await _withClient(url, proxyHeaders, clientCertificate, (
-      client,
-    ) async {
+    final result = await _withClient(settings, (client) async {
       final auth = InstanceAuth(client);
       final pkce = SsoPkce.create();
       final callback = await ref
@@ -475,42 +411,28 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
       );
     });
     await _connect(
-      Credentials(
-        url: url,
-        apiKey: result.apiKey,
-        proxyHeaders: proxyHeaders,
-        clientCertificate: clientCertificate,
-      ),
+      Credentials.at(settings, apiKey: result.apiKey),
       revokeOnFailure: true,
     );
   }
 
-  /// Completes a two-factor sign-in challenge for [url] using the transient
-  /// [ticket] and verification [code], then verifies the issued API Key,
-  /// keeps only [url], [proxyHeaders], [clientCertificate] and the issued
-  /// API Key as an Account,
-  /// and makes it the active one. Never persists [ticket] or [code].
+  /// Completes a two-factor sign-in challenge at the Instance reached with
+  /// [settings] using the transient [ticket] and verification [code], then
+  /// verifies the issued API Key, keeps only [settings] and the issued API
+  /// Key as an Account, and makes it the active one. Never persists
+  /// [ticket] or [code].
   Future<void> verifyTwoFactor({
-    required InstanceUrl url,
+    required ConnectionSettings settings,
     required String ticket,
     required String code,
-    ProxyHeaders proxyHeaders = ProxyHeaders.none,
-    ClientCertificate? clientCertificate,
   }) async {
     final result = await _withClient(
-      url,
-      proxyHeaders,
-      clientCertificate,
+      settings,
       (client) =>
           InstanceAuth(client).verifyTwoFactor(ticket: ticket, code: code),
     );
     await _connect(
-      Credentials(
-        url: url,
-        apiKey: result.apiKey,
-        proxyHeaders: proxyHeaders,
-        clientCertificate: clientCertificate,
-      ),
+      Credentials.at(settings, apiKey: result.apiKey),
       revokeOnFailure: true,
     );
   }
@@ -597,9 +519,7 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     String? previous,
   ) async {
     final user = await _withNgxClient(
-      credentials.url,
-      credentials.proxyHeaders,
-      credentials.clientCertificate,
+      credentials.connectionSettings,
       credentials.apiKey,
       (client) => PaperlessNgxAuth(client).fetchUser(),
     );

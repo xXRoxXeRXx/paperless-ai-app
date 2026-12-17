@@ -257,13 +257,14 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                       proxyHeaders: _proxyHeaders,
                       onAddProxyHeader: _addProxyHeader,
                       onRemoveProxyHeader: _removeProxyHeader,
-                      clientCertificate: _clientCertificate,
-                      pickedCertificateName: _pickedCertificate?.name,
-                      certificatePasswordController:
-                          _certificatePasswordController,
-                      onChooseCertificate: _chooseCertificate,
-                      onUseCertificate: _useCertificate,
-                      onRemoveCertificate: _removeCertificate,
+                      clientCertificate: ClientCertificateFields(
+                        certificate: _clientCertificate,
+                        pickedName: _pickedCertificate?.name,
+                        password: _certificatePasswordController,
+                        onChoose: _chooseCertificate,
+                        onUse: _useCertificate,
+                        onRemove: _removeCertificate,
+                      ),
                       now: ref.watch(nowProvider)(),
                     ),
                     SignInStep() => ConnectSignInStep(

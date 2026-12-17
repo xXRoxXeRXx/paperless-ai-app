@@ -4,11 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart' show KeyOrigin;
-import 'package:paperless_ai/core/instance/client_certificate.dart';
+import 'package:paperless_ai/core/instance/connection_settings.dart';
 import 'package:paperless_ai/core/instance/instance_type.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
-import 'package:paperless_ai/core/instance/proxy_headers.dart';
 import 'package:paperless_ai/features/connect/presentation/connect_flow_controller.dart';
 
 import '../../support/client_certificates.dart';
@@ -303,7 +302,7 @@ void main() {
       expect(
         state(),
         isA<SignInStep>().having(
-          (s) => s.clientCertificate,
+          (s) => s.settings.clientCertificate,
           'clientCertificate',
           same(certificate),
         ),
@@ -332,7 +331,7 @@ void main() {
       expect(
         state(),
         isA<TwoFactorStep>().having(
-          (s) => s.clientCertificate,
+          (s) => s.settings.clientCertificate,
           'clientCertificate',
           same(certificate),
         ),
@@ -416,9 +415,11 @@ void main() {
       );
       expect(
         state(),
-        isA<SignInStep>().having((s) => s.proxyHeaders.names, 'proxyHeaders', [
-          'X-Proxy-Auth',
-        ]),
+        isA<SignInStep>().having(
+          (s) => s.settings.proxyHeaders.names,
+          'proxyHeaders',
+          ['X-Proxy-Auth'],
+        ),
       );
       await flow().submitSignIn(
         username: FakeInstance.validUsername,
@@ -447,7 +448,7 @@ void main() {
       expect(
         state(),
         isA<TwoFactorStep>().having(
-          (s) => s.proxyHeaders.isNotEmpty,
+          (s) => s.settings.proxyHeaders.isNotEmpty,
           'proxyHeaders',
           isTrue,
         ),
@@ -940,11 +941,7 @@ class _FailingCheck extends ConnectionController {
   final void Function() onCheck;
 
   @override
-  Future<InstanceType> checkInstance(
-    InstanceUrl url, {
-    ProxyHeaders proxyHeaders = ProxyHeaders.none,
-    ClientCertificate? clientCertificate,
-  }) async {
+  Future<InstanceType> checkInstance(ConnectionSettings settings) async {
     onCheck();
     throw failure;
   }
