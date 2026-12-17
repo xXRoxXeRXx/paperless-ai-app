@@ -141,22 +141,15 @@ class WatchedFolderRun {
       account.credentials,
       _read(instanceClientFactoryProvider),
     );
-    // Detected once, and only when a lookup or a send needs them.
+    // Detected once, and only when a lookup or a send needs them. Null
+    // when the Instance is out of reach; throws when it rejected the
+    // credential, so the lookup queues nothing.
     Future<Capabilities?>? detected;
-    var rejected = false;
     Future<Capabilities?> capabilities() => detected ??= () async {
       try {
         return await repository.capabilities();
-      } on UnauthorizedError {
-        rejected = true;
-        return null;
-      } on InvalidApiKeyError {
-        rejected = true;
-        return null;
-      } on InvalidApiTokenError {
-        rejected = true;
-        return null;
       } on Object catch (error) {
+        if (_isRejection(error)) rethrow;
         _log('Background run could not reach the Instance', error);
         return null;
       }
@@ -205,10 +198,18 @@ class WatchedFolderRun {
           complete: synced.complete,
         );
       }
-      final accountCapabilities = await capabilities();
+      Capabilities? accountCapabilities;
+      var rejected = false;
+      try {
+        accountCapabilities = await capabilities();
+      } on Object catch (error) {
+        if (!_isRejection(error)) rethrow;
+        rejected = true;
+      }
       // The Instance rejected the credential, or the key may no longer
-      // upload: the folders pause until the user resumes them, and the
-      // files wait for the app, which says why.
+      // upload: the folders pause until the user resumes them, new files
+      // stay unqueued, and files queued before wait for the app, which
+      // says why.
       final problem = rejected
           ? WatchedFolderProblem.credentialRejected
           : accountCapabilities?.upload.isAvailable == false
@@ -250,6 +251,11 @@ class WatchedFolderRun {
       repository.close();
     }
   }
+
+  static bool _isRejection(Object error) =>
+      error is UnauthorizedError ||
+      error is InvalidApiKeyError ||
+      error is InvalidApiTokenError;
 
   Future<void> _alert(
     Future<void> Function(WatchedFolderAlerts alerts) tell,

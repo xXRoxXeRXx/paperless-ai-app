@@ -143,19 +143,14 @@ class WatchedFolderSettings extends ConsumerWidget {
     }),
   );
 
-  /// Files from each Watched Folder not on the Instance yet: waiting,
-  /// sending, or failed and waiting for "Try again".
+  /// Files from each Watched Folder on their way to the Instance
+  /// ([UploadStage.isUnsent]); a failed one shows in the upload list.
   static Map<String, int> _waitingByFolder(List<UploadItem> items) {
     final counts = <String, int>{};
     for (final item in items) {
       final origin = item.origin;
-      if (origin == null) continue;
-      if (item.stage
-          case UploadStage.waiting ||
-              UploadStage.sending ||
-              UploadStage.failed) {
-        counts[origin.folderId] = (counts[origin.folderId] ?? 0) + 1;
-      }
+      if (origin == null || !item.stage.isUnsent) continue;
+      counts[origin.folderId] = (counts[origin.folderId] ?? 0) + 1;
     }
     return counts;
   }

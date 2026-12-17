@@ -188,9 +188,11 @@ class WatchedFolderSync {
         : f,
   );
 
-  /// Stops syncing every folder of the Account for [problem], such as lost
-  /// upload Capabilities. True when a folder was syncing until now: the
-  /// user is told once.
+  /// Stops syncing every folder of the Account that syncs for [problem],
+  /// such as lost upload Capabilities. A folder the user paused stays
+  /// paused by them: once resumed, the next run finds the problem again if
+  /// it is still there. True when a folder was syncing until now: the user
+  /// is told once.
   Future<bool> pauseFor(WatchedFolderProblem problem) async {
     var paused = false;
     await _store.update((state) {
@@ -198,7 +200,7 @@ class WatchedFolderSync {
       return state.copyWith(
         folders: [
           for (final f in state.folders)
-            f.problem == null ? f.copyWith(problem: problem) : f,
+            f.active ? f.copyWith(problem: problem) : f,
         ],
       );
     });
@@ -223,7 +225,9 @@ class WatchedFolderSync {
   /// left out. Past [deadline] no further file is read, nor is the
   /// Instance asked about more: the files found and asked about so far
   /// are queued, and the path cache keeps what was read, so the next sync
-  /// goes on from there.
+  /// goes on from there. The same holds when the lookup says the Account
+  /// may not upload now ([InstanceFileLookup.held] is null). A folder's
+  /// last sync time moves only once all of its files were looked at.
   Future<WatchedFolderSyncResult> sync({
     String? folderId,
     bool metered = false,
@@ -240,6 +244,7 @@ class WatchedFolderSync {
     final files = <(UploadFile, UploadOrigin)>[];
     final unreachable = <String>{};
     final waiting = <String>{};
+    final lookedThrough = <String>{};
     var complete = true;
 
     for (final folder in state.folders) {
@@ -256,7 +261,11 @@ class WatchedFolderSync {
         await _markNotReachable(folder);
         continue;
       }
-      if (!hashed.complete) complete = false;
+      if (hashed.complete) {
+        lookedThrough.add(folder.id);
+      } else {
+        complete = false;
+      }
       for (final (entry, sha256) in hashed.files) {
         if (!known.add(sha256)) continue;
         files.add((
@@ -270,8 +279,10 @@ class WatchedFolderSync {
       }
     }
 
-    if (!await _leaveOutHeld(files, deadline: deadline)) complete = false;
+    final notAsked = await _leaveOutHeld(files, deadline: deadline);
+    if (notAsked.isNotEmpty) complete = false;
     if (files.isNotEmpty) await _queue.enqueue(files);
+    await _markSynced(lookedThrough.difference(notAsked));
     return WatchedFolderSyncResult(
       queued: files.length,
       unreachable: unreachable,
@@ -300,35 +311,34 @@ class WatchedFolderSync {
 
   /// Takes the files the Instance already holds out of [files] and puts
   /// their hashes in the upload record; the MD5 is read only for
-  /// Paperless-ngx 2.x, which needs it. Past [deadline] it asks no
-  /// further and takes out the files it did not ask about, so they are
-  /// not uploaded unasked: the next sync asks. False when it stopped so.
-  Future<bool> _leaveOutHeld(
+  /// Paperless-ngx 2.x, which needs it. Past [deadline], or once the
+  /// lookup says the Account may not upload now, it asks no further and
+  /// takes out the files it did not ask about, so they are not uploaded
+  /// unasked: the next sync asks. Returns the ids of the folders of those
+  /// files; empty when every file was asked about.
+  Future<Set<String>> _leaveOutHeld(
     List<(UploadFile, UploadOrigin)> files, {
     DateTime? deadline,
   }) async {
     final lookup = _lookup;
-    if (lookup == null || files.isEmpty) return true;
+    if (lookup == null || files.isEmpty) return const {};
     final held = <String>{};
     var asked = 0;
-    var complete = true;
     while (asked < files.length) {
-      if (deadline != null && !_now().isBefore(deadline)) {
-        complete = false;
-        break;
-      }
+      if (deadline != null && !_now().isBefore(deadline)) break;
       final portion = files.skip(asked).take(lookupPortion).toList();
-      held.addAll(
-        await lookup.held([
-          for (final (file, origin) in portion)
-            FileChecksums(
-              sha256: origin.sha256,
-              md5: () async => '${await md5.bind(file.openRead()).first}',
-            ),
-        ]),
-      );
+      final answer = await lookup.held([
+        for (final (file, origin) in portion)
+          FileChecksums(
+            sha256: origin.sha256,
+            md5: () async => '${await md5.bind(file.openRead()).first}',
+          ),
+      ]);
+      if (answer == null) break;
+      held.addAll(answer);
       asked += portion.length;
     }
+    final notAsked = {for (final (_, o) in files.skip(asked)) o.folderId};
     files.removeRange(asked, files.length);
     files.removeWhere((f) => held.contains(f.$2.sha256));
     if (held.isNotEmpty) {
@@ -336,7 +346,21 @@ class WatchedFolderSync {
         (state) => state.copyWith(uploaded: {...state.uploaded, ...held}),
       );
     }
-    return complete;
+    return notAsked;
+  }
+
+  /// Sets the last sync time of the folders [folderIds] to now.
+  Future<void> _markSynced(Set<String> folderIds) async {
+    if (folderIds.isEmpty) return;
+    final at = _now();
+    await _store.update(
+      (state) => state.copyWith(
+        folders: [
+          for (final f in state.folders)
+            folderIds.contains(f.id) ? f.synced(at) : f,
+        ],
+      ),
+    );
   }
 
   /// Records every file now in [folder] as uploaded, without uploading it.
@@ -348,12 +372,13 @@ class WatchedFolderSync {
         uploaded: {...state.uploaded, for (final (_, h) in hashed.files) h},
       ),
     );
+    if (hashed.complete) await _markSynced({folder.id});
   }
 
   /// The hash of each uploadable file in [folder], read only where the
   /// path cache has no hash for its size and time; null when the folder
-  /// cannot be read. Keeps the path cache of the files seen and, once
-  /// every file was seen, the time.
+  /// cannot be read. Keeps the path cache of the files seen; once every
+  /// file was seen, it drops the files gone from the folder.
   ///
   /// Past [deadline] it reads no further file, and the result is not
   /// complete.
@@ -395,23 +420,14 @@ class WatchedFolderSync {
       );
       hashed.add((entry, hash));
     }
-    final at = _now();
     await _store.update((state) {
       if (state.byId(folder.id) == null) return state;
-      if (!complete) {
-        // The files not read yet keep what the cache knew of them.
-        return state.copyWith(
-          pathCache: {
-            ...state.pathCache,
-            folder.id: {...cached, ...cache},
-          },
-        );
-      }
       return state.copyWith(
-        folders: [
-          for (final f in state.folders) f.id == folder.id ? f.synced(at) : f,
-        ],
-        pathCache: {...state.pathCache, folder.id: cache},
+        pathCache: {
+          ...state.pathCache,
+          // The files not read yet keep what the cache knew of them.
+          folder.id: complete ? cache : {...cached, ...cache},
+        },
       );
     });
     return (files: hashed, complete: complete);

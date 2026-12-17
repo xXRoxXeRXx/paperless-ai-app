@@ -168,8 +168,10 @@ void main() {
   });
 
   test('a key that may not read Documents is not asked', () async {
+    // Companion Mode: no Library is needed to upload.
     final instance = FakeInstance(
       version: '4.9.1',
+      archiveMode: FakeArchiveMode.paperless,
       keys: {
         FakeInstance.validKey: const FakeApiKey(scopes: {'upload'}),
       },

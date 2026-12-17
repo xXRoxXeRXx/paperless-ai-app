@@ -15,7 +15,8 @@ abstract interface class WatchedFolderAlerts {
   Future<void> notReachable(WatchedFolder folder);
 
   /// The Watched Folders of the Account [accountId] were paused for
-  /// [problem].
+  /// [problem]: [WatchedFolderProblem.credentialRejected] or
+  /// [WatchedFolderProblem.uploadNotAllowed].
   Future<void> paused(String accountId, WatchedFolderProblem problem);
 }
 
@@ -61,7 +62,14 @@ class NotificationWatchedFolderAlerts implements WatchedFolderAlerts {
         body: switch (problem) {
           WatchedFolderProblem.credentialRejected =>
             _l10n.watchedFolderPausedCredentialBody,
-          _ => _l10n.watchedFolderPausedUploadBody,
+          WatchedFolderProblem.uploadNotAllowed =>
+            _l10n.watchedFolderPausedUploadBody,
+          // Told per folder, by notReachable.
+          WatchedFolderProblem.notReachable => throw ArgumentError.value(
+            problem,
+            'problem',
+            'not an Account problem',
+          ),
         },
       );
 }

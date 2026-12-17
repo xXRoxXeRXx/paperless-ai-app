@@ -126,9 +126,12 @@ class WatchedFoldersController extends AsyncNotifier<List<WatchedFolder>> {
   }
 
   /// Looks through the folder [folderId] now and queues its new files.
+  /// A folder found not reachable may leave none to sync in the
+  /// background.
   Future<WatchedFolderSyncResult> syncNow(String folderId) async {
     final result = await _sync.sync(folderId: folderId);
     await _reload();
+    if (result.unreachable.isNotEmpty) await _reschedule();
     return result;
   }
 

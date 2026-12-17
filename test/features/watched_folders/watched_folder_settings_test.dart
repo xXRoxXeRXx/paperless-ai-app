@@ -3,12 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/upload/folder_access.dart';
 import 'package:paperless_ai/core/upload/watched_folder_store.dart';
 import 'package:paperless_ai/core/widgets/app_list_item.dart';
+import 'package:paperless_ai/features/upload/presentation/upload_controller.dart';
 
 import '../../support/app_shell.dart';
 import '../../support/fake_account_stores.dart';
@@ -545,6 +547,31 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
     );
     await tester.pumpAndSettle();
+    expect(find.textContaining('waiting'), findsNothing);
+  });
+
+  testWidgets('a file that failed to upload is not counted as waiting', (
+    tester,
+  ) async {
+    device.nextPick = device.addFolder('Scans', {'Letter.pdf': 'a'});
+    await start(tester);
+    instance.serverErrorStatus = 502;
+    await tapAdd(tester);
+    await tester.tap(find.text('Upload 1 file'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    await _scrollTo(tester, find.text('Scans'));
+
+    expect(
+      ProviderScope.containerOf(tester.element(find.text('Scans')))
+          .read(uploadControllerProvider)
+          .items
+          .single
+          .stage,
+      UploadStage.failed,
+    );
     expect(find.textContaining('waiting'), findsNothing);
   });
 

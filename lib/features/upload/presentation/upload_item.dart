@@ -33,6 +33,10 @@ enum UploadStage {
   /// Instance), which processes it on its own.
   forwarded;
 
+  /// Not on the Instance yet, and on its way there: waiting for its turn
+  /// or being sent. A failed file waits for "Try again" instead.
+  bool get isUnsent => this == waiting || this == sending;
+
   /// Actively uploading or being processed on the Instance.
   bool get isActive => this == waiting || this == sending || this == processing;
 

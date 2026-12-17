@@ -5,6 +5,7 @@ import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/upload/upload_queue_store.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_controller.dart';
 import 'package:paperless_ai/features/watched_folders/background/watched_folder_run.dart';
 import 'package:paperless_ai/features/watched_folders/presentation/watched_folders_controller.dart';
@@ -118,6 +119,18 @@ void main() {
       expect(alert.channelName, 'Watched Folders');
       expect(alert.title, 'Watched Folder not reachable');
       expect(alert.body, contains('“Scans”'));
+    });
+
+    test('"Sync now" on a folder found not reachable cancels the job once '
+        'no folder is left to sync', () async {
+      final uri = await watch({'Letter.pdf': 'old'});
+      expect(scheduler.scheduled, isTrue);
+      device.revoke(uri);
+
+      await controller().syncNow(folder().id);
+
+      expect(folder().problem, WatchedFolderProblem.notReachable);
+      expect(scheduler.scheduled, isFalse);
     });
 
     test('a deleted folder becomes not reachable too', () async {
@@ -234,6 +247,9 @@ void main() {
     WatchedFolder folderOf(Account account) =>
         stores.watchedFoldersOf(account.id).state.folders.single;
 
+    Future<List<PersistedUploadItem>> queueOf(Account account) =>
+        c.read(uploadQueueStoreForAccountProvider(account.id)).read();
+
     test('a rejected credential pauses the Account\'s folders with one '
         'notification; the other Account goes on', () async {
       c = container({FakeInstance.validKey: const FakeApiKey()});
@@ -244,6 +260,9 @@ void main() {
       await run();
 
       expect(folderOf(ben).problem, WatchedFolderProblem.credentialRejected);
+      // Its new file is not queued, and the folder was not synced.
+      expect(await queueOf(ben), isEmpty);
+      expect(folderOf(ben).lastSyncedAt, isNull);
       expect(folderOf(anna).problem, isNull);
       expect(instance.uploads.map((u) => u.fileName), ['Scans.pdf']);
       expect(notifications.watchedFolderAlerts, hasLength(1));
@@ -265,6 +284,8 @@ void main() {
       await run();
 
       expect(folderOf(ben).problem, WatchedFolderProblem.uploadNotAllowed);
+      expect(await queueOf(ben), isEmpty);
+      expect(folderOf(ben).lastSyncedAt, isNull);
       expect(notifications.watchedFolderAlerts, hasLength(1));
       expect(
         notifications.watchedFolderAlerts.single.body,
@@ -282,6 +303,34 @@ void main() {
       await run();
 
       expect(instance.uploads.map((u) => u.fileName), ['Receipts.pdf']);
+      expect(folderOf(ben).lastSyncedAt, isNotNull);
+    });
+
+    test('a folder the user paused stays paused by them when the app '
+        'pauses the others', () async {
+      c = container({FakeInstance.validKey: const FakeApiKey()});
+      await watch(ben, 'Receipts');
+      await watch(ben, 'Bills');
+      await stores
+          .watchedFoldersOf('ben')
+          .update(
+            (s) => s.copyWith(
+              folders: [
+                for (final f in s.folders)
+                  f.id == 'bills' ? f.copyWith(paused: true) : f,
+              ],
+            ),
+          );
+
+      await run();
+
+      final folders = stores.watchedFoldersOf('ben').state.folders;
+      final receipts = folders.firstWhere((f) => f.id == 'receipts');
+      final bills = folders.firstWhere((f) => f.id == 'bills');
+      expect(receipts.problem, WatchedFolderProblem.credentialRejected);
+      expect(bills.problem, isNull);
+      expect(bills.paused, isTrue);
+      expect(notifications.watchedFolderAlerts, hasLength(1));
     });
 
     test('a folder that is not reachable is told about once, then '
