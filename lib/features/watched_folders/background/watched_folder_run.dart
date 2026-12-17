@@ -163,10 +163,12 @@ class WatchedFolderRun {
         signal: signal,
         now: now,
       );
-      if ((await sender.waiting(metered: metered)).isEmpty) {
+      // Out of time, or nothing to send: no request to the Instance.
+      if (!now().isBefore(deadline) ||
+          (await sender.waiting(metered: metered)).isEmpty) {
         return WatchedFolderRunResult(
           queued: synced.queued,
-          complete: synced.complete,
+          complete: synced.complete && now().isBefore(deadline),
         );
       }
       final bool canTrack;
@@ -175,7 +177,10 @@ class WatchedFolderRun {
         // The key may no longer upload: the files wait for the app, which
         // says why.
         if (!capabilities.upload.isAvailable) {
-          return WatchedFolderRunResult(queued: synced.queued);
+          return WatchedFolderRunResult(
+            queued: synced.queued,
+            complete: synced.complete,
+          );
         }
         canTrack = capabilities.canTrackProcessing;
       } on Object catch (error) {

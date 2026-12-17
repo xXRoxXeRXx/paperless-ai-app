@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/background/app_locks.dart';
-import '../../../core/background/device_state.dart';
 import '../../../core/background/watched_folder_schedule.dart';
 import '../../../core/clock/now.dart';
 import '../../../core/connection/connection_controller.dart';
@@ -69,16 +68,6 @@ class WatchedFoldersController extends AsyncNotifier<List<WatchedFolder>> {
     await _reload();
     await _reschedule();
     return added;
-  }
-
-  /// Whether battery optimisation may hold the background runs back.
-  Future<bool> isBatteryOptimized() =>
-      ref.read(deviceStateProvider).isBatteryOptimized();
-
-  /// Opens the system setting that exempts the app from battery
-  /// optimisation.
-  Future<void> openBatteryOptimizationSettings() async {
-    await ref.read(deviceStateProvider).openBatteryOptimizationSettings();
   }
 
   /// See [WatchedFolderSync.setAllowMetered].

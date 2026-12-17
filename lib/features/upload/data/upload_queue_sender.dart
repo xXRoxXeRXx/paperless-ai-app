@@ -126,12 +126,11 @@ class UploadQueueSender {
           ),
         );
         switch (outcome) {
-          case true:
+          case _SendOutcome.sent:
             sent++;
-          case false:
+          case _SendOutcome.failed:
             failed++;
-          case null:
-          // Removed by the user meanwhile.
+          case _SendOutcome.skipped:
         }
       }
       onProgress?.call(UploadSendProgress(sent: ids.length, total: ids.length));
@@ -143,15 +142,14 @@ class UploadQueueSender {
     }
   }
 
-  /// Sends the stored item [id]: true when the Instance took it, false
-  /// when it failed or refused it, null when it is gone or cannot be sent.
-  Future<bool?> _sendOne(
+  /// Sends the stored item [id].
+  Future<_SendOutcome> _sendOne(
     String id, {
     required bool canTrack,
     required void Function(double share) onProgress,
   }) async {
     final stored = (await _queue.read()).where((i) => i.id == id).firstOrNull;
-    if (stored == null || !_sendable(stored)) return null;
+    if (stored == null || !_sendable(stored)) return _SendOutcome.skipped;
     final path = stored.stagedPath;
     final item = restoreUploadItem(
       stored,
@@ -162,7 +160,7 @@ class UploadQueueSender {
     if (phase is! WaitingPhase) {
       // The staged copy is gone: the restored item says so.
       await _write(item, onlyStored: true);
-      return null;
+      return _SendOutcome.skipped;
     }
     final WaitingPhase(:request, :afterLostAnswer) = phase;
 
@@ -170,7 +168,7 @@ class UploadQueueSender {
       item.withPhase(SendingPhase(request, afterLostAnswer: afterLostAnswer)),
       onlyStored: true,
     )) {
-      return null;
+      return _SendOutcome.skipped;
     }
 
     UploadPhase next;
@@ -205,7 +203,7 @@ class UploadQueueSender {
         (state) => state.copyWith(uploaded: {...state.uploaded, origin.sha256}),
       );
     }
-    return done.reachedInstance;
+    return done.reachedInstance ? _SendOutcome.sent : _SendOutcome.failed;
   }
 
   /// Writes [item] to the queue and tells the app; false when the user
@@ -243,4 +241,16 @@ class UploadQueueSender {
         null => true,
         final origin => allowed.contains(origin.folderId),
       };
+}
+
+/// What became of one file [UploadQueueSender] took on.
+enum _SendOutcome {
+  /// The Instance took it.
+  sent,
+
+  /// It failed, or the Instance refused it.
+  failed,
+
+  /// The user removed it meanwhile, or it can no longer be sent.
+  skipped,
 }

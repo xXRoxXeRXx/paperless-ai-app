@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/background/device_state.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/notifications/local_notifications.dart';
@@ -167,7 +168,8 @@ class WatchedFolderSettings extends ConsumerWidget {
     showAppSnackBar(messenger, l10n.watchedFolderAdded(added.name));
     // The upload progress shows as a notification.
     await ref.read(localNotificationsProvider).requestPermission();
-    if (!await controller.isBatteryOptimized() || !context.mounted) return;
+    final device = ref.read(deviceStateProvider);
+    if (!await device.isBatteryOptimized() || !context.mounted) return;
     final open = await showAppChoiceDialog<bool>(
       context,
       icon: Icons.battery_alert_outlined,
@@ -178,7 +180,7 @@ class WatchedFolderSettings extends ConsumerWidget {
         (l10n.watchedFolderBatteryOpen, true),
       ],
     );
-    if (open == true) await controller.openBatteryOptimizationSettings();
+    if (open == true) await device.openBatteryOptimizationSettings();
   }
 
   static Future<void> _syncNow(

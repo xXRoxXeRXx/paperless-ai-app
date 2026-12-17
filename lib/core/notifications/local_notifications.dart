@@ -55,9 +55,9 @@ abstract interface class LocalNotifications {
   });
 
   /// Shows, or updates, the silent notification with a progress bar while
-  /// files from Watched Folders are uploaded: [sent] of [total] files, and
-  /// [fraction] of the work (0 to 1). It names no file, as the app lock
-  /// asks. [channelName] names it in the system's notification settings.
+  /// files from Watched Folders are uploaded: [body] says how many files
+  /// are sent, [fraction] how much of the work (0 to 1). It names no file,
+  /// as the app lock asks. [channelName] names it in the system's notification settings.
   Future<void> showUploadProgress({
     required String channelName,
     required String title,

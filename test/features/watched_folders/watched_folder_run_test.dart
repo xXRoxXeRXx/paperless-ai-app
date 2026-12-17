@@ -9,11 +9,15 @@ import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/upload/upload_queue_store.dart';
 import 'package:paperless_ai/core/upload/watched_folder_store.dart';
+import 'package:paperless_ai/features/upload/data/upload_queue_sender.dart';
+import 'package:paperless_ai/features/upload/data/upload_repository.dart';
+import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/features/watched_folders/background/watched_folder_run.dart';
 import 'package:paperless_ai/l10n/generated/app_localizations.dart';
 import 'package:paperless_ai/l10n/generated/app_localizations_en.dart';
 
 import '../../support/fake_account_stores.dart';
+import '../../support/fake_app_lock.dart';
 import '../../support/fake_background.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_folder_access.dart';
@@ -45,6 +49,7 @@ void main() {
   late FakeDeviceState deviceState;
   late FakeQueueChangeSignal signal;
   late InProcessAppLocks locks;
+  late FakeClock clock;
   late ProviderContainer container;
 
   setUp(() {
@@ -60,7 +65,9 @@ void main() {
     deviceState = FakeDeviceState();
     signal = FakeQueueChangeSignal();
     locks = InProcessAppLocks();
+    clock = FakeClock();
     container = testContainer(
+      clock: clock,
       instance: instance,
       store: FakeCredentialStore()
         ..accounts = AccountList(accounts: [anna, ben], activeId: anna.id),
@@ -258,5 +265,71 @@ void main() {
 
     expect(result.queued, 0);
     expect(notifications.uploadProgressShown, isEmpty);
+  });
+
+  test('stops starting work once its time budget is spent; the next run '
+      'goes on where it stopped', () async {
+    await watch(anna, 'Scans', {'One.pdf': '%PDF 1', 'Two.pdf': '%PDF 2'});
+    await watch(ben, 'Receipts', {'Receipt.pdf': '%PDF ben'});
+    // The first file takes the whole budget.
+    instance.uploadOutcome = (_) {
+      clock.advance(WatchedFolderRun.budget);
+      return FakeUploadOutcome.stored;
+    };
+
+    final first = await run();
+
+    expect(first.complete, isFalse);
+    expect(first.sent, 1);
+    expect(instance.uploads, hasLength(1));
+    // The file not sent yet waits in the queue; Ben's folder was not
+    // started.
+    expect(
+      (await queueOf(anna)).map((i) => i.kind),
+      contains(PersistedUploadKind.waiting),
+    );
+    expect(
+      stores.watchedFoldersOf('ben').state.byId('receipts')!.lastSyncedAt,
+      isNull,
+    );
+
+    instance.uploadOutcome = (_) => FakeUploadOutcome.stored;
+    final next = await run();
+
+    expect(next.complete, isTrue);
+    expect(instance.uploads.map((u) => u.fileName).toSet(), {
+      'One.pdf',
+      'Two.pdf',
+      'Receipt.pdf',
+    });
+  });
+
+  test('the sender past its deadline sends nothing and says how many files '
+      'are left', () async {
+    await watch(anna, 'Scans', {'One.pdf': '%PDF 1', 'Two.pdf': '%PDF 2'});
+    // Only queue the files.
+    final lease = await locks.tryHold(uploadSendLock('anna'));
+    await run();
+    await lease!.release();
+    final repository = AccountUploadRepository(
+      anna.credentials,
+      container.read(instanceClientFactoryProvider),
+    );
+    addTearDown(repository.close);
+
+    final result = await UploadQueueSender(
+      accountId: 'anna',
+      queue: container.read(uploadQueueStoreForAccountProvider('anna')),
+      staging: stores.uploadStagingOf('anna'),
+      watchedFolders: stores.watchedFoldersOf('anna'),
+      repository: repository,
+      locks: locks,
+      signal: signal,
+      now: clock.call,
+    ).send(metered: false, canTrack: true, deadline: clock.now);
+
+    expect(result.left, 2);
+    expect(result.sent, 0);
+    expect(instance.uploads, isEmpty);
   });
 }

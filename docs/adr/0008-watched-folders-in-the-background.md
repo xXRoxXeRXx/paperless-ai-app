@@ -24,4 +24,5 @@ The app shows these files when it opens, or at once while it runs. While files u
 - Before sending, the run detects the Account's Capabilities, as the app does on connecting. A key that may no longer upload leaves its files waiting for the app, which says why. The Processing Status of a stored file is then followed when the app opens.
 - The progress notification counts files and names none, so it shows nothing the app lock hides. Android 13 and later show it only once the user allows notifications; the app asks when a folder is added.
 - Battery optimisation can hold the job back for hours. After adding a folder, the app offers the system's battery optimisation settings when it is optimised. It does not ask to be exempted directly: that needs a permission Google Play restricts.
-- iOS has no Watched Folders, so nothing is scheduled there.
+- Watched Folders stay Android only. iOS lets no app watch a folder in the background. It only grants rare `BGAppRefreshTask` runs, whose timing the system decides, and a folder from the Files app could not be read reliably in them. So nothing is scheduled there.
+- Each run builds an Instance client per Account from that Account's credentials (`InstanceClientFactory`, #217), not the active connection's: it uploads for Accounts the app is not switched to.

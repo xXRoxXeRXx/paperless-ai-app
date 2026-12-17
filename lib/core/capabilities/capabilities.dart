@@ -666,31 +666,25 @@ class CapabilitiesController extends AsyncNotifier<Capabilities?> {
     ref.invalidateSelf();
     await future;
   }
-
-  /// Detects the Capabilities for [client].
-  static Future<Capabilities> detectCapabilitiesFor(
-    InstanceClient client,
-  ) async {
-    final probe = ScopeProbe(client);
-    final session = await InstanceAuth(client).fetchUsableSession();
-    final scopes = await probe.probeScopes();
-
-    final libraries = session.archive!.hasLibraries && scopes.read
-        ? await probe.fetchLibraries()
-        : const <Library>[];
-
-    return Capabilities.derive(
-      session: session,
-      scopes: scopes,
-      libraries: libraries,
-    );
-  }
 }
 
 /// Detects the Capabilities of a Paperless-AI Instance for [client], also
 /// where no connection is active, such as in the background run.
-Future<Capabilities> detectCapabilities(InstanceClient client) =>
-    CapabilitiesController.detectCapabilitiesFor(client);
+Future<Capabilities> detectCapabilities(InstanceClient client) async {
+  final probe = ScopeProbe(client);
+  final session = await InstanceAuth(client).fetchUsableSession();
+  final scopes = await probe.probeScopes();
+
+  final libraries = session.archive!.hasLibraries && scopes.read
+      ? await probe.fetchLibraries()
+      : const <Library>[];
+
+  return Capabilities.derive(
+    session: session,
+    scopes: scopes,
+    libraries: libraries,
+  );
+}
 
 /// Detects the Capabilities of a Paperless-ngx Instance for [client].
 Future<Capabilities> detectNgxCapabilities(PaperlessNgxClient client) async =>
