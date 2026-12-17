@@ -113,12 +113,13 @@ class _SavedViewFormState extends ConsumerState<_SavedViewForm> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final caps = ref.watch(capabilitiesProvider).current;
-    final paperlessAi = caps?.instanceType == InstanceType.paperlessAi;
+    final canPin = caps?.savedViewRights.pin ?? false;
+    // Only Paperless-AI has Libraries to share a view with.
     final libraries = caps?.hasLibraries ?? false
         ? caps!.libraries
         : const <Library>[];
     final options = [
-      if (!_renaming && paperlessAi)
+      if (!_renaming && canPin)
         AppSwitchListItem(
           title: l10n.savedViewPin,
           leadingIcon: Icons.push_pin_outlined,
@@ -127,7 +128,7 @@ class _SavedViewFormState extends ConsumerState<_SavedViewForm> {
               ? null
               : (pinned) => setState(() => _pinned = pinned),
         ),
-      if (!_renaming && paperlessAi && libraries.isNotEmpty)
+      if (!_renaming && libraries.isNotEmpty)
         AppChoiceListItem<int>(
           title: l10n.savedViewShareWith,
           tooltip: l10n.savedViewShareWith,

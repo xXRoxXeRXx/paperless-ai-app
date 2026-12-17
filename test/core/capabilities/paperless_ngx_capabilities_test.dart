@@ -587,6 +587,17 @@ void main() {
       ),
       [true, true, true],
     );
+    expect(
+      Capabilities.deriveNgx(
+        const PaperlessNgxProfile(
+          user: SessionUser(username: 'admin'),
+          isSuperuser: true,
+        ),
+      ).savedViewRights.pin,
+      isFalse,
+      reason:
+          'the sidebar lives in the UI settings, which the app leaves alone',
+    );
   });
 
   test('the Instance Type decides which functions exist at all', () {

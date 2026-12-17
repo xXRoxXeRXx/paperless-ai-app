@@ -135,9 +135,11 @@ class DocumentQuery {
   );
 
   /// Whether search, a filter or a Library narrows the list: anything but
-  /// the sort order.
+  /// the sort order. Blank search text is no search, as the Instance is
+  /// sent none.
   bool get isNarrowed =>
-      copyWith(sort: DocumentSort.newestCreated) != const DocumentQuery();
+      copyWith(sort: DocumentSort.newestCreated, text: text.trim()) !=
+      const DocumentQuery();
 
   /// The query limited to Library [id] (null: every readable Library).
   /// Tag, correspondent, document type and storage path ids are namespaced per Library,

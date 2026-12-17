@@ -92,7 +92,10 @@ void main() {
       final caps = await capabilitiesOnStart(makeContainer());
 
       final rights = caps!.savedViewRights;
-      expect([rights.add, rights.change, rights.delete], [true, true, true]);
+      expect(
+        [rights.add, rights.change, rights.delete, rights.pin],
+        [true, true, true, true],
+      );
     });
 
     test('a key without write may only read them', () async {

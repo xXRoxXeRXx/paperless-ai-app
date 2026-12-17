@@ -19,6 +19,18 @@ enum _Combine {
   ids,
 }
 
+// The rule types the app writes; [_ruleParameters] reads each back as the
+// parameter the Document list sends for the same filter.
+const _fulltextQuery = 20;
+const _hasTagsAll = 6;
+const _hasCorrespondentIn = 26;
+const _hasDocumentTypeIn = 28;
+const _hasStoragePathIn = 30;
+const _createdTo = 43;
+const _createdFrom = 44;
+const _addedTo = 45;
+const _addedFrom = 46;
+
 /// The parameter of `GET /api/documents/` a filter rule type stands for.
 /// Types left out (owners, custom field presence, mime type, duplicates,
 /// "has any tag", "does not have ASN") are not applied by the app yet: a
@@ -30,7 +42,7 @@ const _ruleParameters = <int, (String, _Combine)>{
   3: ('correspondent__id', _Combine.id),
   4: ('document_type__id', _Combine.id),
   5: ('is_in_inbox', _Combine.single),
-  6: ('tags__id__all', _Combine.ids),
+  _hasTagsAll: ('tags__id__all', _Combine.ids),
   8: ('created__lt', _Combine.single),
   9: ('created__gt', _Combine.single),
   10: ('created__year', _Combine.single),
@@ -42,23 +54,23 @@ const _ruleParameters = <int, (String, _Combine)>{
   16: ('modified__date__gt', _Combine.single),
   17: ('tags__id__none', _Combine.ids),
   19: ('title_content', _Combine.single),
-  20: ('query', _Combine.single),
+  _fulltextQuery: ('query', _Combine.single),
   21: ('more_like_id', _Combine.id),
   22: ('tags__id__in', _Combine.ids),
   23: ('archive_serial_number__gt', _Combine.single),
   24: ('archive_serial_number__lt', _Combine.single),
   25: ('storage_path__id', _Combine.id),
-  26: ('correspondent__id__in', _Combine.ids),
+  _hasCorrespondentIn: ('correspondent__id__in', _Combine.ids),
   27: ('correspondent__id__none', _Combine.ids),
-  28: ('document_type__id__in', _Combine.ids),
+  _hasDocumentTypeIn: ('document_type__id__in', _Combine.ids),
   29: ('document_type__id__none', _Combine.ids),
-  30: ('storage_path__id__in', _Combine.ids),
+  _hasStoragePathIn: ('storage_path__id__in', _Combine.ids),
   31: ('storage_path__id__none', _Combine.ids),
   42: ('custom_field_query', _Combine.single),
-  43: ('created__lte', _Combine.single),
-  44: ('created__gte', _Combine.single),
-  45: ('added__date__lte', _Combine.single),
-  46: ('added__date__gte', _Combine.single),
+  _createdTo: ('created__lte', _Combine.single),
+  _createdFrom: ('created__gte', _Combine.single),
+  _addedTo: ('added__date__lte', _Combine.single),
+  _addedFrom: ('added__date__gte', _Combine.single),
   48: ('title_search', _Combine.single),
   49: ('text', _Combine.single),
 };
@@ -95,18 +107,6 @@ SavedView? parsePaperlessNgxSavedView(
     canChange: json['user_can_change'] != false,
   );
 }
-
-// The rule types the app writes; each is read back by [_ruleParameters]
-// as the parameter the Document list sends for the same filter.
-const _fulltextQuery = 20;
-const _hasTagsAll = 6;
-const _hasCorrespondentIn = 26;
-const _hasDocumentTypeIn = 28;
-const _hasStoragePathIn = 30;
-const _createdTo = 43;
-const _createdFrom = 44;
-const _addedTo = 45;
-const _addedFrom = 46;
 
 /// The body of `POST /api/saved_views/` for [draft]: the query's filters as
 /// `filter_rules`, one rule per id, and its sort. Opened again, the view

@@ -56,22 +56,33 @@ class MetadataRights {
   bool get any => add || change || delete;
 }
 
-/// What the user may do with Saved Views: save the Document list as one,
-/// and rename and delete those they may change. Each needs reading them,
-/// too.
+/// What the user may do with Saved Views: save the Document list as one
+/// (in the navigation, too), and rename and delete those they may change.
+/// Each needs reading them, too: a saved view opens at once.
 class SavedViewRights {
   const SavedViewRights({
     this.add = false,
     this.change = false,
     this.delete = false,
+    this.pin = false,
   });
 
-  static const all = SavedViewRights(add: true, change: true, delete: true);
+  static const all = SavedViewRights(
+    add: true,
+    change: true,
+    delete: true,
+    pin: true,
+  );
   static const none = SavedViewRights();
 
   final bool add;
   final bool change;
   final bool delete;
+
+  /// A new view may go in the navigation: Paperless-AI. Paperless-ngx
+  /// keeps its sidebar in the user's UI settings, which the app leaves
+  /// alone.
+  final bool pin;
 }
 
 /// What the user may do with Document Notes on Paperless-ngx.
