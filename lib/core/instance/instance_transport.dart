@@ -109,6 +109,9 @@ abstract class InstanceProtocol {
 ///   printed.
 /// * The Account's [ProxyHeaders] go with every request (ADR 0005). They
 ///   never replace a header of the protocol or of the request.
+/// * The Account's Client Certificate is presented in every TLS handshake
+///   (ADR 0007): the [HttpClientAdapter] carries it, made per Account by
+///   `instanceHttpAdapterFactoryProvider`.
 /// * Every failure is thrown as an [InstanceError], or
 ///   [InstanceRequestCancelled] when the caller cancelled; an HTML page
 ///   instead of a file is [NotPaperlessAiError].
@@ -361,6 +364,10 @@ class InstanceTransport {
   void expectSuccess(Response<Object?> response, String? text) {
     final status = response.statusCode ?? 0;
     if (parser.isSuccessStatus(status)) return;
+    if (_isHtml(response.headers.value(Headers.contentTypeHeader)) &&
+        parser.isClientCertificateRefusal(status, text)) {
+      throw const ClientCertificateRequiredError(cause: 'HTTP 400 from nginx');
+    }
     throw _protocol.mapError(
       status: status,
       json: parser.parseJsonBody(

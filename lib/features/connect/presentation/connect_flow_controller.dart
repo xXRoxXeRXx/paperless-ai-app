@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/credentials/credentials.dart';
+import '../../../core/instance/client_certificate.dart';
 import '../../../core/instance/instance_auth.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_url.dart';
@@ -37,13 +39,14 @@ sealed class ConnectFlowState {
 }
 
 /// Step 1: the user types the Instance URL and, under the advanced
-/// sign-in options, any Proxy Headers.
+/// sign-in options, any Proxy Headers and a Client Certificate.
 final class UrlStep extends ConnectFlowState {
   const UrlStep({
     super.busy,
     super.requestError,
     this.urlError,
     this.proxyHeadersError,
+    this.clientCertificateError,
   });
 
   /// Why the typed URL was refused before anything was sent.
@@ -52,14 +55,20 @@ final class UrlStep extends ConnectFlowState {
   /// Why the typed Proxy Headers were refused before anything was sent.
   final InvalidProxyHeaderError? proxyHeadersError;
 
+  /// Why the picked Client Certificate file cannot be used.
+  final InvalidClientCertificateError? clientCertificateError;
+
   /// Whether an error names something under the advanced sign-in options,
-  /// so they should open: the Allow local HTTP switch, a Proxy Header, or
-  /// a redirect that a reverse proxy's missing Proxy Headers may cause.
+  /// so they should open: the Allow local HTTP switch, a Proxy Header, the
+  /// Client Certificate, a redirect that a reverse proxy's missing Proxy
+  /// Headers may cause, or a server asking for a client certificate.
   bool get pointsToAdvancedOptions =>
       urlError is LocalHttpNotAllowedError ||
       proxyHeadersError != null ||
+      clientCertificateError != null ||
       switch (requestError) {
         NotPaperlessAiError(redirected: true) => true,
+        ClientCertificateRequiredError() => true,
         _ => false,
       };
 
@@ -88,6 +97,7 @@ sealed class InstanceCheckedStep extends ConnectFlowState {
     required this.url,
     required this.instanceType,
     this.proxyHeaders = ProxyHeaders.none,
+    this.clientCertificate,
     this.ssoProviders = const [],
     this.appSso,
     super.busy,
@@ -109,6 +119,10 @@ sealed class InstanceCheckedStep extends ConnectFlowState {
   /// Account carry them. Secret values.
   final ProxyHeaders proxyHeaders;
 
+  /// The Client Certificate [url] was checked with; every later request
+  /// presents it and the Account carries it. Secret.
+  final ClientCertificate? clientCertificate;
+
   /// What the check found at [url]; shown so the user can confirm it.
   final InstanceType instanceType;
 
@@ -122,6 +136,7 @@ final class SignInStep extends InstanceCheckedStep {
     required super.url,
     required super.instanceType,
     super.proxyHeaders,
+    super.clientCertificate,
     super.ssoProviders,
     super.appSso,
     super.busy,
@@ -171,6 +186,7 @@ final class SignInStep extends InstanceCheckedStep {
     url: url,
     instanceType: instanceType,
     proxyHeaders: proxyHeaders,
+    clientCertificate: clientCertificate,
     ssoProviders: ssoProviders,
     appSso: appSso,
     busy: busy,
@@ -234,6 +250,7 @@ final class TwoFactorStep extends InstanceCheckedStep {
     required super.url,
     required super.instanceType,
     super.proxyHeaders,
+    super.clientCertificate,
     super.ssoProviders,
     super.appSso,
     required this.challenge,
@@ -263,6 +280,7 @@ final class TwoFactorStep extends InstanceCheckedStep {
     url: url,
     instanceType: instanceType,
     proxyHeaders: proxyHeaders,
+    clientCertificate: clientCertificate,
     ssoProviders: ssoProviders,
     appSso: appSso,
     challenge: challenge,
@@ -273,7 +291,8 @@ final class TwoFactorStep extends InstanceCheckedStep {
 
   @override
   String toString() =>
-      'TwoFactorStep(url: $url, $proxyHeaders, challenge: <redacted>, '
+      'TwoFactorStep(url: $url, $proxyHeaders, $clientCertificate, '
+      'challenge: <redacted>, '
       'busy: $busy, requestError: $requestError, codeMissing: $codeMissing)';
 }
 
@@ -293,14 +312,50 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
   ConnectionController get _connection =>
       ref.read(connectionControllerProvider.notifier);
 
+  /// Checks the PKCS#12 file [pkcs12] the user picked, opened with
+  /// [password], before anything is sent with it. Returns the Client
+  /// Certificate, or null with [UrlStep.clientCertificateError] set when
+  /// it cannot be used.
+  Future<ClientCertificate?> checkClientCertificate(
+    Uint8List pkcs12,
+    String password,
+  ) async {
+    if (state is! UrlStep || state.busy) return null;
+    state = const UrlStep(busy: true);
+    try {
+      final certificate = pkcs12.length > maxClientCertificateBytes
+          ? throw const InvalidClientCertificateError(
+              ClientCertificateProblem.unreadable,
+            )
+          : await ref.read(clientCertificateReaderProvider)(pkcs12, password);
+      if (ref.mounted) state = const UrlStep();
+      return certificate;
+    } on InvalidClientCertificateError catch (e) {
+      if (ref.mounted) state = UrlStep(clientCertificateError: e);
+      return null;
+    } on Object catch (e) {
+      _logUnexpected('Client certificate check', e);
+      if (ref.mounted) {
+        state = const UrlStep(
+          clientCertificateError: InvalidClientCertificateError(
+            ClientCertificateProblem.unreadable,
+          ),
+        );
+      }
+      return null;
+    }
+  }
+
   /// Parses [input] and [proxyHeaders] (one `(name, value)` pair per row)
-  /// and checks they reach a usable Instance; moves to the sign-in step
-  /// when they do. [allowLocalHttp] is the switch in the advanced sign-in
+  /// and checks they reach a usable Instance, presenting
+  /// [clientCertificate] in the handshake; moves to the sign-in step when
+  /// they do. [allowLocalHttp] is the switch in the advanced sign-in
   /// options: it lets an `http://` address to a local host through.
   Future<void> submitUrl(
     String input, {
     bool allowLocalHttp = false,
     Iterable<(String, String)> proxyHeaders = const [],
+    ClientCertificate? clientCertificate,
   }) async {
     if (state is! UrlStep || state.busy) return;
     final InstanceUrl url;
@@ -320,7 +375,11 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
 
     state = const UrlStep(busy: true);
     try {
-      final type = await _connection.checkInstance(url, proxyHeaders: headers);
+      final type = await _connection.checkInstance(
+        url,
+        proxyHeaders: headers,
+        clientCertificate: clientCertificate,
+      );
       var providers = const <NgxSsoProvider>[];
       AppSsoOffer? appSso;
       switch (type) {
@@ -328,11 +387,13 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
           providers = await _connection.fetchPaperlessNgxSsoProviders(
             url,
             proxyHeaders: headers,
+            clientCertificate: clientCertificate,
           );
         case InstanceType.paperlessAi:
           final (offered, label) = await _connection.fetchPaperlessAiAppSso(
             url,
             proxyHeaders: headers,
+            clientCertificate: clientCertificate,
           );
           if (offered) appSso = AppSsoOffer(label: label);
       }
@@ -341,6 +402,7 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
           url: url,
           instanceType: type,
           proxyHeaders: headers,
+          clientCertificate: clientCertificate,
           ssoProviders: providers,
           appSso: appSso,
         );
@@ -353,13 +415,15 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
     }
   }
 
-  /// The user changed the typed URL or Proxy Headers: an error about what
-  /// was checked before no longer applies, so it goes until the next check.
+  /// The user changed the typed URL, Proxy Headers or Client Certificate:
+  /// an error about what was checked before no longer applies, so it goes
+  /// until the next check.
   void urlEdited() {
     final current = state;
     if (current is! UrlStep || current.busy) return;
     if (current.urlError == null &&
         current.proxyHeadersError == null &&
+        current.clientCertificateError == null &&
         current.requestError == null) {
       return;
     }
@@ -400,6 +464,7 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
             username: name,
             password: password,
             proxyHeaders: current.proxyHeaders,
+            clientCertificate: current.clientCertificate,
           );
           challenge = switch (result) {
             SignInSuccess() => null,
@@ -411,6 +476,7 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
             username: name,
             password: password,
             proxyHeaders: current.proxyHeaders,
+            clientCertificate: current.clientCertificate,
           );
           challenge = connected
               ? null
@@ -423,6 +489,7 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
                 url: current.url,
                 instanceType: current.instanceType,
                 proxyHeaders: current.proxyHeaders,
+                clientCertificate: current.clientCertificate,
                 ssoProviders: current.ssoProviders,
                 appSso: current.appSso,
                 challenge: challenge,
@@ -475,6 +542,7 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
             ticket: ticket,
             code: trimmed,
             proxyHeaders: current.proxyHeaders,
+            clientCertificate: current.clientCertificate,
           );
         case CredentialsChallenge(:final username, :final password):
           final connected = await _connection.signInToPaperlessNgx(
@@ -483,6 +551,7 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
             password: password,
             code: trimmed,
             proxyHeaders: current.proxyHeaders,
+            clientCertificate: current.clientCertificate,
           );
           // Asked for a code again although one was sent: a wrong code.
           if (!connected) throw const InvalidTwoFactorCodeError();
@@ -492,6 +561,7 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
             sessionToken: sessionToken,
             code: trimmed,
             proxyHeaders: current.proxyHeaders,
+            clientCertificate: current.clientCertificate,
           );
       }
       if (ref.mounted) {
@@ -499,6 +569,7 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
           url: current.url,
           instanceType: current.instanceType,
           proxyHeaders: current.proxyHeaders,
+          clientCertificate: current.clientCertificate,
           ssoProviders: current.ssoProviders,
           appSso: current.appSso,
         );
@@ -538,6 +609,7 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
           apiKey: trimmed,
           instanceType: current.instanceType,
           proxyHeaders: current.proxyHeaders,
+          clientCertificate: current.clientCertificate,
           keyOrigin: KeyOrigin.pasted,
         ),
       );
@@ -584,6 +656,7 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
         url: current.url,
         provider: provider,
         proxyHeaders: current.proxyHeaders,
+        clientCertificate: current.clientCertificate,
       );
       if (ref.mounted) {
         state = switch (outcome) {
@@ -592,6 +665,7 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
             url: current.url,
             instanceType: current.instanceType,
             proxyHeaders: current.proxyHeaders,
+            clientCertificate: current.clientCertificate,
             ssoProviders: current.ssoProviders,
             appSso: current.appSso,
             challenge: SsoSessionChallenge(sessionToken),
@@ -628,6 +702,7 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
       await _connection.signInToPaperlessAiWithSso(
         url: current.url,
         proxyHeaders: current.proxyHeaders,
+        clientCertificate: current.clientCertificate,
       );
       if (ref.mounted) state = current.withStatus();
       return true;
@@ -680,6 +755,7 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
       url: current.url,
       instanceType: current.instanceType,
       proxyHeaders: current.proxyHeaders,
+      clientCertificate: current.clientCertificate,
       ssoProviders: current.ssoProviders,
       appSso: current.appSso,
     );
@@ -691,6 +767,13 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
     state = const UrlStep();
   }
 }
+
+/// Reads a picked PKCS#12 file with its password ([ClientCertificate.read]).
+/// Tests override it, since the real one opens a loopback TLS server.
+final clientCertificateReaderProvider =
+    Provider<Future<ClientCertificate> Function(Uint8List, String)>(
+      (ref) => ClientCertificate.read,
+    );
 
 final connectFlowControllerProvider =
     NotifierProvider.autoDispose<ConnectFlowController, ConnectFlowState>(

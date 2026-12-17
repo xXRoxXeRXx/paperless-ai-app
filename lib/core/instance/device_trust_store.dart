@@ -6,6 +6,9 @@ import 'package:dio/io.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'client_certificate.dart';
+import 'instance_error.dart';
+
 /// The CA certificates the user installed on the device (device seam).
 ///
 /// Dart's TLS trusts the system CAs on its own, but on Android not the CAs
@@ -60,38 +63,68 @@ String derToPem(Uint8List der) {
       '-----END CERTIFICATE-----\n';
 }
 
-/// A [SecurityContext] that trusts the system CAs and [certificates]
-/// (DER-encoded). A certificate that cannot be read is skipped and
-/// reported to [onSkipped].
-SecurityContext trustingCertificates(
-  List<Uint8List> certificates, {
-  void Function(Object error)? onSkipped,
-}) {
-  final context = SecurityContext(withTrustedRoots: true);
-  for (final der in certificates) {
-    try {
-      context.setTrustedCertificatesBytes(utf8.encode(derToPem(der)));
-    } on TlsException catch (e) {
-      onSkipped?.call(e);
-    }
-  }
-  return context;
-}
+/// Makes the HTTP adapter of a new Instance client, presenting the
+/// Account's Client Certificate when it has one. Null means dio's default
+/// adapter.
+typedef InstanceHttpAdapterFactory = HttpClientAdapter? Function(
+  ClientCertificate? clientCertificate,
+);
 
 /// Makes the HTTP adapters for the Instance clients: dio's network
-/// adapter, with [certificates] trusted besides the system CAs. Null when
-/// there are none, which means dio's default adapter.
+/// adapter, with [certificates] trusted besides the system CAs and, for an
+/// Account with one, its Client Certificate presented in every handshake
+/// (ADR 0007). Null for a client when there is neither, which means dio's
+/// default adapter.
 ///
 /// Every call makes a new adapter, so each client owns one: closing a
 /// client closes its adapter for good, and a shared one would leave every
 /// later client unable to connect (#254). The certificates are read once
-/// and shared.
-HttpClientAdapter Function()? trustingHttpAdapters(
+/// and shared. A certificate that cannot be read is skipped and reported
+/// to [onSkipped]; so is a Client Certificate, and the client then
+/// connects without it.
+InstanceHttpAdapterFactory instanceHttpAdapters(
   List<Uint8List> certificates, {
   void Function(Object error)? onSkipped,
 }) {
-  if (certificates.isEmpty) return null;
-  final context = trustingCertificates(certificates, onSkipped: onSkipped);
-  return () =>
-      IOHttpClientAdapter(createHttpClient: () => HttpClient(context: context));
+  final trusted = [
+    for (final der in certificates)
+      if (_readable(der, onSkipped)) utf8.encode(derToPem(der)),
+  ];
+  final shared = trusted.isEmpty ? null : _trusting(trusted);
+  return (clientCertificate) {
+    if (clientCertificate == null) {
+      if (shared == null) return null;
+      return IOHttpClientAdapter(
+        createHttpClient: () => HttpClient(context: shared),
+      );
+    }
+    final context = _trusting(trusted);
+    try {
+      clientCertificate.presentIn(context);
+    } on InvalidClientCertificateError catch (e) {
+      onSkipped?.call(e);
+    }
+    return IOHttpClientAdapter(
+      createHttpClient: () => HttpClient(context: context),
+    );
+  };
+}
+
+bool _readable(Uint8List der, void Function(Object error)? onSkipped) {
+  try {
+    SecurityContext(withTrustedRoots: false)
+        .setTrustedCertificatesBytes(utf8.encode(derToPem(der)));
+    return true;
+  } on TlsException catch (e) {
+    onSkipped?.call(e);
+    return false;
+  }
+}
+
+SecurityContext _trusting(List<List<int>> pems) {
+  final context = SecurityContext(withTrustedRoots: true);
+  for (final pem in pems) {
+    context.setTrustedCertificatesBytes(pem);
+  }
+  return context;
 }

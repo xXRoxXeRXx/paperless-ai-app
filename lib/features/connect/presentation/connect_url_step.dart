@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/credentials/credentials.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_button.dart';
@@ -7,6 +8,7 @@ import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_keyboard_aware_form.dart';
 import '../../../core/widgets/app_outlined_text_field.dart';
 import '../../../core/widgets/app_switch_list_item.dart';
+import '../../../core/widgets/date_format.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'connect_flow_controller.dart';
 import 'connect_step_shared.dart';
@@ -39,6 +41,13 @@ class ConnectUrlStep extends StatelessWidget {
     this.proxyHeaders = const [],
     this.onAddProxyHeader,
     this.onRemoveProxyHeader,
+    this.clientCertificate,
+    this.pickedCertificateName,
+    this.certificatePasswordController,
+    this.onChooseCertificate,
+    this.onUseCertificate,
+    this.onRemoveCertificate,
+    this.now,
   });
 
   final UrlStep flow;
@@ -63,6 +72,29 @@ class ConnectUrlStep extends StatelessWidget {
 
   /// Removes the Proxy Header row at an index.
   final ValueChanged<int>? onRemoveProxyHeader;
+
+  /// The checked Client Certificate under Advanced sign-in options.
+  final ClientCertificate? clientCertificate;
+
+  /// The name of a picked Client Certificate file that is not checked
+  /// yet: its password field shows.
+  final String? pickedCertificateName;
+
+  /// The password of the picked Client Certificate file.
+  final TextEditingController? certificatePasswordController;
+
+  /// Opens the file picker for a Client Certificate. Null hides the
+  /// Client Certificate.
+  final VoidCallback? onChooseCertificate;
+
+  /// Checks the picked file with the typed password.
+  final VoidCallback? onUseCertificate;
+
+  /// Removes the picked or checked Client Certificate.
+  final VoidCallback? onRemoveCertificate;
+
+  /// The time a Client Certificate's expiry is shown against.
+  final DateTime? now;
 
   @override
   Widget build(BuildContext context) {
@@ -107,6 +139,17 @@ class ConnectUrlStep extends StatelessWidget {
               onAddProxyHeader: onAddProxyHeader,
               onRemoveProxyHeader: onRemoveProxyHeader,
               onEdited: onEdited,
+              clientCertificate: clientCertificate,
+              pickedCertificateName: pickedCertificateName,
+              certificatePasswordController: certificatePasswordController,
+              clientCertificateError: switch (flow.clientCertificateError) {
+                null => null,
+                final e => instanceErrorText(l10n, e),
+              },
+              onChooseCertificate: onChooseCertificate,
+              onUseCertificate: onUseCertificate,
+              onRemoveCertificate: onRemoveCertificate,
+              now: now ?? DateTime.now(),
             ),
           ],
           const SizedBox(height: AppSpacingTokens.lg),
@@ -128,8 +171,9 @@ class ConnectUrlStep extends StatelessWidget {
 }
 
 /// The collapsed Advanced sign-in options: the Allow local HTTP switch and
-/// what it means, then the Proxy Headers. Opens by itself when [pointedTo]
-/// turns true (an error names something in it).
+/// what it means, then the Proxy Headers, then the Client Certificate.
+/// Opens by itself when [pointedTo] turns true (an error names something
+/// in it).
 class _AdvancedSignInOptions extends StatefulWidget {
   const _AdvancedSignInOptions({
     required this.allowLocalHttp,
@@ -141,6 +185,14 @@ class _AdvancedSignInOptions extends StatefulWidget {
     required this.onAddProxyHeader,
     required this.onRemoveProxyHeader,
     required this.onEdited,
+    required this.clientCertificate,
+    required this.pickedCertificateName,
+    required this.certificatePasswordController,
+    required this.clientCertificateError,
+    required this.onChooseCertificate,
+    required this.onUseCertificate,
+    required this.onRemoveCertificate,
+    required this.now,
   });
 
   final bool allowLocalHttp;
@@ -152,6 +204,14 @@ class _AdvancedSignInOptions extends StatefulWidget {
   final VoidCallback? onAddProxyHeader;
   final ValueChanged<int>? onRemoveProxyHeader;
   final VoidCallback? onEdited;
+  final ClientCertificate? clientCertificate;
+  final String? pickedCertificateName;
+  final TextEditingController? certificatePasswordController;
+  final String? clientCertificateError;
+  final VoidCallback? onChooseCertificate;
+  final VoidCallback? onUseCertificate;
+  final VoidCallback? onRemoveCertificate;
+  final DateTime now;
 
   @override
   State<_AdvancedSignInOptions> createState() => _AdvancedSignInOptionsState();
@@ -183,7 +243,9 @@ class _AdvancedSignInOptionsState extends State<_AdvancedSignInOptions> {
       initiallyExpanded:
           widget.allowLocalHttp ||
           widget.pointedTo ||
-          widget.proxyHeaders.isNotEmpty,
+          widget.proxyHeaders.isNotEmpty ||
+          widget.clientCertificate != null ||
+          widget.pickedCertificateName != null,
       tilePadding: EdgeInsets.zero,
       childrenPadding: EdgeInsets.zero,
       shape: const Border(),
@@ -278,7 +340,127 @@ class _AdvancedSignInOptionsState extends State<_AdvancedSignInOptions> {
             ),
           ),
         ],
+        if (widget.onChooseCertificate case final onChoose?)
+          ..._clientCertificate(context, onChoose),
       ],
     );
+  }
+
+  /// The Client Certificate: a heading and what it is for, then the
+  /// checked certificate's subject and expiry, or the picked file's
+  /// password field, or else a button to choose a file.
+  List<Widget> _clientCertificate(BuildContext context, VoidCallback onChoose) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final enabled = widget.enabled;
+    final onRemove = widget.onRemoveCertificate;
+    final removeButton = AppIconButton(
+      icon: Icons.remove_circle_outline,
+      tooltip: l10n.connectClientCertificateRemove,
+      onPressed: enabled ? onRemove : null,
+    );
+    return [
+      const SizedBox(height: AppSpacingTokens.lg),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(
+          l10n.connectClientCertificate,
+          style: theme.textTheme.titleSmall,
+        ),
+      ),
+      const SizedBox(height: AppSpacingTokens.xs),
+      Text(
+        l10n.connectClientCertificateHelp,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+      if (widget.clientCertificate case final certificate?) ...[
+        const SizedBox(height: AppSpacingTokens.sm),
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(certificate.subject, style: theme.textTheme.bodyLarge),
+                  Text(
+                    clientCertificateValidity(context, certificate, widget.now),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: certificate.isExpiredAt(widget.now)
+                          ? theme.colorScheme.error
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacingTokens.xs),
+            removeButton,
+          ],
+        ),
+      ] else if ((
+            widget.pickedCertificateName,
+            widget.certificatePasswordController,
+          )
+          case (final name?, final password?)) ...[
+        const SizedBox(height: AppSpacingTokens.md),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: AppOutlinedTextField(
+                controller: password,
+                label: l10n.connectClientCertificatePassword,
+                helper: name,
+                obscureText: true,
+                enabled: enabled,
+                textInputAction: TextInputAction.done,
+                onChanged: widget.onEdited == null
+                    ? null
+                    : (_) => widget.onEdited!(),
+                onSubmitted: (_) => widget.onUseCertificate?.call(),
+              ),
+            ),
+            const SizedBox(width: AppSpacingTokens.xs),
+            removeButton,
+          ],
+        ),
+        const SizedBox(height: AppSpacingTokens.sm),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AppButton(
+            label: l10n.connectClientCertificateUse,
+            style: AppButtonStyle.tonal,
+            onPressed: enabled ? widget.onUseCertificate : null,
+          ),
+        ),
+      ],
+      if (widget.clientCertificateError case final error?) ...[
+        const SizedBox(height: AppSpacingTokens.sm),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            error,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.error,
+            ),
+          ),
+        ),
+      ],
+      if (widget.clientCertificate == null &&
+          widget.pickedCertificateName == null) ...[
+        const SizedBox(height: AppSpacingTokens.sm),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AppButton(
+            label: l10n.connectClientCertificateChoose,
+            icon: Icons.upload_file,
+            style: AppButtonStyle.text,
+            onPressed: enabled ? onChoose : null,
+          ),
+        ),
+      ],
+    ];
   }
 }

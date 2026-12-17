@@ -1,14 +1,17 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart' show KeyOrigin;
+import 'package:paperless_ai/core/instance/client_certificate.dart';
 import 'package:paperless_ai/core/instance/instance_type.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/instance/proxy_headers.dart';
 import 'package:paperless_ai/features/connect/presentation/connect_flow_controller.dart';
 
+import '../../support/client_certificates.dart';
 import '../../support/fake_app_log_store.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
@@ -240,6 +243,164 @@ void main() {
       // The user can try again.
       await flow().submitUrl(FakeInstance.baseUrl);
       expect(checks, 2);
+    });
+  });
+
+  group('Client Certificate', () {
+    test('a picked file with the right password is checked and handed '
+        'back, before anything is sent', () async {
+      final certificate = await flow().checkClientCertificate(
+        pkcs12Fixture(),
+        testCertificatePassword,
+      );
+
+      expect(certificate?.subject, testCertificateSubject);
+      expect(
+        state(),
+        isA<UrlStep>()
+            .having((s) => s.busy, 'busy', isFalse)
+            .having((s) => s.clientCertificateError, 'error', isNull),
+      );
+      expect(instance.requests, isEmpty);
+    });
+
+    test('a wrong password is said in the form, and the advanced options '
+        'open', () async {
+      final certificate = await flow().checkClientCertificate(
+        pkcs12Fixture(),
+        'wrong',
+      );
+
+      expect(certificate, isNull);
+      expect(
+        state(),
+        isA<UrlStep>()
+            .having(
+              (s) => s.clientCertificateError?.problem,
+              'problem',
+              ClientCertificateProblem.wrongPassword,
+            )
+            .having(
+              (s) => s.pointsToAdvancedOptions,
+              'pointsToAdvancedOptions',
+              isTrue,
+            ),
+      );
+      expect(instance.requests, isEmpty);
+
+      flow().urlEdited();
+      expect((state() as UrlStep).clientCertificateError, isNull);
+    });
+
+    test('a file far too large for a certificate is refused unread', () async {
+      var read = false;
+      container = testContainer(
+        instance: instance,
+        overrides: [
+          clientCertificateReaderProvider.overrideWithValue((_, _) {
+            read = true;
+            throw StateError('not read');
+          }),
+        ],
+      );
+      container.listen(connectFlowControllerProvider, (_, _) {});
+
+      final certificate = await flow().checkClientCertificate(
+        Uint8List(maxClientCertificateBytes + 1),
+        '',
+      );
+
+      expect(certificate, isNull);
+      expect(read, isFalse);
+      expect(
+        (state() as UrlStep).clientCertificateError?.problem,
+        ClientCertificateProblem.unreadable,
+      );
+    });
+
+    test('goes with the check and the sign-in, and is kept with the '
+        'Account', () async {
+      final certificate = await testClientCertificate();
+
+      await flow().submitUrl(
+        FakeInstance.baseUrl,
+        clientCertificate: certificate,
+      );
+      expect(
+        state(),
+        isA<SignInStep>().having(
+          (s) => s.clientCertificate,
+          'clientCertificate',
+          same(certificate),
+        ),
+      );
+      await flow().submitSignIn(
+        username: FakeInstance.validUsername,
+        password: FakeInstance.validPassword,
+      );
+
+      expectConnectedAndIdle();
+      expect(store.stored!.clientCertificate, same(certificate));
+    });
+
+    test('also through the 2FA prompt', () async {
+      final certificate = await testClientCertificate();
+      instance.twoFactorRequired = true;
+
+      await flow().submitUrl(
+        FakeInstance.baseUrl,
+        clientCertificate: certificate,
+      );
+      await flow().submitSignIn(
+        username: FakeInstance.validUsername,
+        password: FakeInstance.validPassword,
+      );
+      expect(
+        state(),
+        isA<TwoFactorStep>().having(
+          (s) => s.clientCertificate,
+          'clientCertificate',
+          same(certificate),
+        ),
+      );
+      await flow().submitTwoFactor(FakeInstance.validTwoFactorCode);
+
+      expectConnectedAndIdle();
+      expect(store.stored!.clientCertificate, same(certificate));
+    });
+
+    test('a server asking for a certificate points to the advanced '
+        'options', () async {
+      container = testContainer(
+        instance: instance,
+        logs: logs,
+        overrides: [
+          connectionControllerProvider.overrideWith(
+            () => _FailingCheck(
+              const ClientCertificateRequiredError(),
+              onCheck: () {},
+            ),
+          ),
+        ],
+      );
+      container.listen(connectFlowControllerProvider, (_, _) {});
+
+      await flow().submitUrl(FakeInstance.baseUrl);
+
+      expect(
+        state(),
+        isA<UrlStep>()
+            .having(
+              (s) => s.requestError,
+              'requestError',
+              isA<ClientCertificateRequiredError>(),
+            )
+            .having(
+              (s) => s.pointsToAdvancedOptions,
+              'pointsToAdvancedOptions',
+              isTrue,
+            ),
+      );
     });
   });
 
@@ -808,6 +969,7 @@ class _FailingCheck extends ConnectionController {
   Future<InstanceType> checkInstance(
     InstanceUrl url, {
     ProxyHeaders proxyHeaders = ProxyHeaders.none,
+    ClientCertificate? clientCertificate,
   }) async {
     onCheck();
     throw failure;

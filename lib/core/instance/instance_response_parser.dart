@@ -114,10 +114,47 @@ String describeDioCause(DioException e) {
   return '${e.type.name}: ${cause.runtimeType}: $cause';
 }
 
+/// TLS alerts a server sends when it wanted a client certificate and got
+/// none, or did not accept the one it got. BoringSSL names a received
+/// alert `…_ALERT_…`; a certificate the app itself refuses is
+/// `CERTIFICATE_VERIFY_FAILED` instead. A TLS 1.3 server sends
+/// `certificate_required` (116) for a missing certificate; a TLS 1.2
+/// server, such as Go's (Caddy, Traefik) or OpenSSL's (HAProxy),
+/// `handshake_failure` (40).
+const _clientCertificateAlerts = [
+  'ALERT_CERTIFICATE_REQUIRED',
+  'ALERT_HANDSHAKE_FAILURE',
+  'ALERT_BAD_CERTIFICATE',
+  'ALERT_UNSUPPORTED_CERTIFICATE',
+  'ALERT_CERTIFICATE_REVOKED',
+  'ALERT_CERTIFICATE_EXPIRED',
+  'ALERT_CERTIFICATE_UNKNOWN',
+  'ALERT_UNKNOWN_CA',
+  'ALERT_ACCESS_DENIED',
+];
+
+/// Whether [text], the text of a TLS or HTTP exception, names a TLS alert
+/// in which the server asks for a client certificate or refuses one.
+bool isClientCertificateAlert(String text) =>
+    _clientCertificateAlerts.any(text.contains);
+
+/// Whether an HTML answer with [status] and body [text] is nginx refusing
+/// a request without a client certificate it accepts: with
+/// `ssl_verify_client on` it completes the handshake and answers 400 "No
+/// required SSL certificate was sent" or "The SSL certificate error".
+bool isClientCertificateRefusal(int status, String? text) =>
+    status == 400 &&
+    text != null &&
+    (text.contains('No required SSL certificate was sent') ||
+        text.contains('The SSL certificate error'));
+
 /// Maps a dio transport [DioException] to its [InstanceError].
 InstanceError mapDioException(DioException e) {
   final cause = e.error;
   final description = describeDioCause(e);
+  if (isClientCertificateAlert('$cause')) {
+    return ClientCertificateRequiredError(cause: description);
+  }
   if (cause is HandshakeException || cause is TlsException) {
     return CertificateError(cause: description);
   }

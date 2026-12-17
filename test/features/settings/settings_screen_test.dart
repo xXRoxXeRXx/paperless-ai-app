@@ -12,6 +12,7 @@ import 'package:paperless_ai/core/theme/accent_picker.dart';
 import 'package:paperless_ai/core/theme/app_theme.dart';
 import 'package:paperless_ai/core/theme/app_tokens.dart';
 
+import '../../support/client_certificates.dart';
 import '../../support/app_shell.dart';
 import '../../support/fake_app_cache.dart';
 import '../../support/fake_app_log_store.dart';
@@ -443,6 +444,30 @@ void main() {
       expect(find.textContaining('Basic secret'), findsNothing);
     });
 
+    testWidgets('the Instance page shows the Client Certificate by subject '
+        'and expiry only', (tester) async {
+      tallScreen(tester);
+      final certificate = (await tester.runAsync(testClientCertificate))!;
+      await startConnected(
+        tester,
+        store: FakeCredentialStore(
+          Credentials(
+            url: InstanceUrl.parse(FakeInstance.baseUrl),
+            apiKey: FakeInstance.validKey,
+            clientCertificate: certificate,
+          ),
+        ),
+      );
+      await openInstance(tester);
+
+      expect(find.text('Client certificate'), findsOneWidget);
+      expect(
+        find.textContaining('$testCertificateSubject · Valid until'),
+        findsOneWidget,
+      );
+      expect(find.textContaining(testCertificatePassword), findsNothing);
+    });
+
     testWidgets('the Instance page has no Proxy Headers row without them', (
       tester,
     ) async {
@@ -451,6 +476,7 @@ void main() {
       await openInstance(tester);
 
       expect(find.text('Proxy headers'), findsNothing);
+      expect(find.text('Client certificate'), findsNothing);
     });
 
     testWidgets(

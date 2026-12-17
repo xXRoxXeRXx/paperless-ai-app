@@ -18,11 +18,11 @@ Future<void> main() async {
   // Read once at start: a CA installed later is trusted after a restart.
   final userCertificates = await const DeviceTrustStoreChannel()
       .userCertificates();
-  final httpAdapters = trustingHttpAdapters(
+  final httpAdapters = instanceHttpAdapters(
     userCertificates,
     onSkipped: (error) => logger.warning(
       'instance',
-      'skipped a user CA certificate (${error.runtimeType})',
+      'skipped a certificate (${error.runtimeType})',
     ),
   );
 
@@ -31,8 +31,7 @@ Future<void> main() async {
       overrides: [
         appLogStoreProvider.overrideWithValue(logStore),
         appLoggerProvider.overrideWithValue(logger),
-        if (httpAdapters != null)
-          instanceHttpAdapterFactoryProvider.overrideWithValue(httpAdapters),
+        instanceHttpAdapterFactoryProvider.overrideWithValue(httpAdapters),
       ],
       child: const PaperlessAiApp(),
     ),

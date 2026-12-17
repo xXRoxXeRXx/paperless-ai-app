@@ -70,6 +70,18 @@ ResponseBody _json(int status, String body) => ResponseBody.fromString(
   },
 );
 
+/// What nginx answers with `ssl_verify_client on` and no certificate.
+ResponseBody _nginxNoCertificate() => ResponseBody.fromString(
+  '<html><head><title>400 No required SSL certificate was sent</title>'
+  '</head><body><center><h1>400 Bad Request</h1></center><center>No '
+  'required SSL certificate was sent</center><hr><center>nginx</center>'
+  '</body></html>',
+  400,
+  headers: {
+    Headers.contentTypeHeader: ['text/html'],
+  },
+);
+
 ResponseBody _html() => ResponseBody.fromString(
   '<html><body>Sign in</body></html>',
   200,
@@ -86,6 +98,19 @@ void main() {
     protocol: const _TestProtocol(),
     httpAdapter: adapter,
   );
+
+  test('nginx asking for a client certificate is said so', () async {
+    final client = transport(_Adapter((_) => _nginxNoCertificate()));
+
+    await expectLater(
+      client.send('GET', '/api/session'),
+      throwsA(isA<ClientCertificateRequiredError>()),
+    );
+    await expectLater(
+      client.getBinary('/api/file'),
+      throwsA(isA<ClientCertificateRequiredError>()),
+    );
+  });
 
   setUp(() async {
     temp = await Directory.systemTemp.createTemp('instance_transport_test');

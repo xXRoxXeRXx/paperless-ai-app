@@ -70,6 +70,8 @@ class Account {
     'keyOrigin': credentials.keyOrigin.name,
     if (credentials.proxyHeaders.isNotEmpty)
       'proxyHeaders': credentials.proxyHeaders.toJson(),
+    if (credentials.clientCertificate case final certificate?)
+      'clientCertificate': certificate.toJson(),
     if (username != null) 'username': username,
     if (displayName != null) 'displayName': displayName,
   };
@@ -93,6 +95,10 @@ class Account {
             instanceType: InstanceType.fromName(json['instanceType']),
             // Missing on Accounts stored before Proxy Headers existed.
             proxyHeaders: ProxyHeaders.stored(json['proxyHeaders']),
+            // Missing on Accounts without one.
+            clientCertificate: ClientCertificate.stored(
+              json['clientCertificate'],
+            ),
             // Missing on Accounts stored before pasted API Keys existed.
             keyOrigin: KeyOrigin.fromName(json['keyOrigin']),
           ),

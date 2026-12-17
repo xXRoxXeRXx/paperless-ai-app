@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +10,8 @@ import 'package:paperless_ai/core/widgets/app_list_item.dart';
 import 'package:paperless_ai/core/widgets/app_outlined_text_field.dart';
 import 'package:paperless_ai/core/widgets/app_tonal_icon.dart';
 
+import '../../support/client_certificates.dart';
+import '../../support/fake_client_certificate_picker.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/test_app.dart';
@@ -609,6 +614,151 @@ void main() {
       ..signInRetryAfterSeconds = 42;
     await _signIn(tester, button: 'Anmelden');
     expect(find.textContaining('in 42 Sekunden'), findsOneWidget);
+  });
+
+  group('Client Certificate', () {
+    Future<void> openAdvancedOptions(WidgetTester tester, String label) async {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('is picked, opened with its password, shown with subject '
+        'and expiry, and kept with the Account', (tester) async {
+      final certificate = (await tester.runAsync(testClientCertificate))!;
+      final store = FakeCredentialStore();
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        store: store,
+        overrides: clientCertificateOverrides(certificate),
+      );
+      await _openConnectFlow(tester);
+      await openAdvancedOptions(tester, 'Advanced sign-in options');
+
+      expect(find.text('Client certificate'), findsOneWidget);
+      expect(find.textContaining('mutual TLS'), findsOneWidget);
+      await tapVisible(tester, find.text('Choose certificate file'));
+
+      final password = _textFieldLabeled('Certificate password');
+      expect(password, findsOneWidget);
+      expect(find.text('device.p12'), findsOneWidget);
+      expect(
+        tester
+            .widget<EditableText>(
+              find.descendant(
+                of: password,
+                matching: find.byType(EditableText),
+              ),
+            )
+            .obscureText,
+        isTrue,
+      );
+
+      await tester.enterText(password, 'wrong');
+      await tapVisible(tester, find.text('Use certificate'));
+      expect(
+        find.text('The password does not open this certificate file.'),
+        findsOneWidget,
+      );
+
+      await tester.enterText(password, testCertificatePassword);
+      await tapVisible(tester, find.text('Use certificate'));
+      expect(find.text(testCertificateSubject), findsOneWidget);
+      expect(find.textContaining('Valid until'), findsOneWidget);
+      expect(find.textContaining('does not open'), findsNothing);
+      expect(_textFieldLabeled('Certificate password'), findsNothing);
+
+      await tester.enterText(_urlField, FakeInstance.baseUrl);
+      await tester.testTextInput.receiveAction(TextInputAction.next);
+      await tester.pumpAndSettle();
+      expect(find.text('Step 2 of 2'), findsOneWidget);
+      await _signIn(tester);
+
+      expect(store.stored!.clientCertificate, same(certificate));
+    });
+
+    testWidgets('a picked file is checked on Next, and can be removed', (
+      tester,
+    ) async {
+      final certificate = (await tester.runAsync(testClientCertificate))!;
+      final instance = FakeInstance();
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        instance: instance,
+        overrides: clientCertificateOverrides(certificate),
+      );
+      await _openConnectFlow(tester);
+      await openAdvancedOptions(tester, 'Advanced sign-in options');
+      await tapVisible(tester, find.text('Choose certificate file'));
+
+      await tester.enterText(_urlField, FakeInstance.baseUrl);
+      await tester.testTextInput.receiveAction(TextInputAction.next);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('The password does not open this certificate file.'),
+        findsOneWidget,
+      );
+      expect(instance.requests, isEmpty);
+
+      await tapVisible(tester, find.byTooltip('Remove certificate'));
+      expect(_textFieldLabeled('Certificate password'), findsNothing);
+      expect(find.textContaining('does not open'), findsNothing);
+      expect(find.text('Choose certificate file'), findsOneWidget);
+    });
+
+    testWidgets('a server asking for one says so and opens the advanced '
+        'options', (tester) async {
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        httpAdapter: _TlsAlertAdapter(),
+      );
+      await _openConnectFlow(tester);
+
+      await _enterUrl(tester, FakeInstance.baseUrl);
+
+      expect(
+        find.textContaining('The server asks for a client certificate'),
+        findsOneWidget,
+      );
+      expect(find.text('Choose certificate file'), findsOneWidget);
+    });
+
+    testWidgets('is translated to German', (tester) async {
+      final certificate = (await tester.runAsync(testClientCertificate))!;
+      await pumpTestApp(
+        tester,
+        locale: const Locale('de'),
+        overrides: clientCertificateOverrides(certificate),
+      );
+      await tester.tap(find.text('Mit einer Instanz verbinden'));
+      await tester.pumpAndSettle();
+      await openAdvancedOptions(tester, 'Erweiterte Anmeldeoptionen');
+
+      expect(find.text('Client-Zertifikat'), findsOneWidget);
+      await tapVisible(tester, find.text('Zertifikatsdatei wählen'));
+      final password = _textFieldLabeled('Zertifikatspasswort');
+      await tester.enterText(password, 'falsch');
+      await tapVisible(tester, find.text('Zertifikat verwenden'));
+      expect(
+        find.text('Das Passwort öffnet diese Zertifikatsdatei nicht.'),
+        findsOneWidget,
+      );
+
+      await tester.enterText(password, testCertificatePassword);
+      await tapVisible(tester, find.text('Zertifikat verwenden'));
+      expect(find.text(testCertificateSubject), findsOneWidget);
+      expect(find.textContaining('Gültig bis'), findsOneWidget);
+      expect(find.byTooltip('Zertifikat entfernen'), findsOneWidget);
+    });
   });
 
   group('pasted API Key', () {
@@ -1336,4 +1486,22 @@ void main() {
     expect(passwordField().obscureText, isTrue);
     expect(find.byTooltip('Show password'), findsOneWidget);
   });
+}
+
+/// Fails every request the way Dart's TLS does when a server requires a
+/// client certificate and got none (TLS 1.3, Go's TLS server).
+class _TlsAlertAdapter implements HttpClientAdapter {
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) => Future.error(
+    const HttpException(
+      'TLSV1_ALERT_CERTIFICATE_REQUIRED(tls_record.cc:491) error 268436572',
+    ),
+  );
+
+  @override
+  void close({bool force = false}) {}
 }

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Connect to an Instance behind a server that requires a client certificate (mutual TLS), such as nginx, Caddy, Traefik or HAProxy with client authentication. Under Advanced sign-in options, Client certificate takes a PKCS#12 file (.p12 or .pfx) and its password, checks it on the device and shows its subject and expiry. The app presents it in every connection to the Instance and keeps it in the device's secure storage; the Instance page shows its subject and expiry. When the server asks for a certificate, the connect screen says so and opens the options (#265).
+
 ## [0.11.0] - 2026-12-15
 
 ### Added

@@ -1,7 +1,9 @@
+import '../instance/client_certificate.dart';
 import '../instance/instance_type.dart';
 import '../instance/instance_url.dart';
 import '../instance/proxy_headers.dart';
 
+export '../instance/client_certificate.dart' show ClientCertificate;
 export '../instance/instance_type.dart';
 export '../instance/proxy_headers.dart' show ProxyHeaders;
 
@@ -23,13 +25,15 @@ enum KeyOrigin {
 
 /// What the app needs to talk to one Instance: its URL, its Instance Type,
 /// the secret (an API Key on Paperless-AI, an API Token on Paperless-ngx)
-/// and the Proxy Headers a reverse proxy in front of it checks.
+/// and what a reverse proxy in front of it checks: Proxy Headers and a
+/// Client Certificate.
 class Credentials {
   const Credentials({
     required this.url,
     required this.apiKey,
     this.instanceType = InstanceType.paperlessAi,
     this.proxyHeaders = ProxyHeaders.none,
+    this.clientCertificate,
     this.keyOrigin = KeyOrigin.issued,
   });
 
@@ -45,6 +49,10 @@ class Credentials {
   /// store read them.
   final ProxyHeaders proxyHeaders;
 
+  /// Presented in every TLS handshake with the Instance; null when the
+  /// Account has none. Its file and password are secret as well.
+  final ClientCertificate? clientCertificate;
+
   final KeyOrigin keyOrigin;
 
   /// Whether signing out or replacing these credentials revokes the API
@@ -54,9 +62,11 @@ class Credentials {
   bool get revocable =>
       instanceType == InstanceType.paperlessAi && keyOrigin == KeyOrigin.issued;
 
-  /// Never prints the API Key or a Proxy Header's value.
+  /// Never prints the API Key, a Proxy Header's value or the Client
+  /// Certificate's file or password.
   @override
   String toString() =>
       'Credentials($url, ${instanceType.name}, ${keyOrigin.name} apiKey: '
-      '<redacted>, $proxyHeaders)';
+      '<redacted>, $proxyHeaders'
+      '${clientCertificate == null ? '' : ', $clientCertificate'})';
 }

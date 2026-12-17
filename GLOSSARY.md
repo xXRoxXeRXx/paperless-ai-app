@@ -82,6 +82,10 @@ _Avoid_: Extra field, attribute, property
 A request header the user enters for an Account, sent with every request to its Instance so a reverse proxy in front of the Instance (such as Authelia or Cloudflare Access) lets the app through. Stored with the API Key or API Token; the Instance itself never reads it.
 _Avoid_: Custom header, extra header, proxy auth
 
+**Client Certificate**:
+A certificate with its private key (a PKCS#12 file and its password) that the user picks for an Account; the app presents it in every TLS handshake with its Instance, so a server in front of the Instance that requires mutual TLS lets the app through. Stored with the API Key or API Token; the Instance page shows only its subject and expiry.
+_Avoid_: mTLS certificate, client cert, identity, device certificate
+
 **API Key**:
 A personal, revocable credential issued by a Paperless-AI Instance that authorises the app to act with a limited set of permissions. The app gets one from a sign-in, or the user creates one in the web UI and pastes it. The app revokes only keys it was issued (on sign-out, or when signing in again as the same user replaces the Account), never one the user pasted, which may be in use elsewhere.
 _Avoid_: Token (that is the API Token of Paperless-ngx), password

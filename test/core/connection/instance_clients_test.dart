@@ -4,6 +4,7 @@ import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/search_history/search_history_controller.dart';
 
+import '../../support/client_certificates.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_ngx_instance.dart';
 import '../../support/test_container.dart';
@@ -15,6 +16,51 @@ final _ngxCredentials = Credentials(
 );
 
 void main() {
+  test('the clients of an Account present its Client Certificate', () async {
+    final certificate = await testClientCertificate();
+    final presented = <ClientCertificate?>[];
+    final ngx = FakeNgxInstance();
+    final container = testContainer(
+      httpAdapter: ngx,
+      presentedCertificates: presented,
+      store: FakeCredentialStore(
+        Credentials(
+          url: InstanceUrl.parse(FakeNgxInstance.baseUrl),
+          apiKey: FakeNgxInstance.validToken,
+          instanceType: InstanceType.paperlessNgx,
+          clientCertificate: certificate,
+        ),
+      ),
+    );
+    await container.read(connectionControllerProvider.future);
+
+    container.read(paperlessNgxClientProvider);
+
+    expect(presented, isNotEmpty);
+    expect(presented, everyElement(same(certificate)));
+  });
+
+  test('the Paperless-AI client presents the Client Certificate too', () async {
+    final certificate = await testClientCertificate();
+    final presented = <ClientCertificate?>[];
+    final container = testContainer(
+      presentedCertificates: presented,
+      store: FakeCredentialStore(
+        Credentials(
+          url: fakeInstanceCredentials.url,
+          apiKey: fakeInstanceCredentials.apiKey,
+          clientCertificate: certificate,
+        ),
+      ),
+    );
+    await container.read(connectionControllerProvider.future);
+
+    container.read(instanceClientProvider);
+
+    expect(presented, isNotEmpty);
+    expect(presented, everyElement(same(certificate)));
+  });
+
   test('a Paperless-AI Account gets the Paperless-AI client only', () async {
     final container = testContainer(
       store: FakeCredentialStore(fakeInstanceCredentials),

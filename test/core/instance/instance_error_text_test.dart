@@ -8,6 +8,38 @@ void main() {
   final en = AppLocalizationsEn();
   final de = AppLocalizationsDe();
 
+  group('Client Certificate', () {
+    test('every problem has its own text, in English and German', () {
+      final texts = {
+        for (final problem in ClientCertificateProblem.values)
+          instanceErrorText(en, InvalidClientCertificateError(problem)),
+      };
+      final german = {
+        for (final problem in ClientCertificateProblem.values)
+          instanceErrorText(de, InvalidClientCertificateError(problem)),
+      };
+
+      expect(texts, hasLength(ClientCertificateProblem.values.length));
+      expect(german, hasLength(ClientCertificateProblem.values.length));
+      expect(
+        instanceErrorText(
+          en,
+          const InvalidClientCertificateError(
+            ClientCertificateProblem.wrongPassword,
+          ),
+        ),
+        'The password does not open this certificate file.',
+      );
+    });
+
+    test('a server asking for one points to the Client certificate', () {
+      const error = ClientCertificateRequiredError();
+
+      expect(instanceErrorText(en, error), contains('Client certificate'));
+      expect(instanceErrorText(de, error), contains('Client-Zertifikat'));
+    });
+  });
+
   group('instanceErrorText for 5xx responses', () {
     for (final status in [502, 503, 504]) {
       test(

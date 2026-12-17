@@ -239,6 +239,80 @@ void main() {
     );
   });
 
+  group('a server asking for a client certificate', () {
+    final options = RequestOptions(path: '/api/session');
+
+    // What Dart's TLS reported against Go's TLS server (Caddy, Traefik)
+    // with client authentication required.
+    const alerts = {
+      'TLS 1.3, no certificate': HttpException(
+        'TLSV1_ALERT_CERTIFICATE_REQUIRED(../../third_party/boringssl/src/'
+        'ssl/tls_record.cc:491) error 268436572',
+      ),
+      'TLS 1.3, untrusted certificate': HttpException(
+        'TLSV1_ALERT_UNKNOWN_CA(../../third_party/boringssl/src/ssl/'
+        'tls_record.cc:491) error 268436504',
+      ),
+      'TLS 1.2, no certificate': HandshakeException(
+        'Handshake error in client',
+        OSError(
+          'SSLV3_ALERT_HANDSHAKE_FAILURE(../../third_party/boringssl/src/'
+          'ssl/tls_record.cc:491)',
+        ),
+      ),
+      'TLS 1.2, untrusted certificate': HandshakeException(
+        'Handshake error in client',
+        OSError('TLSV1_ALERT_UNKNOWN_CA(tls_record.cc:491)'),
+      ),
+    };
+
+    alerts.forEach((name, error) {
+      test('maps the alert to ClientCertificateRequiredError: $name', () {
+        expect(
+          mapDioException(DioException(requestOptions: options, error: error)),
+          isA<ClientCertificateRequiredError>(),
+        );
+      });
+    });
+
+    test('an untrusted server certificate stays a CertificateError', () {
+      expect(
+        mapDioException(
+          DioException(
+            requestOptions: options,
+            error: const HandshakeException(
+              'Handshake error in client',
+              OSError('CERTIFICATE_VERIFY_FAILED: unable to get local issuer'),
+            ),
+          ),
+        ),
+        isA<CertificateError>(),
+      );
+    });
+
+    test('nginx refusing a request without a certificate is recognised', () {
+      expect(
+        isClientCertificateRefusal(
+          400,
+          '<center>No required SSL certificate was sent</center>',
+        ),
+        isTrue,
+      );
+      expect(
+        isClientCertificateRefusal(
+          400,
+          '<center>The SSL certificate error</center>',
+        ),
+        isTrue,
+      );
+      expect(isClientCertificateRefusal(400, '<h1>Bad Request</h1>'), isFalse);
+      expect(
+        isClientCertificateRefusal(403, 'No required SSL certificate was sent'),
+        isFalse,
+      );
+    });
+  });
+
   group('error body decoding', () {
     test(
       'decodeErrorBytes caps oversized payloads at maxInstanceErrorBodyBytes',

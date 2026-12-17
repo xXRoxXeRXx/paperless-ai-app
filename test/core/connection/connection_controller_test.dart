@@ -17,6 +17,7 @@ import 'package:paperless_ai/core/logging/app_log.dart';
 import 'package:paperless_ai/core/search_history/search_history_store.dart';
 import 'package:paperless_ai/core/upload/upload_queue_store.dart';
 
+import '../../support/client_certificates.dart';
 import '../../support/fake_app_cache.dart';
 import '../../support/fake_app_lock.dart';
 import '../../support/fake_app_log_store.dart';
@@ -482,6 +483,40 @@ void main() {
 
       expect(container.read(instanceClientProvider), same(client));
     });
+  });
+
+  test('a sign-in with a Client Certificate presents it in every request, '
+      'keeps it with the Account, and signing out removes it', () async {
+    final certificate = await testClientCertificate();
+    final presented = <ClientCertificate?>[];
+    final container = testContainer(
+      instance: instance,
+      store: store,
+      presentedCertificates: presented,
+    );
+    await container.read(connectionControllerProvider.future);
+    final controller = container.read(connectionControllerProvider.notifier);
+
+    final type = await controller.checkInstance(
+      credentials.url,
+      clientCertificate: certificate,
+    );
+    await controller.signIn(
+      url: credentials.url,
+      username: FakeInstance.validUsername,
+      password: FakeInstance.validPassword,
+      clientCertificate: certificate,
+    );
+    container.read(instanceClientProvider);
+
+    expect(type, InstanceType.paperlessAi);
+    expect(presented, isNotEmpty);
+    expect(presented, everyElement(same(certificate)));
+    expect(store.stored!.clientCertificate, same(certificate));
+
+    await controller.disconnect();
+
+    expect(store.accounts.accounts, isEmpty);
   });
 
   group('disconnect Instance sign-out', () {

@@ -17,6 +17,15 @@ String instanceErrorText(
     ProxyHeaderProblem.duplicateName => l10n.errorProxyHeaderDuplicate(name),
     ProxyHeaderProblem.invalidValue => l10n.errorProxyHeaderInvalidValue(name),
   },
+  InvalidClientCertificateError(:final problem) => switch (problem) {
+    ClientCertificateProblem.unreadable =>
+      l10n.errorClientCertificateUnreadable,
+    ClientCertificateProblem.wrongPassword =>
+      l10n.errorClientCertificateWrongPassword,
+    ClientCertificateProblem.noPrivateKey =>
+      l10n.errorClientCertificateNoPrivateKey,
+  },
+  ClientCertificateRequiredError() => l10n.errorClientCertificateRequired,
   UnreachableError() => l10n.errorUnreachable,
   CertificateError() => l10n.errorCertificate,
   TimeoutError() => l10n.errorTimeout,

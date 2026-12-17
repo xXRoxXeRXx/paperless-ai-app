@@ -107,27 +107,27 @@ void main() {
     });
   });
 
-  group('trustingHttpAdapters', () {
+  group('instanceHttpAdapters', () {
     test('is null without user certificates, so dio keeps its default', () {
-      expect(trustingHttpAdapters(const []), isNull);
+      expect(instanceHttpAdapters(const [])(null), isNull);
     });
 
     test('skips a certificate it cannot read and reports it', () {
       final skipped = <Object>[];
 
-      final adapters = trustingHttpAdapters([
+      final adapters = instanceHttpAdapters([
         Uint8List.fromList([1, 2, 3]),
         _caDer(),
       ], onSkipped: skipped.add);
 
-      expect(adapters, isNotNull);
+      expect(adapters(null), isNotNull);
       expect(skipped, hasLength(1));
     });
 
     test('makes a new adapter for every client', () {
-      final adapters = trustingHttpAdapters([_caDer()])!;
+      final adapters = instanceHttpAdapters([_caDer()]);
 
-      expect(identical(adapters(), adapters()), isFalse);
+      expect(identical(adapters(null), adapters(null)), isFalse);
     });
   });
 
@@ -176,7 +176,7 @@ void main() {
       final client = InstanceClient(
         url: url,
         apiKey: 'key',
-        httpAdapter: trustingHttpAdapters([_caDer()])!(),
+        httpAdapter: instanceHttpAdapters([_caDer()])(null),
       );
 
       expect(await client.getJson('/api/session'), {'ok': true});
@@ -185,11 +185,11 @@ void main() {
     // #254: the connect flow closes its probe client; the next client
     // must still reach the Instance.
     test('a closed client does not cut off the next one', () async {
-      final adapters = trustingHttpAdapters([_caDer()])!;
+      final adapters = instanceHttpAdapters([_caDer()]);
       final probe = InstanceClient(
         url: url,
         apiKey: 'key',
-        httpAdapter: adapters(),
+        httpAdapter: adapters(null),
       );
       expect(await probe.getJson('/api/session'), {'ok': true});
       probe.close();
@@ -197,7 +197,7 @@ void main() {
       final next = InstanceClient(
         url: url,
         apiKey: 'key',
-        httpAdapter: adapters(),
+        httpAdapter: adapters(null),
       );
 
       expect(await next.getJson('/api/session'), {'ok': true});
@@ -208,7 +208,7 @@ void main() {
       final client = InstanceClient(
         url: url,
         apiKey: 'key',
-        httpAdapter: trustingHttpAdapters([other])!(),
+        httpAdapter: instanceHttpAdapters([other])(null),
       );
 
       await expectLater(

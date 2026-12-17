@@ -7,6 +7,7 @@ import 'package:paperless_ai/core/cache/app_cache.dart';
 import 'package:paperless_ai/core/chat_history/chat_history_store.dart';
 import 'package:paperless_ai/core/clock/now.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
+import 'package:paperless_ai/core/instance/client_certificate.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/logging/app_log.dart';
 import 'package:paperless_ai/core/notifications/local_notifications.dart';
@@ -39,9 +40,13 @@ import 'fake_upload_staging_store.dart';
 ///
 /// [cache], [history] and [uploadStaging] stand for every Account's store,
 /// unless [accountStores] gives each Account its own.
+///
+/// [presentedCertificates] collects the Client Certificate (or null) of
+/// every Instance client made, in order.
 ProviderContainer testContainer({
   FakeInstance? instance,
   HttpClientAdapter? httpAdapter,
+  List<ClientCertificate?>? presentedCertificates,
   FakeCredentialStore? store,
   FakeAppCache? cache,
   FakeShareService? share,
@@ -64,6 +69,7 @@ ProviderContainer testContainer({
   final container = ProviderContainer(
     overrides: testOverrides(
       httpAdapter: httpAdapter ?? instance,
+      presentedCertificates: presentedCertificates,
       store: store,
       cache: cache,
       share: share,
@@ -89,6 +95,7 @@ ProviderContainer testContainer({
 /// fresh fake unless given. [overrides] come last.
 List<Override> testOverrides({
   HttpClientAdapter? httpAdapter,
+  List<ClientCertificate?>? presentedCertificates,
   FakeCredentialStore? store,
   FakeAppCache? cache,
   FakeShareService? share,
@@ -106,7 +113,7 @@ List<Override> testOverrides({
 }) => [
   // One fake for every client, so it keeps its state across them.
   instanceHttpAdapterFactoryProvider.overrideWithValue(
-    _sameAdapter(httpAdapter ?? FakeInstance()),
+    _sameAdapter(httpAdapter ?? FakeInstance(), presentedCertificates),
   ),
   credentialStoreProvider.overrideWithValue(store ?? FakeCredentialStore()),
   ...accountStoreOverrides(
@@ -159,5 +166,10 @@ List<Override> accountStoreOverrides({
   ];
 }
 
-HttpClientAdapter Function() _sameAdapter(HttpClientAdapter adapter) =>
-    () => adapter;
+InstanceHttpAdapterFactory _sameAdapter(
+  HttpClientAdapter adapter,
+  List<ClientCertificate?>? presented,
+) => (certificate) {
+  presented?.add(certificate);
+  return adapter;
+};

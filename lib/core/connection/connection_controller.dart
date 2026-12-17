@@ -115,12 +115,15 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   Future<T> _withClient<T>(
     InstanceUrl url,
     ProxyHeaders proxyHeaders,
+    ClientCertificate? clientCertificate,
     Future<T> Function(InstanceClient client) run,
   ) async {
     final client = InstanceClient(
       url: url,
       proxyHeaders: proxyHeaders,
-      httpAdapter: ref.read(instanceHttpAdapterFactoryProvider)?.call(),
+      httpAdapter: ref.read(instanceHttpAdapterFactoryProvider)(
+        clientCertificate,
+      ),
       onError: _instanceErrorLogger(ref.read(appLoggerProvider)),
     );
     try {
@@ -136,7 +139,9 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   ) async {
     final client = InstanceClient.forCredentials(
       credentials,
-      httpAdapter: ref.read(instanceHttpAdapterFactoryProvider)?.call(),
+      httpAdapter: ref.read(instanceHttpAdapterFactoryProvider)(
+        credentials.clientCertificate,
+      ),
       onError: _instanceErrorLogger(ref.read(appLoggerProvider)),
     );
     try {
@@ -149,6 +154,7 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   Future<T> _withNgxClient<T>(
     InstanceUrl url,
     ProxyHeaders proxyHeaders,
+    ClientCertificate? clientCertificate,
     String? token,
     Future<T> Function(PaperlessNgxClient client) run,
   ) async {
@@ -156,7 +162,9 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
       url: url,
       token: token,
       proxyHeaders: proxyHeaders,
-      httpAdapter: ref.read(instanceHttpAdapterFactoryProvider)?.call(),
+      httpAdapter: ref.read(instanceHttpAdapterFactoryProvider)(
+        clientCertificate,
+      ),
       onError: _instanceErrorLogger(ref.read(appLoggerProvider)),
     );
     try {
@@ -169,12 +177,15 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   Future<T> _withNgxHeadless<T>(
     InstanceUrl url,
     ProxyHeaders proxyHeaders,
+    ClientCertificate? clientCertificate,
     Future<T> Function(PaperlessNgxHeadless headless) run,
   ) async {
     final headless = PaperlessNgxHeadless(
       url: url,
       proxyHeaders: proxyHeaders,
-      httpAdapter: ref.read(instanceHttpAdapterFactoryProvider)?.call(),
+      httpAdapter: ref.read(instanceHttpAdapterFactoryProvider)(
+        clientCertificate,
+      ),
       onError: _instanceErrorLogger(ref.read(appLoggerProvider)),
     );
     try {
@@ -190,7 +201,13 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   Future<List<NgxSsoProvider>> fetchPaperlessNgxSsoProviders(
     InstanceUrl url, {
     ProxyHeaders proxyHeaders = ProxyHeaders.none,
-  }) => _withNgxHeadless(url, proxyHeaders, (h) => h.fetchProviders());
+    ClientCertificate? clientCertificate,
+  }) => _withNgxHeadless(
+    url,
+    proxyHeaders,
+    clientCertificate,
+    (h) => h.fetchProviders(),
+  );
 
   /// Signs in to the Paperless-ngx Instance at [url] with single sign-on
   /// at [provider] (ADR 0006): the user signs in at the provider in the
@@ -207,46 +224,54 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     required InstanceUrl url,
     required NgxSsoProvider provider,
     ProxyHeaders proxyHeaders = ProxyHeaders.none,
+    ClientCertificate? clientCertificate,
   }) async {
-    final outcome = await _withNgxHeadless(url, proxyHeaders, (headless) async {
-      final scope =
-          await headless.fetchScope(provider.id) ?? 'openid profile email';
-      final idp = IdentityProviderClient(
-        httpAdapter: ref.read(instanceHttpAdapterFactoryProvider)?.call(),
-      );
-      final String idToken;
-      try {
-        final endpoints = await idp.fetchDiscovery(
-          provider.openIdConfigurationUrl,
+    final outcome = await _withNgxHeadless(
+      url,
+      proxyHeaders,
+      clientCertificate,
+      (headless) async {
+        final scope =
+            await headless.fetchScope(provider.id) ?? 'openid profile email';
+        // The identity provider is no part of the Instance: it gets no
+        // Client Certificate.
+        final idp = IdentityProviderClient(
+          httpAdapter: ref.read(instanceHttpAdapterFactoryProvider)(null),
         );
-        final pkce = SsoPkce.create();
-        final callback = await ref
-            .read(ssoBrowserProvider)
-            .signIn(
-              ssoAuthorizationUrl(
-                authorizationEndpoint: endpoints.authorization,
-                provider: provider,
-                scope: scope,
-                pkce: pkce,
-              ),
-            );
-        idToken = await idp.exchangeCode(
-          tokenEndpoint: endpoints.token,
+        final String idToken;
+        try {
+          final endpoints = await idp.fetchDiscovery(
+            provider.openIdConfigurationUrl,
+          );
+          final pkce = SsoPkce.create();
+          final callback = await ref
+              .read(ssoBrowserProvider)
+              .signIn(
+                ssoAuthorizationUrl(
+                  authorizationEndpoint: endpoints.authorization,
+                  provider: provider,
+                  scope: scope,
+                  pkce: pkce,
+                ),
+              );
+          idToken = await idp.exchangeCode(
+            tokenEndpoint: endpoints.token,
+            clientId: provider.clientId,
+            code: ssoCodeFromCallback(callback, pkce),
+            verifier: pkce.verifier,
+          );
+        } finally {
+          idp.close();
+        }
+        return headless.signInWithIdToken(
+          providerId: provider.id,
           clientId: provider.clientId,
-          code: ssoCodeFromCallback(callback, pkce),
-          verifier: pkce.verifier,
+          idToken: idToken,
         );
-      } finally {
-        idp.close();
-      }
-      return headless.signInWithIdToken(
-        providerId: provider.id,
-        clientId: provider.clientId,
-        idToken: idToken,
-      );
-    });
+      },
+    );
     if (outcome case NgxSsoSignedIn(:final token)) {
-      await _connectNgxToken(url, token, proxyHeaders);
+      await _connectNgxToken(url, token, proxyHeaders, clientCertificate);
     }
     return outcome;
   }
@@ -261,30 +286,34 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     required String sessionToken,
     required String code,
     ProxyHeaders proxyHeaders = ProxyHeaders.none,
+    ClientCertificate? clientCertificate,
   }) async {
     final token = await _withNgxHeadless(
       url,
       proxyHeaders,
+      clientCertificate,
       (h) => h.confirmTwoFactor(sessionToken: sessionToken, code: code),
     );
-    await _connectNgxToken(url, token, proxyHeaders);
+    await _connectNgxToken(url, token, proxyHeaders, clientCertificate);
   }
 
   Future<void> _connectNgxToken(
     InstanceUrl url,
     String token,
     ProxyHeaders proxyHeaders,
+    ClientCertificate? clientCertificate,
   ) => connect(
     Credentials(
       url: url,
       apiKey: token,
       instanceType: InstanceType.paperlessNgx,
       proxyHeaders: proxyHeaders,
+      clientCertificate: clientCertificate,
     ),
   );
 
-  /// Checks that [url], with [proxyHeaders] for a reverse proxy in front
-  /// of it, reaches a supported Instance without authenticating, and tells
+  /// Checks that [url], with [proxyHeaders] and [clientCertificate] for a
+  /// reverse proxy in front of it, reaches a supported Instance without authenticating, and tells
   /// which Instance Type it is: a set-up
   /// Paperless-AI Instance answers `/api/session`; when nothing there
   /// does, a Paperless-ngx Instance is recognised by its token endpoint.
@@ -297,11 +326,13 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   Future<InstanceType> checkInstance(
     InstanceUrl url, {
     ProxyHeaders proxyHeaders = ProxyHeaders.none,
+    ClientCertificate? clientCertificate,
   }) async {
     try {
       await _withClient(
         url,
         proxyHeaders,
+        clientCertificate,
         (client) => InstanceAuth(client).fetchReachableSession(),
       );
       return InstanceType.paperlessAi;
@@ -309,6 +340,7 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
       final ngx = await _withNgxClient(
         url,
         proxyHeaders,
+        clientCertificate,
         null,
         (client) => PaperlessNgxAuth(client).isPaperlessNgx(),
       );
@@ -319,7 +351,8 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
 
   /// Signs in to the Paperless-ngx Instance at [url] with [username],
   /// [password] and, for a user with two-factor sign-in, [code]. Keeps the
-  /// API Token the Instance hands out as an Account, with [proxyHeaders],
+  /// API Token the Instance hands out as an Account, with [proxyHeaders]
+  /// and [clientCertificate],
   /// and makes it the active one; never persists [password] or [code].
   ///
   /// Returns false, without connecting, when the Instance asks for a
@@ -331,10 +364,12 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     required String password,
     String? code,
     ProxyHeaders proxyHeaders = ProxyHeaders.none,
+    ClientCertificate? clientCertificate,
   }) async {
     final token = await _withNgxClient(
       url,
       proxyHeaders,
+      clientCertificate,
       null,
       (client) =>
           PaperlessNgxAuth(client)
@@ -347,6 +382,7 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
         apiKey: token,
         instanceType: InstanceType.paperlessNgx,
         proxyHeaders: proxyHeaders,
+        clientCertificate: clientCertificate,
       ),
     );
     return true;
@@ -354,25 +390,33 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
 
   /// Signs in to [url] with [username] and [password] using this device's
   /// resolved name, then verifies the issued API Key, keeps only [url],
-  /// [proxyHeaders] and the issued API Key as an Account, and makes it the
+  /// [proxyHeaders], [clientCertificate] and the issued API Key as an
+  /// Account, and makes it the
   /// active one. Never persists [password].
   Future<SignInResult> signIn({
     required InstanceUrl url,
     required String username,
     required String password,
     ProxyHeaders proxyHeaders = ProxyHeaders.none,
+    ClientCertificate? clientCertificate,
   }) async {
     final deviceName = await ref.read(deviceNameProvider.future);
     final result = await _withClient(
       url,
       proxyHeaders,
+      clientCertificate,
       (client) => InstanceAuth(
         client,
       ).signIn(username: username, password: password, deviceName: deviceName),
     );
     if (result case SignInSuccess(:final apiKey)) {
       await _connect(
-        Credentials(url: url, apiKey: apiKey, proxyHeaders: proxyHeaders),
+        Credentials(
+          url: url,
+          apiKey: apiKey,
+          proxyHeaders: proxyHeaders,
+          clientCertificate: clientCertificate,
+        ),
         revokeOnFailure: true,
       );
     }
@@ -386,11 +430,13 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   Future<(bool, String?)> fetchPaperlessAiAppSso(
     InstanceUrl url, {
     ProxyHeaders proxyHeaders = ProxyHeaders.none,
+    ClientCertificate? clientCertificate,
   }) async {
     try {
       final session = await _withClient(
         url,
         proxyHeaders,
+        clientCertificate,
         (client) => InstanceAuth(client).fetchSession(),
       );
       return (session.appSso, session.appSso ? session.ssoLabel : null);
@@ -411,9 +457,12 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   Future<void> signInToPaperlessAiWithSso({
     required InstanceUrl url,
     ProxyHeaders proxyHeaders = ProxyHeaders.none,
+    ClientCertificate? clientCertificate,
   }) async {
     final deviceName = await ref.read(deviceNameProvider.future);
-    final result = await _withClient(url, proxyHeaders, (client) async {
+    final result = await _withClient(url, proxyHeaders, clientCertificate, (
+      client,
+    ) async {
       final auth = InstanceAuth(client);
       final pkce = SsoPkce.create();
       final callback = await ref
@@ -426,29 +475,42 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
       );
     });
     await _connect(
-      Credentials(url: url, apiKey: result.apiKey, proxyHeaders: proxyHeaders),
+      Credentials(
+        url: url,
+        apiKey: result.apiKey,
+        proxyHeaders: proxyHeaders,
+        clientCertificate: clientCertificate,
+      ),
       revokeOnFailure: true,
     );
   }
 
   /// Completes a two-factor sign-in challenge for [url] using the transient
   /// [ticket] and verification [code], then verifies the issued API Key,
-  /// keeps only [url], [proxyHeaders] and the issued API Key as an Account,
+  /// keeps only [url], [proxyHeaders], [clientCertificate] and the issued
+  /// API Key as an Account,
   /// and makes it the active one. Never persists [ticket] or [code].
   Future<void> verifyTwoFactor({
     required InstanceUrl url,
     required String ticket,
     required String code,
     ProxyHeaders proxyHeaders = ProxyHeaders.none,
+    ClientCertificate? clientCertificate,
   }) async {
     final result = await _withClient(
       url,
       proxyHeaders,
+      clientCertificate,
       (client) =>
           InstanceAuth(client).verifyTwoFactor(ticket: ticket, code: code),
     );
     await _connect(
-      Credentials(url: url, apiKey: result.apiKey, proxyHeaders: proxyHeaders),
+      Credentials(
+        url: url,
+        apiKey: result.apiKey,
+        proxyHeaders: proxyHeaders,
+        clientCertificate: clientCertificate,
+      ),
       revokeOnFailure: true,
     );
   }
@@ -537,6 +599,7 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     final user = await _withNgxClient(
       credentials.url,
       credentials.proxyHeaders,
+      credentials.clientCertificate,
       credentials.apiKey,
       (client) => PaperlessNgxAuth(client).fetchUser(),
     );
@@ -752,7 +815,9 @@ final instanceClientProvider = Provider<InstanceClient?>((ref) {
   final logger = ref.watch(appLoggerProvider);
   final client = InstanceClient.forCredentials(
     credentials,
-    httpAdapter: ref.watch(instanceHttpAdapterFactoryProvider)?.call(),
+    httpAdapter: ref.watch(instanceHttpAdapterFactoryProvider)(
+      credentials.clientCertificate,
+    ),
     onError: _instanceErrorLogger(logger),
     now: ref.watch(nowProvider),
   );
@@ -772,7 +837,9 @@ final paperlessNgxClientProvider = Provider<PaperlessNgxClient?>((ref) {
   }
   final client = PaperlessNgxClient.forCredentials(
     credentials,
-    httpAdapter: ref.watch(instanceHttpAdapterFactoryProvider)?.call(),
+    httpAdapter: ref.watch(instanceHttpAdapterFactoryProvider)(
+      credentials.clientCertificate,
+    ),
     onError: _instanceErrorLogger(ref.watch(appLoggerProvider)),
     now: ref.watch(nowProvider),
   );

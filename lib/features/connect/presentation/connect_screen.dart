@@ -4,10 +4,13 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
+import '../../../core/clock/now.dart';
+import '../../../core/credentials/credentials.dart';
 import '../../../core/instance/paperless_ngx_sso.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../data/client_certificate_picker.dart';
 import 'connect_flow_controller.dart';
 import 'connect_sign_in_step.dart';
 import 'connect_two_factor_step.dart';
@@ -45,6 +48,15 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
   /// this screen is open so Change URL offers them again.
   final _proxyHeaders = <ProxyHeaderFields>[];
 
+  /// The Client Certificate file the user picked and has not had checked
+  /// yet; its password goes into [_certificatePasswordController].
+  PickedCertificateFile? _pickedCertificate;
+  final _certificatePasswordController = TextEditingController();
+
+  /// The checked Client Certificate, kept while this screen is open so
+  /// Change URL offers it again.
+  ClientCertificate? _clientCertificate;
+
   ConnectFlowController get _flow =>
       ref.read(connectFlowControllerProvider.notifier);
 
@@ -55,6 +67,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     _passwordController.dispose();
     _twoFactorController.dispose();
     _tokenController.dispose();
+    _certificatePasswordController.dispose();
     for (final fields in _proxyHeaders) {
       fields.dispose();
     }
@@ -72,11 +85,55 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     if (next is! TwoFactorStep) _twoFactorController.clear();
   }
 
-  void _submitUrl() => _flow.submitUrl(
-    _urlController.text,
-    allowLocalHttp: _allowLocalHttp,
-    proxyHeaders: [for (final fields in _proxyHeaders) fields.entry],
-  );
+  /// Checks a picked Client Certificate first, if there is one, then the
+  /// URL with everything under the advanced sign-in options.
+  Future<void> _submitUrl() async {
+    if (_pickedCertificate != null && !await _useCertificate()) return;
+    await _flow.submitUrl(
+      _urlController.text,
+      allowLocalHttp: _allowLocalHttp,
+      proxyHeaders: [for (final fields in _proxyHeaders) fields.entry],
+      clientCertificate: _clientCertificate,
+    );
+  }
+
+  Future<void> _chooseCertificate() async {
+    final picked = await ref.read(clientCertificatePickerProvider).pick();
+    if (picked == null || !mounted) return;
+    setState(() {
+      _pickedCertificate = picked;
+      _clientCertificate = null;
+      _certificatePasswordController.clear();
+    });
+    _flow.urlEdited();
+  }
+
+  /// Checks the picked file with the typed password; returns whether it
+  /// can be used. The file and the password go once it is checked.
+  Future<bool> _useCertificate() async {
+    final picked = _pickedCertificate;
+    if (picked == null) return true;
+    final certificate = await _flow.checkClientCertificate(
+      picked.bytes,
+      _certificatePasswordController.text,
+    );
+    if (certificate == null || !mounted) return false;
+    setState(() {
+      _clientCertificate = certificate;
+      _pickedCertificate = null;
+      _certificatePasswordController.clear();
+    });
+    return true;
+  }
+
+  void _removeCertificate() {
+    setState(() {
+      _clientCertificate = null;
+      _pickedCertificate = null;
+      _certificatePasswordController.clear();
+    });
+    _flow.urlEdited();
+  }
 
   void _addProxyHeader() =>
       setState(() => _proxyHeaders.add(ProxyHeaderFields()));
@@ -200,6 +257,14 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                       proxyHeaders: _proxyHeaders,
                       onAddProxyHeader: _addProxyHeader,
                       onRemoveProxyHeader: _removeProxyHeader,
+                      clientCertificate: _clientCertificate,
+                      pickedCertificateName: _pickedCertificate?.name,
+                      certificatePasswordController:
+                          _certificatePasswordController,
+                      onChooseCertificate: _chooseCertificate,
+                      onUseCertificate: _useCertificate,
+                      onRemoveCertificate: _removeCertificate,
+                      now: ref.watch(nowProvider)(),
                     ),
                     SignInStep() => ConnectSignInStep(
                       flow: flow,

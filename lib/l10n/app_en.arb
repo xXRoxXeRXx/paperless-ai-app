@@ -224,6 +224,64 @@
   "@connectProxyHeaderRemove": {
     "description": "Tooltip of the button that removes one proxy header row."
   },
+  "connectClientCertificate": "Client certificate",
+  "@connectClientCertificate": {
+    "description": "Group in Advanced sign-in options: a certificate file the app presents to the server (mutual TLS). Also the Instance page row showing it."
+  },
+  "connectClientCertificateHelp": "Only if the server in front of your Instance lets in only devices with a certificate (mutual TLS). Choose a PKCS#12 file (.p12 or .pfx) with the certificate and its key. The app presents it in every connection to your Instance and keeps it in the device's secure storage.",
+  "@connectClientCertificateHelp": {
+    "description": "Explanation under the Client certificate group."
+  },
+  "connectClientCertificateChoose": "Choose certificate file",
+  "@connectClientCertificateChoose": {
+    "description": "Button that opens the file picker for a PKCS#12 client certificate file."
+  },
+  "connectClientCertificatePassword": "Certificate password",
+  "@connectClientCertificatePassword": {
+    "description": "Label of the password field for the picked certificate file."
+  },
+  "connectClientCertificateUse": "Use certificate",
+  "@connectClientCertificateUse": {
+    "description": "Button that checks the picked certificate file with the typed password."
+  },
+  "connectClientCertificateRemove": "Remove certificate",
+  "@connectClientCertificateRemove": {
+    "description": "Tooltip of the button that removes the picked or checked client certificate."
+  },
+  "clientCertificateValidUntil": "Valid until {date}",
+  "@clientCertificateValidUntil": {
+    "description": "Expiry of a client certificate that is still valid.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clientCertificateExpired": "Expired on {date}",
+  "@clientCertificateExpired": {
+    "description": "Expiry of a client certificate that is no longer valid.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "errorClientCertificateUnreadable": "This is no certificate file the app can read. Choose a PKCS#12 file (.p12 or .pfx) that holds the certificate and its key.",
+  "@errorClientCertificateUnreadable": {
+    "description": "Error: the picked file is not a readable PKCS#12 file."
+  },
+  "errorClientCertificateWrongPassword": "The password does not open this certificate file.",
+  "@errorClientCertificateWrongPassword": {
+    "description": "Error: wrong password for the picked PKCS#12 file."
+  },
+  "errorClientCertificateNoPrivateKey": "This file holds the certificate but not its private key. Export it again together with the key.",
+  "@errorClientCertificateNoPrivateKey": {
+    "description": "Error: the picked PKCS#12 file has no private key."
+  },
+  "errorClientCertificateRequired": "The server asks for a client certificate and did not accept one from the app. Choose yours under Client certificate in Advanced sign-in options. If you did, check that the server trusts it and that it has not expired.",
+  "@errorClientCertificateRequired": {
+    "description": "Error: the TLS handshake failed because the server requires a client certificate (mutual TLS) or refused the one sent."
+  },
   "connectNext": "Next",
   "@connectNext": {
     "description": "Button that goes to the next step."

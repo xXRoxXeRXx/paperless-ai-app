@@ -59,6 +59,40 @@ final class InvalidProxyHeaderError extends InstanceError {
   String toString() => 'InvalidProxyHeaderError(${problem.name})';
 }
 
+/// What is wrong with a Client Certificate file the user picked.
+enum ClientCertificateProblem {
+  /// The file is no PKCS#12 file the app can read, or its certificate and
+  /// key do not fit together.
+  unreadable,
+
+  /// The password does not open the file.
+  wrongPassword,
+
+  /// The file holds a certificate but no private key.
+  noPrivateKey,
+}
+
+/// A Client Certificate file cannot be used. Carries neither the file nor
+/// its password.
+final class InvalidClientCertificateError extends InstanceError {
+  const InvalidClientCertificateError(this.problem);
+
+  final ClientCertificateProblem problem;
+
+  @override
+  String toString() => 'InvalidClientCertificateError(${problem.name})';
+}
+
+/// The server in front of the Instance asked for a client certificate
+/// during the TLS handshake and got none, or refused the one the app
+/// presented (mutual TLS).
+final class ClientCertificateRequiredError extends InstanceError {
+  const ClientCertificateRequiredError({this.cause});
+
+  /// What went wrong underneath (exception type and text), for the log only.
+  final String? cause;
+}
+
 /// DNS lookup or TCP connection failed.
 final class UnreachableError extends InstanceError {
   const UnreachableError({this.cause});

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
+import '../../../core/clock/now.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/capabilities/capabilities_text.dart';
 import '../../../core/connection/connection_controller.dart';
@@ -14,6 +15,7 @@ import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_segmented_list.dart';
+import '../../../core/widgets/date_format.dart';
 import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -42,9 +44,11 @@ class InstanceScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final url = ref.watch(connectedInstanceUrlProvider) ?? '';
+    final credentials = ref.watch(connectedCredentialsProvider);
     final proxyHeaderNames =
-        ref.watch(connectedCredentialsProvider)?.proxyHeaders.names ??
-        const <String>[];
+        credentials?.proxyHeaders.names ?? const <String>[];
+    final clientCertificate = credentials?.clientCertificate;
+    final now = ref.watch(nowProvider)();
     final state = ref.watch(capabilitiesProvider);
     final failed = state.detectionFailed;
     final caps = state.current;
@@ -91,6 +95,19 @@ class InstanceScreen extends ConsumerWidget {
                     ),
                     title: l10n.connectProxyHeaders,
                     subtitle: proxyHeaderNames.join(', '),
+                  ),
+                if (clientCertificate != null)
+                  AppListItem(
+                    leading: AppListLeading.tonalIcon(
+                      Icons.badge_outlined,
+                      tone: clientCertificate.isExpiredAt(now)
+                          ? AppIconTone.error
+                          : _tone,
+                    ),
+                    title: l10n.connectClientCertificate,
+                    subtitle:
+                        '${clientCertificate.subject} · '
+                        '${clientCertificateValidity(context, clientCertificate, now)}',
                   ),
                 if (failed)
                   AppListItem(

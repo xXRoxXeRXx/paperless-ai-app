@@ -9,12 +9,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../credentials/credentials.dart';
 import '../upload/upload_file.dart';
 import 'cursor_page.dart';
+import 'device_trust_store.dart';
 import 'instance_error.dart';
 import 'instance_response_parser.dart' as parser;
 import 'instance_transport.dart';
 import 'instance_url.dart';
 import 'paperless_ngx_client.dart' show PaperlessNgxClient;
 
+export 'device_trust_store.dart' show InstanceHttpAdapterFactory;
 export 'instance_transport.dart'
     show
         InstanceBinary,
@@ -23,14 +25,16 @@ export 'instance_transport.dart'
         InstanceRequestCancelled;
 
 /// The HTTP seam under every Instance client: makes the adapter for a new
-/// client. Null means dio's real network adapter. `main` overrides it when
-/// the device has user-installed CA certificates (see
-/// `trustingHttpAdapters`); tests override it with a fake Instance.
+/// client, presenting the Account's Client Certificate when it has one.
+/// `main` overrides it to trust the device's user-installed CA
+/// certificates as well (see [instanceHttpAdapters]); tests override it
+/// with a fake Instance.
 ///
 /// A factory, not one adapter: closing a client closes its adapter, so
 /// each client needs its own.
-final instanceHttpAdapterFactoryProvider =
-    Provider<HttpClientAdapter Function()?>((ref) => null);
+final instanceHttpAdapterFactoryProvider = Provider<InstanceHttpAdapterFactory>(
+  (ref) => instanceHttpAdapters(const []),
+);
 
 /// The only code in the app that talks to a Paperless-AI Instance over
 /// the network; [PaperlessNgxClient] does the same for Paperless-ngx. Both
