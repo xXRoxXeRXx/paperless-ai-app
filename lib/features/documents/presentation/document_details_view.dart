@@ -260,7 +260,7 @@ class _CustomField extends ConsumerWidget {
     final theme = Theme.of(context);
     return AppListItem(
       leading: AppListLeading.tonalIcon(
-        _icon(definition?.dataType),
+        customFieldIcon(definition?.dataType),
         tone: AppIconTone.primary,
       ),
       title: definition?.name ?? l10n.detailCustomFieldFallback(value.fieldId),
@@ -286,19 +286,6 @@ class _CustomField extends ConsumerWidget {
           : null,
     );
   }
-
-  static IconData _icon(String? dataType) => switch (dataType) {
-    'string' => Icons.short_text,
-    'longtext' => Icons.notes,
-    'integer' || 'float' => Icons.numbers,
-    'monetary' => Icons.payments_outlined,
-    'boolean' => Icons.check_box_outlined,
-    'date' => Icons.event_outlined,
-    'url' => Icons.link,
-    'select' => Icons.arrow_drop_down_circle_outlined,
-    'documentlink' => Icons.description_outlined,
-    _ => Icons.tune,
-  };
 }
 
 /// The extracted document text row: shows a dash when empty, otherwise a

@@ -275,7 +275,7 @@ void main() {
     test(
       'sends only the changed fields, by name, and returns the result',
       () async {
-        final detail = await repository().updateDocument(
+        final detail = (await repository().updateDocument(
           42,
           DocumentUpdate(
             title: 'Power bill',
@@ -283,7 +283,7 @@ void main() {
             correspondent: const MetadataChange(null),
             tags: const ['Tax'],
           ),
-        );
+        )).document;
 
         expect(instance.documentEditRequests.single, {
           'title': 'Power bill',

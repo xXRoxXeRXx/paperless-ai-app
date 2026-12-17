@@ -690,5 +690,22 @@
   "detailPinned": "Für den schnellen Offline-Zugriff angeheftet",
   "detailUnpinned": "Von angehefteten Dokumenten entfernt",
   "detailPinFailed": "Dokument konnte nicht offline gespeichert werden",
-  "pinnedUnpinAction": "Lösen"
+  "pinnedUnpinAction": "Lösen",
+  "editCustomFields": "Benutzerdefinierte Felder",
+  "editCustomFieldAdd": "Feld hinzufügen",
+  "editCustomFieldSearchFields": "Felder suchen",
+  "editCustomFieldSearchOptions": "Optionen suchen",
+  "editCustomFieldValue": "Wert",
+  "editCustomFieldCurrency": "In {currency}",
+  "editCustomFieldRequired": "Gib einen Wert ein.",
+  "editCustomFieldInvalidInteger": "Gib eine ganze Zahl ein.",
+  "editCustomFieldInvalidNumber": "Gib eine Zahl ein.",
+  "editCustomFieldInvalidAmount": "Gib einen Betrag mit höchstens zwei Nachkommastellen ein.",
+  "editCustomFieldInvalidUrl": "Gib einen vollständigen Link ein, etwa https://example.com.",
+  "editCustomFieldActions": "Feldaktionen",
+  "editCustomFieldClear": "Wert leeren",
+  "editCustomFieldRemove": "Feld entfernen",
+  "editCustomFieldRejected": "Die Instanz hat den Wert von „{name}“ nicht angenommen. Nichts wurde gespeichert.",
+  "editSavedWithNotes": "Gespeichert, aber nicht alles wurde übernommen: {notes}",
+  "errorCustomFieldRejected": "Die Instanz hat einen Wert eines benutzerdefinierten Felds nicht angenommen. Nichts wurde gespeichert."
 }

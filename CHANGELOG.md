@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Connect to an Instance behind a server that requires a client certificate (mutual TLS), such as nginx, Caddy, Traefik or HAProxy with client authentication. Under Advanced sign-in options, Client certificate takes a PKCS#12 file (.p12 or .pfx) and its password, checks it on the device and shows its subject and expiry. The app presents it in every connection to the Instance and keeps it in the device's secure storage; the Instance page shows its subject and expiry. When the server asks for a certificate, the connect screen says so and opens the options (#265).
+- Edit the Custom Fields of a Document. Edit details lists the Document's Custom Fields with an input that fits each type (text, long text, number, amount in the field's currency, date, yes/no, link, choice) and adds a field of the Document's Library the Document does not have yet. On Paperless-ngx a value can also be cleared and a field removed. Only changed fields are sent; when Paperless-AI does not take a value, the app shows its note after saving, and when Paperless-ngx refuses one, nothing is saved and the app names the field. Document link fields stay read-only (#266).
 
 ## [0.11.0] - 2026-12-15
 

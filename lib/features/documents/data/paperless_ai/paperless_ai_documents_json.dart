@@ -257,7 +257,23 @@ Map<String, Object?> paperlessAiDocumentUpdateJson(DocumentUpdate update) => {
   if (update.storagePath case final change?) 'storagePath': change.id,
   'tags': ?update.tags,
   'libraryId': ?update.libraryId,
+  if (update.customFields case final edits? when edits.isNotEmpty)
+    'customFields': [
+      for (final edit in edits)
+        if (edit.kind == CustomFieldEditKind.set)
+          {
+            'field_name': edit.field.name,
+            'value': paperlessAiCustomFieldText(edit.field, edit.value!),
+          },
+    ],
 };
+
+/// A Custom Field [value] (as Paperless-ngx stores it, see
+/// [CustomFieldEdit.set]) as the text Paperless-AI converts by the
+/// field's type: `true` / `false`, numbers with a dot, `YYYY-MM-DD`,
+/// `EUR12.50`, and a `select` option by its label.
+String paperlessAiCustomFieldText(CustomFieldDefinition field, Object value) =>
+    (field.dataType == 'select' ? field.optionLabel(value) : null) ?? '$value';
 
 /// The `edit` object of `POST /api/documents/bulk` for [edit].
 Map<String, Object?> paperlessAiBulkEditJson(DocumentBulkEdit edit) => {

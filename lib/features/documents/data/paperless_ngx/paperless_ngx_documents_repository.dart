@@ -201,8 +201,17 @@ class PaperlessNgxDocumentsRepository implements DocumentsRepository {
   ///
   /// Throws [NoDocumentPermissionError] when the Document's own
   /// permissions refuse the change.
+  ///
+  /// Custom Fields go as the complete `custom_fields` list, which replaces
+  /// the Document's: its values as read just before, with the edits
+  /// applied (`null` clears a value, a removed field is left out). A value
+  /// Paperless-ngx refuses fails the whole change with
+  /// [CustomFieldRejectedError].
   @override
-  Future<DocumentDetail> updateDocument(int id, DocumentUpdate update) async {
+  Future<DocumentUpdateResult> updateDocument(
+    int id,
+    DocumentUpdate update,
+  ) async {
     final needsNames =
         update.correspondent?.name != null ||
         update.documentType?.name != null ||
@@ -246,14 +255,30 @@ class PaperlessNgxDocumentsRepository implements DocumentsRepository {
             (await idFor(MetadataKind.tags, metadata.tags, name))!,
         ],
     };
+    final customFields = switch (update.customFields) {
+      final edits? when edits.isNotEmpty => paperlessNgxCustomFieldsJson(
+        (await fetchDocument(id)).customFields,
+        edits,
+      ),
+      _ => null,
+    };
+    if (customFields != null) body['custom_fields'] = customFields;
     // A created item is missing from the metadata read before.
     if (createdItem) _metadata = null;
     try {
       await _client.patchJson('/api/documents/$id/', body);
     } on ForbiddenError {
       throw const NoDocumentPermissionError();
+    } on BadRequestError catch (error) {
+      if (customFields == null) rethrow;
+      final rejected = rejectedPaperlessNgxCustomField(
+        error.body,
+        customFields,
+      );
+      if (rejected == null) rethrow;
+      throw CustomFieldRejectedError(rejected);
     }
-    return fetchDocument(id);
+    return DocumentUpdateResult(await fetchDocument(id));
   }
 
   /// `POST /api/documents/bulk_edit/`, once per kind of change in [edit]:

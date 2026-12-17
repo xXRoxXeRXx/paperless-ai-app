@@ -124,9 +124,14 @@ class PaperlessAiDocumentsRepository implements DocumentsRepository {
 
   /// `PATCH /api/documents/<id>`. Tags, correspondents and document types
   /// go by name: the Instance looks them up in the Document's Library (and
-  /// creates a name it does not know).
+  /// creates a name it does not know). Custom Fields go by name as text
+  /// (`customFields`), merged into the Document's; a value the Instance
+  /// cannot convert is left out of the save and named in the notes.
   @override
-  Future<DocumentDetail> updateDocument(int id, DocumentUpdate update) async {
+  Future<DocumentUpdateResult> updateDocument(
+    int id,
+    DocumentUpdate update,
+  ) async {
     final json = await _client.patchJson(
       '/api/documents/$id',
       paperlessAiDocumentUpdateJson(update),
@@ -135,7 +140,15 @@ class PaperlessAiDocumentsRepository implements DocumentsRepository {
       json is Map ? json['document'] : null,
     );
     if (detail == null) throw const NotPaperlessAiError();
-    return detail;
+    final notes = (json as Map)['notes'];
+    return DocumentUpdateResult(
+      detail,
+      notes: [
+        if (notes is List)
+          for (final note in notes)
+            if (note is String && note.trim().isNotEmpty) note.trim(),
+      ],
+    );
   }
 
   /// `POST /api/documents/bulk` (`action: 'edit'`), best-effort per

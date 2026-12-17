@@ -8,6 +8,7 @@ import '../document_facets.dart';
 import '../document_metadata.dart';
 import '../document_note.dart';
 import '../document_query.dart';
+import '../document_update.dart';
 
 // How the Paperless-ngx API (v9) writes Documents and their metadata, and
 // how the app's domain models map onto it. Only the Paperless-ngx
@@ -197,6 +198,60 @@ int _descendants(Object? children) {
     count += 1 + (child is Map ? _descendants(child['children']) : 0);
   }
   return count;
+}
+
+/// The `custom_fields` list of a Document `PATCH`, which replaces the
+/// Document's: the [current] values in their order with [edits] applied
+/// (a cleared value is `null`, a removed field left out), then the fields
+/// the edits add, with their value or, cleared again, with `null`.
+List<Map<String, Object?>> paperlessNgxCustomFieldsJson(
+  List<DocumentCustomFieldValue> current,
+  List<CustomFieldEdit> edits,
+) {
+  final byField = {for (final edit in edits) edit.field.id: edit};
+  final fields = <Map<String, Object?>>[];
+  final seen = <int>{};
+  void add(int field, Object? value) {
+    if (seen.add(field)) fields.add({'field': field, 'value': value});
+  }
+
+  for (final value in current) {
+    switch (byField[value.fieldId]) {
+      case null:
+        add(value.fieldId, value.value);
+      case CustomFieldEdit(kind: CustomFieldEditKind.remove):
+        seen.add(value.fieldId);
+      case final edit:
+        add(value.fieldId, edit.value);
+    }
+  }
+  for (final edit in edits) {
+    if (edit.kind != CustomFieldEditKind.remove) {
+      add(edit.field.id, edit.value);
+    }
+  }
+  return fields;
+}
+
+/// The Custom Field whose value Paperless-ngx refused in a `400` [body]
+/// such as `{"custom_fields": [{}, {"value": ["…"]}]}`, which has one
+/// entry per item of the [sent] list; null when it names none.
+int? rejectedPaperlessNgxCustomField(
+  Object? body,
+  List<Map<String, Object?>> sent,
+) {
+  final errors = body is Map ? body['custom_fields'] : null;
+  if (errors is! List) return null;
+  for (final (index, entry) in errors.indexed) {
+    final failed = switch (entry) {
+      Map() => entry.isNotEmpty,
+      List() => entry.isNotEmpty,
+      String() => true,
+      _ => false,
+    };
+    if (failed && index < sent.length) return sent[index]['field'] as int?;
+  }
+  return null;
 }
 
 /// A Custom Field definition; null without id, name or data type.

@@ -90,17 +90,17 @@ void main() {
   });
 
   test('an edit sets and clears the storage path by id', () async {
-    final set = await repository().updateDocument(
+    final set = (await repository().updateDocument(
       2,
       const DocumentUpdate(storagePath: StoragePathChange(4)),
-    );
+    )).document;
     expect(set.storagePathId, 4);
     expect(instance.documentEditRequests.last, {'storagePath': 4});
 
-    final cleared = await repository().updateDocument(
+    final cleared = (await repository().updateDocument(
       2,
       const DocumentUpdate(storagePath: StoragePathChange(null)),
-    );
+    )).document;
     expect(cleared.storagePathId, isNull);
     expect(instance.documentEditRequests.last, {'storagePath': null});
   });

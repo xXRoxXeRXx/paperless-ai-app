@@ -82,18 +82,18 @@ void main() {
   });
 
   test('an edit sets and clears the storage path by id', () async {
-    final set = await repository().updateDocument(
+    final set = (await repository().updateDocument(
       2,
       const DocumentUpdate(storagePath: StoragePathChange(6)),
-    );
+    )).document;
     expect(set.storagePathId, 6);
     final patch = ngx.requests.lastWhere((r) => r.method == 'PATCH').data;
     expect(patch, {'storage_path': 6});
 
-    final cleared = await repository().updateDocument(
+    final cleared = (await repository().updateDocument(
       2,
       const DocumentUpdate(storagePath: StoragePathChange(null)),
-    );
+    )).document;
     expect(cleared.storagePathId, isNull);
   });
 

@@ -109,10 +109,10 @@ void main() {
     expect(facets.tagCount(2), 0);
     expect(facets.approximate, isFalse);
 
-    final saved = await repo.updateDocument(
+    final saved = (await repo.updateDocument(
       1,
       const DocumentUpdate(title: 'Electricity'),
-    );
+    )).document;
     expect(saved.title, 'Electricity');
 
     final bulk = await repo.bulkEdit([

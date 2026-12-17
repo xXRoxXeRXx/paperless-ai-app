@@ -12,6 +12,10 @@ mixin _DocumentEdits on _FakeInstanceBase, _Metadata, _Documents {
   /// Document ids whose change fails with an error message in a bulk edit.
   Set<int> failEditIds = {};
 
+  /// Custom Field ids whose values a Document edit drops with a note, as
+  /// a value the Instance cannot convert.
+  Set<int> dropCustomFieldIds = {};
+
   /// The new storage path of [document] from an edit [body]: kept when
   /// absent, else the id or null. A String is the refusal: Companion
   /// Mode has no storage paths, and one must belong to the Document's
@@ -30,6 +34,95 @@ mixin _DocumentEdits on _FakeInstanceBase, _Metadata, _Documents {
     return id;
   }
 
+  /// The Custom Field values of [document] with the `customFields` of an
+  /// edit [body] merged in, as Paperless-AI does: each goes by name (in the
+  /// Document's Library) as text, converted by the field's type. A name it
+  /// does not know or a value it cannot convert is left out with a note.
+  Map<int, Object?>? _customFieldsOf(
+    Map<Object?, Object?> body,
+    FakeDocument document,
+    List<String> notes,
+  ) {
+    final edits = body['customFields'];
+    if (edits is! List) return null;
+    final library = _libraryOf(document);
+    final merged = {...document.customFields};
+    for (final edit in edits) {
+      if (edit is! Map) continue;
+      final name = edit['field_name'];
+      final text = edit['value'];
+      if (name is! String || text is! String) continue;
+      final field = customFields
+          .where(
+            (f) =>
+                f.name == name &&
+                (library == null || (f.libraryId ?? 1) == library),
+          )
+          .firstOrNull;
+      if (field == null) {
+        notes.add('Custom field "$name" does not exist in Paperless');
+        continue;
+      }
+      final value = dropCustomFieldIds.contains(field.id)
+          ? null
+          : _convertCustomField(field, text);
+      if (value == null) {
+        notes.add(
+          'Value "$text" is not valid for custom field "$name" '
+          '(${field.dataType})',
+        );
+        continue;
+      }
+      merged[field.id] = value;
+    }
+    return merged;
+  }
+
+  /// [text] converted for [field] as Paperless-AI converts it; null when
+  /// it does not fit the type.
+  static Object? _convertCustomField(FakeCustomField field, String text) {
+    final v = text.trim();
+    switch (field.dataType) {
+      case 'string':
+        return v.length > 128 ? v.substring(0, 128) : v;
+      case 'longtext':
+        return v;
+      case 'url':
+        return RegExp(
+                  r'^[a-z][a-z0-9+.-]*://[^/\s]',
+                  caseSensitive: false,
+                ).hasMatch(v) &&
+                !v.contains(RegExp(r'\s'))
+            ? v
+            : null;
+      case 'date':
+        return RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(v) ? v : null;
+      case 'boolean':
+        return switch (v) {
+          'true' => true,
+          'false' => false,
+          _ => null,
+        };
+      case 'integer':
+        return num.tryParse(v)?.round();
+      case 'float':
+        return double.tryParse(v);
+      case 'monetary':
+        final match = RegExp(r'^([A-Z]{3})?(-?\d+(?:\.\d+)?)$').firstMatch(v);
+        if (match == null) return null;
+        final currency = match.group(1) ?? field.defaultCurrency ?? '';
+        return '$currency${double.parse(match.group(2)!).toStringAsFixed(2)}';
+      case 'select':
+        for (final (index, option) in field.selectOptions.indexed) {
+          if (option == v) return index;
+          if (option is Map && option['label'] == v) return option['id'];
+        }
+        return null;
+      default:
+        return null;
+    }
+  }
+
   /// `PATCH /api/documents/<id>`: changes the metadata of one Document.
   ResponseBody _editDocument(RequestOptions options, int id) {
     final document = _document(id);
@@ -45,6 +138,7 @@ mixin _DocumentEdits on _FakeInstanceBase, _Metadata, _Documents {
     final libraryId = body['libraryId'];
     final storagePath = _storagePathOf(body, document);
     if (storagePath is String) return _json(400, {'error': storagePath});
+    final notes = <String>[];
     final updated = document.edited(
       title: title is String && title.trim().isNotEmpty ? title : null,
       created: created is String ? created : null,
@@ -58,6 +152,7 @@ mixin _DocumentEdits on _FakeInstanceBase, _Metadata, _Documents {
             ]
           : null,
       libraryId: libraryId is int ? libraryId : null,
+      customFields: _customFieldsOf(body, document, notes),
     );
     _replace(updated);
     return _json(200, {
@@ -66,7 +161,7 @@ mixin _DocumentEdits on _FakeInstanceBase, _Metadata, _Documents {
         'content': updated.content,
         'has_archive': updated.hasArchive,
       },
-      'notes': <String>[],
+      'notes': notes,
       'changed': <String>[],
     });
   }

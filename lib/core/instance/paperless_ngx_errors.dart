@@ -61,6 +61,6 @@ InstanceError mapPaperlessNgxHttpError({
     ),
     409 => const ConflictError(),
     429 => RateLimitedError(retryAfter: parseRetryAfter(retryAfter, now: now)),
-    _ => BadRequestError(statusCode: status, message: message),
+    _ => BadRequestError(statusCode: status, message: message, body: json),
   };
 }

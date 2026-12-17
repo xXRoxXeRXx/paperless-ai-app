@@ -62,10 +62,10 @@ void main() {
     test(
       'sends only the changed fields and reads the Document again',
       () async {
-        final saved = await repository().updateDocument(
+        final saved = (await repository().updateDocument(
           1,
           DocumentUpdate(title: 'Electricity', created: DateTime(2026, 4, 2)),
-        );
+        )).document;
 
         expect(lastPatch(), {'title': 'Electricity', 'created': '2026-04-02'});
         expect(saved.title, 'Electricity');
@@ -98,14 +98,14 @@ void main() {
     });
 
     test('clears correspondent, type and tags', () async {
-      final saved = await repository().updateDocument(
+      final saved = (await repository().updateDocument(
         1,
         const DocumentUpdate(
           correspondent: MetadataChange(null),
           documentType: MetadataChange(null),
           tags: [],
         ),
-      );
+      )).document;
 
       expect(lastPatch(), {
         'correspondent': null,
@@ -123,13 +123,13 @@ void main() {
 
     test('a name the Instance does not know is created first, with Auto '
         'matching', () async {
-      final saved = await repository().updateDocument(
+      final saved = (await repository().updateDocument(
         1,
         const DocumentUpdate(
           correspondent: MetadataChange('Utility Co'),
           tags: ['Invoice', 'Energy'],
         ),
-      );
+      )).document;
 
       expect(ngx.created['/api/correspondents/'], [
         {'name': 'Utility Co', 'matching_algorithm': 6},

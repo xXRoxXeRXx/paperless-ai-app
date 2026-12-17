@@ -488,6 +488,11 @@ class Capabilities {
   /// `storagePath` takes one.
   bool get filtersManyStoragePaths => !_isPaperlessAi;
 
+  /// Whether Edit details may clear a Custom Field's value or remove the
+  /// field from a Document: Paperless-ngx (`null`, or the field left out
+  /// of `custom_fields`). Paperless-AI's `customFields` only sets values.
+  bool get canClearCustomFields => !_isPaperlessAi;
+
   /// Whether the user may delete a Document belonging to [libraryId].
   /// Needs the `delete` scope; in the Built-in Archive with Libraries,
   /// the user must also have write access (`editor`, `owner`, or admin)

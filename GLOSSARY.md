@@ -75,7 +75,7 @@ _Avoid_: Saved search, search suggestion
 In code, the Recent Searches of an Account are its search history (SearchHistoryStore, searchHistoryProvider).
 
 **Custom Field**:
-A user-defined, typed metadata field (text, number, amount, date, yes/no, link, choice or Document link) that the Instance keeps per Library in the Built-in Archive, or takes from Paperless-ngx in Companion Mode. The app shows a Document's Custom Fields read-only.
+A user-defined, typed metadata field (text, number, amount, date, yes/no, link, choice or Document link) that the Instance keeps per Library in the Built-in Archive, or takes from Paperless-ngx in Companion Mode. The app shows a Document's Custom Fields and edits them in Edit details (Document link values stay read-only).
 _Avoid_: Extra field, attribute, property
 
 **Proxy Header**:

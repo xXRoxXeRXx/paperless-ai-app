@@ -253,6 +253,17 @@ final class NoSelectedDocumentPermissionError extends InstanceError {
   String toString() => 'NoSelectedDocumentPermissionError';
 }
 
+/// Paperless-ngx refused the value of Custom Field [fieldId] (400), and
+/// with it the whole change: nothing was saved.
+final class CustomFieldRejectedError extends InstanceError {
+  const CustomFieldRejectedError(this.fieldId);
+
+  final int fieldId;
+
+  @override
+  String toString() => 'CustomFieldRejectedError($fieldId)';
+}
+
 /// A tag, correspondent or document type with this name exists already
 /// (Paperless-ngx's unique constraint on owner and name).
 final class NameAlreadyExistsError extends InstanceError {
@@ -292,7 +303,12 @@ final class ConflictError extends InstanceError {
 
 /// Any other HTTP 4xx, usually 400 because the request body was rejected.
 final class BadRequestError extends InstanceError {
-  const BadRequestError({required this.statusCode, this.code, this.message});
+  const BadRequestError({
+    required this.statusCode,
+    this.code,
+    this.message,
+    this.body,
+  });
 
   final int statusCode;
   final String? code;
@@ -301,6 +317,11 @@ final class BadRequestError extends InstanceError {
   /// `detail`, `non_field_errors` or field errors). For logs and matching
   /// only; never shown as is.
   final String? message;
+
+  /// The decoded error body of a Paperless-ngx answer, such as DRF's field
+  /// errors, for telling which submitted value was refused. Never shown
+  /// as is.
+  final Object? body;
 
   @override
   String toString() => 'BadRequestError($statusCode)';

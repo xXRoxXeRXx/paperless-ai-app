@@ -102,6 +102,7 @@ void main() {
     expect(caps.hasStoragePaths, isTrue);
     expect(caps.canBulkEditStoragePath, isTrue);
     expect(caps.filtersManyStoragePaths, isTrue);
+    expect(caps.canClearCustomFields, isTrue);
 
     ngx.users[0] = _user(permissions: {ngxViewDocumentPermission});
     final readOnly = await capabilitiesOnStart(makeContainer());

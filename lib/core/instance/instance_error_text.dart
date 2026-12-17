@@ -51,6 +51,7 @@ String instanceErrorText(
   ForbiddenError() => l10n.errorForbidden,
   NoDocumentPermissionError() => l10n.errorNoDocumentPermission,
   NoSelectedDocumentPermissionError() => l10n.errorNoSelectedDocumentPermission,
+  CustomFieldRejectedError() => l10n.errorCustomFieldRejected,
   NameAlreadyExistsError() => l10n.errorNameAlreadyExists,
   RateLimitedError(:final retryAfter?) => l10n.errorRateLimited(
     retryAfter.inSeconds,

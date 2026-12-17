@@ -79,6 +79,7 @@ class FakeDocument {
     Object? storagePath = keep,
     List<int>? tags,
     int? libraryId,
+    Map<int, Object?>? customFields,
   }) => FakeDocument(
     id,
     title: title ?? this.title,
@@ -102,7 +103,7 @@ class FakeDocument {
     hasThumbnail: hasThumbnail,
     content: content,
     hasArchive: hasArchive,
-    customFields: customFields,
+    customFields: customFields ?? this.customFields,
     originalFileName: originalFileName,
   );
 

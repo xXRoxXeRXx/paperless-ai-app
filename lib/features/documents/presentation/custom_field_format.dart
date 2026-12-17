@@ -1,6 +1,21 @@
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart' show IconData, Icons;
 
 import '../data/document_metadata.dart';
+
+/// The icon of a Custom Field of [dataType], as its rows show it.
+IconData customFieldIcon(String? dataType) => switch (dataType) {
+  'string' => Icons.short_text,
+  'longtext' => Icons.notes,
+  'integer' || 'float' => Icons.numbers,
+  'monetary' => Icons.payments_outlined,
+  'boolean' => Icons.check_box_outlined,
+  'date' => Icons.event_outlined,
+  'url' => Icons.link,
+  'select' => Icons.arrow_drop_down_circle_outlined,
+  'documentlink' => Icons.description_outlined,
+  _ => Icons.tune,
+};
 
 /// The text a Custom Field [value] shows in [locale], read by its
 /// [field] definition; null when there is no value (the row shows a dash).
@@ -22,7 +37,7 @@ String? formatCustomFieldValue(
     'integer' || 'float' => _number(value, NumberFormat.decimalPattern(locale)),
     'monetary' => _monetary(value, field!.defaultCurrency, locale),
     'date' => _date(value, locale),
-    'select' => _selectLabel(field!, value),
+    'select' => field!.optionLabel(value),
     'documentlink' => [
       for (final id in value is List ? value : [value]) '#$id',
     ].join(', '),
@@ -46,25 +61,29 @@ String? _number(Object value, NumberFormat format) {
 
 /// `EUR12.50`, `12.50` or a number, as Paperless stores amounts.
 String? _monetary(Object value, String? defaultCurrency, String locale) {
-  final match = RegExp(r'^([A-Za-z]{3})?(-?\d+(?:\.\d+)?)$')
-      .firstMatch('$value'.trim());
-  if (match == null) return null;
-  final amount = double.parse(match.group(2)!);
-  final currency = match.group(1)?.toUpperCase() ?? defaultCurrency;
+  final parsed = parseCustomFieldAmount(value);
+  if (parsed == null) return null;
+  final currency = parsed.currency ?? defaultCurrency;
   final format = currency == null
       ? NumberFormat.decimalPatternDigits(locale: locale, decimalDigits: 2)
       : NumberFormat.simpleCurrency(locale: locale, name: currency);
-  return format.format(amount);
+  return format.format(parsed.amount);
+}
+
+/// The amount and currency of a `monetary` value as Paperless stores it:
+/// `EUR12.50`, `12.50` or a number. Null when [value] is none of them.
+({String? currency, double amount})? parseCustomFieldAmount(Object? value) {
+  if (value is num) return (currency: null, amount: value.toDouble());
+  final match = RegExp(r'^([A-Za-z]{3})?(-?\d+(?:\.\d+)?)$')
+      .firstMatch('${value ?? ''}'.trim());
+  if (match == null) return null;
+  return (
+    currency: match.group(1)?.toUpperCase(),
+    amount: double.parse(match.group(2)!),
+  );
 }
 
 String? _date(Object value, String locale) {
   final date = DateTime.tryParse('$value');
   return date == null ? null : DateFormat.yMMMd(locale).format(date);
-}
-
-String? _selectLabel(CustomFieldDefinition field, Object value) {
-  for (final option in field.selectOptions) {
-    if (option.id == '$value') return option.label;
-  }
-  return null;
 }

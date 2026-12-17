@@ -481,6 +481,12 @@ void main() {
       expect(caps.filtersManyStoragePaths, isFalse);
     });
 
+    test('Custom Fields are only set, never cleared or removed', () async {
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canClearCustomFields, isFalse);
+    });
+
     test('before 4.11.0 a bulk edit cannot set them', () async {
       instance.version = '4.10.0';
 

@@ -87,6 +87,15 @@ class CustomFieldDefinition implements LibraryScoped {
   /// The Library it belongs to in the Built-in Archive.
   @override
   final int? libraryId;
+
+  /// The label of the `select` option a Document's [value] names; null
+  /// when no option has that id.
+  String? optionLabel(Object? value) {
+    for (final option in selectOptions) {
+      if (option.id == '$value') return option.label;
+    }
+    return null;
+  }
 }
 
 /// The names behind the ids in Document rows and facets, across every

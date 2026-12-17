@@ -364,6 +364,10 @@ class FakeNgxInstance implements HttpClientAdapter {
   List<FakeNgxItem> storagePaths = [];
   List<FakeNgxItem> customFields = [];
 
+  /// Custom Field ids whose values a Document `PATCH` refuses whatever
+  /// they are, as a server-side rule the app cannot check beforehand.
+  Set<int> rejectCustomFieldIds = {};
+
   /// The file types `post_document` accepts; anything else is refused
   /// with 400, as Paperless-ngx refuses a type it cannot consume.
   static const supportedUploadTypes = {
@@ -1266,6 +1270,17 @@ class FakeNgxInstance implements HttpClientAdapter {
     final body = _jsonBody(options);
     List<int>? ids(Object? value) =>
         value is List ? [for (final v in value) v as int] : null;
+    // Paperless-ngx saves nothing when one value is refused.
+    if (body['custom_fields'] case final List fields) {
+      final errors = [for (final item in fields) _customFieldError(item)];
+      if (errors.any((e) => e.isNotEmpty)) {
+        return _json(400, {'custom_fields': errors});
+      }
+      d.customFields = [
+        for (final item in fields.cast<Map<Object?, Object?>>())
+          {'field': item['field'], 'value': item['value']},
+      ];
+    }
     if (body['title'] case final String title) d.title = title;
     if (body['created'] case final String created) d.created = created;
     if (body.containsKey('correspondent')) {
@@ -1285,6 +1300,57 @@ class FakeNgxInstance implements HttpClientAdapter {
         'change': {'users': <int>[], 'groups': <int>[]},
       };
     return _json(200, json);
+  }
+
+  /// The DRF error of one `custom_fields` item, as
+  /// `CustomFieldInstanceSerializer` validates it; empty when it is valid.
+  Map<String, Object?> _customFieldError(Object? item) {
+    if (item is! Map || item['field'] is! int) {
+      return {
+        'field': ['This field is required.'],
+      };
+    }
+    final field = customFields.where((f) => f.id == item['field']).firstOrNull;
+    if (field == null) {
+      return {
+        'field': ['Invalid pk "${item['field']}" - object does not exist.'],
+      };
+    }
+    final value = item['value'];
+    if (value == null) return const {};
+    if (rejectCustomFieldIds.contains(field.id)) {
+      return {
+        'value': ['Not allowed.'],
+      };
+    }
+    final valid = switch (field.dataType) {
+      'string' => value is String && value.length <= 128,
+      'longtext' => value is String,
+      'url' =>
+        value is String &&
+            (value.isEmpty || RegExp(r'^https?://[^\s/]+\S*$').hasMatch(value)),
+      'date' =>
+        value is String && RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value),
+      'boolean' => value is bool,
+      'integer' => value is int && value >= -2147483648 && value <= 2147483647,
+      'float' => value is num,
+      'monetary' =>
+        value is String &&
+            RegExp(r'^([A-Z]{3})?-?\d+(\.\d{1,2})?$').hasMatch(value) &&
+            (!RegExp('^[A-Z]{3}').hasMatch(value) || value.contains('.')),
+      'select' =>
+        value is String &&
+            ((field.extraData?['select_options'] as List?) ?? const []).any(
+              (o) => o is Map && o['id'] == value,
+            ),
+      'documentlink' => value is List && value.every((id) => id is int),
+      _ => false,
+    };
+    return valid
+        ? const {}
+        : {
+            'value': ['Enter a valid value.'],
+          };
   }
 
   ResponseBody _deleteDocument(FakeNgxDocument d) {

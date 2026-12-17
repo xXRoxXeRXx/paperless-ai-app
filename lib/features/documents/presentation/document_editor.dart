@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/document_detail.dart';
 import '../data/document_update.dart';
 import '../data/documents_repository.dart';
 import 'document_invalidation.dart';
@@ -22,8 +21,9 @@ class DocumentEditor {
   DocumentInvalidation get _invalidation =>
       _ref.read(documentInvalidationProvider);
 
-  /// Applies [update] to Document [id] and returns it as saved.
-  Future<DocumentDetail> update(int id, DocumentUpdate update) async {
+  /// Applies [update] to Document [id] and returns it as saved, with what
+  /// the Instance noted.
+  Future<DocumentUpdateResult> update(int id, DocumentUpdate update) async {
     final saved = await _repository.updateDocument(id, update);
     if (_ref.mounted) _invalidation.documentsChanged([id]);
     return saved;

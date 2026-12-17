@@ -19,19 +19,26 @@ Future<DateTimeRange?> showAppDateRangePicker(
   );
 }
 
-/// Asks for one day up to today; null when the user cancels. Feature code
+/// Asks for one day up to today, or with [allowFuture] up to the year
+/// 2100 (such as a due date); null when the user cancels. Feature code
 /// uses this, never Material's date pickers directly.
 Future<DateTime?> showAppDatePicker(
   BuildContext context, {
   required DateTime now,
   DateTime? initial,
+  bool allowFuture = false,
 }) {
   final today = DateUtils.dateOnly(now);
+  final last = allowFuture ? DateTime(2100, 12, 31) : today;
+  final first = DateTime(1900);
   return showDatePicker(
     context: context,
-    firstDate: DateTime(1900),
-    lastDate: today,
+    firstDate: first,
+    lastDate: last,
     currentDate: today,
-    initialDate: initial == null || initial.isAfter(today) ? today : initial,
+    initialDate:
+        initial == null || initial.isAfter(last) || initial.isBefore(first)
+        ? today
+        : initial,
   );
 }

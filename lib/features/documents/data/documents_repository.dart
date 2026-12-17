@@ -55,8 +55,8 @@ abstract interface class DocumentsRepository {
   Future<DocumentDetail> fetchDocument(int id);
 
   /// Changes the metadata of one Document and returns it as the Instance
-  /// stored it.
-  Future<DocumentDetail> updateDocument(int id, DocumentUpdate update);
+  /// stored it, with what the Instance noted about the change.
+  Future<DocumentUpdateResult> updateDocument(int id, DocumentUpdate update);
 
   /// Applies [edit] to every Document in [ids]; the result names those
   /// that failed.
