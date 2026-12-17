@@ -40,3 +40,38 @@ Future<bool> showAppConfirmDialog(
   );
   return confirmed ?? false;
 }
+
+/// Lets the user choose between [choices] in a Material 3 basic dialog,
+/// laid out like [showAppConfirmDialog]: Cancel first, then each choice as
+/// a text button, the main one last. The chosen value; null when the user
+/// cancelled or dismissed the dialog.
+Future<T?> showAppChoiceDialog<T>(
+  BuildContext context, {
+  required String title,
+  required String body,
+  required List<(String label, T value)> choices,
+  IconData? icon,
+}) {
+  final l10n = AppLocalizations.of(context);
+  return showDialog<T>(
+    context: context,
+    builder: (context) => AlertDialog(
+      icon: icon == null ? null : Icon(icon),
+      title: Text(title),
+      content: Text(body),
+      actions: [
+        AppButton(
+          label: l10n.cancel,
+          style: AppButtonStyle.text,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        for (final (label, value) in choices)
+          AppButton(
+            label: label,
+            style: AppButtonStyle.text,
+            onPressed: () => Navigator.of(context).pop(value),
+          ),
+      ],
+    ),
+  );
+}

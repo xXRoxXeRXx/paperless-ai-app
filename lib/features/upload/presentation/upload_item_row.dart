@@ -118,6 +118,10 @@ class UploadItemRow extends ConsumerWidget {
         _icon,
         tone: item.stage.isProblem ? AppIconTone.error : AppIconTone.primary,
       ),
+      overline: switch (item.origin) {
+        final origin? => l10n.uploadFromWatchedFolder(origin.folderName),
+        null => null,
+      },
       title: item.fileName,
       subtitle: _statusText(l10n),
       isThreeLine: true,

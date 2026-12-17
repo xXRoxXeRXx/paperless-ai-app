@@ -16,6 +16,8 @@ import 'package:paperless_ai/core/theme/accent_controller.dart';
 import 'package:paperless_ai/core/upload/document_picker.dart';
 import 'package:paperless_ai/core/upload/share_intake.dart';
 
+import 'fake_folder_access.dart';
+import 'fake_watched_folder_store.dart';
 import 'fake_account_stores.dart';
 import 'fake_app_cache.dart';
 import 'fake_app_lock.dart';
@@ -60,6 +62,8 @@ Future<void> pumpTestApp(
   FakeAppShortcuts? shortcuts,
   FakeLocalNotifications? notifications,
   FakeUploadStagingStore? uploadStaging,
+  FakeWatchedFolderStore? watchedFolders,
+  FakeFolderAccess? folders,
   FakeDocumentScanner? scanner,
   FakeCameraPermission? camera,
   FakeDeviceAuthenticator? authenticator,
@@ -96,6 +100,8 @@ Future<void> pumpTestApp(
         pinnedDocuments: pinnedDocuments,
         preferences: preferences,
         uploadStaging: uploadStaging,
+        watchedFolders: watchedFolders,
+        folders: folders,
         logs: logs,
         accountStores: accountStores,
         clock: time,

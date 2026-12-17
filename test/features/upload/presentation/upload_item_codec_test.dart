@@ -225,4 +225,42 @@ void main() {
       }
     });
   });
+
+  test('a file from a Watched Folder keeps its origin', () {
+    const origin = UploadOrigin(
+      folderId: 'f1',
+      folderName: 'Scans',
+      sha256: 'abc123',
+    );
+    final item = UploadItem(
+      id: 'o',
+      fileName: 'O.pdf',
+      createdAt: DateTime(2026, 12, 17),
+      phase: const ForwardedPhase(),
+      origin: origin,
+    );
+
+    final stored = PersistedUploadItem.tryParse(
+      jsonDecode(jsonEncode(persistUploadItem(item).toJson())),
+    )!;
+    final restored = restoreUploadItem(
+      stored,
+      staging: FakeUploadStagingStore(),
+      stagedExists: false,
+    );
+
+    expect(stored.origin, origin);
+    expect(restored.origin, origin);
+  });
+
+  test('a queue stored before Watched Folders has no origin', () {
+    final stored = PersistedUploadItem.tryParse({
+      'id': 'x',
+      'fileName': 'X.pdf',
+      'kind': 'forwarded',
+      'createdAtMs': 1000,
+    })!;
+
+    expect(stored.origin, isNull);
+  });
 }

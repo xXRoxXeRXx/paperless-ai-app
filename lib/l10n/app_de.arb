@@ -730,5 +730,22 @@
   "editCustomFieldRemove": "Feld entfernen",
   "editCustomFieldRejected": "Die Instanz hat den Wert von „{name}“ nicht angenommen. Nichts wurde gespeichert.",
   "editSavedWithNotes": "Gespeichert, aber nicht alles wurde übernommen: {notes}",
-  "errorCustomFieldRejected": "Die Instanz hat einen Wert eines benutzerdefinierten Felds nicht angenommen. Nichts wurde gespeichert."
+  "errorCustomFieldRejected": "Die Instanz hat einen Wert eines benutzerdefinierten Felds nicht angenommen. Nichts wurde gespeichert.",
+  "watchedFolderAdd": "Überwachten Ordner hinzufügen",
+  "watchedFolderAddSubtitle": "Neue Dateien aus einem Ordner auf diesem Gerät hochladen",
+  "watchedFolderNotSynced": "Überwachter Ordner · Noch nicht abgeglichen",
+  "watchedFolderLastSynced": "Überwachter Ordner · Zuletzt abgeglichen {when}",
+  "watchedFolderActions": "Aktionen für überwachten Ordner",
+  "watchedFolderSyncNow": "Jetzt abgleichen",
+  "watchedFolderRemove": "Entfernen",
+  "watchedFolderRemoveTitle": "„{name}“ entfernen?",
+  "watchedFolderRemoveBody": "Die App lädt keine neuen Dateien aus diesem Ordner mehr hoch. Die Dateien darin und die bereits hochgeladenen Dokumente bleiben, wie sie sind.",
+  "watchedFolderExistingTitle": "Dateien hochladen, die schon in „{name}“ liegen?",
+  "watchedFolderExistingBody": "{count, plural, =1{Dieser Ordner und seine Unterordner enthalten 1 Datei, die die App hochladen kann. Jetzt hochladen oder nur Dateien, die ab jetzt hinzukommen?} other{Dieser Ordner und seine Unterordner enthalten {count} Dateien, die die App hochladen kann. Jetzt hochladen oder nur Dateien, die ab jetzt hinzukommen?}}",
+  "watchedFolderUploadExisting": "{count, plural, =1{1 Datei hochladen} other{{count} Dateien hochladen}}",
+  "watchedFolderOnlyNew": "Nur neue Dateien",
+  "watchedFolderAdded": "„{name}“ wird überwacht",
+  "watchedFolderQueued": "{count, plural, =0{Keine neuen Dateien} =1{1 neue Datei wird hochgeladen} other{{count} neue Dateien werden hochgeladen}}",
+  "watchedFolderNotReachable": "Der Ordner lässt sich nicht lesen. Vielleicht wurde er gelöscht oder der Zugriff der App darauf entzogen.",
+  "uploadFromWatchedFolder": "Aus {name}"
 }

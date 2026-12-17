@@ -1,0 +1,241 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
+
+import '../connection/connection_controller.dart';
+import '../credentials/account.dart';
+import '../storage/private_file_directory.dart';
+
+/// A Watched Folder: a folder on this device, with its subfolders, bound to
+/// one Account, whose new files the app uploads to that Account's Instance.
+class WatchedFolder {
+  const WatchedFolder({
+    required this.id,
+    required this.uri,
+    required this.name,
+    this.lastSyncedAt,
+  });
+
+  /// Stable local id; names the folder in the path cache and the upload
+  /// queue.
+  final String id;
+
+  /// The tree URI the app holds the read permission for.
+  final String uri;
+
+  /// The folder's name, for display.
+  final String name;
+
+  /// When its files were last looked through; null before the first time.
+  final DateTime? lastSyncedAt;
+
+  WatchedFolder synced(DateTime at) =>
+      WatchedFolder(id: id, uri: uri, name: name, lastSyncedAt: at);
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'uri': uri,
+    'name': name,
+    if (lastSyncedAt case final at?) 'lastSyncedAt': at.millisecondsSinceEpoch,
+  };
+
+  static WatchedFolder? tryParse(Object? json) => switch (json) {
+    {'id': final String id, 'uri': final String uri, 'name': final String name}
+        when id.isNotEmpty =>
+      WatchedFolder(
+        id: id,
+        uri: uri,
+        name: name,
+        lastSyncedAt: switch (json['lastSyncedAt']) {
+          final int ms => DateTime.fromMillisecondsSinceEpoch(ms),
+          _ => null,
+        },
+      ),
+    _ => null,
+  };
+}
+
+/// The hash of a file as it was when last hashed: unchanged while its
+/// size and last modified time are the same.
+class CachedHash {
+  const CachedHash({
+    required this.size,
+    required this.lastModified,
+    required this.sha256,
+  });
+
+  final int size;
+  final int lastModified;
+  final String sha256;
+
+  bool matches(int size, int lastModified) =>
+      this.size == size && this.lastModified == lastModified;
+
+  List<Object> toJson() => [size, lastModified, sha256];
+
+  static CachedHash? tryParse(Object? json) => switch (json) {
+    [final int size, final int lastModified, final String sha256] => CachedHash(
+      size: size,
+      lastModified: lastModified,
+      sha256: sha256,
+    ),
+    _ => null,
+  };
+}
+
+/// What the device keeps for one Account's Watched Folders.
+class WatchedFolderState {
+  const WatchedFolderState({
+    this.folders = const [],
+    this.uploaded = const {},
+    this.pathCache = const {},
+  });
+
+  static const empty = WatchedFolderState();
+
+  /// The Account's Watched Folders, in the order they were added.
+  final List<WatchedFolder> folders;
+
+  /// The upload record: the SHA-256 of every file the app uploaded from a
+  /// Watched Folder of this Account, or set aside when the folder was
+  /// added. A file with one of these hashes is never uploaded again, even
+  /// when its Document was deleted on the Instance.
+  final Set<String> uploaded;
+
+  /// Per Watched Folder id, the hash of each file by its path below the
+  /// folder, so that unchanged files are not read again.
+  final Map<String, Map<String, CachedHash>> pathCache;
+
+  WatchedFolder? byId(String id) =>
+      folders.where((f) => f.id == id).firstOrNull;
+
+  WatchedFolderState copyWith({
+    List<WatchedFolder>? folders,
+    Set<String>? uploaded,
+    Map<String, Map<String, CachedHash>>? pathCache,
+  }) => WatchedFolderState(
+    folders: folders ?? this.folders,
+    uploaded: uploaded ?? this.uploaded,
+    pathCache: pathCache ?? this.pathCache,
+  );
+
+  Map<String, Object?> toJson() => {
+    'folders': [for (final f in folders) f.toJson()],
+    'uploaded': uploaded.toList(),
+    'pathCache': {
+      for (final MapEntry(key: folderId, value: paths) in pathCache.entries)
+        folderId: {
+          for (final MapEntry(key: path, value: hash) in paths.entries)
+            path: hash.toJson(),
+        },
+    },
+  };
+
+  /// [empty] for anything unreadable, so a damaged file never stops the
+  /// app; the upload record is then rebuilt from the Instance's answers.
+  static WatchedFolderState parse(String? raw) {
+    if (raw == null) return empty;
+    final Object? json;
+    try {
+      json = jsonDecode(raw);
+    } on FormatException {
+      return empty;
+    }
+    if (json is! Map) return empty;
+    return WatchedFolderState(
+      folders: [
+        if (json['folders'] case final List folders)
+          for (final f in folders) ?WatchedFolder.tryParse(f),
+      ],
+      uploaded: {
+        if (json['uploaded'] case final List hashes)
+          for (final h in hashes)
+            if (h is String) h,
+      },
+      pathCache: {
+        if (json['pathCache'] case final Map cache)
+          for (final MapEntry(:key, :value) in cache.entries)
+            if (key is String && value is Map)
+              key: {
+                for (final MapEntry(key: path, value: hash) in value.entries)
+                  if (path is String) path: ?CachedHash.tryParse(hash),
+              },
+      },
+    );
+  }
+}
+
+/// Keeps one Account's Watched Folders, upload record and path cache on
+/// the device (device seam). Deleted on sign-out.
+abstract interface class WatchedFolderStore {
+  Future<WatchedFolderState> read();
+
+  /// Replaces the state with what [change] makes of it, after every update
+  /// asked for before, and returns the new state.
+  Future<WatchedFolderState> update(
+    WatchedFolderState Function(WatchedFolderState state) change,
+  );
+
+  /// Deletes everything this store holds.
+  Future<void> clear();
+}
+
+/// Keeps the state as one JSON file in the app's support directory, out of
+/// device backups.
+class FileWatchedFolderStore implements WatchedFolderStore {
+  FileWatchedFolderStore({
+    required Future<Directory> Function() directory,
+    Future<void> Function(Directory directory)? excludeFromBackup,
+  }) : _files = PrivateFileDirectory(
+         directory,
+         excludeFromBackup: excludeFromBackup,
+       );
+
+  static const _name = 'watched_folders.json';
+
+  final PrivateFileDirectory _files;
+
+  @override
+  Future<WatchedFolderState> read() => _files.run(
+    (files) async => WatchedFolderState.parse(await files.readString(_name)),
+  );
+
+  @override
+  Future<WatchedFolderState> update(
+    WatchedFolderState Function(WatchedFolderState state) change,
+  ) => _files.run((files) async {
+    final next = change(
+      WatchedFolderState.parse(await files.readString(_name)),
+    );
+    await files.writeString(_name, jsonEncode(next.toJson()));
+    return next;
+  });
+
+  @override
+  Future<void> clear() => _files.run((files) => files.clear());
+}
+
+/// The directory that holds the Account [accountId]'s Watched Folders.
+Future<Directory> watchedFolderDirectory(String accountId) async {
+  final base = await getApplicationSupportDirectory();
+  final name = accountScoped('watched_folders', accountId);
+  return Directory('${base.path}${Platform.pathSeparator}$name');
+}
+
+/// The Watched Folder store of the Account with the given id. Tests
+/// override it with a fake.
+final watchedFolderStoreForAccountProvider =
+    Provider.family<WatchedFolderStore, String>(
+      (ref, accountId) => FileWatchedFolderStore(
+        directory: () => watchedFolderDirectory(accountId),
+      ),
+    );
+
+/// The Watched Folder store of the active Account.
+final watchedFolderStoreProvider = Provider<WatchedFolderStore>(
+  (ref) => ref.watch(
+    watchedFolderStoreForAccountProvider(ref.watch(activeAccountIdProvider)),
+  ),
+);

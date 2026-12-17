@@ -40,6 +40,7 @@ PersistedUploadItem persistUploadItem(UploadItem item) {
     },
     errorMessage: errorMessage,
     afterLostAnswer: afterLostAnswer,
+    origin: item.origin,
   );
 }
 
@@ -130,6 +131,7 @@ UploadItem restoreUploadItem(
     fileName: persisted.fileName,
     createdAt: DateTime.fromMillisecondsSinceEpoch(persisted.createdAtMs),
     phase: phase,
+    origin: persisted.origin,
   );
 }
 

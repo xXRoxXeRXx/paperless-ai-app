@@ -11,6 +11,7 @@ import '../../../core/logging/app_log.dart';
 import '../../../core/logging/log_redaction.dart';
 import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/upload_staging_store.dart';
+import '../../../core/upload/watched_folder_store.dart';
 import '../../documents/presentation/document_invalidation.dart';
 import '../data/upload_repository.dart';
 import 'poll_schedule.dart';
@@ -35,6 +36,7 @@ class UploadController extends Notifier<UploadQueueState> {
   late PollSchedule _schedule;
   late UploadQueueStore _store;
   late UploadStagingStore _staging;
+  late WatchedFolderStore _watchedFolders;
   List<PersistedUploadItem> _persisted = const [];
   final Map<String, InstanceCancelToken> _cancelTokens = {};
   bool _polling = false;
@@ -75,6 +77,7 @@ class UploadController extends Notifier<UploadQueueState> {
     });
     _store = ref.read(uploadQueueStoreProvider);
     _staging = ref.read(uploadStagingStoreProvider);
+    _watchedFolders = ref.read(watchedFolderStoreProvider);
     _persisted = const [];
     _restoring = repository == null ? null : _restore();
     return const UploadQueueState();
@@ -113,9 +116,26 @@ class UploadController extends Notifier<UploadQueueState> {
     unawaited(_sendWaiting());
   }
 
+  /// The SHA-256 of every file from a Watched Folder that is in the queue
+  /// and not on the Instance yet (waiting, sending or failed), once the
+  /// queue kept from the last start is restored.
+  Future<Set<String>> queuedWatchedHashes() async {
+    await _restoring;
+    return {
+      for (final item in state.items)
+        if (item.origin case final origin? when !item.reachedInstance)
+          origin.sha256,
+    };
+  }
+
   /// Stages [files] into app-owned storage, appends them to the queue, and
-  /// starts sending immediately.
-  Future<void> enqueue(List<UploadFile> files) async {
+  /// starts sending immediately. [origins], when given, names the Watched
+  /// Folder of each file, in the same order.
+  Future<void> enqueue(
+    List<UploadFile> files, {
+    List<UploadOrigin>? origins,
+  }) async {
+    assert(origins == null || origins.length == files.length);
     if (files.isEmpty) return;
     // An Account switch while staging must not add these files to the next
     // Account (see [_isCurrent]).
@@ -138,7 +158,8 @@ class UploadController extends Notifier<UploadQueueState> {
       }
     }
 
-    for (final file in files) {
+    for (final (index, file) in files.indexed) {
+      final origin = origins?[index];
       final id = ids.newItemId();
       final key = ids.newIdempotencyKey();
       try {
@@ -152,6 +173,7 @@ class UploadController extends Notifier<UploadQueueState> {
             id: id,
             fileName: file.name,
             createdAt: now,
+            origin: origin,
             phase: WaitingPhase(
               UploadRequest(
                 file: staging.openStaged(staged),
@@ -180,6 +202,7 @@ class UploadController extends Notifier<UploadQueueState> {
             id: id,
             fileName: file.name,
             createdAt: now,
+            origin: origin,
             phase: SendFailedPhase(error: error),
           ),
         );
@@ -378,6 +401,10 @@ class UploadController extends Notifier<UploadQueueState> {
         UploadForwarded() => const ForwardedPhase(),
       };
       _update(item.id, (_) => phase);
+      if (item.origin case final origin?
+          when item.withPhase(phase).reachedInstance) {
+        unawaited(_recordUploaded(origin.sha256));
+      }
       if (phase is! SendFailedPhase && request.stagedPath != null) {
         unawaited(_deleteStaged(request.stagedPath!));
       }
@@ -405,6 +432,28 @@ class UploadController extends Notifier<UploadQueueState> {
               ),
       );
       unawaited(_persist(repository));
+    }
+  }
+
+  /// Adds [sha256] to the upload record of the Account's Watched Folders:
+  /// the file is never uploaded from one again.
+  Future<void> _recordUploaded(String sha256) async {
+    try {
+      await _watchedFolders.update(
+        (state) => state.copyWith(uploaded: {...state.uploaded, sha256}),
+      );
+    } on Object catch (error) {
+      if (ref.mounted) {
+        unawaited(
+          ref
+              .read(appLoggerProvider)
+              .warning(
+                'upload',
+                'Failed to record a Watched Folder upload',
+                detail: describeErrorForLog(error),
+              ),
+        );
+      }
     }
   }
 

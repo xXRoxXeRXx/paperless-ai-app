@@ -22,7 +22,9 @@ import '../pinned_documents/pinned_documents_store.dart';
 import '../search_history/search_history_store.dart';
 import '../share/share_service.dart';
 import '../upload/upload_queue_store.dart';
+import '../upload/folder_access.dart';
 import '../upload/upload_staging_store.dart';
+import '../upload/watched_folder_store.dart';
 
 /// Whether the app is connected to an Instance.
 sealed class ConnectionStatus {
@@ -78,8 +80,9 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   }
 
   /// Deletes what the device keeps for the Account [accountId]: cached
-  /// files, chat history, pinned Documents, Recent Searches and the uploads
-  /// kept for the next start.
+  /// files, chat history, pinned Documents, Recent Searches, the uploads
+  /// kept for the next start, and its Watched Folders with their upload
+  /// record and path cache.
   Future<void> _clearAccountData(String accountId) async {
     await ref.read(appCacheForAccountProvider(accountId)).clear();
     await ref.read(chatHistoryStoreForAccountProvider(accountId)).clear();
@@ -87,6 +90,26 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     await ref.read(searchHistoryStoreForAccountProvider(accountId)).clear();
     await ref.read(uploadQueueStoreForAccountProvider(accountId)).clear();
     await ref.read(uploadStagingStoreForAccountProvider(accountId)).clear();
+    await _clearWatchedFolders(accountId);
+  }
+
+  /// Deletes the Account [accountId]'s Watched Folders and gives up the
+  /// access to each folder no other Account on the device still watches.
+  Future<void> _clearWatchedFolders(String accountId) async {
+    final store = ref.read(watchedFolderStoreForAccountProvider(accountId));
+    final uris = {for (final f in (await store.read()).folders) f.uri};
+    await store.clear();
+    for (final other in _accounts.accounts) {
+      if (uris.isEmpty) break;
+      if (other.id == accountId) continue;
+      final state = await ref
+          .read(watchedFolderStoreForAccountProvider(other.id))
+          .read();
+      uris.removeAll([for (final f in state.folders) f.uri]);
+    }
+    for (final uri in uris) {
+      await ref.read(folderAccessProvider).release(uri);
+    }
   }
 
   /// Deletes every Account and all local data, so reinstalls and signing

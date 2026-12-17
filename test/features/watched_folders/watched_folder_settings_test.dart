@@ -1,0 +1,241 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:paperless_ai/core/credentials/credential_store.dart';
+import 'package:paperless_ai/core/credentials/credentials.dart';
+import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/upload/folder_access.dart';
+import 'package:paperless_ai/core/upload/watched_folder_store.dart';
+
+import '../../support/app_shell.dart';
+import '../../support/fake_account_stores.dart';
+import '../../support/fake_credential_store.dart';
+import '../../support/fake_folder_access.dart';
+import '../../support/fake_instance.dart';
+import '../../support/fake_watched_folder_store.dart';
+import '../../support/test_app.dart';
+
+const _otherKey = 'pai_ffff0000_0therS3cret0therS3cret0';
+
+Future<void> _scrollTo(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(
+    finder,
+    100,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  late FakeFolderAccess device;
+  late FakeWatchedFolderStore store;
+  late FakeInstance instance;
+
+  setUp(() {
+    device = FakeFolderAccess();
+    store = FakeWatchedFolderStore();
+    instance = FakeInstance();
+  });
+
+  Future<void> start(
+    WidgetTester tester, {
+    bool android = true,
+    FakeCredentialStore? credentials,
+    FakeAccountStores? accountStores,
+  }) async {
+    await pumpTestApp(
+      tester,
+      locale: const Locale('en'),
+      instance: instance,
+      store: credentials ?? FakeCredentialStore(fakeInstanceCredentials),
+      folders: device,
+      watchedFolders: accountStores == null ? store : null,
+      accountStores: accountStores,
+      overrides: [watchedFoldersSupportedProvider.overrideWithValue(android)],
+    );
+    await openSettings(tester);
+  }
+
+  Future<void> tapAdd(WidgetTester tester) async {
+    await _scrollTo(tester, find.text('Add Watched Folder'));
+    await tester.tap(find.text('Add Watched Folder'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('adding a folder asks about the files already in it and '
+      'uploads them when confirmed', (tester) async {
+    device.nextPick = device.addFolder('Scans', {
+      'Letter.pdf': '%PDF-1.4 Letter',
+      '2026/Invoice.pdf': '%PDF-1.4 Invoice',
+      '.hidden.pdf': 'hidden',
+    });
+    await start(tester);
+
+    await tapAdd(tester);
+    expect(find.text('Upload the files already in “Scans”?'), findsOneWidget);
+    expect(
+      find.textContaining('subfolders hold 2 files the app can upload'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Upload 2 files'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Watching “Scans”'), findsOneWidget);
+    await _scrollTo(tester, find.text('Scans'));
+    expect(find.textContaining('Last synced'), findsOneWidget);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    expect(instance.uploads.map((u) => u.fileName).toSet(), {
+      'Letter.pdf',
+      'Invoice.pdf',
+    });
+  });
+
+  testWidgets('"Only new files" adds the folder and uploads nothing', (
+    tester,
+  ) async {
+    device.nextPick = device.addFolder('Scans', {'Letter.pdf': 'x'});
+    await start(tester);
+
+    await tapAdd(tester);
+    await tester.tap(find.text('Only new files'));
+    await tester.pumpAndSettle();
+
+    await _scrollTo(tester, find.text('Scans'));
+    expect(find.text('Scans'), findsOneWidget);
+    expect(instance.uploads, isEmpty);
+    expect(store.state.uploaded, hasLength(1));
+  });
+
+  testWidgets('cancelling the question adds nothing and gives up the access', (
+    tester,
+  ) async {
+    final uri = device.nextPick = device.addFolder('Scans', {
+      'Letter.pdf': 'x',
+    });
+    await start(tester);
+
+    await tapAdd(tester);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(store.state.folders, isEmpty);
+    expect(device.released, [uri]);
+    expect(find.text('Scans'), findsNothing);
+  });
+
+  testWidgets('an empty folder is added without a question', (tester) async {
+    device.nextPick = device.addFolder('Empty');
+    await start(tester);
+
+    await tapAdd(tester);
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Watching “Empty”'), findsOneWidget);
+  });
+
+  testWidgets('Sync now uploads new files and says how many', (tester) async {
+    final uri = device.addFolder('Scans');
+    device.nextPick = uri;
+    await start(tester);
+    await tapAdd(tester);
+    device.write(uri, 'New.pdf', '%PDF-1.4 New');
+
+    await tester.tap(find.byTooltip('Watched Folder actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sync now'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 new file is being uploaded'), findsOneWidget);
+  });
+
+  testWidgets('Sync now of a folder that can no longer be read says so', (
+    tester,
+  ) async {
+    final uri = device.addFolder('Scans');
+    device.nextPick = uri;
+    await start(tester);
+    await tapAdd(tester);
+    device.revoke(uri);
+
+    await tester.tap(find.byTooltip('Watched Folder actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sync now'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining("The folder can't be read"), findsOneWidget);
+  });
+
+  testWidgets('Remove asks first, then stops watching the folder', (
+    tester,
+  ) async {
+    device.nextPick = device.addFolder('Scans');
+    await start(tester);
+    await tapAdd(tester);
+
+    await tester.tap(find.byTooltip('Watched Folder actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    expect(find.text('Remove “Scans”?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Remove').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Scans'), findsNothing);
+    expect(store.state.folders, isEmpty);
+  });
+
+  testWidgets('lists only the active Account\'s Watched Folders', (
+    tester,
+  ) async {
+    final other = Account(
+      id: 'other',
+      credentials: Credentials(
+        url: InstanceUrl.parse(FakeInstance.baseUrl),
+        apiKey: _otherKey,
+      ),
+    );
+    final active = Account(id: 'active', credentials: fakeInstanceCredentials);
+    final stores = FakeAccountStores();
+    await stores
+        .watchedFoldersOf('other')
+        .update(
+          (s) => s.copyWith(
+            folders: [
+              const WatchedFolder(id: 'f', uri: 'content://x', name: 'Theirs'),
+            ],
+          ),
+        );
+    instance.keys[_otherKey] = const FakeApiKey();
+
+    await start(
+      tester,
+      credentials: FakeCredentialStore()
+        ..accounts = AccountList(accounts: [active, other], activeId: 'active'),
+      accountStores: stores,
+    );
+    await _scrollTo(tester, find.text('Add Watched Folder'));
+
+    expect(find.text('Theirs'), findsNothing);
+  });
+
+  testWidgets('is hidden on iOS', (tester) async {
+    await start(tester, android: false);
+
+    expect(find.text('Add Watched Folder'), findsNothing);
+  });
+
+  testWidgets('is hidden when the API Key may not upload', (tester) async {
+    instance = FakeInstance(
+      keys: {
+        FakeInstance.validKey: const FakeApiKey(
+          scopes: {'read', 'write', 'metadata'},
+        ),
+      },
+    );
+    await start(tester);
+
+    expect(find.text('Add Watched Folder'), findsNothing);
+  });
+}

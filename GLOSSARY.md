@@ -69,6 +69,10 @@ _Avoid_: Upload state, OCR state
 One sign-in of the app: an Instance together with the API Key or API Token of one user there. The app can keep several Accounts on the device and works with one, the active Account, at a time; each keeps its own local data.
 _Avoid_: Profile, login, connection
 
+**Watched Folder**:
+A folder on this device, with its subfolders, bound to one Account, whose new files the app uploads to that Account's Instance. Android only. A file counts as uploaded by its content (SHA-256): the Account's upload record keeps it from being uploaded again, even after it is moved or renamed, or its Document is deleted on the Instance; a file whose content changed is uploaded as a new Document. The app only reads the folder, never changes it. Deleted from the device on sign-out.
+_Avoid_: Sync folder, hot folder, auto-upload folder
+
 **Shortcut**:
 An action offered on the app icon (a long-press on Android and iOS) that opens one workflow directly: scanning paper, searching Documents or the Archive Chat. Shortcuts follow the active Account's Capabilities and always wait behind the app lock.
 _Avoid_: Quick action, app action, home screen action

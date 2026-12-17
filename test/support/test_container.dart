@@ -15,7 +15,9 @@ import 'package:paperless_ai/core/pinned_documents/pinned_documents_store.dart';
 import 'package:paperless_ai/core/preferences/preference_store.dart';
 import 'package:paperless_ai/core/print/print_service.dart';
 import 'package:paperless_ai/core/share/share_service.dart';
+import 'package:paperless_ai/core/upload/folder_access.dart';
 import 'package:paperless_ai/core/upload/upload_staging_store.dart';
+import 'package:paperless_ai/core/upload/watched_folder_store.dart';
 
 import 'fake_account_stores.dart';
 import 'fake_app_cache.dart';
@@ -23,6 +25,7 @@ import 'fake_app_lock.dart';
 import 'fake_app_log_store.dart';
 import 'fake_chat_history_store.dart';
 import 'fake_credential_store.dart';
+import 'fake_folder_access.dart';
 import 'fake_instance.dart';
 import 'fake_local_notifications.dart';
 import 'fake_pinned_documents_store.dart';
@@ -30,6 +33,7 @@ import 'fake_preference_store.dart';
 import 'fake_print_service.dart';
 import 'fake_share_service.dart';
 import 'fake_upload_staging_store.dart';
+import 'fake_watched_folder_store.dart';
 
 /// A [ProviderContainer] with fakes at both seams (Instance HTTP and the
 /// device stores an Account touches), disposed after the test. Pass a
@@ -38,7 +42,8 @@ import 'fake_upload_staging_store.dart';
 /// [httpAdapter] stands in for [instance] at the Instance HTTP seam, for
 /// a test that needs raw responses the fake Instance does not give.
 ///
-/// [cache], [history] and [uploadStaging] stand for every Account's store,
+/// [cache], [history], [uploadStaging] and [watchedFolders] stand for every
+/// Account's store,
 /// unless [accountStores] gives each Account its own.
 ///
 /// [presentedCertificates] collects the Client Certificate (or null) of
@@ -56,6 +61,8 @@ ProviderContainer testContainer({
   FakePinnedDocumentsStore? pinnedDocuments,
   FakePreferenceStore? preferences,
   FakeUploadStagingStore? uploadStaging,
+  FakeWatchedFolderStore? watchedFolders,
+  FakeFolderAccess? folders,
   FakeAppLogStore? logs,
   FakeAccountStores? accountStores,
   FakeClock? clock,
@@ -79,6 +86,8 @@ ProviderContainer testContainer({
       pinnedDocuments: pinnedDocuments,
       preferences: preferences,
       uploadStaging: uploadStaging,
+      watchedFolders: watchedFolders,
+      folders: folders,
       logs: logs,
       accountStores: accountStores,
       clock: clock,
@@ -105,6 +114,8 @@ List<Override> testOverrides({
   FakePinnedDocumentsStore? pinnedDocuments,
   FakePreferenceStore? preferences,
   FakeUploadStagingStore? uploadStaging,
+  FakeWatchedFolderStore? watchedFolders,
+  FakeFolderAccess? folders,
   FakeAppLogStore? logs,
   FakeAccountStores? accountStores,
   FakeClock? clock,
@@ -121,8 +132,10 @@ List<Override> testOverrides({
     history: history,
     pinnedDocuments: pinnedDocuments,
     uploadStaging: uploadStaging,
+    watchedFolders: watchedFolders,
     accountStores: accountStores,
   ),
+  folderAccessProvider.overrideWithValue(folders ?? FakeFolderAccess()),
   shareServiceProvider.overrideWithValue(share ?? FakeShareService()),
   printServiceProvider.overrideWithValue(print ?? FakePrintService()),
   localNotificationsProvider.overrideWithValue(
@@ -144,12 +157,14 @@ List<Override> accountStoreOverrides({
   FakeChatHistoryStore? history,
   FakePinnedDocumentsStore? pinnedDocuments,
   FakeUploadStagingStore? uploadStaging,
+  FakeWatchedFolderStore? watchedFolders,
   FakeAccountStores? accountStores,
 }) {
   final sharedCache = cache ?? FakeAppCache();
   final sharedHistory = history ?? FakeChatHistoryStore();
   final sharedPinned = pinnedDocuments ?? FakePinnedDocumentsStore();
   final sharedStaging = uploadStaging ?? FakeUploadStagingStore();
+  final sharedWatched = watchedFolders ?? FakeWatchedFolderStore();
   return [
     appCacheForAccountProvider.overrideWith(
       (ref, id) => accountStores?.cacheOf(id) ?? sharedCache,
@@ -162,6 +177,9 @@ List<Override> accountStoreOverrides({
     ),
     uploadStagingStoreForAccountProvider.overrideWith(
       (ref, id) => accountStores?.uploadStagingOf(id) ?? sharedStaging,
+    ),
+    watchedFolderStoreForAccountProvider.overrideWith(
+      (ref, id) => accountStores?.watchedFoldersOf(id) ?? sharedWatched,
     ),
   ];
 }

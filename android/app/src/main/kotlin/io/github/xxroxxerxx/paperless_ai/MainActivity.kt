@@ -17,12 +17,24 @@ import java.security.KeyStore
  * app lock.
  */
 class MainActivity : FlutterFragmentActivity() {
+    private var folderAccess: FolderAccessChannel? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        folderAccess = FolderAccessChannel(applicationContext, this).also {
+            it.register(flutterEngine.dartExecutor.binaryMessenger)
+        }
         registerCameraChannel(flutterEngine)
         registerAppLockChannel(flutterEngine)
         registerCalendarChannel(flutterEngine)
         registerTrustStoreChannel(flutterEngine)
+    }
+
+    /** Hands the folder picker's answer to the Watched Folders channel. */
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (folderAccess?.onActivityResult(requestCode, resultCode, data) == true) return
+        super.onActivityResult(requestCode, resultCode, data)
     }
 
     /**

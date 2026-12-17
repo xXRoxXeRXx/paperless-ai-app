@@ -54,7 +54,9 @@ m3.material.io renders with JavaScript and cannot be read by a fetch. Take value
 
 Groups of rows, no section headings, one `AppListGroup` (an `AppSegmentedList` with space below it) per group. Every action is a row in its group: no free-standing buttons or cards. Detail that only some users need moves to a sub-page reached by one row (for example the Instance page).
 
-Settings, top to bottom: the connection, appearance, Reminders (only while connected and the Calendar is available: an `AppSwitchListItem` and, once on, an `AppChoiceListItem` for 1, 3 or 7 days before; both with `primary` tonal icons), the app lock, about. Turning Reminders on asks the system to allow notifications; when that is refused the switch stays off and a plain SnackBar says where to allow them.
+Settings, top to bottom: the connection, appearance, Reminders (only while connected and the Calendar is available: an `AppSwitchListItem` and, once on, an `AppChoiceListItem` for 1, 3 or 7 days before; both with `primary` tonal icons), Watched Folders (below), the app lock, about. Turning Reminders on asks the system to allow notifications; when that is refused the switch stays off and a plain SnackBar says where to allow them.
+
+Watched Folders follow Reminders, on Android only and while the Capabilities allow uploads: one group with a row per Watched Folder of the active Account (a `primary` tonal folder icon, its name, "Watched Folder · Last synced …" below, and an `AppActionMenuButton` with Sync now and Remove; Remove asks in `showAppConfirmDialog`), ended by an Add Watched Folder row. Adding opens the system folder picker; when the folder already holds files, `showAppChoiceDialog` says how many and offers Only new files or Upload N files (Cancel adds nothing). Outcomes are plain SnackBars (`showAppSnackBar`). In Uploads, a file from a Watched Folder names the folder as the row's overline ("From Scans").
 
 ### Accounts
 

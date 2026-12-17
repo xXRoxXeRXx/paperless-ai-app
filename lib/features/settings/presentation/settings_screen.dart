@@ -5,6 +5,7 @@ import '../../../core/app_info/app_version.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_segmented_list.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../watched_folders/presentation/watched_folder_settings.dart';
 import 'sections/about_settings.dart';
 import 'sections/appearance_settings.dart';
 import 'sections/lock_settings.dart';
@@ -16,11 +17,13 @@ class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
   /// The groups, top to bottom: the look of the app, Reminders (while the
-  /// Calendar is available), app lock, support/about, and the version footer
-  /// at the bottom.
+  /// Calendar is available), Watched Folders (on Android, while uploads are
+  /// allowed), app lock, support/about, and the version footer at the
+  /// bottom.
   static const sections = <Widget>[
     AppearanceSettings(),
     ReminderSettings(),
+    WatchedFolderSettings(),
     LockSettings(),
     AboutSettings(),
     _VersionFooter(),

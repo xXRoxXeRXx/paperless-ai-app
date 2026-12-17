@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_error_text.dart';
 import 'package:paperless_ai/core/theme/app_theme.dart';
+import 'package:paperless_ai/core/upload/upload_queue_store.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_controller.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_item_row.dart';
 import 'package:paperless_ai/l10n/generated/app_localizations.dart';
@@ -26,28 +27,32 @@ final _request = UploadRequest(
 );
 
 void main() {
-  Future<void> pumpRow(WidgetTester tester, UploadPhase phase) =>
-      tester.pumpWidget(
-        ProviderScope(
-          overrides: [uploadControllerProvider.overrideWith(_IdleUploads.new)],
-          child: MaterialApp(
-            theme: AppTheme.light(),
-            locale: const Locale('en'),
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(
-              body: UploadItemRow(
-                item: UploadItem(
-                  id: 'u1',
-                  fileName: 'Scan.pdf',
-                  createdAt: DateTime(2026, 12, 6),
-                  phase: phase,
-                ),
-              ),
+  Future<void> pumpRow(
+    WidgetTester tester,
+    UploadPhase phase, {
+    UploadOrigin? origin,
+  }) => tester.pumpWidget(
+    ProviderScope(
+      overrides: [uploadControllerProvider.overrideWith(_IdleUploads.new)],
+      child: MaterialApp(
+        theme: AppTheme.light(),
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: UploadItemRow(
+            item: UploadItem(
+              id: 'u1',
+              fileName: 'Scan.pdf',
+              createdAt: DateTime(2026, 12, 6),
+              phase: phase,
+              origin: origin,
             ),
           ),
         ),
-      );
+      ),
+    ),
+  );
 
   testWidgets('a file being sent shows how much was sent', (tester) async {
     await pumpRow(tester, SendingPhase(_request, progress: 0.42));
@@ -59,6 +64,27 @@ void main() {
           .value,
       0.42,
     );
+  });
+
+  testWidgets('a file from a Watched Folder names the folder', (tester) async {
+    await pumpRow(
+      tester,
+      WaitingPhase(_request),
+      origin: const UploadOrigin(
+        folderId: 'f1',
+        folderName: 'Scans',
+        sha256: 'abc',
+      ),
+    );
+
+    expect(find.text('From Scans'), findsOneWidget);
+    expect(find.text('Scan.pdf'), findsOneWidget);
+  });
+
+  testWidgets('a file the user chose names no folder', (tester) async {
+    await pumpRow(tester, WaitingPhase(_request));
+
+    expect(find.textContaining('From '), findsNothing);
   });
 
   testWidgets('a waiting file shows no progress', (tester) async {

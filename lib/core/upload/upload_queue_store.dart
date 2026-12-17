@@ -30,6 +30,49 @@ enum PersistedUploadKind {
   }
 }
 
+/// Where a queued file came from when the app found it itself: the
+/// Watched Folder and the file's SHA-256, which enters the Account's
+/// upload record once the Instance has it.
+class UploadOrigin {
+  const UploadOrigin({
+    required this.folderId,
+    required this.folderName,
+    required this.sha256,
+  });
+
+  final String folderId;
+
+  /// The Watched Folder's name, for display.
+  final String folderName;
+  final String sha256;
+
+  Map<String, Object?> toJson() => {
+    'folderId': folderId,
+    'folderName': folderName,
+    'sha256': sha256,
+  };
+
+  static UploadOrigin? tryParse(Object? json) => switch (json) {
+    {
+      'folderId': final String folderId,
+      'folderName': final String folderName,
+      'sha256': final String sha256,
+    } =>
+      UploadOrigin(folderId: folderId, folderName: folderName, sha256: sha256),
+    _ => null,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is UploadOrigin &&
+      other.folderId == folderId &&
+      other.folderName == folderName &&
+      other.sha256 == sha256;
+
+  @override
+  int get hashCode => Object.hash(folderId, folderName, sha256);
+}
+
 /// Persisted snapshot of one upload queue item across app restarts.
 class PersistedUploadItem {
   const PersistedUploadItem({
@@ -45,6 +88,7 @@ class PersistedUploadItem {
     this.taskId,
     this.errorMessage,
     this.afterLostAnswer = false,
+    this.origin,
   });
 
   /// Stable local id, also used as the staged file name.
@@ -67,6 +111,9 @@ class PersistedUploadItem {
   final String? errorMessage;
   final bool afterLostAnswer;
 
+  /// The Watched Folder the file came from; null for a file the user chose.
+  final UploadOrigin? origin;
+
   Map<String, Object?> toJson() => {
     'id': id,
     'fileName': fileName,
@@ -80,6 +127,7 @@ class PersistedUploadItem {
     if (taskId != null) 'taskId': taskId,
     if (errorMessage != null) 'errorMessage': errorMessage,
     if (afterLostAnswer) 'afterLostAnswer': true,
+    if (origin case final origin?) 'origin': origin.toJson(),
   };
 
   static PersistedUploadItem? tryParse(Object? json) {
@@ -113,6 +161,7 @@ class PersistedUploadItem {
           ? json['errorMessage'] as String
           : null,
       afterLostAnswer: json['afterLostAnswer'] == true,
+      origin: UploadOrigin.tryParse(json['origin']),
     );
   }
 
@@ -130,7 +179,8 @@ class PersistedUploadItem {
       other.documentId == documentId &&
       other.taskId == taskId &&
       other.errorMessage == errorMessage &&
-      other.afterLostAnswer == afterLostAnswer;
+      other.afterLostAnswer == afterLostAnswer &&
+      other.origin == origin;
 
   @override
   int get hashCode => Object.hash(
@@ -146,6 +196,7 @@ class PersistedUploadItem {
     taskId,
     errorMessage,
     afterLostAnswer,
+    origin,
   );
 }
 

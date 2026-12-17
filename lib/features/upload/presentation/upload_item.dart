@@ -1,3 +1,4 @@
+import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/upload_staging_store.dart';
 import '../data/upload_repository.dart';
 
@@ -190,6 +191,7 @@ class UploadItem {
     required this.fileName,
     required this.createdAt,
     required this.phase,
+    this.origin,
   });
 
   /// Stable local id, preserved across restarts.
@@ -198,13 +200,28 @@ class UploadItem {
   final DateTime createdAt;
   final UploadPhase phase;
 
+  /// The Watched Folder the file came from; null for a file the user
+  /// chose.
+  final UploadOrigin? origin;
+
   /// This item in [phase].
   UploadItem withPhase(UploadPhase phase) => UploadItem(
     id: id,
     fileName: fileName,
     createdAt: createdAt,
     phase: phase,
+    origin: origin,
   );
+
+  /// Whether the Instance holds the file: stored, handed on, or already
+  /// there. Its hash then enters the upload record of a Watched Folder.
+  bool get reachedInstance => switch (phase) {
+    ProcessingPhase() ||
+    StoredPhase() ||
+    DuplicatePhase() ||
+    ForwardedPhase() => true,
+    _ => false,
+  };
 
   /// What sends the file; null once the Instance kept or refused it, or
   /// when it cannot be sent again.
