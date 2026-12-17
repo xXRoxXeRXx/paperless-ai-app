@@ -4,8 +4,8 @@ The app appears in the iOS share sheet only through a Share Extension target. Ad
 
 | File | Purpose |
 |---|---|
-| `ios/ShareExtension/ShareViewController.swift` | Subclass of the plugin's `RSIShareViewController`; hands the files over and opens the app at once |
-| `ios/ShareExtension/Info.plist` | Share-services extension, offered only when every item is a PDF or an image, up to 20 |
+| `ios/ShareExtension/ShareViewController.swift` | Subclass of the plugin's `RSIShareViewController`; loads each shared item as a file of a type the app uploads (the plugin would read text files such as CSV as a string), hands the files over and opens the app at once |
+| `ios/ShareExtension/Info.plist` | Share-services extension, offered only when every item is a file of a type the app uploads, up to 20; plain text, HTML and RTF only as a file |
 | `ios/ShareExtension/Base.lproj/MainInterface.storyboard` | Storyboard whose controller class is `ShareViewController` |
 | `ios/ShareExtension/ShareExtension.entitlements` | App Group `group.io.github.xxroxxerxx.paperlessAi` |
 | `ios/Runner/Runner.entitlements` | The same App Group for the app |
@@ -36,7 +36,9 @@ No `AppGroupId` key and no `CUSTOM_GROUP_ID` build setting are needed: the plugi
 - Files app: share one PDF, then select a PDF and two images and share them together. The sheet lists Paperless-AI; the app opens on the upload form with all files.
 - Photos: share two photos. Same result.
 - Share a PDF while the app is closed (cold start) and while it is open on another screen.
-- Share a text or a link: Paperless-AI is not offered.
+- Mail: share a `.docx` and an `.eml` attachment. Files: share a CSV, a TXT and an `.xlsx`. The app opens and uploads each with its name and extension.
+- Photos: the photo arrives as `.jpg`, not `.heic`.
+- Share a text or a link, a text selection, and a page from Safari: Paperless-AI is not offered.
 - Share before connecting to an Instance: the files wait and open in the upload form after connecting.
 
 ## Open point
