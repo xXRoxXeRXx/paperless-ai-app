@@ -71,6 +71,15 @@ void main() {
       expect(credentials.revocable, isTrue);
     });
 
+    test('credentials keep the settings they were made from', () {
+      final settings = ConnectionSettings(url);
+
+      expect(
+        Credentials.at(settings, apiKey: 'key').connectionSettings,
+        same(settings),
+      );
+    });
+
     test('the settings of credentials are the ones they were made with', () {
       final headers = ProxyHeaders.parse([('X-Proxy-Auth', 'Basic abc')]);
       final settings = Credentials(

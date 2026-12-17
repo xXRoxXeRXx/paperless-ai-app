@@ -30,31 +30,31 @@ enum KeyOrigin {
 /// and what a reverse proxy in front of it checks: Proxy Headers and a
 /// Client Certificate.
 class Credentials {
-  const Credentials({
-    required this.url,
+  Credentials({
+    required InstanceUrl url,
     required this.apiKey,
     this.instanceType = InstanceType.paperlessAi,
-    this.proxyHeaders = ProxyHeaders.none,
-    this.clientCertificate,
+    ProxyHeaders proxyHeaders = ProxyHeaders.none,
+    ClientCertificate? clientCertificate,
+    this.keyOrigin = KeyOrigin.issued,
+  }) : connectionSettings = ConnectionSettings(
+         url,
+         proxyHeaders: proxyHeaders,
+         clientCertificate: clientCertificate,
+       );
+
+  /// The credentials for the Instance reached with [connectionSettings].
+  const Credentials.at(
+    this.connectionSettings, {
+    required this.apiKey,
+    this.instanceType = InstanceType.paperlessAi,
     this.keyOrigin = KeyOrigin.issued,
   });
 
-  /// The credentials for the Instance reached with [settings].
-  Credentials.at(
-    ConnectionSettings settings, {
-    required String apiKey,
-    InstanceType instanceType = InstanceType.paperlessAi,
-    KeyOrigin keyOrigin = KeyOrigin.issued,
-  }) : this(
-         url: settings.url,
-         apiKey: apiKey,
-         instanceType: instanceType,
-         proxyHeaders: settings.proxyHeaders,
-         clientCertificate: settings.clientCertificate,
-         keyOrigin: keyOrigin,
-       );
-
-  final InstanceUrl url;
+  /// How the app reaches the Instance: its URL, Proxy Headers and Client
+  /// Certificate. The last two are secret: only the Instance clients and
+  /// the credential store read them.
+  final ConnectionSettings connectionSettings;
 
   /// Secret: the API Key, or on a Paperless-ngx Instance the API Token.
   /// Only the Instance clients and the credential store read it.
@@ -62,22 +62,18 @@ class Credentials {
 
   final InstanceType instanceType;
 
+  final KeyOrigin keyOrigin;
+
+  InstanceUrl get url => connectionSettings.url;
+
   /// Secret values as well: only the Instance clients and the credential
   /// store read them.
-  final ProxyHeaders proxyHeaders;
+  ProxyHeaders get proxyHeaders => connectionSettings.proxyHeaders;
 
   /// Presented in every TLS handshake with the Instance; null when the
   /// Account has none. Its file and password are secret as well.
-  final ClientCertificate? clientCertificate;
-
-  final KeyOrigin keyOrigin;
-
-  /// How the app reaches the Instance of these credentials.
-  ConnectionSettings get connectionSettings => ConnectionSettings(
-    url,
-    proxyHeaders: proxyHeaders,
-    clientCertificate: clientCertificate,
-  );
+  ClientCertificate? get clientCertificate =>
+      connectionSettings.clientCertificate;
 
   /// Whether signing out or replacing these credentials revokes the API
   /// Key on the Instance: only a Paperless-AI API Key the app was issued.
