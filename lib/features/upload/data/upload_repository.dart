@@ -141,6 +141,24 @@ abstract interface class UploadRepository {
   /// Paperless-AI, a Document on Paperless-ngx) is [NotFoundError]: there
   /// is nothing to follow.
   Future<ProcessingUpdate?> fetchProcessingUpdate(ProcessingTarget target);
+
+  /// The SHA-256 of each of [files] the Instance already holds as a
+  /// Document the user can read, so it need not be uploaded. Empty when
+  /// the Instance cannot tell, such as Companion Mode in front of
+  /// Paperless-ngx 2.x. Check [Capabilities.canLookUpFiles] first.
+  ///
+  /// Throws an [InstanceError] when a request fails.
+  Future<Set<String>> filesHeld(List<FileChecksums> files);
+}
+
+/// What identifies one file's content to an Instance: its SHA-256 in
+/// lower-case hex, and its MD5, which only Paperless-ngx 2.x keeps and
+/// which is therefore computed only when asked for.
+class FileChecksums {
+  const FileChecksums({required this.sha256, required this.md5});
+
+  final String sha256;
+  final Future<String> Function() md5;
 }
 
 /// The [UploadRepository] of any stored Account's Instance, the active one
@@ -200,6 +218,10 @@ final class AccountUploadRepository implements UploadRepository {
   @override
   Future<ProcessingUpdate?> fetchProcessingUpdate(ProcessingTarget target) =>
       _repository.fetchProcessingUpdate(target);
+
+  @override
+  Future<Set<String>> filesHeld(List<FileChecksums> files) =>
+      _repository.filesHeld(files);
 
   /// Closes the Instance client; the repository is unusable afterwards.
   void close() => _close();

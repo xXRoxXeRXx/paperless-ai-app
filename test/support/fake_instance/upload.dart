@@ -46,6 +46,38 @@ mixin _Upload on _FakeInstanceBase, _Metadata, _Documents {
   /// Every upload the Instance received, in order (retries included).
   final List<FakeUpload> uploads = [];
 
+  /// The Documents `POST /api/documents/lookup` finds, by the SHA-256 of
+  /// their original file (lower case).
+  final Map<String, int> filesHeld = {};
+
+  /// Whether the Paperless-ngx behind Companion Mode is 2.x, which keeps
+  /// MD5 checksums only: the lookup then answers 409.
+  bool lookupNotSupportedByBackend = false;
+
+  /// The checksums of each `POST /api/documents/lookup`, in order.
+  final List<List<String>> lookups = [];
+
+  /// `POST /api/documents/lookup` (4.9.1+): each checksum with the
+  /// Document holding it, or null; at most 1,000.
+  ResponseBody _lookup(Object? body) {
+    if (!isVersionAtLeast(version, fileLookupMinimumVersion)) {
+      return _json(404, {'error': 'Not found'});
+    }
+    final wanted = body is Map ? body['sha256'] : null;
+    if (wanted is! List || wanted.isEmpty || wanted.length > 1000) {
+      return _json(400, {'error': 'sha256: 1 to 1000 checksums'});
+    }
+    final hashes = [for (final h in wanted) '$h'.toLowerCase()];
+    lookups.add(hashes);
+    if (lookupNotSupportedByBackend) {
+      return _json(409, {
+        'error': 'Paperless-ngx 3.0 or newer is needed',
+        'code': 'not_supported_by_backend',
+      });
+    }
+    return _json(200, {for (final h in hashes) h: filesHeld[h]});
+  }
+
   /// The first result given per `Idempotency-Key` and file: a repeat is
   /// answered from it instead of storing the file again.
   final Map<String, Map<String, Object?>> _idempotentResults = {};
@@ -175,6 +207,12 @@ mixin _Upload on _FakeInstanceBase, _Metadata, _Documents {
 }
 
 final _uploadRoutes = [
+  _Route(
+    'POST',
+    r'/api/documents/lookup',
+    'read',
+    (fake, options, _) => fake._lookup(options.data),
+  ),
   _Route('POST', r'/api/documents/upload', 'upload', (fake, options, _) {
     final form = options.data;
     if (form is! FormData || form.files.isEmpty) {

@@ -454,6 +454,14 @@ class Capabilities {
       ? archiveMode == ArchiveMode.builtIn && canRead
       : canRead && canViewTasks;
 
+  /// Whether the Instance can tell which files it already holds, before
+  /// they are uploaded: the user may read Documents, and on Paperless-AI
+  /// the Instance is 4.9.1+ (`POST /api/documents/lookup`). Paperless-ngx
+  /// filters Documents by checksum (`checksum__iexact`) in every release.
+  /// In Companion Mode the Paperless-ngx behind it may still refuse.
+  bool get canLookUpFiles =>
+      canRead && (!_isPaperlessAi || _versionAtLeast(fileLookupMinimumVersion));
+
   /// Whether several Documents may be downloaded as one ZIP: the user may
   /// read Documents, and on Paperless-AI the Instance is 4.8.1+
   /// (`GET /api/documents/download`). Paperless-ngx always offers it

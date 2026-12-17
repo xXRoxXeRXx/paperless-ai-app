@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
+import 'package:paperless_ai/core/instance/instance_version.dart';
 import 'package:paperless_ai/core/instance/paperless_ngx_sso.dart'
     show ssoRedirectUri;
 

@@ -38,6 +38,39 @@ class PaperlessAiUploadRepository implements UploadRepository {
     return result;
   }
 
+  /// Most checksums `POST /api/documents/lookup` takes at once.
+  static const lookupBatch = 1000;
+
+  /// `POST /api/documents/lookup` with `{"sha256": [...]}`, in batches of
+  /// [lookupBatch]. It answers each checksum (lower case) with the id of a
+  /// Document the key can read that has it, or null. In Companion Mode in
+  /// front of Paperless-ngx 2.x, which keeps MD5 checksums only, it
+  /// answers 409: nothing is known then.
+  @override
+  Future<Set<String>> filesHeld(List<FileChecksums> files) async {
+    final wanted = {for (final f in files) f.sha256.toLowerCase()}.toList();
+    final held = <String>{};
+    for (var start = 0; start < wanted.length; start += lookupBatch) {
+      final batch = wanted.sublist(
+        start,
+        (start + lookupBatch).clamp(0, wanted.length),
+      );
+      final Object? json;
+      try {
+        json = await _client.postJson('/api/documents/lookup', {
+          'sha256': batch,
+        }, quiet: true);
+      } on ConflictError {
+        return const {};
+      }
+      if (json is! Map) throw const NotPaperlessAiError();
+      for (final hash in batch) {
+        if (json[hash] is int) held.add(hash);
+      }
+    }
+    return held;
+  }
+
   /// `GET /api/documents/<id>` of a [DocumentTarget]. Paperless-AI names
   /// the stored Document, never a task: a [TaskTarget] is [NotFoundError].
   @override

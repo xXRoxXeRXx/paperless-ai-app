@@ -7,6 +7,7 @@ import '../../../core/upload/folder_access.dart';
 import '../../../core/upload/upload_file.dart';
 import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/watched_folder_store.dart';
+import 'instance_file_lookup.dart';
 
 export '../../../core/upload/folder_access.dart' show PickedFolder;
 export '../../../core/upload/watched_folder_store.dart' show WatchedFolder;
@@ -25,6 +26,7 @@ abstract interface class WatchedUploadQueue {
 class WatchedFolderSyncResult {
   const WatchedFolderSyncResult({
     this.queued = 0,
+    this.alreadyOnInstance = 0,
     this.unreachable = const {},
     this.waitingForUnmetered = const {},
     this.complete = true,
@@ -32,6 +34,9 @@ class WatchedFolderSyncResult {
 
   /// Files queued for upload.
   final int queued;
+
+  /// New files the Instance already held: recorded, not uploaded.
+  final int alreadyOnInstance;
 
   /// The ids of Watched Folders that could not be read.
   final Set<String> unreachable;
@@ -63,6 +68,7 @@ class WatchedFolderSync {
     required this._now,
     required this._releaseFolder,
     required this._lockName,
+    this._lookup,
     AppLocks? locks,
     Random? random,
   }) : _locks = locks ?? InProcessAppLocks(),
@@ -74,6 +80,10 @@ class WatchedFolderSync {
   final DateTime Function() _now;
   final ReleaseUnwatchedFolder _releaseFolder;
   final Random _random;
+
+  /// Asks the Instance about files the upload record does not have; none
+  /// is asked without it.
+  final InstanceFileLookup? _lookup;
 
   /// Adding, removing and syncing hold this lock, in the app and in the
   /// background run alike, so two syncs never queue the same file.
@@ -202,13 +212,38 @@ class WatchedFolderSync {
       }
     }
 
+    final held = await _heldOnInstance(files);
+    files.removeWhere((f) => held.contains(f.$2.sha256));
     if (files.isNotEmpty) await _queue.enqueue(files);
     return WatchedFolderSyncResult(
       queued: files.length,
+      alreadyOnInstance: held.length,
       unreachable: unreachable,
       waitingForUnmetered: waiting,
       complete: complete,
     );
+  }
+
+  /// The hashes of [files] the Instance already holds, now in the upload
+  /// record. The MD5 is read only for Paperless-ngx 2.x, which needs it.
+  Future<Set<String>> _heldOnInstance(
+    List<(UploadFile, UploadOrigin)> files,
+  ) async {
+    final lookup = _lookup;
+    if (lookup == null || files.isEmpty) return const {};
+    final held = await lookup.held([
+      for (final (file, origin) in files)
+        FileChecksums(
+          sha256: origin.sha256,
+          md5: () async => '${await md5.bind(file.openRead()).first}',
+        ),
+    ]);
+    if (held.isNotEmpty) {
+      await _store.update(
+        (state) => state.copyWith(uploaded: {...state.uploaded, ...held}),
+      );
+    }
+    return held;
   }
 
   /// Records every file now in [folder] as uploaded, without uploading it.

@@ -332,4 +332,22 @@ void main() {
     expect(result.sent, 0);
     expect(instance.uploads, isEmpty);
   });
+
+  test('a file the Instance already holds is recorded, not uploaded', () async {
+    instance.version = '4.9.1';
+    instance.filesHeld[_sha('%PDF held')] = 7;
+    await watch(anna, 'Scans', {
+      'Held.pdf': '%PDF held',
+      'New.pdf': '%PDF new',
+    });
+
+    final result = await run();
+
+    expect(result.queued, 1);
+    expect(instance.uploads.map((u) => u.fileName), ['New.pdf']);
+    expect(stores.watchedFoldersOf('anna').state.uploaded, {
+      _sha('%PDF held'),
+      _sha('%PDF new'),
+    });
+  });
 }

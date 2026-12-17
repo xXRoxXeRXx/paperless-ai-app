@@ -10,6 +10,10 @@ const bulkDownloadMinimumVersion = '4.8.1';
 /// `edit.storagePath`.
 const bulkStoragePathMinimumVersion = '4.11.0';
 
+/// Oldest Paperless-AI version that tells which files it already holds
+/// (`POST /api/documents/lookup`).
+const fileLookupMinimumVersion = '4.9.1';
+
 /// Oldest Paperless-AI version that supports Document Notes
 /// (`GET /api/documents/:id/notes`).
 const notesMinimumVersion = '4.8.1';

@@ -75,28 +75,65 @@ class PaperlessNgxUploadRepository implements UploadRepository {
   /// or the user may not list Documents. While the release is unknown both
   /// checksums are tried.
   Future<int?> _storedAs(UploadFile file) async {
-    final major = int.tryParse(
-      _client.instanceVersion?.split('.').first.trim() ?? '',
-    );
+    final major = _major;
     final hashes = [
       if (major == null || major >= 3) sha256,
       if (major == null || major < 3) md5,
     ];
     for (final hash in hashes) {
       final digest = await hash.bind(file.openRead()).first;
-      final Object? json;
       try {
-        json = await _client.getJson(
-          '/api/documents/',
-          query: {'checksum__iexact': '$digest', 'page_size': '1'},
-          quiet: true,
-        );
+        if (await _withChecksum('$digest') case final id?) return id;
       } on ForbiddenError {
         return null;
       }
-      if (json case {'results': [{'id': final int id}, ...]}) return id;
     }
     return null;
+  }
+
+  /// One `GET /api/documents/?checksum__iexact=<hex>` per file: by SHA-256
+  /// on 3.x, by MD5 on 2.x, which keeps no SHA-256. The release comes with
+  /// every answer, so a first file asked by SHA-256 while it is unknown is
+  /// asked again by MD5 when the answer says 2.x. A user who may not list
+  /// Documents gets nothing found.
+  @override
+  Future<Set<String>> filesHeld(List<FileChecksums> files) async {
+    final held = <String>{};
+    try {
+      for (final file in files) {
+        var asked = false;
+        if (_major == null) {
+          // The answer names the release.
+          asked = true;
+          if (await _withChecksum(file.sha256) != null) held.add(file.sha256);
+        }
+        // Without a release in the answers, 3.x is assumed.
+        final keepsSha256 = (_major ?? 3) >= 3;
+        if (keepsSha256 && asked) continue;
+        final checksum = keepsSha256 ? file.sha256 : await file.md5();
+        if (await _withChecksum(checksum) != null) held.add(file.sha256);
+      }
+    } on ForbiddenError {
+      return held;
+    }
+    return held;
+  }
+
+  int? get _major =>
+      int.tryParse(_client.instanceVersion?.split('.').first.trim() ?? '');
+
+  /// The id of a Document whose original file has [checksum]; null when
+  /// none has.
+  Future<int?> _withChecksum(String checksum) async {
+    final json = await _client.getJson(
+      '/api/documents/',
+      query: {'checksum__iexact': checksum, 'page_size': '1'},
+      quiet: true,
+    );
+    return switch (json) {
+      {'results': [{'id': final int id}, ...]} => id,
+      _ => null,
+    };
   }
 
   /// `GET /api/tasks/?task_id=<uuid>` of a [TaskTarget]: none or one task,

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import '../../../core/background/app_locks.dart';
 import '../../../core/background/device_state.dart';
 import '../../../core/background/queue_change_signal.dart';
+import '../../../core/capabilities/capabilities.dart';
 import '../../../core/clock/now.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/credentials/credential_store.dart';
@@ -20,6 +21,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../upload/data/upload_queue_sender.dart';
 import '../../upload/data/upload_repository.dart';
 import '../../upload/presentation/upload_ids.dart';
+import '../data/instance_file_lookup.dart';
 import '../data/store_upload_queue.dart';
 import '../data/watched_folder_sync.dart';
 
@@ -130,29 +132,41 @@ class WatchedFolderRun {
     final staging = _read(uploadStagingStoreForAccountProvider(id));
     final store = _read(watchedFolderStoreForAccountProvider(id));
 
-    final sync = WatchedFolderSync(
-      folders: _read(folderAccessProvider),
-      store: store,
-      queue: StoreUploadQueue(
-        accountId: id,
-        queue: queue,
-        staging: staging,
-        ids: _read(uploadIdsProvider),
-        signal: signal,
-        now: now,
-      ),
-      now: now,
-      releaseFolder: _read(releaseUnwatchedFolderProvider),
-      lockName: watchedFolderSyncLock(id),
-      locks: locks,
-    );
-    final synced = await sync.sync(metered: metered, deadline: deadline);
-
     final repository = AccountUploadRepository(
       account.credentials,
       _read(instanceClientFactoryProvider),
     );
+    // Detected once, and only when a lookup or a send needs them.
+    Future<Capabilities?>? detected;
+    Future<Capabilities?> capabilities() => detected ??= () async {
+      try {
+        return await repository.capabilities();
+      } on Object catch (error) {
+        _log('Background run could not reach the Instance', error);
+        return null;
+      }
+    }();
+
     try {
+      final sync = WatchedFolderSync(
+        folders: _read(folderAccessProvider),
+        store: store,
+        queue: StoreUploadQueue(
+          accountId: id,
+          queue: queue,
+          staging: staging,
+          ids: _read(uploadIdsProvider),
+          signal: signal,
+          now: now,
+        ),
+        now: now,
+        releaseFolder: _read(releaseUnwatchedFolderProvider),
+        lockName: watchedFolderSyncLock(id),
+        lookup: RepositoryFileLookup(repository, capabilities: capabilities),
+        locks: locks,
+      );
+      final synced = await sync.sync(metered: metered, deadline: deadline);
+
       final sender = UploadQueueSender(
         accountId: id,
         queue: queue,
@@ -171,23 +185,20 @@ class WatchedFolderRun {
           complete: synced.complete && now().isBefore(deadline),
         );
       }
-      final bool canTrack;
-      try {
-        final capabilities = await repository.capabilities();
-        // The key may no longer upload: the files wait for the app, which
-        // says why.
-        if (!capabilities.upload.isAvailable) {
-          return WatchedFolderRunResult(
-            queued: synced.queued,
-            complete: synced.complete,
-          );
-        }
-        canTrack = capabilities.canTrackProcessing;
-      } on Object catch (error) {
-        // The Instance is out of reach: the files wait for the next run.
-        _log('Background run could not reach the Instance', error);
+      final detectedNow = await capabilities();
+      // The Instance is out of reach: the files wait for the next run.
+      if (detectedNow == null) {
         return WatchedFolderRunResult(queued: synced.queued, complete: false);
       }
+      // The key may no longer upload: the files wait for the app, which
+      // says why.
+      if (!detectedNow.upload.isAvailable) {
+        return WatchedFolderRunResult(
+          queued: synced.queued,
+          complete: synced.complete,
+        );
+      }
+      final canTrack = detectedNow.canTrackProcessing;
       final result = await sender.send(
         metered: metered,
         canTrack: canTrack,

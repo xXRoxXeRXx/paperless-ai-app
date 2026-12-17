@@ -522,6 +522,39 @@ void main() {
       expect(caps!.canDownloadZip, isFalse);
     });
   });
+  group('looking up files before uploading', () {
+    test('is available on Paperless-AI 4.9.1+ with read scope, in either '
+        'archive mode', () async {
+      for (final mode in FakeArchiveMode.values) {
+        instance
+          ..version = '4.9.1'
+          ..archiveMode = mode;
+        useKey(const FakeApiKey(scopes: {'read', 'upload'}));
+
+        final caps = await capabilitiesOnStart(makeContainer());
+
+        expect(caps!.canLookUpFiles, isTrue, reason: '$mode');
+      }
+    });
+
+    test('is unavailable on Paperless-AI older than 4.9.1', () async {
+      instance.version = '4.9.0';
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canLookUpFiles, isFalse);
+    });
+
+    test('is unavailable without read scope', () async {
+      instance.version = '4.9.1';
+      useKey(const FakeApiKey(scopes: {'upload'}));
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canLookUpFiles, isFalse);
+    });
+  });
+
   group('storage paths', () {
     test('the Built-in Archive has them; 4.11.0+ also in a bulk edit, '
         'by one storage path in the filter', () async {

@@ -2,12 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/background/app_locks.dart';
 import '../../../core/background/watched_folder_schedule.dart';
+import '../../../core/capabilities/capabilities.dart';
 import '../../../core/clock/now.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/upload/folder_access.dart';
 import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/watched_folder_store.dart';
 import '../../upload/presentation/upload_controller.dart';
+import '../data/instance_file_lookup.dart';
 import '../data/watched_folder_sync.dart';
 
 export '../data/watched_folder_sync.dart';
@@ -36,6 +38,13 @@ final watchedFolderSyncProvider = Provider<WatchedFolderSync>(
     now: ref.watch(nowProvider),
     releaseFolder: ref.watch(releaseUnwatchedFolderProvider),
     lockName: watchedFolderSyncLock(ref.watch(activeAccountIdProvider)),
+    lookup: switch (ref.watch(uploadRepositoryProvider)) {
+      final repository? => RepositoryFileLookup(
+        repository,
+        capabilities: () async => ref.read(capabilitiesProvider).current,
+      ),
+      null => null,
+    },
     locks: ref.watch(appLocksProvider),
   ),
 );
