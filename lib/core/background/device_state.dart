@@ -29,9 +29,9 @@ class DeviceStateChannel implements DeviceState {
 
   static const _channel = MethodChannel('paperless_ai/device_state');
 
-  Future<bool> _ask(String method, bool fallback) async {
+  Future<T> _ask<T>(String method, T fallback) async {
     try {
-      return await _channel.invokeMethod<bool>(method) ?? fallback;
+      return await _channel.invokeMethod<T>(method) ?? fallback;
     } on PlatformException {
       return fallback;
     } on MissingPluginException {
@@ -50,15 +50,7 @@ class DeviceStateChannel implements DeviceState {
       _ask('openBatteryOptimizationSettings', false);
 
   @override
-  Future<String?> deviceName() async {
-    try {
-      return await _channel.invokeMethod<String>('deviceName');
-    } on PlatformException {
-      return null;
-    } on MissingPluginException {
-      return null;
-    }
-  }
+  Future<String?> deviceName() => _ask<String?>('deviceName', null);
 }
 
 /// The app's [DeviceState]. Tests override it with a fake.

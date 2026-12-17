@@ -61,8 +61,18 @@ class WatchedFoldersController extends AsyncNotifier<List<WatchedFolder>> {
   WatchedFolderSync get _sync => ref.read(watchedFolderSyncProvider);
 
   @override
-  Future<List<WatchedFolder>> build() =>
-      ref.watch(watchedFolderSyncProvider).folders();
+  Future<List<WatchedFolder>> build() {
+    // Sending a file can change its folder (a lost device tag), and so can
+    // a background run, which the upload queue learns of: read the folders
+    // again whenever a file's stage changes.
+    ref.listen(
+      uploadControllerProvider.select(
+        (s) => [for (final i in s.items) '${i.id}:${i.stage.name}'].join(','),
+      ),
+      (_, _) => _reload(),
+    );
+    return ref.watch(watchedFolderSyncProvider).folders();
+  }
 
   /// Opens the system folder picker; null when the user cancelled.
   Future<PickedFolder?> pick() => ref.read(folderAccessProvider).pick();
@@ -73,6 +83,11 @@ class WatchedFoldersController extends AsyncNotifier<List<WatchedFolder>> {
 
   /// See [WatchedFolderSync.countFiles].
   Future<int> countFiles(PickedFolder folder) => _sync.countFiles(folder);
+
+  /// The name suggested for a device tag: the device's name, else its
+  /// model.
+  Future<String> suggestedDeviceTagName() =>
+      ref.read(suggestedDeviceTagNameProvider.future);
 
   /// Whether a device tag that does not exist yet can be made for the
   /// Account; see [DeviceTagSetup.canAddTags].

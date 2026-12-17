@@ -238,6 +238,12 @@ class WatchedFolderState {
   WatchedFolder? byId(String id) =>
       folders.where((f) => f.id == id).firstOrNull;
 
+  /// This state with the folder [id] replaced by [change] of it.
+  WatchedFolderState updateFolder(
+    String id,
+    WatchedFolder Function(WatchedFolder folder) change,
+  ) => copyWith(folders: [for (final f in folders) f.id == id ? change(f) : f]);
+
   WatchedFolderState copyWith({
     List<WatchedFolder>? folders,
     Set<String>? uploaded,

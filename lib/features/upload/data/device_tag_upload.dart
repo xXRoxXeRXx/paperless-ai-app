@@ -22,11 +22,11 @@ Future<UploadResult> uploadWithDeviceTag(
   InstanceCancelToken? cancelToken,
   void Function(double sent)? onProgress,
 }) async {
-  Future<UploadResult> send(UploadTag? tag) => repository.upload(
+  Future<UploadResult> send(List<UploadTag> tags) => repository.upload(
     file,
     idempotencyKey: idempotencyKey,
     afterLostAnswer: afterLostAnswer,
-    tag: tag,
+    tags: tags,
     cancelToken: cancelToken,
     onProgress: onProgress,
   );
@@ -35,20 +35,18 @@ Future<UploadResult> uploadWithDeviceTag(
   final deviceTag = folderId == null
       ? null
       : (await folders.read()).byId(folderId)?.deviceTag;
-  if (deviceTag == null || deviceTag.missing) return send(null);
+  if (deviceTag == null || deviceTag.missing) return send(const []);
   try {
-    return await send(UploadTag(name: deviceTag.name, id: deviceTag.id));
+    return await send([UploadTag(name: deviceTag.name, id: deviceTag.id)]);
   } on UploadTagNotFoundError {
     await folders.update(
-      (state) => state.copyWith(
-        folders: [
-          for (final f in state.folders)
-            f.id == folderId && f.deviceTag == deviceTag
-                ? f.copyWith(deviceTag: deviceTag.asMissing())
-                : f,
-        ],
+      (state) => state.updateFolder(
+        folderId!,
+        (f) => f.deviceTag == deviceTag
+            ? f.copyWith(deviceTag: deviceTag.asMissing())
+            : f,
       ),
     );
-    return send(null);
+    return send(const []);
   }
 }

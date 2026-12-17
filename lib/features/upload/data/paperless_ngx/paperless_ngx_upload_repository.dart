@@ -32,8 +32,8 @@ class PaperlessNgxUploadRepository implements UploadRepository {
   /// Processing Status [fetchProcessingUpdate] reads. A refused file (400,
   /// such as an unsupported type) is
   /// [UploadRejected] with the Instance's reason. [idempotencyKey] is not
-  /// sent (see the class comment). [tag] is sent by id (`tags`), when it
-  /// has one; a 400 that names `tags` means the tag is gone:
+  /// sent (see the class comment). [tags] are sent by id, one `tags` field
+  /// each; a 400 that names `tags` means one is gone:
   /// [UploadTagNotFoundError].
   ///
   /// [afterLostAnswer]: when the Instance already holds a Document with the
@@ -44,7 +44,7 @@ class PaperlessNgxUploadRepository implements UploadRepository {
     UploadFile file, {
     required String idempotencyKey,
     bool afterLostAnswer = false,
-    UploadTag? tag,
+    List<UploadTag> tags = const [],
     InstanceCancelToken? cancelToken,
     void Function(double sent)? onProgress,
   }) async {
@@ -58,7 +58,10 @@ class PaperlessNgxUploadRepository implements UploadRepository {
       json = await _client.postMultipart(
         '/api/documents/post_document/',
         fields: {
-          if (tag?.id case final id?) 'tags': ['$id'],
+          'tags': [
+            for (final tag in tags)
+              if (tag.id case final id?) '$id',
+          ],
         },
         files: [('document', file)],
         cancelToken: cancelToken,

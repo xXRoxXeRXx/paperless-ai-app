@@ -19,6 +19,7 @@ import '../../support/fake_credential_store.dart';
 import '../../support/fake_folder_access.dart';
 import '../../support/fake_instance.dart';
 import '../../support/fake_local_notifications.dart';
+import '../../support/fake_ngx_instance.dart';
 import '../../support/fake_watched_folder_store.dart';
 import '../../support/test_app.dart';
 
@@ -383,6 +384,64 @@ void main() {
     expect(
       find.text('Uploads from “Scans” are tagged “Pixel 8”'),
       findsOneWidget,
+    );
+  });
+
+  testWidgets('on Paperless-ngx without the permission to add tags, only an '
+      'existing tag can be used', (tester) async {
+    final ngx = FakeNgxInstance(
+      users: [
+        FakeNgxUser(
+          id: 3,
+          username: FakeNgxInstance.validUsername,
+          password: FakeNgxInstance.validPassword,
+          token: FakeNgxInstance.validToken,
+          permissions: {...allNgxDocumentPermissions}..remove('add_tag'),
+        ),
+      ],
+    )..tags = [const FakeNgxItem(id: 41, name: 'Scanner')];
+    device.nextPick = device.addFolder('Empty');
+    await pumpTestApp(
+      tester,
+      locale: const Locale('en'),
+      httpAdapter: ngx,
+      store: FakeCredentialStore(
+        Credentials(
+          url: InstanceUrl.parse(FakeNgxInstance.baseUrl),
+          apiKey: FakeNgxInstance.validToken,
+          instanceType: InstanceType.paperlessNgx,
+        ),
+      ),
+      folders: device,
+      watchedFolders: store,
+      scheduler: scheduler,
+      device: deviceState,
+      notifications: notifications,
+      overrides: [watchedFoldersSupportedProvider.overrideWithValue(true)],
+    );
+    await openSettings(tester);
+    await tapAdd(tester, finish: false);
+
+    expect(find.textContaining('must be an existing tag'), findsOneWidget);
+    await tester.tap(find.text('Tag uploads with the device name'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('There is no tag “Pixel 8”'), findsOneWidget);
+    expect(store.state.folders, isEmpty);
+    expect(ngx.created['/api/tags/'], isNull);
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Tag name'),
+      'Scanner',
+    );
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+
+    expect(
+      store.state.folders.single.deviceTag,
+      const DeviceTag(name: 'Scanner', id: 41),
     );
   });
 

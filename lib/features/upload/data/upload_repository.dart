@@ -114,8 +114,8 @@ class ProcessingUpdate {
 }
 
 /// A tag an upload carries: Paperless-AI is sent its [name] and creates the
-/// tag when it is missing; Paperless-ngx is sent its [id], and an upload
-/// without one carries no tag there.
+/// tag when it is missing; Paperless-ngx is sent its [id], and a tag
+/// without one is left out there.
 class UploadTag {
   const UploadTag({required this.name, this.id});
 
@@ -145,8 +145,8 @@ abstract interface class UploadRepository {
   /// upload, the repository then looks for that Document first and answers
   /// [UploadDuplicate] of it.
   ///
-  /// The Document is given [tag], when there is one; see [UploadTag].
-  /// Throws [UploadTagNotFoundError] when the Instance no longer has it.
+  /// The Document is given [tags]; see [UploadTag]. Throws
+  /// [UploadTagNotFoundError] when the Instance no longer has one of them.
   ///
   /// [onProgress] gets the share sent so far, from 0 to 1. Cancelling
   /// [cancelToken] aborts the request and throws [InstanceRequestCancelled].
@@ -155,7 +155,7 @@ abstract interface class UploadRepository {
     UploadFile file, {
     required String idempotencyKey,
     bool afterLostAnswer = false,
-    UploadTag? tag,
+    List<UploadTag> tags = const [],
     InstanceCancelToken? cancelToken,
     void Function(double sent)? onProgress,
   });
@@ -229,14 +229,14 @@ final class AccountUploadRepository implements UploadRepository {
     UploadFile file, {
     required String idempotencyKey,
     bool afterLostAnswer = false,
-    UploadTag? tag,
+    List<UploadTag> tags = const [],
     InstanceCancelToken? cancelToken,
     void Function(double sent)? onProgress,
   }) => _repository.upload(
     file,
     idempotencyKey: idempotencyKey,
     afterLostAnswer: afterLostAnswer,
-    tag: tag,
+    tags: tags,
     cancelToken: cancelToken,
     onProgress: onProgress,
   );

@@ -160,7 +160,13 @@ mixin _Upload on _FakeInstanceBase, _Metadata, _Documents {
         final libraryId = int.tryParse(one('libraryId') ?? '');
         // A tag named on upload that does not exist yet is made, as the
         // Instance does.
-        for (final name in fields['tags'] ?? <String>[]) {
+        // Tag names come comma-separated.
+        final tagNames = [
+          for (final raw in fields['tags'] ?? <String>[])
+            for (final name in raw.split(','))
+              if (name.trim().isNotEmpty) name.trim(),
+        ];
+        for (final name in tagNames) {
           if (tags.any((t) => t.name == name)) continue;
           final next = tags.fold(100, (max, t) => t.id > max ? t.id : max) + 1;
           tags = [...tags, FakeMetadataItem(next, name, libraryId: libraryId)];
@@ -186,9 +192,7 @@ mixin _Upload on _FakeInstanceBase, _Metadata, _Documents {
             created: one('created'),
             correspondent: findId(correspondents, one('correspondent')),
             documentType: findId(documentTypes, one('documentType')),
-            tags: [
-              for (final t in fields['tags'] ?? <String>[]) ?findId(tags, t),
-            ],
+            tags: [for (final t in tagNames) ?findId(tags, t)],
             mimeType: file.contentType?.mimeType ?? 'application/pdf',
             status: uploadedStatus,
             libraryId: libraryId,

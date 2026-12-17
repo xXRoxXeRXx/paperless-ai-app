@@ -160,6 +160,64 @@ void main() {
     });
   });
 
+  group('the upload repository', () {
+    Future<UploadResult> upload(
+      ProviderContainer c,
+      Credentials credentials,
+      List<UploadTag> tags,
+    ) async {
+      final repository = AccountUploadRepository(
+        credentials,
+        c.read(instanceClientFactoryProvider),
+      );
+      addTearDown(repository.close);
+      return repository.upload(
+        UploadFile.fromBytes(
+          Uint8List.fromList('%PDF tagged'.codeUnits),
+          name: 'Tagged.pdf',
+        ),
+        idempotencyKey: 'key-tagged',
+        tags: tags,
+      );
+    }
+
+    test('sends Paperless-AI tag names comma-separated', () async {
+      final instance = FakeInstance();
+      final c = testContainer(instance: instance);
+
+      await upload(c, fakeInstanceCredentials, const [
+        UploadTag(name: 'Pixel 8'),
+        UploadTag(name: 'Scans'),
+      ]);
+
+      expect(instance.uploads.single.fields['tags'], ['Pixel 8,Scans']);
+      final document = instance.documents.last;
+      final names = {
+        for (final t in instance.tags)
+          if (document.tags.contains(t.id)) t.name,
+      };
+      expect(names, {'Pixel 8', 'Scans'});
+    });
+
+    test('sends Paperless-ngx tag ids as repeated fields, leaving out a tag '
+        'without one', () async {
+      final ngx = FakeNgxInstance()
+        ..tags = [
+          const FakeNgxItem(id: 41, name: 'Pixel 8'),
+          const FakeNgxItem(id: 42, name: 'Scans'),
+        ];
+      final c = testContainer(httpAdapter: ngx);
+
+      await upload(c, _ngxCredentials, const [
+        UploadTag(name: 'Pixel 8', id: 41),
+        UploadTag(name: 'Scans', id: 42),
+        UploadTag(name: 'Unknown'),
+      ]);
+
+      expect(ngx.uploads.single.fields['tags'], ['41', '42']);
+    });
+  });
+
   group('in the app', () {
     test('a file the user chose carries no tag', () async {
       final instance = FakeInstance();
@@ -221,6 +279,46 @@ void main() {
       },
     );
   });
+
+  test(
+    'when the app finds the tag gone, the folder list says so at once',
+    () async {
+      final ngx = FakeNgxInstance()
+        ..tags = [const FakeNgxItem(id: 41, name: 'Pixel 8')];
+      final c = testContainer(
+        httpAdapter: ngx,
+        store: FakeCredentialStore(_ngxCredentials),
+        folders: device,
+        watchedFolders: FakeWatchedFolderStore(),
+      );
+      await c.read(connectionControllerProvider.future);
+      await c.read(capabilitiesProvider.future);
+      c.listen(watchedFoldersProvider, (_, _) {});
+      final uri = device.nextPick = device.addFolder('Scans');
+      final added = await c
+          .read(watchedFoldersProvider.notifier)
+          .add(
+            (await device.pick())!,
+            uploadExisting: false,
+            deviceTag: const DeviceTag(name: 'Pixel 8', id: 41),
+          );
+      ngx.tags = const [];
+      device.write(uri, 'Letter.pdf', '%PDF letter');
+
+      await c.read(watchedFoldersProvider.notifier).syncNow(added.id);
+      await _eventually(
+        () =>
+            c.read(watchedFoldersProvider).value?.single.deviceTag?.missing ??
+            false,
+      );
+
+      expect(ngx.uploads.single.fields['tags'], isNull);
+      expect(
+        c.read(watchedFoldersProvider).value!.single.deviceTag!.missing,
+        isTrue,
+      );
+    },
+  );
 
   group('setting the tag up', () {
     Future<ProviderContainer> connectNgx(FakeNgxInstance ngx) async {

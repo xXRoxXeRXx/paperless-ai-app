@@ -222,13 +222,7 @@ class WatchedFolderSync {
   Future<void> _updateFolder(
     String folderId,
     WatchedFolder Function(WatchedFolder folder) change,
-  ) => _store.update(
-    (state) => state.copyWith(
-      folders: [
-        for (final f in state.folders) f.id == folderId ? change(f) : f,
-      ],
-    ),
-  );
+  ) => _store.update((state) => state.updateFolder(folderId, change));
 
   /// Looks through every Watched Folder of the Account once, or only
   /// [folderId], and queues each file the Account has not uploaded yet.

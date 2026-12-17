@@ -16,7 +16,6 @@ import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../upload/presentation/upload_controller.dart';
-import '../data/device_tag_setup.dart';
 import 'device_tag_sheet.dart';
 import 'watched_folders_controller.dart';
 
@@ -257,7 +256,9 @@ class WatchedFolderSettings extends ConsumerWidget {
       }
       uploadExisting = choice;
     }
-    final suggested = await ref.read(suggestedDeviceTagNameProvider.future);
+    final suggested = await ref
+        .read(watchedFoldersProvider.notifier)
+        .suggestedDeviceTagName();
     if (!context.mounted) return;
     final setup = await showDeviceTagSheet(
       context,
@@ -301,7 +302,9 @@ class WatchedFolderSettings extends ConsumerWidget {
   ) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final suggested = await ref.read(suggestedDeviceTagNameProvider.future);
+    final suggested = await ref
+        .read(watchedFoldersProvider.notifier)
+        .suggestedDeviceTagName();
     if (!context.mounted) return;
     final choice = await showDeviceTagSheet(
       context,
