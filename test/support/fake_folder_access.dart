@@ -31,6 +31,9 @@ class FakeFolderAccess implements FolderAccess {
   /// cancelled picker.
   String? nextPick;
 
+  /// Where each [pick] opened the picker: the given folder, or null.
+  final List<String?> pickedAt = [];
+
   /// How often each file was read, by its entry URI.
   final Map<String, int> reads = {};
 
@@ -73,7 +76,8 @@ class FakeFolderAccess implements FolderAccess {
       Uint8List.fromList(utf8.encode(content));
 
   @override
-  Future<PickedFolder?> pick() async {
+  Future<PickedFolder?> pick({String? initialUri}) async {
+    pickedAt.add(initialUri);
     final uri = nextPick;
     if (uri == null) return null;
     granted.add(uri);

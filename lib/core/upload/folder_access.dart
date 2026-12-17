@@ -56,9 +56,10 @@ class FolderNotReachable implements Exception {
 /// it, and reads the files in it (device seam). The app never changes,
 /// moves or deletes anything there.
 abstract interface class FolderAccess {
-  /// Opens the system folder picker and keeps read access to the chosen
-  /// folder across restarts; null when the user cancelled.
-  Future<PickedFolder?> pick();
+  /// Opens the system folder picker, at the folder [initialUri] when given,
+  /// and keeps read access to the chosen folder across restarts; null when
+  /// the user cancelled.
+  Future<PickedFolder?> pick({String? initialUri});
 
   /// Whether the folder [uri] is still there and readable.
   Future<bool> isAccessible(String uri);
@@ -90,8 +91,11 @@ class DeviceFolderAccess implements FolderAccess {
   static const _chunkSize = 256 * 1024;
 
   @override
-  Future<PickedFolder?> pick() async {
-    final picked = await _channel.invokeMapMethod<String, Object?>('pick');
+  Future<PickedFolder?> pick({String? initialUri}) async {
+    final picked = await _channel.invokeMapMethod<String, Object?>(
+      'pick',
+      initialUri,
+    );
     if (picked case {'uri': final String uri, 'name': final String name}) {
       return PickedFolder(uri: uri, name: name);
     }

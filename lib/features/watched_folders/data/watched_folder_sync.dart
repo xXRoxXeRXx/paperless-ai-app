@@ -8,9 +8,11 @@ import '../../../core/upload/upload_file.dart';
 import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/watched_folder_store.dart';
 import 'instance_file_lookup.dart';
+import 'watched_folder_alerts.dart';
 
 export '../../../core/upload/folder_access.dart' show PickedFolder;
-export '../../../core/upload/watched_folder_store.dart' show WatchedFolder;
+export '../../../core/upload/watched_folder_store.dart'
+    show WatchedFolder, WatchedFolderProblem;
 
 /// Where the files a sync finds go: the Account's upload queue.
 abstract interface class WatchedUploadQueue {
@@ -34,7 +36,8 @@ class WatchedFolderSyncResult {
   /// Files queued for upload.
   final int queued;
 
-  /// The ids of Watched Folders that could not be read.
+  /// The ids of Watched Folders that could not be read: now not
+  /// reachable.
   final Set<String> unreachable;
 
   /// The ids of Watched Folders left out on a metered network.
@@ -65,6 +68,7 @@ class WatchedFolderSync {
     required this._releaseFolder,
     required this._lockName,
     this._lookup,
+    this._alerts,
     AppLocks? locks,
     Random? random,
   }) : _locks = locks ?? InProcessAppLocks(),
@@ -80,6 +84,9 @@ class WatchedFolderSync {
   /// Asks the Instance about files the upload record does not have; none
   /// is asked without it.
   final InstanceFileLookup? _lookup;
+
+  /// Told once when a folder becomes not reachable.
+  final WatchedFolderAlerts? _alerts;
 
   /// Adding, removing and syncing hold this lock, in the app and in the
   /// background run alike, so two syncs never queue the same file.
@@ -157,6 +164,58 @@ class WatchedFolderSync {
         ),
       );
 
+  /// Pauses the folder [folderId], keeping its setup, or resumes it. Resuming
+  /// also clears a pause the app made (lost upload Capabilities, a rejected
+  /// credential): the user resumes once that is fixed. A folder that is not
+  /// reachable needs [restoreAccess] instead.
+  Future<void> setPaused(String folderId, {required bool paused}) =>
+      _updateFolder(
+        folderId,
+        (f) => switch (f.problem) {
+          WatchedFolderProblem.notReachable => f.copyWith(paused: paused),
+          _ when paused => f.copyWith(paused: true),
+          _ => f.copyWith(paused: false, clearProblem: true),
+        },
+      );
+
+  /// Syncs the folder [folderId] again once the user granted its access
+  /// again. Its upload record and path cache stay, so nothing it uploaded
+  /// before is uploaded again.
+  Future<void> restoreAccess(String folderId) => _updateFolder(
+    folderId,
+    (f) => f.problem == WatchedFolderProblem.notReachable
+        ? f.copyWith(clearProblem: true)
+        : f,
+  );
+
+  /// Stops syncing every folder of the Account for [problem], such as lost
+  /// upload Capabilities. True when a folder was syncing until now: the
+  /// user is told once.
+  Future<bool> pauseFor(WatchedFolderProblem problem) async {
+    var paused = false;
+    await _store.update((state) {
+      paused = state.folders.any((f) => f.active);
+      return state.copyWith(
+        folders: [
+          for (final f in state.folders)
+            f.problem == null ? f.copyWith(problem: problem) : f,
+        ],
+      );
+    });
+    return paused;
+  }
+
+  Future<void> _updateFolder(
+    String folderId,
+    WatchedFolder Function(WatchedFolder folder) change,
+  ) => _store.update(
+    (state) => state.copyWith(
+      folders: [
+        for (final f in state.folders) f.id == folderId ? change(f) : f,
+      ],
+    ),
+  );
+
   /// Looks through every Watched Folder of the Account once, or only
   /// [folderId], and queues each file the Account has not uploaded yet.
   ///
@@ -185,6 +244,7 @@ class WatchedFolderSync {
 
     for (final folder in state.folders) {
       if (only != null && folder.id != only) continue;
+      if (!folder.active) continue;
       if (metered && !folder.allowMetered) {
         waiting.add(folder.id);
         continue;
@@ -193,6 +253,7 @@ class WatchedFolderSync {
       final hashed = await _hashFolder(folder, state, deadline: deadline);
       if (hashed == null) {
         unreachable.add(folder.id);
+        await _markNotReachable(folder);
         continue;
       }
       if (!hashed.complete) complete = false;
@@ -217,6 +278,20 @@ class WatchedFolderSync {
       waitingForUnmetered: waiting,
       complete: complete,
     );
+  }
+
+  /// Stops syncing [folder], which can no longer be read, and tells the
+  /// user once: later syncs skip it until its access is granted again.
+  Future<void> _markNotReachable(WatchedFolder folder) async {
+    await _updateFolder(
+      folder.id,
+      (f) => f.copyWith(problem: WatchedFolderProblem.notReachable),
+    );
+    try {
+      await _alerts?.notReachable(folder);
+    } on Object {
+      // The folder row says it too.
+    }
   }
 
   /// How many new files the Instance is asked about at once, between two

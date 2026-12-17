@@ -28,6 +28,8 @@ void main() {
     }
     expect(channel, contains('Intent.ACTION_OPEN_DOCUMENT_TREE'));
     expect(channel, contains('takePersistableUriPermission'));
+    // "Grant folder access again" opens the picker at the folder.
+    expect(channel, contains('DocumentsContract.EXTRA_INITIAL_URI'));
     expect(channel, contains('Intent.FLAG_GRANT_READ_URI_PERMISSION'));
     expect(channel, isNot(contains('FLAG_GRANT_WRITE_URI_PERMISSION')));
     expect(channel, isNot(contains('DocumentsContract.deleteDocument')));

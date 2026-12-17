@@ -11,6 +11,28 @@ import '../credentials/credential_store.dart';
 import '../storage/private_file_directory.dart';
 import 'folder_access.dart';
 
+/// Why the app stopped syncing a Watched Folder by itself.
+enum WatchedFolderProblem {
+  /// The folder's permission was revoked, or it or its storage is gone.
+  /// The user grants the access again.
+  notReachable,
+
+  /// The Account's Capabilities no longer allow uploads. The user resumes
+  /// the folder once that is fixed.
+  uploadNotAllowed,
+
+  /// The Instance rejected the Account's API Key or API Token. The user
+  /// resumes the folder after signing in again.
+  credentialRejected;
+
+  static WatchedFolderProblem? tryParse(Object? raw) {
+    for (final value in values) {
+      if (value.name == raw) return value;
+    }
+    return null;
+  }
+}
+
 /// A Watched Folder: a folder on this device, with its subfolders, bound to
 /// one Account, whose new files the app uploads to that Account's Instance.
 class WatchedFolder {
@@ -20,6 +42,8 @@ class WatchedFolder {
     required this.name,
     this.lastSyncedAt,
     this.allowMetered = false,
+    this.paused = false,
+    this.problem,
   });
 
   /// Stable local id; names the folder in the path cache and the upload
@@ -39,14 +63,31 @@ class WatchedFolder {
   /// well; by default only on Wi-Fi or another unmetered network.
   final bool allowMetered;
 
-  WatchedFolder copyWith({DateTime? lastSyncedAt, bool? allowMetered}) =>
-      WatchedFolder(
-        id: id,
-        uri: uri,
-        name: name,
-        lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
-        allowMetered: allowMetered ?? this.allowMetered,
-      );
+  /// Paused by the user: not synced, its setup kept.
+  final bool paused;
+
+  /// Why the app stopped syncing it; null while nothing is wrong.
+  final WatchedFolderProblem? problem;
+
+  /// Whether syncs look through it: neither paused nor stopped by a
+  /// problem.
+  bool get active => !paused && problem == null;
+
+  WatchedFolder copyWith({
+    DateTime? lastSyncedAt,
+    bool? allowMetered,
+    bool? paused,
+    WatchedFolderProblem? problem,
+    bool clearProblem = false,
+  }) => WatchedFolder(
+    id: id,
+    uri: uri,
+    name: name,
+    lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
+    allowMetered: allowMetered ?? this.allowMetered,
+    paused: paused ?? this.paused,
+    problem: clearProblem ? null : problem ?? this.problem,
+  );
 
   WatchedFolder synced(DateTime at) => copyWith(lastSyncedAt: at);
 
@@ -56,6 +97,8 @@ class WatchedFolder {
     'name': name,
     if (lastSyncedAt case final at?) 'lastSyncedAt': at.millisecondsSinceEpoch,
     if (allowMetered) 'allowMetered': true,
+    if (paused) 'paused': true,
+    if (problem case final problem?) 'problem': problem.name,
   };
 
   static WatchedFolder? tryParse(Object? json) => switch (json) {
@@ -70,6 +113,8 @@ class WatchedFolder {
           _ => null,
         },
         allowMetered: json['allowMetered'] == true,
+        paused: json['paused'] == true,
+        problem: WatchedFolderProblem.tryParse(json['problem']),
       ),
     _ => null,
   };

@@ -42,7 +42,7 @@ class FolderAccessChannel(private val context: Context) : PluginRegistry.Activit
     fun register(messenger: BinaryMessenger) {
         MethodChannel(messenger, CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
-                "pick" -> pick(result)
+                "pick" -> pick(call.arguments as String?, result)
                 "isAccessible" -> background(result) { isAccessible(Uri.parse(call.arguments as String)) }
                 "list" -> background(result) { list(Uri.parse(call.arguments as String)) }
                 "open" -> background(result) { open(Uri.parse(call.arguments as String)) }
@@ -56,14 +56,30 @@ class FolderAccessChannel(private val context: Context) : PluginRegistry.Activit
         }
     }
 
-    private fun pick(result: MethodChannel.Result) {
+    /** Opens the folder picker, at the folder [initialTree] when given. */
+    private fun pick(initialTree: String?, result: MethodChannel.Result) {
         val host = activity
         if (host == null || pendingPick != null) {
             result.error("PICK_UNAVAILABLE", "No folder picker now", null)
             return
         }
         pendingPick = result
-        host.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK_REQUEST)
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+        if (initialTree != null) {
+            try {
+                val tree = Uri.parse(initialTree)
+                intent.putExtra(
+                    DocumentsContract.EXTRA_INITIAL_URI,
+                    DocumentsContract.buildDocumentUriUsingTree(
+                        tree,
+                        DocumentsContract.getTreeDocumentId(tree),
+                    ),
+                )
+            } catch (e: IllegalArgumentException) {
+                // Not a tree URI: the picker opens where it likes.
+            }
+        }
+        host.startActivityForResult(intent, PICK_REQUEST)
     }
 
     /** The picker's answer. */

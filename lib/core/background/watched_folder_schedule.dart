@@ -4,10 +4,10 @@ import '../upload/watched_folder_store.dart';
 import 'background_scheduler.dart';
 
 /// Keeps the background job in step with the Watched Folders of every
-/// Account: registered while any exists, on an unmetered network unless a
+/// Account: registered while any syncs (not paused, nothing wrong), on an unmetered network unless a
 /// folder may upload on any; cancelled once none is left. With [runNow],
 /// also runs the job once as soon as the network allows. True when any
-/// Watched Folder exists.
+/// Watched Folder syncs.
 typedef UpdateWatchedFolderSchedule = Future<bool> Function({bool runNow});
 
 final updateWatchedFolderScheduleProvider =
@@ -15,7 +15,7 @@ final updateWatchedFolderScheduleProvider =
       (ref) => ({runNow = false}) async {
         final folders = (await ref.read(
           readAllWatchedFoldersProvider,
-        )()).values.expand((f) => f).toList();
+        )()).values.expand((f) => f).where((f) => f.active).toList();
         final scheduler = ref.read(backgroundSchedulerProvider);
         if (folders.isEmpty) {
           await scheduler.cancel();

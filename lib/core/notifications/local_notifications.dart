@@ -67,6 +67,17 @@ abstract interface class LocalNotifications {
 
   /// Takes the upload progress notification away.
   Future<void> hideUploadProgress();
+
+  /// Shows a notification that a Watched Folder stopped syncing, such as
+  /// one that is no longer reachable. A later one with the same [id]
+  /// replaces it. [channelName] names their channel in the system's
+  /// notification settings.
+  Future<void> showWatchedFolderAlert({
+    required int id,
+    required String channelName,
+    required String title,
+    required String body,
+  });
 }
 
 /// [LocalNotifications] with the system's notifications (Android
@@ -77,6 +88,7 @@ class DeviceLocalNotifications implements LocalNotifications {
 
   static const _channelId = 'calendar_reminders';
   static const _uploadChannelId = 'watched_folder_uploads';
+  static const _alertChannelId = 'watched_folder_alerts';
 
   /// Far from the Reminders' ids, which count up from 0.
   static const _uploadProgressId = 0x7fff0000;
@@ -221,6 +233,24 @@ class DeviceLocalNotifications implements LocalNotifications {
   Future<void> hideUploadProgress() async {
     await _initialize();
     await _plugin.cancel(id: _uploadProgressId);
+  }
+
+  @override
+  Future<void> showWatchedFolderAlert({
+    required int id,
+    required String channelName,
+    required String title,
+    required String body,
+  }) async {
+    await _initialize();
+    await _plugin.show(
+      id: id,
+      title: title,
+      body: body,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(_alertChannelId, channelName),
+      ),
+    );
   }
 }
 

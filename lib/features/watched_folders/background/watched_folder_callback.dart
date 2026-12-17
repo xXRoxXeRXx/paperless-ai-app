@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:workmanager/workmanager.dart';
@@ -10,6 +8,7 @@ import '../../../core/instance/instance_client.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/logging/log_redaction.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../data/watched_folder_alerts.dart';
 import 'watched_folder_run.dart';
 
 /// Where WorkManager starts the background isolate: runs one
@@ -35,7 +34,7 @@ void watchedFolderCallbackDispatcher() {
     try {
       await WatchedFolderRun(
         container,
-        l10n: lookupAppLocalizations(_deviceLocale()),
+        l10n: lookupAppLocalizations(deviceAppLocale()),
       ).run();
     } on Object catch (error) {
       await logger.warning(
@@ -50,13 +49,4 @@ void watchedFolderCallbackDispatcher() {
     // WorkManager retry sooner.
     return true;
   });
-}
-
-/// The device language when the app has it; English otherwise.
-Locale _deviceLocale() {
-  final device = PlatformDispatcher.instance.locale;
-  for (final supported in AppLocalizations.supportedLocales) {
-    if (supported.languageCode == device.languageCode) return supported;
-  }
-  return const Locale('en');
 }

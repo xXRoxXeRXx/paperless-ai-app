@@ -21,7 +21,9 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../upload/data/upload_queue_sender.dart';
 import '../../upload/data/upload_repository.dart';
 import '../../upload/presentation/upload_ids.dart';
+import '../../../core/instance/instance_error.dart';
 import '../data/instance_file_lookup.dart';
+import '../data/watched_folder_alerts.dart';
 import '../data/store_upload_queue.dart';
 import '../data/watched_folder_sync.dart';
 
@@ -89,7 +91,10 @@ class WatchedFolderRun {
     var complete = true;
     try {
       for (final account in accounts) {
-        final watched = folders[account.id] ?? const [];
+        final watched = [
+          for (final f in folders[account.id] ?? const <WatchedFolder>[])
+            if (f.active) f,
+        ];
         if (watched.isEmpty) continue;
         if (metered && !watched.any((f) => f.allowMetered)) continue;
         if (!now().isBefore(deadline)) {
@@ -138,9 +143,19 @@ class WatchedFolderRun {
     );
     // Detected once, and only when a lookup or a send needs them.
     Future<Capabilities?>? detected;
+    var rejected = false;
     Future<Capabilities?> capabilities() => detected ??= () async {
       try {
         return await repository.capabilities();
+      } on UnauthorizedError {
+        rejected = true;
+        return null;
+      } on InvalidApiKeyError {
+        rejected = true;
+        return null;
+      } on InvalidApiTokenError {
+        rejected = true;
+        return null;
       } on Object catch (error) {
         _log('Background run could not reach the Instance', error);
         return null;
@@ -163,6 +178,7 @@ class WatchedFolderRun {
         releaseFolder: _read(releaseUnwatchedFolderProvider),
         lockName: watchedFolderSyncLock(id),
         lookup: RepositoryFileLookup(repository, capabilities: capabilities),
+        alerts: _read(watchedFolderAlertsProvider),
         locks: locks,
       );
       final synced = await sync.sync(metered: metered, deadline: deadline);
@@ -177,22 +193,41 @@ class WatchedFolderRun {
         signal: signal,
         now: now,
       );
-      // Out of time, or nothing to send: no request to the Instance.
-      if (!now().isBefore(deadline) ||
-          (await sender.waiting(metered: metered)).isEmpty) {
+      // Out of time: no further request to the Instance.
+      if (!now().isBefore(deadline)) {
+        return WatchedFolderRunResult(queued: synced.queued, complete: false);
+      }
+      final waiting = await sender.waiting(metered: metered);
+      // Nothing to send, and the Instance was not asked: no request.
+      if (waiting.isEmpty && detected == null) {
         return WatchedFolderRunResult(
           queued: synced.queued,
-          complete: synced.complete && now().isBefore(deadline),
+          complete: synced.complete,
         );
       }
       final accountCapabilities = await capabilities();
+      // The Instance rejected the credential, or the key may no longer
+      // upload: the folders pause until the user resumes them, and the
+      // files wait for the app, which says why.
+      final problem = rejected
+          ? WatchedFolderProblem.credentialRejected
+          : accountCapabilities?.upload.isAvailable == false
+          ? WatchedFolderProblem.uploadNotAllowed
+          : null;
+      if (problem != null) {
+        if (await sync.pauseFor(problem)) {
+          await _alert((a) => a.paused(id, problem));
+        }
+        return WatchedFolderRunResult(
+          queued: synced.queued,
+          complete: synced.complete,
+        );
+      }
       // The Instance is out of reach: the files wait for the next run.
       if (accountCapabilities == null) {
         return WatchedFolderRunResult(queued: synced.queued, complete: false);
       }
-      // The key may no longer upload: the files wait for the app, which
-      // says why.
-      if (!accountCapabilities.upload.isAvailable) {
+      if (waiting.isEmpty) {
         return WatchedFolderRunResult(
           queued: synced.queued,
           complete: synced.complete,
@@ -213,6 +248,16 @@ class WatchedFolderRun {
       );
     } finally {
       repository.close();
+    }
+  }
+
+  Future<void> _alert(
+    Future<void> Function(WatchedFolderAlerts alerts) tell,
+  ) async {
+    try {
+      await tell(_read(watchedFolderAlertsProvider));
+    } on Object catch (error) {
+      _log('Could not show a Watched Folder notification', error);
     }
   }
 

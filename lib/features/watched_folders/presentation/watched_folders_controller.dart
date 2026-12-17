@@ -10,6 +10,7 @@ import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/watched_folder_store.dart';
 import '../../upload/presentation/upload_controller.dart';
 import '../data/instance_file_lookup.dart';
+import '../data/watched_folder_alerts.dart';
 import '../data/watched_folder_sync.dart';
 
 export '../data/watched_folder_sync.dart';
@@ -38,6 +39,7 @@ final watchedFolderSyncProvider = Provider<WatchedFolderSync>(
     now: ref.watch(nowProvider),
     releaseFolder: ref.watch(releaseUnwatchedFolderProvider),
     lockName: watchedFolderSyncLock(ref.watch(activeAccountIdProvider)),
+    alerts: ref.watch(watchedFolderAlertsProvider),
     lookup: switch (ref.watch(uploadRepositoryProvider)) {
       final repository? => RepositoryFileLookup(
         repository,
@@ -77,6 +79,31 @@ class WatchedFoldersController extends AsyncNotifier<List<WatchedFolder>> {
     await _reload();
     await _reschedule();
     return added;
+  }
+
+  /// See [WatchedFolderSync.setPaused].
+  Future<void> setPaused(String folderId, {required bool paused}) async {
+    await _sync.setPaused(folderId, paused: paused);
+    await _reload();
+    await _reschedule();
+  }
+
+  /// Reopens the folder picker at [folder], which is not reachable. When
+  /// the user picks that folder, it syncs again with its setup, upload
+  /// record and path cache. False when they picked another folder, whose
+  /// access is given up again; null when they cancelled.
+  Future<bool?> grantAccessAgain(WatchedFolder folder) async {
+    final folders = ref.read(folderAccessProvider);
+    final picked = await folders.pick(initialUri: folder.uri);
+    if (picked == null) return null;
+    if (picked.uri != folder.uri) {
+      await ref.read(releaseUnwatchedFolderProvider)(picked.uri);
+      return false;
+    }
+    await _sync.restoreAccess(folder.id);
+    await _reload();
+    await _reschedule();
+    return true;
   }
 
   /// See [WatchedFolderSync.setAllowMetered].

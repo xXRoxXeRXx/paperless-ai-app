@@ -1,10 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
+
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/upload/folder_access.dart';
 import 'package:paperless_ai/core/upload/watched_folder_store.dart';
+import 'package:paperless_ai/core/widgets/app_list_item.dart';
 
 import '../../support/app_shell.dart';
 import '../../support/fake_account_stores.dart';
@@ -413,5 +417,147 @@ void main() {
     await start(tester, android: false);
 
     expect(scheduler.runs, isEmpty);
+  });
+
+  /// The switch in the row of the folder [name].
+  Finder switchOf(String name) => find.descendant(
+    of: find.ancestor(of: find.text(name), matching: find.byType(AppListItem)),
+    matching: find.byType(Switch),
+  );
+
+  /// Stores [folder] for the active Account before the app starts.
+  Future<void> stored(WatchedFolder folder) =>
+      store.update((s) => s.copyWith(folders: [...s.folders, folder]));
+
+  const scans = WatchedFolder(
+    id: 'scans',
+    uri: 'content://tree/Scans',
+    name: 'Scans',
+  );
+
+  testWidgets('a running folder row says so, with its switch on', (
+    tester,
+  ) async {
+    await stored(scans);
+    await start(tester);
+    await _scrollTo(tester, find.text('Scans'));
+
+    expect(
+      find.text('Watched Folder · Wi-Fi only · Not synced yet'),
+      findsOneWidget,
+    );
+    expect(tester.widget<Switch>(switchOf('Scans')).value, isTrue);
+  });
+
+  testWidgets('the switch pauses the folder and resumes it', (tester) async {
+    await stored(scans);
+    await start(tester);
+    await _scrollTo(tester, find.text('Scans'));
+
+    await tester.tap(switchOf('Scans'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Paused · Wi-Fi only · Not synced yet'), findsOneWidget);
+    expect(store.state.folders.single.paused, isTrue);
+    await openActions(tester);
+    expect(find.text('Sync now'), findsNothing);
+    await tester.tapAt(Offset.zero);
+    await tester.pumpAndSettle();
+
+    await tester.tap(switchOf('Scans'));
+    await tester.pumpAndSettle();
+
+    expect(store.state.folders.single.paused, isFalse);
+    expect(find.textContaining('Watched Folder ·'), findsOneWidget);
+  });
+
+  testWidgets('a folder that is not reachable has no switch and offers '
+      '"Grant folder access again", which resumes it', (tester) async {
+    device.addFolder('Scans');
+    await stored(scans.copyWith(problem: WatchedFolderProblem.notReachable));
+    await start(tester);
+    await _scrollTo(tester, find.text('Scans'));
+
+    expect(find.textContaining('Not reachable ·'), findsOneWidget);
+    expect(switchOf('Scans'), findsNothing);
+    await openActions(tester);
+    expect(find.text('Sync now'), findsNothing);
+
+    device.nextPick = scans.uri;
+    await tester.tap(find.text('Grant folder access again'));
+    await tester.pumpAndSettle();
+
+    expect(device.pickedAt.last, scans.uri);
+    expect(find.text('“Scans” is watched again'), findsOneWidget);
+    expect(store.state.folders.single.problem, isNull);
+    expect(switchOf('Scans'), findsOneWidget);
+  });
+
+  testWidgets('a folder the app paused says why; switching it on resumes '
+      'it', (tester) async {
+    await stored(
+      scans.copyWith(problem: WatchedFolderProblem.credentialRejected),
+    );
+    await stored(
+      const WatchedFolder(
+        id: 'phone',
+        uri: 'content://tree/Phone',
+        name: 'Phone',
+        problem: WatchedFolderProblem.uploadNotAllowed,
+      ),
+    );
+    await start(tester);
+    await _scrollTo(tester, find.text('Phone'));
+
+    expect(find.textContaining('Paused: sign-in rejected ·'), findsOneWidget);
+    expect(
+      find.textContaining('Paused: uploads no longer allowed ·'),
+      findsOneWidget,
+    );
+
+    await tester.ensureVisible(switchOf('Scans'));
+    await tester.pumpAndSettle();
+    await tester.tap(switchOf('Scans'));
+    await tester.pumpAndSettle();
+
+    expect(store.state.byId('scans')!.problem, isNull);
+    expect(store.state.byId('scans')!.paused, isFalse);
+  });
+
+  testWidgets('a folder row counts its files not on the Instance yet', (
+    tester,
+  ) async {
+    final gate = instance.uploadGate = Completer<void>();
+    final uri = device.nextPick = device.addFolder('Scans', {
+      'Letter.pdf': 'a',
+      'Invoice.pdf': 'b',
+    });
+    await start(tester);
+    await tapAdd(tester);
+    await tester.tap(find.text('Upload 2 files'));
+    await tester.pumpAndSettle();
+    await _scrollTo(tester, find.text('Scans'));
+
+    expect(find.textContaining('2 files waiting'), findsOneWidget);
+    expect(uri, isNotEmpty);
+    gate.complete();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('waiting'), findsNothing);
+  });
+
+  testWidgets('once the key may no longer upload, the folders still show '
+      'but no folder can be added', (tester) async {
+    await stored(
+      scans.copyWith(problem: WatchedFolderProblem.uploadNotAllowed),
+    );
+    instance.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'read'});
+    await start(tester);
+    await _scrollTo(tester, find.text('Scans'));
+
+    expect(find.text('Scans'), findsOneWidget);
+    expect(find.text('Add Watched Folder'), findsNothing);
   });
 }
