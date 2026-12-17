@@ -6,6 +6,7 @@ import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/account.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/features/documents/presentation/saved_views_controller.dart';
 
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
@@ -326,6 +327,64 @@ void main() {
       expect(find.text('View: Leases'), findsNothing);
       expect(find.byTooltip('Saved views'), findsNothing);
       expect(find.text('Tax notice'), findsOneWidget);
+    });
+
+    testWidgets('a view without matches says so, not that the archive is '
+        'empty', (tester) async {
+      instance.savedViews = const [
+        FakeSavedView(id: 1, name: 'Nothing', filter: {'q': 'nowhere'}),
+      ];
+      await _openDocuments(tester, instance: instance);
+
+      await _openView(tester, 'Nothing');
+
+      expect(find.text('No matching documents'), findsOneWidget);
+      expect(find.text('No documents yet'), findsNothing);
+    });
+
+    testWidgets('pull to refresh follows a renamed view and leaves a '
+        'deleted one', (tester) async {
+      instance.savedViews = const [
+        FakeSavedView(id: 1, name: 'Leases', filter: {'q': 'lease'}),
+      ];
+      await _openDocuments(tester, instance: instance);
+      await _openView(tester, 'Leases');
+
+      instance.savedViews = const [
+        FakeSavedView(id: 1, name: 'Rentals', filter: {'q': 'lease'}),
+      ];
+      await tester.fling(find.text('Lease'), const Offset(0, 1600), 1000);
+      await tester.pumpAndSettle();
+
+      expect(find.text('View: Rentals'), findsOneWidget);
+
+      instance.savedViews = const [];
+      await tester.fling(find.text('Lease'), const Offset(0, 1600), 1000);
+      await tester.pumpAndSettle();
+
+      expect(find.text('View: Rentals'), findsNothing);
+      expect(find.text('Tax notice'), findsOneWidget);
+    });
+
+    testWidgets('signing out closes the view', (tester) async {
+      instance.savedViews = const [
+        FakeSavedView(id: 1, name: 'Leases', filter: {'q': 'lease'}),
+      ];
+      await _openDocuments(tester, instance: instance);
+      await _openView(tester, 'Leases');
+      final container = ProviderScope.containerOf(
+        tester.element(find.text('View: Leases')),
+      );
+
+      // Signing out clears files: that needs the real clock.
+      await tester.runAsync(
+        () =>
+            container.read(connectionControllerProvider.notifier).disconnect(),
+      );
+      await tester.pumpAndSettle();
+
+      expect(container.read(openSavedViewProvider), isNull);
+      expect(find.text('View: Leases'), findsNothing);
     });
   });
 

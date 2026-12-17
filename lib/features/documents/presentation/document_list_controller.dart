@@ -143,8 +143,8 @@ class DocumentListController extends CursorListController<DocumentRow> {
     final repository = _repository;
     if (repository == null) return const CursorPage(items: []);
     final limit = ref.read(documentPageSizeProvider);
-    if (_view case final view?) {
-      return repository.fetchSavedViewPage(view, cursor: cursor, limit: limit);
+    if (_view?.query case final query?) {
+      return repository.fetchSavedViewPage(query, cursor: cursor, limit: limit);
     }
     return repository.fetchPage(_query, cursor: cursor, limit: limit);
   }

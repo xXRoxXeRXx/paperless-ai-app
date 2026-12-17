@@ -39,12 +39,12 @@ abstract interface class DocumentsRepository {
     int limit = pageSize,
   });
 
-  /// One page of the Documents Saved View [view] shows, filtered and
-  /// sorted as the view says; the app's own [DocumentQuery] plays no part.
-  /// Pass the previous page's [CursorPage.nextCursor] as [cursor] with the
-  /// same [view]. [view] must [SavedView.canOpen].
+  /// One page of the Documents a Saved View shows, filtered and sorted as
+  /// its [query] says; the app's own [DocumentQuery] plays no part. Pass
+  /// the previous page's [CursorPage.nextCursor] as [cursor] with the same
+  /// [query].
   Future<CursorPage<DocumentRow>> fetchSavedViewPage(
-    SavedView view, {
+    SavedViewQuery query, {
     String? cursor,
     int limit = pageSize,
   });

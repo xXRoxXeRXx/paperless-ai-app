@@ -54,7 +54,7 @@ class PaperlessAiDocumentsRepository implements DocumentsRepository {
   /// `GET /api/documents` with the view's filter as it is stored.
   @override
   Future<CursorPage<DocumentRow>> fetchSavedViewPage(
-    SavedView view, {
+    SavedViewQuery query, {
     String? cursor,
     int limit = DocumentsRepository.pageSize,
   }) => _client.getPage(
@@ -62,7 +62,7 @@ class PaperlessAiDocumentsRepository implements DocumentsRepository {
     parseItem: parsePaperlessAiDocumentRow,
     cursor: cursor,
     limit: limit,
-    query: view.parameters!,
+    query: query.parameters,
   );
 
   /// `GET /api/saved-views`: a key without a user gets none.

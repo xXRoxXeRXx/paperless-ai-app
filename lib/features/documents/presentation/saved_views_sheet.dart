@@ -67,11 +67,9 @@ class SavedViewsSheet extends ConsumerWidget {
             key: ValueKey('saved-view-${view.id}'),
             title: view.name,
             subtitle: supporting(view),
-            leading: AppListLeading.widget(
-              Icon(
-                view.pinned ? Icons.push_pin_outlined : Icons.bookmark_outline,
-                semanticLabel: view.pinned ? l10n.savedViewPinned : null,
-              ),
+            leading: AppListLeading.icon(
+              view.pinned ? Icons.push_pin_outlined : Icons.bookmark_outline,
+              semanticLabel: view.pinned ? l10n.savedViewPinned : null,
             ),
             enabled: view.canOpen,
             selected: open?.id == view.id,

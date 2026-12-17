@@ -66,7 +66,7 @@ class PaperlessNgxDocumentsRepository implements DocumentsRepository {
   /// `GET /api/documents/` with the parameters the view's rules stand for.
   @override
   Future<CursorPage<DocumentRow>> fetchSavedViewPage(
-    SavedView view, {
+    SavedViewQuery query, {
     String? cursor,
     int limit = DocumentsRepository.pageSize,
   }) => _client.getPage(
@@ -74,7 +74,7 @@ class PaperlessNgxDocumentsRepository implements DocumentsRepository {
     parseItem: parsePaperlessNgxDocumentRow,
     cursor: cursor,
     limit: limit,
-    query: {...view.parameters!, 'fields': paperlessNgxDocumentRowFields},
+    query: {...query.parameters, 'fields': paperlessNgxDocumentRowFields},
   );
 
   /// Every page of `GET /api/saved_views/`; empty without the permission

@@ -15,6 +15,7 @@ import 'document_card.dart';
 import 'document_delete.dart';
 import 'document_delete_feedback.dart';
 import 'document_list_controller.dart';
+import 'saved_views_controller.dart';
 import 'document_multiselect.dart';
 import 'document_row.dart';
 import 'document_selection.dart';
@@ -65,11 +66,15 @@ class DocumentListSliver extends ConsumerWidget {
       );
     }
     if (loaded.items.isEmpty) {
-      final narrowed = ref.watch(
-        documentQueryProvider.select(
-          (q) => q.copyWith(sort: DocumentSort.newestCreated) != _unnarrowed,
-        ),
-      );
+      // A Saved View narrows the list as search and filters do.
+      final narrowed =
+          ref.watch(openSavedViewProvider) != null ||
+          ref.watch(
+            documentQueryProvider.select(
+              (q) =>
+                  q.copyWith(sort: DocumentSort.newestCreated) != _unnarrowed,
+            ),
+          );
       return SliverFillRemaining(
         hasScrollBody: false,
         child: narrowed

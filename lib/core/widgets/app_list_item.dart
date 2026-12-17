@@ -8,8 +8,10 @@ import 'app_tonal_icon.dart';
 sealed class AppListLeading {
   const AppListLeading();
 
-  /// A plain Material icon.
-  const factory AppListLeading.icon(IconData icon) = AppListLeadingIcon;
+  /// A plain Material icon; screen readers read [semanticLabel] where the
+  /// icon says something the row's text does not.
+  const factory AppListLeading.icon(IconData icon, {String? semanticLabel}) =
+      AppListLeadingIcon;
 
   /// An icon inside a filled tonal circle ([AppTonalIcon]), as in Android's
   /// Settings app.
@@ -24,9 +26,10 @@ sealed class AppListLeading {
 
 /// Plain leading icon for [AppListItem].
 final class AppListLeadingIcon extends AppListLeading {
-  const AppListLeadingIcon(this.icon);
+  const AppListLeadingIcon(this.icon, {this.semanticLabel});
 
   final IconData icon;
+  final String? semanticLabel;
 }
 
 /// Tonal-circle leading icon for [AppListItem].
@@ -225,7 +228,10 @@ class AppListItem extends StatelessWidget {
       minTileHeight: isThreeLine ? AppSizeTokens.threeLineListItem : null,
       leading: switch (leading) {
         null => null,
-        AppListLeadingIcon(:final icon) => Icon(icon),
+        AppListLeadingIcon(:final icon, :final semanticLabel) => Icon(
+          icon,
+          semanticLabel: semanticLabel,
+        ),
         AppListLeadingTonalIcon(:final icon, :final tone) => AppTonalIcon(
           icon,
           tone: tone,

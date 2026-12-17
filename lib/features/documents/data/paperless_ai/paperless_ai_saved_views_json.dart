@@ -12,7 +12,7 @@ const _pagingParameters = {'cursor', 'limit'};
 /// included, each as text; they are kept as they are, whether the app has
 /// a filter of its own for them or not. A filter with a value that is no
 /// text, number or yes/no cannot be sent as it is stored, so the view is
-/// listed without [SavedView.parameters].
+/// listed without a [SavedView.query].
 SavedView? parsePaperlessAiSavedView(Object? json) {
   if (json is! Map) return null;
   final id = json['id'];
@@ -21,7 +21,10 @@ SavedView? parsePaperlessAiSavedView(Object? json) {
   return SavedView(
     id: id,
     name: name.trim(),
-    parameters: _parameters(json['filter']),
+    query: switch (_parameters(json['filter'])) {
+      final parameters? => SavedViewQuery(parameters),
+      null => null,
+    },
     pinned: json['inNavigation'] == true,
     shared: json['shared'] == true,
   );

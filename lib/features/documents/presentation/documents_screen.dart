@@ -364,10 +364,14 @@ class _DocumentListPane extends ConsumerWidget {
           child: AppRefresh(
             edgeOffset: statusBarHeight,
             enabled: !multiselect.isActive,
-            onRefresh: () {
-              // A view just made in the web interface shows up too.
-              ref.invalidate(savedViewsProvider);
-              return ref.read(documentListProvider.notifier).refresh();
+            onRefresh: () async {
+              // A view just made in the web interface shows up too. Views
+              // that fail to load leave the refreshed list as it is.
+              final views = ref
+                  .refresh(savedViewsProvider.future)
+                  .then<void>((_) {}, onError: (Object _) {});
+              await ref.read(documentListProvider.notifier).refresh();
+              await views;
             },
             child: CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),

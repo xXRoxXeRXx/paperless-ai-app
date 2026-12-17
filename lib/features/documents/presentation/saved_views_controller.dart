@@ -22,11 +22,24 @@ final savedViewsProvider = FutureProvider<List<SavedView>>((ref) async {
 /// own query. Opening a view leaves that query as it is, so closing the
 /// view returns to it. Any change of the query closes the view, since a
 /// view is never combined with the app's own filters or search.
+///
+/// When the views are read again, the open one follows its new version on
+/// the Instance, and closes once it is gone or can no longer be opened.
 class OpenSavedView extends Notifier<SavedView?> {
   @override
   SavedView? build() {
     // A view belongs to the Instance it was opened on.
     ref.watch(connectedCredentialsProvider);
+    ref.listen(savedViewsProvider, (_, views) {
+      final open = state;
+      if (open == null || views.isLoading || views.hasError) return;
+      final current = views.value?.where((v) => v.id == open.id).firstOrNull;
+      if (current == null || !current.canOpen) {
+        state = null;
+      } else if (current != open) {
+        state = current;
+      }
+    });
     return null;
   }
 

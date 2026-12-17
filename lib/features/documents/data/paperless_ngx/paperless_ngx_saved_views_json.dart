@@ -10,6 +10,10 @@ enum _Combine {
   /// One rule: its value is the parameter's value.
   single,
 
+  /// One rule: its value is the id of a tag, correspondent, document type,
+  /// storage path or Document.
+  id,
+
   /// One rule per id: the ids, joined with commas, are the value.
   ids,
 }
@@ -22,8 +26,8 @@ const _ruleParameters = <int, (String, _Combine)>{
   0: ('title__icontains', _Combine.single),
   1: ('content__icontains', _Combine.single),
   2: ('archive_serial_number', _Combine.single),
-  3: ('correspondent__id', _Combine.single),
-  4: ('document_type__id', _Combine.single),
+  3: ('correspondent__id', _Combine.id),
+  4: ('document_type__id', _Combine.id),
   5: ('is_in_inbox', _Combine.single),
   6: ('tags__id__all', _Combine.ids),
   8: ('created__lt', _Combine.single),
@@ -38,11 +42,11 @@ const _ruleParameters = <int, (String, _Combine)>{
   17: ('tags__id__none', _Combine.ids),
   19: ('title_content', _Combine.single),
   20: ('query', _Combine.single),
-  21: ('more_like_id', _Combine.single),
+  21: ('more_like_id', _Combine.id),
   22: ('tags__id__in', _Combine.ids),
   23: ('archive_serial_number__gt', _Combine.single),
   24: ('archive_serial_number__lt', _Combine.single),
-  25: ('storage_path__id', _Combine.single),
+  25: ('storage_path__id', _Combine.id),
   26: ('correspondent__id__in', _Combine.ids),
   27: ('correspondent__id__none', _Combine.ids),
   28: ('document_type__id__in', _Combine.ids),
@@ -58,16 +62,12 @@ const _ruleParameters = <int, (String, _Combine)>{
   49: ('text', _Combine.single),
 };
 
-/// Rule types whose value is the id of a tag, correspondent, document
-/// type, storage path or Document.
-const _idRuleTypes = {3, 4, 6, 17, 21, 22, 25, 26, 27, 28, 29, 30, 31};
-
 /// One entry of `GET /api/saved_views/`; null when [json] has no id or
 /// name.
 ///
 /// It is pinned when the view itself says so (`show_in_sidebar`, API v9)
 /// or, from API v10 on, when [sidebarViewIds] (the user's UI settings)
-/// name it. Its rules become [SavedView.parameters]
+/// name it. Its rules become its [SavedView.query]
 /// ([paperlessNgxSavedViewParameters]).
 SavedView? parsePaperlessNgxSavedView(
   Object? json, {
@@ -81,11 +81,14 @@ SavedView? parsePaperlessNgxSavedView(
   return SavedView(
     id: id,
     name: name.trim(),
-    parameters: paperlessNgxSavedViewParameters(
+    query: switch (paperlessNgxSavedViewParameters(
       json['filter_rules'],
       sortField: sortField is String ? sortField : null,
       sortReverse: json['sort_reverse'] == true,
-    ),
+    )) {
+      final parameters? => SavedViewQuery(parameters),
+      null => null,
+    },
     pinned: json['show_in_sidebar'] == true || sidebarViewIds.contains(id),
   );
 }
@@ -124,14 +127,17 @@ Map<String, String>? paperlessNgxSavedViewParameters(
     if (rule is! Map) return null;
     final type = rule['rule_type'];
     final value = rule['value'];
-    if (type is! int || !_ruleParameters.containsKey(type)) return null;
+    if (type is! int) return null;
+    final mapping = _ruleParameters[type];
+    if (mapping == null) return null;
+    final (_, combine) = mapping;
     final text = switch (value) {
       String() => value.trim(),
       int() => '$value',
       _ => null,
     };
     if (text == null || text.isEmpty) return null;
-    if (_idRuleTypes.contains(type) && int.tryParse(text) == null) {
+    if (combine != _Combine.single && int.tryParse(text) == null) {
       return null;
     }
     (values[type] ??= []).add(text);
@@ -142,7 +148,7 @@ Map<String, String>? paperlessNgxSavedViewParameters(
   };
   for (final MapEntry(key: type, value: texts) in values.entries) {
     final (name, combine) = _ruleParameters[type]!;
-    if (combine == _Combine.single && texts.length > 1) return null;
+    if (combine != _Combine.ids && texts.length > 1) return null;
     parameters[name] = texts.join(',');
   }
   return parameters;

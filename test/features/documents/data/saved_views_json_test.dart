@@ -33,7 +33,7 @@ void main() {
       expect(view.name, 'Open invoices');
       expect(view.pinned, isTrue);
       expect(view.shared, isTrue);
-      expect(view.parameters, {
+      expect(view.query?.parameters, {
         'tagsNone': '4,5',
         'cf': '[{"field":2,"op":"exists"}]',
         'modifiedFrom': '2026-11-01',
@@ -49,7 +49,7 @@ void main() {
         'filter': {'q': 'tax', 'cursor': 'fc25', 'limit': '5'},
       })!;
 
-      expect(view.parameters, {'q': 'tax'});
+      expect(view.query?.parameters, {'q': 'tax'});
     });
 
     test('a filter value that is no text cannot be opened', () {
@@ -207,7 +207,10 @@ void main() {
       expect(paperlessNgxSavedViewsCarrySidebar(views), isTrue);
       final pinned = parsePaperlessNgxSavedView(views.first)!;
       expect(pinned.pinned, isTrue);
-      expect(pinned.parameters, {'ordering': '-created', 'tags__id__all': '1'});
+      expect(pinned.query?.parameters, {
+        'ordering': '-created',
+        'tags__id__all': '1',
+      });
       expect(parsePaperlessNgxSavedView(views.last)!.pinned, isFalse);
     });
 
@@ -236,10 +239,10 @@ void main() {
 
   test('pinned views come first, then each by name', () {
     const views = [
-      SavedView(id: 1, name: 'beta', parameters: {}),
-      SavedView(id: 2, name: 'Zeta', parameters: {}, pinned: true),
-      SavedView(id: 3, name: 'Alpha', parameters: {}),
-      SavedView(id: 4, name: 'Inbox', parameters: {}, pinned: true),
+      SavedView(id: 1, name: 'beta', query: SavedViewQuery({})),
+      SavedView(id: 2, name: 'Zeta', query: SavedViewQuery({}), pinned: true),
+      SavedView(id: 3, name: 'Alpha', query: SavedViewQuery({})),
+      SavedView(id: 4, name: 'Inbox', query: SavedViewQuery({}), pinned: true),
     ];
 
     expect(
