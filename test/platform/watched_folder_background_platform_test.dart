@@ -35,8 +35,9 @@ void main() {
     expect(activity, isNot(contains('paperless_ai/device_state')));
   });
 
-  test('the plugin tells metered networks and battery optimisation, and '
-      'opens the battery settings, without asking for more access', () {
+  test('the plugin tells metered networks, battery optimisation and the '
+      'device name, and opens the battery settings, without asking for more '
+      'access', () {
     final channel = File('$_kotlin/DeviceStateChannel.kt').readAsStringSync();
     final manifest = File(
       'packages/paperless_device/android/src/main/AndroidManifest.xml',
@@ -49,9 +50,13 @@ void main() {
       'isMeteredNetwork',
       'isBatteryOptimized',
       'openBatteryOptimizationSettings',
+      'deviceName',
     ]) {
       expect(channel, contains('"$method" ->'));
     }
+    // The name the user gave the device, which needs no permission.
+    expect(channel, contains('Settings.Global.DEVICE_NAME'));
+    expect(channel, isNot(contains('BLUETOOTH')));
     expect(channel, contains('ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS'));
     // The list setting needs no permission; asking to be exempted directly
     // would need REQUEST_IGNORE_BATTERY_OPTIMIZATIONS.

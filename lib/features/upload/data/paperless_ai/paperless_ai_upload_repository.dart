@@ -12,17 +12,22 @@ class PaperlessAiUploadRepository implements UploadRepository {
   /// `POST /api/documents/upload` with one [file] (multipart field `file`),
   /// sending [idempotencyKey] as `Idempotency-Key`. That key already keeps
   /// a retry after a lost answer from storing the file twice, so
-  /// [afterLostAnswer] changes nothing.
+  /// [afterLostAnswer] changes nothing. [tag] is sent by name (`tags`); the
+  /// Instance creates it when it is missing.
   @override
   Future<UploadResult> upload(
     UploadFile file, {
     required String idempotencyKey,
     bool afterLostAnswer = false,
+    UploadTag? tag,
     InstanceCancelToken? cancelToken,
     void Function(double sent)? onProgress,
   }) async {
     final json = await _client.postMultipart(
       '/api/documents/upload',
+      fields: {
+        if (tag != null) 'tags': [tag.name],
+      },
       files: [('file', file)],
       headers: {'Idempotency-Key': idempotencyKey},
       cancelToken: cancelToken,

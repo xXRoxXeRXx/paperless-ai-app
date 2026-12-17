@@ -12,7 +12,7 @@ import io.flutter.plugin.common.MethodChannel
  * What Watched Folders need to know about the device: whether the current
  * network is metered (mobile data, a hotspot), and whether battery
  * optimisation may hold back the app's background runs, with a link to its
- * system setting. Paired with `DeviceState` in the app's
+ * system setting, and the device's name from its settings. Paired with `DeviceState` in the app's
  * lib/core/background/device_state.dart.
  */
 class DeviceStateChannel(private val context: Context) {
@@ -31,6 +31,16 @@ class DeviceStateChannel(private val context: Context) {
                 "isBatteryOptimized" -> {
                     val power = context.getSystemService(PowerManager::class.java)
                     result.success(power?.isIgnoringBatteryOptimizations(context.packageName) != true)
+                }
+                "deviceName" -> {
+                    // The name the user gave the device (Settings > About);
+                    // null where the system keeps none.
+                    val name = try {
+                        Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)
+                    } catch (_: Exception) {
+                        null
+                    }
+                    result.success(name?.trim()?.takeIf { it.isNotEmpty() })
                 }
                 "openBatteryOptimizationSettings" -> {
                     // The list of apps, which needs no special permission;

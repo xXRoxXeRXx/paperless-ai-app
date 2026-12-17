@@ -4,15 +4,19 @@ import '../../../core/background/app_locks.dart';
 import '../../../core/background/watched_folder_schedule.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/clock/now.dart';
+import '../../../core/instance/instance_error.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/upload/folder_access.dart';
 import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/watched_folder_store.dart';
 import '../../upload/presentation/upload_controller.dart';
+import '../data/device_tag_setup.dart';
 import '../data/instance_file_lookup.dart';
 import '../data/watched_folder_alerts.dart';
 import '../data/watched_folder_sync.dart';
 
+export '../data/device_tag_setup.dart'
+    show DeviceTagNotAllowed, DeviceTagReady, DeviceTagSetupResult;
 export '../data/watched_folder_sync.dart';
 
 /// The active Account's upload queue, as the place a sync queues files.
@@ -70,12 +74,31 @@ class WatchedFoldersController extends AsyncNotifier<List<WatchedFolder>> {
   /// See [WatchedFolderSync.countFiles].
   Future<int> countFiles(PickedFolder folder) => _sync.countFiles(folder);
 
+  /// Whether a device tag that does not exist yet can be made for the
+  /// Account; see [DeviceTagSetup.canAddTags].
+  bool get canAddDeviceTags =>
+      ref.read(deviceTagSetupProvider)?.canAddTags ?? false;
+
+  /// Makes the device tag named [name] ready on the Instance, adding it on
+  /// Paperless-ngx when it is missing and the user may. Throws an
+  /// [InstanceError] when a request fails.
+  Future<DeviceTagSetupResult> setUpDeviceTag(String name) async {
+    final setup = ref.read(deviceTagSetupProvider);
+    if (setup == null) throw const UnreachableError();
+    return setup.setUp(name);
+  }
+
   /// Watches [folder]; see [WatchedFolderSync.add].
   Future<WatchedFolder> add(
     PickedFolder folder, {
     required bool uploadExisting,
+    DeviceTag? deviceTag,
   }) async {
-    final added = await _sync.add(folder, uploadExisting: uploadExisting);
+    final added = await _sync.add(
+      folder,
+      uploadExisting: uploadExisting,
+      deviceTag: deviceTag,
+    );
     await _reload();
     await _reschedule();
     return added;
@@ -104,6 +127,12 @@ class WatchedFoldersController extends AsyncNotifier<List<WatchedFolder>> {
     await _reload();
     await _reschedule();
     return true;
+  }
+
+  /// See [WatchedFolderSync.setDeviceTag].
+  Future<void> setDeviceTag(String folderId, DeviceTag? tag) async {
+    await _sync.setDeviceTag(folderId, tag);
+    await _reload();
   }
 
   /// See [WatchedFolderSync.setAllowMetered].

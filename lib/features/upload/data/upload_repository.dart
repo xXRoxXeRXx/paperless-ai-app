@@ -113,6 +113,26 @@ class ProcessingUpdate {
   final int? documentId;
 }
 
+/// A tag an upload carries: Paperless-AI is sent its [name] and creates the
+/// tag when it is missing; Paperless-ngx is sent its [id], and an upload
+/// without one carries no tag there.
+class UploadTag {
+  const UploadTag({required this.name, this.id});
+
+  final String name;
+  final int? id;
+}
+
+/// Paperless-ngx no longer has the tag an upload named
+/// ([UploadTag.id]): nothing was stored. Uploading again without the tag
+/// stores the file.
+class UploadTagNotFoundError implements Exception {
+  const UploadTagNotFoundError();
+
+  @override
+  String toString() => 'UploadTagNotFoundError';
+}
+
 /// Adds Documents to the Instance and reads their Processing Status. One
 /// implementation per Instance Type.
 abstract interface class UploadRepository {
@@ -125,6 +145,9 @@ abstract interface class UploadRepository {
   /// upload, the repository then looks for that Document first and answers
   /// [UploadDuplicate] of it.
   ///
+  /// The Document is given [tag], when there is one; see [UploadTag].
+  /// Throws [UploadTagNotFoundError] when the Instance no longer has it.
+  ///
   /// [onProgress] gets the share sent so far, from 0 to 1. Cancelling
   /// [cancelToken] aborts the request and throws [InstanceRequestCancelled].
   /// Throws an [InstanceError] when the request fails.
@@ -132,6 +155,7 @@ abstract interface class UploadRepository {
     UploadFile file, {
     required String idempotencyKey,
     bool afterLostAnswer = false,
+    UploadTag? tag,
     InstanceCancelToken? cancelToken,
     void Function(double sent)? onProgress,
   });
@@ -205,12 +229,14 @@ final class AccountUploadRepository implements UploadRepository {
     UploadFile file, {
     required String idempotencyKey,
     bool afterLostAnswer = false,
+    UploadTag? tag,
     InstanceCancelToken? cancelToken,
     void Function(double sent)? onProgress,
   }) => _repository.upload(
     file,
     idempotencyKey: idempotencyKey,
     afterLostAnswer: afterLostAnswer,
+    tag: tag,
     cancelToken: cancelToken,
     onProgress: onProgress,
   );

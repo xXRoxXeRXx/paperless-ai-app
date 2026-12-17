@@ -72,10 +72,21 @@ void main() {
     await openSettings(tester);
   }
 
-  Future<void> tapAdd(WidgetTester tester) async {
+  /// Confirms the last step of adding a folder, the device tag sheet, as
+  /// it opens (the tag left off).
+  Future<void> finishSetup(WidgetTester tester) async {
+    if (find.text('Tag uploads with the device name').evaluate().isEmpty) {
+      return;
+    }
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapAdd(WidgetTester tester, {bool finish = true}) async {
     await _scrollTo(tester, find.text('Add Watched Folder'));
     await tester.tap(find.text('Add Watched Folder'));
     await tester.pumpAndSettle();
+    if (finish) await finishSetup(tester);
   }
 
   testWidgets('adding a folder asks about the files already in it and '
@@ -95,6 +106,7 @@ void main() {
     );
     await tester.tap(find.text('Upload 2 files'));
     await tester.pumpAndSettle();
+    await finishSetup(tester);
 
     expect(find.text('Watching “Scans”'), findsOneWidget);
     await _scrollTo(tester, find.text('Scans'));
@@ -118,6 +130,7 @@ void main() {
     await tapAdd(tester);
     await tester.tap(find.text('Only new files'));
     await tester.pumpAndSettle();
+    await finishSetup(tester);
 
     await _scrollTo(tester, find.text('Scans'));
     expect(find.text('Scans'), findsOneWidget);
@@ -149,6 +162,7 @@ void main() {
     await tapAdd(tester);
     await tester.tap(find.text('Only new files'));
     await tester.pumpAndSettle();
+    await finishSetup(tester);
 
     await tapAdd(tester);
 
@@ -251,6 +265,125 @@ void main() {
     await _scrollTo(tester, find.text('Add Watched Folder'));
 
     expect(find.text('Theirs'), findsNothing);
+  });
+
+  testWidgets('the last step of adding suggests the device name; with the '
+      'switch on, every upload from the folder carries the tag', (
+    tester,
+  ) async {
+    deviceState.name = 'Alex’s phone';
+    device.nextPick = device.addFolder('Scans', {'Letter.pdf': '%PDF a'});
+    await start(tester);
+    await tapAdd(tester);
+    await tester.tap(find.text('Upload 1 file'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Add “Scans”'), findsOneWidget);
+    final field = find.widgetWithText(TextField, 'Tag name');
+    expect(tester.widget<TextField>(field).enabled, isFalse);
+    expect(find.text('Alex’s phone'), findsOneWidget);
+
+    await tester.tap(find.text('Tag uploads with the device name'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field, 'Work phone');
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      store.state.folders.single.deviceTag,
+      const DeviceTag(name: 'Work phone'),
+    );
+    expect(instance.uploads.single.fields['tags'], ['Work phone']);
+    await _scrollTo(tester, find.text('Scans'));
+    expect(find.textContaining('Tag “Work phone”'), findsOneWidget);
+  });
+
+  testWidgets('cancelling the last step adds nothing and gives up the '
+      'access', (tester) async {
+    final uri = device.nextPick = device.addFolder('Empty');
+    await start(tester);
+    await tapAdd(tester, finish: false);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(store.state.folders, isEmpty);
+    expect(device.released, [uri]);
+  });
+
+  testWidgets('"Device tag" in the action menu switches the tag off', (
+    tester,
+  ) async {
+    await store.update(
+      (s) => s.copyWith(
+        folders: [
+          const WatchedFolder(
+            id: 'scans',
+            uri: 'content://tree/Scans',
+            name: 'Scans',
+            deviceTag: DeviceTag(name: 'Pixel 8'),
+          ),
+        ],
+      ),
+    );
+    await start(tester);
+    await _scrollTo(tester, find.text('Scans'));
+
+    await tester.tap(find.byTooltip('Watched Folder actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Device tag'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pixel 8'), findsOneWidget);
+    await tester.tap(find.text('Tag uploads with the device name'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(store.state.folders.single.deviceTag, isNull);
+    expect(
+      find.text('Uploads from “Scans” are no longer tagged'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a missing tag shows at the folder and in its sheet; saving '
+      'it again sets it up again', (tester) async {
+    await store.update(
+      (s) => s.copyWith(
+        folders: [
+          const WatchedFolder(
+            id: 'scans',
+            uri: 'content://tree/Scans',
+            name: 'Scans',
+            deviceTag: DeviceTag(name: 'Pixel 8', missing: true),
+          ),
+        ],
+      ),
+    );
+    await start(tester);
+    await _scrollTo(tester, find.text('Scans'));
+    expect(find.textContaining('Tag “Pixel 8” missing'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Watched Folder actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Device tag'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('no longer exists'), findsOneWidget);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(
+      store.state.folders.single.deviceTag,
+      const DeviceTag(name: 'Pixel 8'),
+    );
+    expect(
+      find.text('Uploads from “Scans” are tagged “Pixel 8”'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('is hidden on iOS', (tester) async {
@@ -538,6 +671,7 @@ void main() {
     await tapAdd(tester);
     await tester.tap(find.text('Upload 2 files'));
     await tester.pumpAndSettle();
+    await finishSetup(tester);
     await _scrollTo(tester, find.text('Scans'));
 
     expect(find.textContaining('2 files waiting'), findsOneWidget);
@@ -558,6 +692,8 @@ void main() {
     instance.serverErrorStatus = 502;
     await tapAdd(tester);
     await tester.tap(find.text('Upload 1 file'));
+    await tester.pumpAndSettle();
+    await finishSetup(tester);
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
     );

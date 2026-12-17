@@ -1162,12 +1162,14 @@ class FakeNgxInstance implements HttpClientAdapter {
       'view_tag',
       (f, o, m, u) => f._page(o, [
         for (final t in f.tags)
-          {
-            ..._item(t, f.documents.where((d) => d.tags.contains(t.id))),
-            'color': t.color ?? '#a6cee3',
-            'parent': t.parent,
-            'children': f._children(t.id),
-          },
+          if (o.uri.queryParameters['name__iexact'] case final name
+              when name == null || name.toLowerCase() == t.name.toLowerCase())
+            {
+              ..._item(t, f.documents.where((d) => d.tags.contains(t.id))),
+              'color': t.color ?? '#a6cee3',
+              'parent': t.parent,
+              'children': f._children(t.id),
+            },
       ]),
     ),
     _NgxRoute(
@@ -2058,6 +2060,13 @@ class FakeNgxInstance implements HttpClientAdapter {
     final fields = <String, List<String>>{};
     for (final f in form.fields) {
       (fields[f.key] ??= []).add(f.value);
+    }
+    for (final raw in fields['tags'] ?? <String>[]) {
+      if (!tags.any((t) => '${t.id}' == raw)) {
+        return _json(400, {
+          'tags': ['Invalid pk "$raw" - object does not exist.'],
+        });
+      }
     }
     final taskId =
         '00000000-0000-4000-8000-${'${_nextTask++}'.padLeft(12, '0')}';

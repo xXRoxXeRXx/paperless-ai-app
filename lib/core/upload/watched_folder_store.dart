@@ -33,6 +33,55 @@ enum WatchedFolderProblem {
   }
 }
 
+/// The tag every upload from a Watched Folder carries when the user
+/// switched it on: the device's name, as the user may have edited it.
+class DeviceTag {
+  const DeviceTag({required this.name, this.id, this.missing = false});
+
+  /// The tag's name. Paperless-AI is sent the name and creates the tag
+  /// when it is missing.
+  final String name;
+
+  /// The tag's id on a Paperless-ngx Instance, which is sent the id;
+  /// null on Paperless-AI.
+  final int? id;
+
+  /// The Paperless-ngx Instance no longer has the tag [id]: uploads go on
+  /// without it, and the folder says so until the user sets the tag up
+  /// again. The app never creates it again by itself.
+  final bool missing;
+
+  DeviceTag asMissing() => DeviceTag(name: name, id: id, missing: true);
+
+  Map<String, Object?> toJson() => {
+    'name': name,
+    'id': ?id,
+    if (missing) 'missing': true,
+  };
+
+  static DeviceTag? tryParse(Object? json) => switch (json) {
+    {'name': final String name} when name.trim().isNotEmpty => DeviceTag(
+      name: name,
+      id: switch (json['id']) {
+        final int id => id,
+        _ => null,
+      },
+      missing: json['missing'] == true,
+    ),
+    _ => null,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is DeviceTag &&
+      other.name == name &&
+      other.id == id &&
+      other.missing == missing;
+
+  @override
+  int get hashCode => Object.hash(name, id, missing);
+}
+
 /// A Watched Folder: a folder on this device, with its subfolders, bound to
 /// one Account, whose new files the app uploads to that Account's Instance.
 class WatchedFolder {
@@ -44,6 +93,7 @@ class WatchedFolder {
     this.allowMetered = false,
     this.paused = false,
     this.problem,
+    this.deviceTag,
   });
 
   /// Stable local id; names the folder in the path cache and the upload
@@ -69,6 +119,10 @@ class WatchedFolder {
   /// Why the app stopped syncing it; null while nothing is wrong.
   final WatchedFolderProblem? problem;
 
+  /// The tag its uploads carry; null while the option is off (the
+  /// default).
+  final DeviceTag? deviceTag;
+
   /// Whether syncs look through it: neither paused nor stopped by a
   /// problem.
   bool get active => !paused && problem == null;
@@ -79,6 +133,8 @@ class WatchedFolder {
     bool? paused,
     WatchedFolderProblem? problem,
     bool clearProblem = false,
+    DeviceTag? deviceTag,
+    bool clearDeviceTag = false,
   }) => WatchedFolder(
     id: id,
     uri: uri,
@@ -87,6 +143,7 @@ class WatchedFolder {
     allowMetered: allowMetered ?? this.allowMetered,
     paused: paused ?? this.paused,
     problem: clearProblem ? null : problem ?? this.problem,
+    deviceTag: clearDeviceTag ? null : deviceTag ?? this.deviceTag,
   );
 
   WatchedFolder synced(DateTime at) => copyWith(lastSyncedAt: at);
@@ -99,6 +156,7 @@ class WatchedFolder {
     if (allowMetered) 'allowMetered': true,
     if (paused) 'paused': true,
     if (problem case final problem?) 'problem': problem.name,
+    if (deviceTag case final tag?) 'deviceTag': tag.toJson(),
   };
 
   static WatchedFolder? tryParse(Object? json) => switch (json) {
@@ -115,6 +173,7 @@ class WatchedFolder {
         allowMetered: json['allowMetered'] == true,
         paused: json['paused'] == true,
         problem: WatchedFolderProblem.tryParse(json['problem']),
+        deviceTag: DeviceTag.tryParse(json['deviceTag']),
       ),
     _ => null,
   };

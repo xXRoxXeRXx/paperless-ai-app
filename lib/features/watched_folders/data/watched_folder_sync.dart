@@ -12,7 +12,7 @@ import 'watched_folder_alerts.dart';
 
 export '../../../core/upload/folder_access.dart' show PickedFolder;
 export '../../../core/upload/watched_folder_store.dart'
-    show WatchedFolder, WatchedFolderProblem;
+    show DeviceTag, WatchedFolder, WatchedFolderProblem;
 
 /// Where the files a sync finds go: the Account's upload queue.
 abstract interface class WatchedUploadQueue {
@@ -107,11 +107,12 @@ class WatchedFolderSync {
 
   /// Watches [folder] for the Account. With [uploadExisting], the files
   /// already in it are queued at once; without, they are set aside for good
-  /// (their hashes enter the upload record). A folder already watched is
-  /// returned as it is.
+  /// (their hashes enter the upload record). Its uploads carry [deviceTag]
+  /// when given. A folder already watched is returned as it is.
   Future<WatchedFolder> add(
     PickedFolder folder, {
     required bool uploadExisting,
+    DeviceTag? deviceTag,
   }) => _exclusive(() async {
     final state = await _store.read();
     final existing = state.folders.where((f) => f.uri == folder.uri);
@@ -121,6 +122,7 @@ class WatchedFolderSync {
       id: _newId(state),
       uri: folder.uri,
       name: folder.name,
+      deviceTag: deviceTag,
     );
     await _store.update(
       (state) => state.copyWith(folders: [...state.folders, added]),
@@ -163,6 +165,16 @@ class WatchedFolderSync {
           ],
         ),
       );
+
+  /// Sets the tag the uploads from the folder [folderId] carry, or switches
+  /// it off with null. Files waiting to be sent carry the tag it has when
+  /// they are sent.
+  Future<void> setDeviceTag(String folderId, DeviceTag? tag) => _updateFolder(
+    folderId,
+    (f) => tag == null
+        ? f.copyWith(clearDeviceTag: true)
+        : f.copyWith(deviceTag: tag),
+  );
 
   /// Pauses the folder [folderId], keeping its setup, or resumes it. Resuming
   /// also clears a pause the app made (lost upload Capabilities, a rejected

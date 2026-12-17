@@ -5,6 +5,7 @@ import '../../../core/upload/upload_staging_store.dart';
 import '../../../core/upload/watched_folder_store.dart';
 import '../presentation/upload_item.dart';
 import '../presentation/upload_item_codec.dart';
+import 'device_tag_upload.dart';
 import 'upload_repository.dart';
 
 /// How far a [UploadQueueSender] got: [sent] of [total] files, and the
@@ -191,8 +192,11 @@ class UploadQueueSender {
 
     UploadPhase next;
     try {
-      final result = await _repository.upload(
+      final result = await uploadWithDeviceTag(
+        _repository,
         request.file,
+        origin: item.origin,
+        folders: _watchedFolders,
         idempotencyKey: request.idempotencyKey,
         afterLostAnswer: afterLostAnswer,
         onProgress: onProgress,

@@ -158,6 +158,13 @@ mixin _Upload on _FakeInstanceBase, _Metadata, _Documents {
         final id = _nextDocumentId++;
         String? one(String field) => fields[field]?.firstOrNull;
         final libraryId = int.tryParse(one('libraryId') ?? '');
+        // A tag named on upload that does not exist yet is made, as the
+        // Instance does.
+        for (final name in fields['tags'] ?? <String>[]) {
+          if (tags.any((t) => t.name == name)) continue;
+          final next = tags.fold(100, (max, t) => t.id > max ? t.id : max) + 1;
+          tags = [...tags, FakeMetadataItem(next, name, libraryId: libraryId)];
+        }
         int? findId(List<FakeMetadataItem> items, String? name) {
           if (name == null || name.isEmpty) return null;
           for (final item in items) {

@@ -1,0 +1,54 @@
+import '../../../core/upload/upload_queue_store.dart';
+import '../../../core/upload/watched_folder_store.dart';
+import 'upload_repository.dart';
+
+/// Uploads [file] with [repository], tagged with the device tag of the
+/// Watched Folder it came from ([origin]), when that folder has one
+/// switched on. A file the user chose carries no tag.
+///
+/// When the Paperless-ngx Instance no longer has the tag, the folder's tag
+/// is marked missing, so the folder shows a hint and later uploads leave it
+/// out, and the file is uploaded again without it. The tag is never
+/// created again here: the user sets it up again in the folder's settings.
+///
+/// The app and the background run both send through here.
+Future<UploadResult> uploadWithDeviceTag(
+  UploadRepository repository,
+  UploadFile file, {
+  required UploadOrigin? origin,
+  required WatchedFolderStore folders,
+  required String idempotencyKey,
+  bool afterLostAnswer = false,
+  InstanceCancelToken? cancelToken,
+  void Function(double sent)? onProgress,
+}) async {
+  Future<UploadResult> send(UploadTag? tag) => repository.upload(
+    file,
+    idempotencyKey: idempotencyKey,
+    afterLostAnswer: afterLostAnswer,
+    tag: tag,
+    cancelToken: cancelToken,
+    onProgress: onProgress,
+  );
+
+  final folderId = origin?.folderId;
+  final deviceTag = folderId == null
+      ? null
+      : (await folders.read()).byId(folderId)?.deviceTag;
+  if (deviceTag == null || deviceTag.missing) return send(null);
+  try {
+    return await send(UploadTag(name: deviceTag.name, id: deviceTag.id));
+  } on UploadTagNotFoundError {
+    await folders.update(
+      (state) => state.copyWith(
+        folders: [
+          for (final f in state.folders)
+            f.id == folderId && f.deviceTag == deviceTag
+                ? f.copyWith(deviceTag: deviceTag.asMissing())
+                : f,
+        ],
+      ),
+    );
+    return send(null);
+  }
+}

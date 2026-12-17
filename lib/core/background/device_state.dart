@@ -14,6 +14,10 @@ abstract interface class DeviceState {
   /// Opens the system setting where the user exempts the app from battery
   /// optimisation; false when there is none.
   Future<bool> openBatteryOptimizationSettings();
+
+  /// The name the user gave the device in its settings; null where there
+  /// is none.
+  Future<String?> deviceName();
 }
 
 /// [DeviceState] over the `paperless_ai/device_state` channel of the
@@ -44,6 +48,17 @@ class DeviceStateChannel implements DeviceState {
   @override
   Future<bool> openBatteryOptimizationSettings() =>
       _ask('openBatteryOptimizationSettings', false);
+
+  @override
+  Future<String?> deviceName() async {
+    try {
+      return await _channel.invokeMethod<String>('deviceName');
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
 }
 
 /// The app's [DeviceState]. Tests override it with a fake.

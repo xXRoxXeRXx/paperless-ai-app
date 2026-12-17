@@ -16,14 +16,23 @@ import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../upload/presentation/upload_controller.dart';
+import '../data/device_tag_setup.dart';
+import 'device_tag_sheet.dart';
 import 'watched_folders_controller.dart';
 
-enum _FolderAction { syncNow, grantAccess, allowMetered, onlyUnmetered, remove }
+enum _FolderAction {
+  syncNow,
+  grantAccess,
+  allowMetered,
+  onlyUnmetered,
+  deviceTag,
+  remove,
+}
 
 /// Watched Folders: the active Account's Watched Folders, each with its
-/// state, last sync and waiting files, a switch that pauses it, and Sync
-/// now, its network, Grant folder access again and Remove; then a row that
-/// adds one. Shown only on Android and while connected; the add row only
+/// state, last sync, waiting files and device tag, a switch that pauses
+/// it, and Sync now, its network, Device tag, Grant folder access again and
+/// Remove; then a row that adds one. Shown only on Android and while connected; the add row only
 /// when the Capabilities allow uploads, the folders also when they no
 /// longer do, so their state shows.
 class WatchedFolderSettings extends ConsumerWidget {
@@ -123,6 +132,11 @@ class WatchedFolderSettings extends ConsumerWidget {
           icon: Icons.signal_cellular_alt,
         ),
       AppMenuOption(
+        value: _FolderAction.deviceTag,
+        label: l10n.watchedFolderDeviceTagMenu,
+        icon: Icons.sell_outlined,
+      ),
+      AppMenuOption(
         value: _FolderAction.remove,
         label: l10n.watchedFolderRemove,
         icon: Icons.delete_outline,
@@ -139,6 +153,7 @@ class WatchedFolderSettings extends ConsumerWidget {
         ref
             .read(watchedFoldersProvider.notifier)
             .setAllowMetered(folder.id, allow: false),
+      _FolderAction.deviceTag => _editDeviceTag(context, ref, folder),
       _FolderAction.remove => _remove(context, ref, folder),
     }),
   );
@@ -178,11 +193,19 @@ class WatchedFolderSettings extends ConsumerWidget {
       final at? => l10n.watchedFolderSyncedAt(_when(context, at)),
       null => l10n.watchedFolderNeverSynced,
     };
+    final tag = switch (folder.deviceTag) {
+      DeviceTag(:final name, missing: true) => l10n.watchedFolderTagMissing(
+        name,
+      ),
+      DeviceTag(:final name) => l10n.watchedFolderTagged(name),
+      null => null,
+    };
     return [
       state,
       network,
       lastRun,
       if (waiting > 0) l10n.watchedFolderWaitingFiles(waiting),
+      ?tag,
     ].reduce(l10n.watchedFolderJoin);
   }
 
@@ -195,7 +218,8 @@ class WatchedFolderSettings extends ConsumerWidget {
     return '${material.formatShortDate(at)}, $time';
   }
 
-  /// Picks a folder, asks about the files already in it, and watches it.
+  /// Picks a folder, asks about the files already in it and about the
+  /// device tag, and watches it.
   static Future<void> _add(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -233,7 +257,23 @@ class WatchedFolderSettings extends ConsumerWidget {
       }
       uploadExisting = choice;
     }
-    final added = await controller.add(picked, uploadExisting: uploadExisting);
+    final suggested = await ref.read(suggestedDeviceTagNameProvider.future);
+    if (!context.mounted) return;
+    final setup = await showDeviceTagSheet(
+      context,
+      folderName: picked.name,
+      suggestedName: suggested,
+      adding: true,
+    );
+    if (setup == null) {
+      await controller.discard(picked);
+      return;
+    }
+    final added = await controller.add(
+      picked,
+      uploadExisting: uploadExisting,
+      deviceTag: setup.tag,
+    );
     showAppSnackBar(messenger, l10n.watchedFolderAdded(added.name));
     // The upload progress shows as a notification.
     await ref.read(localNotificationsProvider).requestPermission();
@@ -250,6 +290,33 @@ class WatchedFolderSettings extends ConsumerWidget {
       ],
     );
     if (open == true) await device.openBatteryOptimizationSettings();
+  }
+
+  /// Opens the device tag sheet for [folder] and keeps what the user
+  /// chose.
+  static Future<void> _editDeviceTag(
+    BuildContext context,
+    WidgetRef ref,
+    WatchedFolder folder,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final suggested = await ref.read(suggestedDeviceTagNameProvider.future);
+    if (!context.mounted) return;
+    final choice = await showDeviceTagSheet(
+      context,
+      folderName: folder.name,
+      suggestedName: suggested,
+      current: folder.deviceTag,
+    );
+    if (choice == null || choice.tag == folder.deviceTag) return;
+    await ref
+        .read(watchedFoldersProvider.notifier)
+        .setDeviceTag(folder.id, choice.tag);
+    showAppSnackBar(messenger, switch (choice.tag) {
+      final tag? => l10n.watchedFolderTagOn(folder.name, tag.name),
+      null => l10n.watchedFolderTagOff(folder.name),
+    });
   }
 
   static Future<void> _syncNow(

@@ -15,6 +15,7 @@ import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/upload_staging_store.dart';
 import '../../../core/upload/watched_folder_store.dart';
 import '../../documents/presentation/document_invalidation.dart';
+import '../data/device_tag_upload.dart';
 import '../data/upload_repository.dart';
 import 'poll_schedule.dart';
 import 'upload_ids.dart';
@@ -412,8 +413,11 @@ class UploadController extends Notifier<UploadQueueState> {
     unawaited(_persist(repository));
 
     try {
-      final result = await repository.upload(
+      final result = await uploadWithDeviceTag(
+        repository,
         request.file,
+        origin: item.origin,
+        folders: _watchedFolders,
         idempotencyKey: request.idempotencyKey,
         afterLostAnswer: afterLostAnswer,
         cancelToken: cancelToken,

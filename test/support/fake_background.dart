@@ -23,10 +23,17 @@ class FakeQueueChangeSignal implements QueueChangeSignal {
 
 /// [DeviceState] the test sets.
 class FakeDeviceState implements DeviceState {
-  FakeDeviceState({this.metered = false, this.batteryOptimized = false});
+  FakeDeviceState({
+    this.metered = false,
+    this.batteryOptimized = false,
+    this.name,
+  });
 
   bool metered;
   bool batteryOptimized;
+
+  /// The name the user gave the device; null for none.
+  String? name;
 
   /// How often the battery optimisation settings were opened.
   var settingsOpened = 0;
@@ -42,6 +49,9 @@ class FakeDeviceState implements DeviceState {
     settingsOpened++;
     return true;
   }
+
+  @override
+  Future<String?> deviceName() async => name;
 }
 
 /// [BackgroundScheduler] that records what it was told.
