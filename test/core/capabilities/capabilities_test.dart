@@ -86,6 +86,32 @@ void main() {
 
       expect(caps!.canReadSavedViews, isFalse);
     });
+
+    test('a key with a user and write may save, rename and delete '
+        'them', () async {
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      final rights = caps!.savedViewRights;
+      expect([rights.add, rights.change, rights.delete], [true, true, true]);
+    });
+
+    test('a key without write may only read them', () async {
+      useKey(const FakeApiKey(scopes: {'read'}));
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canReadSavedViews, isTrue);
+      final rights = caps.savedViewRights;
+      expect([rights.add, rights.change, rights.delete], [false, false, false]);
+    });
+
+    test('a key without a user may not save them', () async {
+      useKey(const FakeApiKey.legacy());
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.savedViewRights.add, isFalse);
+    });
   });
 
   for (final mode in FakeArchiveMode.values) {

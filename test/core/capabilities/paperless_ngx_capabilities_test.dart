@@ -545,6 +545,50 @@ void main() {
     );
   });
 
+  test('saving, renaming and deleting Saved Views follow their '
+      'permissions', () {
+    SavedViewRights withPermissions(Set<String> permissions) =>
+        Capabilities.deriveNgx(
+          PaperlessNgxProfile(
+            user: const SessionUser(username: 'casey'),
+            permissions: {ngxViewDocumentPermission, ...permissions},
+          ),
+        ).savedViewRights;
+    List<bool> flags(SavedViewRights r) => [r.add, r.change, r.delete];
+
+    expect(flags(withPermissions({ngxViewSavedViewPermission})), [
+      false,
+      false,
+      false,
+    ]);
+    expect(
+      flags(
+        withPermissions({
+          ngxViewSavedViewPermission,
+          ngxAddSavedViewPermission,
+          ngxDeleteSavedViewPermission,
+        }),
+      ),
+      [true, false, true],
+    );
+    expect(flags(withPermissions({ngxChangeSavedViewPermission})), [
+      false,
+      false,
+      false,
+    ], reason: 'without reading them, there is nothing to change');
+    expect(
+      flags(
+        Capabilities.deriveNgx(
+          const PaperlessNgxProfile(
+            user: SessionUser(username: 'admin'),
+            isSuperuser: true,
+          ),
+        ).savedViewRights,
+      ),
+      [true, true, true],
+    );
+  });
+
   test('the Instance Type decides which functions exist at all', () {
     expect(InstanceType.paperlessAi.hasChat, isTrue);
     expect(InstanceType.paperlessAi.hasCalendar, isTrue);

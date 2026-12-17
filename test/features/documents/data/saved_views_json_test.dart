@@ -1,5 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/features/documents/data/document_query.dart';
+import 'package:paperless_ai/features/documents/data/paperless_ai/paperless_ai_documents_json.dart';
 import 'package:paperless_ai/features/documents/data/paperless_ai/paperless_ai_saved_views_json.dart';
+import 'package:paperless_ai/features/documents/data/paperless_ngx/paperless_ngx_documents_json.dart';
 import 'package:paperless_ai/features/documents/data/paperless_ngx/paperless_ngx_saved_views_json.dart';
 import 'package:paperless_ai/features/documents/data/saved_view.dart';
 
@@ -7,6 +10,18 @@ Map<String, Object?> _rule(int type, Object? value) => {
   'rule_type': type,
   'value': value,
 };
+
+/// Every filter of the app, with a sort other than the default.
+final _query = DocumentQuery(
+  sort: const DocumentSort(DocumentSortField.title, descending: false),
+  text: ' bill ',
+  tags: const TagFilter([1, 2]),
+  correspondentIds: const [4, 5],
+  documentTypeIds: const [6],
+  storagePathIds: const [7, 8],
+  created: DayRange(from: DateTime(2026), to: DateTime(2026, 12, 31)),
+  added: DayRange(from: DateTime(2026, 2), to: DateTime(2026, 3, 1)),
+);
 
 void main() {
   group('Paperless-AI', () {
@@ -249,5 +264,104 @@ void main() {
       [for (final v in sortSavedViews(views)) v.name],
       ['Inbox', 'Zeta', 'Alpha', 'beta'],
     );
+  });
+
+  group('saving a view', () {
+    test('Paperless-AI stores the list parameters as the filter', () {
+      final json = paperlessAiSavedViewJson(
+        SavedViewDraft(
+          name: ' Bills ',
+          query: _query.copyWith(libraryId: 3),
+          pinned: true,
+          libraryId: 1,
+        ),
+      );
+
+      expect(json, {
+        'name': 'Bills',
+        'filter': paperlessAiDocumentQueryParameters(
+          _query.copyWith(libraryId: 3),
+        ),
+        'inNavigation': true,
+        'libraryId': 1,
+      });
+      expect((json['filter']! as Map)['sort'], 'title');
+    });
+
+    test('Paperless-AI tells which views are the user\'s own', () {
+      SavedView parse(Object? own) => parsePaperlessAiSavedView({
+        'id': 1,
+        'name': 'Bills',
+        'filter': const {},
+        'own': own,
+      })!;
+
+      expect(parse(true).canChange, isTrue);
+      expect(parse(false).canChange, isFalse);
+      expect(parse(null).canChange, isFalse);
+    });
+
+    test('Paperless-ngx writes one rule per id, and the sort', () {
+      final json = paperlessNgxSavedViewJson(
+        SavedViewDraft(name: ' Bills ', query: _query, pinned: true),
+      );
+
+      expect(json, {
+        'name': 'Bills',
+        'show_on_dashboard': false,
+        'show_in_sidebar': false,
+        'sort_field': 'title',
+        'sort_reverse': false,
+        'filter_rules': [
+          _rule(20, 'bill'),
+          _rule(6, '1'),
+          _rule(6, '2'),
+          _rule(26, '4'),
+          _rule(26, '5'),
+          _rule(28, '6'),
+          _rule(30, '7'),
+          _rule(30, '8'),
+          _rule(44, '2026-01-01'),
+          _rule(43, '2026-12-31'),
+          _rule(46, '2026-02-01'),
+          _rule(45, '2026-03-01'),
+        ],
+      });
+    });
+
+    test('a Paperless-ngx view opens with the parameters of the list it '
+        'was saved from', () {
+      for (final query in [
+        _query,
+        const DocumentQuery(),
+        const DocumentQuery(text: 'tax', tags: TagFilter([3])),
+      ]) {
+        final json = paperlessNgxSavedViewJson(
+          SavedViewDraft(name: 'View', query: query),
+        );
+
+        expect(
+          paperlessNgxSavedViewParameters(
+            json['filter_rules'],
+            sortField: json['sort_field'] as String?,
+            sortReverse: json['sort_reverse'] == true,
+          ),
+          paperlessNgxDocumentQueryParameters(query),
+        );
+      }
+    });
+
+    test('Paperless-ngx says which views the user may change', () {
+      SavedView parse(Object? canChange) => parsePaperlessNgxSavedView({
+        'id': 1,
+        'name': 'Bills',
+        'filter_rules': const <Object?>[],
+        'user_can_change': ?canChange,
+      })!;
+
+      expect(parse(true).canChange, isTrue);
+      expect(parse(false).canChange, isFalse);
+      expect(parse(null).canChange, isTrue);
+    });
   });
 }

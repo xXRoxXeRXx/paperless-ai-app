@@ -1,3 +1,4 @@
+import '../document_query.dart';
 import '../saved_view.dart';
 
 // How the Paperless-ngx API writes Saved Views (`GET /api/saved_views/`),
@@ -90,7 +91,57 @@ SavedView? parsePaperlessNgxSavedView(
       null => null,
     },
     pinned: json['show_in_sidebar'] == true || sidebarViewIds.contains(id),
+    // Paperless-ngx before object permissions said nothing: theirs to change.
+    canChange: json['user_can_change'] != false,
   );
+}
+
+// The rule types the app writes; each is read back by [_ruleParameters]
+// as the parameter the Document list sends for the same filter.
+const _fulltextQuery = 20;
+const _hasTagsAll = 6;
+const _hasCorrespondentIn = 26;
+const _hasDocumentTypeIn = 28;
+const _hasStoragePathIn = 30;
+const _createdTo = 43;
+const _createdFrom = 44;
+const _addedTo = 45;
+const _addedFrom = 46;
+
+/// The body of `POST /api/saved_views/` for [draft]: the query's filters as
+/// `filter_rules`, one rule per id, and its sort. Opened again, the view
+/// asks for what the Document list asks for the query.
+///
+/// The view is put neither on the dashboard nor in the sidebar: API v9
+/// needs both flags, later versions ignore them.
+Map<String, Object?> paperlessNgxSavedViewJson(SavedViewDraft draft) {
+  final query = draft.query;
+  final text = query.text.trim();
+  Map<String, Object?> rule(int type, String value) => {
+    'rule_type': type,
+    'value': value,
+  };
+  return {
+    'name': draft.name.trim(),
+    'show_on_dashboard': false,
+    'show_in_sidebar': false,
+    'sort_field': query.sort.field.name,
+    'sort_reverse': query.sort.descending,
+    'filter_rules': [
+      if (text.isNotEmpty) rule(_fulltextQuery, text),
+      for (final id in query.tags.ids) rule(_hasTagsAll, '$id'),
+      for (final id in query.correspondentIds) rule(_hasCorrespondentIn, '$id'),
+      for (final id in query.documentTypeIds) rule(_hasDocumentTypeIn, '$id'),
+      for (final id in query.storagePathIds) rule(_hasStoragePathIn, '$id'),
+      if (query.created.from case final from?)
+        rule(_createdFrom, DayRange.format(from)),
+      if (query.created.to case final to?)
+        rule(_createdTo, DayRange.format(to)),
+      if (query.added.from case final from?)
+        rule(_addedFrom, DayRange.format(from)),
+      if (query.added.to case final to?) rule(_addedTo, DayRange.format(to)),
+    ],
+  };
 }
 
 /// Whether the views of `GET /api/saved_views/` say themselves whether

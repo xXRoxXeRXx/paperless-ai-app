@@ -42,6 +42,9 @@ const allNgxDocumentPermissions = {
   'delete_sharelink',
   'view_paperlesstask',
   'view_savedview',
+  'add_savedview',
+  'change_savedview',
+  'delete_savedview',
 };
 
 /// One Saved View of a [FakeNgxInstance]: [rules] are its `filter_rules`
@@ -54,6 +57,7 @@ class FakeNgxSavedView {
     this.sortField = 'created',
     this.sortReverse = true,
     this.showInSidebar = false,
+    this.userCanChange = true,
   });
 
   final int id;
@@ -65,6 +69,20 @@ class FakeNgxSavedView {
   /// `show_in_sidebar`, which the view carries up to API v9; from v10 on
   /// it lives in the UI settings (`saved_views.sidebar_views_visible_ids`).
   final bool showInSidebar;
+
+  /// `user_can_change`: false for a view another user shared without
+  /// the change permission.
+  final bool userCanChange;
+
+  FakeNgxSavedView copyWith({String? name}) => FakeNgxSavedView(
+    id: id,
+    name: name ?? this.name,
+    rules: rules,
+    sortField: sortField,
+    sortReverse: sortReverse,
+    showInSidebar: showInSidebar,
+    userCanChange: userCanChange,
+  );
 }
 
 /// One Share Link of a [FakeNgxInstance].
@@ -941,27 +959,44 @@ class FakeNgxInstance implements HttpClientAdapter {
       r'/api/saved_views/',
       'view_savedview',
       (f, o, m, u) => f._page(o, [
-        for (final view in f.savedViews)
-          {
-            'id': view.id,
-            'name': view.name,
-            if (f._servedApiVersion < 10) ...{
-              'show_on_dashboard': false,
-              'show_in_sidebar': view.showInSidebar,
-            },
-            'sort_field': view.sortField,
-            'sort_reverse': view.sortReverse,
-            'filter_rules': [
-              for (final (type, value) in view.rules)
-                {'rule_type': type, 'value': value},
-            ],
-            'page_size': null,
-            'display_mode': null,
-            'display_fields': null,
-            'owner': u.id,
-            'user_can_change': true,
-          },
+        for (final view in f.savedViews) f._savedViewJson(view, u),
       ]),
+    ),
+    _NgxRoute(
+      'POST',
+      r'/api/saved_views/',
+      'add_savedview',
+      (f, o, m, u) => f._createSavedView(o, u),
+    ),
+    _NgxRoute(
+      'PATCH',
+      r'/api/saved_views/(\d+)/',
+      'change_savedview',
+      (f, o, m, u) => f._savedView(m, (view) {
+        final name = _jsonBody(o)['name'];
+        if (name is! String || name.trim().isEmpty) {
+          return _json(400, {
+            'name': ['This field may not be blank.'],
+          });
+        }
+        final renamed = view.copyWith(name: name);
+        f.savedViews = [
+          for (final v in f.savedViews) v.id == view.id ? renamed : v,
+        ];
+        return _json(200, f._savedViewJson(renamed, u));
+      }),
+    ),
+    _NgxRoute(
+      'DELETE',
+      r'/api/saved_views/(\d+)/',
+      'delete_savedview',
+      (f, o, m, u) => f._savedView(m, (view) {
+        f.savedViews = [
+          for (final v in f.savedViews)
+            if (v.id != view.id) v,
+        ];
+        return ResponseBody.fromString('', 204);
+      }),
     ),
     _NgxRoute(
       'GET',
@@ -1431,6 +1466,77 @@ class FakeNgxInstance implements HttpClientAdapter {
   }
 
   /// `POST /api/{tags,correspondents,document_types}/`.
+  Map<String, Object?> _savedViewJson(FakeNgxSavedView view, FakeNgxUser u) => {
+    'id': view.id,
+    'name': view.name,
+    if (_servedApiVersion < 10) ...{
+      'show_on_dashboard': false,
+      'show_in_sidebar': view.showInSidebar,
+    },
+    'sort_field': view.sortField,
+    'sort_reverse': view.sortReverse,
+    'filter_rules': [
+      for (final (type, value) in view.rules)
+        {'rule_type': type, 'value': value},
+    ],
+    'page_size': null,
+    'display_mode': null,
+    'display_fields': null,
+    'owner': u.id,
+    'user_can_change': view.userCanChange,
+  };
+
+  /// Saved View [m]'s id passed to [answer]; 404 when there is none, 403
+  /// when the user may not change it.
+  ResponseBody _savedView(
+    RegExpMatch m,
+    ResponseBody Function(FakeNgxSavedView view) answer,
+  ) {
+    final id = int.parse(m.group(1)!);
+    final view = savedViews.where((v) => v.id == id).firstOrNull;
+    if (view == null) return _json(404, {'detail': 'No SavedView matches.'});
+    if (!view.userCanChange) {
+      return _json(403, {
+        'detail': 'You do not have permission to perform this action.',
+      });
+    }
+    return answer(view);
+  }
+
+  /// `POST /api/saved_views/`; API v9 needs `show_on_dashboard` and
+  /// `show_in_sidebar`.
+  ResponseBody _createSavedView(RequestOptions options, FakeNgxUser user) {
+    final body = _jsonBody(options);
+    final name = body['name'];
+    if (name is! String || name.trim().isEmpty) {
+      return _json(400, {
+        'name': ['This field may not be blank.'],
+      });
+    }
+    if (_servedApiVersion < 10 &&
+        (body['show_on_dashboard'] is! bool ||
+            body['show_in_sidebar'] is! bool)) {
+      return _json(400, {
+        'show_on_dashboard': ['This field is required.'],
+      });
+    }
+    final rules = body['filter_rules'];
+    final view = FakeNgxSavedView(
+      id: savedViews.fold(100, (max, v) => v.id > max ? v.id : max) + 1,
+      name: name,
+      rules: [
+        if (rules is List)
+          for (final rule in rules.cast<Map<String, Object?>>())
+            (rule['rule_type']! as int, rule['value'] as String?),
+      ],
+      sortField: body['sort_field'] as String?,
+      sortReverse: body['sort_reverse'] == true,
+      showInSidebar: body['show_in_sidebar'] == true,
+    );
+    savedViews = [...savedViews, view];
+    return _json(201, _savedViewJson(view, user));
+  }
+
   ResponseBody _createItem(String path, RequestOptions options) {
     final body = _jsonBody(options);
     final name = body['name'];

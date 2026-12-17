@@ -56,6 +56,24 @@ class MetadataRights {
   bool get any => add || change || delete;
 }
 
+/// What the user may do with Saved Views: save the Document list as one,
+/// and rename and delete those they may change. Each needs reading them,
+/// too.
+class SavedViewRights {
+  const SavedViewRights({
+    this.add = false,
+    this.change = false,
+    this.delete = false,
+  });
+
+  static const all = SavedViewRights(add: true, change: true, delete: true);
+  static const none = SavedViewRights();
+
+  final bool add;
+  final bool change;
+  final bool delete;
+}
+
 /// What the user may do with Document Notes on Paperless-ngx.
 class NoteRights {
   const NoteRights({this.read = false, this.add = false, this.delete = false});
@@ -100,6 +118,7 @@ class Capabilities {
     this.shareLinksRevocable = true,
     this.canViewTasks = false,
     this.canReadSavedViews = false,
+    this.savedViewRights = SavedViewRights.none,
     this.calendar = Access.disabledOnInstance,
     this.trash = Access.disabledOnInstance,
     this.deleteMovesToTrash = false,
@@ -165,6 +184,10 @@ class Capabilities {
       canWrite: scopes.write,
       canDelete: scopes.delete,
       canReadSavedViews: session.user != null && scopes.read,
+      // Every change of a view needs `write` and the user's own view.
+      savedViewRights: session.user != null && scopes.read && scopes.write
+          ? SavedViewRights.all
+          : SavedViewRights.none,
       canManageMetadata: archive.canManageMetadata && scopes.metadata,
       shareLinksAvailable:
           archive.mode == ArchiveMode.builtIn &&
@@ -248,6 +271,13 @@ class Capabilities {
       shareLinksRevocable: may(ngxDeleteShareLinkPermission),
       canViewTasks: may(ngxViewTaskPermission),
       canReadSavedViews: may(ngxViewSavedViewPermission),
+      savedViewRights: may(ngxViewSavedViewPermission)
+          ? SavedViewRights(
+              add: may(ngxAddSavedViewPermission),
+              change: may(ngxChangeSavedViewPermission),
+              delete: may(ngxDeleteSavedViewPermission),
+            )
+          : SavedViewRights.none,
       noteRights: NoteRights(
         read: readNotes,
         add: readNotes && changeForNotes && may(ngxAddNotePermission),
@@ -397,6 +427,13 @@ class Capabilities {
   /// a user is behind the API Key (a key without one has none) and it may
   /// read Documents; on Paperless-ngx `view_savedview`.
   final bool canReadSavedViews;
+
+  /// What the user may do with Saved Views, beyond reading them: on
+  /// Paperless-AI all of it with the `write` scope and a user behind the
+  /// key; on Paperless-ngx `add_savedview`, `change_savedview` and
+  /// `delete_savedview`. Changing one view also needs
+  /// that view's own permission (`SavedView.canChange`).
+  final SavedViewRights savedViewRights;
 
   /// The Processing Status of an uploaded Document can be followed: the
   /// Built-in Archive returns the stored Document and the key may read it.

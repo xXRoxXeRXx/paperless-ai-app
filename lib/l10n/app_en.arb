@@ -1384,6 +1384,102 @@
   "@savedViewLeave": {
     "description": "Document list: tooltip of the remove button of the open Saved View's chip."
   },
+  "savedViewSave": "Save as view",
+  "@savedViewSave": {
+    "description": "Document list: action chip after the active filters, and the title of its sheet, that saves the current filters, search and sort as a Saved View."
+  },
+  "savedViewName": "Name",
+  "@savedViewName": {
+    "description": "Save as view and Rename view sheets: label of the view's name field."
+  },
+  "savedViewPin": "Show in navigation",
+  "@savedViewPin": {
+    "description": "Save as view sheet (Paperless-AI): switch that puts the new view in the navigation of the web interface; it is then listed first."
+  },
+  "savedViewShareWith": "Share with",
+  "@savedViewShareWith": {
+    "description": "Save as view sheet (Paperless-AI with Libraries): picker of the Library the new view is shared with."
+  },
+  "savedViewNotShared": "Not shared",
+  "@savedViewNotShared": {
+    "description": "Save as view sheet: choice of the Share with picker that keeps the view to the user."
+  },
+  "savedViewSaveAction": "Save",
+  "@savedViewSaveAction": {
+    "description": "Save as view sheet: button that saves the view."
+  },
+  "savedViewSaved": "“{name}” saved as a view.",
+  "@savedViewSaved": {
+    "description": "Document list: snackbar after a Saved View was saved; it is open now.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "savedViewNameRefused": "The Instance did not accept this name.",
+  "@savedViewNameRefused": {
+    "description": "Save as view and Rename view sheets: error under the name field when the Instance refused the name."
+  },
+  "savedViewActions": "View actions",
+  "@savedViewActions": {
+    "description": "Saved Views sheet: tooltip of the action menu of a view the user may change."
+  },
+  "savedViewRename": "Rename",
+  "@savedViewRename": {
+    "description": "Saved Views sheet: action menu item that renames a view, and the button of the Rename view sheet."
+  },
+  "savedViewRenameTitle": "Rename view",
+  "@savedViewRenameTitle": {
+    "description": "Rename view sheet: title."
+  },
+  "savedViewRenamed": "View renamed to “{name}”.",
+  "@savedViewRenamed": {
+    "description": "Snackbar after a Saved View was renamed.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "savedViewDelete": "Delete",
+  "@savedViewDelete": {
+    "description": "Saved Views sheet: action menu item that deletes a view, and the confirm button of its dialog."
+  },
+  "savedViewDeleteTitle": "Delete view?",
+  "@savedViewDeleteTitle": {
+    "description": "Title of the dialog confirming that a Saved View is deleted."
+  },
+  "savedViewDeleteBody": "“{name}” is deleted on the Instance, in the web interface too. Its Documents stay.",
+  "@savedViewDeleteBody": {
+    "description": "Body of the dialog confirming that a Saved View is deleted.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "savedViewDeleted": "“{name}” deleted.",
+  "@savedViewDeleted": {
+    "description": "Snackbar after a Saved View was deleted.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "savedViewDeleteFailed": "Could not delete “{name}”: {reason}",
+  "@savedViewDeleteFailed": {
+    "description": "Snackbar when deleting a Saved View failed.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "filterOpen": "Filters",
   "@filterOpen": {
     "description": "Document list: tooltip of the button that opens the filters."

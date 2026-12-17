@@ -10,7 +10,6 @@ import '../../../core/widgets/app_state_view.dart';
 import '../../../core/widgets/app_swipe_to_delete.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/document.dart';
-import '../data/document_query.dart';
 import 'document_card.dart';
 import 'document_delete.dart';
 import 'document_delete_feedback.dart';
@@ -69,12 +68,7 @@ class DocumentListSliver extends ConsumerWidget {
       // A Saved View narrows the list as search and filters do.
       final narrowed =
           ref.watch(openSavedViewProvider) != null ||
-          ref.watch(
-            documentQueryProvider.select(
-              (q) =>
-                  q.copyWith(sort: DocumentSort.newestCreated) != _unnarrowed,
-            ),
-          );
+          ref.watch(documentQueryProvider.select((q) => q.isNarrowed));
       return SliverFillRemaining(
         hasScrollBody: false,
         child: narrowed
@@ -142,9 +136,6 @@ class DocumentListSliver extends ConsumerWidget {
       ),
     );
   }
-
-  /// The query without search or filters; anything else narrows the list.
-  static const _unnarrowed = DocumentQuery();
 }
 
 class _DocumentListRowItem extends ConsumerWidget {

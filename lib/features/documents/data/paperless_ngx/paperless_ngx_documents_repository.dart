@@ -101,6 +101,27 @@ class PaperlessNgxDocumentsRepository implements DocumentsRepository {
     ];
   }
 
+  /// `POST /api/saved_views/`; the user becomes its owner.
+  @override
+  Future<SavedView> createSavedView(SavedViewDraft draft) async {
+    final json = await _client.postJson(
+      '/api/saved_views/',
+      paperlessNgxSavedViewJson(draft),
+    );
+    return parsePaperlessNgxSavedView(json) ??
+        (throw const NotPaperlessAiError());
+  }
+
+  /// `PATCH /api/saved_views/<id>/`.
+  @override
+  Future<void> renameSavedView(int id, String name) =>
+      _client.patchJson('/api/saved_views/$id/', {'name': name.trim()});
+
+  /// `DELETE /api/saved_views/<id>/`.
+  @override
+  Future<void> deleteSavedView(int id) =>
+      _client.delete('/api/saved_views/$id/');
+
   /// The views in the user's sidebar; none when the UI settings cannot be
   /// read, which only changes their order.
   Future<Set<int>> _sidebarViewIds() async {

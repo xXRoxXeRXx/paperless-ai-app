@@ -146,6 +146,9 @@ const ngxViewTaskPermission = 'view_paperlesstask';
 
 /// `view_savedview`: may read the Saved Views.
 const ngxViewSavedViewPermission = 'view_savedview';
+const ngxAddSavedViewPermission = 'add_savedview';
+const ngxChangeSavedViewPermission = 'change_savedview';
+const ngxDeleteSavedViewPermission = 'delete_savedview';
 
 /// `view_sharelink`, `add_sharelink`,
 /// `delete_sharelink`: may list, create and revoke Share Links.

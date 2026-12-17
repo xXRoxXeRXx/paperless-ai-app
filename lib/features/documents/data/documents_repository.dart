@@ -54,6 +54,16 @@ abstract interface class DocumentsRepository {
   /// not read any.
   Future<List<SavedView>> fetchSavedViews();
 
+  /// Saves [draft] as a Saved View of the user on the Instance; returns
+  /// it as the Instance stored it.
+  Future<SavedView> createSavedView(SavedViewDraft draft);
+
+  /// Renames Saved View [id].
+  Future<void> renameSavedView(int id, String name);
+
+  /// Deletes Saved View [id].
+  Future<void> deleteSavedView(int id);
+
   /// The names of tags, correspondents and document types, and the Custom
   /// Field definitions.
   Future<DocumentMetadata> fetchMetadata();

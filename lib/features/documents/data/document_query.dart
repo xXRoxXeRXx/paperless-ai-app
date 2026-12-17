@@ -134,6 +134,11 @@ class DocumentQuery {
     libraryId: identical(libraryId, unset) ? this.libraryId : libraryId as int?,
   );
 
+  /// Whether search, a filter or a Library narrows the list: anything but
+  /// the sort order.
+  bool get isNarrowed =>
+      copyWith(sort: DocumentSort.newestCreated) != const DocumentQuery();
+
   /// The query limited to Library [id] (null: every readable Library).
   /// Tag, correspondent, document type and storage path ids are namespaced per Library,
   /// so a change of Library drops those filters: the same id would mean

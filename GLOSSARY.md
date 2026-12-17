@@ -58,7 +58,7 @@ A secret, public URL through which people without an account may open one Docume
 _Avoid_: Public link, share URL
 
 **Saved View**:
-A named filter and sort order for the Document list, stored on the Instance for a user (on Paperless-AI optionally shared with a Library), and opened in the app as a filtered Document list. The app sends its filter as the Instance stores it, never combined with the app's own filters or search.
+A named filter and sort order for the Document list, stored on the Instance for a user (on Paperless-AI optionally shared with a Library), and opened in the app as a filtered Document list. The app sends its filter as the Instance stores it, never combined with the app's own filters or search. Made in the web interface or in the app, from the Document list's current search, filters and sort.
 _Avoid_: Saved filter, saved search, smart folder
 
 **Processing Status**:

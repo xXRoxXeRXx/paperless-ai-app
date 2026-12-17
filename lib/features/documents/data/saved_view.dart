@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'document_query.dart';
+
 /// What a Saved View asks the Instance's Document list for, its sort order
 /// included, without paging: on Paperless-AI its filter as stored, on
 /// Paperless-ngx its filter rules translated. Only the repository of the
@@ -33,6 +35,7 @@ class SavedView {
     required this.query,
     this.pinned = false,
     this.shared = false,
+    this.canChange = false,
   });
 
   final int id;
@@ -50,6 +53,11 @@ class SavedView {
   /// Shared with a Library on Paperless-AI.
   final bool shared;
 
+  /// Whether the user may rename or delete the view, permissions allowing:
+  /// on Paperless-AI their own views (`own`), on Paperless-ngx the views
+  /// it says they may change (`user_can_change`).
+  final bool canChange;
+
   /// Whether the app can open the view.
   bool get canOpen => query != null;
 
@@ -60,13 +68,40 @@ class SavedView {
       other.name == name &&
       other.pinned == pinned &&
       other.shared == shared &&
+      other.canChange == canChange &&
       other.query == query;
 
   @override
-  int get hashCode => Object.hash(id, name, pinned, shared, query);
+  int get hashCode => Object.hash(id, name, pinned, shared, canChange, query);
 
   @override
   String toString() => 'SavedView($id, $name)';
+}
+
+/// A Saved View to make from the Document list: its [name], the [query]
+/// the list shows (filters, search and sort), and on Paperless-AI whether
+/// it goes in the navigation and the Library it is shared with.
+@immutable
+class SavedViewDraft {
+  const SavedViewDraft({
+    required this.name,
+    required this.query,
+    this.pinned = false,
+    this.libraryId,
+  });
+
+  /// The longest name an Instance takes.
+  static const maxNameLength = 100;
+
+  final String name;
+  final DocumentQuery query;
+
+  /// In the navigation of the web interface (Paperless-AI only).
+  final bool pinned;
+
+  /// The Library the view is shared with (Paperless-AI only); null keeps
+  /// it to the user.
+  final int? libraryId;
 }
 
 /// [views] in the order the app lists them: pinned ones first, then the

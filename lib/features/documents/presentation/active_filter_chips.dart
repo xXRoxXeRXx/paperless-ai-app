@@ -1,17 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/capabilities/capabilities.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_action_chip.dart';
 import '../../../core/widgets/app_input_chip.dart';
 import '../../../core/widgets/date_format.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/document_query.dart';
 import 'document_filters.dart';
 import 'document_list_controller.dart';
+import 'saved_view_form_sheet.dart';
 import 'saved_views_controller.dart';
 
 /// The active filters as chips; removing one drops only that filter.
-/// While a Saved View is open, its name is the only chip instead, since
+/// While search or a filter narrows the list, and the user may save Saved
+/// Views, a last chip saves the list as one. While a Saved View is open, its name is the only chip instead, since
 /// the view decides the filters: removing it returns to the filters the
 /// user had before.
 class ActiveFilterChips extends ConsumerWidget {
@@ -38,7 +42,12 @@ class ActiveFilterChips extends ConsumerWidget {
       query,
       ref.watch(documentFilterOptionsProvider),
     );
-    if (chips.isEmpty) return const SizedBox.shrink();
+    final caps = ref.watch(capabilitiesProvider).current;
+    final canSave =
+        query.isNarrowed &&
+        (caps?.canReadSavedViews ?? false) &&
+        (caps?.savedViewRights.add ?? false);
+    if (chips.isEmpty && !canSave) return const SizedBox.shrink();
 
     void update(DocumentQuery Function(DocumentQuery q) change) =>
         ref.read(documentQueryProvider.notifier).update(change);
@@ -49,6 +58,17 @@ class ActiveFilterChips extends ConsumerWidget {
           label: chip.label,
           removeTooltip: l10n.filterRemove,
           onRemoved: () => update(chip.remove),
+        ),
+      // After the filters, which stay in sight first.
+      if (canSave)
+        AppActionChip(
+          key: const ValueKey('save-view-chip'),
+          label: l10n.savedViewSave,
+          leading: const Icon(
+            Icons.bookmark_add_outlined,
+            size: AppSizeTokens.iconSmall,
+          ),
+          onPressed: () => showSaveViewSheet(context, query),
         ),
     ]);
   }

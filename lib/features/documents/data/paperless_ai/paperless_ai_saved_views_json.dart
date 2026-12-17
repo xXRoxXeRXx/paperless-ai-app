@@ -1,6 +1,8 @@
 import '../saved_view.dart';
+import 'paperless_ai_documents_json.dart';
 
-// How the Paperless-AI API writes Saved Views (`GET /api/saved-views`).
+// How the Paperless-AI API writes Saved Views (`GET /api/saved-views`)
+// and how the app sends one (`POST /api/saved-views`).
 
 /// The query parameters the client adds itself for paging; a view's filter
 /// never sets them.
@@ -27,8 +29,19 @@ SavedView? parsePaperlessAiSavedView(Object? json) {
     },
     pinned: json['inNavigation'] == true,
     shared: json['shared'] == true,
+    canChange: json['own'] == true,
   );
 }
+
+/// The body of `POST /api/saved-views` for [draft]: its `filter` is what
+/// the Document list sends for the query, `sort` included, so the view
+/// shows the list the user saved.
+Map<String, Object?> paperlessAiSavedViewJson(SavedViewDraft draft) => {
+  'name': draft.name.trim(),
+  'filter': paperlessAiDocumentQueryParameters(draft.query),
+  'inNavigation': draft.pinned,
+  'libraryId': draft.libraryId,
+};
 
 Map<String, String>? _parameters(Object? filter) {
   if (filter == null) return const {};

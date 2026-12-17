@@ -75,6 +75,27 @@ class PaperlessAiDocumentsRepository implements DocumentsRepository {
     ];
   }
 
+  /// `POST /api/saved-views`.
+  @override
+  Future<SavedView> createSavedView(SavedViewDraft draft) async {
+    final json = await _client.postJson(
+      '/api/saved-views',
+      paperlessAiSavedViewJson(draft),
+    );
+    return parsePaperlessAiSavedView(json) ??
+        (throw const NotPaperlessAiError());
+  }
+
+  /// `PATCH /api/saved-views/<id>`: only the user's own views.
+  @override
+  Future<void> renameSavedView(int id, String name) =>
+      _client.patchJson('/api/saved-views/$id', {'name': name.trim()});
+
+  /// `DELETE /api/saved-views/<id>`: only the user's own views.
+  @override
+  Future<void> deleteSavedView(int id) =>
+      _client.delete('/api/saved-views/$id');
+
   /// `GET /api/metadata` and `GET /api/storage-paths`, read in parallel.
   /// Storage paths stay empty where the Instance offers none: in
   /// Companion Mode it refuses them, and older releases lack the list.
