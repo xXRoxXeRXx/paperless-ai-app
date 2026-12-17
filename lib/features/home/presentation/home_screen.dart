@@ -10,12 +10,14 @@ import '../../../core/widgets/app_segmented_list.dart';
 import '../../calendar/presentation/calendar_providers.dart';
 import '../../connection/presentation/capabilities_state_view.dart';
 import '../../documents/presentation/pinned_documents_controller.dart';
+import '../../documents/presentation/saved_views_controller.dart';
 import '../../shell/presentation/app_shell.dart';
 import '../../upload/presentation/add_document_fab.dart';
 import 'overview_greeting.dart';
 import 'overview_search.dart';
 import 'overview_stats.dart';
 import 'pinned_documents.dart';
+import 'pinned_saved_views.dart';
 import 'recent_chats.dart';
 import 'recent_documents.dart';
 import 'upcoming_events.dart';
@@ -52,6 +54,10 @@ class HomeScreen extends ConsumerWidget {
               ..invalidate(recentDocumentsPageProvider)
               ..invalidate(overviewRecentAddedCountProvider);
             await Future.wait([
+              // A view just put in the navigation shows up too.
+              ref
+                  .refresh(savedViewsProvider.future)
+                  .then<void>((_) {}, onError: (_) {}),
               if (capabilities?.canRead ?? true) ...[
                 ref
                     .read(recentDocumentsProvider.future)
@@ -112,6 +118,7 @@ class HomeScreen extends ConsumerWidget {
   List<Widget> _buildCompactSections(WidgetRef ref) => [
     const OverviewGreeting(),
     const PinnedDocuments(),
+    const PinnedSavedViews(),
     CapabilitiesStateView(
       builder: (context, capabilities) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -128,7 +135,9 @@ class HomeScreen extends ConsumerWidget {
   List<Widget> _buildExpandedSections(WidgetRef ref) {
     final capabilities = ref.watch(capabilitiesProvider).current;
     final hasPinned =
-        (ref.watch(pinnedDocumentsProvider).value ?? const []).isNotEmpty;
+        (ref.watch(pinnedDocumentsProvider).value ?? const []).isNotEmpty ||
+        pinnedSavedViews(ref.watch(savedViewsProvider).value ?? const [])
+            .isNotEmpty;
     final showRecentDocuments = capabilities?.canRead ?? false;
     final showUpcomingEvents = capabilities?.calendar.isAvailable ?? false;
     final showRecentChats = _hasChat(ref);
@@ -139,6 +148,7 @@ class HomeScreen extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const PinnedDocuments(),
+        const PinnedSavedViews(),
         if (showRecentDocuments) const RecentDocuments(),
       ],
     );
