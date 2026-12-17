@@ -6,7 +6,9 @@ import 'package:path_provider/path_provider.dart';
 
 import '../connection/connection_controller.dart';
 import '../credentials/account.dart';
+import '../credentials/credential_store.dart';
 import '../storage/private_file_directory.dart';
+import 'folder_access.dart';
 
 /// A Watched Folder: a folder on this device, with its subfolders, bound to
 /// one Account, whose new files the app uploads to that Account's Instance.
@@ -70,8 +72,13 @@ class CachedHash {
   final int lastModified;
   final String sha256;
 
+  /// Whether a file of [size], last modified at [lastModified], is the
+  /// one hashed. An unknown time (0) never matches: a file rewritten with
+  /// the same size could not be told apart.
   bool matches(int size, int lastModified) =>
-      this.size == size && this.lastModified == lastModified;
+      lastModified != 0 &&
+      this.size == size &&
+      this.lastModified == lastModified;
 
   List<Object> toJson() => [size, lastModified, sha256];
 
@@ -238,4 +245,25 @@ final watchedFolderStoreProvider = Provider<WatchedFolderStore>(
   (ref) => ref.watch(
     watchedFolderStoreForAccountProvider(ref.watch(activeAccountIdProvider)),
   ),
+);
+
+/// Gives up the access to the folder [uri] unless a Watched Folder of any
+/// Account on the device still uses it: the permission belongs to the app,
+/// so every Account shares it. Call it after the folder left a store.
+typedef ReleaseUnwatchedFolder = Future<void> Function(String uri);
+
+final releaseUnwatchedFolderProvider = Provider<ReleaseUnwatchedFolder>(
+  (ref) => (uri) async {
+    final accounts = await ref.read(credentialStoreProvider).read();
+    for (final id in {
+      Account.legacyId,
+      for (final a in accounts.accounts) a.id,
+    }) {
+      final state = await ref
+          .read(watchedFolderStoreForAccountProvider(id))
+          .read();
+      if (state.folders.any((f) => f.uri == uri)) return;
+    }
+    await ref.read(folderAccessProvider).release(uri);
+  },
 );

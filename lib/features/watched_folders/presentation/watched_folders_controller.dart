@@ -19,8 +19,8 @@ class _UploadControllerQueue implements WatchedUploadQueue {
   Future<Set<String>> queuedHashes() => _controller.queuedWatchedHashes();
 
   @override
-  Future<void> enqueue(List<UploadFile> files, List<UploadOrigin> origins) =>
-      _controller.enqueue(files, origins: origins);
+  Future<void> enqueue(List<(UploadFile, UploadOrigin)> files) =>
+      _controller.enqueueFromWatchedFolders(files);
 }
 
 /// The Watched Folder sync of the active Account, queueing into its upload
@@ -31,6 +31,7 @@ final watchedFolderSyncProvider = Provider<WatchedFolderSync>(
     store: ref.watch(watchedFolderStoreProvider),
     queue: _UploadControllerQueue(ref.watch(uploadControllerProvider.notifier)),
     now: ref.watch(nowProvider),
+    releaseFolder: ref.watch(releaseUnwatchedFolderProvider),
   ),
 );
 
@@ -46,6 +47,10 @@ class WatchedFoldersController extends AsyncNotifier<List<WatchedFolder>> {
   /// Opens the system folder picker; null when the user cancelled.
   Future<PickedFolder?> pick() => ref.read(folderAccessProvider).pick();
 
+  /// Whether [folder] is a Watched Folder of the Account already.
+  Future<bool> isWatched(PickedFolder folder) async =>
+      (await _sync.folders()).any((f) => f.uri == folder.uri);
+
   /// See [WatchedFolderSync.countFiles].
   Future<int> countFiles(PickedFolder folder) => _sync.countFiles(folder);
 
@@ -60,12 +65,9 @@ class WatchedFoldersController extends AsyncNotifier<List<WatchedFolder>> {
   }
 
   /// Gives up the access to [folder] when the user did not add it after
-  /// all, unless a Watched Folder already uses it.
-  Future<void> discard(PickedFolder folder) async {
-    final folders = await _sync.folders();
-    if (folders.any((f) => f.uri == folder.uri)) return;
-    await ref.read(folderAccessProvider).release(folder.uri);
-  }
+  /// all, unless a Watched Folder of any Account uses it.
+  Future<void> discard(PickedFolder folder) =>
+      ref.read(releaseUnwatchedFolderProvider)(folder.uri);
 
   /// See [WatchedFolderSync.remove].
   Future<void> remove(String folderId) async {

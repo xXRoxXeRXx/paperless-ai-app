@@ -17,8 +17,8 @@ abstract interface class WatchedUploadQueue {
   /// not on the Instance yet.
   Future<Set<String>> queuedHashes();
 
-  /// Queues [files] for upload, each with its origin in [origins].
-  Future<void> enqueue(List<UploadFile> files, List<UploadOrigin> origins);
+  /// Queues [files] for upload, each with its origin.
+  Future<void> enqueue(List<(UploadFile, UploadOrigin)> files);
 }
 
 /// What one sync did.
@@ -49,6 +49,7 @@ class WatchedFolderSync {
     required this._store,
     required this._queue,
     required this._now,
+    required this._releaseFolder,
     Random? random,
   }) : _random = random ?? Random.secure();
 
@@ -56,6 +57,7 @@ class WatchedFolderSync {
   final WatchedFolderStore _store;
   final WatchedUploadQueue _queue;
   final DateTime Function() _now;
+  final ReleaseUnwatchedFolder _releaseFolder;
   final Random _random;
 
   /// Runs adding, removing and syncing one after another, so two syncs
@@ -102,11 +104,11 @@ class WatchedFolderSync {
   /// Stops watching the folder [folderId] and forgets its path cache. The
   /// upload record stays: adding the folder again uploads nothing the
   /// Account already uploaded. The access to the folder is given up unless
-  /// another Watched Folder of the Account uses it.
+  /// a Watched Folder of any Account still uses it.
   Future<void> remove(String folderId) => _serial.run(() async {
     final removed = (await _store.read()).byId(folderId);
     if (removed == null) return;
-    final state = await _store.update(
+    await _store.update(
       (state) => state.copyWith(
         folders: [
           for (final f in state.folders)
@@ -115,9 +117,7 @@ class WatchedFolderSync {
         pathCache: {...state.pathCache}..remove(folderId),
       ),
     );
-    if (!state.folders.any((f) => f.uri == removed.uri)) {
-      await _folders.release(removed.uri);
-    }
+    await _releaseFolder(removed.uri);
   });
 
   /// Looks through every Watched Folder of the Account once, or only
@@ -128,8 +128,7 @@ class WatchedFolderSync {
   Future<WatchedFolderSyncResult> _sync(String? only) async {
     final state = await _store.read();
     final known = {...state.uploaded, ...await _queue.queuedHashes()};
-    final files = <UploadFile>[];
-    final origins = <UploadOrigin>[];
+    final files = <(UploadFile, UploadOrigin)>[];
     final unreachable = <String>{};
 
     for (final folder in state.folders) {
@@ -141,18 +140,18 @@ class WatchedFolderSync {
       }
       for (final (entry, sha256) in hashed) {
         if (!known.add(sha256)) continue;
-        files.add(_uploadFile(entry));
-        origins.add(
+        files.add((
+          _uploadFile(entry),
           UploadOrigin(
             folderId: folder.id,
             folderName: folder.name,
             sha256: sha256,
           ),
-        );
+        ));
       }
     }
 
-    if (files.isNotEmpty) await _queue.enqueue(files, origins);
+    if (files.isNotEmpty) await _queue.enqueue(files);
     return WatchedFolderSyncResult(
       queued: files.length,
       unreachable: unreachable,

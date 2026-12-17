@@ -7,10 +7,12 @@ import 'package:paperless_ai/core/capabilities/capabilities.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/upload/upload_queue_store.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_controller.dart';
 import 'package:paperless_ai/features/watched_folders/presentation/watched_folders_controller.dart';
 
+import '../../support/fake_account_stores.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_folder_access.dart';
 import '../../support/fake_instance.dart';
@@ -312,6 +314,29 @@ void main() {
       expect(store.state.byId(folder.id), isNotNull);
     });
 
+    test('a file rewritten with the same size is read again when its '
+        'folder gives no modification time', () async {
+      final instance = FakeInstance();
+      final c = await connect(instance: instance);
+      final uri = device.addFolder('Scans');
+      device.trees[uri]!['Letter.pdf'] = FakeFolderFile(
+        utf8.encode('%PDF-1.4 AAAA'),
+        lastModified: 0,
+      );
+      final folder = await add(c, uri);
+      await settle(c, 1);
+
+      device.trees[uri]!['Letter.pdf'] = FakeFolderFile(
+        utf8.encode('%PDF-1.4 BBBB'),
+        lastModified: 0,
+      );
+      final result = await sync(c).sync(folderId: folder.id);
+      await settle(c, 2);
+
+      expect(result.queued, 1);
+      expect(instance.uploads, hasLength(2));
+    });
+
     test('never changes, moves or deletes the files in the folder', () async {
       final c = await connect();
       final uri = device.addFolder('Scans', {
@@ -367,6 +392,77 @@ void main() {
 
         expect(instance.uploads, hasLength(1));
         expect(items(c), hasLength(1));
+      },
+    );
+  });
+
+  group('folder access is shared by every Account', () {
+    const otherKey = 'pai_ffff0000_0therS3cret0therS3cret0';
+    final active = Account(id: 'active', credentials: fakeInstanceCredentials);
+    final other = Account(
+      id: 'other',
+      credentials: Credentials(
+        url: InstanceUrl.parse(FakeInstance.baseUrl),
+        apiKey: otherKey,
+      ),
+    );
+
+    Future<(ProviderContainer, FakeAccountStores)> twoAccounts(
+      String uri,
+    ) async {
+      final stores = FakeAccountStores();
+      await stores
+          .watchedFoldersOf('other')
+          .update(
+            (s) => s.copyWith(
+              folders: [WatchedFolder(id: 'theirs', uri: uri, name: 'Scans')],
+            ),
+          );
+      final container = testContainer(
+        instance: FakeInstance(
+          keys: {
+            FakeInstance.validKey: const FakeApiKey(),
+            otherKey: const FakeApiKey(),
+          },
+        ),
+        store: FakeCredentialStore()
+          ..accounts = AccountList(
+            accounts: [active, other],
+            activeId: active.id,
+          ),
+        folders: device,
+        accountStores: stores,
+      );
+      await container.read(connectionControllerProvider.future);
+      await container.read(capabilitiesProvider.future);
+      return (container, stores);
+    }
+
+    test(
+      'removing a folder another Account also watches keeps the access',
+      () async {
+        final uri = device.addFolder('Scans', {'Letter.pdf': _letter});
+        final (c, _) = await twoAccounts(uri);
+        final folder = await add(c, uri, uploadExisting: false);
+
+        await sync(c).remove(folder.id);
+
+        expect(device.released, isEmpty);
+        expect(device.granted, contains(uri));
+      },
+    );
+
+    test(
+      'signing out of one Account keeps the access the other still uses',
+      () async {
+        final uri = device.addFolder('Scans', {'Letter.pdf': _letter});
+        final (c, stores) = await twoAccounts(uri);
+        await add(c, uri, uploadExisting: false);
+
+        await c.read(connectionControllerProvider.notifier).disconnect();
+
+        expect(stores.watchedFoldersOf('active').raw, isNull);
+        expect(device.released, isEmpty);
       },
     );
   });

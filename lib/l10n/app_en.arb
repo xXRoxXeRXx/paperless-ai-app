@@ -3554,5 +3554,7 @@
   "watchedFolderNotReachable": "The folder can't be read. It may have been deleted, or the app's access to it was taken away.",
   "@watchedFolderNotReachable": {"description": "Snackbar when a Watched Folder, or a folder just picked, cannot be read."},
   "uploadFromWatchedFolder": "From {name}",
-  "@uploadFromWatchedFolder": {"description": "Uploads: line above the file name of an upload from a Watched Folder; name is the folder's name.", "placeholders": {"name": {"type": "String"}}}
+  "@uploadFromWatchedFolder": {"description": "Uploads: line above the file name of an upload from a Watched Folder; name is the folder's name.", "placeholders": {"name": {"type": "String"}}},
+  "watchedFolderAlreadyWatched": "“{name}” is already a Watched Folder",
+  "@watchedFolderAlreadyWatched": {"description": "Snackbar when the folder picked to add is a Watched Folder of the Account already; name is the folder's name.", "placeholders": {"name": {"type": "String"}}}
 }

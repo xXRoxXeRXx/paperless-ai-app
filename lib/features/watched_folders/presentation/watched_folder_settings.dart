@@ -100,6 +100,10 @@ class WatchedFolderSettings extends ConsumerWidget {
     final controller = ref.read(watchedFoldersProvider.notifier);
     final picked = await controller.pick();
     if (picked == null) return;
+    if (await controller.isWatched(picked)) {
+      showAppSnackBar(messenger, l10n.watchedFolderAlreadyWatched(picked.name));
+      return;
+    }
     final int count;
     try {
       count = await controller.countFiles(picked);

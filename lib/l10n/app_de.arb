@@ -747,5 +747,6 @@
   "watchedFolderAdded": "„{name}“ wird überwacht",
   "watchedFolderQueued": "{count, plural, =0{Keine neuen Dateien} =1{1 neue Datei wird hochgeladen} other{{count} neue Dateien werden hochgeladen}}",
   "watchedFolderNotReachable": "Der Ordner lässt sich nicht lesen. Vielleicht wurde er gelöscht oder der Zugriff der App darauf entzogen.",
-  "uploadFromWatchedFolder": "Aus {name}"
+  "uploadFromWatchedFolder": "Aus {name}",
+  "watchedFolderAlreadyWatched": "„{name}“ wird bereits überwacht"
 }

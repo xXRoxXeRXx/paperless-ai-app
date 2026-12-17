@@ -129,13 +129,17 @@ class UploadController extends Notifier<UploadQueueState> {
   }
 
   /// Stages [files] into app-owned storage, appends them to the queue, and
-  /// starts sending immediately. [origins], when given, names the Watched
-  /// Folder of each file, in the same order.
-  Future<void> enqueue(
-    List<UploadFile> files, {
-    List<UploadOrigin>? origins,
-  }) async {
-    assert(origins == null || origins.length == files.length);
+  /// starts sending immediately.
+  Future<void> enqueue(List<UploadFile> files) =>
+      _enqueue([for (final file in files) (file, null)]);
+
+  /// Like [enqueue], for files found in a Watched Folder, each with its
+  /// origin.
+  Future<void> enqueueFromWatchedFolders(
+    List<(UploadFile, UploadOrigin)> files,
+  ) => _enqueue(files);
+
+  Future<void> _enqueue(List<(UploadFile, UploadOrigin?)> files) async {
     if (files.isEmpty) return;
     // An Account switch while staging must not add these files to the next
     // Account (see [_isCurrent]).
@@ -158,8 +162,7 @@ class UploadController extends Notifier<UploadQueueState> {
       }
     }
 
-    for (final (index, file) in files.indexed) {
-      final origin = origins?[index];
+    for (final (file, origin) in files) {
       final id = ids.newItemId();
       final key = ids.newIdempotencyKey();
       try {

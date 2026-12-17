@@ -22,7 +22,6 @@ import '../pinned_documents/pinned_documents_store.dart';
 import '../search_history/search_history_store.dart';
 import '../share/share_service.dart';
 import '../upload/upload_queue_store.dart';
-import '../upload/folder_access.dart';
 import '../upload/upload_staging_store.dart';
 import '../upload/watched_folder_store.dart';
 
@@ -99,16 +98,8 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     final store = ref.read(watchedFolderStoreForAccountProvider(accountId));
     final uris = {for (final f in (await store.read()).folders) f.uri};
     await store.clear();
-    for (final other in _accounts.accounts) {
-      if (uris.isEmpty) break;
-      if (other.id == accountId) continue;
-      final state = await ref
-          .read(watchedFolderStoreForAccountProvider(other.id))
-          .read();
-      uris.removeAll([for (final f in state.folders) f.uri]);
-    }
     for (final uri in uris) {
-      await ref.read(folderAccessProvider).release(uri);
+      await ref.read(releaseUnwatchedFolderProvider)(uri);
     }
   }
 

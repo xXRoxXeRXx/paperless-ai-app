@@ -16,30 +16,15 @@ Future<bool> showAppConfirmDialog(
   required String body,
   required String confirmLabel,
   IconData? icon,
-}) async {
-  final l10n = AppLocalizations.of(context);
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      icon: icon == null ? null : Icon(icon),
-      title: Text(title),
-      content: Text(body),
-      actions: [
-        AppButton(
-          label: l10n.cancel,
-          style: AppButtonStyle.text,
-          onPressed: () => Navigator.of(context).pop(false),
-        ),
-        AppButton(
-          label: confirmLabel,
-          style: AppButtonStyle.text,
-          onPressed: () => Navigator.of(context).pop(true),
-        ),
-      ],
-    ),
-  );
-  return confirmed ?? false;
-}
+}) async =>
+    await showAppChoiceDialog<bool>(
+      context,
+      title: title,
+      body: body,
+      icon: icon,
+      choices: [(confirmLabel, true)],
+    ) ??
+    false;
 
 /// Lets the user choose between [choices] in a Material 3 basic dialog,
 /// laid out like [showAppConfirmDialog]: Cancel first, then each choice as

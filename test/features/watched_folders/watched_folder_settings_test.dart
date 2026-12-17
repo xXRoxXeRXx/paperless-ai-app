@@ -125,6 +125,22 @@ void main() {
     expect(find.text('Scans'), findsNothing);
   });
 
+  testWidgets('picking a folder that is watched already asks nothing and '
+      'says so', (tester) async {
+    device.nextPick = device.addFolder('Scans', {'Letter.pdf': 'x'});
+    await start(tester);
+    await tapAdd(tester);
+    await tester.tap(find.text('Only new files'));
+    await tester.pumpAndSettle();
+
+    await tapAdd(tester);
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('“Scans” is already a Watched Folder'), findsOneWidget);
+    expect(store.state.folders, hasLength(1));
+    expect(device.released, isEmpty);
+  });
+
   testWidgets('an empty folder is added without a question', (tester) async {
     device.nextPick = device.addFolder('Empty');
     await start(tester);
