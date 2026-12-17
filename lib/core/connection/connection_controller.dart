@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../background/watched_folder_schedule.dart';
 import '../app_info/device_name.dart';
 import '../cache/app_cache.dart';
 import '../chat_history/chat_history_store.dart';
@@ -101,6 +102,7 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     for (final uri in uris) {
       await ref.read(releaseUnwatchedFolderProvider)(uri);
     }
+    if (uris.isNotEmpty) await ref.read(updateWatchedFolderScheduleProvider)();
   }
 
   /// Deletes every Account and all local data, so reinstalls and signing

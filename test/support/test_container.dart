@@ -3,6 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/app_info/device_name.dart';
+import 'package:paperless_ai/core/background/app_locks.dart';
+import 'package:paperless_ai/core/background/background_scheduler.dart';
+import 'package:paperless_ai/core/background/device_state.dart';
+import 'package:paperless_ai/core/background/queue_change_signal.dart';
 import 'package:paperless_ai/core/cache/app_cache.dart';
 import 'package:paperless_ai/core/chat_history/chat_history_store.dart';
 import 'package:paperless_ai/core/clock/now.dart';
@@ -23,6 +27,7 @@ import 'fake_account_stores.dart';
 import 'fake_app_cache.dart';
 import 'fake_app_lock.dart';
 import 'fake_app_log_store.dart';
+import 'fake_background.dart';
 import 'fake_chat_history_store.dart';
 import 'fake_credential_store.dart';
 import 'fake_folder_access.dart';
@@ -65,6 +70,10 @@ ProviderContainer testContainer({
   FakeFolderAccess? folders,
   FakeAppLogStore? logs,
   FakeAccountStores? accountStores,
+  AppLocks? locks,
+  FakeQueueChangeSignal? queueChanges,
+  FakeDeviceState? device,
+  FakeBackgroundScheduler? scheduler,
   FakeClock? clock,
   String deviceName = 'Pixel 8',
   List<Override> overrides = const [],
@@ -91,6 +100,10 @@ ProviderContainer testContainer({
       logs: logs,
       accountStores: accountStores,
       clock: clock,
+      locks: locks,
+      queueChanges: queueChanges,
+      device: device,
+      scheduler: scheduler,
       deviceName: deviceName,
       overrides: overrides,
     ),
@@ -119,6 +132,10 @@ List<Override> testOverrides({
   FakeAppLogStore? logs,
   FakeAccountStores? accountStores,
   FakeClock? clock,
+  AppLocks? locks,
+  FakeQueueChangeSignal? queueChanges,
+  FakeDeviceState? device,
+  FakeBackgroundScheduler? scheduler,
   String deviceName = 'Pixel 8',
   List<Override> overrides = const [],
 }) => [
@@ -136,6 +153,14 @@ List<Override> testOverrides({
     accountStores: accountStores,
   ),
   folderAccessProvider.overrideWithValue(folders ?? FakeFolderAccess()),
+  appLocksProvider.overrideWithValue(locks ?? InProcessAppLocks()),
+  queueChangeSignalProvider.overrideWithValue(
+    queueChanges ?? FakeQueueChangeSignal(),
+  ),
+  deviceStateProvider.overrideWithValue(device ?? FakeDeviceState()),
+  backgroundSchedulerProvider.overrideWithValue(
+    scheduler ?? FakeBackgroundScheduler(),
+  ),
   shareServiceProvider.overrideWithValue(share ?? FakeShareService()),
   printServiceProvider.overrideWithValue(print ?? FakePrintService()),
   localNotificationsProvider.overrideWithValue(

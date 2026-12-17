@@ -1,3 +1,4 @@
+import '../../../core/instance/instance_error.dart';
 import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/upload_staging_store.dart';
 import '../data/upload_repository.dart';
@@ -179,6 +180,47 @@ final class RejectedPhase extends UploadPhase {
 final class ForwardedPhase extends UploadPhase {
   const ForwardedPhase();
 }
+
+/// The phase a file sent with [request] is in after the Instance answered
+/// [result]: the same for the app and the background run. [canTrack] says
+/// whether the Account's Processing Status can be followed.
+UploadPhase phaseAfterUpload(
+  UploadResult result,
+  UploadRequest request, {
+  required bool afterLostAnswer,
+  required bool canTrack,
+}) {
+  // The lost attempt stored the file: the Instance names it as a duplicate
+  // of itself. Followed like any stored file.
+  if (afterLostAnswer) {
+    if (result case UploadDuplicate(:final documentId?)) {
+      result = UploadStored(documentId);
+    }
+  }
+  return switch (result) {
+    UploadStored(:final target) when canTrack => ProcessingPhase(target),
+    UploadStored(:final documentId) => StoredPhase(documentId),
+    UploadDuplicate(:final documentId) => DuplicatePhase(documentId),
+    UploadRejected(:final reason) => RejectedPhase(reason),
+    UploadFailed(:final reason) => SendFailedPhase(
+      request: request,
+      reason: reason,
+      afterLostAnswer: afterLostAnswer,
+    ),
+    UploadForwarded(:final target?) when canTrack => ProcessingPhase(target),
+    UploadForwarded() => const ForwardedPhase(),
+  };
+}
+
+/// The attempt that failed with [error] got no answer, so it may have
+/// stored the file. An answer from the Instance (any HTTP status) means it
+/// did not.
+bool answerMayBeLost(Object? error) => switch (error) {
+  null => false,
+  UnreachableError() || TimeoutError() => true,
+  InstanceError() => false,
+  _ => true,
+};
 
 /// One file queued, uploading, processing, or completed in the upload queue.
 class UploadItem {

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../background/app_locks.dart';
 import '../connection/connection_controller.dart';
 import '../credentials/account.dart';
 import '../credentials/credential_store.dart';
@@ -18,6 +19,7 @@ class WatchedFolder {
     required this.uri,
     required this.name,
     this.lastSyncedAt,
+    this.allowMetered = false,
   });
 
   /// Stable local id; names the folder in the path cache and the upload
@@ -33,14 +35,27 @@ class WatchedFolder {
   /// When its files were last looked through; null before the first time.
   final DateTime? lastSyncedAt;
 
-  WatchedFolder synced(DateTime at) =>
-      WatchedFolder(id: id, uri: uri, name: name, lastSyncedAt: at);
+  /// Whether its files are uploaded on a metered network (mobile data) as
+  /// well; by default only on Wi-Fi or another unmetered network.
+  final bool allowMetered;
+
+  WatchedFolder copyWith({DateTime? lastSyncedAt, bool? allowMetered}) =>
+      WatchedFolder(
+        id: id,
+        uri: uri,
+        name: name,
+        lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
+        allowMetered: allowMetered ?? this.allowMetered,
+      );
+
+  WatchedFolder synced(DateTime at) => copyWith(lastSyncedAt: at);
 
   Map<String, Object?> toJson() => {
     'id': id,
     'uri': uri,
     'name': name,
     if (lastSyncedAt case final at?) 'lastSyncedAt': at.millisecondsSinceEpoch,
+    if (allowMetered) 'allowMetered': true,
   };
 
   static WatchedFolder? tryParse(Object? json) => switch (json) {
@@ -54,6 +69,7 @@ class WatchedFolder {
           final int ms => DateTime.fromMillisecondsSinceEpoch(ms),
           _ => null,
         },
+        allowMetered: json['allowMetered'] == true,
       ),
     _ => null,
   };
@@ -190,18 +206,24 @@ abstract interface class WatchedFolderStore {
 }
 
 /// Keeps the state as one JSON file in the app's support directory, out of
-/// device backups.
+/// device backups. Updates hold [lockName] in [locks], so the app and the
+/// background run never overwrite each other's.
 class FileWatchedFolderStore implements WatchedFolderStore {
   FileWatchedFolderStore({
     required Future<Directory> Function() directory,
+    required this.lockName,
+    AppLocks? locks,
     Future<void> Function(Directory directory)? excludeFromBackup,
-  }) : _files = PrivateFileDirectory(
+  }) : _locks = locks ?? InProcessAppLocks(),
+       _files = PrivateFileDirectory(
          directory,
          excludeFromBackup: excludeFromBackup,
        );
 
   static const _name = 'watched_folders.json';
 
+  final String lockName;
+  final AppLocks _locks;
   final PrivateFileDirectory _files;
 
   @override
@@ -212,17 +234,25 @@ class FileWatchedFolderStore implements WatchedFolderStore {
   @override
   Future<WatchedFolderState> update(
     WatchedFolderState Function(WatchedFolderState state) change,
-  ) => _files.run((files) async {
-    final next = change(
-      WatchedFolderState.parse(await files.readString(_name)),
-    );
-    await files.writeString(_name, jsonEncode(next.toJson()));
-    return next;
-  });
+  ) => _locks.hold(
+    lockName,
+    () => _files.run((files) async {
+      final next = change(
+        WatchedFolderState.parse(await files.readString(_name)),
+      );
+      await files.writeString(_name, jsonEncode(next.toJson()));
+      return next;
+    }),
+  );
 
   @override
   Future<void> clear() => _files.run((files) => files.clear());
 }
+
+/// The lock held while the Watched Folders of the Account [accountId] are
+/// added, removed or synced: by the app or the background run.
+String watchedFolderSyncLock(String accountId) =>
+    accountScoped('watched-folder-sync', accountId);
 
 /// The directory that holds the Account [accountId]'s Watched Folders.
 Future<Directory> watchedFolderDirectory(String accountId) async {
@@ -237,6 +267,8 @@ final watchedFolderStoreForAccountProvider =
     Provider.family<WatchedFolderStore, String>(
       (ref, accountId) => FileWatchedFolderStore(
         directory: () => watchedFolderDirectory(accountId),
+        lockName: accountScoped('watched-folder-store', accountId),
+        locks: ref.watch(appLocksProvider),
       ),
     );
 
@@ -247,6 +279,24 @@ final watchedFolderStoreProvider = Provider<WatchedFolderStore>(
   ),
 );
 
+/// The Watched Folders of every Account on the device, by Account id.
+typedef ReadAllWatchedFolders =
+    Future<Map<String, List<WatchedFolder>>> Function();
+
+final readAllWatchedFoldersProvider = Provider<ReadAllWatchedFolders>(
+  (ref) => () async {
+    final accounts = await ref.read(credentialStoreProvider).read();
+    return {
+      for (final id in {
+        Account.legacyId,
+        for (final a in accounts.accounts) a.id,
+      })
+        id: (await ref.read(watchedFolderStoreForAccountProvider(id)).read())
+            .folders,
+    };
+  },
+);
+
 /// Gives up the access to the folder [uri] unless a Watched Folder of any
 /// Account on the device still uses it: the permission belongs to the app,
 /// so every Account shares it. Call it after the folder left a store.
@@ -254,16 +304,8 @@ typedef ReleaseUnwatchedFolder = Future<void> Function(String uri);
 
 final releaseUnwatchedFolderProvider = Provider<ReleaseUnwatchedFolder>(
   (ref) => (uri) async {
-    final accounts = await ref.read(credentialStoreProvider).read();
-    for (final id in {
-      Account.legacyId,
-      for (final a in accounts.accounts) a.id,
-    }) {
-      final state = await ref
-          .read(watchedFolderStoreForAccountProvider(id))
-          .read();
-      if (state.folders.any((f) => f.uri == uri)) return;
-    }
+    final all = await ref.read(readAllWatchedFoldersProvider)();
+    if (all.values.expand((f) => f).any((f) => f.uri == uri)) return;
     await ref.read(folderAccessProvider).release(uri);
   },
 );

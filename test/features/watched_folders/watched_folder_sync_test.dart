@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/capabilities/capabilities.dart';
+import 'package:paperless_ai/core/clock/now.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
@@ -13,6 +14,7 @@ import 'package:paperless_ai/features/upload/presentation/upload_controller.dart
 import 'package:paperless_ai/features/watched_folders/presentation/watched_folders_controller.dart';
 
 import '../../support/fake_account_stores.dart';
+import '../../support/fake_background.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_folder_access.dart';
 import '../../support/fake_instance.dart';
@@ -41,8 +43,10 @@ void main() {
   late FakeFolderAccess device;
   late FakeWatchedFolderStore store;
   late FakePreferenceStore preferences;
+  late FakeBackgroundScheduler scheduler;
 
   setUp(() {
+    scheduler = FakeBackgroundScheduler();
     device = FakeFolderAccess();
     store = FakeWatchedFolderStore();
     preferences = FakePreferenceStore();
@@ -69,6 +73,7 @@ void main() {
       folders: device,
       watchedFolders: store,
       preferences: preferences,
+      scheduler: scheduler,
     );
     await container.read(connectionControllerProvider.future);
     await container.read(capabilitiesProvider.future);
@@ -489,15 +494,71 @@ void main() {
   });
 
   test('signing out deletes the Account\'s Watched Folders, upload record '
-      'and path cache, and gives up the folder access', () async {
+      'and path cache, gives up the folder access and, with no Watched '
+      'Folder left, cancels the background job', () async {
     final c = await connect();
     final uri = device.addFolder('Scans', {'Letter.pdf': _letter});
     await add(c, uri, uploadExisting: false);
+    await scheduler.schedule(unmeteredOnly: true);
     expect(store.state.uploaded, isNotEmpty);
 
     await c.read(connectionControllerProvider.notifier).disconnect();
 
     expect(store.raw, isNull);
     expect(device.released, [uri]);
+    expect(scheduler.scheduled, isFalse);
+  });
+
+  group('in the background run', () {
+    test('past its deadline reads no further file; the next sync goes on '
+        'from there', () async {
+      final c = await connect();
+      final uri = device.addFolder('Scans', {'Letter.pdf': _letter});
+      final folder = await add(c, uri, uploadExisting: false);
+      final syncedAt = store.state.byId(folder.id)!.lastSyncedAt;
+      device.write(uri, 'Invoice.pdf', _invoice);
+
+      final stopped = await sync(c).sync(deadline: c.read(nowProvider)());
+
+      expect(stopped.complete, isFalse);
+      expect(stopped.queued, 0);
+      expect(device.reads['$uri/document/Invoice.pdf'], isNull);
+      expect(store.state.byId(folder.id)!.lastSyncedAt, syncedAt);
+      // What it knew of the files it did not read stays.
+      expect(store.state.pathCache[folder.id]!.keys, ['Letter.pdf']);
+
+      final next = await sync(c).sync();
+
+      expect(next.complete, isTrue);
+      expect(next.queued, 1);
+      await settle(c, 1);
+      expect(items(c).single.fileName, 'Invoice.pdf');
+    });
+
+    test('on a metered network leaves out the folders that wait for an '
+        'unmetered one', () async {
+      final c = await connect();
+      final wifi = await add(
+        c,
+        device.addFolder('Scans', {'Letter.pdf': _letter}),
+        uploadExisting: false,
+      );
+      final mobile = await add(
+        c,
+        device.addFolder('Phone', {'Invoice.pdf': _invoice}),
+        uploadExisting: false,
+      );
+      await sync(c).setAllowMetered(mobile.id, allow: true);
+      device.write('content://tree/Scans', 'Receipt.pdf', _receipt);
+      device.write('content://tree/Phone', 'Receipt2.pdf', '%PDF-1.4 R2');
+
+      final result = await sync(c).sync(metered: true);
+
+      expect(result.waitingForUnmetered, {wifi.id});
+      expect(result.queued, 1);
+      await settle(c, 1);
+      expect(items(c).single.fileName, 'Receipt2.pdf');
+      expect(store.state.byId(mobile.id)!.allowMetered, isTrue);
+    });
   });
 }

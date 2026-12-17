@@ -23,7 +23,8 @@ abstract interface class DeviceTrustStore {
 /// [DeviceTrustStore] of the device.
 ///
 /// On Android it reads the `user:` entries of `AndroidCAStore` through the
-/// `paperless_ai/trust_store` channel in MainActivity.kt. iOS needs
+/// `paperless_ai/trust_store` channel of the `paperless_device` plugin
+/// (packages/paperless_device), registered in every engine. iOS needs
 /// nothing: Dart's TLS asks the system trust, which includes a profile the
 /// user fully trusted.
 class DeviceTrustStoreChannel implements DeviceTrustStore {

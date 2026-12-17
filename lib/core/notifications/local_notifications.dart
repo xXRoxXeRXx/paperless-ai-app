@@ -53,6 +53,20 @@ abstract interface class LocalNotifications {
     List<ScheduledNotification> notifications, {
     required String channelName,
   });
+
+  /// Shows, or updates, the silent notification with a progress bar while
+  /// files from Watched Folders are uploaded: [sent] of [total] files, and
+  /// [fraction] of the work (0 to 1). It names no file, as the app lock
+  /// asks. [channelName] names it in the system's notification settings.
+  Future<void> showUploadProgress({
+    required String channelName,
+    required String title,
+    required String body,
+    required double fraction,
+  });
+
+  /// Takes the upload progress notification away.
+  Future<void> hideUploadProgress();
 }
 
 /// [LocalNotifications] with the system's notifications (Android
@@ -62,6 +76,10 @@ class DeviceLocalNotifications implements LocalNotifications {
     : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
   static const _channelId = 'calendar_reminders';
+  static const _uploadChannelId = 'watched_folder_uploads';
+
+  /// Far from the Reminders' ids, which count up from 0.
+  static const _uploadProgressId = 0x7fff0000;
 
   /// The monochrome Android status bar icon (`res/drawable`).
   static const _androidIcon = 'ic_notification';
@@ -167,6 +185,42 @@ class DeviceLocalNotifications implements LocalNotifications {
         payload: notification.payload,
       );
     }
+  }
+
+  @override
+  Future<void> showUploadProgress({
+    required String channelName,
+    required String title,
+    required String body,
+    required double fraction,
+  }) async {
+    await _initialize();
+    await _plugin.show(
+      id: _uploadProgressId,
+      title: title,
+      body: body,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          _uploadChannelId,
+          channelName,
+          importance: Importance.low,
+          priority: Priority.low,
+          ongoing: true,
+          onlyAlertOnce: true,
+          silent: true,
+          showProgress: true,
+          maxProgress: 100,
+          progress: (fraction.clamp(0, 1) * 100).round(),
+          channelShowBadge: false,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Future<void> hideUploadProgress() async {
+    await _initialize();
+    await _plugin.cancel(id: _uploadProgressId);
   }
 }
 

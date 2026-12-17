@@ -1,0 +1,22 @@
+name: paperless_device
+description: >-
+  The app's own Android device channels (Watched Folder access, network,
+  battery optimisation, user CA certificates), as a plugin so that they are
+  registered in every Flutter engine, the background one included.
+publish_to: none
+version: 0.0.1
+
+environment:
+  sdk: ^3.14.0
+  flutter: '>=3.3.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: io.github.xxroxxerxx.paperless_device
+        pluginClass: PaperlessDevicePlugin

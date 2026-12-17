@@ -733,8 +733,8 @@
   "errorCustomFieldRejected": "Die Instanz hat einen Wert eines benutzerdefinierten Felds nicht angenommen. Nichts wurde gespeichert.",
   "watchedFolderAdd": "Überwachten Ordner hinzufügen",
   "watchedFolderAddSubtitle": "Neue Dateien aus einem Ordner auf diesem Gerät hochladen",
-  "watchedFolderNotSynced": "Überwachter Ordner · Noch nicht abgeglichen",
-  "watchedFolderLastSynced": "Überwachter Ordner · Zuletzt abgeglichen {when}",
+  "watchedFolderNotSynced": "Überwachter Ordner · {network} · Noch nicht abgeglichen",
+  "watchedFolderLastSynced": "Überwachter Ordner · {network} · Zuletzt abgeglichen {when}",
   "watchedFolderActions": "Aktionen für überwachten Ordner",
   "watchedFolderSyncNow": "Jetzt abgleichen",
   "watchedFolderRemove": "Entfernen",
@@ -748,5 +748,16 @@
   "watchedFolderQueued": "{count, plural, =0{Keine neuen Dateien} =1{1 neue Datei wird hochgeladen} other{{count} neue Dateien werden hochgeladen}}",
   "watchedFolderNotReachable": "Der Ordner lässt sich nicht lesen. Vielleicht wurde er gelöscht oder der Zugriff der App darauf entzogen.",
   "uploadFromWatchedFolder": "Aus {name}",
-  "watchedFolderAlreadyWatched": "„{name}“ wird bereits überwacht"
+  "watchedFolderAlreadyWatched": "„{name}“ wird bereits überwacht",
+  "watchedFolderUnmeteredOnly": "Nur WLAN",
+  "watchedFolderAnyNetwork": "WLAN und mobile Daten",
+  "watchedFolderAllowMetered": "Auch über mobile Daten hochladen",
+  "watchedFolderOnlyUnmetered": "Nur über WLAN hochladen",
+  "watchedFolderBatteryTitle": "Im Hintergrund hochladen?",
+  "watchedFolderBatteryBody": "Die Akku-Optimierung kann Uploads aus überwachten Ordnern stundenlang zurückhalten. Schalte sie für diese App aus, damit neue Dateien bald nach ihrem Eintreffen hochgeladen werden.",
+  "watchedFolderBatteryOpen": "Einstellungen öffnen",
+  "watchedFolderBatteryLater": "Nicht jetzt",
+  "watchedFolderUploadChannel": "Uploads aus überwachten Ordnern",
+  "watchedFolderUploadProgressTitle": "Upload aus überwachten Ordnern",
+  "watchedFolderUploadProgressBody": "{total, plural, =1{{sent} von 1 Datei} other{{sent} von {total} Dateien}}"
 }

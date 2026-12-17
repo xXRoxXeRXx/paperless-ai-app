@@ -70,7 +70,7 @@ One sign-in of the app: an Instance together with the API Key or API Token of on
 _Avoid_: Profile, login, connection
 
 **Watched Folder**:
-A folder on this device, with its subfolders, bound to one Account, whose new files the app uploads to that Account's Instance. Android only. A file counts as uploaded by its content (SHA-256): the Account's upload record keeps it from being uploaded again, even after it is moved or renamed, or its Document is deleted on the Instance; a file whose content changed is uploaded as a new Document. The app only reads the folder, never changes it. Deleted from the device on sign-out.
+A folder on this device, with its subfolders, bound to one Account, whose new files the app uploads to that Account's Instance. Android only. A file counts as uploaded by its content (SHA-256): the Account's upload record keeps it from being uploaded again, even after it is moved or renamed, or its Document is deleted on the Instance; a file whose content changed is uploaded as a new Document. The app syncs every Account's Watched Folders in the background about every 15 minutes, on unmetered networks unless the folder may use mobile data, and its files go through the Account's upload queue like any other. The app only reads the folder, never changes it. Deleted from the device on sign-out.
 _Avoid_: Sync folder, hot folder, auto-upload folder
 
 **Shortcut**:

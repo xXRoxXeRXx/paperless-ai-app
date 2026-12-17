@@ -2,13 +2,15 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-const _kotlin = 'android/app/src/main/kotlin/io/github/xxroxxerxx/paperless_ai';
+const _kotlin =
+    'packages/paperless_device/android/src/main/kotlin/io/github/'
+    'xxroxxerxx/paperless_device';
 
 void main() {
   test('Android reads Watched Folders through the Storage Access Framework '
       'with a persisted read permission, never all files', () {
     final channel = File('$_kotlin/FolderAccessChannel.kt').readAsStringSync();
-    final activity = File('$_kotlin/MainActivity.kt').readAsStringSync();
+    final plugin = File('$_kotlin/PaperlessDevicePlugin.kt').readAsStringSync();
     final manifest = File('android/app/src/main/AndroidManifest.xml')
         .readAsStringSync();
 
@@ -30,8 +32,8 @@ void main() {
     expect(channel, isNot(contains('FLAG_GRANT_WRITE_URI_PERMISSION')));
     expect(channel, isNot(contains('DocumentsContract.deleteDocument')));
     expect(channel, isNot(contains('DocumentsContract.moveDocument')));
-    expect(activity, contains('FolderAccessChannel('));
-    expect(activity, contains('folderAccess?.onActivityResult('));
+    expect(plugin, contains('FolderAccessChannel(context)'));
+    expect(plugin, contains('binding.addActivityResultListener(it)'));
     expect(manifest, isNot(contains('MANAGE_EXTERNAL_STORAGE')));
   });
 }

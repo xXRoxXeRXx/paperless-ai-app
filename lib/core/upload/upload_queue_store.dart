@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../background/app_locks.dart';
 import '../connection/connection_controller.dart';
 import '../credentials/account.dart';
 import '../preferences/preference_store.dart';
@@ -202,10 +203,18 @@ class PersistedUploadItem {
 
 /// Persists one Account's upload queue and lightweight status history in
 /// [PreferenceStore] across app restarts.
+///
+/// The app and the background run both work on the queue. [merge] changes
+/// only the items a writer names, under a lock [locks] hold across
+/// isolates, so neither drops what the other added.
 class UploadQueueStore {
-  UploadQueueStore(this._prefs, {String accountId = Account.legacyId})
-    : key = accountScoped('upload_queue', accountId),
-      _migratesLegacy = accountId == Account.legacyId;
+  UploadQueueStore(
+    this._prefs, {
+    String accountId = Account.legacyId,
+    AppLocks? locks,
+  }) : key = accountScoped('upload_queue', accountId),
+       _locks = locks ?? InProcessAppLocks(),
+       _migratesLegacy = accountId == Account.legacyId;
 
   /// Kept by app versions before the upload queue; only the legacy Account
   /// can have it.
@@ -215,6 +224,7 @@ class UploadQueueStore {
   final String key;
 
   final PreferenceStore _prefs;
+  final AppLocks _locks;
   final bool _migratesLegacy;
 
   /// Reads persisted items; transparently migrates legacy `pending_uploads`
@@ -247,6 +257,30 @@ class UploadQueueStore {
       );
     }
   }
+
+  /// Puts [changed] in place of the stored items with the same ids (or
+  /// adds them, at the end), and drops the items [removed] names; every
+  /// other item stays as stored. Returns the queue as it is now.
+  ///
+  /// With [onlyStored], an item of [changed] that is no longer stored (the
+  /// user removed it meanwhile) is not added again.
+  Future<List<PersistedUploadItem>> merge({
+    Iterable<PersistedUploadItem> changed = const [],
+    Set<String> removed = const {},
+    bool onlyStored = false,
+  }) => _locks.hold('upload-queue-$key', () async {
+    final byId = {for (final item in await read()) item.id: item};
+    for (final id in removed) {
+      byId.remove(id);
+    }
+    for (final item in changed) {
+      if (onlyStored && !byId.containsKey(item.id)) continue;
+      byId[item.id] = item;
+    }
+    final merged = byId.values.toList();
+    await write(merged);
+    return merged;
+  });
 
   /// Clears all persisted upload queue data (including legacy entries).
   Future<void> clear() async {
@@ -293,6 +327,11 @@ class UploadQueueStore {
   }
 }
 
+/// The lock held while sending the queue of the Account [accountId]: by the
+/// app, or by the background run of Watched Folders, never by both.
+String uploadSendLock(String accountId) =>
+    accountScoped('upload-send', accountId);
+
 /// The upload queue store of the Account with the given id, backed by
 /// [preferenceStoreProvider].
 final uploadQueueStoreForAccountProvider =
@@ -300,6 +339,7 @@ final uploadQueueStoreForAccountProvider =
       (ref, accountId) => UploadQueueStore(
         ref.watch(preferenceStoreProvider),
         accountId: accountId,
+        locks: ref.watch(appLocksProvider),
       ),
     );
 

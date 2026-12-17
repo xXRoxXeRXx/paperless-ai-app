@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/capabilities/capabilities.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/credentials/credentials.dart';
 import '../../../core/instance/instance_client.dart';
@@ -158,21 +159,28 @@ final class AccountUploadRepository implements UploadRepository {
         final client = clients.paperlessAi(credentials);
         return AccountUploadRepository._(
           PaperlessAiUploadRepository(client: client),
+          () => detectCapabilities(client),
           client.close,
         );
       case InstanceType.paperlessNgx:
         final client = clients.paperlessNgx(credentials);
         return AccountUploadRepository._(
           PaperlessNgxUploadRepository(client: client),
+          () => detectNgxCapabilities(client),
           client.close,
         );
     }
   }
 
-  AccountUploadRepository._(this._repository, this._close);
+  AccountUploadRepository._(this._repository, this._detect, this._close);
 
   final UploadRepository _repository;
+  final Future<Capabilities> Function() _detect;
   final void Function() _close;
+
+  /// Detects what the Account may do on its Instance, as the app does on
+  /// connecting.
+  Future<Capabilities> capabilities() => _detect();
 
   @override
   Future<UploadResult> upload(

@@ -1,0 +1,2 @@
+# The plugin's Dart side is a library directive only; its code is Kotlin,
+# so the app's lints (analysis_options.yaml at the root) have nothing to check.

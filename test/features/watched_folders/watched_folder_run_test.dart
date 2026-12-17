@@ -1,0 +1,262 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/background/app_locks.dart';
+import 'package:paperless_ai/core/credentials/credential_store.dart';
+import 'package:paperless_ai/core/credentials/credentials.dart';
+import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/upload/upload_queue_store.dart';
+import 'package:paperless_ai/core/upload/watched_folder_store.dart';
+import 'package:paperless_ai/features/watched_folders/background/watched_folder_run.dart';
+import 'package:paperless_ai/l10n/generated/app_localizations.dart';
+import 'package:paperless_ai/l10n/generated/app_localizations_en.dart';
+
+import '../../support/fake_account_stores.dart';
+import '../../support/fake_background.dart';
+import '../../support/fake_credential_store.dart';
+import '../../support/fake_folder_access.dart';
+import '../../support/fake_instance.dart';
+import '../../support/fake_local_notifications.dart';
+import '../../support/test_container.dart';
+
+String _sha(String content) => sha256.convert(utf8.encode(content)).toString();
+
+const _otherKey = 'pai_ffff0000_0therS3cret0therS3cret0';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  final AppLocalizations l10n = AppLocalizationsEn();
+  final anna = Account(id: 'anna', credentials: fakeInstanceCredentials);
+  final ben = Account(
+    id: 'ben',
+    credentials: Credentials(
+      url: InstanceUrl.parse(FakeInstance.baseUrl),
+      apiKey: _otherKey,
+    ),
+  );
+
+  late FakeFolderAccess device;
+  late FakeAccountStores stores;
+  late FakeInstance instance;
+  late FakeLocalNotifications notifications;
+  late FakeDeviceState deviceState;
+  late FakeQueueChangeSignal signal;
+  late InProcessAppLocks locks;
+  late ProviderContainer container;
+
+  setUp(() {
+    device = FakeFolderAccess();
+    stores = FakeAccountStores();
+    instance = FakeInstance(
+      keys: {
+        FakeInstance.validKey: const FakeApiKey(),
+        _otherKey: const FakeApiKey(),
+      },
+    );
+    notifications = FakeLocalNotifications();
+    deviceState = FakeDeviceState();
+    signal = FakeQueueChangeSignal();
+    locks = InProcessAppLocks();
+    container = testContainer(
+      instance: instance,
+      store: FakeCredentialStore()
+        ..accounts = AccountList(accounts: [anna, ben], activeId: anna.id),
+      folders: device,
+      accountStores: stores,
+      notifications: notifications,
+      device: deviceState,
+      queueChanges: signal,
+      locks: locks,
+    );
+  });
+
+  /// Watches a new folder [name] holding [files] for [account].
+  Future<WatchedFolder> watch(
+    Account account,
+    String name,
+    Map<String, String> files, {
+    bool allowMetered = false,
+  }) async {
+    final uri = device.addFolder(name, files);
+    device.granted.add(uri);
+    final folder = WatchedFolder(
+      id: name.toLowerCase(),
+      uri: uri,
+      name: name,
+      allowMetered: allowMetered,
+    );
+    await stores
+        .watchedFoldersOf(account.id)
+        .update((s) => s.copyWith(folders: [...s.folders, folder]));
+    return folder;
+  }
+
+  Future<List<PersistedUploadItem>> queueOf(Account account) =>
+      container.read(uploadQueueStoreForAccountProvider(account.id)).read();
+
+  Future<WatchedFolderRunResult> run() =>
+      WatchedFolderRun(container, l10n: l10n).run();
+
+  test('uploads the new files of every Account\'s Watched Folders to its '
+      'Instance and records each', () async {
+    await watch(anna, 'Scans', {'Letter.pdf': '%PDF anna'});
+    await watch(ben, 'Receipts', {'2026/Receipt.pdf': '%PDF ben'});
+
+    final result = await run();
+
+    expect(result.queued, 2);
+    expect(result.sent, 2);
+    expect(result.complete, isTrue);
+    expect(instance.uploads.map((u) => u.fileName).toSet(), {
+      'Letter.pdf',
+      'Receipt.pdf',
+    });
+    expect(stores.watchedFoldersOf('anna').state.uploaded, {_sha('%PDF anna')});
+    expect(stores.watchedFoldersOf('ben').state.uploaded, {_sha('%PDF ben')});
+    // The app shows each file as stored, with its origin.
+    final annas = await queueOf(anna);
+    expect(annas.single.kind, PersistedUploadKind.processing);
+    expect(annas.single.origin?.folderName, 'Scans');
+    expect(annas.single.stagedPath, isNull);
+    expect(stores.uploadStagingOf('anna').files, isEmpty);
+    expect(signal.notified, containsAll(['anna', 'ben']));
+  });
+
+  test('a second run uploads nothing again', () async {
+    await watch(anna, 'Scans', {'Letter.pdf': '%PDF anna'});
+    await run();
+
+    final again = await run();
+
+    expect(again.queued, 0);
+    expect(instance.uploads, hasLength(1));
+  });
+
+  test('shows the upload progress as a notification that names no file, '
+      'and takes it away at the end', () async {
+    await watch(anna, 'Scans', {
+      'Secret Letter.pdf': '%PDF 1',
+      'Secret Invoice.pdf': '%PDF 2',
+    });
+
+    await run();
+
+    final shown = notifications.uploadProgressShown;
+    expect(shown, isNotEmpty);
+    expect(shown.first.title, 'Uploading from Watched Folders');
+    expect(shown.first.channelName, 'Uploads from Watched Folders');
+    expect(shown.last.body, '2 of 2 files');
+    expect(shown.last.fraction, 1);
+    expect(shown.map((s) => s.body), everyElement(isNot(contains('Secret'))));
+    expect(notifications.uploadProgress, isNull);
+  });
+
+  test('a file that fails stays in the queue with its staged copy, so the '
+      'app offers to try it again, and is not recorded', () async {
+    instance.uploadOutcome = (_) => FakeUploadOutcome.failed;
+    await watch(anna, 'Scans', {'Letter.pdf': '%PDF anna'});
+
+    final result = await run();
+
+    expect(result.failed, 1);
+    final item = (await queueOf(anna)).single;
+    expect(item.kind, PersistedUploadKind.failed);
+    expect(item.stagedPath, isNotNull);
+    expect(stores.uploadStagingOf('anna').files, hasLength(1));
+    expect(stores.watchedFoldersOf('anna').state.uploaded, isEmpty);
+
+    // Not queued a second time while it waits for "Try again".
+    instance.uploadOutcome = (_) => FakeUploadOutcome.stored;
+    expect((await run()).queued, 0);
+  });
+
+  test('on a metered network, only folders that may use mobile data '
+      'upload', () async {
+    deviceState.metered = true;
+    await watch(anna, 'Scans', {'Letter.pdf': '%PDF wifi'});
+    await watch(anna, 'Phone', {'Photo.jpg': 'jpg mobile'}, allowMetered: true);
+    await watch(ben, 'Receipts', {'Receipt.pdf': '%PDF ben wifi'});
+
+    await run();
+
+    expect(instance.uploads.map((u) => u.fileName), ['Photo.jpg']);
+    final scans = stores.watchedFoldersOf('anna').state.byId('scans')!;
+    expect(scans.lastSyncedAt, isNull);
+  });
+
+  test('a file queued on an unmetered network waits for one when its '
+      'folder may not use mobile data', () async {
+    await watch(anna, 'Scans', {'Letter.pdf': '%PDF wifi'});
+    // Queued, but the network turns metered before it is sent.
+    await container
+        .read(uploadQueueStoreForAccountProvider('anna'))
+        .merge(
+          changed: [
+            const PersistedUploadItem(
+              id: 'queued',
+              fileName: 'Letter.pdf',
+              kind: PersistedUploadKind.waiting,
+              createdAtMs: 0,
+              stagedPath: 'staged/queued',
+              idempotencyKey: 'key',
+              origin: UploadOrigin(
+                folderId: 'scans',
+                folderName: 'Scans',
+                sha256: 'abc',
+              ),
+            ),
+          ],
+        );
+    deviceState.metered = true;
+
+    await run();
+
+    expect(instance.uploads, isEmpty);
+    expect((await queueOf(anna)).single.kind, PersistedUploadKind.waiting);
+  });
+
+  test('sends nothing while the app sends the Account\'s queue; the files '
+      'wait for the app', () async {
+    await watch(anna, 'Scans', {'Letter.pdf': '%PDF anna'});
+    final lease = await locks.tryHold(uploadSendLock('anna'));
+
+    final result = await run();
+
+    expect(result.queued, 1);
+    expect(result.sent, 0);
+    expect(instance.uploads, isEmpty);
+    expect((await queueOf(anna)).single.kind, PersistedUploadKind.waiting);
+    await lease!.release();
+  });
+
+  test('leaves Accounts without Watched Folders alone', () async {
+    await watch(ben, 'Receipts', {'Receipt.pdf': '%PDF ben'});
+    await container
+        .read(uploadQueueStoreForAccountProvider('anna'))
+        .merge(
+          changed: [
+            const PersistedUploadItem(
+              id: 'chosen',
+              fileName: 'Chosen.pdf',
+              kind: PersistedUploadKind.waiting,
+              createdAtMs: 0,
+            ),
+          ],
+        );
+
+    await run();
+
+    expect(instance.uploads.map((u) => u.fileName), ['Receipt.pdf']);
+    expect((await queueOf(anna)).single.kind, PersistedUploadKind.waiting);
+  });
+
+  test('a run with no Watched Folders shows no notification', () async {
+    final result = await run();
+
+    expect(result.queued, 0);
+    expect(notifications.uploadProgressShown, isEmpty);
+  });
+}

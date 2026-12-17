@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/connection/connection_controller.dart';
+import '../../../core/notifications/local_notifications.dart';
 import '../../../core/upload/folder_access.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_list_group.dart';
@@ -15,10 +16,10 @@ import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'watched_folders_controller.dart';
 
-enum _FolderAction { syncNow, remove }
+enum _FolderAction { syncNow, allowMetered, onlyUnmetered, remove }
 
 /// Watched Folders: the active Account's Watched Folders, each with Sync
-/// now and Remove, and a row that adds one. Shown only on Android, while
+/// now, its network and Remove, and a row that adds one. Shown only on Android, while
 /// connected, and when the Capabilities allow uploads.
 class WatchedFolderSettings extends ConsumerWidget {
   const WatchedFolderSettings({super.key});
@@ -45,10 +46,7 @@ class WatchedFolderSettings extends ConsumerWidget {
               tone: AppIconTone.primary,
             ),
             title: folder.name,
-            subtitle: switch (folder.lastSyncedAt) {
-              final at? => l10n.watchedFolderLastSynced(_when(context, at)),
-              null => l10n.watchedFolderNotSynced,
-            },
+            subtitle: _subtitle(context, l10n, folder),
             trailing: AppListTrailing.widget(
               AppActionMenuButton<_FolderAction>(
                 tooltip: l10n.watchedFolderActions,
@@ -58,6 +56,18 @@ class WatchedFolderSettings extends ConsumerWidget {
                     label: l10n.watchedFolderSyncNow,
                     icon: Icons.sync,
                   ),
+                  if (folder.allowMetered)
+                    AppMenuOption(
+                      value: _FolderAction.onlyUnmetered,
+                      label: l10n.watchedFolderOnlyUnmetered,
+                      icon: Icons.wifi,
+                    )
+                  else
+                    AppMenuOption(
+                      value: _FolderAction.allowMetered,
+                      label: l10n.watchedFolderAllowMetered,
+                      icon: Icons.signal_cellular_alt,
+                    ),
                   AppMenuOption(
                     value: _FolderAction.remove,
                     label: l10n.watchedFolderRemove,
@@ -66,6 +76,14 @@ class WatchedFolderSettings extends ConsumerWidget {
                 ],
                 onSelected: (action) => unawaited(switch (action) {
                   _FolderAction.syncNow => _syncNow(context, ref, folder),
+                  _FolderAction.allowMetered =>
+                    ref
+                        .read(watchedFoldersProvider.notifier)
+                        .setAllowMetered(folder.id, allow: true),
+                  _FolderAction.onlyUnmetered =>
+                    ref
+                        .read(watchedFoldersProvider.notifier)
+                        .setAllowMetered(folder.id, allow: false),
                   _FolderAction.remove => _remove(context, ref, folder),
                 }),
               ),
@@ -82,6 +100,20 @@ class WatchedFolderSettings extends ConsumerWidget {
         ),
       ],
     );
+  }
+
+  static String _subtitle(
+    BuildContext context,
+    AppLocalizations l10n,
+    WatchedFolder folder,
+  ) {
+    final network = folder.allowMetered
+        ? l10n.watchedFolderAnyNetwork
+        : l10n.watchedFolderUnmeteredOnly;
+    return switch (folder.lastSyncedAt) {
+      final at? => l10n.watchedFolderLastSynced(network, _when(context, at)),
+      null => l10n.watchedFolderNotSynced(network),
+    };
   }
 
   static String _when(BuildContext context, DateTime at) {
@@ -133,6 +165,20 @@ class WatchedFolderSettings extends ConsumerWidget {
     }
     final added = await controller.add(picked, uploadExisting: uploadExisting);
     showAppSnackBar(messenger, l10n.watchedFolderAdded(added.name));
+    // The upload progress shows as a notification.
+    await ref.read(localNotificationsProvider).requestPermission();
+    if (!await controller.isBatteryOptimized() || !context.mounted) return;
+    final open = await showAppChoiceDialog<bool>(
+      context,
+      icon: Icons.battery_alert_outlined,
+      title: l10n.watchedFolderBatteryTitle,
+      body: l10n.watchedFolderBatteryBody,
+      choices: [
+        (l10n.watchedFolderBatteryLater, false),
+        (l10n.watchedFolderBatteryOpen, true),
+      ],
+    );
+    if (open == true) await controller.openBatteryOptimizationSettings();
   }
 
   static Future<void> _syncNow(

@@ -72,4 +72,32 @@ class FakeLocalNotifications implements LocalNotifications {
       _runs--;
     }
   }
+
+  /// The upload progress notification shown now; null when none is.
+  ({String channelName, String title, String body, double fraction})?
+  uploadProgress;
+
+  /// Every upload progress the notification showed, in order.
+  final uploadProgressShown =
+      <({String channelName, String title, String body, double fraction})>[];
+
+  @override
+  Future<void> showUploadProgress({
+    required String channelName,
+    required String title,
+    required String body,
+    required double fraction,
+  }) async {
+    final shown = (
+      channelName: channelName,
+      title: title,
+      body: body,
+      fraction: fraction,
+    );
+    uploadProgress = shown;
+    uploadProgressShown.add(shown);
+  }
+
+  @override
+  Future<void> hideUploadProgress() async => uploadProgress = null;
 }

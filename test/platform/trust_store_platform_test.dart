@@ -4,15 +4,17 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('Android hands Dart the user-installed CA certificates', () {
-    final activity = File(
-      'android/app/src/main/kotlin/io/github/xxroxxerxx/paperless_ai/'
-      'MainActivity.kt',
-    ).readAsStringSync();
+    const kotlin =
+        'packages/paperless_device/android/src/main/kotlin/io/github/'
+        'xxroxxerxx/paperless_device';
+    final channel = File('$kotlin/TrustStoreChannel.kt').readAsStringSync();
+    final plugin = File('$kotlin/PaperlessDevicePlugin.kt').readAsStringSync();
 
-    expect(activity, contains('registerTrustStoreChannel(flutterEngine)'));
-    expect(activity, contains('"paperless_ai/trust_store"'));
-    expect(activity, contains('"userCertificates"'));
-    expect(activity, contains('KeyStore.getInstance("AndroidCAStore")'));
-    expect(activity, contains('startsWith("user:")'));
+    // Registered by the plugin, so the background engine has it too.
+    expect(plugin, contains('TrustStoreChannel.register(messenger)'));
+    expect(channel, contains('"paperless_ai/trust_store"'));
+    expect(channel, contains('"userCertificates"'));
+    expect(channel, contains('KeyStore.getInstance("AndroidCAStore")'));
+    expect(channel, contains('startsWith("user:")'));
   });
 }

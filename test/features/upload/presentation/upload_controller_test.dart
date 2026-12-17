@@ -513,6 +513,15 @@ class _FailingUploadQueueStore implements UploadQueueStore {
   }
 
   @override
+  Future<List<PersistedUploadItem>> merge({
+    Iterable<PersistedUploadItem> changed = const [],
+    Set<String> removed = const {},
+    bool onlyStored = false,
+  }) async {
+    throw StateError('storage full');
+  }
+
+  @override
   Future<void> clear() async {}
 }
 

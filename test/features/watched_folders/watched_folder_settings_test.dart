@@ -8,9 +8,11 @@ import 'package:paperless_ai/core/upload/watched_folder_store.dart';
 
 import '../../support/app_shell.dart';
 import '../../support/fake_account_stores.dart';
+import '../../support/fake_background.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_folder_access.dart';
 import '../../support/fake_instance.dart';
+import '../../support/fake_local_notifications.dart';
 import '../../support/fake_watched_folder_store.dart';
 import '../../support/test_app.dart';
 
@@ -29,11 +31,17 @@ void main() {
   late FakeFolderAccess device;
   late FakeWatchedFolderStore store;
   late FakeInstance instance;
+  late FakeBackgroundScheduler scheduler;
+  late FakeDeviceState deviceState;
+  late FakeLocalNotifications notifications;
 
   setUp(() {
     device = FakeFolderAccess();
     store = FakeWatchedFolderStore();
     instance = FakeInstance();
+    scheduler = FakeBackgroundScheduler();
+    deviceState = FakeDeviceState();
+    notifications = FakeLocalNotifications();
   });
 
   Future<void> start(
@@ -50,6 +58,9 @@ void main() {
       folders: device,
       watchedFolders: accountStores == null ? store : null,
       accountStores: accountStores,
+      scheduler: scheduler,
+      device: deviceState,
+      notifications: notifications,
       overrides: [watchedFoldersSupportedProvider.overrideWithValue(android)],
     );
     await openSettings(tester);
@@ -253,5 +264,154 @@ void main() {
     await start(tester);
 
     expect(find.text('Add Watched Folder'), findsNothing);
+  });
+
+  Future<void> openActions(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Watched Folder actions'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a folder uploads on Wi-Fi only until its action menu lets it '
+      'use mobile data too, and back', (tester) async {
+    device.nextPick = device.addFolder('Scans');
+    await start(tester);
+    await tapAdd(tester);
+    expect(find.textContaining('Wi-Fi only'), findsOneWidget);
+
+    await openActions(tester);
+    await tester.tap(find.text('Upload on mobile data too'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Wi-Fi and mobile data'), findsOneWidget);
+    expect(store.state.folders.single.allowMetered, isTrue);
+    expect(scheduler.unmeteredOnly, isFalse);
+
+    await openActions(tester);
+    await tester.tap(find.text('Upload on Wi-Fi only'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Wi-Fi only'), findsOneWidget);
+    expect(store.state.folders.single.allowMetered, isFalse);
+    expect(scheduler.unmeteredOnly, isTrue);
+  });
+
+  testWidgets('adding the first folder schedules the background job on '
+      'unmetered networks; removing the last cancels it', (tester) async {
+    device.nextPick = device.addFolder('Scans');
+    await start(tester);
+    expect(scheduler.scheduled, isFalse);
+
+    await tapAdd(tester);
+    expect(scheduler.scheduled, isTrue);
+    expect(scheduler.unmeteredOnly, isTrue);
+
+    await openActions(tester);
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Remove').last);
+    await tester.pumpAndSettle();
+
+    expect(scheduler.scheduled, isFalse);
+  });
+
+  testWidgets('after adding, it asks to allow notifications for the upload '
+      'progress, and offers the battery settings while optimisation holds '
+      'the app back', (tester) async {
+    deviceState.batteryOptimized = true;
+    device.nextPick = device.addFolder('Scans');
+    await start(tester);
+
+    await tapAdd(tester);
+
+    expect(notifications.permissionRequests, 1);
+    expect(find.text('Upload in the background?'), findsOneWidget);
+    await tester.tap(find.text('Open settings'));
+    await tester.pumpAndSettle();
+    expect(deviceState.settingsOpened, 1);
+    expect(find.text('Upload in the background?'), findsNothing);
+  });
+
+  testWidgets('"Not now" closes the battery hint without opening the '
+      'settings', (tester) async {
+    deviceState.batteryOptimized = true;
+    device.nextPick = device.addFolder('Scans');
+    await start(tester);
+    await tapAdd(tester);
+
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
+
+    expect(deviceState.settingsOpened, 0);
+    expect(store.state.folders, hasLength(1));
+  });
+
+  testWidgets('no battery hint when nothing holds the app back', (
+    tester,
+  ) async {
+    device.nextPick = device.addFolder('Scans');
+    await start(tester);
+
+    await tapAdd(tester);
+
+    expect(find.text('Upload in the background?'), findsNothing);
+  });
+
+  testWidgets('on app start, an Account\'s Watched Folder schedules the '
+      'background job and runs it once', (tester) async {
+    final stores = FakeAccountStores();
+    await stores
+        .watchedFoldersOf('other')
+        .update(
+          (s) => s.copyWith(
+            folders: [
+              const WatchedFolder(
+                id: 'f',
+                uri: 'content://x',
+                name: 'Theirs',
+                allowMetered: true,
+              ),
+            ],
+          ),
+        );
+    final other = Account(
+      id: 'other',
+      credentials: Credentials(
+        url: InstanceUrl.parse(FakeInstance.baseUrl),
+        apiKey: _otherKey,
+      ),
+    );
+    final active = Account(id: 'active', credentials: fakeInstanceCredentials);
+    instance.keys[_otherKey] = const FakeApiKey();
+
+    await start(
+      tester,
+      credentials: FakeCredentialStore()
+        ..accounts = AccountList(accounts: [active, other], activeId: 'active'),
+      accountStores: stores,
+    );
+
+    expect(scheduler.scheduled, isTrue);
+    expect(scheduler.unmeteredOnly, isFalse);
+    expect(scheduler.runs, [false]);
+  });
+
+  testWidgets('on app start without Watched Folders, no job runs', (
+    tester,
+  ) async {
+    await start(tester);
+
+    expect(scheduler.scheduled, isFalse);
+    expect(scheduler.runs, isEmpty);
+  });
+
+  testWidgets('off Android nothing is scheduled', (tester) async {
+    await store.update(
+      (s) => s.copyWith(
+        folders: [const WatchedFolder(id: 'f', uri: 'content://x', name: 'S')],
+      ),
+    );
+    await start(tester, android: false);
+
+    expect(scheduler.runs, isEmpty);
   });
 }

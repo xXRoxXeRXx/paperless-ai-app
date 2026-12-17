@@ -640,10 +640,10 @@ class CapabilitiesController extends AsyncNotifier<Capabilities?> {
     final Future<Capabilities> Function() detect;
     if (client != null) {
       permissionErrorStream = client.permissionErrors;
-      detect = () => _detect(client);
+      detect = () => detectCapabilities(client);
     } else if (ngxClient != null) {
       permissionErrorStream = ngxClient.permissionErrors;
-      detect = () => _detectNgx(ngxClient);
+      detect = () => detectNgxCapabilities(ngxClient);
     } else {
       return null;
     }
@@ -668,7 +668,9 @@ class CapabilitiesController extends AsyncNotifier<Capabilities?> {
   }
 
   /// Detects the Capabilities for [client].
-  static Future<Capabilities> _detect(InstanceClient client) async {
+  static Future<Capabilities> detectCapabilitiesFor(
+    InstanceClient client,
+  ) async {
     final probe = ScopeProbe(client);
     final session = await InstanceAuth(client).fetchUsableSession();
     final scopes = await probe.probeScopes();
@@ -685,8 +687,13 @@ class CapabilitiesController extends AsyncNotifier<Capabilities?> {
   }
 }
 
+/// Detects the Capabilities of a Paperless-AI Instance for [client], also
+/// where no connection is active, such as in the background run.
+Future<Capabilities> detectCapabilities(InstanceClient client) =>
+    CapabilitiesController.detectCapabilitiesFor(client);
+
 /// Detects the Capabilities of a Paperless-ngx Instance for [client].
-Future<Capabilities> _detectNgx(PaperlessNgxClient client) async =>
+Future<Capabilities> detectNgxCapabilities(PaperlessNgxClient client) async =>
     Capabilities.deriveNgx(await PaperlessNgxAuth(client).fetchProfile());
 
 /// Reads [capabilitiesProvider] past the Capabilities it still holds of

@@ -2,7 +2,7 @@ import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 
-import '../../../core/storage/serial_queue.dart';
+import '../../../core/background/app_locks.dart';
 import '../../../core/upload/folder_access.dart';
 import '../../../core/upload/upload_file.dart';
 import '../../../core/upload/upload_queue_store.dart';
@@ -23,13 +23,25 @@ abstract interface class WatchedUploadQueue {
 
 /// What one sync did.
 class WatchedFolderSyncResult {
-  const WatchedFolderSyncResult({this.queued = 0, this.unreachable = const {}});
+  const WatchedFolderSyncResult({
+    this.queued = 0,
+    this.unreachable = const {},
+    this.waitingForUnmetered = const {},
+    this.complete = true,
+  });
 
   /// Files queued for upload.
   final int queued;
 
   /// The ids of Watched Folders that could not be read.
   final Set<String> unreachable;
+
+  /// The ids of Watched Folders left out on a metered network.
+  final Set<String> waitingForUnmetered;
+
+  /// False when the time ran out before every folder was looked through:
+  /// the next sync goes on where this one stopped.
+  final bool complete;
 }
 
 /// The Watched Folders of one Account: adds and removes them, and uploads
@@ -50,8 +62,11 @@ class WatchedFolderSync {
     required this._queue,
     required this._now,
     required this._releaseFolder,
+    required this._lockName,
+    AppLocks? locks,
     Random? random,
-  }) : _random = random ?? Random.secure();
+  }) : _locks = locks ?? InProcessAppLocks(),
+       _random = random ?? Random.secure();
 
   final FolderAccess _folders;
   final WatchedFolderStore _store;
@@ -60,9 +75,13 @@ class WatchedFolderSync {
   final ReleaseUnwatchedFolder _releaseFolder;
   final Random _random;
 
-  /// Runs adding, removing and syncing one after another, so two syncs
-  /// never queue the same file.
-  final _serial = SerialQueue();
+  /// Adding, removing and syncing hold this lock, in the app and in the
+  /// background run alike, so two syncs never queue the same file.
+  final AppLocks _locks;
+  final String _lockName;
+
+  Future<T> _exclusive<T>(Future<T> Function() action) =>
+      _locks.hold(_lockName, action);
 
   /// The Account's Watched Folders, in the order they were added.
   Future<List<WatchedFolder>> folders() async => (await _store.read()).folders;
@@ -80,7 +99,7 @@ class WatchedFolderSync {
   Future<WatchedFolder> add(
     PickedFolder folder, {
     required bool uploadExisting,
-  }) => _serial.run(() async {
+  }) => _exclusive(() async {
     final state = await _store.read();
     final existing = state.folders.where((f) => f.uri == folder.uri);
     if (existing.isNotEmpty) return existing.first;
@@ -105,7 +124,7 @@ class WatchedFolderSync {
   /// upload record stays: adding the folder again uploads nothing the
   /// Account already uploaded. The access to the folder is given up unless
   /// a Watched Folder of any Account still uses it.
-  Future<void> remove(String folderId) => _serial.run(() async {
+  Future<void> remove(String folderId) => _exclusive(() async {
     final removed = (await _store.read()).byId(folderId);
     if (removed == null) return;
     await _store.update(
@@ -120,25 +139,57 @@ class WatchedFolderSync {
     await _releaseFolder(removed.uri);
   });
 
+  /// Lets the folder [folderId] upload on metered networks, such as
+  /// mobile data, or keeps it to unmetered ones.
+  Future<void> setAllowMetered(String folderId, {required bool allow}) =>
+      _store.update(
+        (state) => state.copyWith(
+          folders: [
+            for (final f in state.folders)
+              f.id == folderId ? f.copyWith(allowMetered: allow) : f,
+          ],
+        ),
+      );
+
   /// Looks through every Watched Folder of the Account once, or only
   /// [folderId], and queues each file the Account has not uploaded yet.
-  Future<WatchedFolderSyncResult> sync({String? folderId}) =>
-      _serial.run(() => _sync(folderId));
+  ///
+  /// On a [metered] network, folders that wait for an unmetered one are
+  /// left out. Past [deadline] no further file is read: the files found so
+  /// far are queued, and the path cache keeps what was read, so the next
+  /// sync goes on from there.
+  Future<WatchedFolderSyncResult> sync({
+    String? folderId,
+    bool metered = false,
+    DateTime? deadline,
+  }) => _exclusive(() => _sync(folderId, metered: metered, deadline: deadline));
 
-  Future<WatchedFolderSyncResult> _sync(String? only) async {
+  Future<WatchedFolderSyncResult> _sync(
+    String? only, {
+    bool metered = false,
+    DateTime? deadline,
+  }) async {
     final state = await _store.read();
     final known = {...state.uploaded, ...await _queue.queuedHashes()};
     final files = <(UploadFile, UploadOrigin)>[];
     final unreachable = <String>{};
+    final waiting = <String>{};
+    var complete = true;
 
     for (final folder in state.folders) {
       if (only != null && folder.id != only) continue;
-      final hashed = await _hashFolder(folder, state);
+      if (metered && !folder.allowMetered) {
+        waiting.add(folder.id);
+        continue;
+      }
+      if (!complete) break;
+      final hashed = await _hashFolder(folder, state, deadline: deadline);
       if (hashed == null) {
         unreachable.add(folder.id);
         continue;
       }
-      for (final (entry, sha256) in hashed) {
+      if (!hashed.complete) complete = false;
+      for (final (entry, sha256) in hashed.files) {
         if (!known.add(sha256)) continue;
         files.add((
           _uploadFile(entry),
@@ -155,6 +206,8 @@ class WatchedFolderSync {
     return WatchedFolderSyncResult(
       queued: files.length,
       unreachable: unreachable,
+      waitingForUnmetered: waiting,
+      complete: complete,
     );
   }
 
@@ -164,18 +217,23 @@ class WatchedFolderSync {
     if (hashed == null) return;
     await _store.update(
       (state) => state.copyWith(
-        uploaded: {...state.uploaded, for (final (_, h) in hashed) h},
+        uploaded: {...state.uploaded, for (final (_, h) in hashed.files) h},
       ),
     );
   }
 
   /// The hash of each uploadable file in [folder], read only where the
   /// path cache has no hash for its size and time; null when the folder
-  /// cannot be read. Keeps the path cache of the files seen and the time.
-  Future<List<(FolderEntry, String)>?> _hashFolder(
+  /// cannot be read. Keeps the path cache of the files seen and, once
+  /// every file was seen, the time.
+  ///
+  /// Past [deadline] it reads no further file, and the result is not
+  /// complete.
+  Future<({List<(FolderEntry, String)> files, bool complete})?> _hashFolder(
     WatchedFolder folder,
-    WatchedFolderState state,
-  ) async {
+    WatchedFolderState state, {
+    DateTime? deadline,
+  }) async {
     final List<FolderEntry> entries;
     try {
       entries = _uploadable(await _folders.list(folder.uri));
@@ -185,11 +243,15 @@ class WatchedFolderSync {
     final cached = state.pathCache[folder.id] ?? const {};
     final cache = <String, CachedHash>{};
     final hashed = <(FolderEntry, String)>[];
+    var complete = true;
     for (final entry in entries) {
       final known = cached[entry.path];
       String hash;
       if (known != null && known.matches(entry.size, entry.lastModified)) {
         hash = known.sha256;
+      } else if (deadline != null && !_now().isBefore(deadline)) {
+        complete = false;
+        continue;
       } else {
         try {
           hash = (await sha256.bind(_folders.openRead(entry)).first).toString();
@@ -208,6 +270,15 @@ class WatchedFolderSync {
     final at = _now();
     await _store.update((state) {
       if (state.byId(folder.id) == null) return state;
+      if (!complete) {
+        // The files not read yet keep what the cache knew of them.
+        return state.copyWith(
+          pathCache: {
+            ...state.pathCache,
+            folder.id: {...cached, ...cache},
+          },
+        );
+      }
       return state.copyWith(
         folders: [
           for (final f in state.folders) f.id == folder.id ? f.synced(at) : f,
@@ -215,7 +286,7 @@ class WatchedFolderSync {
         pathCache: {...state.pathCache, folder.id: cache},
       );
     });
-    return hashed;
+    return (files: hashed, complete: complete);
   }
 
   UploadFile _uploadFile(FolderEntry entry) => UploadFile(

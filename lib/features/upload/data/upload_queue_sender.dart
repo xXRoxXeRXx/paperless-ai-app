@@ -1,0 +1,246 @@
+import '../../../core/background/app_locks.dart';
+import '../../../core/background/queue_change_signal.dart';
+import '../../../core/upload/upload_queue_store.dart';
+import '../../../core/upload/upload_staging_store.dart';
+import '../../../core/upload/watched_folder_store.dart';
+import '../presentation/upload_item.dart';
+import '../presentation/upload_item_codec.dart';
+import 'upload_repository.dart';
+
+/// How far a [UploadQueueSender] got: [sent] of [total] files, and the
+/// share of the file being sent now.
+class UploadSendProgress {
+  const UploadSendProgress({
+    required this.sent,
+    required this.total,
+    this.current = 0,
+  });
+
+  final int sent;
+  final int total;
+
+  /// The share of the current file sent so far, from 0 to 1.
+  final double current;
+
+  /// The share of all files sent, from 0 to 1.
+  double get fraction => total == 0 ? 1 : (sent + current) / total;
+}
+
+/// What one [UploadQueueSender.send] did.
+class UploadSendResult {
+  const UploadSendResult({
+    this.sent = 0,
+    this.failed = 0,
+    this.left = 0,
+    this.busy = false,
+  });
+
+  /// Files the Instance took (stored, handed on or already there).
+  final int sent;
+
+  /// Files that failed or the Instance refused: each shows its row in
+  /// the app, a failed one with "Try again".
+  final int failed;
+
+  /// Files still waiting when the time ran out.
+  final int left;
+
+  /// The app was sending the queue itself, so nothing was sent.
+  final bool busy;
+}
+
+/// Sends one Account's saved upload queue without the app's UI: the
+/// background run of Watched Folders uses it while the app is closed.
+///
+/// It works on the queue the app shows ([UploadQueueStore]): it holds the
+/// Account's send lock ([uploadSendLock]), so the app never sends at the
+/// same time, writes each item's phase with [UploadQueueStore.merge], and
+/// tells the app through [QueueChangeSignal]. A failed file stays in the
+/// queue with its staged copy, so the app offers to try it again.
+///
+/// Plain Dart, so tests run it like the background run does.
+class UploadQueueSender {
+  UploadQueueSender({
+    required this._accountId,
+    required this._queue,
+    required this._staging,
+    required this._watchedFolders,
+    required this._repository,
+    required this._locks,
+    required this._signal,
+    required this._now,
+  });
+
+  final String _accountId;
+  final UploadQueueStore _queue;
+  final UploadStagingStore _staging;
+  final WatchedFolderStore _watchedFolders;
+  final UploadRepository _repository;
+  final AppLocks _locks;
+  final QueueChangeSignal _signal;
+  final DateTime Function() _now;
+
+  /// The ids of the files waiting to be sent, or left sending by a run that
+  /// ended early. On a [metered] network, files from a Watched Folder that
+  /// waits for an unmetered one are left out.
+  Future<List<String>> waiting({required bool metered}) async {
+    final allowed = await _foldersAllowingMetered();
+    return [
+      for (final item in await _queue.read())
+        if (_sendable(item) && (!metered || _allowsMetered(item, allowed)))
+          item.id,
+    ];
+  }
+
+  /// Sends the files [waiting] gives, one after another, until none is
+  /// left or [deadline] passed; a file started is sent to its end.
+  /// [canTrack] says whether the Processing Status of a stored file can be
+  /// followed (see `Capabilities.canTrackProcessing`).
+  Future<UploadSendResult> send({
+    required bool metered,
+    required bool canTrack,
+    DateTime? deadline,
+    void Function(UploadSendProgress progress)? onProgress,
+  }) async {
+    final lease = await _locks.tryHold(uploadSendLock(_accountId));
+    if (lease == null) return const UploadSendResult(busy: true);
+    try {
+      final ids = await waiting(metered: metered);
+      var sent = 0;
+      var failed = 0;
+      for (final (index, id) in ids.indexed) {
+        if (deadline != null && !_now().isBefore(deadline)) {
+          return UploadSendResult(
+            sent: sent,
+            failed: failed,
+            left: ids.length - index,
+          );
+        }
+        await lease.keepAlive();
+        onProgress?.call(UploadSendProgress(sent: index, total: ids.length));
+        final outcome = await _sendOne(
+          id,
+          canTrack: canTrack,
+          onProgress: (share) => onProgress?.call(
+            UploadSendProgress(sent: index, total: ids.length, current: share),
+          ),
+        );
+        switch (outcome) {
+          case true:
+            sent++;
+          case false:
+            failed++;
+          case null:
+          // Removed by the user meanwhile.
+        }
+      }
+      onProgress?.call(UploadSendProgress(sent: ids.length, total: ids.length));
+      return UploadSendResult(sent: sent, failed: failed);
+    } finally {
+      await lease.release();
+      // The app may have files to send that waited for the lock.
+      _signal.notify(_accountId);
+    }
+  }
+
+  /// Sends the stored item [id]: true when the Instance took it, false
+  /// when it failed or refused it, null when it is gone or cannot be sent.
+  Future<bool?> _sendOne(
+    String id, {
+    required bool canTrack,
+    required void Function(double share) onProgress,
+  }) async {
+    final stored = (await _queue.read()).where((i) => i.id == id).firstOrNull;
+    if (stored == null || !_sendable(stored)) return null;
+    final path = stored.stagedPath;
+    final item = restoreUploadItem(
+      stored,
+      staging: _staging,
+      stagedExists: path != null && await _staging.exists(path),
+    );
+    final phase = item.phase;
+    if (phase is! WaitingPhase) {
+      // The staged copy is gone: the restored item says so.
+      await _write(item, onlyStored: true);
+      return null;
+    }
+    final WaitingPhase(:request, :afterLostAnswer) = phase;
+
+    if (!await _write(
+      item.withPhase(SendingPhase(request, afterLostAnswer: afterLostAnswer)),
+      onlyStored: true,
+    )) {
+      return null;
+    }
+
+    UploadPhase next;
+    try {
+      final result = await _repository.upload(
+        request.file,
+        idempotencyKey: request.idempotencyKey,
+        afterLostAnswer: afterLostAnswer,
+        onProgress: onProgress,
+      );
+      next = phaseAfterUpload(
+        result,
+        request,
+        afterLostAnswer: afterLostAnswer,
+        canTrack: canTrack,
+      );
+    } on Object catch (error) {
+      next = SendFailedPhase(
+        request: request,
+        error: error,
+        afterLostAnswer: afterLostAnswer || answerMayBeLost(error),
+      );
+    }
+
+    final done = item.withPhase(next);
+    final kept = await _write(done, onlyStored: true);
+    if (next is! SendFailedPhase || !kept) {
+      await _deleteStaged(request.stagedPath);
+    }
+    if (done.origin case final origin? when done.reachedInstance) {
+      await _watchedFolders.update(
+        (state) => state.copyWith(uploaded: {...state.uploaded, origin.sha256}),
+      );
+    }
+    return done.reachedInstance;
+  }
+
+  /// Writes [item] to the queue and tells the app; false when the user
+  /// removed it meanwhile and [onlyStored] kept it out.
+  Future<bool> _write(UploadItem item, {bool onlyStored = false}) async {
+    final persisted = persistUploadItem(item);
+    final queue = await _queue.merge(
+      changed: [persisted],
+      onlyStored: onlyStored,
+    );
+    _signal.notify(_accountId);
+    return queue.any((i) => i.id == item.id);
+  }
+
+  Future<void> _deleteStaged(String? path) async {
+    if (path == null) return;
+    try {
+      await _staging.delete(path);
+    } on Object {
+      // Left for the next start's clean-up.
+    }
+  }
+
+  Future<Set<String>> _foldersAllowingMetered() async => {
+    for (final folder in (await _watchedFolders.read()).folders)
+      if (folder.allowMetered) folder.id,
+  };
+
+  static bool _sendable(PersistedUploadItem item) =>
+      item.kind == PersistedUploadKind.waiting ||
+      item.kind == PersistedUploadKind.sending;
+
+  static bool _allowsMetered(PersistedUploadItem item, Set<String> allowed) =>
+      switch (item.origin) {
+        null => true,
+        final origin => allowed.contains(origin.folderId),
+      };
+}

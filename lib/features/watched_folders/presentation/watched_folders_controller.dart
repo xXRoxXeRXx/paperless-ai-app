@@ -1,6 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/background/app_locks.dart';
+import '../../../core/background/device_state.dart';
+import '../../../core/background/watched_folder_schedule.dart';
 import '../../../core/clock/now.dart';
+import '../../../core/connection/connection_controller.dart';
 import '../../../core/upload/folder_access.dart';
 import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/watched_folder_store.dart';
@@ -24,7 +28,7 @@ class _UploadControllerQueue implements WatchedUploadQueue {
 }
 
 /// The Watched Folder sync of the active Account, queueing into its upload
-/// queue. One per Account, so its syncs never overlap.
+/// queue. Its syncs never overlap one of the background run.
 final watchedFolderSyncProvider = Provider<WatchedFolderSync>(
   (ref) => WatchedFolderSync(
     folders: ref.watch(folderAccessProvider),
@@ -32,6 +36,8 @@ final watchedFolderSyncProvider = Provider<WatchedFolderSync>(
     queue: _UploadControllerQueue(ref.watch(uploadControllerProvider.notifier)),
     now: ref.watch(nowProvider),
     releaseFolder: ref.watch(releaseUnwatchedFolderProvider),
+    lockName: watchedFolderSyncLock(ref.watch(activeAccountIdProvider)),
+    locks: ref.watch(appLocksProvider),
   ),
 );
 
@@ -61,7 +67,25 @@ class WatchedFoldersController extends AsyncNotifier<List<WatchedFolder>> {
   }) async {
     final added = await _sync.add(folder, uploadExisting: uploadExisting);
     await _reload();
+    await _reschedule();
     return added;
+  }
+
+  /// Whether battery optimisation may hold the background runs back.
+  Future<bool> isBatteryOptimized() =>
+      ref.read(deviceStateProvider).isBatteryOptimized();
+
+  /// Opens the system setting that exempts the app from battery
+  /// optimisation.
+  Future<void> openBatteryOptimizationSettings() async {
+    await ref.read(deviceStateProvider).openBatteryOptimizationSettings();
+  }
+
+  /// See [WatchedFolderSync.setAllowMetered].
+  Future<void> setAllowMetered(String folderId, {required bool allow}) async {
+    await _sync.setAllowMetered(folderId, allow: allow);
+    await _reload();
+    await _reschedule();
   }
 
   /// Gives up the access to [folder] when the user did not add it after
@@ -73,6 +97,7 @@ class WatchedFoldersController extends AsyncNotifier<List<WatchedFolder>> {
   Future<void> remove(String folderId) async {
     await _sync.remove(folderId);
     await _reload();
+    await _reschedule();
   }
 
   /// Looks through the folder [folderId] now and queues its new files.
@@ -81,6 +106,8 @@ class WatchedFoldersController extends AsyncNotifier<List<WatchedFolder>> {
     await _reload();
     return result;
   }
+
+  Future<void> _reschedule() => ref.read(updateWatchedFolderScheduleProvider)();
 
   Future<void> _reload() async {
     final folders = await _sync.folders();

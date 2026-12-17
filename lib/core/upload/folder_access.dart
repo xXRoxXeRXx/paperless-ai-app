@@ -77,7 +77,8 @@ abstract interface class FolderAccess {
 }
 
 /// [FolderAccess] through the Storage Access Framework on Android, over
-/// the `paperless_ai/folder_access` channel in `FolderAccessChannel.kt`.
+/// the `paperless_ai/folder_access` channel of the `paperless_device`
+/// plugin (packages/paperless_device), so the background run has it too.
 /// The app holds a persisted read permission per folder; it needs no
 /// access to all files. Other platforms have no folders to offer.
 class DeviceFolderAccess implements FolderAccess {

@@ -3,6 +3,7 @@ import 'package:dio/dio.dart' show HttpClientAdapter;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/background/app_locks.dart';
 import 'package:paperless_ai/app/app.dart';
 import 'package:paperless_ai/core/app_info/app_version.dart';
 import 'package:paperless_ai/core/calendar/device_calendar.dart';
@@ -22,6 +23,7 @@ import 'fake_account_stores.dart';
 import 'fake_app_cache.dart';
 import 'fake_app_lock.dart';
 import 'fake_app_log_store.dart';
+import 'fake_background.dart';
 import 'fake_app_shortcuts.dart';
 import 'fake_chat_history_store.dart';
 import 'fake_credential_store.dart';
@@ -73,6 +75,10 @@ Future<void> pumpTestApp(
   FakeLinkOpener? links,
   FakeAppLogStore? logs,
   FakeAccountStores? accountStores,
+  AppLocks? locks,
+  FakeQueueChangeSignal? queueChanges,
+  FakeDeviceState? device,
+  FakeBackgroundScheduler? scheduler,
   DateTime? now,
   String appVersion = '0.1.0 (1)',
   String deviceName = 'Pixel 8',
@@ -105,6 +111,10 @@ Future<void> pumpTestApp(
         logs: logs,
         accountStores: accountStores,
         clock: time,
+        locks: locks,
+        queueChanges: queueChanges,
+        device: device,
+        scheduler: scheduler,
         deviceName: deviceName,
         overrides: [
           deviceCalendarProvider.overrideWithValue(

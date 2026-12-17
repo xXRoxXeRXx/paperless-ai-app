@@ -1,4 +1,4 @@
-package io.github.xxroxxerxx.paperless_ai
+package io.github.xxroxxerxx.paperless_device
 
 import android.app.Activity
 import android.content.Context
@@ -9,6 +9,7 @@ import android.os.Looper
 import android.provider.DocumentsContract
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.PluginRegistry
 import java.io.InputStream
 import java.util.concurrent.Executors
 
@@ -17,16 +18,16 @@ import java.util.concurrent.Executors
  * tree with `ACTION_OPEN_DOCUMENT_TREE` and keeps a persisted read
  * permission for it (no access to all files), lists the files below it
  * at any depth, and streams one file in chunks. Never writes, moves or
- * deletes anything. Paired with `DeviceFolderAccess` in
+ * deletes anything. Paired with `DeviceFolderAccess` in the app's
  * lib/core/upload/folder_access.dart.
  *
  * Without an [activity] (a background engine) it cannot pick a folder;
  * everything else needs only the [context].
  */
-class FolderAccessChannel(
-    private val context: Context,
-    private val activity: Activity?,
-) {
+class FolderAccessChannel(private val context: Context) : PluginRegistry.ActivityResultListener {
+    /** The activity the picker opens from; null in a background engine. */
+    var activity: Activity? = null
+
     companion object {
         const val CHANNEL = "paperless_ai/folder_access"
         const val PICK_REQUEST = 0x5AF0
@@ -65,8 +66,8 @@ class FolderAccessChannel(
         host.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK_REQUEST)
     }
 
-    /** The picker's answer, handed on by the activity. */
-    fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+    /** The picker's answer. */
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
         if (requestCode != PICK_REQUEST) return false
         val result = pendingPick ?: return true
         pendingPick = null

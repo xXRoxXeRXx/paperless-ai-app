@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/background/app_locks.dart';
+import '../../../core/background/queue_change_signal.dart';
 import '../../../core/capabilities/capabilities.dart';
+import '../../../core/connection/connection_controller.dart';
 import '../../../core/clock/now.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/logging/app_log.dart';
@@ -26,6 +28,12 @@ export 'upload_item.dart';
 /// them one by one with an `Idempotency-Key`, supports per-item cancellation
 /// and retries, tracks Built-in Archive Processing Status in the foreground,
 /// and keeps a lightweight history of completed items across restarts.
+///
+/// The background run of Watched Folders works on the same stored queue
+/// (`UploadQueueSender`). So the controller writes only the items it
+/// changed ([UploadQueueStore.merge]), takes in what the background run
+/// changed when told so ([QueueChangeSignal]), and sends only while it
+/// holds the Account's send lock ([uploadSendLock]).
 class UploadController extends Notifier<UploadQueueState> {
   /// How often a pending Processing Status is checked.
   static const pollInterval = Duration(seconds: 3);
@@ -37,7 +45,14 @@ class UploadController extends Notifier<UploadQueueState> {
   late UploadQueueStore _store;
   late UploadStagingStore _staging;
   late WatchedFolderStore _watchedFolders;
-  List<PersistedUploadItem> _persisted = const [];
+  late String _accountId;
+
+  /// Each item as this controller last wrote or took it in.
+  Map<String, PersistedUploadItem> _written = const {};
+
+  /// Each item as last read from the store; a stored item that differs was
+  /// changed by the background run.
+  Map<String, PersistedUploadItem> _seen = const {};
   final Map<String, InstanceCancelToken> _cancelTokens = {};
   bool _polling = false;
   bool _sending = false;
@@ -68,7 +83,14 @@ class UploadController extends Notifier<UploadQueueState> {
       },
       onDue: () => unawaited(_poll()),
     );
+    _accountId = ref.read(activeAccountIdProvider);
+    final changes = ref
+        .read(queueChangeSignalProvider)
+        .changes
+        .where((id) => id == _accountId)
+        .listen((_) => unawaited(refreshFromStore()));
     ref.onDispose(() {
+      unawaited(changes.cancel());
       schedule.dispose();
       for (final token in _cancelTokens.values) {
         token.cancel();
@@ -78,7 +100,8 @@ class UploadController extends Notifier<UploadQueueState> {
     _store = ref.read(uploadQueueStoreProvider);
     _staging = ref.read(uploadStagingStoreProvider);
     _watchedFolders = ref.read(watchedFolderStoreProvider);
-    _persisted = const [];
+    _written = {};
+    _seen = {};
     _restoring = repository == null ? null : _restore();
     return const UploadQueueState();
   }
@@ -90,28 +113,59 @@ class UploadController extends Notifier<UploadQueueState> {
     final staging = _staging;
     final stored = await _store.read();
     if (!_isCurrent(repository)) return;
-    _persisted = stored;
-    if (stored.isEmpty) return;
+    await _absorb(stored, repository, staging);
+  }
 
-    final restored = <UploadItem>[];
+  /// Takes in the changes another isolate (the background run of Watched
+  /// Folders) made to the stored queue, then goes on with what is left.
+  Future<void> refreshFromStore() async {
+    final repository = _repository;
+    final staging = _staging;
+    await _restoring;
+    if (!_isCurrent(repository) || repository == null) return;
+    final stored = await _store.read();
+    if (!_isCurrent(repository)) return;
+    await _absorb(stored, repository, staging);
+    // The background run may have given up the send lock.
+    unawaited(_sendWaiting());
+  }
+
+  /// Puts every [stored] item this controller has not seen in that form
+  /// into the queue, unless it is sending that item itself; then polls and
+  /// sends what that calls for.
+  Future<void> _absorb(
+    List<PersistedUploadItem> stored,
+    UploadRepository? repository,
+    UploadStagingStore staging,
+  ) async {
+    final taken = <UploadItem>[];
     for (final entry in stored) {
+      if (_seen[entry.id] == entry) continue;
+      _seen = {..._seen, entry.id: entry};
+      if (_written[entry.id] == entry) continue;
+      if (_cancelTokens.containsKey(entry.id)) continue;
       final path = entry.stagedPath;
       final stagedExists = path != null && await staging.exists(path);
       if (!_isCurrent(repository)) return;
-      restored.add(
+      taken.add(
         restoreUploadItem(entry, staging: staging, stagedExists: stagedExists),
       );
     }
-
-    if (!_isCurrent(repository)) return;
-    final existingIds = {for (final item in state.items) item.id};
+    if (taken.isEmpty) return;
+    final byId = {for (final item in taken) item.id: item};
+    _written = {
+      ..._written,
+      for (final item in taken) item.id: persistUploadItem(item),
+    };
+    final known = {for (final item in state.items) item.id};
     state = state.copyWith(
       items: [
-        ...state.items,
-        for (final item in restored)
-          if (!existingIds.contains(item.id)) item,
+        for (final item in state.items) byId[item.id] ?? item,
+        for (final item in taken)
+          if (!known.contains(item.id)) item,
       ],
     );
+    if (taken.any((i) => i.reachedInstance)) _documentsAdded();
     unawaited(_poll());
     unawaited(_sendWaiting());
   }
@@ -293,7 +347,7 @@ class UploadController extends Notifier<UploadQueueState> {
     SendFailedPhase(:final request?, :final error, :final afterLostAnswer) =>
       WaitingPhase(
         request,
-        afterLostAnswer: afterLostAnswer || _answerMayBeLost(error),
+        afterLostAnswer: afterLostAnswer || answerMayBeLost(error),
       ),
     _ => phase,
   };
@@ -313,27 +367,27 @@ class UploadController extends Notifier<UploadQueueState> {
     await _persist();
   }
 
-  /// The attempt that failed with [error] got no answer, so it may have
-  /// stored the file. An answer from the Instance (any HTTP status) means
-  /// it did not.
-  static bool _answerMayBeLost(Object? error) => switch (error) {
-    null => false,
-    UnreachableError() || TimeoutError() => true,
-    InstanceError() => false,
-    _ => true,
-  };
-
   Future<void> _sendWaiting() async {
     if (_sending) return;
+    if (!state.items.any((i) => i.waiting)) return;
     final repository = _repository;
     _sending = true;
+    AppLockLease? lease;
     try {
+      // The background run may be sending this queue: it says when it is
+      // done, and the files left are sent then.
+      lease = await ref
+          .read(appLocksProvider)
+          .tryHold(uploadSendLock(_accountId));
+      if (lease == null) return;
       while (_isCurrent(repository) && _schedule.isForeground) {
         final next = state.items.where((i) => i.waiting).firstOrNull;
         if (next == null) break;
+        await lease.keepAlive();
         await _send(next);
       }
     } finally {
+      await lease?.release();
       // A newer build resets the flag and may be sending already.
       if (_isCurrent(repository)) _sending = false;
     }
@@ -358,7 +412,7 @@ class UploadController extends Notifier<UploadQueueState> {
     unawaited(_persist(repository));
 
     try {
-      var result = await repository.upload(
+      final result = await repository.upload(
         request.file,
         idempotencyKey: request.idempotencyKey,
         afterLostAnswer: afterLostAnswer,
@@ -380,29 +434,12 @@ class UploadController extends Notifier<UploadQueueState> {
       _cancelTokens.remove(item.id);
       if (!_isCurrent(repository) || _item(item.id) == null) return;
 
-      // The lost attempt stored the file: the Instance names it as a
-      // duplicate of itself. Followed like any stored file.
-      if (afterLostAnswer) {
-        if (result case UploadDuplicate(:final documentId?)) {
-          result = UploadStored(documentId);
-        }
-      }
-
-      final phase = switch (result) {
-        UploadStored(:final target) when _canTrack() => ProcessingPhase(target),
-        UploadStored(:final documentId) => StoredPhase(documentId),
-        UploadDuplicate(:final documentId) => DuplicatePhase(documentId),
-        UploadRejected(:final reason) => RejectedPhase(reason),
-        UploadFailed(:final reason) => SendFailedPhase(
-          request: request,
-          reason: reason,
-          afterLostAnswer: afterLostAnswer,
-        ),
-        UploadForwarded(:final target?) when _canTrack() => ProcessingPhase(
-          target,
-        ),
-        UploadForwarded() => const ForwardedPhase(),
-      };
+      final phase = phaseAfterUpload(
+        result,
+        request,
+        afterLostAnswer: afterLostAnswer,
+        canTrack: _canTrack(),
+      );
       _update(item.id, (_) => phase);
       if (item.origin case final origin?
           when item.withPhase(phase).reachedInstance) {
@@ -421,7 +458,7 @@ class UploadController extends Notifier<UploadQueueState> {
     } on Object catch (error) {
       _cancelTokens.remove(item.id);
       if (!_isCurrent(repository) || _item(item.id) == null) return;
-      final lostAnswer = _answerMayBeLost(error);
+      final lostAnswer = answerMayBeLost(error);
       _update(
         item.id,
         (_) => !_schedule.isForeground && lostAnswer
@@ -543,12 +580,29 @@ class UploadController extends Notifier<UploadQueueState> {
     final store = _store;
     await _restoring;
     if (!_isCurrent(current) || !identical(store, _store)) return;
-    final snapshot = [for (final item in state.items) persistUploadItem(item)];
-    if (listEquals(snapshot, _persisted)) return;
+    final snapshot = {
+      for (final item in state.items) item.id: persistUploadItem(item),
+    };
+    final written = _written;
+    final changed = [
+      for (final MapEntry(key: id, value: item) in snapshot.entries)
+        if (written[id] != item) item,
+    ];
+    final removed = {
+      for (final id in written.keys)
+        if (!snapshot.containsKey(id)) id,
+    };
+    if (changed.isEmpty && removed.isEmpty) return;
+    _written = snapshot;
     try {
-      await store.write(snapshot);
-      if (_isCurrent(current)) _persisted = snapshot;
+      final stored = await store.merge(changed: changed, removed: removed);
+      if (!_isCurrent(current)) return;
+      _seen = {..._seen, for (final item in changed) item.id: item}
+        ..removeWhere((id, _) => removed.contains(id));
+      await _absorb(stored, current, _staging);
     } on Object catch (error) {
+      // Written again with the next change.
+      if (_isCurrent(current)) _written = written;
       if (ref.mounted) {
         unawaited(
           ref
