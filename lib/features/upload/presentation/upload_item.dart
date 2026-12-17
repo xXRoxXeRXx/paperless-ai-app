@@ -255,29 +255,35 @@ class UploadItem {
   /// chose.
   final UploadOrigin? origin;
 
-  /// Background runs in a row in which sending this file from a Watched
-  /// Folder failed (a network or server error); 0 for any other file.
+  /// Background runs in a row in which this file from a Watched Folder
+  /// could not be sent: the network dropped, the Instance answered with an
+  /// error, or it could not be reached. 0 for any other file.
   final int failedRuns;
 
-  /// This item in [phase].
-  UploadItem withPhase(UploadPhase phase) => UploadItem(
+  /// This item in [phase], with [failedRuns] when given.
+  UploadItem withPhase(UploadPhase phase, {int? failedRuns}) => UploadItem(
     id: id,
     fileName: fileName,
     createdAt: createdAt,
     phase: phase,
     origin: origin,
-    failedRuns: failedRuns,
+    failedRuns: failedRuns ?? this.failedRuns,
   );
 
-  /// This item with [failedRuns] set to [count].
-  UploadItem withFailedRuns(int count) => UploadItem(
-    id: id,
-    fileName: fileName,
-    createdAt: createdAt,
-    phase: phase,
-    origin: origin,
-    failedRuns: count,
-  );
+  /// What a background run sends now: a file waiting, or one from a
+  /// Watched Folder that failed and still has its staged copy. Null when
+  /// there is nothing to send.
+  ({UploadRequest request, bool afterLostAnswer})? get toSend =>
+      switch (phase) {
+        WaitingPhase(:final request, :final afterLostAnswer) => (
+          request: request,
+          afterLostAnswer: afterLostAnswer,
+        ),
+        SendFailedPhase(:final request?, :final afterLostAnswer)
+            when origin != null =>
+          (request: request, afterLostAnswer: afterLostAnswer),
+        _ => null,
+      };
 
   /// Whether the Instance holds the file: stored, handed on, or already
   /// there. Its hash then enters the upload record of a Watched Folder.

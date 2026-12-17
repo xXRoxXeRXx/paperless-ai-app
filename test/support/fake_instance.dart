@@ -29,6 +29,45 @@ part 'fake_instance/upload.dart';
 /// Archive mode of a [FakeInstance].
 enum FakeArchiveMode { builtin, paperless }
 
+/// How a fake Instance fails every upload before it keeps anything,
+/// while its other requests are answered.
+sealed class FakeUploadFailure {
+  const FakeUploadFailure();
+
+  /// The connection drops.
+  const factory FakeUploadFailure.network() = _NetworkUploadFailure;
+
+  /// The Instance answers with the HTTP 5xx [status].
+  const factory FakeUploadFailure.status(int status) = _StatusUploadFailure;
+
+  /// The answer to the upload [options] this failure gives: thrown or
+  /// returned.
+  ResponseBody answer(RequestOptions options) => switch (this) {
+    _NetworkUploadFailure() => throw DioException.connectionError(
+      requestOptions: options,
+      reason: 'Connection failed',
+      error: const SocketException('Network is unreachable'),
+    ),
+    _StatusUploadFailure(:final status) => ResponseBody.fromString(
+      '<h1>Bad Gateway</h1>',
+      status,
+      headers: {
+        Headers.contentTypeHeader: ['text/html'],
+      },
+    ),
+  };
+}
+
+final class _NetworkUploadFailure extends FakeUploadFailure {
+  const _NetworkUploadFailure();
+}
+
+final class _StatusUploadFailure extends FakeUploadFailure {
+  const _StatusUploadFailure(this.status);
+
+  final int status;
+}
+
 /// Network-level failures a [FakeInstance] can simulate. They are thrown
 /// the same way dio's real IO adapter throws them.
 enum FakeNetworkFailure { unreachable, certificate, timeout }

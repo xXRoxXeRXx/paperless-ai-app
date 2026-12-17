@@ -173,20 +173,14 @@ class UploadQueueSender {
       staging: _staging,
       stagedExists: path != null && await _staging.exists(path),
     );
-    final (request, afterLostAnswer) = switch (item.phase) {
-      WaitingPhase(:final request, :final afterLostAnswer) ||
-      SendFailedPhase(
-        request: final request?,
-        :final afterLostAnswer,
-      ) => (request, afterLostAnswer),
-      _ => (null, false),
-    };
-    if (request == null) {
+    final toSend = item.toSend;
+    if (toSend == null) {
       // The staged copy is gone: the restored item says so, and is not
       // sent again.
       await _write(item, onlyStored: true);
       return _SendOutcome.skipped;
     }
+    final (:request, :afterLostAnswer) = toSend;
 
     if (!await _write(
       item.withPhase(SendingPhase(request, afterLostAnswer: afterLostAnswer)),
@@ -218,13 +212,12 @@ class UploadQueueSender {
     }
 
     // A failed run adds one to the count; a sent file starts over.
-    final done = item
-        .withPhase(next)
-        .withFailedRuns(
-          next is SendFailedPhase && item.origin != null
-              ? item.failedRuns + 1
-              : 0,
-        );
+    final done = item.withPhase(
+      next,
+      failedRuns: next is SendFailedPhase && item.origin != null
+          ? item.failedRuns + 1
+          : 0,
+    );
     final kept = await _write(done, onlyStored: true);
     if (next is! SendFailedPhase || !kept) {
       await _deleteStaged(request.stagedPath);
@@ -234,11 +227,51 @@ class UploadQueueSender {
         (state) => state.copyWith(uploaded: {...state.uploaded, origin.sha256}),
       );
     }
-    if (done.origin case final origin?
-        when kept && done.failedRuns == UploadItem.failedRunsToNotify) {
-      onFailing((fileName: done.fileName, folderName: origin.folderName));
-    }
+    if (kept) _countFailing(done, onFailing);
     return done.reachedInstance ? _SendOutcome.sent : _SendOutcome.failed;
+  }
+
+  /// Counts a run in which the Instance could not be reached as a failed
+  /// run of every file from a Watched Folder that [waiting] gives; the
+  /// files stay as they are. Returns those that have now failed in
+  /// [UploadItem.failedRunsToNotify] runs in a row. Nothing while the app
+  /// sends the queue itself.
+  Future<List<FailingUpload>> countUnreachable({required bool metered}) async {
+    final lease = await _locks.tryHold(uploadSendLock(_accountId));
+    if (lease == null) return const [];
+    try {
+      final ids = (await waiting(metered: metered)).toSet();
+      final changed = [
+        for (final item in await _queue.read())
+          if (ids.contains(item.id) && item.origin != null)
+            item.withFailedRuns(item.failedRuns + 1),
+      ];
+      if (changed.isEmpty) return const [];
+      await _queue.merge(changed: changed, onlyStored: true);
+      _signal.notify(_accountId);
+      final failing = <FailingUpload>[];
+      for (final item in changed) {
+        if (item.failedRuns == UploadItem.failedRunsToNotify) {
+          failing.add((
+            fileName: item.fileName,
+            folderName: item.origin!.folderName,
+          ));
+        }
+      }
+      return failing;
+    } finally {
+      await lease.release();
+    }
+  }
+
+  static void _countFailing(
+    UploadItem item,
+    void Function(FailingUpload upload) onFailing,
+  ) {
+    if (item.origin case final origin?
+        when item.failedRuns == UploadItem.failedRunsToNotify) {
+      onFailing((fileName: item.fileName, folderName: origin.folderName));
+    }
   }
 
   /// Writes [item] to the queue and tells the app; false when the user

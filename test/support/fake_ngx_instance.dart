@@ -9,7 +9,7 @@ import 'package:dio/dio.dart';
 import 'package:paperless_ai/core/instance/paperless_ngx_sso.dart'
     show ssoRedirectUri;
 
-import 'fake_instance.dart' show FakeNetworkFailure;
+import 'fake_instance.dart' show FakeNetworkFailure, FakeUploadFailure;
 
 export 'fake_instance.dart' show FakeNetworkFailure;
 
@@ -2029,7 +2029,11 @@ class FakeNgxInstance implements HttpClientAdapter {
     });
   }
 
+  /// When set, every `post_document` fails this way before a task starts.
+  FakeUploadFailure? failUploads;
+
   ResponseBody _postDocument(RequestOptions options) {
+    if (failUploads case final failure?) return failure.answer(options);
     final form = options.data;
     if (form is! FormData) {
       return _json(400, {

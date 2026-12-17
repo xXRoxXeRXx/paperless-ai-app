@@ -440,7 +440,12 @@ class UploadController extends Notifier<UploadQueueState> {
         afterLostAnswer: afterLostAnswer,
         canTrack: _canTrack(),
       );
-      _update(item.id, (_) => phase);
+      // A file sent starts its count of failed runs over.
+      _update(
+        item.id,
+        (_) => phase,
+        failedRuns: phase is SendFailedPhase ? null : 0,
+      );
       if (item.origin case final origin? when item.withPhase(phase).settled) {
         unawaited(_recordUploaded(origin.sha256));
       }
@@ -659,11 +664,17 @@ class UploadController extends Notifier<UploadQueueState> {
 
   /// Moves item [id], if still queued, to the phase [change] makes of its
   /// current one.
-  void _update(String id, UploadPhase Function(UploadPhase phase) change) {
+  void _update(
+    String id,
+    UploadPhase Function(UploadPhase phase) change, {
+    int? failedRuns,
+  }) {
     state = state.copyWith(
       items: [
         for (final item in state.items)
-          item.id == id ? item.withPhase(change(item.phase)) : item,
+          item.id == id
+              ? item.withPhase(change(item.phase), failedRuns: failedRuns)
+              : item,
       ],
     );
   }

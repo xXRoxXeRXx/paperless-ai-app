@@ -5,6 +5,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
+import 'package:paperless_ai/core/credentials/credentials.dart';
+import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/upload/upload_file.dart';
 import 'package:paperless_ai/core/upload/upload_queue_store.dart';
 import 'package:paperless_ai/core/upload/watched_folder_store.dart';
@@ -16,6 +18,7 @@ import '../../support/fake_credential_store.dart';
 import '../../support/fake_folder_access.dart';
 import '../../support/fake_instance.dart';
 import '../../support/fake_local_notifications.dart';
+import '../../support/fake_ngx_instance.dart';
 import '../../support/fake_preference_store.dart';
 import '../../support/test_container.dart';
 
@@ -74,8 +77,8 @@ void main() {
       WatchedFolderRun(container, l10n: AppLocalizationsEn()).run();
 
   final failures = {
-    'the network drops': (network: true, status: null),
-    'the Instance answers 502': (network: false, status: 502),
+    'the network drops': const FakeUploadFailure.network(),
+    'the Instance answers 502': const FakeUploadFailure.status(502),
   };
   for (final MapEntry(key: name, value: failure) in failures.entries) {
     test('when $name, the file is sent again by the next run with the same '
@@ -100,6 +103,45 @@ void main() {
     });
   }
 
+  test('while the Instance cannot be reached at all, each run counts as '
+      'failed: after 3 the user is told once, and the file is sent once it '
+      'is back', () async {
+    await watch({'Letter.pdf': '%PDF letter'});
+    instance.serverErrorStatus = 502;
+
+    await run();
+    await run();
+    expect(notifications.watchedFolderAlerts, isEmpty);
+    await run();
+
+    expect(notifications.watchedFolderAlerts, hasLength(1));
+    expect(notifications.watchedFolderAlerts.single.body, contains('Letter'));
+    final waiting = (await queue().read()).single;
+    expect(waiting.kind, PersistedUploadKind.waiting);
+    expect(waiting.failedRuns, 3);
+
+    instance.serverErrorStatus = null;
+    expect((await run()).sent, 1);
+    expect((await queue().read()).single.failedRuns, 0);
+  });
+
+  test('when the answer to an upload was lost, the retry stores no second '
+      'Document', () async {
+    await watch({'Letter.pdf': '%PDF letter'});
+    final before = instance.documents.length;
+    instance.loseNextUploadAnswer = true;
+
+    expect((await run()).failed, 1);
+    expect((await run()).sent, 1);
+
+    expect(instance.documents.length, before + 1);
+    expect(uploadRecord(), {_sha('%PDF letter')});
+    expect(
+      (await queue().read()).single.kind,
+      isNot(PersistedUploadKind.duplicate),
+    );
+  });
+
   test('a file the Instance could not store is sent again too', () async {
     await watch({'Letter.pdf': '%PDF letter'});
     instance.uploadOutcome = (_) => FakeUploadOutcome.failed;
@@ -112,7 +154,7 @@ void main() {
   test('after 3 failed runs in a row the user is told once, naming the file '
       'and folder; the runs go on trying', () async {
     await watch({'Letter.pdf': '%PDF letter'});
-    instance.failUploads = (network: true, status: null);
+    instance.failUploads = const FakeUploadFailure.network();
 
     await run();
     await run();
@@ -137,7 +179,7 @@ void main() {
   test('a success after failed runs uploads the file, resets the count and '
       'tells nothing', () async {
     await watch({'Letter.pdf': '%PDF letter'});
-    instance.failUploads = (network: false, status: 503);
+    instance.failUploads = const FakeUploadFailure.status(503);
     await run();
     await run();
 
@@ -157,7 +199,7 @@ void main() {
     'several files failing in the same run share one notification',
     () async {
       await watch({'Letter.pdf': '%PDF letter', 'Invoice.pdf': '%PDF invoice'});
-      instance.failUploads = (network: true, status: null);
+      instance.failUploads = const FakeUploadFailure.network();
 
       for (var i = 0; i < 3; i++) {
         await run();
@@ -173,7 +215,7 @@ void main() {
       'folder', () async {
     await preferences.setBool('app_lock_enabled', true);
     await watch({'Letter.pdf': '%PDF letter'});
-    instance.failUploads = (network: true, status: null);
+    instance.failUploads = const FakeUploadFailure.network();
 
     for (var i = 0; i < 3; i++) {
       await run();
@@ -247,5 +289,63 @@ void main() {
     await run();
 
     expect(instance.uploads, hasLength(1));
+  });
+
+  group('on Paperless-ngx', () {
+    late FakeNgxInstance ngx;
+
+    setUp(() {
+      ngx = FakeNgxInstance();
+      container = testContainer(
+        httpAdapter: ngx,
+        store: FakeCredentialStore()
+          ..accounts = AccountList(
+            accounts: [
+              Account(
+                id: anna.id,
+                credentials: Credentials(
+                  url: InstanceUrl.parse(FakeNgxInstance.baseUrl),
+                  apiKey: FakeNgxInstance.validToken,
+                  instanceType: InstanceType.paperlessNgx,
+                ),
+              ),
+            ],
+            activeId: anna.id,
+          ),
+        folders: device,
+        accountStores: stores,
+        notifications: notifications,
+        preferences: preferences,
+      );
+    });
+
+    test('a file that failed with an error answer is sent again by the next '
+        'run', () async {
+      await watch({'Letter.pdf': '%PDF letter'});
+      ngx.failUploads = const FakeUploadFailure.status(500);
+
+      expect((await run()).failed, 1);
+      expect(ngx.uploads, isEmpty);
+
+      ngx.failUploads = null;
+      expect((await run()).sent, 1);
+      expect(ngx.uploads.single.fileName, 'Letter.pdf');
+      expect(uploadRecord(), {_sha('%PDF letter')});
+    });
+
+    test('a file of a type it refuses is never sent again', () async {
+      ngx.supportedUploadTypes.remove('application/pdf');
+      await watch({'Letter.pdf': '%PDF letter'});
+
+      await run();
+      expect((await queue().read()).single.kind, PersistedUploadKind.rejected);
+
+      ngx.supportedUploadTypes.add('application/pdf');
+      await queue().write(const []);
+      await run();
+
+      expect(ngx.uploads, isEmpty);
+      expect(uploadRecord(), {_sha('%PDF letter')});
+    });
   });
 }

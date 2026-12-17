@@ -43,10 +43,8 @@ mixin _Upload on _FakeInstanceBase, _Metadata, _Documents {
   /// lost on the way back, like a connection that drops. Resets itself.
   bool loseNextUploadAnswer = false;
 
-  /// When set, every upload fails this way before anything is stored,
-  /// while other requests are answered: the network drops, or the
-  /// Instance answers with this HTTP 5xx status.
-  ({bool network, int? status})? failUploads;
+  /// When set, every upload fails this way before anything is stored.
+  FakeUploadFailure? failUploads;
 
   /// Every upload the Instance received, in order (retries included).
   final List<FakeUpload> uploads = [];
@@ -94,17 +92,7 @@ mixin _Upload on _FakeInstanceBase, _Metadata, _Documents {
   /// repeated `Idempotency-Key` stores nothing: a file stored before is
   /// answered as `duplicate` of that Document, any other result again.
   Future<ResponseBody> _upload(RequestOptions options, FormData form) async {
-    switch (failUploads) {
-      case (network: true, status: _):
-        throw DioException.connectionError(
-          requestOptions: options,
-          reason: 'Connection failed',
-          error: const SocketException('Network is unreachable'),
-        );
-      case (network: false, status: final int status):
-        return _html(status, '<h1>Bad Gateway</h1>');
-      default:
-    }
+    if (failUploads case final failure?) return failure.answer(options);
     final fields = <String, List<String>>{};
     for (final f in form.fields) {
       (fields[f.key] ??= []).add(f.value);

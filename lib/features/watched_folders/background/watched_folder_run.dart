@@ -228,8 +228,10 @@ class WatchedFolderRun {
           complete: synced.complete,
         );
       }
-      // The Instance is out of reach: the files wait for the next run.
+      // The Instance is out of reach: the files wait for the next run,
+      // and the run counts as failed for each of them.
       if (accountCapabilities == null) {
+        failing.addAll(await sender.countUnreachable(metered: metered));
         return WatchedFolderRunResult(queued: synced.queued, complete: false);
       }
       if (waiting.isEmpty) {

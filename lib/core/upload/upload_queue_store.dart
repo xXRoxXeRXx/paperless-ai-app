@@ -120,6 +120,24 @@ class PersistedUploadItem {
   /// `UploadItem.failedRuns`.
   final int failedRuns;
 
+  /// This item with [failedRuns] set to [count].
+  PersistedUploadItem withFailedRuns(int count) => PersistedUploadItem(
+    id: id,
+    fileName: fileName,
+    kind: kind,
+    createdAtMs: createdAtMs,
+    stagedPath: stagedPath,
+    mimeType: mimeType,
+    fileLength: fileLength,
+    idempotencyKey: idempotencyKey,
+    documentId: documentId,
+    taskId: taskId,
+    errorMessage: errorMessage,
+    afterLostAnswer: afterLostAnswer,
+    origin: origin,
+    failedRuns: count,
+  );
+
   Map<String, Object?> toJson() => {
     'id': id,
     'fileName': fileName,

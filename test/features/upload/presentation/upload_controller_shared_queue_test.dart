@@ -65,8 +65,13 @@ void main() {
   UploadController controller() =>
       container.read(uploadControllerProvider.notifier);
 
-  /// Stages [name] and saves it as waiting, as the background run does.
-  Future<void> queueInBackground(String id, String name) async {
+  /// Stages [name] and saves it as waiting, as the background run does,
+  /// after [failedRuns] runs failed to send it.
+  Future<void> queueInBackground(
+    String id,
+    String name, {
+    int failedRuns = 0,
+  }) async {
     final staged = await staging.stage(id, _pdf(name));
     await store().merge(
       changed: [
@@ -84,6 +89,7 @@ void main() {
             folderName: 'Scans',
             sha256: 'abc',
           ),
+          failedRuns: failedRuns,
         ),
       ],
     );
@@ -105,6 +111,24 @@ void main() {
       expect(items().single.fileName, 'Background.pdf');
       expect(items().single.origin?.folderName, 'Scans');
       expect(instance.uploads.single.idempotencyKey, 'key-bg');
+    },
+  );
+
+  test(
+    'a file the app sends after failed runs starts its count over',
+    () async {
+      controller();
+      await queueInBackground('bg', 'Background.pdf', failedRuns: 2);
+
+      signal.notify(Account.legacyId);
+      await _eventually(
+        () async =>
+            (await store().read()).singleOrNull?.kind ==
+            PersistedUploadKind.processing,
+      );
+
+      expect(items().single.failedRuns, 0);
+      expect((await store().read()).single.failedRuns, 0);
     },
   );
 
