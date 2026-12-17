@@ -1355,6 +1355,35 @@
   "@searchNoResultsBody": {
     "description": "Document list: empty state text when search or filters match nothing."
   },
+  "savedViews": "Saved views",
+  "@savedViews": {
+    "description": "Document list: tooltip of the button that opens the Saved Views, and the title of their sheet."
+  },
+  "savedViewShared": "Shared",
+  "@savedViewShared": {
+    "description": "Saved Views sheet: supporting line of a view shared with a Library."
+  },
+  "savedViewUnsupported": "Uses filters the app cannot apply yet",
+  "@savedViewUnsupported": {
+    "description": "Saved Views sheet: supporting line of a view the app cannot open, because it uses filters the app does not translate."
+  },
+  "savedViewPinned": "In navigation",
+  "@savedViewPinned": {
+    "description": "Saved Views sheet: label for screen readers of the icon of a view put in the navigation or sidebar in the web interface."
+  },
+  "savedViewChip": "View: {name}",
+  "@savedViewChip": {
+    "description": "Document list: active chip naming the open Saved View; removing it returns to the earlier filters.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "savedViewLeave": "Leave view",
+  "@savedViewLeave": {
+    "description": "Document list: tooltip of the remove button of the open Saved View's chip."
+  },
   "filterOpen": "Filters",
   "@filterOpen": {
     "description": "Document list: tooltip of the button that opens the filters."

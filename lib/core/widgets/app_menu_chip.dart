@@ -15,6 +15,7 @@ class AppMenuChip<T> extends StatelessWidget {
     required this.options,
     required this.selected,
     required this.onSelected,
+    this.enabled = true,
   }) : assert(options.isNotEmpty, 'AppMenuChip requires at least one option');
 
   final IconData icon;
@@ -22,6 +23,10 @@ class AppMenuChip<T> extends StatelessWidget {
   final List<AppMenuOption<T>> options;
   final T selected;
   final ValueChanged<T> onSelected;
+
+  /// False shows the chip disabled, such as while something else decides
+  /// the list.
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +41,7 @@ class AppMenuChip<T> extends StatelessWidget {
         tooltip: tooltip,
         selected: selectedIndex > 0,
         showCheckmark: false,
-        onSelected: (_) => toggle(),
+        onSelected: enabled ? (_) => toggle() : null,
         avatar: Icon(icon),
         label: Row(
           mainAxisSize: MainAxisSize.min,

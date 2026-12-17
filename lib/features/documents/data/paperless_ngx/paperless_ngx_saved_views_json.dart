@@ -1,0 +1,149 @@
+import '../saved_view.dart';
+
+// How the Paperless-ngx API writes Saved Views (`GET /api/saved_views/`),
+// and how their filter rules translate into the query parameters of
+// `GET /api/documents/`. Built from the API: the `rule_type` choices of a
+// saved view's filter rules and the filters of the Document list.
+
+/// How the rules of one type go into the query.
+enum _Combine {
+  /// One rule: its value is the parameter's value.
+  single,
+
+  /// One rule per id: the ids, joined with commas, are the value.
+  ids,
+}
+
+/// The parameter of `GET /api/documents/` a filter rule type stands for.
+/// Types left out (owners, custom field presence, mime type, duplicates,
+/// "has any tag", "does not have ASN") are not applied by the app yet: a
+/// view using one is listed but not opened.
+const _ruleParameters = <int, (String, _Combine)>{
+  0: ('title__icontains', _Combine.single),
+  1: ('content__icontains', _Combine.single),
+  2: ('archive_serial_number', _Combine.single),
+  3: ('correspondent__id', _Combine.single),
+  4: ('document_type__id', _Combine.single),
+  5: ('is_in_inbox', _Combine.single),
+  6: ('tags__id__all', _Combine.ids),
+  8: ('created__lt', _Combine.single),
+  9: ('created__gt', _Combine.single),
+  10: ('created__year', _Combine.single),
+  11: ('created__month', _Combine.single),
+  12: ('created__day', _Combine.single),
+  13: ('added__date__lt', _Combine.single),
+  14: ('added__date__gt', _Combine.single),
+  15: ('modified__date__lt', _Combine.single),
+  16: ('modified__date__gt', _Combine.single),
+  17: ('tags__id__none', _Combine.ids),
+  19: ('title_content', _Combine.single),
+  20: ('query', _Combine.single),
+  21: ('more_like_id', _Combine.single),
+  22: ('tags__id__in', _Combine.ids),
+  23: ('archive_serial_number__gt', _Combine.single),
+  24: ('archive_serial_number__lt', _Combine.single),
+  25: ('storage_path__id', _Combine.single),
+  26: ('correspondent__id__in', _Combine.ids),
+  27: ('correspondent__id__none', _Combine.ids),
+  28: ('document_type__id__in', _Combine.ids),
+  29: ('document_type__id__none', _Combine.ids),
+  30: ('storage_path__id__in', _Combine.ids),
+  31: ('storage_path__id__none', _Combine.ids),
+  42: ('custom_field_query', _Combine.single),
+  43: ('created__lte', _Combine.single),
+  44: ('created__gte', _Combine.single),
+  45: ('added__date__lte', _Combine.single),
+  46: ('added__date__gte', _Combine.single),
+  48: ('title_search', _Combine.single),
+  49: ('text', _Combine.single),
+};
+
+/// Rule types whose value is the id of a tag, correspondent, document
+/// type, storage path or Document.
+const _idRuleTypes = {3, 4, 6, 17, 21, 22, 25, 26, 27, 28, 29, 30, 31};
+
+/// One entry of `GET /api/saved_views/`; null when [json] has no id or
+/// name.
+///
+/// It is pinned when the view itself says so (`show_in_sidebar`, API v9)
+/// or, from API v10 on, when [sidebarViewIds] (the user's UI settings)
+/// name it. Its rules become [SavedView.parameters]
+/// ([paperlessNgxSavedViewParameters]).
+SavedView? parsePaperlessNgxSavedView(
+  Object? json, {
+  Set<int> sidebarViewIds = const {},
+}) {
+  if (json is! Map) return null;
+  final id = json['id'];
+  final name = json['name'];
+  if (id is! int || name is! String || name.trim().isEmpty) return null;
+  final sortField = json['sort_field'];
+  return SavedView(
+    id: id,
+    name: name.trim(),
+    parameters: paperlessNgxSavedViewParameters(
+      json['filter_rules'],
+      sortField: sortField is String ? sortField : null,
+      sortReverse: json['sort_reverse'] == true,
+    ),
+    pinned: json['show_in_sidebar'] == true || sidebarViewIds.contains(id),
+  );
+}
+
+/// Whether the views of `GET /api/saved_views/` say themselves whether
+/// they are in the sidebar: API v9 does, v10 keeps it in the UI settings.
+bool paperlessNgxSavedViewsCarrySidebar(List<Object?> views) =>
+    views.every((view) => view is Map && view.containsKey('show_in_sidebar'));
+
+/// The ids of the views in the sidebar, from the `settings` of
+/// `GET /api/ui_settings/` (API v10: `saved_views.sidebar_views_visible_ids`).
+Set<int> parsePaperlessNgxSidebarViewIds(Object? uiSettings) {
+  final settings = uiSettings is Map ? uiSettings['settings'] : null;
+  final views = settings is Map ? settings['saved_views'] : null;
+  final ids = views is Map ? views['sidebar_views_visible_ids'] : null;
+  return {
+    if (ids is List)
+      for (final id in ids)
+        if (id is int) id else if (id is String) ?int.tryParse(id),
+  };
+}
+
+/// The query parameters of `GET /api/documents/` for a view's [rules]
+/// (`filter_rules`) and its sort: `ordering` is [sortField], with a minus
+/// when [sortReverse]. Null when a rule cannot be applied: a type the app
+/// does not translate, a rule without a value, an id that is no number, or
+/// a rule type that takes one value given more than once.
+Map<String, String>? paperlessNgxSavedViewParameters(
+  Object? rules, {
+  String? sortField,
+  bool sortReverse = false,
+}) {
+  if (rules is! List) return null;
+  final values = <int, List<String>>{};
+  for (final rule in rules) {
+    if (rule is! Map) return null;
+    final type = rule['rule_type'];
+    final value = rule['value'];
+    if (type is! int || !_ruleParameters.containsKey(type)) return null;
+    final text = switch (value) {
+      String() => value.trim(),
+      int() => '$value',
+      _ => null,
+    };
+    if (text == null || text.isEmpty) return null;
+    if (_idRuleTypes.contains(type) && int.tryParse(text) == null) {
+      return null;
+    }
+    (values[type] ??= []).add(text);
+  }
+  final parameters = <String, String>{
+    if (sortField case final field? when field.trim().isNotEmpty)
+      'ordering': '${sortReverse ? '-' : ''}${field.trim()}',
+  };
+  for (final MapEntry(key: type, value: texts) in values.entries) {
+    final (name, combine) = _ruleParameters[type]!;
+    if (combine == _Combine.single && texts.length > 1) return null;
+    parameters[name] = texts.join(',');
+  }
+  return parameters;
+}

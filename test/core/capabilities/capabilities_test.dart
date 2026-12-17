@@ -64,6 +64,30 @@ void main() {
     expect(caps.libraries, isEmpty);
   });
 
+  group('Saved Views', () {
+    test('a key with a user may read them', () async {
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canReadSavedViews, isTrue);
+    });
+
+    test('a key without a user has none', () async {
+      useKey(const FakeApiKey.legacy());
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canReadSavedViews, isFalse);
+    });
+
+    test('a key that may not read Documents cannot open them', () async {
+      useKey(const FakeApiKey(scopes: {'upload'}));
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canReadSavedViews, isFalse);
+    });
+  });
+
   for (final mode in FakeArchiveMode.values) {
     test(
       'a read-only key in ${mode.name} may neither chat nor upload',

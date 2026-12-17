@@ -7,6 +7,7 @@ import '../../../core/widgets/app_menu_button.dart';
 import '../../../core/widgets/app_menu_chip.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'document_list_controller.dart';
+import 'saved_views_controller.dart';
 
 /// Picks one Library or all readable ones above the Document list.
 ///
@@ -15,7 +16,8 @@ import 'document_list_controller.dart';
 /// the key may read and changes the list (and the keyword search, which
 /// shares the query) through `documentQueryProvider` (`libraryId`). A
 /// change of Library drops the tag, correspondent and type filters, whose
-/// ids are only unique within one Library.
+/// ids are only unique within one Library. Disabled while a Saved View is
+/// open, since the view decides which Libraries it shows.
 class LibraryScopeBar extends ConsumerWidget {
   const LibraryScopeBar({super.key});
 
@@ -32,6 +34,7 @@ class LibraryScopeBar extends ConsumerWidget {
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: AppMenuChip<int?>(
+        enabled: ref.watch(openSavedViewProvider) == null,
         icon: Icons.folder_copy_outlined,
         tooltip: l10n.libraryFilterTooltip,
         selected: selected,

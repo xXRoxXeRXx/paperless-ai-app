@@ -12,10 +12,14 @@ import '../data/document.dart';
 import '../data/document_metadata.dart';
 import '../data/document_query.dart';
 import '../data/documents_repository.dart';
+import '../data/saved_view.dart';
 import 'document_sort_preference.dart';
+import 'saved_views_controller.dart';
 
 /// Holds the [DocumentQuery] the list shows. Sort, search, filters and
 /// Library selection change it here; the list reloads on every change.
+/// A change leaves an open Saved View ([openSavedViewProvider]): the list
+/// shows the query again.
 class DocumentQueryController extends Notifier<DocumentQuery> {
   @override
   DocumentQuery build() {
@@ -35,9 +39,12 @@ class DocumentQueryController extends Notifier<DocumentQuery> {
     return DocumentQuery(sort: stored ?? DocumentSort.newestCreated);
   }
 
-  /// Replaces the query with what [change] makes of it.
-  void update(DocumentQuery Function(DocumentQuery query) change) =>
-      state = change(state);
+  /// Replaces the query with what [change] makes of it, leaving an open
+  /// Saved View.
+  void update(DocumentQuery Function(DocumentQuery query) change) {
+    ref.read(openSavedViewProvider.notifier).close();
+    state = change(state);
+  }
 
   /// Sorts the list by [sort] and keeps it for the next app start.
   void setSort(DocumentSort sort) {
@@ -108,17 +115,20 @@ final documentPageSizeProvider = Provider<int>(
 /// The loaded part of the Document list.
 typedef DocumentListState = CursorListState<DocumentRow>;
 
-/// The Document list for the current [documentQueryProvider]: the first
-/// page on build, more with [loadMore], a fresh start with [refresh].
-/// A query change rebuilds it, dropping a page that was loading.
+/// The Document list for the current [documentQueryProvider], or for the
+/// open Saved View ([openSavedViewProvider]) instead: the first page on
+/// build, more with [loadMore], a fresh start with [refresh]. A change of
+/// either rebuilds it, dropping a page that was loading.
 class DocumentListController extends CursorListController<DocumentRow> {
   DocumentsRepository? _repository;
   DocumentQuery _query = const DocumentQuery();
+  SavedView? _view;
 
   @override
   Future<DocumentListState> build() {
     _repository = ref.watch(documentsRepositoryProvider);
     _query = ref.watch(documentQueryProvider);
+    _view = ref.watch(openSavedViewProvider);
     // Load once, in the stored sort order: until it is read the list stays
     // loading, and the query's update to it rebuilds this.
     final sortLoading = ref.watch(
@@ -132,11 +142,11 @@ class DocumentListController extends CursorListController<DocumentRow> {
   Future<CursorPage<DocumentRow>> fetchPage(String? cursor) async {
     final repository = _repository;
     if (repository == null) return const CursorPage(items: []);
-    return repository.fetchPage(
-      _query,
-      cursor: cursor,
-      limit: ref.read(documentPageSizeProvider),
-    );
+    final limit = ref.read(documentPageSizeProvider);
+    if (_view case final view?) {
+      return repository.fetchSavedViewPage(view, cursor: cursor, limit: limit);
+    }
+    return repository.fetchPage(_query, cursor: cursor, limit: limit);
   }
 
   @override

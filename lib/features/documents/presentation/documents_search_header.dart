@@ -8,6 +8,7 @@ import '../../../core/widgets/app_search_field.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../shell/presentation/app_shell.dart';
 import 'document_list_controller.dart';
+import 'saved_views_controller.dart';
 import 'semantic_search_controller.dart';
 import 'semantic_search_sheet.dart';
 
@@ -81,7 +82,9 @@ class DocumentsSearchHeader extends ConsumerStatefulWidget {
 
 class _DocumentsSearchHeaderState extends ConsumerState<DocumentsSearchHeader> {
   late final TextEditingController _text = TextEditingController(
-    text: ref.read(documentQueryProvider).text,
+    text: ref.read(openSavedViewProvider) == null
+        ? ref.read(documentQueryProvider).text
+        : '',
   );
 
   final _focus = FocusNode();
@@ -135,6 +138,12 @@ class _DocumentsSearchHeaderState extends ConsumerState<DocumentsSearchHeader> {
       if (_text.text.trim() != text) {
         _text.text = text;
       }
+    });
+    // An open Saved View is not searched: the field shows no words while
+    // it is open, and the earlier ones again once it is left. Searching
+    // leaves the view.
+    ref.listen(openSavedViewProvider, (_, view) {
+      _text.text = view == null ? ref.read(documentQueryProvider).text : '';
     });
     ref.listen(documentsSearchDraftProvider, (_, _) {
       final picked = ref

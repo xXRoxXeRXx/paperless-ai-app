@@ -30,6 +30,8 @@ import 'document_view_mode.dart';
 import 'documents_search_header.dart';
 import 'library_scope_bar.dart';
 import 'recent_searches.dart';
+import 'saved_views_controller.dart';
+import 'saved_views_sheet.dart';
 import 'semantic_search_controller.dart';
 
 /// The Document list and the Document opened from it.
@@ -209,6 +211,7 @@ class _DocumentListPane extends ConsumerWidget {
     final overlayStyle = edgeToEdgeOverlayStyle(Theme.of(context).brightness);
     final multiselect = ref.watch(documentMultiselectProvider);
     final caps = ref.watch(capabilitiesProvider).current;
+    final viewOpen = ref.watch(openSavedViewProvider) != null;
     final loadedItems = ref.watch(
       documentListProvider.select((s) => s.value?.items),
     );
@@ -361,7 +364,11 @@ class _DocumentListPane extends ConsumerWidget {
           child: AppRefresh(
             edgeOffset: statusBarHeight,
             enabled: !multiselect.isActive,
-            onRefresh: () => ref.read(documentListProvider.notifier).refresh(),
+            onRefresh: () {
+              // A view just made in the web interface shows up too.
+              ref.invalidate(savedViewsProvider);
+              return ref.read(documentListProvider.notifier).refresh();
+            },
             child: CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
@@ -399,13 +406,17 @@ class _DocumentListPane extends ConsumerWidget {
                                 crossAxisAlignment: CrossAxisAlignment.center,
                                 children: [
                                   const Expanded(child: LibraryScopeBar()),
+                                  const SavedViewsButton(),
                                   const DocumentViewToggleButton(),
                                   const DocumentSortButton(),
                                   AppIconButton(
                                     icon: Icons.tune,
                                     tooltip: l10n.filterOpen,
-                                    onPressed: () =>
-                                        showDocumentFilterSheet(context),
+                                    // A Saved View decides the filters.
+                                    onPressed: viewOpen
+                                        ? null
+                                        : () =>
+                                              showDocumentFilterSheet(context),
                                   ),
                                 ],
                               ),

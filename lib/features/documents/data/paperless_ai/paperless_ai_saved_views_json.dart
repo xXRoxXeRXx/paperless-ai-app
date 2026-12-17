@@ -1,0 +1,46 @@
+import '../saved_view.dart';
+
+// How the Paperless-AI API writes Saved Views (`GET /api/saved-views`).
+
+/// The query parameters the client adds itself for paging; a view's filter
+/// never sets them.
+const _pagingParameters = {'cursor', 'limit'};
+
+/// One entry of `GET /api/saved-views`; null when [json] has no id or name.
+///
+/// Its `filter` holds the parameters of `GET /api/documents`, `sort`
+/// included, each as text; they are kept as they are, whether the app has
+/// a filter of its own for them or not. A filter with a value that is no
+/// text, number or yes/no cannot be sent as it is stored, so the view is
+/// listed without [SavedView.parameters].
+SavedView? parsePaperlessAiSavedView(Object? json) {
+  if (json is! Map) return null;
+  final id = json['id'];
+  final name = json['name'];
+  if (id is! int || name is! String || name.trim().isEmpty) return null;
+  return SavedView(
+    id: id,
+    name: name.trim(),
+    parameters: _parameters(json['filter']),
+    pinned: json['inNavigation'] == true,
+    shared: json['shared'] == true,
+  );
+}
+
+Map<String, String>? _parameters(Object? filter) {
+  if (filter == null) return const {};
+  if (filter is! Map) return null;
+  final parameters = <String, String>{};
+  for (final MapEntry(:key, :value) in filter.entries) {
+    if (key is! String || _pagingParameters.contains(key)) continue;
+    switch (value) {
+      case null:
+        continue;
+      case String() || num() || bool():
+        parameters[key] = '$value';
+      default:
+        return null;
+    }
+  }
+  return parameters;
+}

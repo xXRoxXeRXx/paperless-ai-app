@@ -41,7 +41,31 @@ const allNgxDocumentPermissions = {
   'add_sharelink',
   'delete_sharelink',
   'view_paperlesstask',
+  'view_savedview',
 };
+
+/// One Saved View of a [FakeNgxInstance]: [rules] are its `filter_rules`
+/// as `(rule_type, value)` pairs.
+class FakeNgxSavedView {
+  const FakeNgxSavedView({
+    required this.id,
+    required this.name,
+    this.rules = const [],
+    this.sortField = 'created',
+    this.sortReverse = true,
+    this.showInSidebar = false,
+  });
+
+  final int id;
+  final String name;
+  final List<(int, String?)> rules;
+  final String? sortField;
+  final bool sortReverse;
+
+  /// `show_in_sidebar`, which the view carries up to API v9; from v10 on
+  /// it lives in the UI settings (`saved_views.sidebar_views_visible_ids`).
+  final bool showInSidebar;
+}
 
 /// One Share Link of a [FakeNgxInstance].
 class FakeNgxShareLink {
@@ -363,6 +387,9 @@ class FakeNgxInstance implements HttpClientAdapter {
   List<FakeNgxItem> documentTypes = [];
   List<FakeNgxItem> storagePaths = [];
   List<FakeNgxItem> customFields = [];
+
+  /// The Saved Views `GET /api/saved_views/` lists.
+  List<FakeNgxSavedView> savedViews = [];
 
   /// Custom Field ids whose values a Document `PATCH` refuses whatever
   /// they are, as a server-side rule the app cannot check beforehand.
@@ -911,6 +938,33 @@ class FakeNgxInstance implements HttpClientAdapter {
     _NgxRoute('GET', r'/api/ui_settings/', null, (f, o, m, u) => f._ui(u)),
     _NgxRoute(
       'GET',
+      r'/api/saved_views/',
+      'view_savedview',
+      (f, o, m, u) => f._page(o, [
+        for (final view in f.savedViews)
+          {
+            'id': view.id,
+            'name': view.name,
+            if (f._servedApiVersion < 10) ...{
+              'show_on_dashboard': false,
+              'show_in_sidebar': view.showInSidebar,
+            },
+            'sort_field': view.sortField,
+            'sort_reverse': view.sortReverse,
+            'filter_rules': [
+              for (final (type, value) in view.rules)
+                {'rule_type': type, 'value': value},
+            ],
+            'page_size': null,
+            'display_mode': null,
+            'display_fields': null,
+            'owner': u.id,
+            'user_can_change': true,
+          },
+      ]),
+    ),
+    _NgxRoute(
+      'GET',
       r'/api/documents/',
       'view_document',
       (f, o, m, u) => f._documentList(o),
@@ -1201,6 +1255,10 @@ class FakeNgxInstance implements HttpClientAdapter {
         (params[to] == null || value.compareTo(params[to]!) <= 0);
     final query = params['query']?.trim().toLowerCase() ?? '';
     final allTags = ids('tags__id__all');
+    final anyTags = ids('tags__id__in');
+    final noTags = ids('tags__id__none');
+    final notCorrespondents = ids('correspondent__id__none');
+    final titleContains = params['title__icontains']?.toLowerCase();
     final correspondents = ids('correspondent__id__in');
     final types = ids('document_type__id__in');
     final paths = ids('storage_path__id__in');
@@ -1214,6 +1272,15 @@ class FakeNgxInstance implements HttpClientAdapter {
                 d.title.toLowerCase().contains(query) ||
                 d.content.toLowerCase().contains(query)) &&
             allTags.every(d.tags.contains) &&
+            (anyTags.isEmpty || d.tags.any(anyTags.contains)) &&
+            !d.tags.any(noTags.contains) &&
+            !notCorrespondents.contains(d.correspondent) &&
+            (titleContains == null ||
+                d.title.toLowerCase().contains(titleContains)) &&
+            (params['created__gt'] == null ||
+                d.created.compareTo(params['created__gt']!) > 0) &&
+            (params['created__lt'] == null ||
+                d.created.compareTo(params['created__lt']!) < 0) &&
             (correspondents.isEmpty ||
                 correspondents.contains(d.correspondent)) &&
             (types.isEmpty || types.contains(d.documentType)) &&

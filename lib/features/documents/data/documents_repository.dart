@@ -17,6 +17,7 @@ import 'document_query.dart';
 import 'document_update.dart';
 import 'paperless_ai/paperless_ai_documents_repository.dart';
 import 'paperless_ngx/paperless_ngx_documents_repository.dart';
+import 'saved_view.dart';
 
 /// Reads and changes the Documents of the Instance: list pages, details,
 /// metadata names, counts, files and thumbnails. One implementation per
@@ -37,6 +38,21 @@ abstract interface class DocumentsRepository {
     String? cursor,
     int limit = pageSize,
   });
+
+  /// One page of the Documents Saved View [view] shows, filtered and
+  /// sorted as the view says; the app's own [DocumentQuery] plays no part.
+  /// Pass the previous page's [CursorPage.nextCursor] as [cursor] with the
+  /// same [view]. [view] must [SavedView.canOpen].
+  Future<CursorPage<DocumentRow>> fetchSavedViewPage(
+    SavedView view, {
+    String? cursor,
+    int limit = pageSize,
+  });
+
+  /// The Saved Views the Instance has for the user: their own and those
+  /// shared with them, in the Instance's order. Empty when the user may
+  /// not read any.
+  Future<List<SavedView>> fetchSavedViews();
 
   /// The names of tags, correspondents and document types, and the Custom
   /// Field definitions.

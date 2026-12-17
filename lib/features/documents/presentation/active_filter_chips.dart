@@ -8,14 +8,29 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../data/document_query.dart';
 import 'document_filters.dart';
 import 'document_list_controller.dart';
+import 'saved_views_controller.dart';
 
 /// The active filters as chips; removing one drops only that filter.
+/// While a Saved View is open, its name is the only chip instead, since
+/// the view decides the filters: removing it returns to the filters the
+/// user had before.
 class ActiveFilterChips extends ConsumerWidget {
   const ActiveFilterChips({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final view = ref.watch(openSavedViewProvider);
+    if (view != null) {
+      return _row([
+        AppInputChip(
+          key: const ValueKey('saved-view-chip'),
+          label: l10n.savedViewChip(view.name),
+          removeTooltip: l10n.savedViewLeave,
+          onRemoved: ref.read(openSavedViewProvider.notifier).close,
+        ),
+      ]);
+    }
     final query = ref.watch(documentQueryProvider);
     final chips = _chips(
       context,
@@ -28,25 +43,30 @@ class ActiveFilterChips extends ConsumerWidget {
     void update(DocumentQuery Function(DocumentQuery q) change) =>
         ref.read(documentQueryProvider.notifier).update(change);
 
-    return SizedBox(
-      height: AppSpacingTokens.xxl,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacingTokens.md),
-        children: [
-          for (final chip in chips)
-            Padding(
-              padding: const EdgeInsets.only(right: AppSpacingTokens.sm),
-              child: AppInputChip(
-                label: chip.label,
-                removeTooltip: l10n.filterRemove,
-                onRemoved: () => update(chip.remove),
-              ),
-            ),
-        ],
-      ),
-    );
+    return _row([
+      for (final chip in chips)
+        AppInputChip(
+          label: chip.label,
+          removeTooltip: l10n.filterRemove,
+          onRemoved: () => update(chip.remove),
+        ),
+    ]);
   }
+
+  static Widget _row(List<Widget> chips) => SizedBox(
+    height: AppSpacingTokens.xxl,
+    child: ListView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacingTokens.md),
+      children: [
+        for (final chip in chips)
+          Padding(
+            padding: const EdgeInsets.only(right: AppSpacingTokens.sm),
+            child: chip,
+          ),
+      ],
+    ),
+  );
 
   static List<_Chip> _chips(
     BuildContext context,

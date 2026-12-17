@@ -17,9 +17,11 @@ import '../document_metadata.dart';
 import '../document_query.dart';
 import '../document_update.dart';
 import '../documents_repository.dart';
+import '../saved_view.dart';
 import '../../../metadata/data/metadata_repository.dart';
 import '../../../metadata/data/paperless_ngx/paperless_ngx_metadata_repository.dart';
 import 'paperless_ngx_documents_json.dart';
+import 'paperless_ngx_saved_views_json.dart';
 
 /// [DocumentsRepository] of a Paperless-ngx Instance, through
 /// [PaperlessNgxClient].
@@ -60,6 +62,56 @@ class PaperlessNgxDocumentsRepository implements DocumentsRepository {
       'fields': paperlessNgxDocumentRowFields,
     },
   );
+
+  /// `GET /api/documents/` with the parameters the view's rules stand for.
+  @override
+  Future<CursorPage<DocumentRow>> fetchSavedViewPage(
+    SavedView view, {
+    String? cursor,
+    int limit = DocumentsRepository.pageSize,
+  }) => _client.getPage(
+    '/api/documents/',
+    parseItem: parsePaperlessNgxDocumentRow,
+    cursor: cursor,
+    limit: limit,
+    query: {...view.parameters!, 'fields': paperlessNgxDocumentRowFields},
+  );
+
+  /// Every page of `GET /api/saved_views/`; empty without the permission
+  /// to view them. From API v10 on, which views are in the sidebar is in
+  /// the user's UI settings (`GET /api/ui_settings/`), read only then.
+  @override
+  Future<List<SavedView>> fetchSavedViews() async {
+    final List<Object?> views;
+    try {
+      views = await _client.getAllPages(
+        '/api/saved_views/',
+        parseItem: (json) => json,
+        quiet: true,
+      );
+    } on ForbiddenError {
+      return const [];
+    }
+    final sidebar = views.isEmpty || paperlessNgxSavedViewsCarrySidebar(views)
+        ? const <int>{}
+        : await _sidebarViewIds();
+    return [
+      for (final view in views)
+        ?parsePaperlessNgxSavedView(view, sidebarViewIds: sidebar),
+    ];
+  }
+
+  /// The views in the user's sidebar; none when the UI settings cannot be
+  /// read, which only changes their order.
+  Future<Set<int>> _sidebarViewIds() async {
+    try {
+      return parsePaperlessNgxSidebarViewIds(
+        await _client.getJson('/api/ui_settings/', quiet: true),
+      );
+    } on InstanceError {
+      return const {};
+    }
+  }
 
   /// Every page of `/api/tags/`, `/api/correspondents/`,
   /// `/api/document_types/`, `/api/storage_paths/` and

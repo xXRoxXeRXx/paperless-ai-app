@@ -144,6 +144,9 @@ const ngxDeleteDocumentPermission = 'delete_document';
 /// consuming an upload.
 const ngxViewTaskPermission = 'view_paperlesstask';
 
+/// `view_savedview`: may read the Saved Views.
+const ngxViewSavedViewPermission = 'view_savedview';
+
 /// `view_sharelink`, `add_sharelink`,
 /// `delete_sharelink`: may list, create and revoke Share Links.
 const ngxViewShareLinkPermission = 'view_sharelink';

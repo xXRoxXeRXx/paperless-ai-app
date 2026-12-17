@@ -19,6 +19,7 @@ part 'fake_instance/documents.dart';
 part 'fake_instance/downloads.dart';
 part 'fake_instance/metadata.dart';
 part 'fake_instance/notes.dart';
+part 'fake_instance/saved_views.dart';
 part 'fake_instance/session.dart';
 part 'fake_instance/share_links.dart';
 part 'fake_instance/trash.dart';
@@ -48,6 +49,7 @@ class FakeInstance extends _FakeInstanceBase
         _Downloads,
         _DocumentEdits,
         _Notes,
+        _SavedViews,
         _ShareLinks,
         _Trash,
         _Upload,
@@ -269,6 +271,7 @@ class FakeInstance extends _FakeInstanceBase
     ..._downloadRoutes,
     ..._documentEditRoutes,
     ..._noteRoutes,
+    ..._savedViewRoutes,
     ..._shareLinkRoutes,
     ..._trashRoutes,
     ..._uploadRoutes,

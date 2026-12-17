@@ -520,6 +520,31 @@ void main() {
     );
   });
 
+  test('Saved Views follow view_savedview', () {
+    Capabilities withPermissions(Set<String> permissions) =>
+        Capabilities.deriveNgx(
+          PaperlessNgxProfile(
+            user: const SessionUser(username: 'casey'),
+            permissions: {ngxViewDocumentPermission, ...permissions},
+          ),
+        );
+
+    expect(withPermissions({}).canReadSavedViews, isFalse);
+    expect(
+      withPermissions({ngxViewSavedViewPermission}).canReadSavedViews,
+      isTrue,
+    );
+    expect(
+      Capabilities.deriveNgx(
+        const PaperlessNgxProfile(
+          user: SessionUser(username: 'admin'),
+          isSuperuser: true,
+        ),
+      ).canReadSavedViews,
+      isTrue,
+    );
+  });
+
   test('the Instance Type decides which functions exist at all', () {
     expect(InstanceType.paperlessAi.hasChat, isTrue);
     expect(InstanceType.paperlessAi.hasCalendar, isTrue);

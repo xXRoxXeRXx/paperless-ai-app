@@ -33,6 +33,7 @@ class AppMenuButton<T> extends StatelessWidget {
     required this.options,
     required this.selected,
     required this.onSelected,
+    this.enabled = true,
   });
 
   final IconData icon;
@@ -40,6 +41,10 @@ class AppMenuButton<T> extends StatelessWidget {
   final List<AppMenuOption<T>> options;
   final T selected;
   final ValueChanged<T> onSelected;
+
+  /// False shows the button disabled, such as while something else
+  /// decides the choice.
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -52,7 +57,7 @@ class AppMenuButton<T> extends StatelessWidget {
         focusNode: focusNode,
         icon: Icon(icon),
         tooltip: tooltip,
-        onPressed: toggle,
+        onPressed: enabled ? toggle : null,
       ),
     );
   }

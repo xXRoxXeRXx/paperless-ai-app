@@ -41,6 +41,8 @@ mixin _Documents on _FakeInstanceBase {
     'createdTo',
     'addedFrom',
     'addedTo',
+    'modifiedFrom',
+    'cf',
   };
 
   /// `GET /api/documents` with filters, sort and cursor paging. Built-in
@@ -158,7 +160,9 @@ mixin _Documents on _FakeInstanceBase {
                     : '${d.storagePath}' == storagePath)) &&
             (libraries.isEmpty || libraries.contains(_libraryOf(d))) &&
             _inRange(d.created, query['createdFrom'], query['createdTo']) &&
-            _inRange(d.added, query['addedFrom'], query['addedTo']))
+            _inRange(d.added, query['addedFrom'], query['addedTo']) &&
+            // Rows report `added` as their `modified`, too.
+            _inRange(d.added, query['modifiedFrom'], null))
           (i, d),
     ];
     final sort = query['sort'] ?? (text.isEmpty ? '-created' : 'relevance');
@@ -167,7 +171,7 @@ mixin _Documents on _FakeInstanceBase {
     int compare((int, FakeDocument) a, (int, FakeDocument) b) {
       final order = switch (field) {
         'created' => (a.$2.created ?? '').compareTo(b.$2.created ?? ''),
-        'added' => (a.$2.added ?? '').compareTo(b.$2.added ?? ''),
+        'added' || 'modified' => (a.$2.added ?? '').compareTo(b.$2.added ?? ''),
         'title' => a.$2.title.toLowerCase().compareTo(b.$2.title.toLowerCase()),
         _ => 0,
       };

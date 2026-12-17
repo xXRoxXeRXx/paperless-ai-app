@@ -57,6 +57,10 @@ _Avoid_: Alert, push notification, deadline notification
 A secret, public URL through which people without an account may open one Document of the Built-in Archive, until it expires or is revoked.
 _Avoid_: Public link, share URL
 
+**Saved View**:
+A named filter and sort order for the Document list, stored on the Instance for a user (on Paperless-AI optionally shared with a Library), and opened in the app as a filtered Document list. The app sends its filter as the Instance stores it, never combined with the app's own filters or search.
+_Avoid_: Saved filter, saved search, smart folder
+
 **Processing Status**:
 Whether an uploaded Document is still pending, processed, failed or skipped on the Instance.
 _Avoid_: Upload state, OCR state

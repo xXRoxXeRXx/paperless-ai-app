@@ -5,8 +5,10 @@ import '../../../core/widgets/app_menu_button.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/document_query.dart';
 import 'document_list_controller.dart';
+import 'saved_views_controller.dart';
 
 /// Sort menu of the Document list: created, added or title, both ways.
+/// Disabled while a Saved View is open, since the view decides the order.
 class DocumentSortButton extends ConsumerWidget {
   const DocumentSortButton({super.key});
 
@@ -14,6 +16,7 @@ class DocumentSortButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final selected = ref.watch(documentQueryProvider.select((q) => q.sort));
+    final viewOpen = ref.watch(openSavedViewProvider) != null;
     AppMenuOption<DocumentSort> option(
       DocumentSortField field, {
       required bool descending,
@@ -27,6 +30,7 @@ class DocumentSortButton extends ConsumerWidget {
       icon: Icons.sort,
       tooltip: l10n.documentsSort,
       selected: selected,
+      enabled: !viewOpen,
       onSelected: ref.read(documentQueryProvider.notifier).setSort,
       options: [
         option(

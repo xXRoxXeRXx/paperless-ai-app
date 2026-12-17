@@ -99,6 +99,7 @@ class Capabilities {
     this.shareLinkListAvailable = false,
     this.shareLinksRevocable = true,
     this.canViewTasks = false,
+    this.canReadSavedViews = false,
     this.calendar = Access.disabledOnInstance,
     this.trash = Access.disabledOnInstance,
     this.deleteMovesToTrash = false,
@@ -163,6 +164,7 @@ class Capabilities {
       canRead: scopes.read,
       canWrite: scopes.write,
       canDelete: scopes.delete,
+      canReadSavedViews: session.user != null && scopes.read,
       canManageMetadata: archive.canManageMetadata && scopes.metadata,
       shareLinksAvailable:
           archive.mode == ArchiveMode.builtIn &&
@@ -245,6 +247,7 @@ class Capabilities {
       shareLinkListAvailable: may(ngxViewShareLinkPermission),
       shareLinksRevocable: may(ngxDeleteShareLinkPermission),
       canViewTasks: may(ngxViewTaskPermission),
+      canReadSavedViews: may(ngxViewSavedViewPermission),
       noteRights: NoteRights(
         read: readNotes,
         add: readNotes && changeForNotes && may(ngxAddNotePermission),
@@ -389,6 +392,11 @@ class Capabilities {
   /// On Paperless-ngx: `view_paperlesstask`, which reading an
   /// upload's task needs.
   final bool canViewTasks;
+
+  /// Whether the Saved Views of the Instance may be read: on Paperless-AI
+  /// a user is behind the API Key (a key without one has none) and it may
+  /// read Documents; on Paperless-ngx `view_savedview`.
+  final bool canReadSavedViews;
 
   /// The Processing Status of an uploaded Document can be followed: the
   /// Built-in Archive returns the stored Document and the key may read it.

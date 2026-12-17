@@ -16,7 +16,9 @@ import '../document_metadata.dart';
 import '../document_query.dart';
 import '../document_update.dart';
 import '../documents_repository.dart';
+import '../saved_view.dart';
 import 'paperless_ai_documents_json.dart';
+import 'paperless_ai_saved_views_json.dart';
 
 /// [DocumentsRepository] of a Paperless-AI Instance, through
 /// [InstanceClient].
@@ -48,6 +50,30 @@ class PaperlessAiDocumentsRepository implements DocumentsRepository {
     limit: limit,
     query: paperlessAiDocumentQueryParameters(query),
   );
+
+  /// `GET /api/documents` with the view's filter as it is stored.
+  @override
+  Future<CursorPage<DocumentRow>> fetchSavedViewPage(
+    SavedView view, {
+    String? cursor,
+    int limit = DocumentsRepository.pageSize,
+  }) => _client.getPage(
+    '/api/documents',
+    parseItem: parsePaperlessAiDocumentRow,
+    cursor: cursor,
+    limit: limit,
+    query: view.parameters!,
+  );
+
+  /// `GET /api/saved-views`: a key without a user gets none.
+  @override
+  Future<List<SavedView>> fetchSavedViews() async {
+    final json = await _client.getJson('/api/saved-views');
+    return [
+      if (json is List)
+        for (final item in json) ?parsePaperlessAiSavedView(item),
+    ];
+  }
 
   /// `GET /api/metadata` and `GET /api/storage-paths`, read in parallel.
   /// Storage paths stay empty where the Instance offers none: in
