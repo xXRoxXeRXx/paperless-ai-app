@@ -71,4 +71,46 @@ void main() {
     final store = UploadQueueStore(prefs);
     expect(await store.read(), isEmpty);
   });
+
+  test('merge leaves an item another writer changed since it was read as '
+      'that writer stored it', () async {
+    final store = UploadQueueStore(FakePreferenceStore());
+    const read = PersistedUploadItem(
+      id: 'a1',
+      fileName: 'Invoice.pdf',
+      kind: PersistedUploadKind.failed,
+      createdAtMs: 1,
+    );
+    const sent = PersistedUploadItem(
+      id: 'a1',
+      fileName: 'Invoice.pdf',
+      kind: PersistedUploadKind.stored,
+      createdAtMs: 1,
+      documentId: 7,
+    );
+    const retried = PersistedUploadItem(
+      id: 'a1',
+      fileName: 'Invoice.pdf',
+      kind: PersistedUploadKind.waiting,
+      createdAtMs: 1,
+    );
+    const added = PersistedUploadItem(
+      id: 'b2',
+      fileName: 'New.pdf',
+      kind: PersistedUploadKind.waiting,
+      createdAtMs: 2,
+    );
+    await store.merge(changed: [sent]);
+
+    final merged = await store.merge(
+      changed: [retried, added],
+      basedOn: {'a1': read},
+    );
+
+    expect(merged, [sent, added]);
+    expect(await store.merge(changed: [retried], basedOn: {'a1': sent}), [
+      retried,
+      added,
+    ]);
+  });
 }

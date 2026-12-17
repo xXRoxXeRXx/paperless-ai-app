@@ -517,6 +517,7 @@ class _FailingUploadQueueStore implements UploadQueueStore {
     Iterable<PersistedUploadItem> changed = const [],
     Set<String> removed = const {},
     bool onlyStored = false,
+    Map<String, PersistedUploadItem> basedOn = const {},
   }) async {
     throw StateError('storage full');
   }

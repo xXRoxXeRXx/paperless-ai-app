@@ -7,6 +7,8 @@ import '../../../core/connection/connection_controller.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/paperless_ngx_client.dart';
 import '../../../core/upload/watched_folder_store.dart';
+import '../../upload/data/paperless_ai/paperless_ai_upload_repository.dart'
+    show paperlessAiTagName;
 
 /// What came of setting up a device tag.
 sealed class DeviceTagSetupResult {
@@ -40,7 +42,9 @@ abstract interface class DeviceTagSetup {
 }
 
 /// Paperless-AI takes the tag's name with each upload and makes the tag
-/// when it is missing, so nothing is asked beforehand.
+/// when it is missing, so nothing is asked beforehand. The names go in one
+/// field, joined by commas, so the name is kept without them
+/// ([paperlessAiTagName]): the tag the folder shows is the one made.
 class PaperlessAiDeviceTagSetup implements DeviceTagSetup {
   const PaperlessAiDeviceTagSetup();
 
@@ -49,7 +53,7 @@ class PaperlessAiDeviceTagSetup implements DeviceTagSetup {
 
   @override
   Future<DeviceTagSetupResult> setUp(String name) async =>
-      DeviceTagReady(DeviceTag(name: name.trim()));
+      DeviceTagReady(DeviceTag(name: paperlessAiTagName(name)));
 }
 
 /// Paperless-ngx takes a tag's id: an existing tag of that name is used,

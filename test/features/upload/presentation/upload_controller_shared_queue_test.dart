@@ -8,6 +8,7 @@ import 'package:paperless_ai/core/capabilities/capabilities.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/account.dart';
 import 'package:paperless_ai/core/upload/upload_queue_store.dart';
+import 'package:paperless_ai/core/upload/watched_folder_store.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_controller.dart';
 
 import '../../../support/fake_background.dart';
@@ -66,11 +67,12 @@ void main() {
       container.read(uploadControllerProvider.notifier);
 
   /// Stages [name] and saves it as waiting, as the background run does,
-  /// after [failedRuns] runs failed to send it.
+  /// after [failedRuns] runs failed to send it; as failed with [kind].
   Future<void> queueInBackground(
     String id,
     String name, {
     int failedRuns = 0,
+    PersistedUploadKind kind = PersistedUploadKind.waiting,
   }) async {
     final staged = await staging.stage(id, _pdf(name));
     await store().merge(
@@ -78,7 +80,7 @@ void main() {
         PersistedUploadItem(
           id: id,
           fileName: name,
-          kind: PersistedUploadKind.waiting,
+          kind: kind,
           createdAtMs: 0,
           stagedPath: staged.path,
           mimeType: staged.mimeType,
@@ -208,4 +210,102 @@ void main() {
       expect(await store().read(), isEmpty);
     },
   );
+
+  /// Saves the item [id] as stored on the Instance, as the background run
+  /// does once it sent it.
+  Future<void> sentInBackground(String id) async {
+    final sent = (await store().read()).singleWhere((i) => i.id == id);
+    await store().merge(
+      changed: [
+        PersistedUploadItem(
+          id: sent.id,
+          fileName: sent.fileName,
+          kind: PersistedUploadKind.stored,
+          createdAtMs: sent.createdAtMs,
+          documentId: 41,
+          origin: sent.origin,
+        ),
+      ],
+    );
+  }
+
+  test('sends nothing the background run sent just before it gave up the '
+      'send lock, even before the app was told', () async {
+    final lease = await locks.tryHold(uploadSendLock(Account.legacyId));
+    await controller().enqueue([_pdf('Chosen.pdf')]);
+    await _eventually(() async => (await store().read()).length == 1);
+    await sentInBackground(items().single.id);
+    await lease!.release();
+
+    // Sending starts before the app takes in what the background run told.
+    await controller().enqueue([_pdf('Other.pdf')]);
+    await _eventually(
+      () async => items().every((i) => i.stage != UploadStage.waiting),
+    );
+
+    expect(instance.uploads.map((u) => u.fileName), ['Other.pdf']);
+    expect(
+      items().singleWhere((i) => i.fileName == 'Chosen.pdf').reachedInstance,
+      isTrue,
+    );
+  });
+
+  test('a change the app saves keeps what the background run saved of the '
+      'same file meanwhile', () async {
+    final lease = await locks.tryHold(uploadSendLock(Account.legacyId));
+    controller();
+    await queueInBackground(
+      'bg',
+      'Background.pdf',
+      kind: PersistedUploadKind.failed,
+    );
+    signal.notify(Account.legacyId);
+    await _eventually(() async => items().singleOrNull?.canRetry ?? false);
+    // The background run sends it again before the app was told.
+    await sentInBackground('bg');
+    await lease!.release();
+
+    await controller().retry('bg');
+    await _eventually(() async => items().single.reachedInstance);
+
+    expect(instance.uploads, isEmpty);
+    expect((await store().read()).single.kind, PersistedUploadKind.stored);
+  });
+
+  test('counts a file the background run queued as queued before the app '
+      'took it in', () async {
+    controller();
+    await queueInBackground('bg', 'Background.pdf');
+
+    expect(await controller().queuedWatchedHashes(), {'abc'});
+  });
+
+  for (final (action, failedFirst) in [('cancel', false), ('remove', true)]) {
+    test('a file from a Watched Folder the user took out with $action is not '
+        'uploaded from one again', () async {
+      final lease = await locks.tryHold(uploadSendLock(Account.legacyId));
+      controller();
+      await queueInBackground(
+        'bg',
+        'Background.pdf',
+        kind: failedFirst
+            ? PersistedUploadKind.failed
+            : PersistedUploadKind.waiting,
+      );
+      signal.notify(Account.legacyId);
+      await _eventually(() async => items().length == 1);
+
+      if (failedFirst) {
+        await controller().remove('bg');
+      } else {
+        await controller().cancel('bg');
+      }
+
+      expect(items(), isEmpty);
+      expect(await store().read(), isEmpty);
+      final folders = container.read(watchedFolderStoreProvider);
+      expect((await folders.read()).uploaded, {'abc'});
+      await lease!.release();
+    });
+  }
 }

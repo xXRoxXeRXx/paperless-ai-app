@@ -1,5 +1,6 @@
 import '../../../core/background/app_locks.dart';
 import '../../../core/background/queue_change_signal.dart';
+import '../../../core/upload/account_data_guard.dart';
 import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/upload_staging_store.dart';
 import '../../../core/upload/watched_folder_store.dart';
@@ -82,9 +83,14 @@ class UploadQueueSender {
     required this._locks,
     required this._signal,
     required this._now,
+    this._guard,
   });
 
   final String _accountId;
+
+  /// Keeps the queue from being written, and so from being sent, once the
+  /// Account is signed out (throws [AccountSignedOut]).
+  final AccountDataGuard? _guard;
   final UploadQueueStore _queue;
   final UploadStagingStore _staging;
   final WatchedFolderStore _watchedFolders;
@@ -132,7 +138,6 @@ class UploadQueueSender {
             failing: failing,
           );
         }
-        await lease.keepAlive();
         onProgress?.call(UploadSendProgress(sent: index, total: ids.length));
         final outcome = await _sendOne(
           id,
@@ -251,7 +256,7 @@ class UploadQueueSender {
             item.withFailedRuns(item.failedRuns + 1),
       ];
       if (changed.isEmpty) return const [];
-      await _queue.merge(changed: changed, onlyStored: true);
+      await guardedMerge(_queue, _guard, changed: changed, onlyStored: true);
       _signal.notify(_accountId);
       final failing = <FailingUpload>[];
       for (final item in changed) {
@@ -282,7 +287,9 @@ class UploadQueueSender {
   /// removed it meanwhile and [onlyStored] kept it out.
   Future<bool> _write(UploadItem item, {bool onlyStored = false}) async {
     final persisted = persistUploadItem(item);
-    final queue = await _queue.merge(
+    final queue = await guardedMerge(
+      _queue,
+      _guard,
       changed: [persisted],
       onlyStored: onlyStored,
     );

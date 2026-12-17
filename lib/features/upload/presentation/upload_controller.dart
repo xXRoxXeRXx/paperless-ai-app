@@ -58,6 +58,7 @@ class UploadController extends Notifier<UploadQueueState> {
   bool _polling = false;
   bool _sending = false;
   Future<void>? _restoring;
+  Future<void> _persisting = Future.value();
   UploadRepository? _repository;
 
   /// Whether the build that was current when [repository] was taken still
@@ -103,6 +104,7 @@ class UploadController extends Notifier<UploadQueueState> {
     _watchedFolders = ref.read(watchedFolderStoreProvider);
     _written = {};
     _seen = {};
+    _persisting = Future.value();
     _restoring = repository == null ? null : _restore();
     return const UploadQueueState();
   }
@@ -171,15 +173,17 @@ class UploadController extends Notifier<UploadQueueState> {
     unawaited(_sendWaiting());
   }
 
-  /// The SHA-256 of every file from a Watched Folder that is in the queue
-  /// and not on the Instance yet (waiting, sending or failed), once the
-  /// queue kept from the last start is restored.
+  /// The SHA-256 of every file from a Watched Folder that is in the queue,
+  /// whatever became of it, once the queue kept from the last start is
+  /// restored: as this controller holds it, and as stored, which also has
+  /// what the background run queued and this controller has not taken in
+  /// yet (see [queuedWatchedHashesIn]).
   Future<Set<String>> queuedWatchedHashes() async {
     await _restoring;
+    final stored = await _store.read();
     return {
-      for (final item in state.items)
-        if (item.origin case final origin? when !item.reachedInstance)
-          origin.sha256,
+      for (final item in state.items) ?item.origin?.sha256,
+      ...queuedWatchedHashesIn(stored),
     };
   }
 
@@ -277,28 +281,36 @@ class UploadController extends Notifier<UploadQueueState> {
     unawaited(_sendWaiting());
   }
 
-  /// Cancels a waiting or currently uploading item and deletes its staged file.
+  /// Cancels a waiting or currently uploading item and deletes its staged
+  /// file. One from a Watched Folder is not uploaded from one again (see
+  /// [_dropFromQueue]).
   Future<void> cancel(String id) async {
     final item = _item(id);
     if (item == null || !item.canCancel) return;
     _cancelTokens.remove(id)?.cancel();
-    final stagedPath = item.request?.stagedPath;
-    _removeFromState(id);
-    if (stagedPath != null) {
-      unawaited(_deleteStaged(stagedPath));
-    }
-    await _persist();
+    await _dropFromQueue(item);
   }
 
   /// Removes a non-active item (failed, rejected, completed, etc.) from the
-  /// queue and deletes any staged file still on disk.
+  /// queue and deletes any staged file still on disk. One from a Watched
+  /// Folder is not uploaded from one again (see [_dropFromQueue]).
   Future<void> remove(String id) async {
     final item = _item(id);
     if (item == null || !item.canRemove) return;
+    await _dropFromQueue(item);
+  }
+
+  /// Takes [item] out of the queue. A file from a Watched Folder the user
+  /// took out enters the upload record first, so the next sync, which
+  /// would find it in neither, does not queue it again.
+  Future<void> _dropFromQueue(UploadItem item) async {
     final stagedPath = item.request?.stagedPath;
-    _removeFromState(id);
+    _removeFromState(item.id);
     if (stagedPath != null) {
       unawaited(_deleteStaged(stagedPath));
+    }
+    if (item.origin case final origin?) {
+      await _recordUploaded(origin.sha256);
     }
     await _persist();
   }
@@ -381,10 +393,14 @@ class UploadController extends Notifier<UploadQueueState> {
           .read(appLocksProvider)
           .tryHold(uploadSendLock(_accountId));
       if (lease == null) return;
+      // The background run may have sent these files just before it gave
+      // up the lock: what it stored is taken in before anything is sent.
+      final stored = await _store.read();
+      if (!_isCurrent(repository)) return;
+      await _absorb(stored, repository, _staging);
       while (_isCurrent(repository) && _schedule.isForeground) {
         final next = state.items.where((i) => i.waiting).firstOrNull;
         if (next == null) break;
-        await lease.keepAlive();
         await _send(next);
       }
     } finally {
@@ -583,8 +599,16 @@ class UploadController extends Notifier<UploadQueueState> {
 
   /// Writes the queue to the store of the connection that was current when
   /// [repository] was taken (by default now), unless that changed meanwhile.
-  Future<void> _persist([UploadRepository? repository]) async {
+  ///
+  /// One write at a time: each is based on what the one before stored.
+  Future<void> _persist([UploadRepository? repository]) {
     final current = repository ?? _repository;
+    final write = _persisting.then((_) => _persistNow(current));
+    _persisting = write.catchError((Object _) {});
+    return write;
+  }
+
+  Future<void> _persistNow(UploadRepository? current) async {
     final store = _store;
     await _restoring;
     if (!_isCurrent(current) || !identical(store, _store)) return;
@@ -603,10 +627,20 @@ class UploadController extends Notifier<UploadQueueState> {
     if (changed.isEmpty && removed.isEmpty) return;
     _written = snapshot;
     try {
-      final stored = await store.merge(changed: changed, removed: removed);
+      // An item the background run changed since it was last read keeps
+      // that change; [_absorb] takes it in.
+      final stored = await store.merge(
+        changed: changed,
+        removed: removed,
+        basedOn: _seen,
+      );
       if (!_isCurrent(current)) return;
-      _seen = {..._seen, for (final item in changed) item.id: item}
-        ..removeWhere((id, _) => removed.contains(id));
+      final storedById = {for (final item in stored) item.id: item};
+      _seen = {
+        ..._seen,
+        for (final item in changed)
+          if (storedById[item.id] == item) item.id: item,
+      }..removeWhere((id, _) => removed.contains(id));
       await _absorb(stored, current, _staging);
     } on Object catch (error) {
       // Written again with the next change.

@@ -199,6 +199,18 @@ void main() {
       expect(names, {'Pixel 8', 'Scans'});
     });
 
+    test('a comma in a Paperless-AI tag name does not split it into two '
+        'tags', () async {
+      final instance = FakeInstance();
+      final c = testContainer(instance: instance);
+
+      await upload(c, fakeInstanceCredentials, const [
+        UploadTag(name: 'Pixel 8, Office'),
+      ]);
+
+      expect(instance.uploads.single.fields['tags'], ['Pixel 8 Office']);
+    });
+
     test('sends Paperless-ngx tag ids as repeated fields, leaving out a tag '
         'without one', () async {
       final ngx = FakeNgxInstance()
@@ -357,6 +369,27 @@ void main() {
         ),
       );
       expect(instance.tags, hasLength(before));
+    });
+
+    test('on Paperless-AI, a comma in the name becomes a space: the tag the '
+        'folder shows is the one made', () async {
+      final c = testContainer(
+        instance: FakeInstance(),
+        store: FakeCredentialStore(fakeInstanceCredentials),
+      );
+      await c.read(connectionControllerProvider.future);
+      await c.read(capabilitiesProvider.future);
+
+      final result = await controller(c).setUpDeviceTag('Pixel 8, Office');
+
+      expect(
+        result,
+        isA<DeviceTagReady>().having(
+          (r) => r.tag,
+          'tag',
+          const DeviceTag(name: 'Pixel 8 Office'),
+        ),
+      );
     });
 
     test('Paperless-ngx reuses a tag of that name, case ignored', () async {

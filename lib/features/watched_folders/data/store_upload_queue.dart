@@ -1,4 +1,5 @@
 import '../../../core/background/queue_change_signal.dart';
+import '../../../core/upload/account_data_guard.dart';
 import '../../../core/upload/upload_file.dart';
 import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/upload_staging_store.dart';
@@ -17,29 +18,23 @@ class StoreUploadQueue implements WatchedUploadQueue {
     required this._ids,
     required this._signal,
     required this._now,
+    this._guard,
   });
 
   final String _accountId;
+
+  /// Keeps the files from being staged and queued once the Account is
+  /// signed out; none in the app, which never runs signed out.
+  final AccountDataGuard? _guard;
   final UploadQueueStore _queue;
   final UploadStagingStore _staging;
   final UploadIds _ids;
   final QueueChangeSignal _signal;
   final DateTime Function() _now;
 
-  static const _notOnInstance = {
-    PersistedUploadKind.waiting,
-    PersistedUploadKind.sending,
-    PersistedUploadKind.failed,
-    PersistedUploadKind.rejected,
-  };
-
   @override
-  Future<Set<String>> queuedHashes() async => {
-    for (final item in await _queue.read())
-      if (item.origin case final origin?
-          when _notOnInstance.contains(item.kind))
-        origin.sha256,
-  };
+  Future<Set<String>> queuedHashes() async =>
+      queuedWatchedHashesIn(await _queue.read());
 
   @override
   Future<void> enqueue(List<(UploadFile, UploadOrigin)> files) async {
@@ -49,7 +44,9 @@ class StoreUploadQueue implements WatchedUploadQueue {
       final id = _ids.newItemId();
       final StagedUploadFile staged;
       try {
-        staged = await _staging.stage(id, file);
+        staged = await _stage(id, file);
+      } on AccountSignedOut {
+        rethrow;
       } on Object {
         // Unreadable now: not in the upload record, so the next sync
         // tries it again.
@@ -70,7 +67,12 @@ class StoreUploadQueue implements WatchedUploadQueue {
       );
     }
     if (added.isEmpty) return;
-    await _queue.merge(changed: added);
+    await guardedMerge(_queue, _guard, changed: added);
     _signal.notify(_accountId);
+  }
+
+  Future<StagedUploadFile> _stage(String id, UploadFile file) {
+    Future<StagedUploadFile> stage() => _staging.stage(id, file);
+    return _guard == null ? stage() : _guard.write(stage);
   }
 }

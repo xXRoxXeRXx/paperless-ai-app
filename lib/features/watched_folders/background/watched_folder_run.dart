@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 
 import '../../../core/background/app_locks.dart';
 import '../../../core/background/device_state.dart';
+import '../../../core/background/watched_folder_schedule.dart';
 import '../../../core/background/queue_change_signal.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/clock/now.dart';
@@ -13,6 +14,7 @@ import '../../../core/credentials/credential_store.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/logging/log_redaction.dart';
 import '../../../core/notifications/local_notifications.dart';
+import '../../../core/upload/account_data_guard.dart';
 import '../../../core/upload/folder_access.dart';
 import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/upload_staging_store.dart';
@@ -102,13 +104,25 @@ class WatchedFolderRun {
           complete = false;
           break;
         }
-        final result = await _runAccount(
-          account,
-          metered: metered,
-          deadline: deadline,
-          progress: progress,
-          failing: failing,
-        );
+        final WatchedFolderRunResult result;
+        try {
+          result = await _runAccount(
+            account,
+            metered: metered,
+            deadline: deadline,
+            progress: progress,
+            failing: failing,
+          );
+        } on AccountSignedOut {
+          // The user signed out of it meanwhile: nothing left to do.
+          continue;
+        } on Object catch (error) {
+          // One Account's trouble, such as a store that cannot be written,
+          // keeps none of the others from syncing.
+          _log('Background run failed for an Account', error);
+          complete = false;
+          continue;
+        }
         queued += result.queued;
         sent += result.sent;
         failed += result.failed;
@@ -118,6 +132,7 @@ class WatchedFolderRun {
       await progress.hide();
       if (failing.isNotEmpty) await _alert((a) => a.failing(failing));
     }
+    await _stopWhenNoneSyncs();
     return WatchedFolderRunResult(
       queued: queued,
       sent: sent,
@@ -139,7 +154,19 @@ class WatchedFolderRun {
     final signal = _read(queueChangeSignalProvider);
     final queue = _read(uploadQueueStoreForAccountProvider(id));
     final staging = _read(uploadStagingStoreForAccountProvider(id));
-    final store = _read(watchedFolderStoreForAccountProvider(id));
+    final credentials = _read(credentialStoreProvider);
+    // The user may sign out of the Account while this run works on it:
+    // nothing is written back then.
+    final guard = AccountDataGuard(
+      accountId: id,
+      locks: locks,
+      signedIn: () async =>
+          (await credentials.read()).accounts.any((a) => a.id == id),
+    );
+    final store = GuardedWatchedFolderStore(
+      _read(watchedFolderStoreForAccountProvider(id)),
+      guard,
+    );
 
     final repository = AccountUploadRepository(
       account.credentials,
@@ -170,6 +197,7 @@ class WatchedFolderRun {
           ids: _read(uploadIdsProvider),
           signal: signal,
           now: now,
+          guard: guard,
         ),
         now: now,
         releaseFolder: _read(releaseUnwatchedFolderProvider),
@@ -189,6 +217,7 @@ class WatchedFolderRun {
         locks: locks,
         signal: signal,
         now: now,
+        guard: guard,
       );
       // Out of time: no further request to the Instance.
       if (!now().isBefore(deadline)) {
@@ -256,6 +285,20 @@ class WatchedFolderRun {
       );
     } finally {
       repository.close();
+    }
+  }
+
+  /// Stops the periodic run once no Watched Folder on the device syncs:
+  /// this run may have paused them all (a rejected credential, no upload
+  /// allowed) or found them not reachable, and the app, which would
+  /// otherwise stop it, may not be opened for a long time.
+  Future<void> _stopWhenNoneSyncs() async {
+    try {
+      final folders = await _read(readAllWatchedFoldersProvider)();
+      if (folders.values.expand((f) => f).any((f) => f.active)) return;
+      await _read(updateWatchedFolderScheduleProvider)();
+    } on Object catch (error) {
+      _log('Could not update the Watched Folder schedule', error);
     }
   }
 

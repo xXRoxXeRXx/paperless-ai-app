@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/background/app_locks.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
+import 'package:paperless_ai/core/upload/account_data_guard.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/upload/upload_queue_store.dart';
 import 'package:paperless_ai/core/upload/watched_folder_store.dart';
@@ -50,6 +52,8 @@ void main() {
   late FakeQueueChangeSignal signal;
   late InProcessAppLocks locks;
   late FakeClock clock;
+  late FakeCredentialStore credentials;
+  late FakeBackgroundScheduler scheduler;
   late ProviderContainer container;
 
   setUp(() {
@@ -66,11 +70,14 @@ void main() {
     signal = FakeQueueChangeSignal();
     locks = InProcessAppLocks();
     clock = FakeClock();
+    credentials = FakeCredentialStore()
+      ..accounts = AccountList(accounts: [anna, ben], activeId: anna.id);
+    scheduler = FakeBackgroundScheduler()..scheduled = true;
     container = testContainer(
       clock: clock,
       instance: instance,
-      store: FakeCredentialStore()
-        ..accounts = AccountList(accounts: [anna, ben], activeId: anna.id),
+      store: credentials,
+      scheduler: scheduler,
       folders: device,
       accountStores: stores,
       notifications: notifications,
@@ -355,5 +362,94 @@ void main() {
       _sha('%PDF held'),
       _sha('%PDF new'),
     });
+  });
+
+  test('an Account that fails keeps none of the others from syncing; the '
+      'run is not complete', () async {
+    await watch(anna, 'Scans', {'Letter.pdf': '%PDF anna'});
+    await watch(ben, 'Receipts', {'Receipt.pdf': '%PDF ben'});
+    stores.watchedFoldersOf('anna').updateError = StateError('disk full');
+
+    final result = await run();
+
+    expect(result.complete, isFalse);
+    expect(instance.uploads.map((u) => u.fileName), ['Receipt.pdf']);
+    expect(stores.watchedFoldersOf('ben').state.uploaded, {_sha('%PDF ben')});
+  });
+
+  test('signing out of an Account while the run works on it leaves none of '
+      'its data on the device and uploads nothing', () async {
+    await watch(ben, 'Receipts', {'Receipt.pdf': '%PDF ben'});
+    final staging = stores.uploadStagingOf('ben');
+    staging.holdStaging = Completer<void>();
+
+    final running = run();
+    await pumpEventQueue();
+    // Sign-out as the app does it: off the Accounts first, then its data
+    // deleted under the Account's data lock.
+    credentials.accounts = AccountList(accounts: [anna], activeId: anna.id);
+    final signedOut = locks.hold(accountDataLock('ben'), () async {
+      await container.read(uploadQueueStoreForAccountProvider('ben')).clear();
+      await staging.clear();
+      await stores.watchedFoldersOf('ben').clear();
+    });
+    staging.holdStaging!.complete();
+    await Future.wait([running, signedOut]);
+
+    expect(instance.uploads, isEmpty);
+    expect(await queueOf(ben), isEmpty);
+    expect(staging.files, isEmpty);
+    expect(stores.watchedFoldersOf('ben').raw, isNull);
+  });
+
+  test('once the run paused every Watched Folder, the periodic run stops; '
+      'while one still syncs, it goes on', () async {
+    await watch(anna, 'Scans', {'Letter.pdf': '%PDF anna'});
+    await watch(ben, 'Receipts', {'Receipt.pdf': '%PDF ben'});
+    // Ben's key no longer works.
+    instance.keys.remove(_otherKey);
+
+    await run();
+    expect(scheduler.scheduled, isTrue);
+
+    instance.keys.remove(FakeInstance.validKey);
+    await watch(anna, 'More', {'Invoice.pdf': '%PDF invoice'});
+    await run();
+    expect(
+      stores.watchedFoldersOf('anna').state.folders.map((f) => f.problem),
+      [
+        WatchedFolderProblem.credentialRejected,
+        WatchedFolderProblem.credentialRejected,
+      ],
+    );
+    expect(scheduler.scheduled, isFalse);
+  });
+
+  test('a file the Instance took is not queued again when the process was '
+      'killed before its hash entered the upload record', () async {
+    final folder = await watch(anna, 'Scans', {'Letter.pdf': '%PDF anna'});
+    await container
+        .read(uploadQueueStoreForAccountProvider(anna.id))
+        .merge(
+          changed: [
+            PersistedUploadItem(
+              id: 'sent',
+              fileName: 'Letter.pdf',
+              kind: PersistedUploadKind.stored,
+              createdAtMs: 0,
+              documentId: 7,
+              origin: UploadOrigin(
+                folderId: folder.id,
+                folderName: folder.name,
+                sha256: _sha('%PDF anna'),
+              ),
+            ),
+          ],
+        );
+
+    final result = await run();
+
+    expect(result.queued, 0);
+    expect(instance.uploads, isEmpty);
   });
 }

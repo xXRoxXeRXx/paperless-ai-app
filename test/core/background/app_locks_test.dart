@@ -28,16 +28,68 @@ void main() {
       expect(await background.tryHold('upload-send'), isNotNull);
     });
 
+    /// Leaves the lock [name] as a killed holder does: held, and last kept
+    /// alive [ago].
+    void abandon(String name, {required Duration ago}) {
+      File('${dir.path}${Platform.pathSeparator}$name.lock')
+        ..writeAsStringSync('killed-holder')
+        ..setLastModifiedSync(DateTime.now().subtract(ago));
+    }
+
     test('a lock its holder never gave back counts as free once '
         'stale', () async {
-      final killed = locks(staleAfter: const Duration(milliseconds: 50));
-      await killed.tryHold('upload-send');
-      final next = locks(staleAfter: const Duration(milliseconds: 50));
+      final next = locks();
+      abandon('upload-send', ago: const Duration(minutes: 1));
       expect(await next.tryHold('upload-send'), isNull);
 
-      await Future<void>.delayed(const Duration(milliseconds: 1100));
-
+      abandon('upload-send', ago: const Duration(minutes: 3));
       expect(await next.tryHold('upload-send'), isNotNull);
+    });
+
+    test('a held lock is kept alive by itself, however long its holder '
+        'works', () async {
+      const staleAfter = Duration(milliseconds: 1200);
+      final lease = await locks(staleAfter: staleAfter).tryHold('upload-send');
+      expect(lease, isNotNull);
+
+      await Future<void>.delayed(staleAfter * 2);
+
+      expect(
+        await locks(staleAfter: staleAfter).tryHold('upload-send'),
+        isNull,
+      );
+      await lease!.release();
+    });
+
+    test('of two that find a lock stale, only one takes it over', () async {
+      abandon('upload-send', ago: const Duration(minutes: 3));
+
+      final leases = await Future.wait([
+        for (var i = 0; i < 5; i++) locks().tryHold('upload-send'),
+      ]);
+
+      expect(leases.nonNulls, hasLength(1));
+    });
+
+    test('a holder whose lock was taken over leaves the new holder\'s '
+        'lock alone', () async {
+      const staleAfter = Duration(milliseconds: 1200);
+      final first = await locks(staleAfter: staleAfter).tryHold('upload-send');
+      // The first holder was frozen: its lock looks abandoned.
+      final file = File('${dir.path}${Platform.pathSeparator}upload-send.lock');
+      file.setLastModifiedSync(DateTime.now().subtract(staleAfter * 3));
+      final second = await locks(staleAfter: staleAfter).tryHold('upload-send');
+      expect(second, isNotNull);
+
+      await first!.release();
+
+      expect(file.existsSync(), isTrue);
+      expect(
+        await locks(staleAfter: staleAfter).tryHold('upload-send'),
+        isNull,
+      );
+      await second!.release();
+      expect(file.existsSync(), isFalse);
     });
 
     test('hold waits for the lock, runs one action at a time and gives it '

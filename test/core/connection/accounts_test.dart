@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/background/app_locks.dart';
+import 'package:paperless_ai/core/upload/account_data_guard.dart';
 import 'package:paperless_ai/core/capabilities/capabilities.dart';
 import 'package:paperless_ai/core/chat_history/chat_history_store.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
@@ -249,6 +251,40 @@ void main() {
     expect(accountStores.cacheOf(Account.legacyId).clears, 0);
     // Logs are device-wide: they go only with the last Account.
     expect(logs.entries, isNotEmpty);
+  });
+
+  test('signing out takes the Account off the device first, then deletes '
+      'its uploads and Watched Folders under its data lock, so a background '
+      'run still at work writes none of it back', () async {
+    final locks = InProcessAppLocks();
+    final container = testContainer(
+      instance: instance,
+      store: store,
+      accountStores: accountStores,
+      preferences: preferences,
+      logs: logs,
+      share: share,
+      locks: locks,
+    );
+    await container.read(connectionControllerProvider.future);
+    await controllerOf(container).signIn(
+      settings: ConnectionSettings(url),
+      username: FakeInstance.validUsername,
+      password: FakeInstance.validPassword,
+    );
+    final alex = connectedOf(container).account;
+    // A background run writes to alex's data right now.
+    final writing = Completer<void>();
+    final running = locks.hold(accountDataLock(alex.id), () => writing.future);
+
+    final signingOut = controllerOf(container).disconnect();
+    await pumpEventQueue();
+
+    expect(store.accounts.accounts.map((a) => a.id), [Account.legacyId]);
+    expect(accountStores.uploadStagingOf(alex.id).clears, 0);
+    writing.complete();
+    await Future.wait([running, signingOut]);
+    expect(accountStores.uploadStagingOf(alex.id).clears, 1);
   });
 
   test(

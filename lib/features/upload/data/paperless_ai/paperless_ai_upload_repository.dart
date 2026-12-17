@@ -13,7 +13,9 @@ class PaperlessAiUploadRepository implements UploadRepository {
   /// sending [idempotencyKey] as `Idempotency-Key`. That key already keeps
   /// a retry after a lost answer from storing the file twice, so
   /// [afterLostAnswer] changes nothing. [tags] are sent by name, joined by
-  /// commas (`tags`); the Instance creates a missing one.
+  /// commas (`tags`); the Instance creates a missing one. A comma in a name
+  /// would split it into two tags, so it is sent as a space
+  /// ([paperlessAiTagName]).
   @override
   Future<UploadResult> upload(
     UploadFile file, {
@@ -23,10 +25,15 @@ class PaperlessAiUploadRepository implements UploadRepository {
     InstanceCancelToken? cancelToken,
     void Function(double sent)? onProgress,
   }) async {
+    final names = [
+      for (final tag in tags)
+        if (paperlessAiTagName(tag.name) case final name when name.isNotEmpty)
+          name,
+    ];
     final json = await _client.postMultipart(
       '/api/documents/upload',
       fields: {
-        if (tags.isNotEmpty) 'tags': [tags.map((t) => t.name).join(',')],
+        if (names.isNotEmpty) 'tags': [names.join(',')],
       },
       files: [('file', file)],
       headers: {'Idempotency-Key': idempotencyKey},
@@ -95,6 +102,11 @@ class PaperlessAiUploadRepository implements UploadRepository {
         : ProcessingUpdate(status, documentId: documentId);
   }
 }
+
+/// [name] as a tag name Paperless-AI takes in its comma-joined `tags`
+/// field: each comma becomes a space, and spaces in a row one.
+String paperlessAiTagName(String name) =>
+    name.replaceAll(',', ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
 
 /// One entry of the upload answer's `results`; null when it is none of the
 /// known results.

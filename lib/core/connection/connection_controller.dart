@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../background/app_locks.dart';
 import '../background/watched_folder_schedule.dart';
 import '../app_info/device_name.dart';
 import '../cache/app_cache.dart';
@@ -22,6 +23,7 @@ import '../logging/app_log.dart';
 import '../pinned_documents/pinned_documents_store.dart';
 import '../search_history/search_history_store.dart';
 import '../share/share_service.dart';
+import '../upload/account_data_guard.dart';
 import '../upload/upload_queue_store.dart';
 import '../upload/upload_staging_store.dart';
 import '../upload/watched_folder_store.dart';
@@ -83,14 +85,21 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   /// files, chat history, pinned Documents, Recent Searches, the uploads
   /// kept for the next start, and its Watched Folders with their upload
   /// record and path cache.
+  ///
+  /// The Account must no longer be among the stored Accounts: a background
+  /// run still at work on it then writes nothing back once its upload
+  /// queue, staged files and Watched Folders are deleted (see
+  /// [AccountDataGuard]).
   Future<void> _clearAccountData(String accountId) async {
     await ref.read(appCacheForAccountProvider(accountId)).clear();
     await ref.read(chatHistoryStoreForAccountProvider(accountId)).clear();
     await ref.read(pinnedDocumentsStoreForAccountProvider(accountId)).clear();
     await ref.read(searchHistoryStoreForAccountProvider(accountId)).clear();
-    await ref.read(uploadQueueStoreForAccountProvider(accountId)).clear();
-    await ref.read(uploadStagingStoreForAccountProvider(accountId)).clear();
-    await _clearWatchedFolders(accountId);
+    await ref.read(appLocksProvider).hold(accountDataLock(accountId), () async {
+      await ref.read(uploadQueueStoreForAccountProvider(accountId)).clear();
+      await ref.read(uploadStagingStoreForAccountProvider(accountId)).clear();
+      await _clearWatchedFolders(accountId);
+    });
   }
 
   /// Deletes the Account [accountId]'s Watched Folders and gives up the
@@ -108,10 +117,12 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   /// Deletes every Account and all local data, so reinstalls and signing
   /// out of the last Account wipe the exact same data.
   Future<void> _clearAllLocalData(Iterable<String> accountIds) async {
+    // First, so a background run writes nothing back (see
+    // [_clearAccountData]).
+    await _store.clear();
     for (final id in {Account.legacyId, ...accountIds}) {
       await _clearAccountData(id);
     }
-    await _store.clear();
     await ref.read(shareServiceProvider).clear();
     await ref.read(appLoggerProvider).clear();
     _accounts = AccountList.empty;

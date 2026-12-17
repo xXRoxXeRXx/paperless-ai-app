@@ -291,10 +291,15 @@ class UploadQueueStore {
   ///
   /// With [onlyStored], an item of [changed] that is no longer stored (the
   /// user removed it meanwhile) is not added again.
+  ///
+  /// [basedOn] holds items as the writer last read them: an item of
+  /// [changed] named there is written only while the store still holds it
+  /// so. Another writer changed it otherwise, and its change stays.
   Future<List<PersistedUploadItem>> merge({
     Iterable<PersistedUploadItem> changed = const [],
     Set<String> removed = const {},
     bool onlyStored = false,
+    Map<String, PersistedUploadItem> basedOn = const {},
   }) => _locks.hold('upload-queue-$key', () async {
     final byId = {for (final item in await read()) item.id: item};
     for (final id in removed) {
@@ -302,6 +307,9 @@ class UploadQueueStore {
     }
     for (final item in changed) {
       if (onlyStored && !byId.containsKey(item.id)) continue;
+      if (basedOn[item.id] case final read? when byId[item.id] != read) {
+        continue;
+      }
       byId[item.id] = item;
     }
     final merged = byId.values.toList();
@@ -353,6 +361,14 @@ class UploadQueueStore {
     return items;
   }
 }
+
+/// The SHA-256 of every file from a Watched Folder in the stored [queue],
+/// whatever became of it. One that reached the Instance counts too: its
+/// hash enters the upload record only in a later step, which a killed
+/// process may never take, and it must not be queued again meanwhile.
+Set<String> queuedWatchedHashesIn(Iterable<PersistedUploadItem> queue) => {
+  for (final item in queue) ?item.origin?.sha256,
+};
 
 /// The lock held while sending the queue of the Account [accountId]: by the
 /// app, or by the background run of Watched Folders, never by both.

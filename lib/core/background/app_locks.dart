@@ -1,15 +1,15 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 /// A lock held with [AppLocks.tryHold]; give it back with [release].
+///
+/// It stays held, however long the holder works, until [release]: it is
+/// kept alive by itself, so only a holder that was killed leaves it stale.
 abstract interface class AppLockLease {
-  /// Tells that the holder is still at work, so a long hold does not look
-  /// abandoned.
-  Future<void> keepAlive();
-
   Future<void> release();
 }
 
@@ -25,27 +25,34 @@ abstract interface class AppLocks {
   Future<T> hold<T>(String name, Future<T> Function() action);
 
   /// The lock [name] when it is free now; null when someone holds it.
-  /// For long work, such as sending the queue: kept alive with
-  /// [AppLockLease.keepAlive].
+  /// For long work, such as sending the queue.
   Future<AppLockLease?> tryHold(String name);
 }
 
 /// [AppLocks] as lock files, created exclusively, in the app's support
 /// directory. Creating a file that exists fails for every isolate and
 /// process alike, so only one holds a lock at a time.
+///
+/// Each lock file holds its holder's token, so a holder only ever touches
+/// its own lock. A stale lock is taken over while holding a second,
+/// short-lived lock file (the takeover guard), so two isolates that both
+/// found it stale never both take it.
 class FileAppLocks implements AppLocks {
   FileAppLocks({
     Future<Directory> Function()? directory,
     this.staleAfter = const Duration(minutes: 2),
     this.retryEvery = const Duration(milliseconds: 20),
-  }) : _directory = directory ?? _defaultDirectory;
+    Random? random,
+  }) : _directory = directory ?? _defaultDirectory,
+       _random = random ?? Random.secure();
 
-  /// After how long without [AppLockLease.keepAlive] a lock counts as
-  /// abandoned.
+  /// After how long without being kept alive a lock counts as abandoned.
+  /// A held lock is kept alive four times within it.
   final Duration staleAfter;
 
   final Duration retryEvery;
   final Future<Directory> Function() _directory;
+  final Random _random;
 
   static Future<Directory> _defaultDirectory() async {
     final base = await getApplicationSupportDirectory();
@@ -58,20 +65,19 @@ class FileAppLocks implements AppLocks {
     return File('${directory.path}${Platform.pathSeparator}$name.lock');
   }
 
+  String _newToken() => [
+    for (var i = 0; i < 16; i++)
+      _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ].join();
+
   @override
   Future<T> hold<T>(String name, Future<T> Function() action) async {
     while (true) {
       final lease = await tryHold(name);
       if (lease != null) {
-        // A long action, such as reading a Watched Folder, keeps its lock.
-        final alive = Timer.periodic(
-          staleAfter ~/ 4,
-          (_) => unawaited(lease.keepAlive()),
-        );
         try {
           return await action();
         } finally {
-          alive.cancel();
           await lease.release();
         }
       }
@@ -82,23 +88,41 @@ class FileAppLocks implements AppLocks {
   @override
   Future<AppLockLease?> tryHold(String name) async {
     final file = await _file(name);
+    if (await _create(file) case final lease?) return lease;
+    if (!await _isStale(file)) return null;
+    // Only one isolate at a time takes over a stale lock, and it looks
+    // again once it holds the guard: another may have taken it meanwhile.
+    final guard = File('${file.path}.takeover');
+    if (await _create(guard) == null) {
+      if (!await _isStale(guard)) return null;
+      // A taker was killed while taking over.
+      await _delete(guard);
+      return null;
+    }
+    try {
+      if (!await _isStale(file)) return null;
+      await _delete(file);
+      return await _create(file);
+    } finally {
+      await _delete(guard);
+    }
+  }
+
+  /// Creates [file] with a new token: the lease when it did not exist.
+  Future<_FileLease?> _create(File file) async {
     try {
       await file.create(exclusive: true);
-      return _FileLease(file);
     } on FileSystemException {
-      if (!await _isStale(file)) return null;
-      try {
-        await file.delete();
-      } on FileSystemException {
-        // Another isolate took it over first.
-      }
-      try {
-        await file.create(exclusive: true);
-        return _FileLease(file);
-      } on FileSystemException {
-        return null;
-      }
+      return null;
     }
+    final token = _newToken();
+    try {
+      await file.writeAsString(token, flush: true);
+    } on FileSystemException {
+      await _delete(file);
+      return null;
+    }
+    return _FileLease(file, token, keepAliveEvery: staleAfter ~/ 4);
   }
 
   Future<bool> _isStale(File file) async {
@@ -110,29 +134,52 @@ class FileAppLocks implements AppLocks {
       return true;
     }
   }
+
+  static Future<void> _delete(File file) async {
+    try {
+      await file.delete();
+    } on FileSystemException {
+      // Already gone.
+    }
+  }
 }
 
 class _FileLease implements AppLockLease {
-  _FileLease(this._file);
+  _FileLease(this._file, this._token, {required Duration keepAliveEvery}) {
+    _alive = Timer.periodic(keepAliveEvery, (_) => unawaited(_keepAlive()));
+  }
 
   final File _file;
+  final String _token;
+  late final Timer _alive;
+  var _released = false;
 
-  @override
-  Future<void> keepAlive() async {
+  /// Whether the lock file still holds this lease's token: false once
+  /// another holder took over a lock that looked abandoned.
+  Future<bool> _owned() async {
+    try {
+      return await _file.readAsString() == _token;
+    } on FileSystemException {
+      return false;
+    }
+  }
+
+  Future<void> _keepAlive() async {
+    if (_released || !await _owned()) return;
     try {
       await _file.setLastModified(DateTime.now());
     } on FileSystemException {
-      // Gone: the next holder took over an abandoned-looking lock.
+      // Gone: taken over or released.
     }
   }
 
   @override
   Future<void> release() async {
-    try {
-      await _file.delete();
-    } on FileSystemException {
-      // Already gone.
-    }
+    if (_released) return;
+    _released = true;
+    _alive.cancel();
+    if (!await _owned()) return;
+    await FileAppLocks._delete(_file);
   }
 }
 
@@ -179,9 +226,6 @@ class _InProcessLease implements AppLockLease {
   final InProcessAppLocks _locks;
   final String _name;
   var _released = false;
-
-  @override
-  Future<void> keepAlive() async {}
 
   @override
   Future<void> release() async {
