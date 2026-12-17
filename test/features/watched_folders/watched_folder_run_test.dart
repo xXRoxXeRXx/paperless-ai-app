@@ -162,7 +162,8 @@ void main() {
   });
 
   test('a file that fails stays in the queue with its staged copy, so the '
-      'app offers to try it again, and is not recorded', () async {
+      'app offers to try it again and the next run sends it, and is not '
+      'recorded', () async {
     instance.uploadOutcome = (_) => FakeUploadOutcome.failed;
     await watch(anna, 'Scans', {'Letter.pdf': '%PDF anna'});
 
@@ -175,9 +176,14 @@ void main() {
     expect(stores.uploadStagingOf('anna').files, hasLength(1));
     expect(stores.watchedFoldersOf('anna').state.uploaded, isEmpty);
 
-    // Not queued a second time while it waits for "Try again".
+    // Not queued a second time: the next run sends the queued one.
     instance.uploadOutcome = (_) => FakeUploadOutcome.stored;
-    expect((await run()).queued, 0);
+    final next = await run();
+    expect(next.queued, 0);
+    expect(next.sent, 1);
+    // The failed attempt and the one that stored it.
+    expect(instance.uploads, hasLength(2));
+    expect(stores.watchedFoldersOf('anna').state.uploaded, hasLength(1));
   });
 
   test('on a metered network, only folders that may use mobile data '

@@ -441,8 +441,7 @@ class UploadController extends Notifier<UploadQueueState> {
         canTrack: _canTrack(),
       );
       _update(item.id, (_) => phase);
-      if (item.origin case final origin?
-          when item.withPhase(phase).reachedInstance) {
+      if (item.origin case final origin? when item.withPhase(phase).settled) {
         unawaited(_recordUploaded(origin.sha256));
       }
       if (phase is! SendFailedPhase && request.stagedPath != null) {
@@ -476,7 +475,7 @@ class UploadController extends Notifier<UploadQueueState> {
   }
 
   /// Adds [sha256] to the upload record of the Account's Watched Folders:
-  /// the file is never uploaded from one again.
+  /// the file is never uploaded from one again (see [UploadItem.settled]).
   Future<void> _recordUploaded(String sha256) async {
     try {
       await _watchedFolders.update(

@@ -26,6 +26,10 @@ class UploadSendProgress {
   double get fraction => total == 0 ? 1 : (sent + current) / total;
 }
 
+/// A file from a Watched Folder that failed in
+/// [UploadItem.failedRunsToNotify] background runs in a row.
+typedef FailingUpload = ({String fileName, String folderName});
+
 /// What one [UploadQueueSender.send] did.
 class UploadSendResult {
   const UploadSendResult({
@@ -33,6 +37,7 @@ class UploadSendResult {
     this.failed = 0,
     this.left = 0,
     this.busy = false,
+    this.failing = const [],
   });
 
   /// Files the Instance took (stored, handed on or already there).
@@ -47,6 +52,10 @@ class UploadSendResult {
 
   /// The app was sending the queue itself, so nothing was sent.
   final bool busy;
+
+  /// The files that have now failed in [UploadItem.failedRunsToNotify]
+  /// runs in a row: the user is told about them once.
+  final List<FailingUpload> failing;
 }
 
 /// Sends one Account's saved upload queue without the app's UI: the
@@ -56,7 +65,10 @@ class UploadSendResult {
 /// Account's send lock ([uploadSendLock]), so the app never sends at the
 /// same time, writes each item's phase with [UploadQueueStore.merge], and
 /// tells the app through [QueueChangeSignal]. A failed file stays in the
-/// queue with its staged copy, so the app offers to try it again.
+/// queue with its staged copy, so the app offers to try it again; one from
+/// a Watched Folder is also sent again by the next run, which counts the
+/// runs it failed in ([UploadItem.failedRuns]). A file the Instance holds
+/// or rejected enters the upload record ([UploadItem.settled]).
 ///
 /// Plain Dart, so tests run it like the background run does.
 class UploadQueueSender {
@@ -80,9 +92,10 @@ class UploadQueueSender {
   final QueueChangeSignal _signal;
   final DateTime Function() _now;
 
-  /// The ids of the files waiting to be sent, or left sending by a run that
-  /// ended early. On a [metered] network, files from a Watched Folder that
-  /// waits for an unmetered one are left out.
+  /// The ids of the files waiting to be sent, left sending by a run that
+  /// ended early, or from a Watched Folder and failed. On a [metered]
+  /// network, files from a Watched Folder that waits for an unmetered one
+  /// are left out.
   Future<List<String>> waiting({required bool metered}) async {
     final allowed = await _foldersAllowingMetered();
     return [
@@ -108,12 +121,14 @@ class UploadQueueSender {
       final ids = await waiting(metered: metered);
       var sent = 0;
       var failed = 0;
+      final failing = <FailingUpload>[];
       for (final (index, id) in ids.indexed) {
         if (deadline != null && !_now().isBefore(deadline)) {
           return UploadSendResult(
             sent: sent,
             failed: failed,
             left: ids.length - index,
+            failing: failing,
           );
         }
         await lease.keepAlive();
@@ -124,6 +139,7 @@ class UploadQueueSender {
           onProgress: (share) => onProgress?.call(
             UploadSendProgress(sent: index, total: ids.length, current: share),
           ),
+          onFailing: failing.add,
         );
         switch (outcome) {
           case _SendOutcome.sent:
@@ -134,7 +150,7 @@ class UploadQueueSender {
         }
       }
       onProgress?.call(UploadSendProgress(sent: ids.length, total: ids.length));
-      return UploadSendResult(sent: sent, failed: failed);
+      return UploadSendResult(sent: sent, failed: failed, failing: failing);
     } finally {
       await lease.release();
       // The app may have files to send that waited for the lock.
@@ -147,6 +163,7 @@ class UploadQueueSender {
     String id, {
     required bool canTrack,
     required void Function(double share) onProgress,
+    required void Function(FailingUpload upload) onFailing,
   }) async {
     final stored = (await _queue.read()).where((i) => i.id == id).firstOrNull;
     if (stored == null || !_sendable(stored)) return _SendOutcome.skipped;
@@ -156,13 +173,20 @@ class UploadQueueSender {
       staging: _staging,
       stagedExists: path != null && await _staging.exists(path),
     );
-    final phase = item.phase;
-    if (phase is! WaitingPhase) {
-      // The staged copy is gone: the restored item says so.
+    final (request, afterLostAnswer) = switch (item.phase) {
+      WaitingPhase(:final request, :final afterLostAnswer) ||
+      SendFailedPhase(
+        request: final request?,
+        :final afterLostAnswer,
+      ) => (request, afterLostAnswer),
+      _ => (null, false),
+    };
+    if (request == null) {
+      // The staged copy is gone: the restored item says so, and is not
+      // sent again.
       await _write(item, onlyStored: true);
       return _SendOutcome.skipped;
     }
-    final WaitingPhase(:request, :afterLostAnswer) = phase;
 
     if (!await _write(
       item.withPhase(SendingPhase(request, afterLostAnswer: afterLostAnswer)),
@@ -193,15 +217,26 @@ class UploadQueueSender {
       );
     }
 
-    final done = item.withPhase(next);
+    // A failed run adds one to the count; a sent file starts over.
+    final done = item
+        .withPhase(next)
+        .withFailedRuns(
+          next is SendFailedPhase && item.origin != null
+              ? item.failedRuns + 1
+              : 0,
+        );
     final kept = await _write(done, onlyStored: true);
     if (next is! SendFailedPhase || !kept) {
       await _deleteStaged(request.stagedPath);
     }
-    if (done.origin case final origin? when done.reachedInstance) {
+    if (done.origin case final origin? when done.settled) {
       await _watchedFolders.update(
         (state) => state.copyWith(uploaded: {...state.uploaded, origin.sha256}),
       );
+    }
+    if (done.origin case final origin?
+        when kept && done.failedRuns == UploadItem.failedRunsToNotify) {
+      onFailing((fileName: done.fileName, folderName: origin.folderName));
     }
     return done.reachedInstance ? _SendOutcome.sent : _SendOutcome.failed;
   }
@@ -232,9 +267,13 @@ class UploadQueueSender {
       if (folder.allowMetered) folder.id,
   };
 
-  static bool _sendable(PersistedUploadItem item) =>
-      item.kind == PersistedUploadKind.waiting ||
-      item.kind == PersistedUploadKind.sending;
+  static bool _sendable(PersistedUploadItem item) => switch (item.kind) {
+    PersistedUploadKind.waiting || PersistedUploadKind.sending => true,
+    // Sent again from its staged copy.
+    PersistedUploadKind.failed =>
+      item.origin != null && item.stagedPath != null,
+    _ => false,
+  };
 
   static bool _allowsMetered(PersistedUploadItem item, Set<String> allowed) =>
       switch (item.origin) {

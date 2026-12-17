@@ -167,8 +167,8 @@ class WatchedFolderState {
   final List<WatchedFolder> folders;
 
   /// The upload record: the SHA-256 of every file the app uploaded from a
-  /// Watched Folder of this Account, or set aside when the folder was
-  /// added. A file with one of these hashes is never uploaded again, even
+  /// Watched Folder of this Account, that the Instance rejected, or that
+  /// was set aside when the folder was added. A file with one of these hashes is never uploaded again, even
   /// when its Document was deleted on the Instance.
   final Set<String> uploaded;
 

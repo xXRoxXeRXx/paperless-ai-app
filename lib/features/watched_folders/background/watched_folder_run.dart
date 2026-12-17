@@ -89,6 +89,7 @@ class WatchedFolderRun {
     var sent = 0;
     var failed = 0;
     var complete = true;
+    final failing = <FailingUpload>[];
     try {
       for (final account in accounts) {
         final watched = [
@@ -106,6 +107,7 @@ class WatchedFolderRun {
           metered: metered,
           deadline: deadline,
           progress: progress,
+          failing: failing,
         );
         queued += result.queued;
         sent += result.sent;
@@ -114,6 +116,7 @@ class WatchedFolderRun {
       }
     } finally {
       await progress.hide();
+      if (failing.isNotEmpty) await _alert((a) => a.failing(failing));
     }
     return WatchedFolderRunResult(
       queued: queued,
@@ -128,6 +131,7 @@ class WatchedFolderRun {
     required bool metered,
     required DateTime deadline,
     required _ProgressNotification progress,
+    required List<FailingUpload> failing,
   }) async {
     final id = account.id;
     final now = _read(nowProvider);
@@ -241,6 +245,7 @@ class WatchedFolderRun {
         deadline: deadline,
         onProgress: progress.show,
       );
+      failing.addAll(result.failing);
       return WatchedFolderRunResult(
         queued: synced.queued,
         sent: result.sent,

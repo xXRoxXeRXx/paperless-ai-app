@@ -238,7 +238,12 @@ class UploadItem {
     required this.createdAt,
     required this.phase,
     this.origin,
+    this.failedRuns = 0,
   });
+
+  /// Failed background runs in a row after which the user is told that a
+  /// file from a Watched Folder keeps failing; the runs go on trying.
+  static const failedRunsToNotify = 3;
 
   /// Stable local id, preserved across restarts.
   final String id;
@@ -250,6 +255,10 @@ class UploadItem {
   /// chose.
   final UploadOrigin? origin;
 
+  /// Background runs in a row in which sending this file from a Watched
+  /// Folder failed (a network or server error); 0 for any other file.
+  final int failedRuns;
+
   /// This item in [phase].
   UploadItem withPhase(UploadPhase phase) => UploadItem(
     id: id,
@@ -257,6 +266,17 @@ class UploadItem {
     createdAt: createdAt,
     phase: phase,
     origin: origin,
+    failedRuns: failedRuns,
+  );
+
+  /// This item with [failedRuns] set to [count].
+  UploadItem withFailedRuns(int count) => UploadItem(
+    id: id,
+    fileName: fileName,
+    createdAt: createdAt,
+    phase: phase,
+    origin: origin,
+    failedRuns: count,
   );
 
   /// Whether the Instance holds the file: stored, handed on, or already
@@ -268,6 +288,12 @@ class UploadItem {
     ForwardedPhase() => true,
     _ => false,
   };
+
+  /// Whether a file from a Watched Folder is done with for good: the
+  /// Instance holds it ([reachedInstance]) or rejected it, for example its
+  /// type. Its hash then enters the upload record, so it is never queued
+  /// again.
+  bool get settled => reachedInstance || phase is RejectedPhase;
 
   /// What sends the file; null once the Instance kept or refused it, or
   /// when it cannot be sent again.

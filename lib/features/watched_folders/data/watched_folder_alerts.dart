@@ -7,6 +7,9 @@ import '../../../core/notifications/local_notifications.dart';
 import '../../../core/preferences/preference_store.dart';
 import '../../../core/upload/watched_folder_store.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../upload/data/upload_queue_sender.dart' show FailingUpload;
+
+export '../../upload/data/upload_queue_sender.dart' show FailingUpload;
 
 /// Tells the user that Watched Folders stopped syncing: once when it
 /// happens, never once per run.
@@ -18,10 +21,14 @@ abstract interface class WatchedFolderAlerts {
   /// [problem]: [WatchedFolderProblem.credentialRejected] or
   /// [WatchedFolderProblem.uploadNotAllowed].
   Future<void> paused(String accountId, WatchedFolderProblem problem);
+
+  /// The files [failing] have now failed in 3 background runs in a row;
+  /// the runs go on trying them.
+  Future<void> failing(List<FailingUpload> failing);
 }
 
 /// [WatchedFolderAlerts] as local notifications in their own channel.
-/// While the app lock is on, they name no folder; they never name a file.
+/// While the app lock is on, they name no file and no folder.
 class NotificationWatchedFolderAlerts implements WatchedFolderAlerts {
   NotificationWatchedFolderAlerts(
     this._notifications,
@@ -37,6 +44,7 @@ class NotificationWatchedFolderAlerts implements WatchedFolderAlerts {
   /// Account, so a newer alert replaces an older one of the same thing.
   static const _notReachableIds = 0x7fff1000;
   static const _pausedIds = 0x7fff2000;
+  static const _failingId = 0x7fff3000;
 
   static int _idOf(int base, String key) => base + (key.hashCode & 0xfff);
 
@@ -72,6 +80,25 @@ class NotificationWatchedFolderAlerts implements WatchedFolderAlerts {
           ),
         },
       );
+
+  @override
+  Future<void> failing(List<FailingUpload> failing) async {
+    if (failing.isEmpty) return;
+    final locked = await _appLockOn();
+    await _notifications.showWatchedFolderAlert(
+      id: _failingId,
+      channelName: _l10n.watchedFolderAlertChannel,
+      title: _l10n.watchedFolderFailingTitle,
+      body: switch (failing) {
+        _ when locked => _l10n.watchedFolderFailingBodyLocked(failing.length),
+        [final one] => _l10n.watchedFolderFailingBody(
+          one.fileName,
+          one.folderName,
+        ),
+        _ => _l10n.watchedFolderFailingBodyMany(failing.length),
+      },
+    );
+  }
 }
 
 /// The device language when the app has it; English otherwise. For text

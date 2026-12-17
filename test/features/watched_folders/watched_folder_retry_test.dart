@@ -1,0 +1,251 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/credentials/credential_store.dart';
+import 'package:paperless_ai/core/upload/upload_file.dart';
+import 'package:paperless_ai/core/upload/upload_queue_store.dart';
+import 'package:paperless_ai/core/upload/watched_folder_store.dart';
+import 'package:paperless_ai/features/watched_folders/background/watched_folder_run.dart';
+import 'package:paperless_ai/l10n/generated/app_localizations_en.dart';
+
+import '../../support/fake_account_stores.dart';
+import '../../support/fake_credential_store.dart';
+import '../../support/fake_folder_access.dart';
+import '../../support/fake_instance.dart';
+import '../../support/fake_local_notifications.dart';
+import '../../support/fake_preference_store.dart';
+import '../../support/test_container.dart';
+
+String _sha(String content) => sha256.convert(utf8.encode(content)).toString();
+
+/// A file from a Watched Folder that failed is sent again by the next
+/// background run; after 3 failed runs in a row the user is told once. A
+/// file the Instance rejected or already holds is never sent again.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  final anna = Account(id: 'anna', credentials: fakeInstanceCredentials);
+
+  late FakeFolderAccess device;
+  late FakeAccountStores stores;
+  late FakeInstance instance;
+  late FakeLocalNotifications notifications;
+  late FakePreferenceStore preferences;
+  late ProviderContainer container;
+
+  setUp(() {
+    device = FakeFolderAccess();
+    stores = FakeAccountStores();
+    instance = FakeInstance();
+    notifications = FakeLocalNotifications();
+    preferences = FakePreferenceStore();
+    container = testContainer(
+      instance: instance,
+      store: FakeCredentialStore()
+        ..accounts = AccountList(accounts: [anna], activeId: anna.id),
+      folders: device,
+      accountStores: stores,
+      notifications: notifications,
+      preferences: preferences,
+    );
+  });
+
+  Future<void> watch(Map<String, String> files) async {
+    final uri = device.addFolder('Scans', files);
+    device.granted.add(uri);
+    await stores
+        .watchedFoldersOf(anna.id)
+        .update(
+          (s) => s.copyWith(
+            folders: [WatchedFolder(id: 'scans', uri: uri, name: 'Scans')],
+          ),
+        );
+  }
+
+  UploadQueueStore queue() =>
+      container.read(uploadQueueStoreForAccountProvider(anna.id));
+
+  Set<String> uploadRecord() => stores.watchedFoldersOf(anna.id).state.uploaded;
+
+  Future<WatchedFolderRunResult> run() =>
+      WatchedFolderRun(container, l10n: AppLocalizationsEn()).run();
+
+  final failures = {
+    'the network drops': (network: true, status: null),
+    'the Instance answers 502': (network: false, status: 502),
+  };
+  for (final MapEntry(key: name, value: failure) in failures.entries) {
+    test('when $name, the file is sent again by the next run with the same '
+        'idempotency key', () async {
+      await watch({'Letter.pdf': '%PDF letter'});
+      instance.failUploads = failure;
+
+      expect((await run()).failed, 1);
+      final failed = (await queue().read()).single;
+      expect(failed.kind, PersistedUploadKind.failed);
+      expect(failed.failedRuns, 1);
+
+      instance.failUploads = null;
+      final result = await run();
+
+      expect(result.sent, 1);
+      expect(instance.uploads.single.fileName, 'Letter.pdf');
+      expect(instance.uploads.single.idempotencyKey, failed.idempotencyKey);
+      expect(uploadRecord(), {_sha('%PDF letter')});
+      expect(stores.uploadStagingOf(anna.id).files, isEmpty);
+      expect(notifications.watchedFolderAlerts, isEmpty);
+    });
+  }
+
+  test('a file the Instance could not store is sent again too', () async {
+    await watch({'Letter.pdf': '%PDF letter'});
+    instance.uploadOutcome = (_) => FakeUploadOutcome.failed;
+    await run();
+
+    instance.uploadOutcome = (_) => FakeUploadOutcome.stored;
+    expect((await run()).sent, 1);
+  });
+
+  test('after 3 failed runs in a row the user is told once, naming the file '
+      'and folder; the runs go on trying', () async {
+    await watch({'Letter.pdf': '%PDF letter'});
+    instance.failUploads = (network: true, status: null);
+
+    await run();
+    await run();
+    expect(notifications.watchedFolderAlerts, isEmpty);
+
+    await run();
+    expect(notifications.watchedFolderAlerts, hasLength(1));
+    final alert = notifications.watchedFolderAlerts.single;
+    expect(alert.title, 'Uploads from Watched Folders keep failing');
+    expect(alert.body, contains('Letter.pdf'));
+    expect(alert.body, contains('Scans'));
+
+    await run();
+    expect(notifications.watchedFolderAlerts, hasLength(1));
+    expect((await queue().read()).single.failedRuns, 4);
+
+    instance.failUploads = null;
+    expect((await run()).sent, 1);
+    expect(instance.uploads.single.fileName, 'Letter.pdf');
+  });
+
+  test('a success after failed runs uploads the file, resets the count and '
+      'tells nothing', () async {
+    await watch({'Letter.pdf': '%PDF letter'});
+    instance.failUploads = (network: false, status: 503);
+    await run();
+    await run();
+
+    instance.failUploads = null;
+    await run();
+
+    expect(instance.uploads, hasLength(1));
+    expect(
+      (await queue().read()).single.kind,
+      isNot(PersistedUploadKind.failed),
+    );
+    expect((await queue().read()).single.failedRuns, 0);
+    expect(notifications.watchedFolderAlerts, isEmpty);
+  });
+
+  test(
+    'several files failing in the same run share one notification',
+    () async {
+      await watch({'Letter.pdf': '%PDF letter', 'Invoice.pdf': '%PDF invoice'});
+      instance.failUploads = (network: true, status: null);
+
+      for (var i = 0; i < 3; i++) {
+        await run();
+      }
+
+      final alert = notifications.watchedFolderAlerts.single;
+      expect(alert.body, contains('2 files'));
+      expect(alert.body, isNot(contains('Letter.pdf')));
+    },
+  );
+
+  test('with the app lock on, the notification names no file and no '
+      'folder', () async {
+    await preferences.setBool('app_lock_enabled', true);
+    await watch({'Letter.pdf': '%PDF letter'});
+    instance.failUploads = (network: true, status: null);
+
+    for (var i = 0; i < 3; i++) {
+      await run();
+    }
+
+    final alert = notifications.watchedFolderAlerts.single;
+    for (final text in [alert.title, alert.body]) {
+      expect(text, isNot(contains('Letter')));
+      expect(text, isNot(contains('Scans')));
+    }
+  });
+
+  test('a file the user chose that failed waits for "Try again": the run '
+      'does not send it', () async {
+    await watch({});
+    final staged = await stores
+        .uploadStagingOf(anna.id)
+        .stage(
+          'm1',
+          UploadFile.fromBytes(
+            Uint8List.fromList(utf8.encode('%PDF chosen')),
+            name: 'Chosen.pdf',
+          ),
+        );
+    await queue().write([
+      PersistedUploadItem(
+        id: 'm1',
+        fileName: 'Chosen.pdf',
+        kind: PersistedUploadKind.failed,
+        createdAtMs: 0,
+        stagedPath: staged.path,
+        mimeType: staged.mimeType,
+        fileLength: staged.length,
+        idempotencyKey: 'key-m1',
+      ),
+    ]);
+
+    await run();
+
+    expect(instance.uploads, isEmpty);
+    expect((await queue().read()).single.kind, PersistedUploadKind.failed);
+  });
+
+  test('a file the Instance rejected is never sent again, even once its row '
+      'is gone', () async {
+    await watch({'Letter.pdf': '%PDF letter'});
+    instance.uploadOutcome = (_) => FakeUploadOutcome.rejected;
+
+    expect((await run()).failed, 1);
+    expect((await queue().read()).single.kind, PersistedUploadKind.rejected);
+    expect(uploadRecord(), {_sha('%PDF letter')});
+
+    instance.uploadOutcome = (_) => FakeUploadOutcome.stored;
+    await run();
+    await queue().write(const []);
+    final result = await run();
+
+    expect(result.queued, 0);
+    expect(instance.uploads, hasLength(1));
+  });
+
+  test('a duplicate answer counts as done and is not sent again', () async {
+    await watch({'Letter.pdf': '%PDF letter'});
+    instance.uploadOutcome = (_) => FakeUploadOutcome.duplicate;
+
+    expect((await run()).sent, 1);
+    expect((await queue().read()).single.kind, PersistedUploadKind.duplicate);
+    expect(uploadRecord(), {_sha('%PDF letter')});
+
+    await queue().write(const []);
+    await run();
+
+    expect(instance.uploads, hasLength(1));
+  });
+}

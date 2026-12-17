@@ -90,6 +90,7 @@ class PersistedUploadItem {
     this.errorMessage,
     this.afterLostAnswer = false,
     this.origin,
+    this.failedRuns = 0,
   });
 
   /// Stable local id, also used as the staged file name.
@@ -115,6 +116,10 @@ class PersistedUploadItem {
   /// The Watched Folder the file came from; null for a file the user chose.
   final UploadOrigin? origin;
 
+  /// Background runs in a row in which sending the file failed; see
+  /// `UploadItem.failedRuns`.
+  final int failedRuns;
+
   Map<String, Object?> toJson() => {
     'id': id,
     'fileName': fileName,
@@ -129,6 +134,7 @@ class PersistedUploadItem {
     if (errorMessage != null) 'errorMessage': errorMessage,
     if (afterLostAnswer) 'afterLostAnswer': true,
     if (origin case final origin?) 'origin': origin.toJson(),
+    if (failedRuns > 0) 'failedRuns': failedRuns,
   };
 
   static PersistedUploadItem? tryParse(Object? json) {
@@ -163,6 +169,7 @@ class PersistedUploadItem {
           : null,
       afterLostAnswer: json['afterLostAnswer'] == true,
       origin: UploadOrigin.tryParse(json['origin']),
+      failedRuns: json['failedRuns'] is int ? json['failedRuns'] as int : 0,
     );
   }
 
@@ -181,7 +188,8 @@ class PersistedUploadItem {
       other.taskId == taskId &&
       other.errorMessage == errorMessage &&
       other.afterLostAnswer == afterLostAnswer &&
-      other.origin == origin;
+      other.origin == origin &&
+      other.failedRuns == failedRuns;
 
   @override
   int get hashCode => Object.hash(
@@ -198,6 +206,7 @@ class PersistedUploadItem {
     errorMessage,
     afterLostAnswer,
     origin,
+    failedRuns,
   );
 }
 

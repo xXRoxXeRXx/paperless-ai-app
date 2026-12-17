@@ -41,6 +41,7 @@ PersistedUploadItem persistUploadItem(UploadItem item) {
     errorMessage: errorMessage,
     afterLostAnswer: afterLostAnswer,
     origin: item.origin,
+    failedRuns: item.failedRuns,
   );
 }
 
@@ -132,6 +133,7 @@ UploadItem restoreUploadItem(
     createdAt: DateTime.fromMillisecondsSinceEpoch(persisted.createdAtMs),
     phase: phase,
     origin: persisted.origin,
+    failedRuns: persisted.failedRuns,
   );
 }
 
