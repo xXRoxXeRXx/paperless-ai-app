@@ -185,20 +185,20 @@ class WatchedFolderRun {
           complete: synced.complete && now().isBefore(deadline),
         );
       }
-      final detectedNow = await capabilities();
+      final accountCapabilities = await capabilities();
       // The Instance is out of reach: the files wait for the next run.
-      if (detectedNow == null) {
+      if (accountCapabilities == null) {
         return WatchedFolderRunResult(queued: synced.queued, complete: false);
       }
       // The key may no longer upload: the files wait for the app, which
       // says why.
-      if (!detectedNow.upload.isAvailable) {
+      if (!accountCapabilities.upload.isAvailable) {
         return WatchedFolderRunResult(
           queued: synced.queued,
           complete: synced.complete,
         );
       }
-      final canTrack = detectedNow.canTrackProcessing;
+      final canTrack = accountCapabilities.canTrackProcessing;
       final result = await sender.send(
         metered: metered,
         canTrack: canTrack,

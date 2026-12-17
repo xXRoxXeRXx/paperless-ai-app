@@ -60,7 +60,8 @@ class PaperlessAiUploadRepository implements UploadRepository {
         json = await _client.postJson('/api/documents/lookup', {
           'sha256': batch,
         }, quiet: true);
-      } on ConflictError {
+      } on ConflictError catch (e) {
+        if (e.code != 'not_supported_by_backend') rethrow;
         return const {};
       }
       if (json is! Map) throw const NotPaperlessAiError();

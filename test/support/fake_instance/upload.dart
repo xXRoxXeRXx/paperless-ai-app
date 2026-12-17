@@ -50,9 +50,10 @@ mixin _Upload on _FakeInstanceBase, _Metadata, _Documents {
   /// their original file (lower case).
   final Map<String, int> filesHeld = {};
 
-  /// Whether the Paperless-ngx behind Companion Mode is 2.x, which keeps
-  /// MD5 checksums only: the lookup then answers 409.
-  bool lookupNotSupportedByBackend = false;
+  /// Whether Companion Mode is in front of Paperless-ngx 2.x, which keeps
+  /// MD5 checksums only: the lookup then answers 409
+  /// `not_supported_by_backend`.
+  bool companionInFrontOfNgx2 = false;
 
   /// The checksums of each `POST /api/documents/lookup`, in order.
   final List<List<String>> lookups = [];
@@ -69,7 +70,7 @@ mixin _Upload on _FakeInstanceBase, _Metadata, _Documents {
     }
     final hashes = [for (final h in wanted) '$h'.toLowerCase()];
     lookups.add(hashes);
-    if (lookupNotSupportedByBackend) {
+    if (companionInFrontOfNgx2) {
       return _json(409, {
         'error': 'Paperless-ngx 3.0 or newer is needed',
         'code': 'not_supported_by_backend',

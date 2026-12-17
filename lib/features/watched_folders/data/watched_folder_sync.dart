@@ -26,7 +26,6 @@ abstract interface class WatchedUploadQueue {
 class WatchedFolderSyncResult {
   const WatchedFolderSyncResult({
     this.queued = 0,
-    this.alreadyOnInstance = 0,
     this.unreachable = const {},
     this.waitingForUnmetered = const {},
     this.complete = true,
@@ -34,9 +33,6 @@ class WatchedFolderSyncResult {
 
   /// Files queued for upload.
   final int queued;
-
-  /// New files the Instance already held: recorded, not uploaded.
-  final int alreadyOnInstance;
 
   /// The ids of Watched Folders that could not be read.
   final Set<String> unreachable;
@@ -165,9 +161,10 @@ class WatchedFolderSync {
   /// [folderId], and queues each file the Account has not uploaded yet.
   ///
   /// On a [metered] network, folders that wait for an unmetered one are
-  /// left out. Past [deadline] no further file is read: the files found so
-  /// far are queued, and the path cache keeps what was read, so the next
-  /// sync goes on from there.
+  /// left out. Past [deadline] no further file is read, nor is the
+  /// Instance asked about more: the files found and asked about so far
+  /// are queued, and the path cache keeps what was read, so the next sync
+  /// goes on from there.
   Future<WatchedFolderSyncResult> sync({
     String? folderId,
     bool metered = false,
@@ -212,38 +209,59 @@ class WatchedFolderSync {
       }
     }
 
-    final held = await _heldOnInstance(files);
-    files.removeWhere((f) => held.contains(f.$2.sha256));
+    if (!await _leaveOutHeld(files, deadline: deadline)) complete = false;
     if (files.isNotEmpty) await _queue.enqueue(files);
     return WatchedFolderSyncResult(
       queued: files.length,
-      alreadyOnInstance: held.length,
       unreachable: unreachable,
       waitingForUnmetered: waiting,
       complete: complete,
     );
   }
 
-  /// The hashes of [files] the Instance already holds, now in the upload
-  /// record. The MD5 is read only for Paperless-ngx 2.x, which needs it.
-  Future<Set<String>> _heldOnInstance(
-    List<(UploadFile, UploadOrigin)> files,
-  ) async {
+  /// How many new files the Instance is asked about at once, between two
+  /// looks at the deadline.
+  static const lookupPortion = 100;
+
+  /// Takes the files the Instance already holds out of [files] and puts
+  /// their hashes in the upload record; the MD5 is read only for
+  /// Paperless-ngx 2.x, which needs it. Past [deadline] it asks no
+  /// further and takes out the files it did not ask about, so they are
+  /// not uploaded unasked: the next sync asks. False when it stopped so.
+  Future<bool> _leaveOutHeld(
+    List<(UploadFile, UploadOrigin)> files, {
+    DateTime? deadline,
+  }) async {
     final lookup = _lookup;
-    if (lookup == null || files.isEmpty) return const {};
-    final held = await lookup.held([
-      for (final (file, origin) in files)
-        FileChecksums(
-          sha256: origin.sha256,
-          md5: () async => '${await md5.bind(file.openRead()).first}',
-        ),
-    ]);
+    if (lookup == null || files.isEmpty) return true;
+    final held = <String>{};
+    var asked = 0;
+    var complete = true;
+    while (asked < files.length) {
+      if (deadline != null && !_now().isBefore(deadline)) {
+        complete = false;
+        break;
+      }
+      final portion = files.skip(asked).take(lookupPortion).toList();
+      held.addAll(
+        await lookup.held([
+          for (final (file, origin) in portion)
+            FileChecksums(
+              sha256: origin.sha256,
+              md5: () async => '${await md5.bind(file.openRead()).first}',
+            ),
+        ]),
+      );
+      asked += portion.length;
+    }
+    files.removeRange(asked, files.length);
+    files.removeWhere((f) => held.contains(f.$2.sha256));
     if (held.isNotEmpty) {
       await _store.update(
         (state) => state.copyWith(uploaded: {...state.uploaded, ...held}),
       );
     }
-    return held;
+    return complete;
   }
 
   /// Records every file now in [folder] as uploaded, without uploading it.

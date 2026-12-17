@@ -110,7 +110,14 @@ class PaperlessNgxUploadRepository implements UploadRepository {
         // Without a release in the answers, 3.x is assumed.
         final keepsSha256 = (_major ?? 3) >= 3;
         if (keepsSha256 && asked) continue;
-        final checksum = keepsSha256 ? file.sha256 : await file.md5();
+        final String checksum;
+        try {
+          checksum = keepsSha256 ? file.sha256 : await file.md5();
+        } on Object {
+          // Unreadable now: uploading it fails as well, and the next sync
+          // asks again. The other files are still asked about.
+          continue;
+        }
         if (await _withChecksum(checksum) != null) held.add(file.sha256);
       }
     } on ForbiddenError {

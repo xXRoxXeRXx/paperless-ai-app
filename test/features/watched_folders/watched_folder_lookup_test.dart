@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/capabilities/capabilities.dart';
+import 'package:paperless_ai/core/clock/now.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
@@ -103,7 +104,6 @@ void main() {
 
       final result = await syncBoth(c);
 
-      expect(result.alreadyOnInstance, 1);
       expect(result.queued, 1);
       expect(instance.uploads.map((u) => u.fileName), ['New.pdf']);
       expect(store.state.uploaded, {_sha256(_held), _sha256(_new)});
@@ -136,13 +136,12 @@ void main() {
       final instance = FakeInstance(
         version: '4.9.1',
         archiveMode: FakeArchiveMode.paperless,
-      )..lookupNotSupportedByBackend = true;
+      )..companionInFrontOfNgx2 = true;
       final c = await connect(instance: instance);
 
       final result = await syncBoth(c);
 
       expect(instance.lookups, hasLength(1));
-      expect(result.alreadyOnInstance, 0);
       expect(result.queued, 2);
       expect(instance.uploads, hasLength(2));
     });
@@ -210,7 +209,7 @@ void main() {
 
     final result = await syncBoth(c);
 
-    expect(result.alreadyOnInstance, 1);
+    expect(result.queued, 1);
     expect(
       ngx.requests.where((r) => r.path.contains('post_document')),
       hasLength(1),
@@ -232,11 +231,74 @@ void main() {
 
     final result = await syncBoth(c);
 
-    expect(result.alreadyOnInstance, 1);
     expect(result.queued, 1);
     expect(checksumQueries(ngx), unorderedEquals([_md5(_held), _md5(_new)]));
     // The upload record stays keyed by SHA-256.
     expect(store.state.uploaded, contains(_sha256(_held)));
     expect(store.state.uploaded, isNot(contains(_md5(_held))));
+  });
+
+  test('Companion Mode in front of Paperless-ngx 3.x finds the files it '
+      'holds', () async {
+    final instance = FakeInstance(
+      version: '4.9.1',
+      archiveMode: FakeArchiveMode.paperless,
+    );
+    instance.filesHeld[_sha256(_held)] = 7;
+    final c = await connect(instance: instance);
+
+    final result = await syncBoth(c);
+
+    expect(result.queued, 1);
+    expect(instance.uploads.map((u) => u.fileName), ['New.pdf']);
+    expect(store.state.uploaded, contains(_sha256(_held)));
+  });
+
+  test('past the deadline the Instance is not asked, and files not asked '
+      'about are not uploaded; the next sync asks', () async {
+    final instance = FakeInstance(version: '4.9.1');
+    instance.filesHeld[_sha256(_held)] = 7;
+    final c = await connect(instance: instance);
+    device.nextPick = device.addFolder('Scans', {
+      'Held.pdf': _held,
+      'New.pdf': _new,
+    });
+    final sync = c.read(watchedFolderSyncProvider);
+    // Hashed and cached now, so the late sync reads no file.
+    await sync.add((await device.pick())!, uploadExisting: false);
+    await store.update((s) => s.copyWith(uploaded: {}));
+
+    final late = await sync.sync(deadline: c.read(nowProvider)());
+
+    expect(late.complete, isFalse);
+    expect(late.queued, 0);
+    expect(instance.lookups, isEmpty);
+    expect(store.state.uploaded, isEmpty);
+
+    final next = await sync.sync();
+
+    expect(next.complete, isTrue);
+    expect(next.queued, 1);
+    expect(instance.lookups, hasLength(1));
+  });
+
+  test('on Paperless-ngx 2.x a file whose MD5 cannot be read is left out; '
+      'the others are still asked about', () async {
+    final ngx = FakeNgxInstance(version: '2.20.0')
+      ..documents = [
+        FakeNgxDocument(id: 7, title: 'Held', checksum: _md5(_held)),
+      ];
+    final c = await connect(ngx: ngx);
+    final repository = c.read(uploadRepositoryProvider)!;
+
+    final held = await repository.filesHeld([
+      FileChecksums(
+        sha256: _sha256('gone'),
+        md5: () async => throw StateError('gone'),
+      ),
+      FileChecksums(sha256: _sha256(_held), md5: () async => _md5(_held)),
+    ]);
+
+    expect(held, {_sha256(_held)});
   });
 }
