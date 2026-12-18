@@ -4,6 +4,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:material_ui/material_ui.dart';
 
+import '../links/web_link.dart';
 import '../theme/app_tokens.dart';
 import 'app_selectable_area.dart';
 
@@ -71,22 +72,12 @@ class AppMarkdownView extends StatelessWidget {
         onTapLink: tapLink == null
             ? null
             : (text, href, title) {
-                final uri = _parseWebLink(href);
+                final uri = parseWebLink(href);
                 if (uri != null) tapLink(uri);
               },
       ),
     );
   }
-}
-
-/// Parses [href] as an `http` or `https` link with a host; null otherwise.
-Uri? _parseWebLink(String? href) {
-  if (href == null || href.isEmpty) return null;
-  final uri = Uri.tryParse(href.trim());
-  if (uri == null || !uri.hasAuthority || uri.host.isEmpty) return null;
-  final scheme = uri.scheme.toLowerCase();
-  if (scheme != 'http' && scheme != 'https') return null;
-  return uri;
 }
 
 /// Turns a recognised match into an element named [tag] that carries the

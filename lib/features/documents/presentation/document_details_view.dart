@@ -10,6 +10,7 @@ import '../../../core/capabilities/capabilities.dart';
 import '../../../core/connection/connection_value.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/links/link_opener.dart';
+import '../../../core/links/web_link.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_icon_button.dart';
@@ -253,10 +254,7 @@ class _CustomField extends ConsumerWidget {
       yes: l10n.detailCustomFieldYes,
       no: l10n.detailCustomFieldNo,
     );
-    final link = definition?.dataType == 'url' && text != null
-        ? Uri.tryParse(text)
-        : null;
-    final opensLink = link != null && link.hasScheme && link.host.isNotEmpty;
+    final link = definition?.dataType == 'url' ? parseWebLink(text) : null;
     final theme = Theme.of(context);
     return AppListItem(
       leading: AppListLeading.tonalIcon(
@@ -275,7 +273,7 @@ class _CustomField extends ConsumerWidget {
                 ),
               ),
             ),
-      trailing: opensLink
+      trailing: link != null
           ? AppListTrailing.widget(
               AppIconButton(
                 tooltip: l10n.detailOpenLink,

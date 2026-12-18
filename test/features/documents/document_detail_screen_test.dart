@@ -399,6 +399,31 @@ void main() {
       expect(links.opened, [Uri.parse('https://portal.example.com/c/1017')]);
     });
 
+    testWidgets('a value that is no web link shows as text without an open '
+        'button', (tester) async {
+      final instance = FakeInstance()
+        ..customFields = fields
+        ..documents = const [
+          FakeDocument(
+            42,
+            title: 'Contract',
+            customFields: {6: 'intent://portal.example.com/#Intent;end'},
+          ),
+        ];
+
+      await _openDocument(tester, instance, title: 'Contract');
+      await _openDetails(tester);
+
+      expectRow('Portal', 'intent://portal.example.com/#Intent;end');
+      expect(
+        find.descendant(
+          of: detailRow('Portal'),
+          matching: find.byTooltip('Open link'),
+        ),
+        findsNothing,
+      );
+    });
+
     testWidgets('values are selectable so they can be copied', (tester) async {
       final instance = FakeInstance()
         ..customFields = fields
