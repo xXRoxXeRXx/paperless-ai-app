@@ -86,26 +86,31 @@ jobs:
       - name: Build signed Android App Bundle
         run: flutter build appbundle --release
 
+      - name: Verify AAB release signature
+        run: |
+          aab="build/app/outputs/bundle/release/app-release.aab"
+          jarsigner -verify "$aab"
+          cert_info=$(keytool -printcert -jarfile "$aab")
+          echo "$cert_info"
+          if echo "$cert_info" | grep -qi "Android Debug"; then
+            echo "::error::AAB was signed with the debug key instead of the release keystore!"
+            exit 1
+          fi
+
       - name: Prepare release artifacts
         run: |
-          mkdir -p release-artifacts play-artifacts
+          mkdir -p release-artifacts
           cp build/app/outputs/flutter-apk/app-release.apk "release-artifacts/$APK_NAME"
-          cp build/app/outputs/bundle/release/app-release.aab "play-artifacts/$AAB_NAME"
+          cp build/app/outputs/bundle/release/app-release.aab "release-artifacts/$AAB_NAME"
           mv "$SBOM_NAME" release-artifacts/
-          (cd release-artifacts && sha256sum "$APK_NAME" "$SBOM_NAME" > SHA256SUMS.txt)
-          (cd play-artifacts && sha256sum "$AAB_NAME" > SHA256SUMS.txt)
-
-      - name: Upload Play Store AAB artifact
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: google-play-bundle-${{ github.ref_name }}
-          path: play-artifacts/
-          retention-days: 30
+          (cd release-artifacts && sha256sum "$APK_NAME" "$AAB_NAME" "$SBOM_NAME" > SHA256SUMS.txt)
 
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: release-artifacts/${{ env.APK_NAME }}
+          subject-path: |
+            release-artifacts/${{ env.APK_NAME }}
+            release-artifacts/${{ env.AAB_NAME }}
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
@@ -114,5 +119,6 @@ jobs:
           prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
             release-artifacts/${{ env.APK_NAME }}
+            release-artifacts/${{ env.AAB_NAME }}
             release-artifacts/${{ env.SBOM_NAME }}
             release-artifacts/SHA256SUMS.txt

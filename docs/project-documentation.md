@@ -602,8 +602,10 @@ Triggered by tags `v*`:
 
 1. Verifies the four signing secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`).
 2. Writes the keystore and `android/key.properties`.
-3. Runs analyze + test, builds a universal release APK.
-4. Publishes a GitHub Release with `paperless-ai-<tag>-android.apk` and `SHA256SUMS.txt`, auto-generated notes; tags containing `-` become pre-releases.
+3. Runs analyze + test, generates a CycloneDX SBOM, builds a universal release APK and a signed App Bundle (AAB) and checks that the AAB is not signed with the debug key.
+4. Publishes a GitHub Release with `paperless-ai-<tag>-android.apk`, `paperless-ai-<tag>-android.aab` (for upload to Google Play), the SBOM and `SHA256SUMS.txt`, with build provenance attested for the APK and the AAB and auto-generated notes; tags containing `-` become pre-releases.
+
+`.github/workflows/google-play-bundle.yml` builds the signed AAB from any branch by hand (`workflow_dispatch`), as a run artifact, for a Play build outside a release.
 
 Without `android/key.properties`, local release builds fall back to the debug key. iOS builds are made locally in Xcode.
 
