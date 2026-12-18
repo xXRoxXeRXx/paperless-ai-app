@@ -20,17 +20,18 @@ class MainActivity : FlutterFragmentActivity() {
     // Before receive_sharing_intent sees the intent: it reads it while the
     // engine attaches (in super.onCreate) and on each new intent.
     override fun onCreate(savedInstanceState: Bundle?) {
-        SharedFileIntake.prepare(this, intent)
+        SharedFileIntake.take(this, intent)
         super.onCreate(savedInstanceState)
     }
 
     override fun onNewIntent(intent: Intent) {
-        SharedFileIntake.prepare(this, intent)
+        SharedFileIntake.take(this, intent)
         super.onNewIntent(intent)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        SharedFileIntake.register(flutterEngine.dartExecutor.binaryMessenger)
         registerCameraChannel(flutterEngine)
         registerAppLockChannel(flutterEngine)
         registerCalendarChannel(flutterEngine)

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
@@ -24,41 +25,27 @@ class SharedBatch {
 /// (device seam).
 abstract interface class ShareIntake {
   /// The files shared while the app was not running, which started it.
-  /// Empty when it was started some other way. Each share is handed out
-  /// once.
+  /// Empty when it was started some other way, or where [sharedFiles]
+  /// hands out that share too. Each share is handed out once.
   Future<SharedBatch> initialFiles();
 
   /// Files shared while the app runs, one batch per share.
   Stream<SharedBatch> get sharedFiles;
 }
 
-/// The folder under the Android cache directory that holds the copies of
-/// shared files. Paired with `SharedFileIntake.FOLDER` in MainActivity's
-/// package.
-const androidShareFolder = 'shared_intake';
-
-/// [ShareIntake] with the system share menu: Android share intents and the
-/// iOS Share Extension.
-///
-/// On Android, MainActivity copies each shared file into the share folder
-/// before the plugin hands it out, so only a file inside that folder came
-/// from a share. Any other path, such as one of the app's own private files
-/// another app named, is skipped. On iOS the Share Extension copies the
-/// files into the App Group container.
+/// [ShareIntake] with the iOS Share Extension, through
+/// receive_sharing_intent. The extension has already copied each shared file
+/// into the App Group container. Android uses [AndroidShareIntake].
 class DeviceShareIntake implements ShareIntake {
   const DeviceShareIntake({
     this._getInitialMedia,
     this._getMediaStream,
     this._reset,
-    this._sharedFilesRoot,
   });
 
   final Future<List<SharedMediaFile>> Function()? _getInitialMedia;
   final Stream<List<SharedMediaFile>> Function()? _getMediaStream;
   final Future<void> Function()? _reset;
-
-  /// The only folder shared files may lie in; null takes any path.
-  final Future<String?> Function()? _sharedFilesRoot;
 
   ReceiveSharingIntent get _plugin => ReceiveSharingIntent.instance;
 
@@ -74,24 +61,13 @@ class DeviceShareIntake implements ShareIntake {
   Stream<SharedBatch> get sharedFiles =>
       (_getMediaStream ?? _plugin.getMediaStream)().asyncMap(_toSharedBatch);
 
-  static Future<String?> _defaultRoot() async {
-    if (!Platform.isAndroid) return null;
-    final cache = await getTemporaryDirectory();
-    return '${cache.path}/$androidShareFolder';
-  }
-
-  Future<SharedBatch> _toSharedBatch(List<SharedMediaFile> shared) async {
+  static Future<SharedBatch> _toSharedBatch(
+    List<SharedMediaFile> shared,
+  ) async {
     final files = <UploadFile>[];
     var skipped = 0;
-    final root = shared.isEmpty
-        ? null
-        : await (_sharedFilesRoot ?? _defaultRoot)();
     for (final file in shared) {
       if (!_isFile(file)) continue;
-      if (root != null && !await _isInside(file.path, root)) {
-        skipped++;
-        continue;
-      }
       try {
         files.add(
           await UploadFile.fromPath(file.path, mimeType: _mimeTypeOf(file)),
@@ -103,9 +79,9 @@ class DeviceShareIntake implements ShareIntake {
     return SharedBatch(files: files, skipped: skipped);
   }
 
-  /// Whether [file] is a file rather than a link or a text snippet. Android
-  /// hands over a shared or opened text file (CSV, HTML) as text, with the
-  /// path of its copy in place of the text.
+  /// Whether [file] is a file rather than a link or a text snippet. A text
+  /// file may arrive as text, with the path of its copy in place of the
+  /// text.
   static bool _isFile(SharedMediaFile file) => switch (file.type) {
     SharedMediaType.image || SharedMediaType.file => true,
     SharedMediaType.text => _isCopiedFile(File(file.path)),
@@ -113,6 +89,78 @@ class DeviceShareIntake implements ShareIntake {
   };
 
   static bool _isCopiedFile(File copy) => copy.isAbsolute && copy.existsSync();
+
+  /// The type by the file's extension; else what the sending app said.
+  static String? _mimeTypeOf(SharedMediaFile file) =>
+      UploadFile.mimeTypeFor(file.path) ?? file.mimeType;
+}
+
+/// The folder under the Android cache directory that holds the copies of
+/// shared files. Paired with `SharedFileIntake.FOLDER` in MainActivity's
+/// package.
+const androidShareFolder = 'shared_intake';
+
+/// [ShareIntake] with Android share and "Open with" intents.
+///
+/// MainActivity takes these intents before receive_sharing_intent can, and
+/// copies their files off the main thread into the share folder
+/// (`SharedFileIntake`). Every batch, also the one that started the app,
+/// arrives on [sharedFiles]; the native side keeps it until this listens,
+/// so [initialFiles] is always empty. Only a file inside the share folder is
+/// taken: any other path did not come from a share.
+class AndroidShareIntake implements ShareIntake {
+  const AndroidShareIntake({this._events, this._sharedFilesRoot});
+
+  static const _channel = EventChannel('paperless_ai/shared_files');
+
+  final Stream<Object?> Function()? _events;
+  final Future<String> Function()? _sharedFilesRoot;
+
+  @override
+  Future<SharedBatch> initialFiles() async => SharedBatch.empty;
+
+  @override
+  Stream<SharedBatch> get sharedFiles =>
+      (_events ?? _channel.receiveBroadcastStream)().asyncMap(_toSharedBatch);
+
+  static Future<String> _defaultRoot() async {
+    final cache = await getTemporaryDirectory();
+    return '${cache.path}/$androidShareFolder';
+  }
+
+  /// A batch from the native side: `files`, each with a `path` and a
+  /// `mimeType`, and how many files it `skipped`.
+  Future<SharedBatch> _toSharedBatch(Object? event) async {
+    if (event is! Map) return SharedBatch.empty;
+    final reported = event['skipped'];
+    var skipped = reported is int ? reported : 0;
+    final entries = event['files'];
+    if (entries is! List || entries.isEmpty) {
+      return SharedBatch(skipped: skipped);
+    }
+    final root = await (_sharedFilesRoot ?? _defaultRoot)();
+    final files = <UploadFile>[];
+    for (final entry in entries) {
+      final path = entry is Map ? entry['path'] : null;
+      if (path is! String || !await _isInside(path, root)) {
+        skipped++;
+        continue;
+      }
+      final type = (entry as Map)['mimeType'];
+      try {
+        files.add(
+          await UploadFile.fromPath(
+            path,
+            mimeType:
+                UploadFile.mimeTypeFor(path) ?? (type is String ? type : null),
+          ),
+        );
+      } on FileSystemException {
+        skipped++;
+      }
+    }
+    return SharedBatch(files: files, skipped: skipped);
+  }
 
   /// Whether [path], with links and `..` resolved, lies inside [root]. False
   /// when either does not exist.
@@ -128,13 +176,11 @@ class DeviceShareIntake implements ShareIntake {
       return false;
     }
   }
-
-  /// The type by the file's extension; else what the sending app said.
-  static String? _mimeTypeOf(SharedMediaFile file) =>
-      UploadFile.mimeTypeFor(file.path) ?? file.mimeType;
 }
 
 /// The app's [ShareIntake]. Override in tests with a fake.
 final shareIntakeProvider = Provider<ShareIntake>(
-  (ref) => const DeviceShareIntake(),
+  (ref) => Platform.isAndroid
+      ? const AndroidShareIntake()
+      : const DeviceShareIntake(),
 );

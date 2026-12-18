@@ -69,7 +69,7 @@ The app is an unofficial community client for [Paperless-AI](https://github.com/
 | PDF rendering | `pdfrx` | In-app PDF viewer |
 | Markdown | `flutter_markdown_plus`, `markdown` | Chat answers |
 | Scanner | `flutter_doc_scanner` | ML Kit (Android), VisionKit (iOS) |
-| Files in/out | `file_picker`, `receive_sharing_intent`, `share_plus`, `open_filex` | |
+| Files in/out | `file_picker`, `receive_sharing_intent`, `share_plus`, `open_filex` | `receive_sharing_intent` serves the iOS Share Extension only; Android share and "Open with" intents go through `SharedFileIntake` in MainActivity |
 | App icon Shortcuts | `quick_actions` | |
 | Device auth | `local_auth` (+ `_android`, `_darwin`) | App lock |
 | Colour | `dynamic_color` | Android 12+ wallpaper seed |

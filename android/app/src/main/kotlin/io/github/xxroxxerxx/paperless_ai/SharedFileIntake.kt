@@ -4,69 +4,103 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
+import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.EventChannel
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.Executors
 
 /**
- * Copies the files of a share or an "Open with" intent into the app's own
- * share folder before receive_sharing_intent handles the intent, and points
- * the intent at those copies.
+ * Takes the files of share and "Open with" intents (`ACTION_SEND`,
+ * `ACTION_SEND_MULTIPLE`, `ACTION_VIEW`) in place of receive_sharing_intent,
+ * which on Android copies a stream to `cacheDir/<name>` with whatever name
+ * the sending app's provider reports and hands `file://` paths on
+ * unchanged. The plugin still serves the iOS Share Extension.
  *
- * The plugin would otherwise copy a `content://` stream to
- * `cacheDir/<name>` with the name the sending app's provider reports, so a
- * name such as `../files/x` would write outside the cache, and it would hand
- * a `file://` path on unchanged, so another app could make this app upload
- * its own private files. Here the provider is asked for the name once, the
- * name loses any folder part, and every copy goes to a folder of its own
- * under [FOLDER]. A `file://` URI is kept only when it already points into
- * [FOLDER] (an intent this class rewrote earlier, seen again after the
- * activity was recreated). A file that cannot be copied becomes a path that
- * does not exist, which the app reports as unreadable.
+ * Each taken intent gets an action of its own ([TAKEN]), so the plugin
+ * ignores it and a recreated activity does not take it twice. Its files are
+ * copied off the main thread into [FOLDER], each into a folder of its own
+ * under a name reduced to its last segment. Refused, and counted as
+ * skipped: `file://` URIs, URIs of this app's own providers (which this app
+ * could read on another app's behalf), and streams that cannot be read.
+ * Each batch goes to the Dart side over [CHANNEL]; batches wait until it
+ * listens.
  *
- * Paired with `DeviceShareIntake` in lib/core/upload/share_intake.dart,
+ * Paired with `AndroidShareIntake` in lib/core/upload/share_intake.dart,
  * which takes only files inside [FOLDER].
  */
-internal object SharedFileIntake {
+internal object SharedFileIntake : EventChannel.StreamHandler {
     /** Folder under the cache directory; the Dart side uses the same name. */
     const val FOLDER = "shared_intake"
 
-    /** Copies older than this are deleted when the next share arrives. */
-    private const val KEEP_MILLIS = 24L * 60 * 60 * 1000
+    const val CHANNEL = "paperless_ai/shared_files"
+
+    private const val TAKEN = "io.github.xxroxxerxx.paperless_ai.action.SHARE_TAKEN"
 
     private const val MAX_NAME_LENGTH = 120
 
-    /** Rewrites [intent] in place; leaves any other intent unchanged. */
-    fun prepare(context: Context, intent: Intent?) {
-        if (intent == null) return
-        when (intent.action) {
-            Intent.ACTION_VIEW -> {
-                val data = intent.data ?: return
-                if (!carriesFile(data)) return
-                intent.setDataAndType(Batch(context).copy(data), intent.type)
-                intent.clipData = null
-            }
-            Intent.ACTION_SEND -> {
-                val stream = streamExtra(intent) ?: return
-                if (!carriesFile(stream)) return
-                intent.putExtra(Intent.EXTRA_STREAM, Batch(context).copy(stream))
-                intent.clipData = null
-            }
-            Intent.ACTION_SEND_MULTIPLE -> {
-                val streams = streamListExtra(intent) ?: return
-                if (streams.none { carriesFile(it) }) return
-                val batch = Batch(context)
-                val copies = ArrayList(streams.map { if (carriesFile(it)) batch.copy(it) else it })
-                intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, copies)
-                intent.clipData = null
-            }
+    private val io = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+
+    // Touched on the main thread only.
+    private var sink: EventChannel.EventSink? = null
+    private val waiting = ArrayList<Map<String, Any?>>()
+
+    // Touched on the io thread only.
+    private var pruned = false
+
+    fun register(messenger: BinaryMessenger) {
+        EventChannel(messenger, CHANNEL).setStreamHandler(this)
+    }
+
+    override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+        sink = events
+        waiting.forEach(events::success)
+        waiting.clear()
+    }
+
+    override fun onCancel(arguments: Any?) {
+        sink = null
+    }
+
+    /**
+     * Takes over [intent] when it carries files; leaves any other intent
+     * unchanged. Call before receive_sharing_intent can read it.
+     */
+    fun take(context: Context, intent: Intent?) {
+        val uris = filesOf(intent) ?: return
+        intent!!.action = TAKEN
+        val app = context.applicationContext
+        val fallbackType = intent.type
+        io.execute {
+            val batch = copyAll(app, uris, fallbackType)
+            main.post { deliver(batch) }
         }
     }
 
-    private fun carriesFile(uri: Uri?) =
-        uri?.scheme.equals("content", ignoreCase = true) ||
-            uri?.scheme.equals("file", ignoreCase = true)
+    private fun deliver(batch: Map<String, Any?>) {
+        val events = sink
+        if (events == null) waiting.add(batch) else events.success(batch)
+    }
+
+    /** The URIs [intent] hands over, or null when it hands over no file. */
+    private fun filesOf(intent: Intent?): List<Uri>? {
+        val uris = when (intent?.action) {
+            Intent.ACTION_VIEW -> listOfNotNull(intent.data)
+            Intent.ACTION_SEND -> listOfNotNull(streamExtra(intent))
+            Intent.ACTION_SEND_MULTIPLE -> streamListExtra(intent).orEmpty().filterNotNull()
+            else -> return null
+        }
+        return uris.takeIf { list -> list.any { carriesFile(it) } }
+    }
+
+    private fun carriesFile(uri: Uri) =
+        uri.scheme.equals("content", ignoreCase = true) ||
+            uri.scheme.equals("file", ignoreCase = true)
 
     /**
      * The last path segment of [reported], without control characters, or
@@ -82,6 +116,87 @@ internal object SharedFileIntake {
         return if (name.isNullOrEmpty() || name == "." || name == "..") null else name
     }
 
+    private fun copyAll(context: Context, uris: List<Uri>, fallbackType: String?): Map<String, Any?> {
+        val root = File(context.cacheDir, FOLDER)
+        if (!pruned) {
+            // Copies of an earlier process: what the Dart side kept waiting
+            // went with it. Copies of this process may still wait (behind
+            // the app lock, say), so they stay.
+            pruned = true
+            root.listFiles()?.forEach { it.deleteRecursively() }
+        }
+        val folder = File(root, UUID.randomUUID().toString())
+        val files = ArrayList<Map<String, Any?>>()
+        var skipped = 0
+        uris.forEachIndexed { index, uri ->
+            val copy = copy(context, uri, File(folder, index.toString()))
+            if (copy == null) {
+                skipped++
+            } else {
+                files.add(mapOf("path" to copy.path, "mimeType" to typeOf(context, uri, fallbackType)))
+            }
+        }
+        return mapOf("files" to files, "skipped" to skipped)
+    }
+
+    /** Copies [uri] into [target]; null when it is refused or unreadable. */
+    private fun copy(context: Context, uri: Uri, target: File): File? {
+        if (!uri.scheme.equals("content", ignoreCase = true)) return null
+        if (isOwnProvider(context, uri)) return null
+        return try {
+            val file = File(target, nameOf(context, uri))
+            if (!isInside(file, target)) return null
+            target.mkdirs()
+            val input = context.contentResolver.openInputStream(uri) ?: return null
+            input.use { stream -> file.outputStream().use { stream.copyTo(it) } }
+            file
+        } catch (e: Exception) {
+            // A provider that throws, refuses access or breaks off: no
+            // partial copy is left to upload.
+            target.deleteRecursively()
+            null
+        }
+    }
+
+    /**
+     * Whether [uri] belongs to a provider of this app (FileProviders of
+     * plugins, for example). This app reads those without a grant, so
+     * another app could name this app's private files through them.
+     */
+    private fun isOwnProvider(context: Context, uri: Uri): Boolean {
+        val authority = uri.authority ?: return true
+        val provider = try {
+            context.packageManager.resolveContentProvider(authority, 0)
+        } catch (e: Exception) {
+            null
+        }
+        return provider?.packageName == context.packageName
+    }
+
+    private fun nameOf(context: Context, uri: Uri): String {
+        val reported = try {
+            context.contentResolver
+                .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { if (it.moveToFirst() && !it.isNull(0)) it.getString(0) else null }
+        } catch (e: Exception) {
+            null
+        }
+        safeName(reported)?.let { return it }
+        val extension = MimeTypeMap.getSingleton()
+            .getExtensionFromMimeType(typeOf(context, uri, null))
+        return if (extension == null) "shared" else "shared.$extension"
+    }
+
+    private fun typeOf(context: Context, uri: Uri, fallback: String?): String? =
+        try {
+            context.contentResolver.getType(uri)
+        } catch (e: Exception) {
+            null
+        } ?: fallback
+
+    private fun isInside(file: File, dir: File): Boolean =
+        file.canonicalPath.startsWith(dir.canonicalPath + File.separator)
+
     @Suppress("DEPRECATION")
     private fun streamExtra(intent: Intent): Uri? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -91,73 +206,10 @@ internal object SharedFileIntake {
         }
 
     @Suppress("DEPRECATION")
-    private fun streamListExtra(intent: Intent): List<Uri>? =
+    private fun streamListExtra(intent: Intent): List<Uri?>? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
         } else {
             intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
         }
-
-    /** The copies of one intent, each in a folder of its own. */
-    private class Batch(private val context: Context) {
-        private val root = File(context.cacheDir, FOLDER)
-        private val folder = File(root, UUID.randomUUID().toString())
-        private var count = 0
-
-        init {
-            pruneOld()
-        }
-
-        fun copy(uri: Uri): Uri {
-            val target = File(folder, (count++).toString())
-            return try {
-                if (uri.scheme.equals("file", ignoreCase = true)) {
-                    return if (isInside(File(uri.path ?: ""), root)) uri else missing(target)
-                }
-                val file = File(target, nameOf(uri))
-                if (!isInside(file, target)) return missing(target)
-                target.mkdirs()
-                val input = context.contentResolver.openInputStream(uri)
-                    ?: return missing(target)
-                input.use { stream -> file.outputStream().use { stream.copyTo(it) } }
-                Uri.fromFile(file)
-            } catch (e: Exception) {
-                // A provider that throws, refuses access or breaks off: no
-                // partial copy is left to upload.
-                target.deleteRecursively()
-                missing(target)
-            }
-        }
-
-        private fun nameOf(uri: Uri): String {
-            val reported = try {
-                context.contentResolver
-                    .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-                    ?.use { if (it.moveToFirst() && !it.isNull(0)) it.getString(0) else null }
-            } catch (e: Exception) {
-                null
-            }
-            safeName(reported)?.let { return it }
-            val type = try {
-                context.contentResolver.getType(uri)
-            } catch (e: Exception) {
-                null
-            }
-            val extension = MimeTypeMap.getSingleton().getExtensionFromMimeType(type)
-            return if (extension == null) "shared" else "shared.$extension"
-        }
-
-        /** A path in the share folder that does not exist. */
-        private fun missing(target: File) = Uri.fromFile(File(target, "unreadable"))
-
-        private fun pruneOld() {
-            val cutoff = System.currentTimeMillis() - KEEP_MILLIS
-            root.listFiles()?.forEach { if (it.lastModified() < cutoff) it.deleteRecursively() }
-        }
-
-        private fun isInside(file: File, dir: File): Boolean {
-            val base = dir.canonicalPath + File.separator
-            return file.canonicalPath.startsWith(base)
-        }
-    }
 }

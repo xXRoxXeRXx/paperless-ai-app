@@ -295,9 +295,9 @@ void main() {
     );
   });
 
-  group('"Open with" on Android', () {
-    // The plugin hands out a file opened with the app (ACTION_VIEW) like a
-    // share: copied to the cache, typed by the MIME type of the intent.
+  group('DeviceShareIntake (receive_sharing_intent, used on iOS)', () {
+    // The plugin hands out each file as a path to its copy, typed by the
+    // MIME type the sending app gave.
     late Directory tempDir;
 
     setUp(() {
@@ -511,9 +511,9 @@ void main() {
     expect(instance.uploads.map((u) => u.fileName), ['Letter.pdf']);
   });
 
-  group('on Android, only files in the share folder', () {
-    // MainActivity copies every shared file into the share folder before
-    // the plugin hands it out; any other path did not come from a share.
+  group('AndroidShareIntake', () {
+    // MainActivity copies every shared file into the share folder and sends
+    // each batch over a channel; any other path did not come from a share.
     late Directory tempDir;
     late Directory shareFolder;
 
@@ -531,74 +531,63 @@ void main() {
           ..createSync(recursive: true)
           ..writeAsBytesSync([0x25, 0x50, 0x44, 0x46]);
 
-    Future<SharedBatch> receive(List<SharedMediaFile> shared) =>
-        DeviceShareIntake(
-          getInitialMedia: () async => shared,
-          getMediaStream: () => const Stream.empty(),
-          reset: () async {},
-          sharedFilesRoot: () async => shareFolder.path,
-        ).initialFiles();
+    Map<String, Object?> entry(String path, [String? mimeType]) => {
+      'path': path,
+      'mimeType': mimeType,
+    };
 
-    test('takes a copy in the share folder', () async {
-      final copy = write(Directory('${shareFolder.path}/a1/0'), 'Invoice.pdf');
+    AndroidShareIntake intake(Stream<Object?> events) => AndroidShareIntake(
+      events: () => events,
+      sharedFilesRoot: () async => shareFolder.path,
+    );
+
+    Future<SharedBatch> receive(List<Object?> files, {int skipped = 0}) =>
+        intake(Stream.value({'files': files, 'skipped': skipped}))
+            .sharedFiles
+            .first;
+
+    test('takes a copy in the share folder, typed by its extension or else '
+        'by the sending app', () async {
+      final pdf = write(Directory('${shareFolder.path}/a1/0'), 'Invoice.pdf');
+      final scan = write(Directory('${shareFolder.path}/a1/1'), 'shared');
 
       final batch = await receive([
-        SharedMediaFile(
-          path: copy.path,
-          type: SharedMediaType.file,
-          mimeType: 'application/pdf',
-        ),
+        entry(pdf.path, 'application/octet-stream'),
+        entry(scan.path, 'image/jpeg'),
       ]);
 
-      expect(batch.files.map((f) => f.name), ['Invoice.pdf']);
+      expect(batch.files.map((f) => f.name), ['Invoice.pdf', 'shared']);
+      expect(batch.files.map((f) => f.mimeType), [
+        'application/pdf',
+        'image/jpeg',
+      ]);
       expect(batch.skipped, 0);
     });
 
-    test('skips a file of the app outside the share folder', () async {
-      final private = write(tempDir, 'chat_history.pdf');
+    test('the share that started the app also arrives as a batch', () async {
+      expect((await intake(const Stream.empty()).initialFiles()).isEmpty, true);
+    });
 
-      final batch = await receive([
-        SharedMediaFile(
-          path: private.path,
-          type: SharedMediaType.file,
-          mimeType: 'application/pdf',
-        ),
-        SharedMediaFile(path: private.path, type: SharedMediaType.image),
-      ]);
+    test('passes on how many files the native side skipped', () async {
+      final batch = await receive(const [], skipped: 2);
 
       expect(batch.files, isEmpty);
       expect(batch.skipped, 2);
     });
 
-    test(
-      'skips a path sent as text that lies outside the share folder',
-      () async {
-        final private = write(tempDir, 'cache.csv');
+    test('skips a file of the app outside the share folder', () async {
+      final private = write(tempDir, 'chat_history.pdf');
 
-        final batch = await receive([
-          SharedMediaFile(
-            path: private.path,
-            type: SharedMediaType.text,
-            mimeType: 'text/csv',
-          ),
-          // A text snippet is no file at all and is not counted.
-          SharedMediaFile(path: 'Call me back', type: SharedMediaType.text),
-        ]);
+      final batch = await receive([entry(private.path)]);
 
-        expect(batch.files, isEmpty);
-        expect(batch.skipped, 1);
-      },
-    );
+      expect(batch.files, isEmpty);
+      expect(batch.skipped, 1);
+    });
 
     test('skips a path that climbs out of the share folder', () async {
       write(tempDir, 'secret.pdf');
 
-      final batch = await receive([
-        SharedMediaFile(
-          path: '${shareFolder.path}/../secret.pdf',
-          type: SharedMediaType.file,
-        ),
-      ]);
+      final batch = await receive([entry('${shareFolder.path}/../secret.pdf')]);
 
       expect(batch.files, isEmpty);
       expect(batch.skipped, 1);
@@ -611,9 +600,7 @@ void main() {
         final link = Link('${shareFolder.path}/b2/0/Innocent.pdf')
           ..createSync(private.path, recursive: true);
 
-        final batch = await receive([
-          SharedMediaFile(path: link.path, type: SharedMediaType.file),
-        ]);
+        final batch = await receive([entry(link.path)]);
 
         expect(batch.files, isEmpty);
         expect(batch.skipped, 1);
@@ -622,16 +609,46 @@ void main() {
       skip: Platform.isWindows,
     );
 
-    test('reports a copy that could not be made as skipped', () async {
+    test('skips a copy that is gone and an entry without a path', () async {
       final batch = await receive([
-        SharedMediaFile(
-          path: '${shareFolder.path}/c3/0/unreadable',
-          type: SharedMediaType.file,
-        ),
+        entry('${shareFolder.path}/c3/0/Invoice.pdf'),
+        {'mimeType': 'application/pdf'},
+        'not an entry',
       ]);
 
       expect(batch.files, isEmpty);
-      expect(batch.skipped, 1);
+      expect(batch.skipped, 3);
+    });
+
+    testWidgets('a file shared to the closed app uploads when it starts', (
+      tester,
+    ) async {
+      final pdf = write(Directory('${shareFolder.path}/d4/0'), 'Invoice.pdf');
+      // The native side keeps the batch until the app listens.
+      final events = StreamController<Object?>()
+        ..add({
+          'files': [entry(pdf.path, 'application/pdf')],
+          'skipped': 0,
+        });
+      addTearDown(events.close);
+      final instance = FakeInstance();
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        instance: instance,
+        store: FakeCredentialStore(_credentials),
+        shareIntake: intake(events.stream),
+      );
+      for (var i = 0; i < 20 && instance.uploads.isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+
+      expect(instance.uploads.map((u) => u.fileName), ['Invoice.pdf']);
+      expect(find.text('Uploading 1 file…'), findsOneWidget);
     });
   });
 
