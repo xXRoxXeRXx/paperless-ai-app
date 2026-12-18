@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-18
+
 ### Added
 - The app now speaks ten languages: French, Spanish, Italian, Dutch, Polish, Portuguese (Brazil), Chinese (Simplified) and Japanese join English and German, with dates, numbers, amounts and plural forms formatted for each language. On Android 13+ and iOS the app lists all ten languages in the system's per-app language setting. Portuguese variants such as `pt-PT` use Portuguese (Brazil), Simplified Chinese variants use Chinese (Simplified), and Traditional Chinese and other languages stay on English (#269).
 - On Android, watch a folder on your device, such as the one your scanner app saves to: Settings > Add Watched Folder lets you pick a folder in the system folder picker and binds it to the active Account. When the folder already holds files, the app says how many and asks whether to upload them or only files added from now on. "Sync now" uploads new files from the folder and its subfolders at any depth; hidden files and types the app cannot upload are skipped. Each file is uploaded once per Account: moving or renaming it, or deleting its Document on the Instance, does not upload it again, while a file whose content changed is uploaded as a new Document. Uploads show in Uploads with the folder they came from. The app only reads the folder and never changes, moves or deletes your files. Signing out deletes the Account's Watched Folders from the device (#218).
