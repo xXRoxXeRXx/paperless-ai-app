@@ -207,12 +207,14 @@ class FolderAccessChannel(private val context: Context) : PluginRegistry.Activit
      * the folder or file cannot be read (`FOLDER_ACCESS`). Anything else
      * thrown, such as an [Error] from a documents provider, is answered as
      * `FOLDER_ACCESS_FAILED` with its message: uncaught on this thread it
-     * would end the app without a trace in the app's log.
+     * would end the app without a trace in the app's log. Work without a
+     * value (`close`, `release`) answers null: the message codec cannot
+     * encode [Unit], and failing to on the main thread ends the app.
      */
     private fun background(result: MethodChannel.Result, work: () -> Any?) {
         io.execute {
             try {
-                val value = work()
+                val value = work().takeUnless { it == Unit }
                 main.post { result.success(value) }
             } catch (e: Exception) {
                 main.post { result.error("FOLDER_ACCESS", e.javaClass.simpleName, null) }
