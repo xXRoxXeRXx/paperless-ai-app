@@ -21,8 +21,11 @@ import java.util.concurrent.Executors
  * the sending app's provider reports and hands `file://` paths on
  * unchanged. The plugin still serves the iOS Share Extension.
  *
- * Each taken intent gets an action of its own ([TAKEN]), so the plugin
- * ignores it and a recreated activity does not take it twice. Its files are
+ * Each intent that carries files gets an action of its own ([TAKEN]), so
+ * the plugin ignores it and a recreated activity does not take it twice.
+ * The system keeps the original intent, though: an activity rebuilt from
+ * Recents or after the process was killed sees it again, so such an intent
+ * is only neutralised, not copied again (that share was handled already). Its files are
  * copied off the main thread into [FOLDER], each into a folder of its own
  * under a name reduced to its last segment. Refused, and counted as
  * skipped: `file://` URIs, URIs of this app's own providers (which this app
@@ -113,11 +116,15 @@ internal object SharedFileIntake {
     /**
      * Takes over [intent] when it carries files and hands its batch to
      * [receiver]; leaves any other intent unchanged. Call before
-     * receive_sharing_intent can read it.
+     * receive_sharing_intent can read it. With [fresh] false (an activity
+     * restored from saved state) or an intent relaunched from Recents, the
+     * intent is only neutralised: its share was handled when it came.
      */
-    fun take(context: Context, intent: Intent?, receiver: Receiver) {
+    fun take(context: Context, intent: Intent?, receiver: Receiver, fresh: Boolean) {
         val uris = filesOf(intent) ?: return
         intent!!.action = TAKEN
+        val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (!fresh || fromHistory) return
         val app = context.applicationContext
         val fallbackType = intent.type
         io.execute {

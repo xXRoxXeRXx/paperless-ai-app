@@ -20,7 +20,9 @@ void main() {
       matches(
         RegExp(
           r'override fun onCreate\(savedInstanceState: Bundle\?\) \{\s*'
-          r'SharedFileIntake\.take\(this, intent, shares\)\s*'
+          r'(?://[^\n]*\s*)*'
+          r'SharedFileIntake\.take\(this, intent, shares, '
+          r'fresh = savedInstanceState == null\)\s*'
           r'super\.onCreate\(savedInstanceState\)',
         ),
       ),
@@ -30,7 +32,7 @@ void main() {
       matches(
         RegExp(
           r'override fun onNewIntent\(intent: Intent\) \{\s*'
-          r'SharedFileIntake\.take\(this, intent, shares\)\s*'
+          r'SharedFileIntake\.take\(this, intent, shares, fresh = true\)\s*'
           r'super\.onNewIntent\(intent\)',
         ),
       ),
@@ -73,6 +75,19 @@ void main() {
     );
     expect(intake, contains('if (isOwnProvider(context, uri)) return null'));
     expect(intake, contains('resolveContentProvider(authority, 0)'));
+    // An intent seen again (from Recents, after the process was killed) is
+    // neutralised for the plugin but not copied a second time.
+    expect(
+      intake,
+      matches(
+        RegExp(
+          r'intent!!\.action = TAKEN\s*'
+          r'val fromHistory = intent\.flags and '
+          r'Intent\.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0\s*'
+          r'if \(!fresh \|\| fromHistory\) return',
+        ),
+      ),
+    );
     // `0@<authority>` would slip past that lookup.
     expect(intake, contains("if ('@' in authority) return true"));
     expect(intake, contains('io.execute {'));
