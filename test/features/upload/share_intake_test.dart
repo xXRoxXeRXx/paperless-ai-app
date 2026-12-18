@@ -511,6 +511,130 @@ void main() {
     expect(instance.uploads.map((u) => u.fileName), ['Letter.pdf']);
   });
 
+  group('on Android, only files in the share folder', () {
+    // MainActivity copies every shared file into the share folder before
+    // the plugin hands it out; any other path did not come from a share.
+    late Directory tempDir;
+    late Directory shareFolder;
+
+    setUp(() {
+      tempDir = Directory.systemTemp.createTempSync('share_folder_test');
+      shareFolder = Directory('${tempDir.path}/shared_intake')..createSync();
+    });
+
+    tearDown(() {
+      if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+    });
+
+    File write(Directory dir, String name) =>
+        File('${dir.path}${Platform.pathSeparator}$name')
+          ..createSync(recursive: true)
+          ..writeAsBytesSync([0x25, 0x50, 0x44, 0x46]);
+
+    Future<SharedBatch> receive(List<SharedMediaFile> shared) =>
+        DeviceShareIntake(
+          getInitialMedia: () async => shared,
+          getMediaStream: () => const Stream.empty(),
+          reset: () async {},
+          sharedFilesRoot: () async => shareFolder.path,
+        ).initialFiles();
+
+    test('takes a copy in the share folder', () async {
+      final copy = write(Directory('${shareFolder.path}/a1/0'), 'Invoice.pdf');
+
+      final batch = await receive([
+        SharedMediaFile(
+          path: copy.path,
+          type: SharedMediaType.file,
+          mimeType: 'application/pdf',
+        ),
+      ]);
+
+      expect(batch.files.map((f) => f.name), ['Invoice.pdf']);
+      expect(batch.skipped, 0);
+    });
+
+    test('skips a file of the app outside the share folder', () async {
+      final private = write(tempDir, 'chat_history.pdf');
+
+      final batch = await receive([
+        SharedMediaFile(
+          path: private.path,
+          type: SharedMediaType.file,
+          mimeType: 'application/pdf',
+        ),
+        SharedMediaFile(path: private.path, type: SharedMediaType.image),
+      ]);
+
+      expect(batch.files, isEmpty);
+      expect(batch.skipped, 2);
+    });
+
+    test(
+      'skips a path sent as text that lies outside the share folder',
+      () async {
+        final private = write(tempDir, 'cache.csv');
+
+        final batch = await receive([
+          SharedMediaFile(
+            path: private.path,
+            type: SharedMediaType.text,
+            mimeType: 'text/csv',
+          ),
+          // A text snippet is no file at all and is not counted.
+          SharedMediaFile(path: 'Call me back', type: SharedMediaType.text),
+        ]);
+
+        expect(batch.files, isEmpty);
+        expect(batch.skipped, 1);
+      },
+    );
+
+    test('skips a path that climbs out of the share folder', () async {
+      write(tempDir, 'secret.pdf');
+
+      final batch = await receive([
+        SharedMediaFile(
+          path: '${shareFolder.path}/../secret.pdf',
+          type: SharedMediaType.file,
+        ),
+      ]);
+
+      expect(batch.files, isEmpty);
+      expect(batch.skipped, 1);
+    });
+
+    test(
+      'skips a link in the share folder that points outside it',
+      () async {
+        final private = write(tempDir, 'secret.pdf');
+        final link = Link('${shareFolder.path}/b2/0/Innocent.pdf')
+          ..createSync(private.path, recursive: true);
+
+        final batch = await receive([
+          SharedMediaFile(path: link.path, type: SharedMediaType.file),
+        ]);
+
+        expect(batch.files, isEmpty);
+        expect(batch.skipped, 1);
+      },
+      // Creating a file link needs extra rights on Windows.
+      skip: Platform.isWindows,
+    );
+
+    test('reports a copy that could not be made as skipped', () async {
+      final batch = await receive([
+        SharedMediaFile(
+          path: '${shareFolder.path}/c3/0/unreadable',
+          type: SharedMediaType.file,
+        ),
+      ]);
+
+      expect(batch.files, isEmpty);
+      expect(batch.skipped, 1);
+    });
+  });
+
   group('with the App Lock on', () {
     Future<void> unlock(WidgetTester tester) async {
       await tester.tap(find.text('Unlock'));

@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.CalendarContract
 import android.provider.Settings
 import android.view.WindowManager
@@ -16,6 +17,18 @@ import io.flutter.plugin.common.MethodChannel
  * app lock.
  */
 class MainActivity : FlutterFragmentActivity() {
+    // Before receive_sharing_intent sees the intent: it reads it while the
+    // engine attaches (in super.onCreate) and on each new intent.
+    override fun onCreate(savedInstanceState: Bundle?) {
+        SharedFileIntake.prepare(this, intent)
+        super.onCreate(savedInstanceState)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        SharedFileIntake.prepare(this, intent)
+        super.onNewIntent(intent)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         registerCameraChannel(flutterEngine)

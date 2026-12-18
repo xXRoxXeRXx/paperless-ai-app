@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
 import 'upload_file.dart';
@@ -31,19 +32,33 @@ abstract interface class ShareIntake {
   Stream<SharedBatch> get sharedFiles;
 }
 
+/// The folder under the Android cache directory that holds the copies of
+/// shared files. Paired with `SharedFileIntake.FOLDER` in MainActivity's
+/// package.
+const androidShareFolder = 'shared_intake';
+
 /// [ShareIntake] with the system share menu: Android share intents and the
-/// iOS Share Extension. The plugin has already copied each shared file to
-/// the app's cache.
+/// iOS Share Extension.
+///
+/// On Android, MainActivity copies each shared file into the share folder
+/// before the plugin hands it out, so only a file inside that folder came
+/// from a share. Any other path, such as one of the app's own private files
+/// another app named, is skipped. On iOS the Share Extension copies the
+/// files into the App Group container.
 class DeviceShareIntake implements ShareIntake {
   const DeviceShareIntake({
     this._getInitialMedia,
     this._getMediaStream,
     this._reset,
+    this._sharedFilesRoot,
   });
 
   final Future<List<SharedMediaFile>> Function()? _getInitialMedia;
   final Stream<List<SharedMediaFile>> Function()? _getMediaStream;
   final Future<void> Function()? _reset;
+
+  /// The only folder shared files may lie in; null takes any path.
+  final Future<String?> Function()? _sharedFilesRoot;
 
   ReceiveSharingIntent get _plugin => ReceiveSharingIntent.instance;
 
@@ -59,13 +74,24 @@ class DeviceShareIntake implements ShareIntake {
   Stream<SharedBatch> get sharedFiles =>
       (_getMediaStream ?? _plugin.getMediaStream)().asyncMap(_toSharedBatch);
 
-  static Future<SharedBatch> _toSharedBatch(
-    List<SharedMediaFile> shared,
-  ) async {
+  static Future<String?> _defaultRoot() async {
+    if (!Platform.isAndroid) return null;
+    final cache = await getTemporaryDirectory();
+    return '${cache.path}/$androidShareFolder';
+  }
+
+  Future<SharedBatch> _toSharedBatch(List<SharedMediaFile> shared) async {
     final files = <UploadFile>[];
     var skipped = 0;
+    final root = shared.isEmpty
+        ? null
+        : await (_sharedFilesRoot ?? _defaultRoot)();
     for (final file in shared) {
       if (!_isFile(file)) continue;
+      if (root != null && !await _isInside(file.path, root)) {
+        skipped++;
+        continue;
+      }
       try {
         files.add(
           await UploadFile.fromPath(file.path, mimeType: _mimeTypeOf(file)),
@@ -87,6 +113,21 @@ class DeviceShareIntake implements ShareIntake {
   };
 
   static bool _isCopiedFile(File copy) => copy.isAbsolute && copy.existsSync();
+
+  /// Whether [path], with links and `..` resolved, lies inside [root]. False
+  /// when either does not exist.
+  static Future<bool> _isInside(String path, String root) async {
+    try {
+      final resolved = await File(path).resolveSymbolicLinks();
+      final base = await Directory(root).resolveSymbolicLinks();
+      final prefix = base.endsWith(Platform.pathSeparator)
+          ? base
+          : '$base${Platform.pathSeparator}';
+      return resolved.startsWith(prefix);
+    } on FileSystemException {
+      return false;
+    }
+  }
 
   /// The type by the file's extension; else what the sending app said.
   static String? _mimeTypeOf(SharedMediaFile file) =>
