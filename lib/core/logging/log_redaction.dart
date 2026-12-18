@@ -6,8 +6,8 @@ const redactedPlaceholder = '<redacted>';
 /// Placeholder for a masked file path.
 const redactedPathPlaceholder = '<path>';
 
-/// Masks sensitive data in a log text: API Keys, auth headers, passwords,
-/// tickets, tokens, query strings, file paths and the source excerpt of a
+/// Masks sensitive data in a log text: API Keys, auth headers, Proxy
+/// Header secrets, passwords, tickets, tokens, query strings, file paths and the source excerpt of a
 /// [FormatException]. Applied by the app logger to every message and detail,
 /// so exception texts can be logged without leaking secrets or Document file
 /// names.
@@ -53,7 +53,8 @@ final List<_Rule> _rules = [
   ),
   // Query strings, which can carry tokens or search terms.
   _rule(r"""\?[^\s?#"'<>()]*=[^\s#"'<>()]*""", (_) => '?$redactedPlaceholder'),
-  // Authorization headers: the whole value, whatever the scheme.
+  // Authorization headers (also Proxy-Authorization): the whole value,
+  // whatever the scheme.
   _rule(
     r"""(["']?authorization["']?\s*[:=]\s*)(?:"[^"\n]*"|'[^'\n]*'|[^\n,;"'})\]]+)""",
     (m) => '${m[1]}$redactedPlaceholder',
@@ -62,9 +63,16 @@ final List<_Rule> _rules = [
     r'\b(Bearer)\s+[A-Za-z0-9\-._~+/]+=*',
     (m) => '${m[1]} $redactedPlaceholder',
   ),
-  // Key-value secrets, in headers, JSON, maps and form fields.
+  // A Paperless-ngx token without its header: a long value with a digit,
+  // so a sentence such as "Token refresh failed" is kept.
   _rule(
-    r"""(["']?(?:x-api-key|api[_-]?key|password|passwd|ticket|\w*token)["']?\s*[:=]\s*)"""
+    r'\b(Token)\s+(?=[A-Za-z0-9\-._~+/]*\d)[A-Za-z0-9\-._~+/]{16,}=*',
+    (m) => '${m[1]} $redactedPlaceholder',
+  ),
+  // Key-value secrets, in headers, JSON, maps and form fields, including
+  // Proxy Headers such as CF-Access-Client-Secret or X-Proxy-Secret.
+  _rule(
+    r"""(["']?(?:x-api-key|api[_-]?key|password|passwd|ticket|\w*token|\w*secret|cf-access-client-id)["']?\s*[:=]\s*)"""
     '$_value',
     (m) => '${m[1]}$redactedPlaceholder',
   ),

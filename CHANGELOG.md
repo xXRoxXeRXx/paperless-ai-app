@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Files shared into the app while the app lock is on no longer upload before you unlock: they wait, also when they started the app, and upload right after you unlock (#275).
 - A link in a custom field of type URL opens only when it is a web link (`http` or `https`). Other values, such as `intent:` or `file:` links or another app's link, show as text without the open button, and the app never hands them to another app (#276).
+- The app log now also masks the values of Proxy Headers such as `CF-Access-Client-Id`, `CF-Access-Client-Secret`, any header or field whose name ends in `secret` (such as `X-Proxy-Secret` or `client_secret`), and a Paperless-ngx token written without its header (#277).
 
 ## [0.12.0] - 2026-12-18
 

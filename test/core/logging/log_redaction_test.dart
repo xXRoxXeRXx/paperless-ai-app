@@ -38,6 +38,43 @@ void main() {
       ),
       'ticket': ('ticket: t-42-abc', 't-42-abc', 'ticket: <redacted>'),
       'token': ('refresh_token=r3fr3sh', 'r3fr3sh', 'refresh_token=<redacted>'),
+      'Cloudflare Access secret header': (
+        'CF-Access-Client-Secret: 3f9a.c0ffee',
+        '3f9a.c0ffee',
+        'CF-Access-Client-Secret: <redacted>',
+      ),
+      'Cloudflare Access id header': (
+        'CF-Access-Client-Id: 1a2b3c.access',
+        '1a2b3c.access',
+        'CF-Access-Client-Id: <redacted>',
+      ),
+      'Proxy Headers in a map': (
+        '{CF-Access-Client-Id: 1a2b3c.access, '
+            'CF-Access-Client-Secret: 3f9a.c0ffee, accept: json}',
+        'c0ffee',
+        '{CF-Access-Client-Id: <redacted>, '
+            'CF-Access-Client-Secret: <redacted>, accept: json}',
+      ),
+      'Proxy-Authorization header': (
+        'Proxy-Authorization: Basic dXNlcjpwYXNz',
+        'dXNlcjpwYXNz',
+        'Proxy-Authorization: <redacted>',
+      ),
+      'secret header in JSON': (
+        '{"X-Proxy-Secret": "s3cr3t value"}',
+        's3cr3t',
+        '{"X-Proxy-Secret": <redacted>}',
+      ),
+      'client secret form field': (
+        'client_secret=abc123&grant_type=x',
+        'abc123',
+        'client_secret=<redacted>&grant_type=x',
+      ),
+      'bare Paperless-ngx token': (
+        'sent Token 0123456789abcdef0123456789abcdef01234567 upstream',
+        '0123456789abcdef',
+        'sent Token <redacted> upstream',
+      ),
       'query string': (
         'GET https://paperless.example/api/search?q=Tax%20Invoice&page=2 '
             'failed',
@@ -97,6 +134,16 @@ void main() {
         redactLogText('package:paperless_ai/main.dart 12:3  main'),
         'package:paperless_ai/main.dart 12:3  main',
       );
+    });
+
+    test('keeps words that only name a secret or a token', () {
+      for (final text in [
+        'the secret of a good scan',
+        'Token refresh failed (TimeoutError)',
+        'Proxy Headers: 2 configured',
+      ]) {
+        expect(redactLogText(text), text);
+      }
     });
   });
 
