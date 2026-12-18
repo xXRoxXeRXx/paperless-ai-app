@@ -5,10 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/lock/device_authenticator.dart';
 import 'package:paperless_ai/core/upload/share_intake.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
 import '../../support/app_shell.dart';
+import '../../support/fake_app_lock.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_document_picker.dart';
 import '../../support/fake_instance.dart';
@@ -507,5 +509,90 @@ void main() {
     intake.share([fakeUploadFile('Letter.pdf')]);
     await tester.pumpAndSettle();
     expect(instance.uploads.map((u) => u.fileName), ['Letter.pdf']);
+  });
+
+  group('with the App Lock on', () {
+    Future<void> unlock(WidgetTester tester) async {
+      await tester.tap(find.text('Unlock'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('files shared to a closed app wait until the owner unlocks', (
+      tester,
+    ) async {
+      final instance = FakeInstance();
+      final authenticator = FakeDeviceAuthenticator(succeeds: false);
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        instance: instance,
+        store: FakeCredentialStore(_credentials),
+        authenticator: authenticator,
+        preferences: await lockedPreferences(),
+        shareIntake: FakeShareIntake(initial: [fakeUploadFile('Letter.pdf')]),
+      );
+
+      expect(instance.uploads, isEmpty);
+      expect(find.text('Uploading 1 file…'), findsNothing);
+
+      authenticator.succeeds = true;
+      await unlock(tester);
+
+      expect(instance.uploads.map((u) => u.fileName), ['Letter.pdf']);
+      expect(find.text('Uploading 1 file…'), findsOneWidget);
+    });
+
+    testWidgets('files shared while the app is locked wait until the owner '
+        'unlocks', (tester) async {
+      final instance = FakeInstance();
+      final intake = FakeShareIntake();
+      final authenticator = FakeDeviceAuthenticator(succeeds: false);
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        instance: instance,
+        store: FakeCredentialStore(_credentials),
+        authenticator: authenticator,
+        preferences: await lockedPreferences(),
+        shareIntake: intake,
+      );
+
+      intake.share([fakeUploadFile('Letter.pdf')]);
+      await tester.pumpAndSettle();
+      expect(instance.uploads, isEmpty);
+
+      authenticator.succeeds = true;
+      await unlock(tester);
+
+      expect(instance.uploads.map((u) => u.fileName), ['Letter.pdf']);
+    });
+
+    testWidgets('files shared before the lock state is known wait for it', (
+      tester,
+    ) async {
+      final instance = FakeInstance();
+      final pending = Completer<UnlockMethod>();
+      final authenticator = FakeDeviceAuthenticator()
+        ..pendingAvailable = pending;
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        instance: instance,
+        store: FakeCredentialStore(_credentials),
+        authenticator: authenticator,
+        preferences: await lockedPreferences(),
+        shareIntake: FakeShareIntake(initial: [fakeUploadFile('Letter.pdf')]),
+      );
+
+      expect(instance.uploads, isEmpty);
+
+      authenticator.pendingAvailable = null;
+      pending.complete(UnlockMethod.biometrics);
+      await tester.pumpAndSettle();
+
+      // The start prompt confirmed the owner.
+      expect(authenticator.prompts, 1);
+      expect(instance.uploads.map((u) => u.fileName), ['Letter.pdf']);
+    });
   });
 }

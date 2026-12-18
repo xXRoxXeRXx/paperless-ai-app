@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Files shared into the app while the app lock is on no longer upload before you unlock: they wait, also when they started the app, and upload right after you unlock (#275).
+
 ## [0.12.0] - 2026-12-18
 
 ### Added

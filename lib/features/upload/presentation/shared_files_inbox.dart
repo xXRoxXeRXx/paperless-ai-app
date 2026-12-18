@@ -11,6 +11,7 @@ import '../../../core/logging/app_log.dart';
 import '../../../core/logging/log_redaction.dart';
 import '../../../core/upload/share_intake.dart';
 import '../../../core/upload/upload_file.dart';
+import '../../app_lock/presentation/app_lock_controller.dart';
 import 'upload_entry.dart';
 
 /// Takes the files other apps share, at app start or while it runs, and
@@ -18,7 +19,9 @@ import 'upload_entry.dart';
 /// connected and past its start-up screen. Shares that arrive before that
 /// wait here, and so do shares while another Account is being added or
 /// its Capabilities are being detected. Without the upload Capability the
-/// files are dropped and the user is told why.
+/// files are dropped and the user is told why. While the app lock holds,
+/// or before it is known whether it holds, shares wait until the owner
+/// unlocks.
 class SharedFilesInbox {
   SharedFilesInbox(this._ref) {
     final intake = _ref.read(shareIntakeProvider);
@@ -28,6 +31,7 @@ class SharedFilesInbox {
     final router = _ref.read(routerProvider);
     router.routerDelegate.addListener(_deliverLater);
     _ref.listen(capabilitiesProvider, (_, _) => _deliverLater());
+    _ref.listen(appLockControllerProvider, (_, _) => _deliverLater());
     _ref.onDispose(() {
       router.routerDelegate.removeListener(_deliverLater);
       unawaited(_subscription.cancel());
@@ -79,9 +83,12 @@ class SharedFilesInbox {
   /// the files with the client of the previous connection.
   void _deliverLater() => scheduleMicrotask(_deliver);
 
-  /// Opens the waiting files once the router shows a connected screen.
+  /// Opens the waiting files once the router shows a connected screen and
+  /// the app is unlocked.
   void _deliver() {
     if (_waiting.isEmpty) return;
+    final lock = _ref.read(appLockControllerProvider).value;
+    if (lock == null || lock.locked) return;
     final connected =
         _ref.read(connectionControllerProvider).value is Connected;
     final location = _ref.read(routerProvider).state.matchedLocation;
