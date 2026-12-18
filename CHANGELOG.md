@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-18
+
 ### Security
 - On Android, files shared into the app or opened with it are copied into a folder of the app's own before anything reads them, and only files from that folder are uploaded. A file another app hands over in an unusual way, a file larger than 512 MiB, one that would nearly fill the device's storage, one that stops arriving for a minute or takes longer than 15 minutes, and files past the first 200 of one share are reported as unreadable instead. A copy is deleted once its file is queued for upload or dropped, and any left over the next time the app starts (GHSA-626p-fpm4-c2xp).
 
