@@ -83,7 +83,7 @@ void main() {
       intake,
       matches(
         RegExp(
-          r'intent!!\.action = TAKEN\s*'
+          r'intent\.action = TAKEN\s*'
           r'val fromHistory = intent\.flags and '
           r'Intent\.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0\s*'
           r'if \(!fresh \|\| fromHistory\) return',
@@ -96,13 +96,30 @@ void main() {
     // A provider that hangs or never ends holds up no other share and
     // cannot fill the storage; old copies go when the app starts.
     expect(intake, contains('Executors.newCachedThreadPool()'));
+    expect(intake, contains('Semaphore(MAX_PARALLEL_COPIES)'));
+    expect(intake, contains('const val MAX_PARALLEL_COPIES = 4'));
+    expect(intake, contains('const val MAX_FILES = 200'));
+    expect(intake, contains('const val DEADLINE_MILLIS = 15L * 60 * 1000'));
+    expect(intake, contains('authority in stalledProviders) return null'));
+    // getType runs inside the guarded copy, not on the batch's thread.
+    expect(intake, contains('val type = typeOf(context, uri, null)'));
     expect(intake, contains('const val STALL_MILLIS = 60_000L'));
     expect(intake, contains('const val MAX_FILE_BYTES = 512L * 1024 * 1024'));
     expect(intake, contains('const val MIN_FREE_BYTES = 200L * 1024 * 1024'));
     expect(intake, contains('copyBounded('));
     expect(
       intake,
-      contains('awaitUnlessStalled(future, progress, STALL_MILLIS)'),
+      contains(
+        'awaitUnlessStalled(future, progress, STALL_MILLIS, DEADLINE_MILLIS)',
+      ),
+    );
+    // Typed extras only from Android 14 (b/232589966); a malformed one is
+    // reported as skipped instead of ending the app.
+    expect(intake, contains('Build.VERSION_CODES.UPSIDE_DOWN_CAKE'));
+    expect(intake, isNot(contains('Build.VERSION_CODES.TIRAMISU')));
+    expect(
+      intake,
+      contains('// A malformed parcel, say (BadParcelableException).'),
     );
     expect(intake, isNot(contains('copyTo(')));
     expect(intake, contains('safeSharedFileName(reported)'));

@@ -7,6 +7,7 @@ import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/lock/device_authenticator.dart';
 import 'package:paperless_ai/core/upload/share_intake.dart';
+import 'package:paperless_ai/core/upload/upload_file.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
 import '../../support/app_shell.dart';
@@ -620,6 +621,38 @@ void main() {
       expect(batch.skipped, 3);
     });
 
+    test(
+      'release deletes each copy, and its batch folder once empty',
+      () async {
+        final first = write(Directory('${shareFolder.path}/e5/0'), 'A.pdf');
+        final second = write(Directory('${shareFolder.path}/e5/1'), 'B.pdf');
+        final shares = intake(
+          Stream.value({
+            'files': [entry(first.path), entry(second.path)],
+            'skipped': 0,
+          }),
+        );
+        final batch = await shares.sharedFiles.first;
+
+        await shares.release([batch.files.first]);
+        expect(first.existsSync(), false);
+        expect(second.existsSync(), true);
+
+        await shares.release([batch.files.last, batch.files.last]);
+        expect(Directory('${shareFolder.path}/e5').existsSync(), false);
+        expect(shareFolder.existsSync(), true);
+      },
+    );
+
+    test('release leaves files it did not hand out alone', () async {
+      final other = write(tempDir, 'Picked.pdf');
+      final shares = intake(const Stream.empty());
+
+      await shares.release([await UploadFile.fromPath(other.path)]);
+
+      expect(other.existsSync(), true);
+    });
+
     testWidgets('a file shared to the closed app uploads when it starts', (
       tester,
     ) async {
@@ -649,6 +682,87 @@ void main() {
 
       expect(instance.uploads.map((u) => u.fileName), ['Invoice.pdf']);
       expect(find.text('Uploading 1 file…'), findsOneWidget);
+    });
+  });
+
+  group('copies are released', () {
+    testWidgets('once the shared files are staged', (tester) async {
+      final instance = FakeInstance();
+      final intake = FakeShareIntake();
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        instance: instance,
+        store: FakeCredentialStore(_credentials),
+        shareIntake: intake,
+      );
+
+      final letter = fakeUploadFile('Letter.pdf');
+      intake.share([letter]);
+      await tester.pumpAndSettle();
+
+      expect(instance.uploads.map((u) => u.fileName), ['Letter.pdf']);
+      expect(intake.released, [letter]);
+    });
+
+    testWidgets('right away for a file of a type the app does not upload', (
+      tester,
+    ) async {
+      final intake = FakeShareIntake();
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        instance: FakeInstance(),
+        store: FakeCredentialStore(_credentials),
+        shareIntake: intake,
+      );
+
+      final binary = fakeUploadFile('Tool.exe');
+      intake.share([binary]);
+      await tester.pumpAndSettle();
+
+      expect(intake.released, [binary]);
+    });
+
+    testWidgets('when the files are dropped for lack of the upload '
+        'Capability', (tester) async {
+      final instance = FakeInstance();
+      instance.keys[FakeInstance.validKey] = const FakeApiKey(
+        scopes: {'read', 'write', 'delete', 'metadata', 'chat'},
+      );
+      final intake = FakeShareIntake();
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        instance: instance,
+        store: FakeCredentialStore(_credentials),
+        shareIntake: intake,
+      );
+
+      final letter = fakeUploadFile('Letter.pdf');
+      intake.share([letter]);
+      await tester.pumpAndSettle();
+
+      expect(instance.uploads, isEmpty);
+      expect(intake.released, [letter]);
+    });
+
+    testWidgets('not while the files wait behind the App Lock', (tester) async {
+      final intake = FakeShareIntake();
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        instance: FakeInstance(),
+        store: FakeCredentialStore(_credentials),
+        authenticator: FakeDeviceAuthenticator(succeeds: false),
+        preferences: await lockedPreferences(),
+        shareIntake: intake,
+      );
+
+      intake.share([fakeUploadFile('Letter.pdf')]);
+      await tester.pumpAndSettle();
+
+      expect(intake.released, isEmpty);
     });
   });
 

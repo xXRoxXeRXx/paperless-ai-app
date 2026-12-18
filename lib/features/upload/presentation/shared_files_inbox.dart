@@ -23,10 +23,9 @@ import 'upload_entry.dart';
 /// or before it is known whether it holds, shares wait until the owner
 /// unlocks.
 class SharedFilesInbox {
-  SharedFilesInbox(this._ref) {
-    final intake = _ref.read(shareIntakeProvider);
-    _subscription = intake.sharedFiles.listen(_receive, onError: _onError);
-    unawaited(intake.initialFiles().then(_receive, onError: _onError));
+  SharedFilesInbox(this._ref) : _intake = _ref.read(shareIntakeProvider) {
+    _subscription = _intake.sharedFiles.listen(_receive, onError: _onError);
+    unawaited(_intake.initialFiles().then(_receive, onError: _onError));
 
     final router = _ref.read(routerProvider);
     router.routerDelegate.addListener(_deliverLater);
@@ -39,6 +38,7 @@ class SharedFilesInbox {
   }
 
   final Ref _ref;
+  final ShareIntake _intake;
   late final StreamSubscription<SharedBatch> _subscription;
   final List<UploadFile> _waiting = [];
 
@@ -53,7 +53,9 @@ class SharedFilesInbox {
           .show((l10n) => l10n.shareFilesSkipped(batch.skipped));
     }
     if (batch.files.isEmpty) return;
-    final supported = batch.files.where((f) => f.isUploadable);
+    final supported = batch.files.where((f) => f.isUploadable).toList();
+    // Files of a type the app does not upload are not needed any more.
+    _release(batch.files.where((f) => !f.isUploadable).toList());
     if (supported.isEmpty) {
       if (batch.skipped == 0) {
         _ref
@@ -64,6 +66,12 @@ class SharedFilesInbox {
     }
     _waiting.addAll(supported);
     _deliver();
+  }
+
+  /// Lets the intake delete the copies of [files], which are staged or
+  /// dropped.
+  void _release(List<UploadFile> files) {
+    if (files.isNotEmpty) unawaited(_intake.release(files));
   }
 
   void _onError(Object error, StackTrace _) {
@@ -115,9 +123,15 @@ class SharedFilesInbox {
               )!,
             ),
           );
+      _release(files);
       return;
     }
-    unawaited(_ref.read(uploadEntryProvider).enqueue(files));
+    unawaited(
+      _ref
+          .read(uploadEntryProvider)
+          .enqueue(files)
+          .whenComplete(() => _release(files)),
+    );
   }
 }
 

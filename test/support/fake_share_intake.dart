@@ -28,4 +28,10 @@ class FakeShareIntake implements ShareIntake {
 
   @override
   Stream<SharedBatch> get sharedFiles => _shares.stream;
+
+  /// Files the app let go of, in order.
+  final List<UploadFile> released = [];
+
+  @override
+  Future<void> release(List<UploadFile> files) async => released.addAll(files);
 }

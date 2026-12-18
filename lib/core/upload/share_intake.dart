@@ -31,6 +31,10 @@ abstract interface class ShareIntake {
 
   /// Files shared while the app runs, one batch per share.
   Stream<SharedBatch> get sharedFiles;
+
+  /// Lets go of [files] once they are staged or dropped: deletes the copies
+  /// made for them where this intake made any.
+  Future<void> release(List<UploadFile> files);
 }
 
 /// [ShareIntake] with the iOS Share Extension, through
@@ -60,6 +64,10 @@ class DeviceShareIntake implements ShareIntake {
   @override
   Stream<SharedBatch> get sharedFiles =>
       (_getMediaStream ?? _plugin.getMediaStream)().asyncMap(_toSharedBatch);
+
+  /// The Share Extension's copies are the plugin's to manage.
+  @override
+  Future<void> release(List<UploadFile> files) async {}
 
   static Future<SharedBatch> _toSharedBatch(
     List<SharedMediaFile> shared,
@@ -107,14 +115,18 @@ const androidShareFolder = 'shared_intake';
 /// (`SharedFileIntake`). Every batch, also the one that started the app,
 /// arrives on [sharedFiles]; the native side keeps it until this listens,
 /// so [initialFiles] is always empty. Only a file inside the share folder is
-/// taken: any other path did not come from a share.
+/// taken: any other path did not come from a share. [release] deletes a
+/// file's copy, which otherwise stays until the app starts again.
 class AndroidShareIntake implements ShareIntake {
-  const AndroidShareIntake({this._events, this._sharedFilesRoot});
+  AndroidShareIntake({this._events, this._sharedFilesRoot});
 
   static const _channel = EventChannel('paperless_ai/shared_files');
 
   final Stream<Object?> Function()? _events;
   final Future<String> Function()? _sharedFilesRoot;
+
+  /// The copy each handed-out file was read from.
+  final _copies = Expando<String>('share copy');
 
   @override
   Future<SharedBatch> initialFiles() async => SharedBatch.empty;
@@ -122,6 +134,25 @@ class AndroidShareIntake implements ShareIntake {
   @override
   Stream<SharedBatch> get sharedFiles =>
       (_events ?? _channel.receiveBroadcastStream)().asyncMap(_toSharedBatch);
+
+  /// Deletes the folder of each file's copy (`<batch>/<index>`), and its
+  /// batch folder once that is empty.
+  @override
+  Future<void> release(List<UploadFile> files) async {
+    for (final file in files) {
+      final path = _copies[file];
+      if (path == null) continue;
+      _copies[file] = null;
+      final folder = File(path).parent;
+      try {
+        await folder.delete(recursive: true);
+        final batch = folder.parent;
+        if (await batch.list().isEmpty) await batch.delete();
+      } on FileSystemException {
+        // Gone already; the next start clears whatever is left.
+      }
+    }
+  }
 
   static Future<String> _defaultRoot() async {
     final cache = await getTemporaryDirectory();
@@ -148,13 +179,13 @@ class AndroidShareIntake implements ShareIntake {
       }
       final type = (entry as Map)['mimeType'];
       try {
-        files.add(
-          await UploadFile.fromPath(
-            path,
-            mimeType:
-                UploadFile.mimeTypeFor(path) ?? (type is String ? type : null),
-          ),
+        final file = await UploadFile.fromPath(
+          path,
+          mimeType:
+              UploadFile.mimeTypeFor(path) ?? (type is String ? type : null),
         );
+        _copies[file] = path;
+        files.add(file);
       } on FileSystemException {
         skipped++;
       }
@@ -180,7 +211,6 @@ class AndroidShareIntake implements ShareIntake {
 
 /// The app's [ShareIntake]. Override in tests with a fake.
 final shareIntakeProvider = Provider<ShareIntake>(
-  (ref) => Platform.isAndroid
-      ? const AndroidShareIntake()
-      : const DeviceShareIntake(),
+  (ref) =>
+      Platform.isAndroid ? AndroidShareIntake() : const DeviceShareIntake(),
 );

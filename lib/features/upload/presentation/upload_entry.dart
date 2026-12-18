@@ -30,10 +30,12 @@ class UploadEntry {
 
   /// Stages and enqueues [files] immediately, showing a brief Snackbar with a
   /// "View" action to open the Uploads screen unless it is already open.
+  /// Completes once every file is staged or dropped, so [files] are no
+  /// longer read.
   Future<void> enqueue(List<UploadFile> files) async {
     if (files.isEmpty) return;
     final count = files.length;
-    unawaited(_ref.read(uploadControllerProvider.notifier).enqueue(files));
+    final staged = _ref.read(uploadControllerProvider.notifier).enqueue(files);
     final router = _ref.read(routerProvider);
     final onUploads = router.state.matchedLocation == AppRoutes.upload;
     _ref
@@ -43,6 +45,7 @@ class UploadEntry {
           actionLabel: onUploads ? null : (l10n) => l10n.uploadViewAction,
           onAction: onUploads ? null : openUploads,
         );
+    await staged;
   }
 
   /// Opens the Uploads status screen unless it is already shown.

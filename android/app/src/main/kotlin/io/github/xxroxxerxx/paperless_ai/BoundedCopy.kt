@@ -50,27 +50,33 @@ internal fun copyBounded(
 }
 
 /**
- * The result of [future], or null when it fails or [progress] has not
- * changed for [stallMillis]: then [future] is cancelled. A task that never
- * returns keeps its thread, but the caller goes on.
+ * The result of [future], or null when it fails, [progress] has not changed
+ * for [stallMillis], or it is not done within [deadlineMillis] in all (a
+ * task that trickles along). Given up, [future] is cancelled, so
+ * [Future.isCancelled] tells a task given up from one that failed. A task
+ * that never returns keeps its thread, but the caller goes on.
  */
 internal fun <T> awaitUnlessStalled(
     future: Future<T?>,
     progress: AtomicLong,
     stallMillis: Long,
+    deadlineMillis: Long = Long.MAX_VALUE,
     pollMillis: Long = 1_000,
 ): T? {
+    val started = System.currentTimeMillis()
     var seen = progress.get()
-    var since = System.currentTimeMillis()
+    var since = started
     while (true) {
         try {
             return future.get(pollMillis, TimeUnit.MILLISECONDS)
         } catch (e: TimeoutException) {
             val now = progress.get()
+            val time = System.currentTimeMillis()
             if (now != seen) {
                 seen = now
-                since = System.currentTimeMillis()
-            } else if (System.currentTimeMillis() - since >= stallMillis) {
+                since = time
+            }
+            if (time - since >= stallMillis || time - started >= deadlineMillis) {
                 future.cancel(true)
                 return null
             }

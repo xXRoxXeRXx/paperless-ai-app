@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.Parcelable
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import io.flutter.plugin.common.BinaryMessenger
@@ -13,8 +14,11 @@ import io.flutter.plugin.common.EventChannel
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.Callable
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
+import java.util.concurrent.Semaphore
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -34,10 +38,15 @@ import java.util.concurrent.atomic.AtomicLong
  * counted as skipped: `file://` URIs, URIs of this app's own providers
  * (which this app could read on another app's behalf), streams that cannot
  * be read, a stream larger than [MAX_FILE_BYTES] or one that would leave
- * less than [MIN_FREE_BYTES] free, and a copy that makes no progress for
- * [STALL_MILLIS]. Each file is copied on a thread of its own, so a provider
- * that hangs holds up no other share. Copies of an earlier process are
- * deleted when the app starts ([start]).
+ * less than [MIN_FREE_BYTES] free, a copy that makes no progress for
+ * [STALL_MILLIS] or takes longer than [DEADLINE_MILLIS], files past the
+ * first [MAX_FILES] of an intent, and further files of a provider that hung
+ * once. A share's files are copied one after another, each guarded on a
+ * thread of its own, with at most [MAX_PARALLEL_COPIES] copies at a time
+ * across all shares, so a provider that hangs holds up no other share and
+ * cannot pile up threads. The Dart side deletes a copy once its file is
+ * staged or dropped; copies of an earlier process are deleted when the app
+ * starts ([start]).
  * Each batch goes to the Dart side over [CHANNEL], through the [Receiver]
  * of the activity that got the intent; batches wait until its engine
  * listens. A batch its activity can no longer take (the activity is gone)
@@ -62,6 +71,23 @@ internal object SharedFileIntake {
 
     /** A copy that reads nothing for this long is given up. */
     private const val STALL_MILLIS = 60_000L
+
+    /** A copy that takes longer than this in all is given up. */
+    private const val DEADLINE_MILLIS = 15L * 60 * 1000
+
+    /** Files of one intent past this many are skipped. */
+    private const val MAX_FILES = 200
+
+    /** Copies running at once, across all shares. */
+    private const val MAX_PARALLEL_COPIES = 4
+
+    private val SHARE_ACTIONS =
+        setOf(Intent.ACTION_VIEW, Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE)
+
+    private val copySlots = Semaphore(MAX_PARALLEL_COPIES)
+
+    /** Authorities of providers that hung; their files are refused. */
+    private val stalledProviders: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     private val io = Executors.newCachedThreadPool()
     private val main = Handler(Looper.getMainLooper())
@@ -147,13 +173,26 @@ internal object SharedFileIntake {
      * [receiver]; leaves any other intent unchanged. Call before
      * receive_sharing_intent can read it. With [fresh] false (an activity
      * restored from saved state) or an intent relaunched from Recents, the
-     * intent is only neutralised: its share was handled when it came.
+     * intent is only neutralised: its share was handled when it came. An
+     * intent whose extras cannot be read is neutralised and reported as one
+     * skipped file rather than ending the app.
      */
     fun take(context: Context, intent: Intent?, receiver: Receiver, fresh: Boolean) {
-        val uris = filesOf(intent) ?: return
-        intent!!.action = TAKEN
+        if (intent == null) return
+        val uris = try {
+            filesOf(intent) ?: return
+        } catch (e: Exception) {
+            // A malformed parcel, say (BadParcelableException).
+            if (intent.action !in SHARE_ACTIONS) return
+            null
+        }
+        intent.action = TAKEN
         val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (!fresh || fromHistory) return
+        if (uris == null) {
+            receiver.deliver(mapOf("files" to emptyList<Any>(), "skipped" to 1))
+            return
+        }
         start(context)
         val app = context.applicationContext
         val fallbackType = intent.type
@@ -164,11 +203,11 @@ internal object SharedFileIntake {
     }
 
     /** The URIs [intent] hands over, or null when it hands over no file. */
-    private fun filesOf(intent: Intent?): List<Uri>? {
-        val uris = when (intent?.action) {
+    private fun filesOf(intent: Intent): List<Uri>? {
+        val uris = when (intent.action) {
             Intent.ACTION_VIEW -> listOfNotNull(intent.data)
             Intent.ACTION_SEND -> listOfNotNull(streamExtra(intent))
-            Intent.ACTION_SEND_MULTIPLE -> streamListExtra(intent).orEmpty().filterNotNull()
+            Intent.ACTION_SEND_MULTIPLE -> streamListExtra(intent)
             else -> return null
         }
         return uris.takeIf { list -> list.any { carriesFile(it) } }
@@ -181,47 +220,77 @@ internal object SharedFileIntake {
     private fun copyAll(context: Context, uris: List<Uri>, fallbackType: String?): Map<String, Any?> {
         pruning?.get()
         val folder = File(File(context.cacheDir, FOLDER), UUID.randomUUID().toString())
-        // Each file on a thread of its own: one that hangs holds up no other.
-        val copies = uris.mapIndexed { index, uri ->
-            val target = File(folder, index.toString())
-            val progress = AtomicLong()
-            Triple(target, progress, io.submit(Callable { copy(context, uri, target, progress) }))
-        }
         val files = ArrayList<Map<String, Any?>>()
-        var skipped = 0
-        uris.forEachIndexed { index, uri ->
-            val (target, progress, future) = copies[index]
-            val copy = await(future, progress, target)
-            if (copy == null) {
-                skipped++
-            } else {
-                files.add(mapOf("path" to copy.path, "mimeType" to typeOf(context, uri, fallbackType)))
-            }
+        var skipped = (uris.size - MAX_FILES).coerceAtLeast(0)
+        uris.take(MAX_FILES).forEachIndexed { index, uri ->
+            val copy = copyGuarded(context, uri, File(folder, index.toString()), fallbackType)
+            if (copy == null) skipped++ else files.add(copy)
         }
         return mapOf("files" to files, "skipped" to skipped)
     }
 
     /**
-     * The copy [future] makes, or null when it fails or reads nothing more
-     * for [STALL_MILLIS]: then its partial copy is deleted.
+     * Copies [uri] into [target] on a thread of its own, once a copy slot is
+     * free: its `path` and `mimeType`, or null when it is refused, fails,
+     * stalls or runs past its deadline. A copy given up keeps its thread,
+     * but frees its slot, and its provider is refused from then on.
      */
-    private fun await(future: Future<File?>, progress: AtomicLong, target: File): File? =
-        awaitUnlessStalled(future, progress, STALL_MILLIS) ?: run {
+    private fun copyGuarded(
+        context: Context,
+        uri: Uri,
+        target: File,
+        fallbackType: String?,
+    ): Map<String, Any?>? {
+        val authority = uri.authority
+        if (authority != null && authority in stalledProviders) return null
+        copySlots.acquire()
+        val freed = AtomicBoolean(false)
+        val free = { if (freed.compareAndSet(false, true)) copySlots.release() }
+        val progress = AtomicLong()
+        val future = try {
+            io.submit(
+                Callable {
+                    try {
+                        copy(context, uri, target, progress, fallbackType)
+                    } finally {
+                        free()
+                    }
+                },
+            )
+        } catch (e: Exception) {
+            free()
+            return null
+        }
+        val copy = awaitUnlessStalled(future, progress, STALL_MILLIS, DEADLINE_MILLIS)
+        if (copy == null) {
+            if (future.isCancelled) {
+                free()
+                authority?.let(stalledProviders::add)
+            }
             // Already gone after a failure; after a stall the copy may be
             // partial.
             target.deleteRecursively()
-            null
         }
+        return copy
+    }
 
     /**
-     * Copies [uri] into [target], counting the bytes read in [progress];
-     * null when it is refused or unreadable.
+     * Copies [uri] into [target], counting the bytes read in [progress]:
+     * its `path` and `mimeType`, or null when it is refused or unreadable.
+     * Every call to the provider happens here, under the stall guard.
      */
-    private fun copy(context: Context, uri: Uri, target: File, progress: AtomicLong): File? {
+    private fun copy(
+        context: Context,
+        uri: Uri,
+        target: File,
+        progress: AtomicLong,
+        fallbackType: String?,
+    ): Map<String, Any?>? {
         if (!uri.scheme.equals("content", ignoreCase = true)) return null
         if (isOwnProvider(context, uri)) return null
         return try {
-            val file = File(target, nameOf(context, uri))
+            val type = typeOf(context, uri, null)
+            val file = File(target, nameOf(context, uri, type))
             if (!isInside(file, target)) return null
             target.mkdirs()
             val input = context.contentResolver.openInputStream(uri) ?: return null
@@ -237,7 +306,7 @@ internal object SharedFileIntake {
                     )
                 }
             }
-            file
+            mapOf("path" to file.path, "mimeType" to (type ?: fallbackType))
         } catch (e: Exception) {
             // A provider that throws, refuses access, breaks off or sends too
             // much: no partial copy is left to upload.
@@ -265,7 +334,7 @@ internal object SharedFileIntake {
         return provider?.packageName == context.packageName
     }
 
-    private fun nameOf(context: Context, uri: Uri): String {
+    private fun nameOf(context: Context, uri: Uri, type: String?): String {
         val reported = try {
             context.contentResolver
                 .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
@@ -274,8 +343,7 @@ internal object SharedFileIntake {
             null
         }
         safeSharedFileName(reported)?.let { return it }
-        val extension = MimeTypeMap.getSingleton()
-            .getExtensionFromMimeType(typeOf(context, uri, null))
+        val extension = MimeTypeMap.getSingleton().getExtensionFromMimeType(type)
         return if (extension == null) "shared" else "shared.$extension"
     }
 
@@ -289,19 +357,27 @@ internal object SharedFileIntake {
     private fun isInside(file: File, dir: File): Boolean =
         file.canonicalPath.startsWith(dir.canonicalPath + File.separator)
 
+    // The typed getters only from Android 14: on Android 13 they have a known
+    // bug (b/232589966), which is why AndroidX IntentCompat waits for 14 too.
+    // Before that, anything that is not a Uri is dropped here.
+
     @Suppress("DEPRECATION")
     private fun streamExtra(intent: Intent): Uri? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
         } else {
-            intent.getParcelableExtra(Intent.EXTRA_STREAM)
+            intent.getParcelableExtra<Parcelable>(Intent.EXTRA_STREAM) as? Uri
         }
 
     @Suppress("DEPRECATION")
-    private fun streamListExtra(intent: Intent): List<Uri?>? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    private fun streamListExtra(intent: Intent): List<Uri> =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                .orEmpty()
+                .filterNotNull()
         } else {
-            intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+            intent.getParcelableArrayListExtra<Parcelable>(Intent.EXTRA_STREAM)
+                .orEmpty()
+                .filterIsInstance<Uri>()
         }
 }

@@ -11,6 +11,7 @@ import java.util.concurrent.atomic.AtomicLong
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -99,9 +100,36 @@ class BoundedCopyTest {
     }
 
     @Test
-    fun answersNullForATaskThatFails() {
+    fun givesUpATaskThatTricklesPastItsDeadline() {
+        val progress = AtomicLong()
+        val future = pool.submit(Callable<String?> {
+            while (true) {
+                Thread.sleep(20)
+                progress.incrementAndGet()
+            }
+            @Suppress("UNREACHABLE_CODE")
+            null
+        })
+
+        val started = System.currentTimeMillis()
+        val result = awaitUnlessStalled(
+            future,
+            progress,
+            stallMillis = 10_000,
+            deadlineMillis = 300,
+            pollMillis = 20,
+        )
+
+        assertNull(result)
+        assertTrue(future.isCancelled)
+        assertTrue(System.currentTimeMillis() - started < 5_000)
+    }
+
+    @Test
+    fun answersNullForATaskThatFailsWithoutCancellingIt() {
         val future = pool.submit(Callable<String?> { throw IOException("unreadable") })
 
         assertNull(awaitUnlessStalled(future, AtomicLong(), stallMillis = 1_000, pollMillis = 20))
+        assertFalse(future.isCancelled)
     }
 }
