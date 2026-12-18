@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       APK_NAME: paperless-ai-${{ github.ref_name }}-android.apk
-      AAB_NAME: paperless-ai-${{ github.ref_name }}-android.aab
+      AAB_NAME: paperless-ai-${{ github.ref_name }}-android-playstore.aab
       SBOM_NAME: paperless-ai-${{ github.ref_name }}-sbom.cdx.json
     steps:
       - name: Checkout repository

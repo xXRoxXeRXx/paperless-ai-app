@@ -40,7 +40,7 @@ jobs:
           fi
           safe_version="${raw_version/+/-build}"
           echo "safe=$safe_version" >> "$GITHUB_OUTPUT"
-          echo "aab_name=paperless-ai-v${safe_version}-android.aab" >> "$GITHUB_OUTPUT"
+          echo "aab_name=paperless-ai-v${safe_version}-android-playstore.aab" >> "$GITHUB_OUTPUT"
 
       - name: Set up Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
