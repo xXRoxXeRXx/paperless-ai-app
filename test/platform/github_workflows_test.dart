@@ -83,7 +83,7 @@ void main() {
     expect(ciPermissions, equals(['contents: read']));
   });
 
-  test('release workflow attests build provenance for the release APK', () {
+  test('release workflow attests build provenance for the APK and AAB', () {
     final releaseFile = File('.github/workflows/release.yml');
     final releasePermissions = _topLevelPermissions(releaseFile);
     expect(
@@ -102,12 +102,20 @@ void main() {
     );
     expect(
       content,
+      contains(
+        r'AAB_NAME: paperless-ai-${{ github.ref_name }}-android-playstore.aab',
+      ),
+    );
+    expect(
+      content,
       matches(
         RegExp(
           r'uses:\s*actions/attest-build-provenance'
           '$_pinnedRefPattern'
           r'\r?\n\s+with:\r?\n'
-          r'\s+subject-path:\s*release-artifacts/\$\{\{\s*env\.APK_NAME\s*\}\}',
+          r'\s+subject-path:\s*\|\r?\n'
+          r'\s+release-artifacts/\$\{\{\s*env\.APK_NAME\s*\}\}\r?\n'
+          r'\s+release-artifacts/\$\{\{\s*env\.AAB_NAME\s*\}\}',
         ),
       ),
     );
