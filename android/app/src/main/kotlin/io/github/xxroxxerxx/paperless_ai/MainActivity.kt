@@ -17,21 +17,29 @@ import io.flutter.plugin.common.MethodChannel
  * app lock.
  */
 class MainActivity : FlutterFragmentActivity() {
+    /** The files shared to this activity, for its engine. */
+    private val shares = SharedFileIntake.Receiver()
+
     // Before receive_sharing_intent sees the intent: it reads it while the
     // engine attaches (in super.onCreate) and on each new intent.
     override fun onCreate(savedInstanceState: Bundle?) {
-        SharedFileIntake.take(this, intent)
+        SharedFileIntake.take(this, intent, shares)
         super.onCreate(savedInstanceState)
     }
 
     override fun onNewIntent(intent: Intent) {
-        SharedFileIntake.take(this, intent)
+        SharedFileIntake.take(this, intent, shares)
         super.onNewIntent(intent)
+    }
+
+    override fun onDestroy() {
+        shares.dispose()
+        super.onDestroy()
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        SharedFileIntake.register(flutterEngine.dartExecutor.binaryMessenger)
+        shares.register(flutterEngine.dartExecutor.binaryMessenger)
         registerCameraChannel(flutterEngine)
         registerAppLockChannel(flutterEngine)
         registerCalendarChannel(flutterEngine)

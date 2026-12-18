@@ -20,7 +20,7 @@ void main() {
       matches(
         RegExp(
           r'override fun onCreate\(savedInstanceState: Bundle\?\) \{\s*'
-          r'SharedFileIntake\.take\(this, intent\)\s*'
+          r'SharedFileIntake\.take\(this, intent, shares\)\s*'
           r'super\.onCreate\(savedInstanceState\)',
         ),
       ),
@@ -30,16 +30,24 @@ void main() {
       matches(
         RegExp(
           r'override fun onNewIntent\(intent: Intent\) \{\s*'
-          r'SharedFileIntake\.take\(this, intent\)\s*'
+          r'SharedFileIntake\.take\(this, intent, shares\)\s*'
           r'super\.onNewIntent\(intent\)',
         ),
       ),
     );
     expect(
       activity,
-      contains(
-        'SharedFileIntake.register(flutterEngine.dartExecutor.binaryMessenger)',
-      ),
+      contains('shares.register(flutterEngine.dartExecutor.binaryMessenger)'),
+    );
+    // Each activity hands its batches to its own engine and passes on what
+    // it could not deliver when it goes.
+    expect(
+      activity,
+      contains('private val shares = SharedFileIntake.Receiver()'),
+    );
+    expect(
+      activity,
+      matches(RegExp(r'override fun onDestroy\(\) \{\s*shares\.dispose\(\)')),
     );
   });
 
@@ -65,6 +73,8 @@ void main() {
     );
     expect(intake, contains('if (isOwnProvider(context, uri)) return null'));
     expect(intake, contains('resolveContentProvider(authority, 0)'));
+    // `0@<authority>` would slip past that lookup.
+    expect(intake, contains("if ('@' in authority) return true"));
     expect(intake, contains('io.execute {'));
     expect(intake, contains('safeSharedFileName(reported)'));
     expect(intake, contains('if (!isInside(file, target)) return null'));

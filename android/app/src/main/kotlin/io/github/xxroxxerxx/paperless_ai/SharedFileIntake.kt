@@ -27,13 +27,15 @@ import java.util.concurrent.Executors
  * under a name reduced to its last segment. Refused, and counted as
  * skipped: `file://` URIs, URIs of this app's own providers (which this app
  * could read on another app's behalf), and streams that cannot be read.
- * Each batch goes to the Dart side over [CHANNEL]; batches wait until it
- * listens.
+ * Each batch goes to the Dart side over [CHANNEL], through the [Receiver]
+ * of the activity that got the intent; batches wait until its engine
+ * listens. A batch its activity can no longer take (the activity is gone)
+ * goes to another engine that listens, or waits for the next one.
  *
  * Paired with `AndroidShareIntake` in lib/core/upload/share_intake.dart,
  * which takes only files inside [FOLDER].
  */
-internal object SharedFileIntake : EventChannel.StreamHandler {
+internal object SharedFileIntake {
     /** Folder under the cache directory; the Dart side uses the same name. */
     const val FOLDER = "shared_intake"
 
@@ -45,44 +47,83 @@ internal object SharedFileIntake : EventChannel.StreamHandler {
     private val main = Handler(Looper.getMainLooper())
 
     // Touched on the main thread only.
-    private var sink: EventChannel.EventSink? = null
-    private val waiting = ArrayList<Map<String, Any?>>()
+    private val receivers = ArrayList<Receiver>()
+    private val orphans = ArrayList<Map<String, Any?>>()
 
     // Touched on the io thread only.
     private var pruned = false
 
-    fun register(messenger: BinaryMessenger) {
-        EventChannel(messenger, CHANNEL).setStreamHandler(this)
+    /**
+     * The share batches of one activity and its engine. Create one per
+     * activity, [register] it with the engine and [dispose] it when the
+     * activity is destroyed. Main thread only.
+     */
+    class Receiver : EventChannel.StreamHandler {
+        private var sink: EventChannel.EventSink? = null
+        private var disposed = false
+        private val waiting = ArrayList<Map<String, Any?>>()
+
+        /** Whether its engine listens now. */
+        internal val listens: Boolean
+            get() = !disposed && sink != null
+
+        fun register(messenger: BinaryMessenger) {
+            // A sink of an earlier engine is gone with it.
+            sink = null
+            if (!disposed && this !in receivers) receivers.add(this)
+            EventChannel(messenger, CHANNEL).setStreamHandler(this)
+        }
+
+        override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+            sink = events
+            (orphans + waiting).forEach(events::success)
+            orphans.clear()
+            waiting.clear()
+        }
+
+        override fun onCancel(arguments: Any?) {
+            sink = null
+        }
+
+        fun dispose() {
+            disposed = true
+            sink = null
+            receivers.remove(this)
+            val left = ArrayList(waiting)
+            waiting.clear()
+            left.forEach(::handOn)
+        }
+
+        internal fun deliver(batch: Map<String, Any?>) {
+            val events = sink
+            when {
+                disposed -> handOn(batch)
+                events != null -> events.success(batch)
+                else -> waiting.add(batch)
+            }
+        }
     }
 
-    override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
-        sink = events
-        waiting.forEach(events::success)
-        waiting.clear()
-    }
-
-    override fun onCancel(arguments: Any?) {
-        sink = null
+    /** Gives [batch] to an engine that listens, or keeps it for the next. */
+    private fun handOn(batch: Map<String, Any?>) {
+        val other = receivers.firstOrNull { it.listens }
+        if (other == null) orphans.add(batch) else other.deliver(batch)
     }
 
     /**
-     * Takes over [intent] when it carries files; leaves any other intent
-     * unchanged. Call before receive_sharing_intent can read it.
+     * Takes over [intent] when it carries files and hands its batch to
+     * [receiver]; leaves any other intent unchanged. Call before
+     * receive_sharing_intent can read it.
      */
-    fun take(context: Context, intent: Intent?) {
+    fun take(context: Context, intent: Intent?, receiver: Receiver) {
         val uris = filesOf(intent) ?: return
         intent!!.action = TAKEN
         val app = context.applicationContext
         val fallbackType = intent.type
         io.execute {
             val batch = copyAll(app, uris, fallbackType)
-            main.post { deliver(batch) }
+            main.post { receiver.deliver(batch) }
         }
-    }
-
-    private fun deliver(batch: Map<String, Any?>) {
-        val events = sink
-        if (events == null) waiting.add(batch) else events.success(batch)
     }
 
     /** The URIs [intent] hands over, or null when it hands over no file. */
@@ -149,6 +190,10 @@ internal object SharedFileIntake : EventChannel.StreamHandler {
      */
     private fun isOwnProvider(context: Context, uri: Uri): Boolean {
         val authority = uri.authority ?: return true
+        // `0@<authority>` names a provider of a user; the lookup below would
+        // miss it while openInputStream still opens it. A shared file never
+        // needs one, so any such URI counts as refused.
+        if ('@' in authority) return true
         val provider = try {
             context.packageManager.resolveContentProvider(authority, 0)
         } catch (e: Exception) {
