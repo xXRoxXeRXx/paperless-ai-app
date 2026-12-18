@@ -41,8 +41,6 @@ internal object SharedFileIntake : EventChannel.StreamHandler {
 
     private const val TAKEN = "io.github.xxroxxerxx.paperless_ai.action.SHARE_TAKEN"
 
-    private const val MAX_NAME_LENGTH = 120
-
     private val io = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
 
@@ -101,20 +99,6 @@ internal object SharedFileIntake : EventChannel.StreamHandler {
     private fun carriesFile(uri: Uri) =
         uri.scheme.equals("content", ignoreCase = true) ||
             uri.scheme.equals("file", ignoreCase = true)
-
-    /**
-     * The last path segment of [reported], without control characters, or
-     * null when nothing usable is left.
-     */
-    internal fun safeName(reported: String?): String? {
-        val name = reported
-            ?.substringAfterLast('/')
-            ?.substringAfterLast('\\')
-            ?.filter { it >= ' ' && it != '\u007f' }
-            ?.trim()
-            ?.takeLast(MAX_NAME_LENGTH)
-        return if (name.isNullOrEmpty() || name == "." || name == "..") null else name
-    }
 
     private fun copyAll(context: Context, uris: List<Uri>, fallbackType: String?): Map<String, Any?> {
         val root = File(context.cacheDir, FOLDER)
@@ -181,7 +165,7 @@ internal object SharedFileIntake : EventChannel.StreamHandler {
         } catch (e: Exception) {
             null
         }
-        safeName(reported)?.let { return it }
+        safeSharedFileName(reported)?.let { return it }
         val extension = MimeTypeMap.getSingleton()
             .getExtensionFromMimeType(typeOf(context, uri, null))
         return if (extension == null) "shared" else "shared.$extension"

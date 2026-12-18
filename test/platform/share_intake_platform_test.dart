@@ -1,0 +1,72 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/upload/share_intake.dart';
+
+const _kotlin = 'android/app/src/main/kotlin/io/github/xxroxxerxx/paperless_ai';
+
+String _read(String name) => File('$_kotlin/$name').readAsStringSync();
+
+void main() {
+  final activity = _read('MainActivity.kt');
+  final intake = _read('SharedFileIntake.kt');
+
+  test('Android takes share intents before receive_sharing_intent reads '
+      'them', () {
+    // The plugin reads the intent while the engine attaches (in
+    // super.onCreate) and on each new intent, so the app must come first.
+    expect(
+      activity,
+      matches(
+        RegExp(
+          r'override fun onCreate\(savedInstanceState: Bundle\?\) \{\s*'
+          r'SharedFileIntake\.take\(this, intent\)\s*'
+          r'super\.onCreate\(savedInstanceState\)',
+        ),
+      ),
+    );
+    expect(
+      activity,
+      matches(
+        RegExp(
+          r'override fun onNewIntent\(intent: Intent\) \{\s*'
+          r'SharedFileIntake\.take\(this, intent\)\s*'
+          r'super\.onNewIntent\(intent\)',
+        ),
+      ),
+    );
+    expect(
+      activity,
+      contains(
+        'SharedFileIntake.register(flutterEngine.dartExecutor.binaryMessenger)',
+      ),
+    );
+  });
+
+  test('the Android share folder and channel match on both sides', () {
+    expect(intake, contains('const val FOLDER = "$androidShareFolder"'));
+    expect(intake, contains('const val CHANNEL = "paperless_ai/shared_files"'));
+    expect(
+      File('lib/core/upload/share_intake.dart').readAsStringSync(),
+      contains("EventChannel('paperless_ai/shared_files')"),
+    );
+  });
+
+  test('Android refuses file URIs and the app\'s own providers, copies off '
+      'the main thread and keeps only the last segment of a name', () {
+    // The guards GHSA-626p-fpm4-c2xp depends on; see SharedFileNameTest
+    // for the name itself.
+    expect(
+      intake,
+      contains(
+        'if (!uri.scheme.equals("content", ignoreCase = true)) '
+        'return null',
+      ),
+    );
+    expect(intake, contains('if (isOwnProvider(context, uri)) return null'));
+    expect(intake, contains('resolveContentProvider(authority, 0)'));
+    expect(intake, contains('io.execute {'));
+    expect(intake, contains('safeSharedFileName(reported)'));
+    expect(intake, contains('if (!isInside(file, target)) return null'));
+  });
+}
