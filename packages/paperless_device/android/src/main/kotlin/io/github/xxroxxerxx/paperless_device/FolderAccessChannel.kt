@@ -202,7 +202,13 @@ class FolderAccessChannel(private val context: Context) : PluginRegistry.Activit
         }
     }
 
-    /** Runs [work] off the main thread and answers on it. */
+    /**
+     * Runs [work] off the main thread and answers on it. An exception means
+     * the folder or file cannot be read (`FOLDER_ACCESS`). Anything else
+     * thrown, such as an [Error] from a documents provider, is answered as
+     * `FOLDER_ACCESS_FAILED` with its message: uncaught on this thread it
+     * would end the app without a trace in the app's log.
+     */
     private fun background(result: MethodChannel.Result, work: () -> Any?) {
         io.execute {
             try {
@@ -210,6 +216,10 @@ class FolderAccessChannel(private val context: Context) : PluginRegistry.Activit
                 main.post { result.success(value) }
             } catch (e: Exception) {
                 main.post { result.error("FOLDER_ACCESS", e.javaClass.simpleName, null) }
+            } catch (e: Throwable) {
+                main.post {
+                    result.error("FOLDER_ACCESS_FAILED", "${e.javaClass.name}: ${e.message}", null)
+                }
             }
         }
     }

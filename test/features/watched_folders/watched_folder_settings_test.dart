@@ -529,6 +529,31 @@ void main() {
     expect(find.text('Upload in the background?'), findsNothing);
   });
 
+  testWidgets('a second tap on "Add Watched Folder" while adding is under '
+      'way opens no second picker', (tester) async {
+    device.nextPick = device.addFolder('Scans');
+    device.holdPick = Completer<void>();
+    await start(tester);
+    await _scrollTo(tester, find.text('Add Watched Folder'));
+
+    await tester.tap(find.text('Add Watched Folder'));
+    await tester.pump();
+    await tester.tap(find.text('Add Watched Folder'));
+    await tester.pump();
+    expect(device.pickedAt, hasLength(1));
+
+    device.holdPick!.complete();
+    await tester.pumpAndSettle();
+    await finishSetup(tester);
+    expect(notifications.permissionRequests, 1);
+
+    // Once done, adding works again.
+    device.holdPick = null;
+    device.nextPick = device.addFolder('Receipts');
+    await tapAdd(tester);
+    expect(device.pickedAt, hasLength(2));
+  });
+
   testWidgets('"Not now" closes the battery hint without opening the '
       'settings', (tester) async {
     deviceState.batteryOptimized = true;

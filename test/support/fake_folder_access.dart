@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -30,6 +32,9 @@ class FakeFolderAccess implements FolderAccess {
   /// What the next [pick] returns: a tree URI of [trees], or null for a
   /// cancelled picker.
   String? nextPick;
+
+  /// When set, the picker stays open until it completes.
+  Completer<void>? holdPick;
 
   /// Where each [pick] opened the picker: the given folder, or null.
   final List<String?> pickedAt = [];
@@ -78,6 +83,7 @@ class FakeFolderAccess implements FolderAccess {
   @override
   Future<PickedFolder?> pick({String? initialUri}) async {
     pickedAt.add(initialUri);
+    await holdPick?.future;
     final uri = nextPick;
     if (uri == null) return null;
     granted.add(uri);

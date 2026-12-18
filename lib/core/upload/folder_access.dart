@@ -116,8 +116,8 @@ class DeviceFolderAccess implements FolderAccess {
     final List<Object?> entries;
     try {
       entries = await _channel.invokeListMethod<Object?>('list', uri) ?? [];
-    } on PlatformException {
-      throw const FolderNotReachable();
+    } on PlatformException catch (e) {
+      throw _notReachableOr(e);
     }
     return [
       for (final entry in entries)
@@ -141,8 +141,8 @@ class DeviceFolderAccess implements FolderAccess {
     final int handle;
     try {
       handle = (await _channel.invokeMethod<int>('open', entry.uri))!;
-    } on PlatformException {
-      throw const FolderNotReachable();
+    } on PlatformException catch (e) {
+      throw _notReachableOr(e);
     }
     try {
       while (true) {
@@ -152,8 +152,8 @@ class DeviceFolderAccess implements FolderAccess {
             'handle': handle,
             'length': _chunkSize,
           });
-        } on PlatformException {
-          throw const FolderNotReachable();
+        } on PlatformException catch (e) {
+          throw _notReachableOr(e);
         }
         if (chunk == null) break;
         yield chunk;
@@ -162,6 +162,12 @@ class DeviceFolderAccess implements FolderAccess {
       unawaited(_channel.invokeMethod<void>('close', handle));
     }
   }
+
+  /// [FolderNotReachable] for a folder or file that cannot be read; any
+  /// other failure on the device side ([e] coded `FOLDER_ACCESS_FAILED`)
+  /// stays as it is, so it reaches the app's log.
+  static Object _notReachableOr(PlatformException e) =>
+      e.code == 'FOLDER_ACCESS' ? const FolderNotReachable() : e;
 
   @override
   Future<void> release(String uri) async {

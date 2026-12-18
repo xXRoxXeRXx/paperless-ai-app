@@ -217,9 +217,23 @@ class WatchedFolderSettings extends ConsumerWidget {
     return '${material.formatShortDate(at)}, $time';
   }
 
+  /// Whether adding a folder is under way: a second tap meanwhile would
+  /// open a second picker and ask for permissions twice at once.
+  static bool _adding = false;
+
   /// Picks a folder, asks about the files already in it and about the
-  /// device tag, and watches it.
+  /// device tag, and watches it. Does nothing while adding is under way.
   static Future<void> _add(BuildContext context, WidgetRef ref) async {
+    if (_adding) return;
+    _adding = true;
+    try {
+      await _addFolder(context, ref);
+    } finally {
+      _adding = false;
+    }
+  }
+
+  static Future<void> _addFolder(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final controller = ref.read(watchedFoldersProvider.notifier);
