@@ -10,6 +10,14 @@
 	<array>
 		<string>en</string>
 		<string>de</string>
+		<string>fr</string>
+		<string>es</string>
+		<string>it</string>
+		<string>nl</string>
+		<string>pl</string>
+		<string>pt-BR</string>
+		<string>zh-Hans</string>
+		<string>ja</string>
 	</array>
 	<key>CFBundleDisplayName</key>
 	<string>Paperless-AI</string>

@@ -19,6 +19,7 @@
         android:fullBackupContent="false"
         android:usesCleartextTraffic="false"
         android:enableOnBackInvokedCallback="true"
+        android:localeConfig="@xml/locales_config"
         tools:replace="android:fullBackupContent"
         tools:remove="android:dataExtractionRules">
         <!-- The document scanner plugin brings its own backup rules; the

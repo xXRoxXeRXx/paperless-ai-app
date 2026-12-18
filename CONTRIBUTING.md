@@ -21,7 +21,7 @@ Thanks for your interest in contributing to the Paperless-AI Mobile App!
 - **Domain vocabulary**: Use the terms defined in [GLOSSARY.md](GLOSSARY.md) in code, UI copy, and issue/PR descriptions.
 - **Architecture**: Review [docs/adr/](docs/adr/) before changing core boundaries (for example, all server traffic goes through `lib/core/instance/`).
 - **UI & Theme**: Read [docs/design.md](docs/design.md) and reuse the shared theme tokens and wrappers in `lib/core/theme/` and `lib/core/widgets/`.
-- **Localization**: Do not hard-code user-visible strings. Add keys to both `lib/l10n/app_en.arb` and `lib/l10n/app_de.arb` and run `flutter pub get`.
+- **Localization**: Do not hard-code user-visible strings. Add keys to all ARB files in `lib/l10n/` following the terminology table in [docs/translations.md](docs/translations.md), then run `flutter pub get`.
 - **Licensing**: Keep all contributions original and compatible with the [MIT License](LICENSE). Do not copy code from GPL-licensed projects.
 
 ## Pull Requests

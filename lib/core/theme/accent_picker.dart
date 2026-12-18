@@ -37,10 +37,12 @@ class AccentPicker extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
+        Wrap(
+          spacing: AppSpacingTokens.sm,
+          runSpacing: AppSpacingTokens.xs,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(l10n.accentLabel, style: textTheme.titleSmall),
-            const SizedBox(width: AppSpacingTokens.sm),
             ExcludeSemantics(
               child: Text(
                 selectedName,

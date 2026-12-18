@@ -116,7 +116,7 @@ void main() {
   testWidgets('unsupported system language falls back to English', (
     tester,
   ) async {
-    tester.platformDispatcher.localesTestValue = const [Locale('fr', 'FR')];
+    tester.platformDispatcher.localesTestValue = const [Locale('sv', 'SE')];
     addTearDown(tester.platformDispatcher.clearLocalesTestValue);
 
     await pumpApp(tester);

@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/l10n/resolve_locale.dart';
 import '../../../core/lock/app_lock_settings.dart';
 import '../../../core/notifications/local_notifications.dart';
 import '../../../core/preferences/preference_store.dart';
@@ -103,13 +104,10 @@ class NotificationWatchedFolderAlerts implements WatchedFolderAlerts {
 
 /// The device language when the app has it; English otherwise. For text
 /// shown outside the app's widgets, such as notifications.
-Locale deviceAppLocale() {
-  final device = PlatformDispatcher.instance.locale;
-  for (final supported in AppLocalizations.supportedLocales) {
-    if (supported.languageCode == device.languageCode) return supported;
-  }
-  return const Locale('en');
-}
+Locale deviceAppLocale() => resolveLocale(
+  PlatformDispatcher.instance.locales,
+  AppLocalizations.supportedLocales,
+);
 
 /// The app's [WatchedFolderAlerts], in the device language, reading the
 /// app lock choice when it alerts.

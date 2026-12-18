@@ -39,7 +39,7 @@ Scan, search, organize, and chat with the documents in your self-hosted Paperles
 - **Share Links**: Create, copy, share, and revoke time-limited or permanent public links to archived PDFs or original files — directly on a Document (Paperless-AI 4.8.1+) or across all writable Libraries in the app-wide *Share links* overview (4.9.0+).
 - **Camera Scanner, Uploads & Share Intake**: Scan paper documents with the native system scanner (ML Kit on Android, VisionKit on iOS) with edge detection, perspective correction, and page reordering; upload several files at once via a persistent queue with foreground Processing Status tracking — PDFs, images, Office and OpenDocument files, text and CSV, HTML, and e-mails (`.eml`), as far as the Instance takes them (Office files need the Office converter on Paperless-AI or Tika on Paperless-ngx); share files directly from other apps, or on Android pick the app in "Open with" for a file.
 - **Multi-Account & Security**: Switch between multiple Accounts or Instances from the avatar; HTTPS sign-in (plain HTTP only to local addresses, on request) with two-factor authentication and personal API Key storage in the platform Keychain / Keystore (passwords are never saved); automatic Capability detection; optional biometric app lock with `FLAG_SECURE` screen protection.
-- **Native Polish**: Material 3 Expressive Light, Dark, and System themes, English and German translations, and long-press App Shortcuts (*Scan paper*, *Search Documents*, *Archive Chat*).
+- **Native Polish**: Material 3 Expressive Light, Dark, and System themes, translations in ten languages (English, German, French, Spanish, Italian, Dutch, Polish, Portuguese (Brazil), Simplified Chinese, and Japanese) with per-app language support on Android 13+ and iOS, and long-press App Shortcuts (*Scan paper*, *Search Documents*, *Archive Chat*).
 
 ## Requirements
 
@@ -144,7 +144,7 @@ The iOS Share Extension target and entitlements are wired in the Xcode project; 
 - `lib/core/theme/` — Design tokens, Material 3 Expressive light/dark themes ([docs/design.md](docs/design.md))
 - `lib/core/widgets/` — Shared UI wrappers used across features
 - `lib/features/<feature>/` — Feature modules (connection, dashboard, documents, chat, calendar, upload, settings)
-- `lib/l10n/` — English and German ARB translations (`app_en.arb`, `app_de.arb`)
+- `lib/l10n/` — ARB translations for all ten supported languages (see [docs/translations.md](docs/translations.md))
 
 ## Documentation & Community
 
@@ -152,6 +152,7 @@ The iOS Share Extension target and entitlements are wired in the Xcode project; 
 - Domain vocabulary: [GLOSSARY.md](GLOSSARY.md)
 - Architecture Decision Records: [docs/adr/](docs/adr/)
 - Design guidelines: [docs/design.md](docs/design.md)
+- Translations & terminology table: [docs/translations.md](docs/translations.md)
 - Contributing: [CONTRIBUTING.md](CONTRIBUTING.md)
 - Privacy policy: [PRIVACY.md](PRIVACY.md)
 - Security policy: [SECURITY.md](SECURITY.md)

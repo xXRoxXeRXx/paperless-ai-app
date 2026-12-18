@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/l10n/resolve_locale.dart';
 import '../core/theme/accent_controller.dart';
 import '../core/theme/app_theme.dart';
 import '../core/theme/app_tokens.dart';
@@ -16,6 +17,8 @@ import '../features/watched_folders/presentation/watched_folders_scope.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'app_messenger.dart';
 import 'router.dart';
+
+export '../core/l10n/resolve_locale.dart' show resolveLocale;
 
 /// Root widget. Wires theme, localisation and routing together.
 ///
@@ -74,14 +77,4 @@ class PaperlessAiApp extends ConsumerWidget {
       },
     );
   }
-}
-
-/// Picks the first device language the app supports; English otherwise.
-Locale resolveLocale(List<Locale>? preferred, Iterable<Locale> supported) {
-  for (final locale in preferred ?? const <Locale>[]) {
-    for (final candidate in supported) {
-      if (candidate.languageCode == locale.languageCode) return candidate;
-    }
-  }
-  return const Locale('en');
 }
