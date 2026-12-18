@@ -21,6 +21,8 @@ void main() {
         RegExp(
           r'override fun onCreate\(savedInstanceState: Bundle\?\) \{\s*'
           r'(?://[^\n]*\s*)*'
+          r'SharedFileIntake\.start\(this\)\s*'
+          r'(?://[^\n]*\s*)*'
           r'SharedFileIntake\.take\(this, intent, shares, '
           r'fresh = savedInstanceState == null\)\s*'
           r'super\.onCreate\(savedInstanceState\)',
@@ -91,6 +93,18 @@ void main() {
     // `0@<authority>` would slip past that lookup.
     expect(intake, contains("if ('@' in authority) return true"));
     expect(intake, contains('io.execute {'));
+    // A provider that hangs or never ends holds up no other share and
+    // cannot fill the storage; old copies go when the app starts.
+    expect(intake, contains('Executors.newCachedThreadPool()'));
+    expect(intake, contains('const val STALL_MILLIS = 60_000L'));
+    expect(intake, contains('const val MAX_FILE_BYTES = 512L * 1024 * 1024'));
+    expect(intake, contains('const val MIN_FREE_BYTES = 200L * 1024 * 1024'));
+    expect(intake, contains('copyBounded('));
+    expect(
+      intake,
+      contains('awaitUnlessStalled(future, progress, STALL_MILLIS)'),
+    );
+    expect(intake, isNot(contains('copyTo(')));
     expect(intake, contains('safeSharedFileName(reported)'));
     expect(intake, contains('if (!isInside(file, target)) return null'));
   });

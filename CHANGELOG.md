@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Security
-- On Android, files shared into the app or opened with it are copied into a folder of the app's own before anything reads them, and only files from that folder are uploaded. A file another app hands over in an unusual way is reported as unreadable instead (GHSA-626p-fpm4-c2xp).
+- On Android, files shared into the app or opened with it are copied into a folder of the app's own before anything reads them, and only files from that folder are uploaded. A file another app hands over in an unusual way, a file larger than 512 MiB, one that would nearly fill the device's storage and one that stops arriving for a minute are reported as unreadable instead. These copies are deleted the next time the app starts (GHSA-626p-fpm4-c2xp).
 
 ### Fixed
 - Files shared into the app while the app lock is on no longer upload before you unlock: they wait, also when they started the app, and upload right after you unlock (#275).

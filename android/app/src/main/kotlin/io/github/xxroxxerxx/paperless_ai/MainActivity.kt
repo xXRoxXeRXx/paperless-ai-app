@@ -23,6 +23,8 @@ class MainActivity : FlutterFragmentActivity() {
     // Before receive_sharing_intent sees the intent: it reads it while the
     // engine attaches (in super.onCreate) and on each new intent.
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Copies of shares an earlier process left are deleted.
+        SharedFileIntake.start(this)
         // Restored from saved state, the intent's share was handled already.
         SharedFileIntake.take(this, intent, shares, fresh = savedInstanceState == null)
         super.onCreate(savedInstanceState)
