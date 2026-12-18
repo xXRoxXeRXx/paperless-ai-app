@@ -4,9 +4,10 @@
 
 During early beta (`0.x`), security fixes are applied to the latest release on `main`.
 
-| Version | Supported |
-| ------- | --------- |
-| `0.1.x` | Yes       |
+| Version                  | Supported |
+| ------------------------ | --------- |
+| Latest `0.x` release     | Yes       |
+| Older `0.x` releases     | No        |
 
 ## Reporting a Vulnerability
 
