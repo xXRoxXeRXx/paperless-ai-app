@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:path_provider_foundation/path_provider_foundation.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
 import 'upload_file.dart';
@@ -39,17 +40,25 @@ abstract interface class ShareIntake {
 
 /// [ShareIntake] with the iOS Share Extension, through
 /// receive_sharing_intent. The extension has already copied each shared file
-/// into the App Group container. Android uses [AndroidShareIntake].
+/// into the App Group container; only a file inside it is taken, as any
+/// other path did not come from a share. Android uses [AndroidShareIntake].
 class DeviceShareIntake implements ShareIntake {
   const DeviceShareIntake({
     this._getInitialMedia,
     this._getMediaStream,
     this._reset,
+    this._sharedFilesRoot,
   });
+
+  /// The App Group the app shares with its Share Extension
+  /// (`Runner.entitlements`); receive_sharing_intent's default for the
+  /// app's bundle identifier.
+  static const appGroup = 'group.io.github.xxroxxerxx.paperlessAi';
 
   final Future<List<SharedMediaFile>> Function()? _getInitialMedia;
   final Stream<List<SharedMediaFile>> Function()? _getMediaStream;
   final Future<void> Function()? _reset;
+  final Future<String?> Function()? _sharedFilesRoot;
 
   ReceiveSharingIntent get _plugin => ReceiveSharingIntent.instance;
 
@@ -69,13 +78,28 @@ class DeviceShareIntake implements ShareIntake {
   @override
   Future<void> release(List<UploadFile> files) async {}
 
-  static Future<SharedBatch> _toSharedBatch(
-    List<SharedMediaFile> shared,
-  ) async {
+  static Future<String?> _defaultRoot() =>
+      PathProviderFoundation().getContainerPath(appGroupIdentifier: appGroup);
+
+  Future<SharedBatch> _toSharedBatch(List<SharedMediaFile> shared) async {
     final files = <UploadFile>[];
     var skipped = 0;
+    String? root;
+    var rootRead = false;
     for (final file in shared) {
       if (!_isFile(file)) continue;
+      if (!rootRead) {
+        rootRead = true;
+        try {
+          root = await (_sharedFilesRoot ?? _defaultRoot)();
+        } on Exception {
+          root = null;
+        }
+      }
+      if (root == null || !await _isInside(file.path, root)) {
+        skipped++;
+        continue;
+      }
       try {
         files.add(
           await UploadFile.fromPath(file.path, mimeType: _mimeTypeOf(file)),
@@ -192,20 +216,20 @@ class AndroidShareIntake implements ShareIntake {
     }
     return SharedBatch(files: files, skipped: skipped);
   }
+}
 
-  /// Whether [path], with links and `..` resolved, lies inside [root]. False
-  /// when either does not exist.
-  static Future<bool> _isInside(String path, String root) async {
-    try {
-      final resolved = await File(path).resolveSymbolicLinks();
-      final base = await Directory(root).resolveSymbolicLinks();
-      final prefix = base.endsWith(Platform.pathSeparator)
-          ? base
-          : '$base${Platform.pathSeparator}';
-      return resolved.startsWith(prefix);
-    } on FileSystemException {
-      return false;
-    }
+/// Whether [path], with links and `..` resolved, lies inside [root]. False
+/// when either does not exist.
+Future<bool> _isInside(String path, String root) async {
+  try {
+    final resolved = await File(path).resolveSymbolicLinks();
+    final base = await Directory(root).resolveSymbolicLinks();
+    final prefix = base.endsWith(Platform.pathSeparator)
+        ? base
+        : '$base${Platform.pathSeparator}';
+    return resolved.startsWith(prefix);
+  } on FileSystemException {
+    return false;
   }
 }
 

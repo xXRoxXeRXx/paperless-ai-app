@@ -267,6 +267,7 @@ void main() {
       getInitialMedia: () async => const [],
       getMediaStream: () => stream.stream,
       reset: () async {},
+      sharedFilesRoot: () async => tempDir.path,
     );
     final instance = FakeInstance();
     await pumpTestApp(
@@ -343,6 +344,7 @@ void main() {
           getInitialMedia: () async => [pdf],
           getMediaStream: () => const Stream.empty(),
           reset: () async {},
+          sharedFilesRoot: () async => tempDir.path,
         ),
       );
       await pumpWhile(tester, () => instance.uploads.isEmpty);
@@ -365,6 +367,7 @@ void main() {
           getInitialMedia: () async => const [],
           getMediaStream: () => stream.stream,
           reset: () async {},
+          sharedFilesRoot: () async => tempDir.path,
         ),
       );
 
@@ -389,6 +392,7 @@ void main() {
           getInitialMedia: () async => const [],
           getMediaStream: () => stream.stream,
           reset: () async {},
+          sharedFilesRoot: () async => tempDir.path,
         ),
       );
 
@@ -406,6 +410,86 @@ void main() {
       expect(instance.uploads.single.contentType, 'text/csv');
     });
 
+    testWidgets('a path outside the App Group container is not read and '
+        'counts as skipped', (tester) async {
+      final outside = Directory.systemTemp.createTempSync('outside_test');
+      addTearDown(() => outside.deleteSync(recursive: true));
+      final secret = File('${outside.path}${Platform.pathSeparator}app.log')
+        ..writeAsStringSync('private');
+      // The same file, reached through `..` from inside the container.
+      final escaping = [
+        tempDir.path,
+        '..',
+        outside.path.split(Platform.pathSeparator).last,
+        'app.log',
+      ].join(Platform.pathSeparator);
+      final stream = StreamController<List<SharedMediaFile>>.broadcast();
+      addTearDown(stream.close);
+      final instance = FakeInstance();
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        instance: instance,
+        store: FakeCredentialStore(_credentials),
+        shareIntake: DeviceShareIntake(
+          getInitialMedia: () async => const [],
+          getMediaStream: () => stream.stream,
+          reset: () async {},
+          sharedFilesRoot: () async => tempDir.path,
+        ),
+      );
+
+      stream.add([
+        SharedMediaFile(
+          path: secret.path,
+          type: SharedMediaType.text,
+          mimeType: 'text/plain',
+        ),
+        SharedMediaFile(path: escaping, type: SharedMediaType.file),
+        opened('Invoice.pdf', SharedMediaType.file, 'application/pdf'),
+      ]);
+      await pumpWhile(tester, () => instance.uploads.isEmpty);
+
+      expect(instance.uploads.map((u) => u.fileName), ['Invoice.pdf']);
+      expect(
+        find.text('2 shared files could not be read and were skipped.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('without the App Group container no file is read', (
+      tester,
+    ) async {
+      final instance = FakeInstance();
+      final pdf = opened(
+        'Invoice.pdf',
+        SharedMediaType.file,
+        'application/pdf',
+      );
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        instance: instance,
+        store: FakeCredentialStore(_credentials),
+        shareIntake: DeviceShareIntake(
+          getInitialMedia: () async => [pdf],
+          getMediaStream: () => const Stream.empty(),
+          reset: () async {},
+          sharedFilesRoot: () async => null,
+        ),
+      );
+      await pumpWhile(
+        tester,
+        () => find.textContaining('could not be read').evaluate().isEmpty,
+      );
+
+      expect(instance.uploads, isEmpty);
+      expect(
+        find.text('1 shared file could not be read and was skipped.'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('a file opened without a MIME type is not taken and shows no '
         'error', (tester) async {
       final stream = StreamController<List<SharedMediaFile>>.broadcast();
@@ -420,6 +504,7 @@ void main() {
           getInitialMedia: () async => const [],
           getMediaStream: () => stream.stream,
           reset: () async {},
+          sharedFilesRoot: () async => tempDir.path,
         ),
       );
 
@@ -459,6 +544,7 @@ void main() {
           getInitialMedia: () async => [pdf],
           getMediaStream: () => const Stream.empty(),
           reset: () async {},
+          sharedFilesRoot: () async => tempDir.path,
         ),
       );
       await pumpWhile(tester, () => find.text(reason).evaluate().isEmpty);
