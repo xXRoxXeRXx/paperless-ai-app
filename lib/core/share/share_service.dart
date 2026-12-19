@@ -37,8 +37,9 @@ abstract interface class ShareService {
   /// it; throws when handing it over failed otherwise.
   Future<bool> openInOtherApp(SharedFile file);
 
-  /// Saves [file] through the system "Save as" dialog. True when saved,
-  /// false when the user cancelled; throws when saving failed.
+  /// Saves [file] through the system "Save as" dialog, under its name
+  /// reduced to a plain file name. True when saved, false when the user
+  /// cancelled; throws when saving failed or the name is not usable.
   Future<bool> save(SharedFile file);
 
   /// Allocates a staging file inside the isolated temporary folder for
@@ -174,8 +175,8 @@ class DeviceShareService implements ShareService {
   }
 
   @override
-  Future<bool> save(SharedFile file) => _savePicker(
-    fileName: file.name,
+  Future<bool> save(SharedFile file) async => _savePicker(
+    fileName: _sanitizeFileName(file.name),
     bytes: file.bytes,
     mimeType: file.mimeType,
   );

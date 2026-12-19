@@ -60,6 +60,36 @@ void main() {
     });
   }
 
+  group('save', () {
+    String? savedName;
+    late DeviceShareService savingService;
+
+    setUp(() {
+      savedName = null;
+      savingService = DeviceShareService(
+        directory: () async => shared,
+        savePicker:
+            ({required fileName, required bytes, required mimeType}) async {
+              savedName = fileName;
+              return true;
+            },
+      );
+    });
+
+    test('offers the name reduced to a plain file name', () async {
+      expect(await savingService.save(file('../dir/In:voice\x01.pdf')), isTrue);
+      expect(savedName, 'In_voice_.pdf');
+    });
+
+    test('rejects a name with nothing left', () async {
+      await expectLater(
+        savingService.save(file('../..')),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(savedName, isNull);
+    });
+  });
+
   test('clear removes the shared folder and its handed-over file', () async {
     final out = await service.write(file('Invoice.pdf'));
     expect(out.existsSync(), isTrue);
