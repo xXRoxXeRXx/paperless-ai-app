@@ -2507,6 +2507,10 @@
       }
     }
   },
+  "documentsDownloadTooLarge": "The selected documents are too large to save on this device at once. Select fewer documents.",
+  "@documentsDownloadTooLarge": {
+    "description": "Document list multiselect: snackbar shown when the ZIP archive of the selected Documents is too large to save on this device (iOS reads it into memory to save it)."
+  },
   "chatOpenLinkConfirmTitle": "Open link in browser?",
   "@chatOpenLinkConfirmTitle": {
     "description": "Confirmation dialog title before opening a link from a chat answer in the system browser."

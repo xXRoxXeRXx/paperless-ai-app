@@ -48,7 +48,9 @@ abstract interface class ShareService {
 
   /// Saves a streamed [file] on disk through the system "Save as" dialog,
   /// deleting the temporary [file] once done (whether saved, cancelled, or
-  /// failed).
+  /// failed). Where the platform cannot save from a stream, the file is
+  /// read into memory first; a file larger than that allows throws
+  /// [SaveTooLargeError] before the dialog opens.
   Future<bool> saveFile(
     File file, {
     required String name,
@@ -59,9 +61,27 @@ abstract interface class ShareService {
   Future<void> clear();
 }
 
+/// Thrown by [ShareService.saveFile] for a file too large to save on this
+/// platform.
+class SaveTooLargeError implements Exception {
+  const SaveTooLargeError(this.length);
+
+  /// The file's size in bytes.
+  final int length;
+
+  @override
+  String toString() => 'SaveTooLargeError($length bytes)';
+}
+
 typedef SaveFilePicker = Future<bool> Function({
   required String fileName,
   required Uint8List bytes,
+  required String mimeType,
+});
+
+typedef SaveStreamPicker = Future<bool> Function({
+  required String fileName,
+  required Stream<Uint8List> data,
   required String mimeType,
 });
 
@@ -72,10 +92,44 @@ class DeviceShareService implements ShareService {
   DeviceShareService({
     required this._directory,
     @visibleForTesting SaveFilePicker? savePicker,
-  }) : _savePicker = savePicker ?? _defaultSavePicker;
+    @visibleForTesting SaveStreamPicker? saveStreamPicker,
+    @visibleForTesting this.maxInMemorySaveBytes = defaultMaxInMemorySaveBytes,
+  }) : _savePicker = savePicker ?? _defaultSavePicker,
+       _saveStreamPicker = saveStreamPicker,
+       _platformStreamPicker = savePicker == null && saveStreamPicker == null;
+
+  /// The largest file [saveFile] reads into memory where the platform
+  /// cannot save from a stream (iOS): the platform channel copies the bytes
+  /// once more, so a larger file risks the app being ended.
+  static const defaultMaxInMemorySaveBytes = 256 * 1024 * 1024;
 
   final Future<Directory> Function() _directory;
   final SaveFilePicker _savePicker;
+  final SaveStreamPicker? _saveStreamPicker;
+  final int maxInMemorySaveBytes;
+
+  /// Whether to save from a stream with the platform's picker where it
+  /// supports that; false when the tests hand in their pickers.
+  final bool _platformStreamPicker;
+
+  SaveStreamPicker? get _streamPicker =>
+      _saveStreamPicker ??
+      (_platformStreamPicker && FilePicker.supportsSaveFileFromStream
+          ? _defaultStreamPicker
+          : null);
+
+  static Future<bool> _defaultStreamPicker({
+    required String fileName,
+    required Stream<Uint8List> data,
+    required String mimeType,
+  }) async {
+    final uri = await FilePicker.saveFileFromStream(
+      fileName: fileName,
+      data: data,
+      mimeType: mimeType,
+    );
+    return uri != null;
+  }
 
   static Future<bool> _defaultSavePicker({
     required String fileName,
@@ -189,6 +243,18 @@ class DeviceShareService implements ShareService {
   }) async {
     try {
       final safeName = _sanitizeFileName(name);
+      final streamPicker = _streamPicker;
+      if (streamPicker != null) {
+        return await streamPicker(
+          fileName: safeName,
+          data: file.openRead().map(
+            (chunk) => chunk is Uint8List ? chunk : Uint8List.fromList(chunk),
+          ),
+          mimeType: mimeType,
+        );
+      }
+      final length = await file.length();
+      if (length > maxInMemorySaveBytes) throw SaveTooLargeError(length);
       final bytes = await file.readAsBytes();
       return await _savePicker(
         fileName: safeName,

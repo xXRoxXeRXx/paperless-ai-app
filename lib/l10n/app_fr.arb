@@ -529,6 +529,7 @@
   "documentsDownloadSaved": "Archive enregistrée.",
   "documentsDownloadFailed": "Impossible de télécharger les documents sélectionnés : {reason}",
   "documentsDownloadTooMany": "Au maximum {limit} documents peuvent être téléchargés en une seule fois.",
+  "documentsDownloadTooLarge": "Les documents sélectionnés sont trop volumineux pour être enregistrés en une seule fois sur cet appareil. Sélectionnez moins de documents.",
   "chatOpenLinkConfirmTitle": "Ouvrir le lien dans le navigateur ?",
   "chatOpenLinkConfirmBody": "Ce lien provient d'une réponse de l'IA. L'ouvrir dans votre navigateur ?\n\n{url}",
   "chatOpenLinkConfirmButton": "Ouvrir",

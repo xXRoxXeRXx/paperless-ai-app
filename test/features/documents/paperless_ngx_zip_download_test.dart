@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/share/share_service.dart';
 
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_ngx_instance.dart';
@@ -132,6 +133,28 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('2 selected'), findsOneWidget);
+  });
+
+  testWidgets('an archive too large to save on the device is explained and '
+      'keeps the selection', (tester) async {
+    final share = FakeShareService()
+      ..failure = const SaveTooLargeError(1 << 30);
+    await _select(tester, _instance(), share, ['Power bill']);
+
+    await tester.tap(find.byTooltip('Download selected'));
+    await _settleIo(tester);
+    // The save fails only once the download is done; let its outcome arrive.
+    await _settleIo(tester);
+
+    expect(share.saved, isEmpty);
+    expect(
+      find.text(
+        'The selected documents are too large to save on this device at '
+        'once. Select fewer documents.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('1 selected'), findsOneWidget);
   });
 
   testWidgets('cancelling the save dialog keeps the selection', (tester) async {

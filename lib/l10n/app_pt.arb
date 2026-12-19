@@ -529,6 +529,7 @@
   "documentsDownloadSaved": "Arquivo salvo.",
   "documentsDownloadFailed": "Não foi possível baixar os documentos selecionados: {reason}",
   "documentsDownloadTooMany": "É possível baixar no máximo {limit} documentos por vez.",
+  "documentsDownloadTooLarge": "Os documentos selecionados são grandes demais para salvar de uma vez neste dispositivo. Selecione menos documentos.",
   "chatOpenLinkConfirmTitle": "Abrir link no navegador?",
   "chatOpenLinkConfirmBody": "Este link vem de uma resposta de IA. Abrir no navegador?\n\n{url}",
   "chatOpenLinkConfirmButton": "Abrir",

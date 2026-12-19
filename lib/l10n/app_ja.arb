@@ -529,6 +529,7 @@
   "documentsDownloadSaved": "アーカイブを保存しました。",
   "documentsDownloadFailed": "選択したドキュメントをダウンロードできませんでした: {reason}",
   "documentsDownloadTooMany": "一度にダウンロードできるドキュメントは最大 {limit} 件です。",
+  "documentsDownloadTooLarge": "選択したドキュメントは大きすぎるため、このデバイスに一度に保存できません。選択するドキュメントを減らしてください。",
   "chatOpenLinkConfirmTitle": "ブラウザーでリンクを開きますか？",
   "chatOpenLinkConfirmBody": "このリンクは AI の回答に含まれています。ブラウザーで開きますか？\n\n{url}",
   "chatOpenLinkConfirmButton": "開く",

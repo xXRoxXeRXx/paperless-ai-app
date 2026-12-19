@@ -158,6 +158,7 @@ class _DocumentListPane extends ConsumerWidget {
     final message = switch (outcome) {
       ZipDownloadSaved() => l10n.documentsDownloadSaved,
       ZipDownloadTooMany(:final limit) => l10n.documentsDownloadTooMany(limit),
+      ZipDownloadTooLarge() => l10n.documentsDownloadTooLarge,
       ZipDownloadFailed(:final error) => l10n.documentsDownloadFailed(
         errorText(l10n, error),
       ),

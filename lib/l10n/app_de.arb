@@ -529,6 +529,7 @@
   "documentsDownloadSaved": "Archiv gespeichert.",
   "documentsDownloadFailed": "Die ausgewählten Dokumente konnten nicht heruntergeladen werden: {reason}",
   "documentsDownloadTooMany": "Es können höchstens {limit} Dokumente auf einmal heruntergeladen werden.",
+  "documentsDownloadTooLarge": "Die ausgewählten Dokumente sind zu groß, um sie auf diesem Gerät auf einmal zu speichern. Wähle weniger Dokumente aus.",
   "chatOpenLinkConfirmTitle": "Link im Browser öffnen?",
   "chatOpenLinkConfirmBody": "Dieser Link stammt aus einer KI-Antwort. Im Browser öffnen?\n\n{url}",
   "chatOpenLinkConfirmButton": "Öffnen",

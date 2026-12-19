@@ -159,6 +159,72 @@ void main() {
       },
     );
 
+    test('saveFile streams the file where the platform saves from a stream, '
+        'without the in-memory saver', () async {
+      String? savedName;
+      final received = <int>[];
+      var bytesSaverCalled = false;
+      final streamingService = DeviceShareService(
+        directory: () async => shared,
+        savePicker:
+            ({required fileName, required bytes, required mimeType}) async {
+              bytesSaverCalled = true;
+              return true;
+            },
+        saveStreamPicker:
+            ({required fileName, required data, required mimeType}) async {
+              savedName = fileName;
+              await for (final chunk in data) {
+                received.addAll(chunk);
+              }
+              return true;
+            },
+        maxInMemorySaveBytes: 1,
+      );
+      final temp = await streamingService.createTempFile('archive.zip');
+      final content = List<int>.generate(200000, (i) => i % 251);
+      await temp.writeAsBytes(content);
+
+      final saved = await streamingService.saveFile(
+        temp,
+        name: '../documents.zip',
+        mimeType: 'application/zip',
+      );
+
+      expect(saved, isTrue);
+      expect(bytesSaverCalled, isFalse);
+      expect(savedName, 'documents.zip');
+      expect(received, content);
+      expect(temp.existsSync(), isFalse);
+    });
+
+    test('saveFile refuses a file too large to read into memory, before the '
+        'dialog, and deletes it', () async {
+      var saverCalled = false;
+      final limitedService = DeviceShareService(
+        directory: () async => shared,
+        savePicker:
+            ({required fileName, required bytes, required mimeType}) async {
+              saverCalled = true;
+              return true;
+            },
+        maxInMemorySaveBytes: 3,
+      );
+      final temp = await limitedService.createTempFile('big.zip');
+      await temp.writeAsBytes([1, 2, 3, 4]);
+
+      await expectLater(
+        limitedService.saveFile(
+          temp,
+          name: 'big.zip',
+          mimeType: 'application/zip',
+        ),
+        throwsA(isA<SaveTooLargeError>().having((e) => e.length, 'length', 4)),
+      );
+      expect(saverCalled, isFalse);
+      expect(temp.existsSync(), isFalse);
+    });
+
     test(
       'saveFile deletes temp file even when user cancels or saver throws',
       () async {

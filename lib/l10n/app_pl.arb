@@ -529,6 +529,7 @@
   "documentsDownloadSaved": "Zapisano archiwum.",
   "documentsDownloadFailed": "Nie udało się pobrać zaznaczonych dokumentów: {reason}",
   "documentsDownloadTooMany": "Jednorazowo można pobrać maksymalnie {limit} dokumentów.",
+  "documentsDownloadTooLarge": "Wybrane dokumenty są zbyt duże, aby zapisać je naraz na tym urządzeniu. Wybierz mniej dokumentów.",
   "chatOpenLinkConfirmTitle": "Otworzyć link w przeglądarce?",
   "chatOpenLinkConfirmBody": "Ten link pochodzi z odpowiedzi AI. Otworzyć go w przeglądarce?\n\n{url}",
   "chatOpenLinkConfirmButton": "Otwórz",

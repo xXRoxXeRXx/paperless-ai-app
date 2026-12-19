@@ -529,6 +529,7 @@
   "documentsDownloadSaved": "Archief opgeslagen.",
   "documentsDownloadFailed": "Kon de geselecteerde documenten niet downloaden: {reason}",
   "documentsDownloadTooMany": "Je kunt maximaal {limit} documenten tegelijk downloaden.",
+  "documentsDownloadTooLarge": "De geselecteerde documenten zijn te groot om in één keer op dit apparaat op te slaan. Selecteer minder documenten.",
   "chatOpenLinkConfirmTitle": "Link openen in browser?",
   "chatOpenLinkConfirmBody": "Deze link komt uit een AI-antwoord. Wil je deze openen in je browser?\n\n{url}",
   "chatOpenLinkConfirmButton": "Openen",

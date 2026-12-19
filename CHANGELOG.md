@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The app log now also masks the values of `Cookie` and `Set-Cookie` headers, which can hold the session of a Paperless-ngx sign-in.
 - On iOS, the app only reads shared files from the folder its Share Extension copies them into. A share that points at any other file on the device, such as one of the app's own files, is reported as unreadable instead of being uploaded.
 
+### Fixed
+- Downloading many selected documents as a ZIP archive no longer risks the app being ended on Android: the archive is saved straight from the device's storage instead of being read into memory first. On iOS, which still needs it in memory, an archive larger than 256 MiB is not saved; the app says so and asks you to select fewer documents.
+
 ## [0.12.1] - 2026-12-18
 
 ### Security

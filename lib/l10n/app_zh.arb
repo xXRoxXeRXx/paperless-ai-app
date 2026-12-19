@@ -529,6 +529,7 @@
   "documentsDownloadSaved": "压缩包已保存。",
   "documentsDownloadFailed": "无法下载所选文档：{reason}",
   "documentsDownloadTooMany": "一次最多只能下载 {limit} 篇文档。",
+  "documentsDownloadTooLarge": "所选文档过大，无法在此设备上一次保存。请少选一些文档。",
   "chatOpenLinkConfirmTitle": "在浏览器中打开链接？",
   "chatOpenLinkConfirmBody": "此链接来自 AI 回答。要在浏览器中打开吗？\n\n{url}",
   "chatOpenLinkConfirmButton": "打开",

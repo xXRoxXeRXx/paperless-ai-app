@@ -34,6 +34,11 @@ final class ZipDownloadTooMany extends ZipDownloadOutcome {
   final int limit;
 }
 
+/// The ZIP archive is too large to save on this device.
+final class ZipDownloadTooLarge extends ZipDownloadOutcome {
+  const ZipDownloadTooLarge();
+}
+
 /// Downloading or saving the ZIP archive failed.
 final class ZipDownloadFailed extends ZipDownloadOutcome {
   const ZipDownloadFailed(this.error);
@@ -181,6 +186,8 @@ class DocumentMultiselectController extends Notifier<DocumentMultiselectState> {
       return const ZipDownloadCancelled();
     } on InstanceRequestCancelled {
       return const ZipDownloadCancelled();
+    } on SaveTooLargeError {
+      return const ZipDownloadTooLarge();
     } catch (error) {
       return ZipDownloadFailed(error);
     } finally {
