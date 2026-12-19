@@ -11,8 +11,32 @@ permissions:
   contents: read
 
 jobs:
-  analyze:
+  # Workflows need no build: scan them on every push.
+  actions:
+    name: Analyze (actions)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: actions
+          build-mode: none
+
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:actions
+
+  # The native code is small and changes rarely, while a scan builds the whole
+  # app for 30-40 minutes: scan it weekly and on demand, not on every push.
+  native:
     name: Analyze (${{ matrix.language }})
+    if: github.event_name != 'push'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     permissions:
@@ -23,9 +47,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - language: actions
-            build-mode: none
-            os: ubuntu-latest
           - language: java-kotlin
             build-mode: manual
             os: ubuntu-latest
