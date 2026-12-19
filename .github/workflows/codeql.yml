@@ -56,6 +56,15 @@ jobs:
         if: matrix.language == 'java-kotlin'
         run: flutter build apk --debug --config-only
 
+      # The CodeQL Kotlin extractor lags behind Kotlin releases: build the
+      # scan with the newest Kotlin it supports. Drop this step once CodeQL
+      # supports the version pinned in android/settings.gradle.kts.
+      - name: Pin Kotlin to a version CodeQL supports
+        if: matrix.language == 'java-kotlin'
+        run: |
+          sed -i -E 's/(id\("org\.jetbrains\.kotlin\.android"\) version )"[^"]+"/\1"2.4.20"/' android/settings.gradle.kts
+          grep -F 'id("org.jetbrains.kotlin.android") version "2.4.20"' android/settings.gradle.kts
+
       - name: Generate iOS project files
         if: matrix.language == 'swift'
         run: flutter build ios --debug --no-codesign --config-only
