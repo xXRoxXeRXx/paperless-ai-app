@@ -59,6 +59,17 @@ final List<_Rule> _rules = [
     r"""(["']?authorization["']?\s*[:=]\s*)(?:"[^"\n]*"|'[^'\n]*'|[^\n,;"'})\]]+)""",
     (m) => '${m[1]}$redactedPlaceholder',
   ),
+  // Cookie and Set-Cookie headers: the whole value, which holds the session
+  // and CSRF cookies, up to the end of the header; a list of them (as dio
+  // prints headers) as a whole.
+  _rule(
+    r"""(["']?\b(?:set-)?cookie["']?\s*[:=]\s*)\[[^\]\n]*\]""",
+    (m) => '${m[1]}[$redactedPlaceholder]',
+  ),
+  _rule(
+    r"""(["']?\b(?:set-)?cookie["']?\s*[:=]\s*)(?:"[^"\n]*"|'[^'\n]*'|[^\s,"'})\[\]][^\n,"'})\[\]]*)""",
+    (m) => '${m[1]}$redactedPlaceholder',
+  ),
   _rule(
     r'\b(Bearer)\s+[A-Za-z0-9\-._~+/]+=*',
     (m) => '${m[1]} $redactedPlaceholder',

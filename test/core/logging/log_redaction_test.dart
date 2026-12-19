@@ -60,6 +60,27 @@ void main() {
         'dXNlcjpwYXNz',
         'Proxy-Authorization: <redacted>',
       ),
+      'Cookie header': (
+        'Cookie: sessionid=s3ss10n; csrftoken=c5rf',
+        's3ss10n',
+        'Cookie: <redacted>',
+      ),
+      'Set-Cookie header': (
+        'Set-Cookie: sessionid=s3ss10n; Path=/; HttpOnly; Secure',
+        's3ss10n',
+        'Set-Cookie: <redacted>',
+      ),
+      'cookie in a header map': (
+        '{cookie: sessionid=s3ss10n; csrftoken=c5rf, accept: json}',
+        's3ss10n',
+        '{cookie: <redacted>, accept: json}',
+      ),
+      'set-cookie list in a header map': (
+        '{set-cookie: [sessionid=s3ss10n; Path=/, csrftoken=c5rf], '
+            'vary: Cookie}',
+        'c5rf',
+        '{set-cookie: [<redacted>], vary: Cookie}',
+      ),
       'secret header in JSON': (
         '{"X-Proxy-Secret": "s3cr3t value"}',
         's3cr3t',
