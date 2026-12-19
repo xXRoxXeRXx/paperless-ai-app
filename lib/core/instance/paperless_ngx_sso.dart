@@ -226,9 +226,13 @@ class PaperlessNgxHeadless {
     final discovery = Uri.tryParse('${json['openid_configuration_url']}');
     if (id is! String || id.isEmpty || clientId is! String) return null;
     if (flows is List && !flows.contains('provider_token')) return null;
+    // The app only asks a provider over HTTPS (see IdentityProviderClient),
+    // so a provider it could not ask is not offered.
     if (json['openid_configuration_url'] is! String ||
         discovery == null ||
-        !discovery.hasAuthority) {
+        discovery.scheme != 'https' ||
+        !discovery.hasAuthority ||
+        discovery.userInfo.isNotEmpty) {
       return null;
     }
     return NgxSsoProvider(

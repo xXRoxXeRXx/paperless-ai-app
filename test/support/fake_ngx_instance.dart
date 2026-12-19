@@ -180,11 +180,15 @@ class FakeNgxSsoProvider {
     this.id = 'keycloak',
     this.name = 'Keycloak',
     this.clientId = 'paperless',
+    this.openIdConfigurationUrl,
   });
 
   final String id;
   final String name;
   final String clientId;
+
+  /// The discovery URL the Instance lists; null for the fake provider's.
+  final String? openIdConfigurationUrl;
 }
 
 /// One Document of a [FakeNgxInstance], with Paperless-ngx field names.
@@ -787,6 +791,7 @@ class FakeNgxInstance implements HttpClientAdapter {
           'flows': ['provider_redirect', 'provider_token'],
           'client_id': p.clientId,
           'openid_configuration_url':
+              p.openIdConfigurationUrl ??
               '$idpBaseUrl/.well-known/openid-configuration',
         },
     ];

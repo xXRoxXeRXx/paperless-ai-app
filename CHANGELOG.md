@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- Single sign-on to Paperless-ngx offers only identity providers whose OpenID configuration the app reaches over HTTPS and without credentials in its address; others, which the app could not sign in with anyway, are no longer listed.
+
 ## [0.12.1] - 2026-12-18
 
 ### Security

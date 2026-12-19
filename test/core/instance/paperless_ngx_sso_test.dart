@@ -192,6 +192,29 @@ void main() {
       },
     );
 
+    test('leave out a provider not reached over HTTPS or with credentials in '
+        'its discovery URL', () async {
+      ngx.ssoProviders = [
+        keycloak,
+        const FakeNgxSsoProvider(
+          id: 'plain',
+          openIdConfigurationUrl:
+              'http://idp.example/.well-known/openid-configuration',
+        ),
+        const FakeNgxSsoProvider(
+          id: 'userinfo',
+          openIdConfigurationUrl:
+              'https://user:pass@idp.example/.well-known/openid-configuration',
+        ),
+        const FakeNgxSsoProvider(
+          id: 'other',
+          openIdConfigurationUrl: 'ftp://idp.example/openid-configuration',
+        ),
+      ];
+
+      expect(await headless.fetchProviders(), [provider]);
+    });
+
     test('none on an Instance without them', () async {
       ngx.ssoProviders = [];
 
