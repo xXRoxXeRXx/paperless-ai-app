@@ -447,7 +447,7 @@ class UploadController extends Notifier<UploadQueueState> {
     unawaited(_persist(repository));
 
     try {
-      final (:result, :sentToDefault) = await uploadToLibrary(
+      final (:result, :sentToDefault, :sentToLibrary) = await uploadToLibrary(
         (libraryId) => uploadWithDeviceTag(
           repository,
           request.file,
@@ -492,6 +492,12 @@ class UploadController extends Notifier<UploadQueueState> {
       );
       if (item.origin case final origin? when item.withPhase(phase).settled) {
         unawaited(_recordUploaded(origin.sha256));
+      }
+      // The folder's own Library took the file: a later loss is told
+      // again. Only the background run tells of a loss.
+      if ((item.origin, item.library) case (final origin?, final library?)
+          when sentToLibrary) {
+        unawaited(_noteLibraryAvailable(origin.folderId, library));
       }
       if (phase is! SendFailedPhase && request.stagedPath != null) {
         unawaited(_deleteStaged(request.stagedPath!));
@@ -542,6 +548,30 @@ class UploadController extends Notifier<UploadQueueState> {
               ),
         );
       }
+    }
+  }
+
+  Future<void> _noteLibraryAvailable(
+    String folderId,
+    UploadLibrary library,
+  ) async {
+    try {
+      await noteFolderLibrary(
+        _watchedFolders,
+        folderId: folderId,
+        library: library,
+        available: true,
+      );
+    } on Object catch (error) {
+      unawaited(
+        ref
+            .read(appLoggerProvider)
+            .warning(
+              'upload',
+              'Failed to update a Watched Folder',
+              detail: describeErrorForLog(error),
+            ),
+      );
     }
   }
 

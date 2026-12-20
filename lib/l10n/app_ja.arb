@@ -815,5 +815,6 @@
   "watchedFolderLibraryFollowsAccount": "「{folder}」からのアップロードはアカウントのアップロード先ライブラリに従います",
   "watchedFolderLibraryUnavailableTitle": "ライブラリを利用できなくなりました",
   "watchedFolderLibraryUnavailableBody": "「{folder}」のファイルはインスタンスの既定ライブラリに送られます。{library} は利用できなくなりました。設定で別のライブラリを選んでください。",
-  "watchedFolderLibraryUnavailableBodyLocked": "監視フォルダーのファイルはインスタンスの既定ライブラリに送られます。そのライブラリは利用できなくなりました。設定で別のライブラリを選んでください。"
+  "watchedFolderLibraryUnavailableBodyLocked": "監視フォルダーのファイルはインスタンスの既定ライブラリに送られます。そのライブラリは利用できなくなりました。設定で別のライブラリを選んでください。",
+  "watchedFolderLibraryNumbered": "{name}（{number}）"
 }

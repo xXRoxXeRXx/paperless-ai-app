@@ -815,5 +815,6 @@
   "watchedFolderLibraryFollowsAccount": "Uploads uit “{folder}” volgen de uploadbibliotheek van het account",
   "watchedFolderLibraryUnavailableTitle": "Bibliotheek niet meer beschikbaar",
   "watchedFolderLibraryUnavailableBody": "Bestanden uit “{folder}” gaan nu naar de standaardbibliotheek van de instantie: {library} is niet meer beschikbaar. Kies een andere bibliotheek in Instellingen.",
-  "watchedFolderLibraryUnavailableBodyLocked": "Bestanden uit een gevolgde map gaan nu naar de standaardbibliotheek van de instantie: de bibliotheek ervan is niet meer beschikbaar. Kies een andere bibliotheek in Instellingen."
+  "watchedFolderLibraryUnavailableBodyLocked": "Bestanden uit een gevolgde map gaan nu naar de standaardbibliotheek van de instantie: de bibliotheek ervan is niet meer beschikbaar. Kies een andere bibliotheek in Instellingen.",
+  "watchedFolderLibraryNumbered": "{name} ({number})"
 }

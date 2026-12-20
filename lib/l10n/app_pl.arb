@@ -815,5 +815,6 @@
   "watchedFolderLibraryFollowsAccount": "Pliki przesyłane z „{folder}” trafiają do biblioteki przesyłania konta",
   "watchedFolderLibraryUnavailableTitle": "Biblioteka już niedostępna",
   "watchedFolderLibraryUnavailableBody": "Pliki z „{folder}” trafiają teraz do domyślnej biblioteki instancji: {library} jest już niedostępna. Wybierz inną bibliotekę w Ustawieniach.",
-  "watchedFolderLibraryUnavailableBodyLocked": "Pliki z monitorowanego folderu trafiają teraz do domyślnej biblioteki instancji: jego biblioteka jest już niedostępna. Wybierz inną bibliotekę w Ustawieniach."
+  "watchedFolderLibraryUnavailableBodyLocked": "Pliki z monitorowanego folderu trafiają teraz do domyślnej biblioteki instancji: jego biblioteka jest już niedostępna. Wybierz inną bibliotekę w Ustawieniach.",
+  "watchedFolderLibraryNumbered": "{name} ({number})"
 }

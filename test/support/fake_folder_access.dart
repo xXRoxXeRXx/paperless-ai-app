@@ -39,6 +39,11 @@ class FakeFolderAccess implements FolderAccess {
   /// Where each [pick] opened the picker: the given folder, or null.
   final List<String?> pickedAt = [];
 
+  /// When set, reading a file waits until it completes; [readHeld]
+  /// completes once a read waits.
+  Completer<void>? holdRead;
+  Completer<void> readHeld = Completer<void>();
+
   /// How often each file was read, by its entry URI.
   final Map<String, int> reads = {};
 
@@ -114,6 +119,10 @@ class FakeFolderAccess implements FolderAccess {
     final files = granted.contains(uri) ? trees[uri] : null;
     final file = files == null ? null : files[path];
     if (file == null) throw const FolderNotReachable();
+    if (holdRead case final hold?) {
+      if (!readHeld.isCompleted) readHeld.complete();
+      await hold.future;
+    }
     reads[entry.uri] = (reads[entry.uri] ?? 0) + 1;
     yield file.bytes;
   }

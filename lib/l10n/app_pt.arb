@@ -815,5 +815,6 @@
   "watchedFolderLibraryFollowsAccount": "Os envios de “{folder}” seguem a biblioteca de envio da conta",
   "watchedFolderLibraryUnavailableTitle": "Biblioteca não está mais disponível",
   "watchedFolderLibraryUnavailableBody": "Os arquivos de “{folder}” agora vão para a biblioteca padrão da instância: {library} não está mais disponível. Escolha outra biblioteca nas Configurações.",
-  "watchedFolderLibraryUnavailableBodyLocked": "Os arquivos de uma pasta monitorada agora vão para a biblioteca padrão da instância: a biblioteca dela não está mais disponível. Escolha outra biblioteca nas Configurações."
+  "watchedFolderLibraryUnavailableBodyLocked": "Os arquivos de uma pasta monitorada agora vão para a biblioteca padrão da instância: a biblioteca dela não está mais disponível. Escolha outra biblioteca nas Configurações.",
+  "watchedFolderLibraryNumbered": "{name} ({number})"
 }

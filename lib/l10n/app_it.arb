@@ -815,5 +815,6 @@
   "watchedFolderLibraryFollowsAccount": "I caricamenti da “{folder}” seguono la libreria di caricamento dell'account",
   "watchedFolderLibraryUnavailableTitle": "Libreria non più disponibile",
   "watchedFolderLibraryUnavailableBody": "I file da “{folder}” ora vanno nella libreria predefinita dell'istanza: {library} non è più disponibile. Scegli un'altra libreria nelle Impostazioni.",
-  "watchedFolderLibraryUnavailableBodyLocked": "I file di una cartella monitorata ora vanno nella libreria predefinita dell'istanza: la sua libreria non è più disponibile. Scegli un'altra libreria nelle Impostazioni."
+  "watchedFolderLibraryUnavailableBodyLocked": "I file di una cartella monitorata ora vanno nella libreria predefinita dell'istanza: la sua libreria non è più disponibile. Scegli un'altra libreria nelle Impostazioni.",
+  "watchedFolderLibraryNumbered": "{name} ({number})"
 }

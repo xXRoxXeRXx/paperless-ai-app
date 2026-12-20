@@ -3,10 +3,15 @@ import '../../../core/instance/instance_error.dart';
 import '../../../core/upload/upload_library_store.dart';
 import 'upload_repository.dart';
 
-/// What an upload to a Library came to: the Instance's [result], and
-/// whether the file went to the Instance's default Library in place of the
-/// chosen one, because that is no longer available.
-typedef LibraryUploadResult = ({UploadResult result, bool sentToDefault});
+/// What an upload to a Library came to: the Instance's [result], whether
+/// the file went to the Instance's default Library in place of the chosen
+/// one, because that is no longer available ([sentToDefault]), and whether
+/// the chosen Library took it ([sentToLibrary]).
+typedef LibraryUploadResult = ({
+  UploadResult result,
+  bool sentToDefault,
+  bool sentToLibrary,
+});
 
 /// Uploads a file with [send] to the upload Library [library] that was
 /// kept on its queue entry; [send] names the Library id to send, null for
@@ -27,7 +32,9 @@ typedef LibraryUploadResult = ({UploadResult result, bool sentToDefault});
 ///
 /// [LibraryUploadResult.sentToDefault] holds only when the file was
 /// stored or handed on without the chosen Library; a duplicate went
-/// nowhere new.
+/// nowhere new. [LibraryUploadResult.sentToLibrary] holds only when the
+/// file was sent with the chosen Library and the Instance stored it,
+/// handed it on or already held it: the Library is still available.
 ///
 /// The app and the background run both send through here.
 Future<LibraryUploadResult> uploadToLibrary(
@@ -37,7 +44,11 @@ Future<LibraryUploadResult> uploadToLibrary(
 }) async {
   Future<LibraryUploadResult> withoutLibrary({required bool fallback}) async {
     final result = await send(null);
-    return (result: result, sentToDefault: fallback && _stored(result));
+    return (
+      result: result,
+      sentToDefault: fallback && _stored(result),
+      sentToLibrary: false,
+    );
   }
 
   if (library == null) return withoutLibrary(fallback: false);
@@ -58,7 +69,11 @@ Future<LibraryUploadResult> uploadToLibrary(
   if (first case UploadRejected(:final reason) when _namesLibrary(reason)) {
     return withoutLibrary(fallback: true);
   }
-  return (result: first, sentToDefault: false);
+  return (
+    result: first,
+    sentToDefault: false,
+    sentToLibrary: _stored(first) || first is UploadDuplicate,
+  );
 }
 
 /// The Instance stored the file, or handed it on.

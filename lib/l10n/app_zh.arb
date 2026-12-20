@@ -815,5 +815,6 @@
   "watchedFolderLibraryFollowsAccount": "来自“{folder}”的上传遵循账号的上传文库",
   "watchedFolderLibraryUnavailableTitle": "文库已不可用",
   "watchedFolderLibraryUnavailableBody": "来自“{folder}”的文件现在进入实例的默认文库：{library} 已不可用。请在“设置”中选择其他文库。",
-  "watchedFolderLibraryUnavailableBodyLocked": "来自某个监控文件夹的文件现在进入实例的默认文库：其文库已不可用。请在“设置”中选择其他文库。"
+  "watchedFolderLibraryUnavailableBodyLocked": "来自某个监控文件夹的文件现在进入实例的默认文库：其文库已不可用。请在“设置”中选择其他文库。",
+  "watchedFolderLibraryNumbered": "{name}（{number}）"
 }

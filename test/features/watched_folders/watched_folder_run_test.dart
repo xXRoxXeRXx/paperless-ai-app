@@ -279,6 +279,25 @@ void main() {
       expect(notifications.watchedFolderAlerts, hasLength(1));
     });
 
+    test('a duplicate sent to the Instance default Library does not count '
+        'as the Library being back', () async {
+      final folder = await watch(anna, 'Scans', {'A.pdf': '%PDF a'});
+      await giveLibrary(anna, 'scans', const UploadLibrary(id: 9, name: 'Old'));
+      await run();
+      expect(notifications.watchedFolderAlerts, hasLength(1));
+
+      instance.uploadOutcome = (name) => name == 'B.pdf'
+          ? FakeUploadOutcome.duplicate
+          : FakeUploadOutcome.stored;
+      device.write(folder.uri, 'B.pdf', '%PDF b');
+      await run();
+      expect(folderOf(anna, 'scans').libraryAlerted, isTrue);
+
+      device.write(folder.uri, 'C.pdf', '%PDF c');
+      await run();
+      expect(notifications.watchedFolderAlerts, hasLength(1));
+    });
+
     test('once a file reaches the Library again, a later loss is told '
         'again', () async {
       final folder = await watch(anna, 'Scans', {'A.pdf': '%PDF a'});

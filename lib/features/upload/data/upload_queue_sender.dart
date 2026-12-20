@@ -228,8 +228,13 @@ class UploadQueueSender {
 
     UploadPhase next;
     bool? sentToDefault;
+    var sentToLibrary = false;
     try {
-      final (:result, sentToDefault: toDefault) = await uploadToLibrary(
+      final (
+        :result,
+        sentToDefault: toDefault,
+        sentToLibrary: toLibrary,
+      ) = await uploadToLibrary(
         (libraryId) => uploadWithDeviceTag(
           _repository,
           request.file,
@@ -244,6 +249,7 @@ class UploadQueueSender {
         capabilities: capabilities,
       );
       sentToDefault = toDefault;
+      sentToLibrary = toLibrary;
       next = phaseAfterUpload(
         result,
         request,
@@ -276,13 +282,12 @@ class UploadQueueSender {
       );
     }
     if (kept) _countFailing(done, onFailing);
-    if (sentToDefault != null) {
-      await _noteFolderLibrary(
-        done,
-        sentToDefault: sentToDefault,
-        onUnavailable: onLibraryUnavailable,
-      );
-    }
+    await _noteFolderLibrary(
+      done,
+      sentToDefault: sentToDefault ?? false,
+      sentToLibrary: sentToLibrary,
+      onUnavailable: onLibraryUnavailable,
+    );
     return done.reachedInstance ? _SendOutcome.sent : _SendOutcome.failed;
   }
 
@@ -320,39 +325,31 @@ class UploadQueueSender {
   }
 
   /// Keeps on the Watched Folder [item] came from whether the folder's own
-  /// upload Library, which [item] was queued with, still takes its files.
-  /// The first file sent to the Instance's default Library in its place
-  /// ([sentToDefault]) is told through [onUnavailable], once; a file that
-  /// reached the Library again lets a later loss be told again. Nothing
-  /// for a file that follows the Account's upload Library.
+  /// upload Library, which [item] was queued with, still takes its files
+  /// (see [noteFolderLibrary]): the first file sent to the Instance's
+  /// default Library in its place ([sentToDefault]) is told through
+  /// [onUnavailable], once; a file the Library took ([sentToLibrary]) lets
+  /// a later loss be told again.
   Future<void> _noteFolderLibrary(
     UploadItem item, {
     required bool sentToDefault,
+    required bool sentToLibrary,
     required void Function(UnavailableFolderLibrary folder) onUnavailable,
   }) async {
     final origin = item.origin;
     final library = item.library;
     if (origin == null || library == null) return;
-    if (!sentToDefault && !item.reachedInstance) return;
-    bool changes(WatchedFolder? f) =>
-        f != null &&
-        f.library?.id == library.id &&
-        f.libraryAlerted != sentToDefault;
-    if (!changes((await _watchedFolders.read()).byId(origin.folderId))) {
-      return;
-    }
-    String? toldFor;
-    await _watchedFolders.update(
-      (state) => state.updateFolder(origin.folderId, (f) {
-        if (!changes(f)) return f;
-        if (sentToDefault) toldFor = f.name;
-        return f.copyWith(libraryAlerted: sentToDefault);
-      }),
+    if (!sentToDefault && !sentToLibrary) return;
+    final told = await noteFolderLibrary(
+      _watchedFolders,
+      folderId: origin.folderId,
+      library: library,
+      available: sentToLibrary,
     );
-    if (toldFor case final folderName?) {
+    if (told != null) {
       onUnavailable((
         folderId: origin.folderId,
-        folderName: folderName,
+        folderName: told,
         libraryName: library.name,
       ));
     }

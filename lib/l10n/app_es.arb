@@ -815,5 +815,6 @@
   "watchedFolderLibraryFollowsAccount": "Las subidas de “{folder}” siguen la biblioteca de subida de la cuenta",
   "watchedFolderLibraryUnavailableTitle": "Biblioteca ya no disponible",
   "watchedFolderLibraryUnavailableBody": "Los archivos de “{folder}” van ahora a la biblioteca predeterminada de la instancia: {library} ya no está disponible. Elige otra biblioteca en Ajustes.",
-  "watchedFolderLibraryUnavailableBodyLocked": "Los archivos de una carpeta supervisada van ahora a la biblioteca predeterminada de la instancia: su biblioteca ya no está disponible. Elige otra biblioteca en Ajustes."
+  "watchedFolderLibraryUnavailableBodyLocked": "Los archivos de una carpeta supervisada van ahora a la biblioteca predeterminada de la instancia: su biblioteca ya no está disponible. Elige otra biblioteca en Ajustes.",
+  "watchedFolderLibraryNumbered": "{name} ({number})"
 }

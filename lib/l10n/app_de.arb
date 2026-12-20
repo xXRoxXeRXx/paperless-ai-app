@@ -815,5 +815,6 @@
   "watchedFolderLibraryFollowsAccount": "Uploads aus „{folder}“ folgen der Upload-Bibliothek des Kontos",
   "watchedFolderLibraryUnavailableTitle": "Bibliothek nicht mehr verfügbar",
   "watchedFolderLibraryUnavailableBody": "Dateien aus „{folder}“ gehen jetzt in die Standard-Bibliothek der Instanz: {library} ist nicht mehr verfügbar. Wähle in den Einstellungen eine andere Bibliothek.",
-  "watchedFolderLibraryUnavailableBodyLocked": "Dateien aus einem überwachten Ordner gehen jetzt in die Standard-Bibliothek der Instanz: seine Bibliothek ist nicht mehr verfügbar. Wähle in den Einstellungen eine andere Bibliothek."
+  "watchedFolderLibraryUnavailableBodyLocked": "Dateien aus einem überwachten Ordner gehen jetzt in die Standard-Bibliothek der Instanz: seine Bibliothek ist nicht mehr verfügbar. Wähle in den Einstellungen eine andere Bibliothek.",
+  "watchedFolderLibraryNumbered": "{name} ({number})"
 }

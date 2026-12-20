@@ -3694,5 +3694,7 @@
   "watchedFolderLibraryUnavailableBody": "Files from “{folder}” now go to the Instance's default Library: {library} is no longer available. Choose another Library in Settings.",
   "@watchedFolderLibraryUnavailableBody": {"description": "Notification body when a Watched Folder's own Library is no longer available; folder is the folder's name, library the Library's name.", "placeholders": {"folder": {"type": "String"}, "library": {"type": "String"}}},
   "watchedFolderLibraryUnavailableBodyLocked": "Files from a Watched Folder now go to the Instance's default Library: its Library is no longer available. Choose another Library in Settings.",
-  "@watchedFolderLibraryUnavailableBodyLocked": {"description": "Notification body when a Watched Folder's own Library is no longer available, while the app lock is on: names no folder and no Library."}
+  "@watchedFolderLibraryUnavailableBodyLocked": {"description": "Notification body when a Watched Folder's own Library is no longer available, while the app lock is on: names no folder and no Library."},
+  "watchedFolderLibraryNumbered": "{name} ({number})",
+  "@watchedFolderLibraryNumbered": {"description": "Watched Folder Library sheet: a Library whose name another Library shares, told apart by its place among them; name is the Library's name, number counts from 2.", "placeholders": {"name": {"type": "String"}, "number": {"type": "int"}}}
 }

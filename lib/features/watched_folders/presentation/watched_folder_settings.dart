@@ -387,12 +387,22 @@ class WatchedFolderSettings extends ConsumerWidget {
   ) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final byLabel = <String, UploadLibrary>{
-      for (final l in caps.uploadLibraries)
-        l.name: UploadLibrary(id: l.id, name: l.name),
-    };
+    // A label for each Library; Libraries sharing a name are told apart
+    // by number, so each can be chosen.
+    final byLabel = <String, UploadLibrary>{};
+    final labelOf = <int, String>{};
+    for (final l in caps.uploadLibraries) {
+      var label = l.name;
+      for (var n = 2; byLabel.containsKey(label); n++) {
+        label = l10n.watchedFolderLibraryNumbered(l.name, n);
+      }
+      byLabel[label] = UploadLibrary(id: l.id, name: l.name);
+      labelOf[l.id] = label;
+    }
     final own = folder.library;
-    final ownLabel = own == null ? null : uploadLibraryLabel(l10n, caps, own);
+    final ownLabel = own == null
+        ? null
+        : labelOf[own.id] ?? l10n.uploadLibraryUnavailable(own.name);
     final picked = await showAppBottomSheet<Set<String>>(
       context,
       builder: (context, scroll) => AppOptionPickerSheet(

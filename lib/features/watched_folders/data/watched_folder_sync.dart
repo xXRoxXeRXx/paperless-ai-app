@@ -308,7 +308,11 @@ class WatchedFolderSync {
     if (files.isNotEmpty) {
       await _queue.enqueue(
         files,
-        libraries: {for (final f in state.folders) f.id: ?f.library},
+        // Read again: the user may have changed a folder's Library while
+        // the files were read.
+        libraries: {
+          for (final f in (await _store.read()).folders) f.id: ?f.library,
+        },
       );
     }
     await _markSynced(lookedThrough.difference(notAsked));

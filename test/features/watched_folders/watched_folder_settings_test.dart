@@ -534,6 +534,36 @@ void main() {
       );
     });
 
+    testWidgets('Libraries sharing a name can each be chosen', (tester) async {
+      instance.libraries = const [
+        FakeLibrary(id: 3, name: 'Archive', role: 'editor'),
+        FakeLibrary(id: 7, name: 'Archive', role: 'editor'),
+      ];
+      device.nextPick = device.addFolder('Scans');
+      await start(tester);
+      await tapAdd(tester);
+
+      await openActions(tester);
+      await tester.tap(find.text('Library'));
+      await tester.pumpAndSettle();
+      expect(find.text('Archive'), findsOneWidget);
+      expect(find.text('Archive (2)'), findsOneWidget);
+      await tester.tap(find.text('Archive'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(store.state.folders.single.library?.id, 3);
+
+      await openActions(tester);
+      await tester.tap(find.text('Library'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Archive (2)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(store.state.folders.single.library?.id, 7);
+    });
+
     testWidgets('with a single writable Library, there is no Library to '
         'choose', (tester) async {
       instance.libraries = const [

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
@@ -445,6 +446,59 @@ void main() {
       await sync(c).setLibrary(folder.id, null);
       kept = (await sync(c).folders()).single;
       expect(kept.library, isNull);
+    });
+
+    test('a Library changed while a sync reads the files is the one its '
+        'files are queued with', () async {
+      final instance = withLibraries();
+      final c = await connect(instance: instance);
+      final folder = await add(
+        c,
+        device.addFolder('Scans'),
+        uploadExisting: false,
+      );
+      await sync(c)
+          .setLibrary(folder.id, const UploadLibrary(id: 1, name: 'Home'));
+      device.write(folder.uri, 'Letter.pdf', _letter);
+      device.holdRead = Completer<void>();
+
+      final syncing = sync(c).sync();
+      await device.readHeld.future;
+      await sync(c)
+          .setLibrary(folder.id, const UploadLibrary(id: 2, name: 'Company'));
+      device.holdRead!.complete();
+      await syncing;
+      await settle(c, 1);
+
+      expect(items(c).single.library?.id, 2);
+      expect(instance.uploads.single.fields['libraryId'], ['2']);
+    });
+
+    test('a file the app sends into the folder\'s Library lets a later loss '
+        'be told again', () async {
+      final instance = withLibraries();
+      final c = await connect(instance: instance);
+      final folder = await add(
+        c,
+        device.addFolder('Scans'),
+        uploadExisting: false,
+      );
+      await store.update(
+        (s) => s.updateFolder(
+          folder.id,
+          (f) => f.copyWith(
+            library: const UploadLibrary(id: 2, name: 'Company'),
+            libraryAlerted: true,
+          ),
+        ),
+      );
+
+      device.write(folder.uri, 'Letter.pdf', _letter);
+      await sync(c).sync();
+      await settle(c, 1);
+      await _eventually(() => !store.state.folders.single.libraryAlerted);
+
+      expect(store.state.folders.single.libraryAlerted, isFalse);
     });
 
     test('it is kept across a restart', () {

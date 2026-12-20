@@ -815,5 +815,6 @@
   "watchedFolderLibraryFollowsAccount": "Les envois depuis « {folder} » suivent la bibliothèque d'envoi du compte",
   "watchedFolderLibraryUnavailableTitle": "Bibliothèque plus disponible",
   "watchedFolderLibraryUnavailableBody": "Les fichiers de « {folder} » vont désormais dans la bibliothèque par défaut de l'instance : {library} n'est plus disponible. Choisissez une autre bibliothèque dans les paramètres.",
-  "watchedFolderLibraryUnavailableBodyLocked": "Les fichiers d'un dossier surveillé vont désormais dans la bibliothèque par défaut de l'instance : sa bibliothèque n'est plus disponible. Choisissez une autre bibliothèque dans les paramètres."
+  "watchedFolderLibraryUnavailableBodyLocked": "Les fichiers d'un dossier surveillé vont désormais dans la bibliothèque par défaut de l'instance : sa bibliothèque n'est plus disponible. Choisissez une autre bibliothèque dans les paramètres.",
+  "watchedFolderLibraryNumbered": "{name} ({number})"
 }

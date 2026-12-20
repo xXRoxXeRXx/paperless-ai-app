@@ -381,6 +381,35 @@ class FileWatchedFolderStore implements WatchedFolderStore {
   Future<void> clear() => _files.run((files) => files.clear());
 }
 
+/// Keeps on the Watched Folder [folderId] whether its own upload Library
+/// [library], which one of its files was queued with, is [available]:
+/// a file reached it, or went to the Instance's default Library in its
+/// place. Nothing for a folder whose own Library is another one now, or
+/// that follows the Account's.
+///
+/// Returns the folder's name when the Library has just been found no
+/// longer available: the user is told once, until it is chosen again
+/// ([WatchedFolder.libraryAlerted]) or a file reaches it again.
+Future<String?> noteFolderLibrary(
+  WatchedFolderStore store, {
+  required String folderId,
+  required UploadLibrary library,
+  required bool available,
+}) async {
+  bool changes(WatchedFolder? f) =>
+      f != null && f.library?.id == library.id && f.libraryAlerted == available;
+  if (!changes((await store.read()).byId(folderId))) return null;
+  String? told;
+  await store.update(
+    (state) => state.updateFolder(folderId, (f) {
+      if (!changes(f)) return f;
+      if (!available) told = f.name;
+      return f.copyWith(libraryAlerted: !available);
+    }),
+  );
+  return told;
+}
+
 /// The lock held while the Watched Folders of the Account [accountId] are
 /// added, removed or synced: by the app or the background run.
 String watchedFolderSyncLock(String accountId) =>
