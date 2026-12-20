@@ -3,9 +3,11 @@ package io.github.xxroxxerxx.paperless_ai
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.util.Log
 import androidx.glance.appwidget.updateAll
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -147,12 +149,28 @@ class HomeWidgetLaunch {
         const val ACTION = "io.github.xxroxxerxx.paperless_ai.action.WIDGET"
         const val EXTRA_LINK = "io.github.xxroxxerxx.paperless_ai.extra.WIDGET_LINK"
 
-        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        private const val TAG = "HomeWidgetLaunch"
+
+        /**
+         * Reaches the running MainActivity with onNewIntent, also while the
+         * file picker or the scanner it started covers it (singleTop alone
+         * would stack a second MainActivity, with its own engine, on top):
+         * those are closed as cancelled.
+         */
+        const val LAUNCH_FLAGS = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+
+        // A Widget the system cannot redraw now must not take the app down:
+        // it is drawn from HomeWidgetStore the next time anyway.
+        private val scope = CoroutineScope(
+            SupervisorJob() + Dispatchers.Default +
+                CoroutineExceptionHandler { _, error -> Log.w(TAG, "Could not update the Widget", error) },
+        )
 
         /** The explicit intent a Widget button opens MainActivity with. */
         fun intent(context: Context, link: String): Intent =
             Intent(context, MainActivity::class.java)
                 .setAction(ACTION)
                 .putExtra(EXTRA_LINK, link)
+                .addFlags(LAUNCH_FLAGS)
     }
 }

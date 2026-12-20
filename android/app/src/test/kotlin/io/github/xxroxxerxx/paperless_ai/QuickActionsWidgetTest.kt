@@ -1,6 +1,8 @@
 package io.github.xxroxxerxx.paperless_ai
 
+import android.content.Intent
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class QuickActionsWidgetTest {
@@ -42,5 +44,12 @@ class QuickActionsWidgetTest {
         val signedOut = HomeWidgetContent(emptyList(), openApp)
         assertEquals(listOf(openApp), QuickActionsWidget.buttonsFor(signedOut, wide = true))
         assertEquals(listOf(openApp), QuickActionsWidget.buttonsFor(signedOut, wide = false))
+    }
+
+    @Test
+    fun buttonReachesTheRunningActivity() {
+        val flags = HomeWidgetLaunch.LAUNCH_FLAGS
+        assertTrue(flags and Intent.FLAG_ACTIVITY_CLEAR_TOP != 0)
+        assertTrue(flags and Intent.FLAG_ACTIVITY_SINGLE_TOP != 0)
     }
 }

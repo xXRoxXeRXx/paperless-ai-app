@@ -46,14 +46,25 @@ final appShortcutItemsProvider = Provider.autoDispose
     );
 
 /// What the Widget shows in [locale]: the [quickActionItemsProvider] ones,
-/// or only "Open app" when there are none.
+/// or only "Open app" while disconnected.
+///
+/// Null while that is not known yet: on app start, before the connection
+/// is read, and while connected but the Capabilities are still detected or
+/// detection failed (such as offline). The Widget then keeps what it
+/// showed, instead of falling back to "Open app" on every start.
 final homeWidgetContentProvider = Provider.autoDispose
-    .family<HomeWidgetContent, Locale>(
-      (ref, locale) => HomeWidgetContent(
+    .family<HomeWidgetContent?, Locale>((ref, locale) {
+      final connection = ref.watch(connectionControllerProvider).value;
+      if (connection == null) return null;
+      if (connection is Connected &&
+          ref.watch(capabilitiesProvider).current == null) {
+        return null;
+      }
+      return HomeWidgetContent(
         actions: ref.watch(quickActionItemsProvider(locale)),
         openAppTitle: lookupAppLocalizations(locale).widgetOpenApp,
-      ),
-    );
+      );
+    });
 
 /// Takes the Shortcuts the user picks on the app icon and the Widget
 /// buttons the user taps to the [LaunchRunner], and keeps the app icon
@@ -78,7 +89,7 @@ class _AppShortcutsScopeState extends ConsumerState<AppShortcutsScope> {
 
   Locale? _locale;
   ProviderSubscription<List<AppShortcutItem>>? _items;
-  ProviderSubscription<HomeWidgetContent>? _widgetContent;
+  ProviderSubscription<HomeWidgetContent?>? _widgetContent;
 
   @override
   void initState() {
@@ -122,8 +133,9 @@ class _AppShortcutsScopeState extends ConsumerState<AppShortcutsScope> {
     unawaited(Future.microtask(() => shortcuts.setShortcuts(items)));
   }
 
-  void _showOnWidget(HomeWidgetContent content) {
-    if (content == _widgetShown) return;
+  void _showOnWidget(HomeWidgetContent? content) {
+    // Not known yet: the Widget keeps what it showed.
+    if (content == null || content == _widgetShown) return;
     _widgetShown = content;
     final homeWidget = ref.read(homeWidgetProvider);
     unawaited(Future.microtask(() => homeWidget.setContent(content)));
