@@ -148,6 +148,10 @@ abstract interface class UploadRepository {
   /// The Document is given [tags]; see [UploadTag]. Throws
   /// [UploadTagNotFoundError] when the Instance no longer has one of them.
   ///
+  /// [libraryId] names the Library of the Built-in Archive to store it in;
+  /// without one, the Instance picks its default Library. Other Instances
+  /// ignore it.
+  ///
   /// [onProgress] gets the share sent so far, from 0 to 1. Cancelling
   /// [cancelToken] aborts the request and throws [InstanceRequestCancelled].
   /// Throws an [InstanceError] when the request fails.
@@ -156,6 +160,7 @@ abstract interface class UploadRepository {
     required String idempotencyKey,
     bool afterLostAnswer = false,
     List<UploadTag> tags = const [],
+    int? libraryId,
     InstanceCancelToken? cancelToken,
     void Function(double sent)? onProgress,
   });
@@ -230,6 +235,7 @@ final class AccountUploadRepository implements UploadRepository {
     required String idempotencyKey,
     bool afterLostAnswer = false,
     List<UploadTag> tags = const [],
+    int? libraryId,
     InstanceCancelToken? cancelToken,
     void Function(double sent)? onProgress,
   }) => _repository.upload(
@@ -237,6 +243,7 @@ final class AccountUploadRepository implements UploadRepository {
     idempotencyKey: idempotencyKey,
     afterLostAnswer: afterLostAnswer,
     tags: tags,
+    libraryId: libraryId,
     cancelToken: cancelToken,
     onProgress: onProgress,
   );

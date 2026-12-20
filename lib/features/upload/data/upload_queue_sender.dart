@@ -1,5 +1,6 @@
 import '../../../core/background/app_locks.dart';
 import '../../../core/background/queue_change_signal.dart';
+import '../../../core/capabilities/capabilities.dart';
 import '../../../core/upload/account_data_guard.dart';
 import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/upload_staging_store.dart';
@@ -7,6 +8,7 @@ import '../../../core/upload/watched_folder_store.dart';
 import '../presentation/upload_item.dart';
 import '../presentation/upload_item_codec.dart';
 import 'device_tag_upload.dart';
+import 'library_upload.dart';
 import 'upload_repository.dart';
 
 /// How far a [UploadQueueSender] got: [sent] of [total] files, and the
@@ -115,10 +117,13 @@ class UploadQueueSender {
   /// Sends the files [waiting] gives, one after another, until none is
   /// left or [deadline] passed; a file started is sent to its end.
   /// [canTrack] says whether the Processing Status of a stored file can be
-  /// followed (see `Capabilities.canTrackProcessing`).
+  /// followed (see `Capabilities.canTrackProcessing`). Each file goes to
+  /// the upload Library kept on it, checked against [capabilities] (see
+  /// [uploadToLibrary]).
   Future<UploadSendResult> send({
     required bool metered,
     required bool canTrack,
+    Capabilities? capabilities,
     DateTime? deadline,
     void Function(UploadSendProgress progress)? onProgress,
   }) async {
@@ -142,6 +147,7 @@ class UploadQueueSender {
         final outcome = await _sendOne(
           id,
           canTrack: canTrack,
+          capabilities: capabilities,
           onProgress: (share) => onProgress?.call(
             UploadSendProgress(sent: index, total: ids.length, current: share),
           ),
@@ -168,6 +174,7 @@ class UploadQueueSender {
   Future<_SendOutcome> _sendOne(
     String id, {
     required bool canTrack,
+    required Capabilities? capabilities,
     required void Function(double share) onProgress,
     required void Function(FailingUpload upload) onFailing,
   }) async {
@@ -196,16 +203,23 @@ class UploadQueueSender {
     }
 
     UploadPhase next;
+    bool? sentToDefault;
     try {
-      final result = await uploadWithDeviceTag(
-        _repository,
-        request.file,
-        origin: item.origin,
-        folders: _watchedFolders,
-        idempotencyKey: request.idempotencyKey,
-        afterLostAnswer: afterLostAnswer,
-        onProgress: onProgress,
+      final (:result, sentToDefault: toDefault) = await uploadToLibrary(
+        (libraryId) => uploadWithDeviceTag(
+          _repository,
+          request.file,
+          origin: item.origin,
+          folders: _watchedFolders,
+          idempotencyKey: request.idempotencyKey,
+          afterLostAnswer: afterLostAnswer,
+          libraryId: libraryId,
+          onProgress: onProgress,
+        ),
+        library: item.library,
+        capabilities: capabilities,
       );
+      sentToDefault = toDefault;
       next = phaseAfterUpload(
         result,
         request,
@@ -226,6 +240,7 @@ class UploadQueueSender {
       failedRuns: next is SendFailedPhase && item.origin != null
           ? item.failedRuns + 1
           : 0,
+      sentToDefaultLibrary: sentToDefault,
     );
     final kept = await _write(done, onlyStored: true);
     if (next is! SendFailedPhase || !kept) {

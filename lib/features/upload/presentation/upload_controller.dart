@@ -11,11 +11,13 @@ import '../../../core/clock/now.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/logging/log_redaction.dart';
+import '../../../core/upload/upload_library_store.dart';
 import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/upload_staging_store.dart';
 import '../../../core/upload/watched_folder_store.dart';
 import '../../documents/presentation/document_invalidation.dart';
 import '../data/device_tag_upload.dart';
+import '../data/library_upload.dart';
 import '../data/upload_repository.dart';
 import 'poll_schedule.dart';
 import 'upload_ids.dart';
@@ -188,7 +190,9 @@ class UploadController extends Notifier<UploadQueueState> {
   }
 
   /// Stages [files] into app-owned storage, appends them to the queue, and
-  /// starts sending immediately.
+  /// starts sending immediately. Each keeps the Account's upload Library
+  /// as it is now ([uploadLibraryProvider]), so a retry goes to the same
+  /// place.
   Future<void> enqueue(List<UploadFile> files) =>
       _enqueue([for (final file in files) (file, null)]);
 
@@ -207,6 +211,8 @@ class UploadController extends Notifier<UploadQueueState> {
     await _restoring;
     if (!_isCurrent(repository)) return;
 
+    final library = await _currentLibrary();
+    if (!_isCurrent(repository)) return;
     final now = ref.read(nowProvider)();
     final ids = ref.read(uploadIdsProvider);
     final added = <UploadItem>[];
@@ -236,6 +242,7 @@ class UploadController extends Notifier<UploadQueueState> {
             fileName: file.name,
             createdAt: now,
             origin: origin,
+            library: library,
             phase: WaitingPhase(
               UploadRequest(
                 file: staging.openStaged(staged),
@@ -265,6 +272,7 @@ class UploadController extends Notifier<UploadQueueState> {
             fileName: file.name,
             createdAt: now,
             origin: origin,
+            library: library,
             phase: SendFailedPhase(error: error),
           ),
         );
@@ -429,27 +437,32 @@ class UploadController extends Notifier<UploadQueueState> {
     unawaited(_persist(repository));
 
     try {
-      final result = await uploadWithDeviceTag(
-        repository,
-        request.file,
-        origin: item.origin,
-        folders: _watchedFolders,
-        idempotencyKey: request.idempotencyKey,
-        afterLostAnswer: afterLostAnswer,
-        cancelToken: cancelToken,
-        onProgress: (sent) {
-          if (!_isCurrent(repository)) return;
-          _update(
-            item.id,
-            (phase) => phase is SendingPhase
-                ? SendingPhase(
-                    request,
-                    progress: sent,
-                    afterLostAnswer: afterLostAnswer,
-                  )
-                : phase,
-          );
-        },
+      final (:result, :sentToDefault) = await uploadToLibrary(
+        (libraryId) => uploadWithDeviceTag(
+          repository,
+          request.file,
+          origin: item.origin,
+          folders: _watchedFolders,
+          idempotencyKey: request.idempotencyKey,
+          afterLostAnswer: afterLostAnswer,
+          libraryId: libraryId,
+          cancelToken: cancelToken,
+          onProgress: (sent) {
+            if (!_isCurrent(repository)) return;
+            _update(
+              item.id,
+              (phase) => phase is SendingPhase
+                  ? SendingPhase(
+                      request,
+                      progress: sent,
+                      afterLostAnswer: afterLostAnswer,
+                    )
+                  : phase,
+            );
+          },
+        ),
+        library: item.library,
+        capabilities: ref.read(capabilitiesProvider).current,
       );
       _cancelTokens.remove(item.id);
       if (!_isCurrent(repository) || _item(item.id) == null) return;
@@ -465,6 +478,7 @@ class UploadController extends Notifier<UploadQueueState> {
         item.id,
         (_) => phase,
         failedRuns: phase is SendFailedPhase ? null : 0,
+        sentToDefaultLibrary: sentToDefault,
       );
       if (item.origin case final origin? when item.withPhase(phase).settled) {
         unawaited(_recordUploaded(origin.sha256));
@@ -525,6 +539,28 @@ class UploadController extends Notifier<UploadQueueState> {
   /// its processed metadata.
   void _documentsAdded() =>
       ref.read(documentInvalidationProvider).documentsAdded();
+
+  /// The Account's upload Library for a file queued now, under the name
+  /// the Instance gives it now; null for the Instance's default Library,
+  /// also when the setting cannot be read.
+  Future<UploadLibrary?> _currentLibrary() async {
+    final UploadLibrary? chosen;
+    try {
+      chosen = await ref.read(uploadLibraryProvider.future);
+    } on Object {
+      return null;
+    }
+    if (chosen == null || !ref.mounted) return chosen;
+    final current = ref
+        .read(capabilitiesProvider)
+        .current
+        ?.uploadLibraries
+        .where((l) => l.id == chosen!.id)
+        .firstOrNull;
+    return current == null
+        ? chosen
+        : UploadLibrary(id: current.id, name: current.name);
+  }
 
   bool _canTrack() =>
       ref.read(capabilitiesProvider).current?.canTrackProcessing ?? false;
@@ -706,12 +742,17 @@ class UploadController extends Notifier<UploadQueueState> {
     String id,
     UploadPhase Function(UploadPhase phase) change, {
     int? failedRuns,
+    bool? sentToDefaultLibrary,
   }) {
     state = state.copyWith(
       items: [
         for (final item in state.items)
           item.id == id
-              ? item.withPhase(change(item.phase), failedRuns: failedRuns)
+              ? item.withPhase(
+                  change(item.phase),
+                  failedRuns: failedRuns,
+                  sentToDefaultLibrary: sentToDefaultLibrary,
+                )
               : item,
       ],
     );

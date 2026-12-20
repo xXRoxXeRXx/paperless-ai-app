@@ -16,6 +16,7 @@ import '../../../core/logging/log_redaction.dart';
 import '../../../core/notifications/local_notifications.dart';
 import '../../../core/upload/account_data_guard.dart';
 import '../../../core/upload/folder_access.dart';
+import '../../../core/upload/upload_library_store.dart';
 import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/upload_staging_store.dart';
 import '../../../core/upload/watched_folder_store.dart';
@@ -194,6 +195,7 @@ class WatchedFolderRun {
           accountId: id,
           queue: queue,
           staging: staging,
+          library: _read(uploadLibraryStoreForAccountProvider(id)),
           ids: _read(uploadIdsProvider),
           signal: signal,
           now: now,
@@ -273,6 +275,7 @@ class WatchedFolderRun {
       final result = await sender.send(
         metered: metered,
         canTrack: canTrack,
+        capabilities: accountCapabilities,
         deadline: deadline,
         onProgress: progress.show,
       );

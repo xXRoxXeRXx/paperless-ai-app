@@ -50,6 +50,44 @@ void main() {
   });
 
   test(
+    'sends the Library as libraryId, and leaves it out by default',
+    () async {
+      await repository().upload(
+        _pdf('Company.pdf'),
+        idempotencyKey: 'key-library',
+        libraryId: 1,
+      );
+      await repository().upload(
+        _pdf('Default.pdf'),
+        idempotencyKey: 'key-none',
+      );
+
+      expect(instance.uploads.first.fields['libraryId'], ['1']);
+      final stored = instance.documents.reversed.take(2).toList();
+      expect(stored.map((d) => d.libraryId), [null, 1]);
+      expect(instance.uploads.last.fields.containsKey('libraryId'), isFalse);
+    },
+  );
+
+  test('the Instance refuses a Library that is gone or not writable', () async {
+    final gone = await repository().upload(
+      _pdf('Gone.pdf'),
+      idempotencyKey: 'key-gone',
+      libraryId: 99,
+    );
+    expect(gone, isA<UploadRejected>());
+
+    await expectLater(
+      repository().upload(
+        _pdf('ReadOnly.pdf'),
+        idempotencyKey: 'key-read-only',
+        libraryId: 3,
+      ),
+      throwsA(isA<ForbiddenError>()),
+    );
+  });
+
+  test(
     'cancelling the token before upload throws InstanceRequestCancelled',
     () async {
       final token = InstanceCancelToken()..cancel();

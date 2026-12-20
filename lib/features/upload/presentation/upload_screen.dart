@@ -17,6 +17,7 @@ import 'add_document_fab.dart';
 import 'upload_controller.dart';
 import 'upload_entry.dart';
 import 'upload_item_row.dart';
+import 'upload_library_choice.dart';
 
 /// Upload queue and status screen, opened from the Navigation Rail or from the
 /// "View" action on an upload Snackbar.
@@ -120,6 +121,8 @@ class _UploadsQueueBody extends ConsumerWidget {
         bottom: AppSizeTokens.fabClearance,
       ),
       children: [
+        // Where new uploads go, with at least two Libraries to choose from.
+        const UploadLibraryTargetLine(),
         if (activeOrProblem.isNotEmpty) ...[
           Row(
             children: [

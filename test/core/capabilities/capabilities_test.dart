@@ -64,6 +64,68 @@ void main() {
     expect(caps.libraries, isEmpty);
   });
 
+  group('the upload Library', () {
+    const twoWritable = [
+      FakeLibrary(id: 1, name: 'Home', role: 'editor'),
+      FakeLibrary(id: 2, name: 'Company', role: 'owner'),
+    ];
+
+    test('may be chosen with two Libraries the user may upload to', () async {
+      instance.libraries = twoWritable;
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.uploadLibraries.map((l) => l.name), ['Home', 'Company']);
+      expect(caps.canChooseUploadLibrary, isTrue);
+    });
+
+    test('is not offered with one writable Library', () async {
+      // Household (editor) and Family (viewer).
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.uploadLibraries, hasLength(1));
+      expect(caps.canChooseUploadLibrary, isFalse);
+    });
+
+    test('is not offered without the upload scope', () async {
+      instance.libraries = twoWritable;
+      useKey(const FakeApiKey(scopes: {'read'}));
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canChooseUploadLibrary, isFalse);
+    });
+
+    test('is not offered in Companion Mode', () async {
+      instance
+        ..libraries = twoWritable
+        ..archiveMode = FakeArchiveMode.paperless;
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canChooseUploadLibrary, isFalse);
+    });
+
+    test('is not offered on Paperless-ngx', () {
+      const caps = Capabilities(
+        instanceType: InstanceType.paperlessNgx,
+        archiveMode: ArchiveMode.builtIn,
+        instanceVersion: '2.20.0',
+        canRead: true,
+        archiveChat: Access.unsupportedByInstanceType,
+        documentChat: Access.unsupportedByInstanceType,
+        upload: Access.available,
+        hasLibraries: true,
+        uploadLibraries: [
+          Library(id: 1, name: 'Home'),
+          Library(id: 2, name: 'Company'),
+        ],
+      );
+
+      expect(caps.canChooseUploadLibrary, isFalse);
+    });
+  });
+
   group('Saved Views', () {
     test('a key with a user may read them', () async {
       final caps = await capabilitiesOnStart(makeContainer());

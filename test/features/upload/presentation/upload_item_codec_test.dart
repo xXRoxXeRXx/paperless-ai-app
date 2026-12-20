@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/upload/upload_library_store.dart';
 import 'package:paperless_ai/core/upload/upload_queue_store.dart';
 import 'package:paperless_ai/features/upload/data/upload_repository.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_item.dart';
@@ -263,4 +264,48 @@ void main() {
 
     expect(stored.origin, isNull);
   });
+
+  test('a file keeps its upload Library and whether it went to the default '
+      'Library instead', () {
+    const library = UploadLibrary(id: 2, name: 'Company');
+    final item = UploadItem(
+      id: 'l',
+      fileName: 'L.pdf',
+      createdAt: DateTime(2026, 12, 20),
+      phase: const StoredPhase(21),
+      library: library,
+      sentToDefaultLibrary: true,
+    );
+
+    final stored = PersistedUploadItem.tryParse(
+      jsonDecode(jsonEncode(persistUploadItem(item).toJson())),
+    )!;
+    final restored = restoreUploadItem(
+      stored,
+      staging: FakeUploadStagingStore(),
+      stagedExists: false,
+    );
+
+    expect(stored.library, library);
+    expect(stored.sentToDefaultLibrary, isTrue);
+    expect(restored.library, library);
+    expect(restored.sentToDefaultLibrary, isTrue);
+    expect(stored.withFailedRuns(1).library, library);
+  });
+
+  test(
+    'a queue stored before the upload Library goes to the default Library',
+    () {
+      final stored = PersistedUploadItem.tryParse({
+        'id': 'x',
+        'fileName': 'X.pdf',
+        'kind': 'forwarded',
+        'createdAtMs': 1000,
+      })!;
+
+      expect(stored.library, isNull);
+      expect(stored.sentToDefaultLibrary, isFalse);
+      expect(stored.toJson().containsKey('library'), isFalse);
+    },
+  );
 }

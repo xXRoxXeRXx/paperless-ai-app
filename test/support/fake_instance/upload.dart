@@ -4,6 +4,9 @@ part of '../fake_instance.dart';
 /// one file. Companion Mode always forwards.
 enum FakeUploadOutcome { stored, duplicate, rejected, failed }
 
+/// Why a Built-in [FakeInstance] refuses the Library an upload names.
+enum _LibraryRefusal { notFound, forbidden }
+
 /// One upload a [FakeInstance] received: the file and the form fields.
 class FakeUpload {
   const FakeUpload({
@@ -101,6 +104,11 @@ mixin _Upload on _FakeInstanceBase, _Metadata, _Documents {
         .where((e) => e.key.toLowerCase() == 'idempotency-key')
         .map((e) => e.value?.toString())
         .firstOrNull;
+    // A Library named by `libraryId` that is gone refuses each file; one
+    // the caller may not add to refuses the whole request, as Paperless-AI
+    // does. Neither is kept for a replay: the Instance tries a refused
+    // file again.
+    final libraryRefusal = _libraryRefusal(options, fields);
     final results = <Map<String, Object?>>[];
     for (final entry in form.files) {
       final file = entry.value;
@@ -114,6 +122,15 @@ mixin _Upload on _FakeInstanceBase, _Metadata, _Documents {
           idempotencyKey: key,
         ),
       );
+      if (libraryRefusal == _LibraryRefusal.forbidden) continue;
+      if (libraryRefusal == _LibraryRefusal.notFound) {
+        results.add({
+          'filename': name,
+          'status': 'rejected',
+          'reason': 'Library not found',
+        });
+        continue;
+      }
       final replay = key == null ? null : _idempotentResults['$key/$name'];
       final result = switch (replay) {
         {'status': 'stored', 'documentId': final id} => {
@@ -129,6 +146,9 @@ mixin _Upload on _FakeInstanceBase, _Metadata, _Documents {
       }
       results.add(result);
     }
+    if (libraryRefusal == _LibraryRefusal.forbidden) {
+      return _json(403, {'error': 'You cannot add documents to this library'});
+    }
     if (uploadGate != null) await uploadGate!.future;
     if (loseNextUploadAnswer) {
       loseNextUploadAnswer = false;
@@ -139,6 +159,26 @@ mixin _Upload on _FakeInstanceBase, _Metadata, _Documents {
       );
     }
     return _json(200, {'results': results});
+  }
+
+  /// Why the Built-in Archive refuses the `libraryId` in [fields]; null
+  /// when none is named or the caller may add Documents to it.
+  _LibraryRefusal? _libraryRefusal(
+    RequestOptions options,
+    Map<String, List<String>> fields,
+  ) {
+    final raw = fields['libraryId']?.firstOrNull;
+    if (raw == null || archiveMode != FakeArchiveMode.builtin) return null;
+    final id = int.tryParse(raw);
+    final library = libraries.where((l) => l.id == id).firstOrNull;
+    if (library == null) return _LibraryRefusal.notFound;
+    final account = keys[_presentedKey(options)];
+    final isAdmin = account == null || account.role == 'admin';
+    final writable =
+        library.role == 'editor' ||
+        library.role == 'owner' ||
+        (library.role == null && isAdmin);
+    return writable ? null : _LibraryRefusal.forbidden;
   }
 
   Map<String, Object?> _store(

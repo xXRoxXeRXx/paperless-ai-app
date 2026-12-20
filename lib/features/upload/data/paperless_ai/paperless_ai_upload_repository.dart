@@ -15,13 +15,15 @@ class PaperlessAiUploadRepository implements UploadRepository {
   /// [afterLostAnswer] changes nothing. [tags] are sent by name, joined by
   /// commas (`tags`); the Instance creates a missing one. A comma in a name
   /// would split it into two tags, so it is sent as a space
-  /// ([paperlessAiTagName]).
+  /// ([paperlessAiTagName]). [libraryId] goes as `libraryId` (Paperless-AI
+  /// 4.8+), and is left out without one.
   @override
   Future<UploadResult> upload(
     UploadFile file, {
     required String idempotencyKey,
     bool afterLostAnswer = false,
     List<UploadTag> tags = const [],
+    int? libraryId,
     InstanceCancelToken? cancelToken,
     void Function(double sent)? onProgress,
   }) async {
@@ -34,6 +36,7 @@ class PaperlessAiUploadRepository implements UploadRepository {
       '/api/documents/upload',
       fields: {
         if (names.isNotEmpty) 'tags': [names.join(',')],
+        if (libraryId != null) 'libraryId': ['$libraryId'],
       },
       files: [('file', file)],
       headers: {'Idempotency-Key': idempotencyKey},

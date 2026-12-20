@@ -16,7 +16,9 @@ import 'upload_controller.dart';
 
 /// One entry in the Uploads status list: progress while uploading, status or
 /// error details, per-item cancel/retry/remove controls, and tap-to-open once
-/// a Document id is available.
+/// a Document id is available. Above the file name, the Library it goes or
+/// went to (when the Account has Libraries) and the Watched Folder it came
+/// from.
 class UploadItemRow extends ConsumerWidget {
   const UploadItemRow({super.key, required this.item});
 
@@ -43,6 +45,21 @@ class UploadItemRow extends ConsumerWidget {
     },
     UploadStage.forwarded => l10n.uploadForwarded,
   };
+
+  /// The Library this file goes or went to, when the Account has
+  /// Libraries: the one chosen when it was queued, or the Instance's
+  /// default Library, also in place of a chosen one no longer available.
+  String? _libraryText(AppLocalizations l10n, {required bool hasLibraries}) {
+    if (!hasLibraries) return null;
+    if (item.sentToDefaultLibrary) {
+      return l10n.uploadItemDefaultLibraryFallback(
+        item.library?.name ?? l10n.uploadLibraryInstanceDefault,
+      );
+    }
+    return l10n.uploadItemLibrary(
+      item.library?.name ?? l10n.uploadLibraryInstanceDefault,
+    );
+  }
 
   /// The share sent while sending; null otherwise.
   double? get _progress => switch (item.phase) {
@@ -113,15 +130,22 @@ class UploadItemRow extends ConsumerWidget {
       capabilitiesProvider.select((c) => c.current?.canRead ?? false),
     );
     final openable = canRead ? item.openableDocumentId : null;
+    final hasLibraries = ref.watch(
+      capabilitiesProvider.select((c) => c.current?.hasLibraries ?? false),
+    );
+    final overline = [
+      ?_libraryText(l10n, hasLibraries: hasLibraries),
+      if (item.origin case final origin?)
+        l10n.uploadFromWatchedFolder(origin.folderName),
+    ];
     return AppListItem(
       leading: AppListLeading.tonalIcon(
         _icon,
         tone: item.stage.isProblem ? AppIconTone.error : AppIconTone.primary,
       ),
-      overline: switch (item.origin) {
-        final origin? => l10n.uploadFromWatchedFolder(origin.folderName),
-        null => null,
-      },
+      overline: overline.isEmpty
+          ? null
+          : overline.reduce(l10n.watchedFolderJoin),
       title: item.fileName,
       subtitle: _statusText(l10n),
       isThreeLine: true,

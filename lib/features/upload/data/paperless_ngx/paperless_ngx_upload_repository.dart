@@ -34,7 +34,8 @@ class PaperlessNgxUploadRepository implements UploadRepository {
   /// [UploadRejected] with the Instance's reason. [idempotencyKey] is not
   /// sent (see the class comment). [tags] are sent by id, one `tags` field
   /// each; a 400 that names `tags` means one is gone:
-  /// [UploadTagNotFoundError].
+  /// [UploadTagNotFoundError]. Paperless-ngx has no Libraries: [libraryId]
+  /// is ignored.
   ///
   /// [afterLostAnswer]: when the Instance already holds a Document with the
   /// file's checksum, nothing is posted and the result is [UploadDuplicate]
@@ -45,6 +46,7 @@ class PaperlessNgxUploadRepository implements UploadRepository {
     required String idempotencyKey,
     bool afterLostAnswer = false,
     List<UploadTag> tags = const [],
+    int? libraryId,
     InstanceCancelToken? cancelToken,
     void Function(double sent)? onProgress,
   }) async {

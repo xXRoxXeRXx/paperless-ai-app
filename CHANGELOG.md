@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Choose where your uploads go in the Built-in Archive with several Libraries: Settings > Upload Library sends every upload from this device (scan, photo, file, share, "Open with" and Watched Folders) to the Library you pick, per Account. It starts at "Instance default", so nothing changes until you choose, and uploads never ask. The Uploads list names each file's Library and shows the current target above the list, where you can change it. If the chosen Library is deleted or you lose write access to it, uploads still go through to the Instance's default Library and say so (#282).
+
 ## [0.13.0] - 2026-12-20
 
 ### Security

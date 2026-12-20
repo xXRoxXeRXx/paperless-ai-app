@@ -6,6 +6,7 @@ import '../background/app_locks.dart';
 import '../connection/connection_controller.dart';
 import '../credentials/account.dart';
 import '../preferences/preference_store.dart';
+import 'upload_library_store.dart';
 
 /// Persisted lifecycle state of one upload queue item.
 enum PersistedUploadKind {
@@ -91,6 +92,8 @@ class PersistedUploadItem {
     this.afterLostAnswer = false,
     this.origin,
     this.failedRuns = 0,
+    this.library,
+    this.sentToDefaultLibrary = false,
   });
 
   /// Stable local id, also used as the staged file name.
@@ -120,6 +123,14 @@ class PersistedUploadItem {
   /// `UploadItem.failedRuns`.
   final int failedRuns;
 
+  /// The upload Library chosen when the file was queued; null for the
+  /// Instance's default Library.
+  final UploadLibrary? library;
+
+  /// The [library] was no longer available, so the file went to the
+  /// Instance's default Library.
+  final bool sentToDefaultLibrary;
+
   /// This item with [failedRuns] set to [count].
   PersistedUploadItem withFailedRuns(int count) => PersistedUploadItem(
     id: id,
@@ -136,6 +147,8 @@ class PersistedUploadItem {
     afterLostAnswer: afterLostAnswer,
     origin: origin,
     failedRuns: count,
+    library: library,
+    sentToDefaultLibrary: sentToDefaultLibrary,
   );
 
   Map<String, Object?> toJson() => {
@@ -153,6 +166,8 @@ class PersistedUploadItem {
     if (afterLostAnswer) 'afterLostAnswer': true,
     if (origin case final origin?) 'origin': origin.toJson(),
     if (failedRuns > 0) 'failedRuns': failedRuns,
+    if (library case final library?) 'library': library.toJson(),
+    if (sentToDefaultLibrary) 'sentToDefaultLibrary': true,
   };
 
   static PersistedUploadItem? tryParse(Object? json) {
@@ -188,6 +203,8 @@ class PersistedUploadItem {
       afterLostAnswer: json['afterLostAnswer'] == true,
       origin: UploadOrigin.tryParse(json['origin']),
       failedRuns: json['failedRuns'] is int ? json['failedRuns'] as int : 0,
+      library: UploadLibrary.tryParse(json['library']),
+      sentToDefaultLibrary: json['sentToDefaultLibrary'] == true,
     );
   }
 
@@ -207,7 +224,9 @@ class PersistedUploadItem {
       other.errorMessage == errorMessage &&
       other.afterLostAnswer == afterLostAnswer &&
       other.origin == origin &&
-      other.failedRuns == failedRuns;
+      other.failedRuns == failedRuns &&
+      other.library == library &&
+      other.sentToDefaultLibrary == sentToDefaultLibrary;
 
   @override
   int get hashCode => Object.hash(
@@ -225,6 +244,8 @@ class PersistedUploadItem {
     afterLostAnswer,
     origin,
     failedRuns,
+    library,
+    sentToDefaultLibrary,
   );
 }
 

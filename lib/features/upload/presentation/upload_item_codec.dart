@@ -42,6 +42,8 @@ PersistedUploadItem persistUploadItem(UploadItem item) {
     afterLostAnswer: afterLostAnswer,
     origin: item.origin,
     failedRuns: item.failedRuns,
+    library: item.library,
+    sentToDefaultLibrary: item.sentToDefaultLibrary,
   );
 }
 
@@ -134,6 +136,8 @@ UploadItem restoreUploadItem(
     phase: phase,
     origin: persisted.origin,
     failedRuns: persisted.failedRuns,
+    library: persisted.library,
+    sentToDefaultLibrary: persisted.sentToDefaultLibrary,
   );
 }
 

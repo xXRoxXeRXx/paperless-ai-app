@@ -28,6 +28,10 @@ _Avoid_: File, scan, item
 A named collection of Documents inside the Built-in Archive. Access to Documents is granted per Library. Companion Mode has no Libraries.
 _Avoid_: Folder, collection, workspace
 
+**Upload Library**:
+The Library every upload from this device goes to for one Account, chosen in Settings and kept on the device; by default the Instance's default Library. Built-in Archive only.
+_Avoid_: Target folder, default Library (that is the Instance's)
+
 **Archive Chat**:
 A conversation in which the user asks questions across all Documents they may read and receives an answer grounded in cited Sources.
 _Avoid_: Global chat, search chat

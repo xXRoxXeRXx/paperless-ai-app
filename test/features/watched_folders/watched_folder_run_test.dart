@@ -9,6 +9,7 @@ import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/upload/account_data_guard.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/upload/upload_library_store.dart';
 import 'package:paperless_ai/core/upload/upload_queue_store.dart';
 import 'package:paperless_ai/core/upload/watched_folder_store.dart';
 import 'package:paperless_ai/features/upload/data/upload_queue_sender.dart';
@@ -137,6 +138,52 @@ void main() {
     expect(annas.single.stagedPath, isNull);
     expect(stores.uploadStagingOf('anna').files, isEmpty);
     expect(signal.notified, containsAll(['anna', 'ben']));
+  });
+
+  group('the upload Library', () {
+    setUp(
+      () => instance.libraries = const [
+        FakeLibrary(id: 1, name: 'Home', role: 'editor'),
+        FakeLibrary(id: 2, name: 'Company', role: 'editor'),
+      ],
+    );
+
+    Future<void> choose(Account account, UploadLibrary library) => container
+        .read(uploadLibraryStoreForAccountProvider(account.id))
+        .write(library);
+
+    UploadLibraryStore storeOf(Account account) =>
+        container.read(uploadLibraryStoreForAccountProvider(account.id));
+
+    test('a Watched Folder follows the setting of its Account', () async {
+      await choose(anna, const UploadLibrary(id: 2, name: 'Company'));
+      await watch(anna, 'Scans', {'Letter.pdf': '%PDF anna'});
+      await watch(ben, 'Receipts', {'Receipt.pdf': '%PDF ben'});
+
+      await run();
+
+      final byFile = {for (final u in instance.uploads) u.fileName: u};
+      expect(byFile['Letter.pdf']!.fields['libraryId'], ['2']);
+      expect(byFile['Receipt.pdf']!.fields.containsKey('libraryId'), isFalse);
+      final entry = (await queueOf(anna)).single;
+      expect(entry.library?.name, 'Company');
+      expect(entry.sentToDefaultLibrary, isFalse);
+      expect(await storeOf(ben).read(), isNull);
+    });
+
+    test('a chosen Library no longer available is left out, and the entry '
+        'is marked', () async {
+      await choose(anna, const UploadLibrary(id: 9, name: 'Old'));
+      await watch(anna, 'Scans', {'Letter.pdf': '%PDF anna'});
+
+      final result = await run();
+
+      expect(result.sent, 1);
+      expect(instance.uploads.single.fields.containsKey('libraryId'), isFalse);
+      final entry = (await queueOf(anna)).single;
+      expect(entry.kind, PersistedUploadKind.processing);
+      expect(entry.sentToDefaultLibrary, isTrue);
+    });
   });
 
   test('a second run uploads nothing again', () async {

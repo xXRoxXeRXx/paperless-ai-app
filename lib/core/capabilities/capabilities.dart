@@ -454,6 +454,17 @@ class Capabilities {
       ? archiveMode == ArchiveMode.builtIn && canRead
       : canRead && canViewTasks;
 
+  /// Whether uploads may go to a Library of the user's choice (the upload
+  /// Library): the Built-in Archive with Libraries, uploads allowed, and
+  /// at least two [uploadLibraries]. Never in Companion Mode or on
+  /// Paperless-ngx.
+  bool get canChooseUploadLibrary =>
+      _isPaperlessAi &&
+      archiveMode == ArchiveMode.builtIn &&
+      hasLibraries &&
+      upload.isAvailable &&
+      uploadLibraries.length >= 2;
+
   /// Whether the Instance can tell which files it already holds, before
   /// they are uploaded: the user may read Documents, and on Paperless-AI
   /// the Instance is 4.9.1+ (`POST /api/documents/lookup`). Paperless-ngx

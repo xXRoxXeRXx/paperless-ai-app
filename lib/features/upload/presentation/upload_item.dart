@@ -1,4 +1,5 @@
 import '../../../core/instance/instance_error.dart';
+import '../../../core/upload/upload_library_store.dart';
 import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/upload_staging_store.dart';
 import '../data/upload_repository.dart';
@@ -239,6 +240,8 @@ class UploadItem {
     required this.phase,
     this.origin,
     this.failedRuns = 0,
+    this.library,
+    this.sentToDefaultLibrary = false,
   });
 
   /// Failed background runs in a row after which the user is told that a
@@ -260,14 +263,30 @@ class UploadItem {
   /// error, or it could not be reached. 0 for any other file.
   final int failedRuns;
 
-  /// This item in [phase], with [failedRuns] when given.
-  UploadItem withPhase(UploadPhase phase, {int? failedRuns}) => UploadItem(
+  /// The upload Library chosen when the file entered the queue, so that a
+  /// retry goes to the same place; null for the Instance's default
+  /// Library.
+  final UploadLibrary? library;
+
+  /// The [library] was no longer available when the file was sent, so it
+  /// went to the Instance's default Library.
+  final bool sentToDefaultLibrary;
+
+  /// This item in [phase], with [failedRuns] and [sentToDefaultLibrary]
+  /// when given.
+  UploadItem withPhase(
+    UploadPhase phase, {
+    int? failedRuns,
+    bool? sentToDefaultLibrary,
+  }) => UploadItem(
     id: id,
     fileName: fileName,
     createdAt: createdAt,
     phase: phase,
     origin: origin,
     failedRuns: failedRuns ?? this.failedRuns,
+    library: library,
+    sentToDefaultLibrary: sentToDefaultLibrary ?? this.sentToDefaultLibrary,
   );
 
   /// What a background run sends now: a file waiting, or one from a

@@ -4,7 +4,8 @@ import 'upload_repository.dart';
 
 /// Uploads [file] with [repository], tagged with the device tag of the
 /// Watched Folder it came from ([origin]), when that folder has one
-/// switched on. A file the user chose carries no tag.
+/// switched on. A file the user chose carries no tag. [libraryId] is
+/// passed on to [UploadRepository.upload].
 ///
 /// When the Paperless-ngx Instance no longer has the tag, the folder's tag
 /// is marked missing, so the folder shows a hint and later uploads leave it
@@ -19,6 +20,7 @@ Future<UploadResult> uploadWithDeviceTag(
   required WatchedFolderStore folders,
   required String idempotencyKey,
   bool afterLostAnswer = false,
+  int? libraryId,
   InstanceCancelToken? cancelToken,
   void Function(double sent)? onProgress,
 }) async {
@@ -27,6 +29,7 @@ Future<UploadResult> uploadWithDeviceTag(
     idempotencyKey: idempotencyKey,
     afterLostAnswer: afterLostAnswer,
     tags: tags,
+    libraryId: libraryId,
     cancelToken: cancelToken,
     onProgress: onProgress,
   );

@@ -466,9 +466,14 @@ The first tab. A floating search app bar (a full-width `OverviewSearch` with the
 
 ### 10.4 Upload (`features/upload`)
 
-**Entry points.** File picker (`DocumentPicker`, PDFs and images), share sheet (`ShareIntake` → `SharedFilesInbox`), and camera scan (`scan_capture.dart`). All of them end in `UploadEntry.open(files)`, which adds files to the draft and pushes `/home/upload`. Shares that arrive before the app is connected wait in the inbox and open after connecting.
+**Entry points.** File picker and photos (`DocumentPicker`), share sheet and "Open with" (`ShareIntake` → `SharedFilesInbox`, on iOS also the Share Extension), and camera scan (`scan_capture.dart`). All of them end in `UploadEntry.enqueue(files)`, which queues the files at once and shows a Snackbar with a View action to the Uploads screen; there is no upload form (removed in #87). Shares that arrive before the app is connected wait in the inbox and are queued after connecting. Watched Folders queue their files from the background run (`StoreUploadQueue`). The Instance assigns title, tags, correspondent and document type after processing.
 
-**Form.** Optional title, created date, tags, correspondent, document type and (Built-in Archive) target Library from `uploadLibraries`. Changing the Library clears Library-scoped metadata.
+**Upload Library.** In the Built-in Archive with Libraries, each Account has an upload Library: Settings > *Upload Library*, "Instance default" (the default) or one of `Capabilities.uploadLibraries`. It is offered only when `Capabilities.canChooseUploadLibrary` (Built-in Archive, uploads allowed, at least two writable Libraries), and also while a chosen Library is no longer available, so another can be picked; never in Companion Mode or on Paperless-ngx. Uploads never ask. The choice is kept on the device per Account (`UploadLibraryStore`, id and name) and deleted on sign-out; nothing is stored on the Instance.
+
+- The Library is resolved when a file enters the queue and kept on its entry (`UploadItem.library`), so a retry goes to the same place. Watched Folders follow the Account's setting.
+- `uploadToLibrary` sends it as the multipart field `libraryId` (Paperless-AI 4.8+); without a chosen Library the field is left out and the Instance uses its default Library. The app and the background run both send through it.
+- A chosen Library missing from the current `uploadLibraries` (deleted, or no write access) is left out, and the entry is marked `sentToDefaultLibrary`. When the Instance still refuses it (stale Capabilities: 403, or the file `rejected` because the Library is gone), the file is sent once more without it, with the same `Idempotency-Key`, and marked the same way; a file rejected again was refused for itself and is not marked.
+- The Uploads list names each entry's Library when the Account has Libraries ("Library: Company", or "Instance default Library (Company not available)"), and with at least two writable Libraries a "Target: …" chip above the list opens the same choice.
 
 **Queue (`UploadController`).**
 
@@ -511,6 +516,7 @@ Groups: connection (Instance page with address, archive mode, version, user; dis
 | Chat history | `<support dir>/chat_history/<id>.json`, atomic write (tmp + rename), excluded from iCloud backup | Until deleted or disconnect |
 | Recent Searches (keyword, semantic; max 10 each) | Shared preferences `search_history_keyword` / `search_history_semantic` (suffixed with the Account id) | Until removed, cleared or disconnect |
 | Pending uploads (id + file name) | Shared preferences `pending_uploads` | Until processed or disconnect |
+| Upload Library (Library id + name) | Shared preferences `upload_library` (suffixed with the Account id) | Until changed or disconnect |
 | Settings (theme, accent, view mode, app lock) | Shared preferences | Until uninstall |
 | Install marker | Shared preferences `has_launched` | Until uninstall |
 | Diagnostic log | `<support dir>/app_logs.jsonl`, max 500 entries, messages ≤ 300 / details ≤ 1200 chars | Until cleared or disconnect |

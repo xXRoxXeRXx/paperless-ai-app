@@ -10,6 +10,7 @@ import 'sections/about_settings.dart';
 import 'sections/appearance_settings.dart';
 import 'sections/lock_settings.dart';
 import 'sections/reminder_settings.dart';
+import 'sections/upload_settings.dart';
 
 /// Settings: the user's choices for the app, one group of rows per concern,
 /// without headings. Reachable with and without a connection.
@@ -17,12 +18,14 @@ class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
   /// The groups, top to bottom: the look of the app, Reminders (while the
-  /// Calendar is available), Watched Folders (on Android, while uploads are
+  /// Calendar is available), the upload Library (while there are Libraries
+  /// to choose from), Watched Folders (on Android, while uploads are
   /// allowed), app lock, support/about, and the version footer at the
   /// bottom.
   static const sections = <Widget>[
     AppearanceSettings(),
     ReminderSettings(),
+    UploadSettings(),
     WatchedFolderSettings(),
     LockSettings(),
     AboutSettings(),
