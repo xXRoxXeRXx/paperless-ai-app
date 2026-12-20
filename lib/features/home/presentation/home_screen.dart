@@ -25,8 +25,9 @@ import 'upcoming_events.dart';
 /// The Overview tab: a floating search bar (with the user avatar inside its
 /// trailing edge; full width on compact screens and capped at
 /// [AppBreakpoints.readingWidth] on expanded screens) that scrolls away behind
-/// a semi-transparent status bar, followed by the greeting, archive stats,
-/// pinned Documents, the next dates found in Documents (when the Calendar is
+/// a semi-transparent status bar, followed by the greeting, archive stats
+/// (always right under the greeting), pinned Documents and saved views when
+/// there are any, the next dates found in Documents (when the Calendar is
 /// available), the user's latest Documents and saved chats (only where the
 /// Instance Type has chat, so not on Paperless-ngx) — stacked in one
 /// column on compact screens and arranged in two columns from
@@ -115,22 +116,24 @@ class HomeScreen extends ConsumerWidget {
               InstanceType.paperlessAi)
           .hasChat;
 
-  List<Widget> _buildCompactSections(WidgetRef ref) => [
-    const OverviewGreeting(),
-    const PinnedDocuments(),
-    const PinnedSavedViews(),
-    CapabilitiesStateView(
-      builder: (context, capabilities) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          OverviewStatsStrip(capabilities: capabilities),
-          if (capabilities.calendar.isAvailable) const UpcomingEvents(),
-          if (capabilities.canRead) const RecentDocuments(),
-        ],
+  /// The stats always sit right under the greeting, as on expanded
+  /// screens; pinned Documents and saved views follow them when there are
+  /// any.
+  List<Widget> _buildCompactSections(WidgetRef ref) {
+    final capabilities = ref.watch(capabilitiesProvider).current;
+    return [
+      const OverviewGreeting(),
+      CapabilitiesStateView(
+        builder: (context, capabilities) =>
+            OverviewStatsStrip(capabilities: capabilities),
       ),
-    ),
-    if (_hasChat(ref)) const RecentChats(),
-  ];
+      const PinnedDocuments(),
+      const PinnedSavedViews(),
+      if (capabilities?.calendar.isAvailable ?? false) const UpcomingEvents(),
+      if (capabilities?.canRead ?? false) const RecentDocuments(),
+      if (_hasChat(ref)) const RecentChats(),
+    ];
+  }
 
   List<Widget> _buildExpandedSections(WidgetRef ref) {
     final capabilities = ref.watch(capabilitiesProvider).current;

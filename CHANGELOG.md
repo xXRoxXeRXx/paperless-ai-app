@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Give each Watched Folder its own Library, for example your scanner folder to "Company" while everything else goes to "Home": the folder's menu in Settings has a Library entry, set to "As in the Account" by default. The folder's row names where its files go. If the folder's Library is deleted or you lose write access to it, its files keep syncing into the Instance's default Library and you get one notification for that folder (#283).
 - **Quick actions Widget** for the home screen on Android and iOS: *Scan paper*, *Upload file*, *Search Documents* and *Archive Chat* with one tap. On Android a round app button comes first, followed by icon-only buttons, from 2×1 (app and Scan) up to 4×1 (all four), in your wallpaper colours on Android 12+; on iOS it comes in small (Scan) and medium (all four), and on iOS 16+ as a Scan button on the Lock Screen. It offers only what your Account may do, is labelled in the app's language, shows nothing from your archive, and with the app lock on a tap opens the workflow only after unlocking. Signed out, it just opens the app (#284).
 
+### Changed
+- On phones, the Overview's three stat tiles now always sit right under the greeting; pinned Documents and pinned saved views follow below them, as on tablets.
+
 ## [0.13.0] - 2026-12-20
 
 ### Security

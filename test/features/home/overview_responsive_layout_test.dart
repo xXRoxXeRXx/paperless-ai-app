@@ -83,11 +83,16 @@ void main() {
         pinnedDocuments: pinned,
       );
 
+      final greetingRect = tester.getRect(find.byType(OverviewGreeting));
+      final statsRect = tester.getRect(find.byType(OverviewStatsStrip));
       final pinnedRect = tester.getRect(find.byType(PinnedDocuments));
       final upcomingRect = tester.getRect(find.byType(UpcomingEvents));
       final recentDocsRect = tester.getRect(find.byType(RecentDocuments));
       final recentChatsRect = tester.getRect(find.byType(RecentChats));
 
+      // The stats stay right under the greeting, above the pinned Documents.
+      expect(statsRect.top, greaterThanOrEqualTo(greetingRect.bottom - 1));
+      expect(pinnedRect.top, greaterThanOrEqualTo(statsRect.bottom - 1));
       expect(pinnedRect.left, closeTo(recentDocsRect.left, 1));
       expect(upcomingRect.left, closeTo(recentDocsRect.left, 1));
       expect(recentChatsRect.left, closeTo(recentDocsRect.left, 1));
