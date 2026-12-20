@@ -7,22 +7,25 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/launch_runner.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/connection/connection_controller.dart';
+import '../../../core/home_widget/home_widget.dart';
 import '../../../core/launch/pending_launch.dart';
 import '../../../core/shortcuts/app_shortcuts.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
-/// The Shortcuts the app icon offers in [locale]: none while disconnected
-/// or while the Capabilities are not known yet, so the app icon never
-/// offers what the Instance cannot do.
-final appShortcutItemsProvider = Provider.autoDispose
+/// The workflows the app can be opened at in [locale]: none while
+/// disconnected or while the Capabilities are not known yet, so neither
+/// the app icon nor the Widget offers what the Instance cannot do.
+final quickActionItemsProvider = Provider.autoDispose
     .family<List<AppShortcutItem>, Locale>((ref, locale) {
       final connected = ref.watch(connectionControllerProvider).value;
       final capabilities = ref.watch(capabilitiesProvider).current;
       if (connected is! Connected || capabilities == null) return const [];
       final l10n = lookupAppLocalizations(locale);
       return [
-        if (capabilities.upload.isAvailable)
+        if (capabilities.upload.isAvailable) ...[
           AppShortcutItem(AppShortcut.scanPaper, l10n.shortcutScanPaper),
+          AppShortcutItem(AppShortcut.uploadFile, l10n.shortcutUploadFile),
+        ],
         AppShortcutItem(
           AppShortcut.searchDocuments,
           l10n.shortcutSearchDocuments,
@@ -32,9 +35,30 @@ final appShortcutItemsProvider = Provider.autoDispose
       ];
     });
 
-/// Takes the Shortcuts the user picks on the app icon to the
-/// [LaunchRunner], and keeps the Shortcuts on the app icon in step with
-/// [appShortcutItemsProvider] in the app's language. Wraps the whole app,
+/// The Shortcuts the app icon offers in [locale]: the
+/// [quickActionItemsProvider] ones that have an app icon image.
+final appShortcutItemsProvider = Provider.autoDispose
+    .family<List<AppShortcutItem>, Locale>(
+      (ref, locale) => [
+        for (final item in ref.watch(quickActionItemsProvider(locale)))
+          if (item.shortcut.icon != null) item,
+      ],
+    );
+
+/// What the Widget shows in [locale]: the [quickActionItemsProvider] ones,
+/// or only "Open app" when there are none.
+final homeWidgetContentProvider = Provider.autoDispose
+    .family<HomeWidgetContent, Locale>(
+      (ref, locale) => HomeWidgetContent(
+        actions: ref.watch(quickActionItemsProvider(locale)),
+        openAppTitle: lookupAppLocalizations(locale).widgetOpenApp,
+      ),
+    );
+
+/// Takes the Shortcuts the user picks on the app icon and the Widget
+/// buttons the user taps to the [LaunchRunner], and keeps the app icon
+/// and the Widget in step with [appShortcutItemsProvider] and
+/// [homeWidgetContentProvider] in the app's language. Wraps the whole app,
 /// so it runs as long as the app does.
 class AppShortcutsScope extends ConsumerStatefulWidget {
   const AppShortcutsScope({super.key, required this.child});
@@ -49,27 +73,29 @@ class _AppShortcutsScopeState extends ConsumerState<AppShortcutsScope> {
   /// What was last handed to the app icon; null before the first time.
   List<AppShortcutItem>? _shown;
 
+  /// What was last handed to the Widget; null before the first time.
+  HomeWidgetContent? _widgetShown;
+
   Locale? _locale;
   ProviderSubscription<List<AppShortcutItem>>? _items;
+  ProviderSubscription<HomeWidgetContent>? _widgetContent;
 
   @override
   void initState() {
     super.initState();
-    // The Shortcut that started the app may come at once, while the tree
-    // builds; it is kept a moment later.
-    ref
-        .read(appShortcutsProvider)
-        .listen(
-          (shortcut) => scheduleMicrotask(() {
-            if (mounted) requestLaunch(ref, ShortcutLaunch(shortcut));
-          }),
-        );
+    // The Shortcut or Widget button that started the app may come at
+    // once, while the tree builds; it is kept a moment later.
+    void launch(AppShortcut shortcut) => scheduleMicrotask(() {
+      if (mounted) requestLaunch(ref, ShortcutLaunch(shortcut));
+    });
+    ref.read(appShortcutsProvider).listen(launch);
+    ref.read(homeWidgetProvider).listen(launch);
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // The app's language names the Shortcuts: follow it.
+    // The app's language names the Shortcuts and Widget buttons: follow it.
     final locale = Localizations.localeOf(context);
     if (locale == _locale) return;
     _locale = locale;
@@ -77,6 +103,12 @@ class _AppShortcutsScopeState extends ConsumerState<AppShortcutsScope> {
     _items = ref.listenManual(
       appShortcutItemsProvider(locale),
       (_, items) => _show(items),
+      fireImmediately: true,
+    );
+    _widgetContent?.close();
+    _widgetContent = ref.listenManual(
+      homeWidgetContentProvider(locale),
+      (_, content) => _showOnWidget(content),
       fireImmediately: true,
     );
   }
@@ -90,9 +122,17 @@ class _AppShortcutsScopeState extends ConsumerState<AppShortcutsScope> {
     unawaited(Future.microtask(() => shortcuts.setShortcuts(items)));
   }
 
+  void _showOnWidget(HomeWidgetContent content) {
+    if (content == _widgetShown) return;
+    _widgetShown = content;
+    final homeWidget = ref.read(homeWidgetProvider);
+    unawaited(Future.microtask(() => homeWidget.setContent(content)));
+  }
+
   @override
   void dispose() {
     _items?.close();
+    _widgetContent?.close();
     super.dispose();
   }
 

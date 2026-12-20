@@ -39,7 +39,7 @@ Scan, search, organize, and chat with the documents in your self-hosted Paperles
 - **Share Links**: Create, copy, share, and revoke time-limited or permanent public links to archived PDFs or original files — directly on a Document (Paperless-AI 4.8.1+) or across all writable Libraries in the app-wide *Share links* overview (4.9.0+).
 - **Camera Scanner, Uploads & Share Intake**: Scan paper documents with the native system scanner (ML Kit on Android, VisionKit on iOS) with edge detection, perspective correction, and page reordering; upload several files at once via a persistent queue with foreground Processing Status tracking — PDFs, images, Office and OpenDocument files, text and CSV, HTML, and e-mails (`.eml`), as far as the Instance takes them (Office files need the Office converter on Paperless-AI or Tika on Paperless-ngx); share files directly from other apps, or on Android pick the app in "Open with" for a file.
 - **Multi-Account & Security**: Switch between multiple Accounts or Instances from the avatar; HTTPS sign-in (plain HTTP only to local addresses, on request) with two-factor authentication and personal API Key storage in the platform Keychain / Keystore (passwords are never saved); automatic Capability detection; optional biometric app lock with `FLAG_SECURE` screen protection.
-- **Native Polish**: Material 3 Expressive Light, Dark, and System themes, translations in ten languages (English, German, French, Spanish, Italian, Dutch, Polish, Portuguese (Brazil), Simplified Chinese, and Japanese) with per-app language support on Android 13+ and iOS, and long-press App Shortcuts (*Scan paper*, *Search Documents*, *Archive Chat*).
+- **Native Polish**: Material 3 Expressive Light, Dark, and System themes, translations in ten languages (English, German, French, Spanish, Italian, Dutch, Polish, Portuguese (Brazil), Simplified Chinese, and Japanese) with per-app language support on Android 13+ and iOS, long-press App Shortcuts (*Scan paper*, *Search Documents*, *Archive Chat*), and a quick actions Widget for the home screen (Android and iOS) and the iOS Lock Screen.
 
 ## Requirements
 
@@ -133,6 +133,10 @@ Automated GitHub Releases (`.github/workflows/release.yml` on `v*` tags) require
 ### iOS Share Extension
 
 The iOS Share Extension target and entitlements are wired in the Xcode project; build and signing details for macOS are documented in [docs/ios-share-extension.md](docs/ios-share-extension.md).
+
+### iOS Widget extension
+
+The Widget is a second extension target, `QuickActionsWidget` (bundle id `io.github.xxroxxerxx.paperlessAi.QuickActionsWidget`), in the same App Group `group.io.github.xxroxxerxx.paperlessAi` as the app and the Share Extension. With manual signing it needs its own App ID with the App Groups capability and its own provisioning profile. See [docs/ios-widget-extension.md](docs/ios-widget-extension.md).
 
 ## Project Layout
 

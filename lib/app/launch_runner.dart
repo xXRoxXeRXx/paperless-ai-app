@@ -10,10 +10,11 @@ import '../core/shortcuts/app_shortcuts.dart';
 import '../features/app_lock/presentation/app_lock_controller.dart';
 import '../features/documents/presentation/documents_search_header.dart';
 import '../features/scan/presentation/scan_capture.dart';
+import '../features/upload/presentation/upload_entry.dart';
 import 'router.dart';
 
-/// Hands [target], a Shortcut or Reminder the user picked, to the
-/// [LaunchRunner] (for the Account [accountId], when it names one).
+/// Hands [target], a Shortcut, Widget button or Reminder the user picked,
+/// to the [LaunchRunner] (for the Account [accountId], when it names one).
 ///
 /// Dropped while Settings show: they are outside the App Shell, where
 /// targets open, so it would open only on leaving them, by surprise.
@@ -28,8 +29,8 @@ void requestLaunch(WidgetRef ref, LaunchTarget target, {String? accountId}) {
 /// Opens the waiting [LaunchTarget] once the app can: it wraps the App
 /// Shell, so it runs only while connected, and it waits until the app is
 /// in the foreground and unlocked. The app lock is never passed by. A
-/// target that needs [Capabilities], such as Scan paper, also waits until
-/// they are known for the current connection.
+/// target that needs [Capabilities], such as Scan paper or Upload file,
+/// also waits until they are known for the current connection.
 class LaunchRunner extends ConsumerStatefulWidget {
   const LaunchRunner({super.key, required this.child});
 
@@ -92,6 +93,14 @@ class _LaunchRunnerState extends ConsumerState<LaunchRunner> {
         if (caps != null && caps.upload.isAvailable) {
           unawaited(startScan(context, ref));
         }
+      case AppShortcut.uploadFile:
+        context.go(AppRoutes.documents);
+        // Like Scan paper: the Widget may show a button the Account no
+        // longer has.
+        final caps = ref.read(capabilitiesProvider).current;
+        if (caps != null && caps.upload.isAvailable) {
+          unawaited(ref.read(uploadEntryProvider).pickAndUpload());
+        }
       case AppShortcut.searchDocuments:
         context.go(AppRoutes.documents);
         ref.read(documentsSearchFocusRequestProvider.notifier).request();
@@ -113,7 +122,10 @@ class _LaunchRunnerState extends ConsumerState<LaunchRunner> {
   /// detected for the current connection. After detection failed it no
   /// longer waits; the target then opens as if the Capability is missing.
   bool _awaitsCapabilities(LaunchTarget target) {
-    if (target != const ShortcutLaunch(AppShortcut.scanPaper)) return false;
+    if (target != const ShortcutLaunch(AppShortcut.scanPaper) &&
+        target != const ShortcutLaunch(AppShortcut.uploadFile)) {
+      return false;
+    }
     final caps = ref.read(capabilitiesProvider);
     return caps.current == null && !caps.detectionFailed;
   }

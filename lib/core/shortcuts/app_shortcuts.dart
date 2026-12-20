@@ -1,18 +1,22 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quick_actions/quick_actions.dart';
 
-/// The Shortcuts the app offers on its icon (a long-press on Android and
-/// iOS).
+/// The workflows the app opens at from outside: the Shortcuts on its icon
+/// (a long-press on Android and iOS) and the buttons of the Widget.
 enum AppShortcut {
   scanPaper('shortcut_scan_paper'),
+
+  /// Offered by the Widget only, not on the app icon.
+  uploadFile(null),
   searchDocuments('shortcut_search_documents'),
   archiveChat('shortcut_archive_chat');
 
   const AppShortcut(this.icon);
 
   /// The native image the app icon menu shows beside the title: an
-  /// Android drawable and an iOS asset catalog image of this name.
-  final String icon;
+  /// Android drawable and an iOS asset catalog image of this name. Null
+  /// for a workflow the app icon does not offer.
+  final String? icon;
 
   /// The id the platform hands back when the Shortcut is used.
   String get type => name;
@@ -25,7 +29,8 @@ enum AppShortcut {
   }
 }
 
-/// One Shortcut as shown on the app icon, with its localized title.
+/// One workflow as offered on the app icon or the Widget, with its
+/// localized title.
 class AppShortcutItem {
   const AppShortcutItem(this.shortcut, this.title);
 

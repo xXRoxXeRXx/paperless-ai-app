@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Acciones rápidas</string>
+    <string name="widget_description">Escanea, sube, busca y chatea con un toque</string>
+    <string name="widget_open_app">Abrir la app</string>
+</resources>

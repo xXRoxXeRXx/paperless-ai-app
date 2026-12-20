@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">快捷操作</string>
+    <string name="widget_description">一键扫描、上传、搜索和聊天</string>
+    <string name="widget_open_app">打开应用</string>
+</resources>

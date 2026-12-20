@@ -20,6 +20,9 @@ class MainActivity : FlutterFragmentActivity() {
     /** The files shared to this activity, for its engine. */
     private val shares = SharedFileIntake.Receiver()
 
+    /** The Widget buttons that open this activity, for its engine. */
+    private val widgetLaunch = HomeWidgetLaunch()
+
     // Before receive_sharing_intent sees the intent: it reads it while the
     // engine attaches (in super.onCreate) and on each new intent.
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -28,15 +31,19 @@ class MainActivity : FlutterFragmentActivity() {
         // Restored from saved state, the intent's share was handled already.
         SharedFileIntake.take(this, intent, shares, fresh = savedInstanceState == null)
         super.onCreate(savedInstanceState)
+        // Held until Dart asks for it, so after the engine is fine.
+        widgetLaunch.take(intent, fresh = savedInstanceState == null)
     }
 
     override fun onNewIntent(intent: Intent) {
         SharedFileIntake.take(this, intent, shares, fresh = true)
         super.onNewIntent(intent)
+        widgetLaunch.take(intent, fresh = true)
     }
 
     override fun onDestroy() {
         shares.dispose()
+        widgetLaunch.dispose()
         super.onDestroy()
     }
 
@@ -46,6 +53,7 @@ class MainActivity : FlutterFragmentActivity() {
         registerCameraChannel(flutterEngine)
         registerAppLockChannel(flutterEngine)
         registerCalendarChannel(flutterEngine)
+        widgetLaunch.register(flutterEngine.dartExecutor.binaryMessenger, this)
     }
 
     /**

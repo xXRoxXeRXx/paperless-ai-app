@@ -681,6 +681,8 @@
   "shortcutScanPaper": "Digitalizar",
   "shortcutSearchDocuments": "Pesquisar docs",
   "shortcutArchiveChat": "Chat do arquivo",
+  "shortcutUploadFile": "Enviar arquivo",
+  "widgetOpenApp": "Abrir o app",
   "detailNotesWithCount": "Notas ({count})",
   "notesTitle": "Notas",
   "notesNewSection": "Nova nota",

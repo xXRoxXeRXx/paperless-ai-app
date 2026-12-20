@@ -35,7 +35,9 @@
 	<string>$(FLUTTER_BUILD_NAME)</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
-	<!-- The Share Extension opens the app through this scheme. -->
+	<!-- The Share Extension opens the app through the first scheme, the
+	     Widget through the second (HomeWidgetLaunch); neither is the single
+	     sign-on callback (ADR 0006). -->
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -46,7 +48,21 @@
 				<string>ShareMedia-$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLName</key>
+			<string>io.github.xxroxxerxx.paperlessai.widget</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>io.github.xxroxxerxx.paperlessai.widget</string>
+			</array>
+		</dict>
 	</array>
+	<!-- Links that open the app are never routes: the Widget's are read by
+	     HomeWidgetLaunch and Dart, the Share Extension's by its plugin. -->
+	<key>FlutterDeepLinkingEnabled</key>
+	<false/>
 	<!-- The share plugin can read a photo shared from the Photos app.
 	     Shared files reach the app without access to the photo library. -->
 	<key>NSPhotoLibraryUsageDescription</key>

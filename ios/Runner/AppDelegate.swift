@@ -17,6 +17,11 @@ import VisionKit
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
+    // Before the plugins: a plugin that claims every link the app starts
+    // with would otherwise keep the Widget's from it.
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "HomeWidget") {
+      HomeWidgetLaunch.shared.register(with: registrar)
+    }
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "BackupExclusion") {
       registerBackupChannel(messenger: registrar.messenger())

@@ -81,6 +81,10 @@ _Avoid_: Sync folder, hot folder, auto-upload folder
 An action offered on the app icon (a long-press on Android and iOS) that opens one workflow directly: scanning paper, searching Documents or the Archive Chat. Shortcuts follow the active Account's Capabilities and always wait behind the app lock.
 _Avoid_: Quick action, app action, home screen action
 
+**Widget**:
+The quick actions widget on the home screen (Android and iOS) and, on iOS 16+, the Lock Screen: buttons that open one workflow directly, the same ones as the Shortcuts plus uploading a file. Like the Shortcuts it follows the active Account's Capabilities and waits behind the app lock; signed out it offers only opening the app. It shows nothing from the Instance and never talks to it.
+_Avoid_: Home screen widget, app widget, quick actions (as the term)
+
 **Recent Search**:
 A search the user submitted earlier on this device, keyword or semantic, offered again to repeat it with one tap. Recent Searches belong to the active Account, never leave the device, and are deleted on sign-out.
 _Avoid_: Saved search, search suggestion

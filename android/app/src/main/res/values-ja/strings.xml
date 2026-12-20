@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">クイックアクション</string>
+    <string name="widget_description">ワンタップでスキャン、アップロード、検索、チャット</string>
+    <string name="widget_open_app">アプリを開く</string>
+</resources>

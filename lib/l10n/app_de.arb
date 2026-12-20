@@ -681,6 +681,8 @@
   "shortcutScanPaper": "Papier scannen",
   "shortcutSearchDocuments": "Dokumente durchsuchen",
   "shortcutArchiveChat": "Archiv-Chat",
+  "shortcutUploadFile": "Datei hochladen",
+  "widgetOpenApp": "App öffnen",
   "detailNotesWithCount": "Notizen ({count})",
   "notesTitle": "Notizen",
   "notesNewSection": "Neue Notiz",

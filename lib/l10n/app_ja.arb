@@ -681,6 +681,8 @@
   "shortcutScanPaper": "書類をスキャン",
   "shortcutSearchDocuments": "ドキュメントを検索",
   "shortcutArchiveChat": "アーカイブチャット",
+  "shortcutUploadFile": "ファイルをアップロード",
+  "widgetOpenApp": "アプリを開く",
   "detailNotesWithCount": "メモ（{count}）",
   "notesTitle": "メモ",
   "notesNewSection": "新しいメモ",

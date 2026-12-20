@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Widget's name and description in the widget picker, and its
+     "Open app" button until the app first writes the Widget's labels
+     (in the app's language; lib/l10n has the same "Open app"). -->
+<resources>
+    <string name="widget_name">Quick actions</string>
+    <string name="widget_description">Scan, upload, search and chat with one tap</string>
+    <string name="widget_open_app">Open app</string>
+</resources>

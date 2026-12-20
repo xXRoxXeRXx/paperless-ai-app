@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Snelle acties</string>
+    <string name="widget_description">Scan, upload, zoek en chat met één tik</string>
+    <string name="widget_open_app">App openen</string>
+</resources>

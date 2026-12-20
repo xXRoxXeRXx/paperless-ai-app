@@ -59,6 +59,7 @@ Use these translations for the domain terms in [GLOSSARY.md](../GLOSSARY.md) and
 | Processing Status | Verarbeitungsstatus | État de traitement | Estado de procesamiento | Stato di elaborazione | Verwerkingsstatus | Status przetwarzania | Status de processamento | 处理状态 | 処理ステータス |
 | Account | Konto | Compte | Cuenta | Account | Account | Konto | Conta | 账号 | アカウント |
 | Watched Folder | Überwachter Ordner | Dossier surveillé | Carpeta supervisada | Cartella monitorata | Gevolgde map | Monitorowany folder | Pasta monitorada | 监控文件夹 | 監視フォルダー |
+| Widget | Widget | widget | widget | widget | widget | widżet | widget | 小组件 | ウィジェット |
 | Recent Search | Letzte Suche | Recherche récente | Búsqueda reciente | Ricerca recente | Recente zoekopdracht | Ostatnie wyszukiwanie | Pesquisa recente | 最近搜索 | 最近の検索 |
 | Custom Field | Benutzerdefiniertes Feld | Champ personnalisé | Campo personalizado | Campo personalizzato | Aangepast veld | Pole niestandardowe | Campo personalizado | 自定义字段 | カスタムフィールド |
 | Proxy Header | Proxy-Header | En-tête de proxy | Encabezado de proxy | Intestazione proxy | Proxy-header | Nagłówek proxy | Cabeçalho de proxy | 代理请求头 | プロキシヘッダー |

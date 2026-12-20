@@ -681,6 +681,8 @@
   "shortcutScanPaper": "扫描纸质文档",
   "shortcutSearchDocuments": "搜索文档",
   "shortcutArchiveChat": "归档聊天",
+  "shortcutUploadFile": "上传文件",
+  "widgetOpenApp": "打开应用",
   "detailNotesWithCount": "备注（{count}）",
   "notesTitle": "备注",
   "notesNewSection": "新建备注",

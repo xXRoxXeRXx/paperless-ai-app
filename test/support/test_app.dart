@@ -12,6 +12,7 @@ import 'package:paperless_ai/core/scan/document_scanner.dart';
 import 'package:paperless_ai/core/lock/app_switcher_privacy.dart';
 import 'package:paperless_ai/core/links/link_opener.dart';
 import 'package:paperless_ai/core/lock/device_authenticator.dart';
+import 'package:paperless_ai/core/home_widget/home_widget.dart';
 import 'package:paperless_ai/core/shortcuts/app_shortcuts.dart';
 import 'package:paperless_ai/core/theme/accent_controller.dart';
 import 'package:paperless_ai/core/upload/document_picker.dart';
@@ -25,6 +26,7 @@ import 'fake_app_lock.dart';
 import 'fake_app_log_store.dart';
 import 'fake_background.dart';
 import 'fake_app_shortcuts.dart';
+import 'fake_home_widget.dart';
 import 'fake_chat_history_store.dart';
 import 'fake_credential_store.dart';
 import 'fake_device_calendar.dart';
@@ -62,6 +64,7 @@ Future<void> pumpTestApp(
   FakeDocumentPicker? picker,
   ShareIntake? shareIntake,
   FakeAppShortcuts? shortcuts,
+  FakeHomeWidget? homeWidget,
   FakeLocalNotifications? notifications,
   FakeUploadStagingStore? uploadStaging,
   FakeWatchedFolderStore? watchedFolders,
@@ -129,6 +132,7 @@ Future<void> pumpTestApp(
           appShortcutsProvider.overrideWithValue(
             shortcuts ?? FakeAppShortcuts(),
           ),
+          homeWidgetProvider.overrideWithValue(homeWidget ?? FakeHomeWidget()),
           documentScannerProvider.overrideWithValue(
             scanner ?? FakeDocumentScanner(),
           ),

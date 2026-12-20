@@ -3330,6 +3330,14 @@
   "@shortcutArchiveChat": {
     "description": "Shortcut on the app icon (long-press) that opens the Archive Chat. Keep it short."
   },
+  "shortcutUploadFile": "Upload file",
+  "@shortcutUploadFile": {
+    "description": "Widget button on the home screen that opens the file picker to upload files. Keep it short."
+  },
+  "widgetOpenApp": "Open app",
+  "@widgetOpenApp": {
+    "description": "The only Widget button on the home screen while no Account is connected: it opens the app. Keep it short."
+  },
   "detailNotesWithCount": "Notes ({count})",
   "@detailNotesWithCount": {
     "description": "Document detail More menu: the Notes action, when it does not fit in the app bar, with the number of notes the Document has.",

@@ -20,6 +20,9 @@
 		A80000022F00000100000001 /* MainInterface.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = A80000122F00000100000001 /* MainInterface.storyboard */; };
 		A80000032F00000100000001 /* receive-sharing-intent in Frameworks */ = {isa = PBXBuildFile; productRef = A80000202F00000100000001 /* receive-sharing-intent */; };
 		A80000042F00000100000001 /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A80000102F00000100000001 /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		B80000012F00000100000001 /* QuickActionsWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = B80000112F00000100000001 /* QuickActionsWidget.swift */; };
+		B80000042F00000100000001 /* QuickActionsWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B80000102F00000100000001 /* QuickActionsWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		B80000072F00000100000001 /* HomeWidgetLaunch.swift in Sources */ = {isa = PBXBuildFile; fileRef = B80000162F00000100000001 /* HomeWidgetLaunch.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -36,6 +39,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = A80000302F00000100000001;
 			remoteInfo = ShareExtension;
+		};
+		B80000052F00000100000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B80000302F00000100000001;
+			remoteInfo = QuickActionsWidget;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -57,6 +67,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				A80000042F00000100000001 /* ShareExtension.appex in Embed Foundation Extensions */,
+				B80000042F00000100000001 /* QuickActionsWidget.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -87,6 +98,11 @@
 		A80000142F00000100000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A80000152F00000100000001 /* ShareExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ShareExtension.entitlements; sourceTree = "<group>"; };
 		A80000162F00000100000001 /* Runner.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Runner.entitlements; sourceTree = "<group>"; };
+		B80000102F00000100000001 /* QuickActionsWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = QuickActionsWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		B80000112F00000100000001 /* QuickActionsWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickActionsWidget.swift; sourceTree = "<group>"; };
+		B80000142F00000100000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B80000152F00000100000001 /* QuickActionsWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = QuickActionsWidget.entitlements; sourceTree = "<group>"; };
+		B80000162F00000100000001 /* HomeWidgetLaunch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeWidgetLaunch.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -103,6 +119,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				A80000032F00000100000001 /* receive-sharing-intent in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B80000312F00000100000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -135,6 +158,7 @@
 				9740EEB11CF90186004384FC /* Flutter */,
 				97C146F01CF9000F007C117D /* Runner */,
 				A80000172F00000100000001 /* ShareExtension */,
+				B80000172F00000100000001 /* QuickActionsWidget */,
 				97C146EF1CF9000F007C117D /* Products */,
 				331C8082294A63A400263BE5 /* RunnerTests */,
 			);
@@ -146,6 +170,7 @@
 				97C146EE1CF9000F007C117D /* Runner.app */,
 				331C8081294A63A400263BE5 /* RunnerTests.xctest */,
 				A80000102F00000100000001 /* ShareExtension.appex */,
+				B80000102F00000100000001 /* QuickActionsWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -162,6 +187,7 @@
 				1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */,
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
+				B80000162F00000100000001 /* HomeWidgetLaunch.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
 			path = Runner;
@@ -176,6 +202,16 @@
 				A80000152F00000100000001 /* ShareExtension.entitlements */,
 			);
 			path = ShareExtension;
+			sourceTree = "<group>";
+		};
+		B80000172F00000100000001 /* QuickActionsWidget */ = {
+			isa = PBXGroup;
+			children = (
+				B80000112F00000100000001 /* QuickActionsWidget.swift */,
+				B80000142F00000100000001 /* Info.plist */,
+				B80000152F00000100000001 /* QuickActionsWidget.entitlements */,
+			);
+			path = QuickActionsWidget;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -214,6 +250,7 @@
 			);
 			dependencies = (
 				A80000342F00000100000001 /* PBXTargetDependency */,
+				B80000342F00000100000001 /* PBXTargetDependency */,
 			);
 			name = Runner;
 			packageProductDependencies = (
@@ -243,6 +280,23 @@
 			productReference = A80000102F00000100000001 /* ShareExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		B80000302F00000100000001 /* QuickActionsWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B80000352F00000100000001 /* Build configuration list for PBXNativeTarget "QuickActionsWidget" */;
+			buildPhases = (
+				B80000322F00000100000001 /* Sources */,
+				B80000312F00000100000001 /* Frameworks */,
+				B80000332F00000100000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = QuickActionsWidget;
+			productName = QuickActionsWidget;
+			productReference = B80000102F00000100000001 /* QuickActionsWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -262,6 +316,9 @@
 						LastSwiftMigration = 1100;
 					};
 					A80000302F00000100000001 = {
+						CreatedOnToolsVersion = 15.0;
+					};
+					B80000302F00000100000001 = {
 						CreatedOnToolsVersion = 15.0;
 					};
 				};
@@ -285,6 +342,7 @@
 				97C146ED1CF9000F007C117D /* Runner */,
 				331C8080294A63A400263BE5 /* RunnerTests */,
 				A80000302F00000100000001 /* ShareExtension */,
+				B80000302F00000100000001 /* QuickActionsWidget */,
 			);
 		};
 /* End PBXProject section */
@@ -313,6 +371,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				A80000022F00000100000001 /* MainInterface.storyboard in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B80000332F00000100000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -368,6 +433,7 @@
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
+				B80000072F00000100000001 /* HomeWidgetLaunch.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -376,6 +442,14 @@
 			buildActionMask = 2147483647;
 			files = (
 				A80000012F00000100000001 /* ShareViewController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B80000322F00000100000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B80000012F00000100000001 /* QuickActionsWidget.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -391,6 +465,11 @@
 			isa = PBXTargetDependency;
 			target = A80000302F00000100000001 /* ShareExtension */;
 			targetProxy = A80000052F00000100000001 /* PBXContainerItemProxy */;
+		};
+		B80000342F00000100000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B80000302F00000100000001 /* QuickActionsWidget */;
+			targetProxy = B80000052F00000100000001 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -731,6 +810,35 @@
 			};
 			name = Debug;
 		};
+		B80000362F00000100000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 9740EEB21CF90195004384FC /* Debug.xcconfig */;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = QuickActionsWidget/QuickActionsWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = QuickActionsWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.xxroxxerxx.paperlessAi.QuickActionsWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VERSIONING_SYSTEM = "apple-generic";
+			};
+			name = Debug;
+		};
 		A80000372F00000100000001 /* Release */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 7AFA3C8E1D35360C0083082E /* Release.xcconfig */;
@@ -758,6 +866,33 @@
 			};
 			name = Release;
 		};
+		B80000372F00000100000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7AFA3C8E1D35360C0083082E /* Release.xcconfig */;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = QuickActionsWidget/QuickActionsWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = QuickActionsWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.xxroxxerxx.paperlessAi.QuickActionsWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VERSIONING_SYSTEM = "apple-generic";
+			};
+			name = Release;
+		};
 		A80000382F00000100000001 /* Profile */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 7AFA3C8E1D35360C0083082E /* Release.xcconfig */;
@@ -776,6 +911,33 @@
 				);
 				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.xxroxxerxx.paperlessAi.ShareExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VERSIONING_SYSTEM = "apple-generic";
+			};
+			name = Profile;
+		};
+		B80000382F00000100000001 /* Profile */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7AFA3C8E1D35360C0083082E /* Release.xcconfig */;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = QuickActionsWidget/QuickActionsWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = QuickActionsWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.xxroxxerxx.paperlessAi.QuickActionsWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -824,6 +986,16 @@
 				A80000362F00000100000001 /* Debug */,
 				A80000372F00000100000001 /* Release */,
 				A80000382F00000100000001 /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B80000352F00000100000001 /* Build configuration list for PBXNativeTarget "QuickActionsWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B80000362F00000100000001 /* Debug */,
+				B80000372F00000100000001 /* Release */,
+				B80000382F00000100000001 /* Profile */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

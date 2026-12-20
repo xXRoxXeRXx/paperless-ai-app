@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Schnellaktionen</string>
+    <string name="widget_description">Scannen, hochladen, suchen und chatten mit einem Tipp</string>
+    <string name="widget_open_app">App öffnen</string>
+</resources>

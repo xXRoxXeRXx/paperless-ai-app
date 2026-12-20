@@ -137,6 +137,19 @@
                 <data android:scheme="io.github.xxroxxerxx.paperlessai"/>
             </intent-filter>
         </activity>
+        <!-- The Widget on the home screen (QuickActionsWidget). Its buttons
+             open MainActivity with an explicit intent. -->
+        <receiver
+            android:name=".QuickActionsWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/quick_actions_widget_info"/>
+        </receiver>
         <!-- flutter_local_notifications: shows the scheduled Reminders and
              schedules them again after a restart or an app update. -->
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />

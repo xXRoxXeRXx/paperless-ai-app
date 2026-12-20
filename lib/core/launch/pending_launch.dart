@@ -4,12 +4,13 @@ import '../connection/connection_controller.dart';
 import '../shortcuts/app_shortcuts.dart';
 
 /// Where the app was asked to go from outside, such as a Shortcut on the
-/// app icon or a tapped Reminder.
+/// app icon, a Widget button or a tapped Reminder.
 sealed class LaunchTarget {
   const LaunchTarget();
 }
 
-/// A Shortcut the user picked on the app icon.
+/// A Shortcut the user picked on the app icon, or a Widget button with the
+/// same workflow.
 final class ShortcutLaunch extends LaunchTarget {
   const ShortcutLaunch(this.shortcut);
 

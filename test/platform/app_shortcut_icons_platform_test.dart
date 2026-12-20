@@ -5,7 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/shortcuts/app_shortcuts.dart';
 
 void main() {
-  for (final shortcut in AppShortcut.values) {
+  // Upload file is offered by the Widget only and has no app icon image.
+  for (final shortcut in AppShortcut.values.where((s) => s.icon != null)) {
     test('the ${shortcut.name} Shortcut has an Android icon the launcher '
         'masks like its own', () {
       final icon = File(

@@ -9,6 +9,7 @@ A complete technical description of the Paperless-AI Mobile App: what it does, h
 | [docs/adr/](adr/) | Architecture Decision Records |
 | [docs/design.md](design.md) | UI rules: Material 3 tokens, components, patterns |
 | [docs/ios-share-extension.md](ios-share-extension.md) | One-time Xcode setup for the iOS Share Extension |
+| [docs/ios-widget-extension.md](ios-widget-extension.md) | The iOS Widget extension target and what to check on a Mac |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | Contribution workflow and conventions |
 | [SECURITY.md](../SECURITY.md) | Vulnerability reporting and security notes |
 
@@ -71,6 +72,7 @@ The app is an unofficial community client for [Paperless-AI](https://github.com/
 | Scanner | `flutter_doc_scanner` | ML Kit (Android), VisionKit (iOS) |
 | Files in/out | `file_picker`, `receive_sharing_intent`, `share_plus`, `open_filex` | `receive_sharing_intent` serves the iOS Share Extension only; Android share and "Open with" intents go through `SharedFileIntake` in MainActivity |
 | App icon Shortcuts | `quick_actions` | |
+| Widget | none (own channel `paperless_ai/home_widget`) | Android: Jetpack Glance in `android/app` (`QuickActionsWidget.kt`, `HomeWidgetChannel.kt`); iOS: WidgetKit extension `ios/QuickActionsWidget` and `HomeWidgetLaunch.swift` |
 | Device auth | `local_auth` (+ `_android`, `_darwin`) | App lock |
 | Colour | `dynamic_color` | Android 12+ wallpaper seed |
 | Misc | `device_info_plus`, `package_info_plus`, `path_provider`, `url_launcher`, `intl` | |
@@ -168,6 +170,7 @@ Rules that hold across the codebase:
 | `DeviceAuthenticator` | `LocalAuthDeviceAuthenticator` | `deviceAuthenticatorProvider` |
 | `AppSwitcherPrivacy` | `DeviceAppSwitcherPrivacy` | `appSwitcherPrivacyProvider` |
 | `AppShortcuts` | `DeviceAppShortcuts` | `appShortcutsProvider` |
+| `HomeWidget` | `DeviceHomeWidget` | `homeWidgetProvider` |
 | Clock | `DateTime.now` | `nowProvider` |
 
 Further seams exist for link opening and sharing (`core/links`, `core/share`) and device name (`core/app_info`).
@@ -226,11 +229,13 @@ stateDiagram-v2
 - Connected and on a public route (`/loading`, `/`, `/connect`) → `/home`.
 - Disconnected and on a connected route → `/`.
 
-### 5.4 Shortcuts and launch targets
+### 5.4 Shortcuts, the Widget and launch targets
 
-A redirect cannot keep a target across `/loading`, so Shortcuts on the app icon never navigate directly:
+A redirect cannot keep a target across `/loading`, so Shortcuts on the app icon and Widget buttons never navigate directly:
 
-1. `AppShortcutsScope` (`features/shortcuts`, wraps the app) publishes the Shortcuts the active Account's Capabilities allow (none while disconnected, or while Capabilities are being detected or failed), localized, and hands each used Shortcut to `pendingLaunchProvider` (`core/launch`).
+1. `AppShortcutsScope` (`features/shortcuts`, wraps the app) publishes the workflows the active Account's Capabilities allow (`quickActionItemsProvider`; none while disconnected, or while Capabilities are being detected or failed), localized: to the app icon those with an icon (`appShortcutItemsProvider`; Upload file is Widget only), to the Widget all of them plus the "Open app" label (`homeWidgetContentProvider`). It hands each used Shortcut and each tapped Widget button to `pendingLaunchProvider` (`core/launch`) as the same `ShortcutLaunch`.
+   - The Widget reads what the app wrote (Android SharedPreferences `home_widget`, iOS the App Group); the app writes it again whenever it changes, sign-out included, and asks the system to redraw it. It holds labels and links only, nothing from the Instance.
+   - A button opens the app with a link `io.github.xxroxxerxx.paperlessai.widget://open/<action>` (Android: in an extra of an explicit intent to `MainActivity`; iOS: as a URL of that scheme, with `FlutterDeepLinkingEnabled` off). `homeWidgetAction` (`core/home_widget`) takes only the four known actions without anything else; any other link just opens the app. The native side holds the link until Dart asks for it, so a cold start keeps it.
 2. `PendingLaunchController` keeps one `LaunchTarget`. It drops it when the connection settles on anything but `Connected`, when another Account becomes active first, or when an unlock is cancelled or fails. A Shortcut used while Settings show (outside the App Shell) is dropped as well.
 3. `LaunchRunner` wraps the App Shell, so it runs only while connected. It opens the target once the app is in the foreground and the app lock is unlocked, and ignores it while a dialog, sheet or scan is open.
 
