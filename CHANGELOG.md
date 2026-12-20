@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-20
+
 ### Security
 - Single sign-on to Paperless-ngx offers only identity providers whose OpenID configuration the app reaches over HTTPS and without credentials in its address; others, which the app could not sign in with anyway, are no longer listed.
 - The app log now also masks the values of `Cookie` and `Set-Cookie` headers, which can hold the session of a Paperless-ngx sign-in.
