@@ -248,6 +248,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(searchBar, findsOneWidget);
       expect(tester.getTopLeft(searchBar).dy, closeTo(initialTop, 1));
+
+      // Floated back in over scrolled content, it keeps the page background.
+      final context = tester.element(searchBar);
+      final appBarMaterial = tester.widget<Material>(
+        find
+            .descendant(
+              of: find.byType(SliverAppBar),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(appBarMaterial.color, Theme.of(context).scaffoldBackgroundColor);
     });
 
     testWidgets('paints a semi-transparent status bar scrim at the top when '

@@ -74,7 +74,9 @@ class AppEdgeToEdgeScaffold extends StatelessWidget {
 }
 
 /// A floating [SliverAppBar] sized for a full-width search bar inside an
-/// [AppEdgeToEdgeScaffold].
+/// [AppEdgeToEdgeScaffold]. It keeps the page background when it floats
+/// back in over scrolled content, instead of the theme's scrolled-under
+/// app bar colour, so it looks the same as at the top of the page.
 class FloatingSearchSliverAppBar extends StatelessWidget {
   const FloatingSearchSliverAppBar({
     super.key,
@@ -89,9 +91,11 @@ class FloatingSearchSliverAppBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final overlayStyle = edgeToEdgeOverlayStyle(Theme.of(context).brightness);
+    final theme = Theme.of(context);
+    final overlayStyle = edgeToEdgeOverlayStyle(theme.brightness);
     return SliverAppBar(
       floating: true,
+      backgroundColor: theme.scaffoldBackgroundColor,
       automaticallyImplyLeading: false,
       titleSpacing: 0,
       toolbarHeight: AppSizeTokens.searchBar,
