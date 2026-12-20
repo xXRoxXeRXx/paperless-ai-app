@@ -805,5 +805,15 @@
   "watchedFolderJoin": "{first} · {second}",
   "watchedFolderAccessRestored": "« {name} » est à nouveau surveillé",
   "watchedFolderPickSameFolder": "Sélectionnez « {name} » pour accorder à nouveau l'accès",
-  "watchedFolderWaitingFiles": "{count, plural, one{1 fichier en attente} other{{count} fichiers en attente}}"
+  "watchedFolderWaitingFiles": "{count, plural, one{1 fichier en attente} other{{count} fichiers en attente}}",
+  "watchedFolderLibraryMenu": "Bibliothèque",
+  "watchedFolderLibraryTitle": "Bibliothèque de « {folder} »",
+  "watchedFolderLibrarySearch": "Rechercher des bibliothèques",
+  "watchedFolderLibraryAccount": "Comme dans le compte ({library})",
+  "watchedFolderLibrary": "Bibliothèque : {library}",
+  "watchedFolderLibrarySet": "Les envois depuis « {folder} » vont dans {library}",
+  "watchedFolderLibraryFollowsAccount": "Les envois depuis « {folder} » suivent la bibliothèque d'envoi du compte",
+  "watchedFolderLibraryUnavailableTitle": "Bibliothèque plus disponible",
+  "watchedFolderLibraryUnavailableBody": "Les fichiers de « {folder} » vont désormais dans la bibliothèque par défaut de l'instance : {library} n'est plus disponible. Choisissez une autre bibliothèque dans les paramètres.",
+  "watchedFolderLibraryUnavailableBodyLocked": "Les fichiers d'un dossier surveillé vont désormais dans la bibliothèque par défaut de l'instance : sa bibliothèque n'est plus disponible. Choisissez une autre bibliothèque dans les paramètres."
 }

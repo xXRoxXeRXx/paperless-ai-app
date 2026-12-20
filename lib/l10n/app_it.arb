@@ -805,5 +805,15 @@
   "watchedFolderJoin": "{first} · {second}",
   "watchedFolderAccessRestored": "“{name}” è di nuovo monitorata",
   "watchedFolderPickSameFolder": "Seleziona “{name}” per concedere di nuovo l'accesso",
-  "watchedFolderWaitingFiles": "{count, plural, one{1 file in attesa} other{{count} file in attesa}}"
+  "watchedFolderWaitingFiles": "{count, plural, one{1 file in attesa} other{{count} file in attesa}}",
+  "watchedFolderLibraryMenu": "Libreria",
+  "watchedFolderLibraryTitle": "Libreria di “{folder}”",
+  "watchedFolderLibrarySearch": "Cerca librerie",
+  "watchedFolderLibraryAccount": "Come nell'account ({library})",
+  "watchedFolderLibrary": "Libreria: {library}",
+  "watchedFolderLibrarySet": "I caricamenti da “{folder}” vanno in {library}",
+  "watchedFolderLibraryFollowsAccount": "I caricamenti da “{folder}” seguono la libreria di caricamento dell'account",
+  "watchedFolderLibraryUnavailableTitle": "Libreria non più disponibile",
+  "watchedFolderLibraryUnavailableBody": "I file da “{folder}” ora vanno nella libreria predefinita dell'istanza: {library} non è più disponibile. Scegli un'altra libreria nelle Impostazioni.",
+  "watchedFolderLibraryUnavailableBodyLocked": "I file di una cartella monitorata ora vanno nella libreria predefinita dell'istanza: la sua libreria non è più disponibile. Scegli un'altra libreria nelle Impostazioni."
 }

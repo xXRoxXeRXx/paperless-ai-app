@@ -10,6 +10,7 @@ import '../credentials/account.dart';
 import '../credentials/credential_store.dart';
 import '../storage/private_file_directory.dart';
 import 'folder_access.dart';
+import 'upload_library_store.dart';
 
 /// Why the app stopped syncing a Watched Folder by itself.
 enum WatchedFolderProblem {
@@ -94,6 +95,8 @@ class WatchedFolder {
     this.paused = false,
     this.problem,
     this.deviceTag,
+    this.library,
+    this.libraryAlerted = false,
   });
 
   /// Stable local id; names the folder in the path cache and the upload
@@ -123,6 +126,16 @@ class WatchedFolder {
   /// default).
   final DeviceTag? deviceTag;
 
+  /// The folder's own upload Library, which its files go to; null while
+  /// it follows the Account's upload Library (the default).
+  final UploadLibrary? library;
+
+  /// The background run told the user that [library] is no longer
+  /// available, so its files went to the Instance's default Library: told
+  /// once, until the user chooses the folder's Library again or a file
+  /// reaches [library] again.
+  final bool libraryAlerted;
+
   /// Whether syncs look through it: neither paused nor stopped by a
   /// problem.
   bool get active => !paused && problem == null;
@@ -135,6 +148,9 @@ class WatchedFolder {
     bool clearProblem = false,
     DeviceTag? deviceTag,
     bool clearDeviceTag = false,
+    UploadLibrary? library,
+    bool clearLibrary = false,
+    bool? libraryAlerted,
   }) => WatchedFolder(
     id: id,
     uri: uri,
@@ -144,6 +160,8 @@ class WatchedFolder {
     paused: paused ?? this.paused,
     problem: clearProblem ? null : problem ?? this.problem,
     deviceTag: clearDeviceTag ? null : deviceTag ?? this.deviceTag,
+    library: clearLibrary ? null : library ?? this.library,
+    libraryAlerted: libraryAlerted ?? this.libraryAlerted,
   );
 
   WatchedFolder synced(DateTime at) => copyWith(lastSyncedAt: at);
@@ -157,6 +175,8 @@ class WatchedFolder {
     if (paused) 'paused': true,
     if (problem case final problem?) 'problem': problem.name,
     if (deviceTag case final tag?) 'deviceTag': tag.toJson(),
+    if (library case final library?) 'library': library.toJson(),
+    if (libraryAlerted) 'libraryAlerted': true,
   };
 
   static WatchedFolder? tryParse(Object? json) => switch (json) {
@@ -174,6 +194,8 @@ class WatchedFolder {
         paused: json['paused'] == true,
         problem: WatchedFolderProblem.tryParse(json['problem']),
         deviceTag: DeviceTag.tryParse(json['deviceTag']),
+        library: UploadLibrary.tryParse(json['library']),
+        libraryAlerted: json['libraryAlerted'] == true,
       ),
     _ => null,
   };

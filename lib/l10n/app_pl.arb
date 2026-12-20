@@ -805,5 +805,15 @@
   "watchedFolderJoin": "{first} · {second}",
   "watchedFolderAccessRestored": "Folder „{name}” jest ponownie monitorowany",
   "watchedFolderPickSameFolder": "Wybierz „{name}”, aby ponownie przyznać dostęp",
-  "watchedFolderWaitingFiles": "{count, plural, one{1 plik oczekuje} few{{count} pliki oczekują} many{{count} plików oczekuje} other{{count} pliku oczekuje}}"
+  "watchedFolderWaitingFiles": "{count, plural, one{1 plik oczekuje} few{{count} pliki oczekują} many{{count} plików oczekuje} other{{count} pliku oczekuje}}",
+  "watchedFolderLibraryMenu": "Biblioteka",
+  "watchedFolderLibraryTitle": "Biblioteka folderu „{folder}”",
+  "watchedFolderLibrarySearch": "Szukaj bibliotek",
+  "watchedFolderLibraryAccount": "Jak w koncie ({library})",
+  "watchedFolderLibrary": "Biblioteka: {library}",
+  "watchedFolderLibrarySet": "Pliki przesyłane z „{folder}” trafiają do {library}",
+  "watchedFolderLibraryFollowsAccount": "Pliki przesyłane z „{folder}” trafiają do biblioteki przesyłania konta",
+  "watchedFolderLibraryUnavailableTitle": "Biblioteka już niedostępna",
+  "watchedFolderLibraryUnavailableBody": "Pliki z „{folder}” trafiają teraz do domyślnej biblioteki instancji: {library} jest już niedostępna. Wybierz inną bibliotekę w Ustawieniach.",
+  "watchedFolderLibraryUnavailableBodyLocked": "Pliki z monitorowanego folderu trafiają teraz do domyślnej biblioteki instancji: jego biblioteka jest już niedostępna. Wybierz inną bibliotekę w Ustawieniach."
 }

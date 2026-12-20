@@ -8,9 +8,11 @@ import '../../../core/notifications/local_notifications.dart';
 import '../../../core/preferences/preference_store.dart';
 import '../../../core/upload/watched_folder_store.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../../upload/data/upload_queue_sender.dart' show FailingUpload;
+import '../../upload/data/upload_queue_sender.dart'
+    show FailingUpload, UnavailableFolderLibrary;
 
-export '../../upload/data/upload_queue_sender.dart' show FailingUpload;
+export '../../upload/data/upload_queue_sender.dart'
+    show FailingUpload, UnavailableFolderLibrary;
 
 /// Tells the user that Watched Folders stopped syncing: once when it
 /// happens, never once per run.
@@ -26,6 +28,10 @@ abstract interface class WatchedFolderAlerts {
   /// The files [failing] have now failed in 3 background runs in a row;
   /// the runs go on trying them.
   Future<void> failing(List<FailingUpload> failing);
+
+  /// The own upload Library of the Watched Folder [folder] is no longer
+  /// available: its files now go to the Instance's default Library.
+  Future<void> libraryUnavailable(UnavailableFolderLibrary folder);
 }
 
 /// [WatchedFolderAlerts] as local notifications in their own channel.
@@ -46,6 +52,7 @@ class NotificationWatchedFolderAlerts implements WatchedFolderAlerts {
   static const _notReachableIds = 0x7fff1000;
   static const _pausedIds = 0x7fff2000;
   static const _failingId = 0x7fff3000;
+  static const _libraryIds = 0x7fff4000;
 
   static int _idOf(int base, String key) => base + (key.hashCode & 0xfff);
 
@@ -98,6 +105,22 @@ class NotificationWatchedFolderAlerts implements WatchedFolderAlerts {
         ),
         _ => _l10n.watchedFolderFailingBodyMany(failing.length),
       },
+    );
+  }
+
+  @override
+  Future<void> libraryUnavailable(UnavailableFolderLibrary folder) async {
+    final locked = await _appLockOn();
+    await _notifications.showWatchedFolderAlert(
+      id: _idOf(_libraryIds, folder.folderId),
+      channelName: _l10n.watchedFolderAlertChannel,
+      title: _l10n.watchedFolderLibraryUnavailableTitle,
+      body: locked
+          ? _l10n.watchedFolderLibraryUnavailableBodyLocked
+          : _l10n.watchedFolderLibraryUnavailableBody(
+              folder.folderName,
+              folder.libraryName,
+            ),
     );
   }
 }

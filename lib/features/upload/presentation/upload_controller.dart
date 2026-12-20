@@ -197,12 +197,17 @@ class UploadController extends Notifier<UploadQueueState> {
       _enqueue([for (final file in files) (file, null)]);
 
   /// Like [enqueue], for files found in a Watched Folder, each with its
-  /// origin.
+  /// origin. A file whose folder has its own upload Library in
+  /// [libraries] (by folder id) keeps that one instead of the Account's.
   Future<void> enqueueFromWatchedFolders(
-    List<(UploadFile, UploadOrigin)> files,
-  ) => _enqueue(files);
+    List<(UploadFile, UploadOrigin)> files, {
+    Map<String, UploadLibrary> libraries = const {},
+  }) => _enqueue(files, folderLibraries: libraries);
 
-  Future<void> _enqueue(List<(UploadFile, UploadOrigin?)> files) async {
+  Future<void> _enqueue(
+    List<(UploadFile, UploadOrigin?)> files, {
+    Map<String, UploadLibrary> folderLibraries = const {},
+  }) async {
     if (files.isEmpty) return;
     // An Account switch while staging must not add these files to the next
     // Account (see [_isCurrent]).
@@ -211,8 +216,13 @@ class UploadController extends Notifier<UploadQueueState> {
     await _restoring;
     if (!_isCurrent(repository)) return;
 
-    final library = await _currentLibrary();
+    final accountLibrary = await _currentLibrary();
     if (!_isCurrent(repository)) return;
+    UploadLibrary? libraryOf(UploadOrigin? origin) {
+      final own = folderLibraries[origin?.folderId];
+      return own == null ? accountLibrary : _withCurrentName(own);
+    }
+
     final now = ref.read(nowProvider)();
     final ids = ref.read(uploadIdsProvider);
     final added = <UploadItem>[];
@@ -242,7 +252,7 @@ class UploadController extends Notifier<UploadQueueState> {
             fileName: file.name,
             createdAt: now,
             origin: origin,
-            library: library,
+            library: libraryOf(origin),
             phase: WaitingPhase(
               UploadRequest(
                 file: staging.openStaged(staged),
@@ -272,7 +282,7 @@ class UploadController extends Notifier<UploadQueueState> {
             fileName: file.name,
             createdAt: now,
             origin: origin,
-            library: library,
+            library: libraryOf(origin),
             phase: SendFailedPhase(error: error),
           ),
         );
@@ -551,14 +561,20 @@ class UploadController extends Notifier<UploadQueueState> {
       return null;
     }
     if (chosen == null || !ref.mounted) return chosen;
+    return _withCurrentName(chosen);
+  }
+
+  /// [library] under the name the Instance gives it now; as kept when the
+  /// Instance no longer offers it.
+  UploadLibrary _withCurrentName(UploadLibrary library) {
     final current = ref
         .read(capabilitiesProvider)
         .current
         ?.uploadLibraries
-        .where((l) => l.id == chosen!.id)
+        .where((l) => l.id == library.id)
         .firstOrNull;
     return current == null
-        ? chosen
+        ? library
         : UploadLibrary(id: current.id, name: current.name);
   }
 

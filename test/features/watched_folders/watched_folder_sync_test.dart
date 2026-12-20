@@ -9,6 +9,7 @@ import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
+import 'package:paperless_ai/core/upload/upload_library_store.dart';
 import 'package:paperless_ai/core/upload/upload_queue_store.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_controller.dart';
 import 'package:paperless_ai/features/watched_folders/presentation/watched_folders_controller.dart';
@@ -376,6 +377,99 @@ void main() {
         expect(store.state.uploaded, {_sha(_letter), _sha(_invoice)});
       },
     );
+  });
+
+  group('the Library of a Watched Folder', () {
+    FakeInstance withLibraries() => FakeInstance()
+      ..libraries = const [
+        FakeLibrary(id: 1, name: 'Home', role: 'editor'),
+        FakeLibrary(id: 2, name: 'Company', role: 'editor'),
+      ];
+
+    test(
+      'a folder with its own Library queues its files with it, under the '
+      'name the Instance gives it now; the others follow the Account',
+      () async {
+        final instance = withLibraries();
+        final c = await connect(instance: instance);
+        await c
+            .read(uploadLibraryProvider.notifier)
+            .select(const UploadLibrary(id: 1, name: 'Home'));
+        final scans = await add(
+          c,
+          device.addFolder('Scans'),
+          uploadExisting: false,
+        );
+        final photos = await add(
+          c,
+          device.addFolder('Photos'),
+          uploadExisting: false,
+        );
+        await sync(c)
+            .setLibrary(scans.id, const UploadLibrary(id: 2, name: 'Firm'));
+
+        device.write(scans.uri, 'Letter.pdf', _letter);
+        device.write(photos.uri, 'Receipt.pdf', _receipt);
+        await sync(c).sync();
+        await settle(c, 2);
+
+        final byName = {for (final i in items(c)) i.fileName: i};
+        expect(byName['Letter.pdf']!.library?.name, 'Company');
+        expect(byName['Receipt.pdf']!.library?.name, 'Home');
+        final byFile = {for (final u in instance.uploads) u.fileName: u};
+        expect(byFile['Letter.pdf']!.fields['libraryId'], ['2']);
+        expect(byFile['Receipt.pdf']!.fields['libraryId'], ['1']);
+      },
+    );
+
+    test('setting it keeps it on the folder and clears the notice that it '
+        'was gone; null follows the Account again', () async {
+      final c = await connect(instance: withLibraries());
+      final folder = await add(c, device.addFolder('Scans'));
+      await store.update(
+        (s) => s.updateFolder(
+          folder.id,
+          (f) => f.copyWith(
+            library: const UploadLibrary(id: 9, name: 'Old'),
+            libraryAlerted: true,
+          ),
+        ),
+      );
+
+      await sync(c)
+          .setLibrary(folder.id, const UploadLibrary(id: 2, name: 'Company'));
+      var kept = (await sync(c).folders()).single;
+      expect(kept.library, const UploadLibrary(id: 2, name: 'Company'));
+      expect(kept.libraryAlerted, isFalse);
+
+      await sync(c).setLibrary(folder.id, null);
+      kept = (await sync(c).folders()).single;
+      expect(kept.library, isNull);
+    });
+
+    test('it is kept across a restart', () {
+      const folder = WatchedFolder(
+        id: 'scans',
+        uri: 'content://scans',
+        name: 'Scans',
+        library: UploadLibrary(id: 2, name: 'Company'),
+        libraryAlerted: true,
+      );
+      final read = WatchedFolder.tryParse(
+        jsonDecode(jsonEncode(folder.toJson())),
+      )!;
+      expect(read.library, folder.library);
+      expect(read.libraryAlerted, isTrue);
+      final plain = WatchedFolder.tryParse(
+        jsonDecode(
+          jsonEncode(
+            folder.copyWith(clearLibrary: true, libraryAlerted: false).toJson(),
+          ),
+        ),
+      )!;
+      expect(plain.library, isNull);
+      expect(plain.libraryAlerted, isFalse);
+    });
   });
 
   group('removing a Watched Folder', () {

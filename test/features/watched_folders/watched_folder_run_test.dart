@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/background/app_locks.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
+import 'package:paperless_ai/core/preferences/preference_store.dart';
 import 'package:paperless_ai/core/upload/account_data_guard.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/upload/upload_library_store.dart';
@@ -183,6 +184,144 @@ void main() {
       final entry = (await queueOf(anna)).single;
       expect(entry.kind, PersistedUploadKind.processing);
       expect(entry.sentToDefaultLibrary, isTrue);
+    });
+
+    Future<void> giveLibrary(
+      Account account,
+      String folderId,
+      UploadLibrary library,
+    ) => stores
+        .watchedFoldersOf(account.id)
+        .update(
+          (s) => s.updateFolder(folderId, (f) => f.copyWith(library: library)),
+        );
+
+    WatchedFolder folderOf(Account account, String folderId) =>
+        stores.watchedFoldersOf(account.id).state.byId(folderId)!;
+
+    test('a Watched Folder with its own Library sends its files there, the '
+        'other folders follow the Account', () async {
+      await choose(anna, const UploadLibrary(id: 1, name: 'Home'));
+      await watch(anna, 'Scans', {'Letter.pdf': '%PDF scan'});
+      await giveLibrary(
+        anna,
+        'scans',
+        const UploadLibrary(id: 2, name: 'Company'),
+      );
+      await watch(anna, 'Photos', {'Photo.pdf': '%PDF photo'});
+
+      await run();
+
+      final byFile = {for (final u in instance.uploads) u.fileName: u};
+      expect(byFile['Letter.pdf']!.fields['libraryId'], ['2']);
+      expect(byFile['Photo.pdf']!.fields['libraryId'], ['1']);
+      final byName = {for (final e in await queueOf(anna)) e.fileName: e};
+      expect(byName['Letter.pdf']!.library?.name, 'Company');
+      expect(byName['Photo.pdf']!.library?.name, 'Home');
+      expect(notifications.watchedFolderAlerts, isEmpty);
+    });
+
+    test('a folder as in the Account follows its setting, also after it '
+        'changes', () async {
+      await choose(anna, const UploadLibrary(id: 1, name: 'Home'));
+      final folder = await watch(anna, 'Scans', {'A.pdf': '%PDF a'});
+      await run();
+
+      await choose(anna, const UploadLibrary(id: 2, name: 'Company'));
+      device.write(folder.uri, 'B.pdf', '%PDF b');
+      await run();
+
+      final byFile = {for (final u in instance.uploads) u.fileName: u};
+      expect(byFile['A.pdf']!.fields['libraryId'], ['1']);
+      expect(byFile['B.pdf']!.fields['libraryId'], ['2']);
+    });
+
+    test('a retry keeps the Library of its first attempt', () async {
+      await watch(anna, 'Scans', {'A.pdf': '%PDF a'});
+      await giveLibrary(
+        anna,
+        'scans',
+        const UploadLibrary(id: 2, name: 'Company'),
+      );
+      instance.failUploads = const FakeUploadFailure.network();
+      expect((await run()).failed, 1);
+
+      await giveLibrary(
+        anna,
+        'scans',
+        const UploadLibrary(id: 1, name: 'Home'),
+      );
+      instance.failUploads = null;
+      expect((await run()).sent, 1);
+
+      expect(instance.uploads.last.fields['libraryId'], ['2']);
+    });
+
+    test('a folder\'s own Library no longer available: its files go to the '
+        'Instance default Library, and the user is told once', () async {
+      final folder = await watch(anna, 'Scans', {'A.pdf': '%PDF a'});
+      await giveLibrary(anna, 'scans', const UploadLibrary(id: 9, name: 'Old'));
+
+      expect((await run()).sent, 1);
+
+      expect(instance.uploads.single.fields.containsKey('libraryId'), isFalse);
+      expect((await queueOf(anna)).single.sentToDefaultLibrary, isTrue);
+      final alert = notifications.watchedFolderAlerts.single;
+      expect(alert.title, l10n.watchedFolderLibraryUnavailableTitle);
+      expect(
+        alert.body,
+        l10n.watchedFolderLibraryUnavailableBody('Scans', 'Old'),
+      );
+      expect(folderOf(anna, 'scans').libraryAlerted, isTrue);
+
+      device.write(folder.uri, 'B.pdf', '%PDF b');
+      expect((await run()).sent, 1);
+      expect(notifications.watchedFolderAlerts, hasLength(1));
+    });
+
+    test('once a file reaches the Library again, a later loss is told '
+        'again', () async {
+      final folder = await watch(anna, 'Scans', {'A.pdf': '%PDF a'});
+      await giveLibrary(anna, 'scans', const UploadLibrary(id: 9, name: 'Old'));
+      await run();
+      expect(notifications.watchedFolderAlerts, hasLength(1));
+
+      instance.libraries = [
+        ...instance.libraries,
+        const FakeLibrary(id: 9, name: 'Old', role: 'editor'),
+      ];
+      device.write(folder.uri, 'B.pdf', '%PDF b');
+      await run();
+
+      expect(instance.uploads.last.fields['libraryId'], ['9']);
+      expect(folderOf(anna, 'scans').libraryAlerted, isFalse);
+      expect(notifications.watchedFolderAlerts, hasLength(1));
+    });
+
+    test('a folder following the Account is not told about', () async {
+      await choose(anna, const UploadLibrary(id: 9, name: 'Old'));
+      await watch(anna, 'Scans', {'A.pdf': '%PDF a'});
+
+      await run();
+
+      expect((await queueOf(anna)).single.sentToDefaultLibrary, isTrue);
+      expect(notifications.watchedFolderAlerts, isEmpty);
+    });
+
+    test('with the app lock on, the notification names neither the folder '
+        'nor the Library', () async {
+      await container
+          .read(preferenceStoreProvider)
+          .setBool('app_lock_enabled', true);
+      await watch(anna, 'Scans', {'A.pdf': '%PDF a'});
+      await giveLibrary(anna, 'scans', const UploadLibrary(id: 9, name: 'Old'));
+
+      await run();
+
+      final alert = notifications.watchedFolderAlerts.single;
+      expect(alert.body, l10n.watchedFolderLibraryUnavailableBodyLocked);
+      expect(alert.body, isNot(contains('Scans')));
+      expect(alert.body, isNot(contains('Old')));
     });
   });
 

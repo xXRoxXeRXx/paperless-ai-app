@@ -8,14 +8,18 @@ import '../../../core/capabilities/capabilities.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/notifications/local_notifications.dart';
 import '../../../core/upload/folder_access.dart';
+import '../../../core/upload/upload_library_store.dart';
+import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_list_group.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_menu_button.dart';
+import '../../../core/widgets/app_option_picker_sheet.dart';
 import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../upload/presentation/upload_controller.dart';
+import '../../upload/presentation/upload_library_choice.dart';
 import 'device_tag_sheet.dart';
 import 'watched_folders_controller.dart';
 
@@ -24,14 +28,16 @@ enum _FolderAction {
   grantAccess,
   allowMetered,
   onlyUnmetered,
+  library,
   deviceTag,
   remove,
 }
 
 /// Watched Folders: the active Account's Watched Folders, each with its
-/// state, last sync, waiting files and device tag, a switch that pauses
-/// it, and Sync now, its network, Device tag, Grant folder access again and
-/// Remove; then a row that adds one. Shown only on Android and while connected; the add row only
+/// state, last sync, waiting files, Library and device tag, a switch that
+/// pauses it, and Sync now, its network, Library (where the upload Library
+/// is offered, see [offersUploadLibrary]), Device tag, Grant folder access
+/// again and Remove; then a row that adds one. Shown only on Android and while connected; the add row only
 /// when the Capabilities allow uploads, the folders also when they no
 /// longer do, so their state shows.
 class WatchedFolderSettings extends ConsumerWidget {
@@ -41,8 +47,9 @@ class WatchedFolderSettings extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final connected =
         ref.watch(connectionControllerProvider).value is Connected;
-    final canUpload =
-        ref.watch(capabilitiesProvider).current?.upload.isAvailable == true;
+    final caps = ref.watch(capabilitiesProvider).current;
+    final canUpload = caps?.upload.isAvailable == true;
+    final accountLibrary = ref.watch(uploadLibraryProvider).value;
     if (!ref.watch(watchedFoldersSupportedProvider) || !connected) {
       return const SizedBox.shrink();
     }
@@ -62,7 +69,21 @@ class WatchedFolderSettings extends ConsumerWidget {
               tone: folder.active ? AppIconTone.primary : AppIconTone.secondary,
             ),
             title: folder.name,
-            subtitle: _subtitle(context, l10n, folder, waiting[folder.id] ?? 0),
+            subtitle: _subtitle(
+              context,
+              l10n,
+              folder,
+              waiting[folder.id] ?? 0,
+              library: switch (caps) {
+                final caps? when offersUploadLibrary(caps, folder.library) =>
+                  uploadLibraryLabel(
+                    l10n,
+                    caps,
+                    folder.library ?? accountLibrary,
+                  ),
+                _ => null,
+              },
+            ),
             trailing: AppListTrailing.widget(
               Row(
                 mainAxisSize: MainAxisSize.min,
@@ -79,7 +100,7 @@ class WatchedFolderSettings extends ConsumerWidget {
                         ),
                       ),
                     ),
-                  _actions(context, ref, l10n, folder),
+                  _actions(context, ref, l10n, folder, caps, accountLibrary),
                 ],
               ),
             ),
@@ -103,6 +124,8 @@ class WatchedFolderSettings extends ConsumerWidget {
     WidgetRef ref,
     AppLocalizations l10n,
     WatchedFolder folder,
+    Capabilities? caps,
+    UploadLibrary? accountLibrary,
   ) => AppActionMenuButton<_FolderAction>(
     tooltip: l10n.watchedFolderActions,
     options: [
@@ -130,6 +153,12 @@ class WatchedFolderSettings extends ConsumerWidget {
           label: l10n.watchedFolderAllowMetered,
           icon: Icons.signal_cellular_alt,
         ),
+      if (caps != null && offersUploadLibrary(caps, folder.library))
+        AppMenuOption(
+          value: _FolderAction.library,
+          label: l10n.watchedFolderLibraryMenu,
+          icon: Icons.folder_copy_outlined,
+        ),
       AppMenuOption(
         value: _FolderAction.deviceTag,
         label: l10n.watchedFolderDeviceTagMenu,
@@ -152,6 +181,13 @@ class WatchedFolderSettings extends ConsumerWidget {
         ref
             .read(watchedFoldersProvider.notifier)
             .setAllowMetered(folder.id, allow: false),
+      _FolderAction.library => _chooseLibrary(
+        context,
+        ref,
+        folder,
+        caps!,
+        accountLibrary,
+      ),
       _FolderAction.deviceTag => _editDeviceTag(context, ref, folder),
       _FolderAction.remove => _remove(context, ref, folder),
     }),
@@ -173,8 +209,9 @@ class WatchedFolderSettings extends ConsumerWidget {
     BuildContext context,
     AppLocalizations l10n,
     WatchedFolder folder,
-    int waiting,
-  ) {
+    int waiting, {
+    String? library,
+  }) {
     final state = switch ((folder.problem, folder.paused)) {
       (WatchedFolderProblem.notReachable, _) =>
         l10n.watchedFolderStateNotReachable,
@@ -204,6 +241,7 @@ class WatchedFolderSettings extends ConsumerWidget {
       network,
       lastRun,
       if (waiting > 0) l10n.watchedFolderWaitingFiles(waiting),
+      if (library != null) l10n.watchedFolderLibrary(library),
       ?tag,
     ].reduce(l10n.watchedFolderJoin);
   }
@@ -333,6 +371,55 @@ class WatchedFolderSettings extends ConsumerWidget {
     showAppSnackBar(messenger, switch (choice.tag) {
       final tag? => l10n.watchedFolderTagOn(folder.name, tag.name),
       null => l10n.watchedFolderTagOff(folder.name),
+    });
+  }
+
+  /// Lets the user choose the Library of [folder]: As in the Account
+  /// (naming the Account's upload Library), or one of the Libraries they
+  /// may upload to, and keeps it. A Library no longer available stays
+  /// listed while chosen, but cannot be chosen again.
+  static Future<void> _chooseLibrary(
+    BuildContext context,
+    WidgetRef ref,
+    WatchedFolder folder,
+    Capabilities caps,
+    UploadLibrary? accountLibrary,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final byLabel = <String, UploadLibrary>{
+      for (final l in caps.uploadLibraries)
+        l.name: UploadLibrary(id: l.id, name: l.name),
+    };
+    final own = folder.library;
+    final ownLabel = own == null ? null : uploadLibraryLabel(l10n, caps, own);
+    final picked = await showAppBottomSheet<Set<String>>(
+      context,
+      builder: (context, scroll) => AppOptionPickerSheet(
+        title: l10n.watchedFolderLibraryTitle(folder.name),
+        searchHint: l10n.watchedFolderLibrarySearch,
+        options: [
+          ...byLabel.keys,
+          if (ownLabel != null && !byLabel.containsKey(ownLabel)) ownLabel,
+        ],
+        selected: {?ownLabel},
+        noneLabel: l10n.watchedFolderLibraryAccount(
+          uploadLibraryLabel(l10n, caps, accountLibrary),
+        ),
+        scroll: scroll,
+      ),
+    );
+    if (picked == null) return;
+    final chosen = picked.isEmpty ? null : byLabel[picked.single];
+    // The one no longer available, picked again: nothing changes.
+    if (picked.isNotEmpty && chosen == null) return;
+    if (chosen?.id == own?.id) return;
+    await ref
+        .read(watchedFoldersProvider.notifier)
+        .setLibrary(folder.id, chosen);
+    showAppSnackBar(messenger, switch (chosen) {
+      final library? => l10n.watchedFolderLibrarySet(folder.name, library.name),
+      null => l10n.watchedFolderLibraryFollowsAccount(folder.name),
     });
   }
 

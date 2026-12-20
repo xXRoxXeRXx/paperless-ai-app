@@ -805,5 +805,15 @@
   "watchedFolderJoin": "{first} · {second}",
   "watchedFolderAccessRestored": "“{name}” está sendo monitorada novamente",
   "watchedFolderPickSameFolder": "Escolha “{name}” para conceder acesso novamente",
-  "watchedFolderWaitingFiles": "{count, plural, one{1 arquivo aguardando} other{{count} arquivos aguardando}}"
+  "watchedFolderWaitingFiles": "{count, plural, one{1 arquivo aguardando} other{{count} arquivos aguardando}}",
+  "watchedFolderLibraryMenu": "Biblioteca",
+  "watchedFolderLibraryTitle": "Biblioteca de “{folder}”",
+  "watchedFolderLibrarySearch": "Pesquisar bibliotecas",
+  "watchedFolderLibraryAccount": "Como na conta ({library})",
+  "watchedFolderLibrary": "Biblioteca: {library}",
+  "watchedFolderLibrarySet": "Os envios de “{folder}” vão para {library}",
+  "watchedFolderLibraryFollowsAccount": "Os envios de “{folder}” seguem a biblioteca de envio da conta",
+  "watchedFolderLibraryUnavailableTitle": "Biblioteca não está mais disponível",
+  "watchedFolderLibraryUnavailableBody": "Os arquivos de “{folder}” agora vão para a biblioteca padrão da instância: {library} não está mais disponível. Escolha outra biblioteca nas Configurações.",
+  "watchedFolderLibraryUnavailableBodyLocked": "Os arquivos de uma pasta monitorada agora vão para a biblioteca padrão da instância: a biblioteca dela não está mais disponível. Escolha outra biblioteca nas Configurações."
 }

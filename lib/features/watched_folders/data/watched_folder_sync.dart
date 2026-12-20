@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import '../../../core/background/app_locks.dart';
 import '../../../core/upload/folder_access.dart';
 import '../../../core/upload/upload_file.dart';
+import '../../../core/upload/upload_library_store.dart';
 import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/watched_folder_store.dart';
 import 'instance_file_lookup.dart';
@@ -20,8 +21,14 @@ abstract interface class WatchedUploadQueue {
   /// queue, also one already on the Instance (see `queuedWatchedHashesIn`).
   Future<Set<String>> queuedHashes();
 
-  /// Queues [files] for upload, each with its origin.
-  Future<void> enqueue(List<(UploadFile, UploadOrigin)> files);
+  /// Queues [files] for upload, each with its origin. [libraries] holds
+  /// the own upload Library of each Watched Folder that has one, by the
+  /// folder's id: its files go there. The files of the other folders go
+  /// to the Account's upload Library.
+  Future<void> enqueue(
+    List<(UploadFile, UploadOrigin)> files, {
+    Map<String, UploadLibrary> libraries = const {},
+  });
 }
 
 /// What one sync did.
@@ -176,6 +183,17 @@ class WatchedFolderSync {
         : f.copyWith(deviceTag: tag),
   );
 
+  /// Sends the files the folder [folderId] queues from now on to
+  /// [library], or back to the Account's upload Library with null. Files
+  /// already queued keep the Library they were queued with.
+  Future<void> setLibrary(String folderId, UploadLibrary? library) =>
+      _updateFolder(
+        folderId,
+        (f) => library == null
+            ? f.copyWith(clearLibrary: true, libraryAlerted: false)
+            : f.copyWith(library: library, libraryAlerted: false),
+      );
+
   /// Pauses the folder [folderId], keeping its setup, or resumes it. Resuming
   /// also clears a pause the app made (lost upload Capabilities, a rejected
   /// credential): the user resumes once that is fixed. A folder that is not
@@ -287,7 +305,12 @@ class WatchedFolderSync {
 
     final notAsked = await _leaveOutHeld(files, deadline: deadline);
     if (notAsked.isNotEmpty) complete = false;
-    if (files.isNotEmpty) await _queue.enqueue(files);
+    if (files.isNotEmpty) {
+      await _queue.enqueue(
+        files,
+        libraries: {for (final f in state.folders) f.id: ?f.library},
+      );
+    }
     await _markSynced(lookedThrough.difference(notAsked));
     return WatchedFolderSyncResult(
       queued: files.length,

@@ -805,5 +805,15 @@
   "watchedFolderJoin": "{first} · {second}",
   "watchedFolderAccessRestored": "“{name}” wordt weer gevolgd",
   "watchedFolderPickSameFolder": "Kies “{name}” om opnieuw toegang te verlenen",
-  "watchedFolderWaitingFiles": "{count, plural, one{1 bestand in de wachtrij} other{{count} bestanden in de wachtrij}}"
+  "watchedFolderWaitingFiles": "{count, plural, one{1 bestand in de wachtrij} other{{count} bestanden in de wachtrij}}",
+  "watchedFolderLibraryMenu": "Bibliotheek",
+  "watchedFolderLibraryTitle": "Bibliotheek van “{folder}”",
+  "watchedFolderLibrarySearch": "Bibliotheken zoeken",
+  "watchedFolderLibraryAccount": "Zoals in het account ({library})",
+  "watchedFolderLibrary": "Bibliotheek: {library}",
+  "watchedFolderLibrarySet": "Uploads uit “{folder}” gaan naar {library}",
+  "watchedFolderLibraryFollowsAccount": "Uploads uit “{folder}” volgen de uploadbibliotheek van het account",
+  "watchedFolderLibraryUnavailableTitle": "Bibliotheek niet meer beschikbaar",
+  "watchedFolderLibraryUnavailableBody": "Bestanden uit “{folder}” gaan nu naar de standaardbibliotheek van de instantie: {library} is niet meer beschikbaar. Kies een andere bibliotheek in Instellingen.",
+  "watchedFolderLibraryUnavailableBodyLocked": "Bestanden uit een gevolgde map gaan nu naar de standaardbibliotheek van de instantie: de bibliotheek ervan is niet meer beschikbaar. Kies een andere bibliotheek in Instellingen."
 }

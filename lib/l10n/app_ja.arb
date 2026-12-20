@@ -805,5 +805,15 @@
   "watchedFolderJoin": "{first} · {second}",
   "watchedFolderAccessRestored": "「{name}」の監視を再開しました",
   "watchedFolderPickSameFolder": "アクセスを再度許可するには「{name}」を選択してください",
-  "watchedFolderWaitingFiles": "{count, plural, other{{count} 件のファイルが待機中}}"
+  "watchedFolderWaitingFiles": "{count, plural, other{{count} 件のファイルが待機中}}",
+  "watchedFolderLibraryMenu": "ライブラリ",
+  "watchedFolderLibraryTitle": "「{folder}」のライブラリ",
+  "watchedFolderLibrarySearch": "ライブラリを検索",
+  "watchedFolderLibraryAccount": "アカウントと同じ（{library}）",
+  "watchedFolderLibrary": "ライブラリ: {library}",
+  "watchedFolderLibrarySet": "「{folder}」からのアップロードは {library} に送られます",
+  "watchedFolderLibraryFollowsAccount": "「{folder}」からのアップロードはアカウントのアップロード先ライブラリに従います",
+  "watchedFolderLibraryUnavailableTitle": "ライブラリを利用できなくなりました",
+  "watchedFolderLibraryUnavailableBody": "「{folder}」のファイルはインスタンスの既定ライブラリに送られます。{library} は利用できなくなりました。設定で別のライブラリを選んでください。",
+  "watchedFolderLibraryUnavailableBodyLocked": "監視フォルダーのファイルはインスタンスの既定ライブラリに送られます。そのライブラリは利用できなくなりました。設定で別のライブラリを選んでください。"
 }

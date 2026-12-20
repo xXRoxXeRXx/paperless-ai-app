@@ -7,6 +7,7 @@ import '../../../core/clock/now.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/upload/folder_access.dart';
+import '../../../core/upload/upload_library_store.dart';
 import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/watched_folder_store.dart';
 import '../../upload/presentation/upload_controller.dart';
@@ -29,8 +30,10 @@ class _UploadControllerQueue implements WatchedUploadQueue {
   Future<Set<String>> queuedHashes() => _controller.queuedWatchedHashes();
 
   @override
-  Future<void> enqueue(List<(UploadFile, UploadOrigin)> files) =>
-      _controller.enqueueFromWatchedFolders(files);
+  Future<void> enqueue(
+    List<(UploadFile, UploadOrigin)> files, {
+    Map<String, UploadLibrary> libraries = const {},
+  }) => _controller.enqueueFromWatchedFolders(files, libraries: libraries);
 }
 
 /// The Watched Folder sync of the active Account, queueing into its upload
@@ -147,6 +150,12 @@ class WatchedFoldersController extends AsyncNotifier<List<WatchedFolder>> {
   /// See [WatchedFolderSync.setDeviceTag].
   Future<void> setDeviceTag(String folderId, DeviceTag? tag) async {
     await _sync.setDeviceTag(folderId, tag);
+    await _reload();
+  }
+
+  /// See [WatchedFolderSync.setLibrary].
+  Future<void> setLibrary(String folderId, UploadLibrary? library) async {
+    await _sync.setLibrary(folderId, library);
     await _reload();
   }
 

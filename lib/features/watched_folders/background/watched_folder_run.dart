@@ -280,6 +280,9 @@ class WatchedFolderRun {
         onProgress: progress.show,
       );
       failing.addAll(result.failing);
+      for (final folder in result.unavailableLibraries) {
+        await _alert((a) => a.libraryUnavailable(folder));
+      }
       return WatchedFolderRunResult(
         queued: synced.queued,
         sent: result.sent,

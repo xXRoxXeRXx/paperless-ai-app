@@ -34,6 +34,15 @@ class UploadSendProgress {
 /// [UploadItem.failedRunsToNotify] background runs in a row.
 typedef FailingUpload = ({String fileName, String folderName});
 
+/// A Watched Folder whose own upload Library is no longer available
+/// (deleted, or no write access), so its files now go to the Instance's
+/// default Library.
+typedef UnavailableFolderLibrary = ({
+  String folderId,
+  String folderName,
+  String libraryName,
+});
+
 /// What one [UploadQueueSender.send] did.
 class UploadSendResult {
   const UploadSendResult({
@@ -42,6 +51,7 @@ class UploadSendResult {
     this.left = 0,
     this.busy = false,
     this.failing = const [],
+    this.unavailableLibraries = const [],
   });
 
   /// Files the Instance took (stored, handed on or already there).
@@ -60,6 +70,10 @@ class UploadSendResult {
   /// The files that have now failed in [UploadItem.failedRunsToNotify]
   /// runs in a row: the user is told about them once.
   final List<FailingUpload> failing;
+
+  /// The Watched Folders whose own upload Library has now been found no
+  /// longer available: the user is told about each once.
+  final List<UnavailableFolderLibrary> unavailableLibraries;
 }
 
 /// Sends one Account's saved upload queue without the app's UI: the
@@ -134,6 +148,7 @@ class UploadQueueSender {
       var sent = 0;
       var failed = 0;
       final failing = <FailingUpload>[];
+      final unavailable = <UnavailableFolderLibrary>[];
       for (final (index, id) in ids.indexed) {
         if (deadline != null && !_now().isBefore(deadline)) {
           return UploadSendResult(
@@ -141,6 +156,7 @@ class UploadQueueSender {
             failed: failed,
             left: ids.length - index,
             failing: failing,
+            unavailableLibraries: unavailable,
           );
         }
         onProgress?.call(UploadSendProgress(sent: index, total: ids.length));
@@ -152,6 +168,7 @@ class UploadQueueSender {
             UploadSendProgress(sent: index, total: ids.length, current: share),
           ),
           onFailing: failing.add,
+          onLibraryUnavailable: unavailable.add,
         );
         switch (outcome) {
           case _SendOutcome.sent:
@@ -162,7 +179,12 @@ class UploadQueueSender {
         }
       }
       onProgress?.call(UploadSendProgress(sent: ids.length, total: ids.length));
-      return UploadSendResult(sent: sent, failed: failed, failing: failing);
+      return UploadSendResult(
+        sent: sent,
+        failed: failed,
+        failing: failing,
+        unavailableLibraries: unavailable,
+      );
     } finally {
       await lease.release();
       // The app may have files to send that waited for the lock.
@@ -177,6 +199,8 @@ class UploadQueueSender {
     required Capabilities? capabilities,
     required void Function(double share) onProgress,
     required void Function(FailingUpload upload) onFailing,
+    required void Function(UnavailableFolderLibrary folder)
+    onLibraryUnavailable,
   }) async {
     final stored = (await _queue.read()).where((i) => i.id == id).firstOrNull;
     if (stored == null || !_sendable(stored)) return _SendOutcome.skipped;
@@ -252,6 +276,13 @@ class UploadQueueSender {
       );
     }
     if (kept) _countFailing(done, onFailing);
+    if (sentToDefault != null) {
+      await _noteFolderLibrary(
+        done,
+        sentToDefault: sentToDefault,
+        onUnavailable: onLibraryUnavailable,
+      );
+    }
     return done.reachedInstance ? _SendOutcome.sent : _SendOutcome.failed;
   }
 
@@ -285,6 +316,45 @@ class UploadQueueSender {
       return failing;
     } finally {
       await lease.release();
+    }
+  }
+
+  /// Keeps on the Watched Folder [item] came from whether the folder's own
+  /// upload Library, which [item] was queued with, still takes its files.
+  /// The first file sent to the Instance's default Library in its place
+  /// ([sentToDefault]) is told through [onUnavailable], once; a file that
+  /// reached the Library again lets a later loss be told again. Nothing
+  /// for a file that follows the Account's upload Library.
+  Future<void> _noteFolderLibrary(
+    UploadItem item, {
+    required bool sentToDefault,
+    required void Function(UnavailableFolderLibrary folder) onUnavailable,
+  }) async {
+    final origin = item.origin;
+    final library = item.library;
+    if (origin == null || library == null) return;
+    if (!sentToDefault && !item.reachedInstance) return;
+    bool changes(WatchedFolder? f) =>
+        f != null &&
+        f.library?.id == library.id &&
+        f.libraryAlerted != sentToDefault;
+    if (!changes((await _watchedFolders.read()).byId(origin.folderId))) {
+      return;
+    }
+    String? toldFor;
+    await _watchedFolders.update(
+      (state) => state.updateFolder(origin.folderId, (f) {
+        if (!changes(f)) return f;
+        if (sentToDefault) toldFor = f.name;
+        return f.copyWith(libraryAlerted: sentToDefault);
+      }),
+    );
+    if (toldFor case final folderName?) {
+      onUnavailable((
+        folderId: origin.folderId,
+        folderName: folderName,
+        libraryName: library.name,
+      ));
     }
   }
 

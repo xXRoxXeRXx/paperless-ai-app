@@ -493,6 +493,63 @@ void main() {
     expect(scheduler.unmeteredOnly, isTrue);
   });
 
+  group('the Library of a folder', () {
+    testWidgets('with two writable Libraries, the menu gives the folder its '
+        'own Library, and its row names it', (tester) async {
+      instance.libraries = const [
+        FakeLibrary(id: 1, name: 'Home', role: 'editor'),
+        FakeLibrary(id: 2, name: 'Company', role: 'editor'),
+      ];
+      device.nextPick = device.addFolder('Scans');
+      await start(tester);
+      await tapAdd(tester);
+      expect(find.textContaining('Library: Instance default'), findsOneWidget);
+
+      await openActions(tester);
+      await tester.tap(find.text('Library'));
+      await tester.pumpAndSettle();
+      expect(find.text('Library of “Scans”'), findsOneWidget);
+      expect(find.text('As in the Account (Instance default)'), findsOneWidget);
+      await tester.tap(find.text('Company'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+
+      expect(store.state.folders.single.library?.id, 2);
+      expect(find.text('Uploads from “Scans” go to Company'), findsOneWidget);
+      expect(find.textContaining('Library: Company'), findsOneWidget);
+
+      await openActions(tester);
+      await tester.tap(find.text('Library'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('As in the Account (Instance default)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+
+      expect(store.state.folders.single.library, isNull);
+      expect(
+        find.text('Uploads from “Scans” follow the Account\'s upload Library'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('with a single writable Library, there is no Library to '
+        'choose', (tester) async {
+      instance.libraries = const [
+        FakeLibrary(id: 1, name: 'Home', role: 'editor'),
+        FakeLibrary(id: 2, name: 'Company', role: 'viewer'),
+      ];
+      device.nextPick = device.addFolder('Scans');
+      await start(tester);
+      await tapAdd(tester);
+
+      expect(find.textContaining('Library:'), findsNothing);
+      await openActions(tester);
+      expect(find.text('Library'), findsNothing);
+    });
+  });
+
   testWidgets('adding the first folder schedules the background job on '
       'unmetered networks; removing the last cancels it', (tester) async {
     device.nextPick = device.addFolder('Scans');

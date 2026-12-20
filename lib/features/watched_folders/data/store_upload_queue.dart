@@ -9,7 +9,8 @@ import 'watched_folder_sync.dart';
 
 /// An Account's saved upload queue as the place a sync in the background
 /// run queues files: each is staged, then added as waiting, as the app
-/// does, each with the Account's upload Library ([UploadLibraryStore]).
+/// does, each with its Watched Folder's own upload Library, or else the
+/// Account's ([UploadLibraryStore]).
 /// The app shows them once it opens, or at once when it is running
 /// ([QueueChangeSignal]).
 class StoreUploadQueue implements WatchedUploadQueue {
@@ -41,9 +42,12 @@ class StoreUploadQueue implements WatchedUploadQueue {
       queuedWatchedHashesIn(await _queue.read());
 
   @override
-  Future<void> enqueue(List<(UploadFile, UploadOrigin)> files) async {
+  Future<void> enqueue(
+    List<(UploadFile, UploadOrigin)> files, {
+    Map<String, UploadLibrary> libraries = const {},
+  }) async {
     final createdAt = _now().millisecondsSinceEpoch;
-    final library = await _readLibrary();
+    final accountLibrary = await _readLibrary();
     final added = <PersistedUploadItem>[];
     for (final (file, origin) in files) {
       final id = _ids.newItemId();
@@ -68,7 +72,7 @@ class StoreUploadQueue implements WatchedUploadQueue {
           fileLength: staged.length,
           idempotencyKey: _ids.newIdempotencyKey(),
           origin: origin,
-          library: library,
+          library: libraries[origin.folderId] ?? accountLibrary,
         ),
       );
     }

@@ -805,5 +805,15 @@
   "watchedFolderJoin": "{first} · {second}",
   "watchedFolderAccessRestored": "已恢复监控“{name}”",
   "watchedFolderPickSameFolder": "请选择“{name}”以重新授予访问权限",
-  "watchedFolderWaitingFiles": "{count, plural, other{{count} 个文件等待上传}}"
+  "watchedFolderWaitingFiles": "{count, plural, other{{count} 个文件等待上传}}",
+  "watchedFolderLibraryMenu": "文库",
+  "watchedFolderLibraryTitle": "“{folder}”的文库",
+  "watchedFolderLibrarySearch": "搜索文库",
+  "watchedFolderLibraryAccount": "与账号相同（{library}）",
+  "watchedFolderLibrary": "文库：{library}",
+  "watchedFolderLibrarySet": "来自“{folder}”的上传将进入 {library}",
+  "watchedFolderLibraryFollowsAccount": "来自“{folder}”的上传遵循账号的上传文库",
+  "watchedFolderLibraryUnavailableTitle": "文库已不可用",
+  "watchedFolderLibraryUnavailableBody": "来自“{folder}”的文件现在进入实例的默认文库：{library} 已不可用。请在“设置”中选择其他文库。",
+  "watchedFolderLibraryUnavailableBodyLocked": "来自某个监控文件夹的文件现在进入实例的默认文库：其文库已不可用。请在“设置”中选择其他文库。"
 }
