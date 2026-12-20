@@ -90,6 +90,17 @@ void main() {
       tester.getTopLeft(find.byIcon(Icons.history)).dy,
       closeTo(historyTopBefore, 0.5),
     );
+
+    // The sticky actions sit on an opaque pill: no message shows through.
+    final actionsPill = tester
+        .widgetList<Material>(
+          find.ancestor(
+            of: find.byTooltip('Filters'),
+            matching: find.byType(Material),
+          ),
+        )
+        .firstWhere((material) => material.borderRadius != null);
+    expect(actionsPill.color?.a, 1);
   });
 
   testWidgets('the answer streams in, with a progress line until text starts', (

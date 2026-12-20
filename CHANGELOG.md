@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - On phones, the Overview's three stat tiles now always sit right under the greeting; pinned Documents and pinned saved views follow below them, as on tablets.
+- The buttons at the top of the Archive Chat (menu, filters, new chat, history) now sit on a solid background, so messages scrolling beneath no longer show through them.
 
 ## [0.13.0] - 2026-12-20
 

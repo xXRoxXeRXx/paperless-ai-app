@@ -19,7 +19,8 @@ import 'chat_unavailable_view.dart';
 /// read. Explains instead of offering the chat when the Capabilities lack
 /// it (for example after the key lost the chat permission). Messages scroll
 /// edge-to-edge behind a semi-transparent status bar while the trailing
-/// actions (filters, new chat, history) stay sticky at the top right.
+/// actions (filters, new chat, history) stay sticky at the top right on an
+/// opaque pill, so messages scrolling beneath never show through them.
 class ArchiveChatScreen extends ConsumerWidget {
   const ArchiveChatScreen({super.key});
 
@@ -81,9 +82,7 @@ class ArchiveChatScreen extends ConsumerWidget {
             top: statusBarHeight + AppSpacingTokens.xs,
             start: AppSpacingTokens.xs,
             child: Material(
-              color: theme.scaffoldBackgroundColor.withValues(
-                alpha: AppOpacityTokens.statusBarScrim,
-              ),
+              color: theme.scaffoldBackgroundColor,
               borderRadius: BorderRadius.circular(AppShapeTokens.full),
               child: const AppShellMenuButton(),
             ),
@@ -92,9 +91,7 @@ class ArchiveChatScreen extends ConsumerWidget {
           top: statusBarHeight + AppSpacingTokens.xs,
           end: AppSpacingTokens.xs,
           child: Material(
-            color: theme.scaffoldBackgroundColor.withValues(
-              alpha: AppOpacityTokens.statusBarScrim,
-            ),
+            color: theme.scaffoldBackgroundColor,
             borderRadius: BorderRadius.circular(AppShapeTokens.full),
             child: Row(
               mainAxisSize: MainAxisSize.min,
