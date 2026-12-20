@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The Widget (QuickActionsWidget): one row, 4 cells wide when placed,
-     resizable down to 2 cells (Scan paper and Search Documents). It never
+     resizable down to 2 cells (the app button and Scan paper). It never
      updates on a timer: the app redraws it when its buttons change. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_description"

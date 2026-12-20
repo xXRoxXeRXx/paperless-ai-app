@@ -18,32 +18,41 @@ class QuickActionsWidgetTest {
     private fun ids(buttons: List<HomeWidgetButton>) = buttons.map { it.id }
 
     @Test
-    fun wideShowsEveryButton() {
+    fun sizeDecidesTheSlots() {
+        assertEquals(1, QuickActionsWidget.slotsFor(QuickActionsWidget.NARROW.width))
+        assertEquals(2, QuickActionsWidget.slotsFor(QuickActionsWidget.MEDIUM.width))
+        assertEquals(Int.MAX_VALUE, QuickActionsWidget.slotsFor(QuickActionsWidget.WIDE.width))
+    }
+
+    @Test
+    fun wideShowsEveryAction() {
         assertEquals(
             listOf("scanPaper", "uploadFile", "searchDocuments", "archiveChat"),
-            ids(QuickActionsWidget.buttonsFor(all, wide = true)),
+            ids(QuickActionsWidget.actionsFor(all, Int.MAX_VALUE)),
         )
     }
 
     @Test
-    fun narrowShowsScanAndSearch() {
-        assertEquals(
-            listOf("scanPaper", "searchDocuments"),
-            ids(QuickActionsWidget.buttonsFor(all, wide = false)),
-        )
+    fun mediumShowsScanAndSearch() {
+        assertEquals(listOf("scanPaper", "searchDocuments"), ids(QuickActionsWidget.actionsFor(all, 2)))
     }
 
     @Test
-    fun narrowWithoutUploadShowsSearchOnly() {
+    fun narrowShowsScan() {
+        assertEquals(listOf("scanPaper"), ids(QuickActionsWidget.actionsFor(all, 1)))
+    }
+
+    @Test
+    fun withoutUploadSearchComesFirst() {
         val readOnly = HomeWidgetContent(listOf(button("searchDocuments"), button("archiveChat")), openApp)
-        assertEquals(listOf("searchDocuments"), ids(QuickActionsWidget.buttonsFor(readOnly, wide = false)))
+        assertEquals(listOf("searchDocuments"), ids(QuickActionsWidget.actionsFor(readOnly, 1)))
+        assertEquals(listOf("searchDocuments", "archiveChat"), ids(QuickActionsWidget.actionsFor(readOnly, 2)))
     }
 
     @Test
-    fun withoutActionsOnlyOpenApp() {
+    fun signedOutHasNoActions() {
         val signedOut = HomeWidgetContent(emptyList(), openApp)
-        assertEquals(listOf(openApp), QuickActionsWidget.buttonsFor(signedOut, wide = true))
-        assertEquals(listOf(openApp), QuickActionsWidget.buttonsFor(signedOut, wide = false))
+        assertEquals(emptyList<HomeWidgetButton>(), QuickActionsWidget.actionsFor(signedOut, Int.MAX_VALUE))
     }
 
     @Test
