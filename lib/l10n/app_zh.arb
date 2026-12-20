@@ -111,6 +111,7 @@
   "errorInvalidApiToken": "此 API 令牌无效。请从您的 Paperless-ngx 个人资料中重新复制。",
   "errorInvalidApiKey": "此 API 密钥无效。请在 Paperless-AI 的“设置”>“API 密钥”中检查。",
   "errorSsoCancelled": "已取消登录。",
+  "errorSsoNeedsHttps": "通过明文 http 的单点登录仅适用于实例的 IP 地址，因为浏览器可能会通过互联网访问此名称。请使用 https://、IP 地址或其他登录方式。",
   "errorSsoProvider": "身份提供商登录失败（{code}）。请重试。",
   "errorSsoExpired": "登录超时或已被使用。请重试。",
   "errorSsoRefused": "登录被拒绝：{reason}",

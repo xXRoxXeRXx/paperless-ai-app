@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -71,28 +72,64 @@ Future<List<InternetAddress>> _systemLookup(String host) async {
   return InternetAddress.lookup(host);
 }
 
+/// How long an attempt runs alone before the next address is tried as
+/// well, as Dart's own `Socket.startConnect` staggers them.
+const _stagger = Duration(milliseconds: 250);
+
 /// Connects to the first local address of [host] that answers, IPv4
-/// first. The lookup runs inside the connection, so the client's
-/// connection timeout covers it.
+/// first. A further address is tried once the one before failed or after
+/// [_stagger], so an address that never answers (a home LAN address while
+/// away, next to the VPN address) does not use up the whole connection
+/// timeout. The first socket wins; the other attempts are cancelled. The
+/// lookup runs inside the connection, so the client's connection timeout
+/// covers it.
 ConnectionTask<Socket> _connectLocal(String host, int port, HostLookup lookup) {
-  ConnectionTask<Socket>? attempt;
+  final attempts = <ConnectionTask<Socket>>[];
+  final winner = Completer<Socket>();
   var cancelled = false;
+
+  void cancelAttempts() {
+    for (final attempt in attempts) {
+      attempt.cancel();
+    }
+  }
 
   Future<Socket> connect() async {
     final local = (await lookup(host)).where(isLocalAddress).toList()
       ..sort((a, b) => _family(a).compareTo(_family(b)));
     if (local.isEmpty) throw const InsecureUrlError();
-    Object? lastError;
+    var pending = local.length;
+
     for (final address in local) {
-      if (cancelled) break;
-      try {
-        final task = attempt = await Socket.startConnect(address, port);
-        return await task.socket;
-      } on SocketException catch (e) {
-        lastError = e;
-      }
+      if (cancelled || winner.isCompleted) break;
+      final failed = Completer<void>();
+      unawaited(() async {
+        try {
+          final task = await Socket.startConnect(address, port);
+          attempts.add(task);
+          if (cancelled || winner.isCompleted) task.cancel();
+          final socket = await task.socket;
+          if (winner.isCompleted) {
+            socket.destroy();
+          } else {
+            winner.complete(socket);
+            cancelAttempts();
+          }
+        } catch (e) {
+          if (--pending == 0 && !winner.isCompleted) winner.completeError(e);
+          failed.complete();
+        }
+      }());
+      await Future.any([
+        Future<void>.delayed(_stagger),
+        failed.future,
+        winner.future.then<void>((_) {}, onError: (Object _) {}),
+      ]);
     }
-    throw lastError ?? const SocketException('Connection cancelled');
+    if (cancelled && !winner.isCompleted) {
+      winner.completeError(const SocketException('Connection cancelled'));
+    }
+    return winner.future;
   }
 
   // HttpClient listens a moment later: an early failure, such as a host
@@ -100,7 +137,7 @@ ConnectionTask<Socket> _connectLocal(String host, int port, HostLookup lookup) {
   final socket = connect()..then<void>((_) {}, onError: (Object _) {});
   return ConnectionTask.fromSocket(socket, () {
     cancelled = true;
-    attempt?.cancel();
+    cancelAttempts();
   });
 }
 

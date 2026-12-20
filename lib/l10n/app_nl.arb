@@ -111,6 +111,7 @@
   "errorInvalidApiToken": "Dit API-token is niet geldig. Kopieer het opnieuw vanuit je Paperless-ngx-profiel.",
   "errorInvalidApiKey": "Deze API-sleutel is niet geldig. Controleer de sleutel in Paperless-AI onder Instellingen, API-sleutels.",
   "errorSsoCancelled": "Het inloggen is geannuleerd.",
+  "errorSsoNeedsHttps": "Single sign-on via onversleuteld http werkt alleen met het IP-adres van de instantie, omdat de browser deze naam via internet zou kunnen bereiken. Gebruik https://, het IP-adres of een andere manier van inloggen.",
   "errorSsoProvider": "Het inloggen bij je provider is mislukt ({code}). Probeer het opnieuw.",
   "errorSsoExpired": "Het inloggen duurde te lang of is al gebruikt. Probeer het opnieuw.",
   "errorSsoRefused": "Het inloggen is geweigerd: {reason}",

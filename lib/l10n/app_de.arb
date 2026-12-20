@@ -111,6 +111,7 @@
   "errorInvalidApiToken": "Dieses API-Token ist ungültig. Kopiere es erneut aus deinem Paperless-ngx-Profil.",
   "errorInvalidApiKey": "Dieser API-Schlüssel ist ungültig. Prüfe ihn in Paperless-AI unter Einstellungen, API-Schlüssel.",
   "errorSsoCancelled": "Die Anmeldung wurde abgebrochen.",
+  "errorSsoNeedsHttps": "Single Sign-on über unverschlüsseltes http geht nur mit der IP-Adresse der Instanz, weil der Browser diesen Namen über das Internet erreichen könnte. Verwende https://, die IP-Adresse oder eine andere Anmeldung.",
   "errorSsoProvider": "Die Anmeldung bei deinem Anbieter hat nicht geklappt ({code}). Versuche es erneut.",
   "errorSsoExpired": "Die Anmeldung hat zu lange gedauert oder wurde schon verwendet. Versuche es erneut.",
   "errorSsoRefused": "Die Anmeldung wurde abgelehnt: {reason}",

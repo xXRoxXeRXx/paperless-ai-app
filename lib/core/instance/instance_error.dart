@@ -144,6 +144,14 @@ final class SsoCancelledError extends InstanceError {
   const SsoCancelledError();
 }
 
+/// Single sign-on in the system browser is refused for a plain HTTP
+/// Instance reached by a name: the browser resolves the name on its own,
+/// perhaps through public DNS, so the app's local network check cannot
+/// cover it (ADR 0009). An IP address or HTTPS works.
+final class SsoNeedsHttpsError extends InstanceError {
+  const SsoNeedsHttpsError();
+}
+
 /// The identity provider refused the single sign-on, or answered in a way
 /// that does not fit it (such as a callback for another sign-in). [code]
 /// is the OAuth `error`, for example `access_denied` or `invalid_client`;

@@ -279,6 +279,38 @@ void main() {
       );
     });
 
+    // ADR 0009: the browser resolves a name on its own, outside the app's
+    // local network check, so it never opens plain http by name.
+    test('plain http by name does not open the browser', () async {
+      await flow().submitUrl(
+        'http://paperless.tail1234.ts.net',
+        allowLocalHttp: true,
+      );
+
+      expect(await flow().submitAppSso(), isFalse);
+
+      expect(
+        state(),
+        isA<SignInStep>().having(
+          (s) => s.requestError,
+          'requestError',
+          isA<SsoNeedsHttpsError>(),
+        ),
+      );
+      expect(browser.opened, isEmpty);
+    });
+
+    test('plain http by IP address opens the browser', () async {
+      await flow().submitUrl('http://192.168.1.5:8000', allowLocalHttp: true);
+
+      expect(await flow().submitAppSso(), isTrue);
+
+      expect(
+        browser.opened.single.toString(),
+        startsWith('http://192.168.1.5:8000/'),
+      );
+    });
+
     test('a callback of another sign-in is refused', () async {
       browser.forgedState = 'someone-else';
       await flow().submitUrl(FakeInstance.baseUrl);

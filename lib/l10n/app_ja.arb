@@ -111,6 +111,7 @@
   "errorInvalidApiToken": "この API トークンは無効です。Paperless-ngx のプロフィールからもう一度コピーしてください。",
   "errorInvalidApiKey": "この API キーは無効です。Paperless-AI の「設定」＞「API キー」で確認してください。",
   "errorSsoCancelled": "サインインがキャンセルされました。",
+  "errorSsoNeedsHttps": "暗号化されていない http でのシングルサインオンは、インスタンスの IP アドレスでのみ使用できます。ブラウザがこの名前にインターネット経由で接続する恐れがあるためです。https://、IP アドレス、または別のサインイン方法を使用してください。",
   "errorSsoProvider": "プロバイダーでのサインインに失敗しました（{code}）。もう一度お試しください。",
   "errorSsoExpired": "サインインがタイムアウトしたか、すでに使用されています。もう一度お試しください。",
   "errorSsoRefused": "サインインが拒否されました: {reason}",

@@ -111,6 +111,7 @@
   "errorInvalidApiToken": "Ten token API jest nieprawidłowy. Skopiuj go ponownie ze swojego profilu Paperless-ngx.",
   "errorInvalidApiKey": "Ten klucz API jest nieprawidłowy. Sprawdź go w Paperless-AI w Ustawieniach, Klucze API.",
   "errorSsoCancelled": "Logowanie zostało anulowane.",
+  "errorSsoNeedsHttps": "Logowanie jednokrotne przez zwykłe http działa tylko z adresem IP instancji, ponieważ przeglądarka mogłaby połączyć się z tą nazwą przez internet. Użyj https://, adresu IP lub innego sposobu logowania.",
   "errorSsoProvider": "Logowanie u dostawcy nie powiodło się ({code}). Spróbuj ponownie.",
   "errorSsoExpired": "Logowanie trwało zbyt długo lub zostało już użyte. Spróbuj ponownie.",
   "errorSsoRefused": "Logowanie zostało odrzucone: {reason}",

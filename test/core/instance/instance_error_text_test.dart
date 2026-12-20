@@ -126,6 +126,22 @@ void main() {
     );
   });
 
+  test('says single sign-on over plain http needs an IP address', () {
+    expect(
+      instanceErrorText(en, const SsoNeedsHttpsError()),
+      "Single sign-on over unencrypted http only works with the Instance's "
+      'IP address, because the browser could reach this name over the '
+      'internet. Use https://, the IP address, or another way to sign in.',
+    );
+    expect(
+      instanceErrorText(de, const SsoNeedsHttpsError()),
+      'Single Sign-on über unverschlüsseltes http geht nur mit der '
+      'IP-Adresse der Instanz, weil der Browser diesen Namen über das '
+      'Internet erreichen könnte. Verwende https://, die IP-Adresse oder '
+      'eine andere Anmeldung.',
+    );
+  });
+
   test('names the switch that allows local http', () {
     expect(
       instanceErrorText(en, const LocalHttpNotAllowedError()),

@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On iOS, the app only reads shared files from the folder its Share Extension copies them into. A share that points at any other file on the device, such as one of the app's own files, is reported as unreadable instead of being uploaded.
 
 ### Changed
-- Allow local HTTP now works with any address that leads into your home network or VPN, such as a Tailscale name like `nas.tail1234.ts.net`, a NetBird or ZeroTier name, or your own domain that points to a home network address. The app checks the address it actually connects to instead of the name. An address that leads to the internet still needs HTTPS: the app refuses it before sending anything (#288).
+- Allow local HTTP now works with any address that leads into your home network or VPN, such as a Tailscale name like `nas.tail1234.ts.net`, a NetBird or ZeroTier name, or your own domain that points to a home network address. The app checks the address it actually connects to instead of the name. An address that leads to the internet still needs HTTPS: the app refuses it before sending anything. Single sign-on over plain http works only with the Instance's IP address, because the browser looks up names on its own (#288).
 
 ### Fixed
 - Downloading many selected documents as a ZIP archive no longer risks the app being ended on Android: the archive is saved straight from the device's storage instead of being read into memory first. On iOS, which still needs it in memory, an archive larger than 256 MiB is not saved; the app says so and asks you to select fewer documents.

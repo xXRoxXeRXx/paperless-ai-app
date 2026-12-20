@@ -111,6 +111,7 @@
   "errorInvalidApiToken": "Questo token API non è valido. Copialo di nuovo dal tuo profilo Paperless-ngx.",
   "errorInvalidApiKey": "Questa chiave API non è valida. Controllala in Paperless-AI in Impostazioni, Chiavi API.",
   "errorSsoCancelled": "L'accesso è stato annullato.",
+  "errorSsoNeedsHttps": "Il Single Sign-On tramite http non crittografato funziona solo con l'indirizzo IP dell'istanza, perché il browser potrebbe raggiungere questo nome tramite internet. Usa https://, l'indirizzo IP o un altro metodo di accesso.",
   "errorSsoProvider": "L'accesso tramite il tuo provider non è riuscito ({code}). Riprova.",
   "errorSsoExpired": "L'accesso ha richiesto troppo tempo o è già stato usato. Riprova.",
   "errorSsoRefused": "L'accesso è stato rifiutato: {reason}",

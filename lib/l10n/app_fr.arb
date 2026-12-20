@@ -111,6 +111,7 @@
   "errorInvalidApiToken": "Ce jeton API n'est pas valide. Copiez-le à nouveau depuis votre profil Paperless-ngx.",
   "errorInvalidApiKey": "Cette clé API n'est pas valide. Vérifiez-la dans Paperless-AI sous Paramètres, Clés API.",
   "errorSsoCancelled": "La connexion a été annulée.",
+  "errorSsoNeedsHttps": "L'authentification unique via http en clair ne fonctionne qu'avec l'adresse IP de l'instance, car le navigateur pourrait joindre ce nom via Internet. Utilisez https://, l'adresse IP ou un autre moyen de connexion.",
   "errorSsoProvider": "La connexion auprès de votre fournisseur a échoué ({code}). Réessayez.",
   "errorSsoExpired": "La connexion a pris trop de temps ou a déjà été utilisée. Réessayez.",
   "errorSsoRefused": "La connexion a été refusée : {reason}",

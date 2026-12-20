@@ -111,6 +111,7 @@
   "errorInvalidApiToken": "Este token de API não é válido. Copie-o novamente do seu perfil no Paperless-ngx.",
   "errorInvalidApiKey": "Esta chave de API não é válida. Verifique-a no Paperless-AI em Configurações, Chaves de API.",
   "errorSsoCancelled": "O login foi cancelado.",
+  "errorSsoNeedsHttps": "O login único por http sem criptografia só funciona com o endereço IP da instância, pois o navegador poderia acessar este nome pela internet. Use https://, o endereço IP ou outra forma de entrar.",
   "errorSsoProvider": "O login no seu provedor não funcionou ({code}). Tente novamente.",
   "errorSsoExpired": "O login demorou demais ou já foi usado. Tente novamente.",
   "errorSsoRefused": "O login foi recusado: {reason}",

@@ -120,6 +120,31 @@ void main() {
       instance.close();
     });
 
+    // A home LAN address that cannot be reached while away must not use up
+    // the connection timeout before the VPN address is tried.
+    test(
+      'is reached over a later address when the first never answers',
+      () async {
+        final instance = InstanceClient(
+          url: InstanceUrl.parse(
+            'http://nas.example.com:${server.port}',
+            allowLocalHttp: true,
+          ),
+          apiKey: 'key',
+          httpAdapter: localNetworkHttpAdapter(
+            lookup: (_) async => [
+              InternetAddress('10.255.255.1'),
+              InternetAddress('127.0.0.1'),
+            ],
+          ),
+          timeout: const Duration(seconds: 2),
+        );
+
+        expect(await instance.getJson('/api/session'), {'ok': true});
+        instance.close();
+      },
+    );
+
     test('gets the local network check without an adapter', () async {
       final local = InstanceClient(
         url: InstanceUrl.parse(

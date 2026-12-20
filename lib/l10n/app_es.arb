@@ -111,6 +111,7 @@
   "errorInvalidApiToken": "Este token de API no es válido. Cópialo de nuevo desde tu perfil de Paperless-ngx.",
   "errorInvalidApiKey": "Esta clave de API no es válida. Compruébala en Paperless-AI en Ajustes, Claves de API.",
   "errorSsoCancelled": "Se canceló el inicio de sesión.",
+  "errorSsoNeedsHttps": "El inicio de sesión único por http sin cifrar solo funciona con la dirección IP de la instancia, porque el navegador podría llegar a este nombre a través de internet. Usa https://, la dirección IP u otra forma de iniciar sesión.",
   "errorSsoProvider": "El inicio de sesión en tu proveedor no funcionó ({code}). Inténtalo de nuevo.",
   "errorSsoExpired": "El inicio de sesión tardó demasiado o ya se usó. Inténtalo de nuevo.",
   "errorSsoRefused": "Se rechazó el inicio de sesión: {reason}",

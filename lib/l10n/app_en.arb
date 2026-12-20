@@ -492,6 +492,10 @@
   "@errorSsoCancelled": {
     "description": "Error: the user closed the browser during single sign-on."
   },
+  "errorSsoNeedsHttps": "Single sign-on over unencrypted http only works with the Instance's IP address, because the browser could reach this name over the internet. Use https://, the IP address, or another way to sign in.",
+  "@errorSsoNeedsHttps": {
+    "description": "Error: single sign-on in the browser is refused for a plain http Instance reached by a name instead of an IP address."
+  },
   "errorSsoProvider": "The sign-in at your provider did not work ({code}). Try again.",
   "@errorSsoProvider": {
     "description": "Error: the identity provider refused or broke off the single sign-on; code is the OAuth error code.",

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'instance_client.dart';
 import 'instance_error.dart';
 import 'paperless_ngx_sso.dart' show SsoPkce, ssoRedirectUri;
@@ -159,15 +161,24 @@ class InstanceAuth {
   /// signs the user in at its provider, asks them to confirm the app
   /// named [deviceName], and sends the browser back to [ssoRedirectUri]
   /// with a one-time code and [SsoPkce.state].
-  Uri appSsoUrl({required SsoPkce pkce, required String deviceName}) =>
-      _client.url.resolve('/api/auth/oidc/login', {
-        'app': '1',
-        'redirect_uri': ssoRedirectUri,
-        'code_challenge': pkce.challenge,
-        'code_challenge_method': 'S256',
-        'state': pkce.state,
-        'device_name': deviceName,
-      });
+  ///
+  /// Throws [SsoNeedsHttpsError] for a plain HTTP Instance reached by a
+  /// name: the browser resolves it on its own, outside the app's local
+  /// network check (ADR 0009). An IP address is opened as it is.
+  Uri appSsoUrl({required SsoPkce pkce, required String deviceName}) {
+    final url = _client.url;
+    if (url.isPlainHttp && InternetAddress.tryParse(url.uri.host) == null) {
+      throw const SsoNeedsHttpsError();
+    }
+    return url.resolve('/api/auth/oidc/login', {
+      'app': '1',
+      'redirect_uri': ssoRedirectUri,
+      'code_challenge': pkce.challenge,
+      'code_challenge_method': 'S256',
+      'state': pkce.state,
+      'device_name': deviceName,
+    });
+  }
 
   /// `POST /api/auth/token`: exchanges the one-time [code] of a sign-in
   /// with single sign-on, proven with the PKCE [codeVerifier], for a

@@ -34,6 +34,7 @@ String instanceErrorText(
   InvalidApiTokenError() => l10n.errorInvalidApiToken,
   InvalidApiKeyError() => l10n.errorInvalidApiKey,
   SsoCancelledError() => l10n.errorSsoCancelled,
+  SsoNeedsHttpsError() => l10n.errorSsoNeedsHttps,
   SsoProviderError(code: 'invalid_code') => l10n.errorSsoExpired,
   SsoProviderError(code: 'access_denied', :final description?) =>
     l10n.errorSsoRefused(description),
