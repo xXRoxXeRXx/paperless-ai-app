@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 
 import 'client_certificate.dart';
 import 'instance_error.dart';
+import 'local_network.dart';
 
 /// The CA certificates the user installed on the device (device seam).
 ///
@@ -65,17 +66,23 @@ String derToPem(Uint8List der) {
 }
 
 /// Makes the HTTP adapter of a new Instance client, presenting the
-/// Account's Client Certificate when it has one. Null means dio's default
-/// adapter.
+/// Account's Client Certificate when it has one. [plainHttp] says the
+/// client reaches its Instance over plain HTTP: its adapter must then
+/// connect only into the home network or a VPN (ADR 0009). Null means
+/// dio's default adapter, which the transport replaces with
+/// [localNetworkHttpAdapter] for plain HTTP.
 typedef InstanceHttpAdapterFactory = HttpClientAdapter? Function(
-  ClientCertificate? clientCertificate,
-);
+  ClientCertificate? clientCertificate, {
+  required bool plainHttp,
+});
 
 /// Makes the HTTP adapters for the Instance clients: dio's network
 /// adapter, with [certificates] trusted besides the system CAs and, for an
 /// Account with one, its Client Certificate presented in every handshake
 /// (ADR 0007). Null for a client when there is neither, which means dio's
-/// default adapter.
+/// default adapter. A client of a plain HTTP Instance gets
+/// [localNetworkHttpAdapter]: it needs no certificates, and it must
+/// connect only into the home network or a VPN (ADR 0009).
 ///
 /// Every call makes a new adapter, so each client owns one: closing a
 /// client closes its adapter for good, and a shared one would leave every
@@ -92,7 +99,8 @@ InstanceHttpAdapterFactory instanceHttpAdapters(
       if (_readable(der, onSkipped)) utf8.encode(derToPem(der)),
   ];
   final shared = trusted.isEmpty ? null : _trusting(trusted);
-  return (clientCertificate) {
+  return (clientCertificate, {required plainHttp}) {
+    if (plainHttp) return localNetworkHttpAdapter();
     if (clientCertificate == null) {
       if (shared == null) return null;
       return IOHttpClientAdapter(

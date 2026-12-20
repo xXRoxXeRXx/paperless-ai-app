@@ -135,10 +135,10 @@ void main() {
       expect(adapter.requests.single.headers['x-secret'], 'top-secret');
     });
 
-    test('an http:// address cannot be given', () {
+    test('an http:// address needs Allow local HTTP', () {
       expect(
         () => InstanceUrl.parse('http://archive.example.com'),
-        throwsA(isA<InsecureUrlError>()),
+        throwsA(isA<LocalHttpNotAllowedError>()),
       );
     });
   });

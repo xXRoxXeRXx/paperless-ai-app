@@ -151,6 +151,8 @@ bool isClientCertificateRefusal(int status, String? text) =>
 /// Maps a dio transport [DioException] to its [InstanceError].
 InstanceError mapDioException(DioException e) {
   final cause = e.error;
+  // Raised before connecting, such as by the local network check.
+  if (cause is InstanceError) return cause;
   final description = describeDioCause(e);
   if (isClientCertificateAlert('$cause')) {
     return ClientCertificateRequiredError(cause: description);

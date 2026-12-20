@@ -103,7 +103,7 @@ void main() {
   group('without Riverpod', () {
     InstanceClientFactory clients({List<ClientCertificate?>? presented}) =>
         InstanceClientFactory(
-          httpAdapters: (certificate) {
+          httpAdapters: (certificate, {required plainHttp}) {
             presented?.add(certificate);
             return network;
           },

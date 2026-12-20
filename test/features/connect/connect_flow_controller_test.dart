@@ -123,7 +123,7 @@ void main() {
       expect(instance.requests.first.uri.scheme, 'http');
     });
 
-    test('plain http is refused before anything is sent', () async {
+    test('plain http to a name is refused until it is allowed', () async {
       await flow().submitUrl('http://fake.instance');
 
       expect(
@@ -131,7 +131,7 @@ void main() {
         isA<UrlStep>().having(
           (s) => s.urlError,
           'urlError',
-          isA<InsecureUrlError>(),
+          isA<LocalHttpNotAllowedError>(),
         ),
       );
       expect(instance.requests, isEmpty);

@@ -31,7 +31,10 @@ class InstanceClientFactory {
   InstanceClient paperlessAi(Credentials credentials) =>
       InstanceClient.forCredentials(
         credentials,
-        httpAdapter: httpAdapters(credentials.clientCertificate),
+        httpAdapter: httpAdapters(
+          credentials.clientCertificate,
+          plainHttp: credentials.url.isPlainHttp,
+        ),
         onError: onError,
         now: now,
       );
@@ -40,7 +43,10 @@ class InstanceClientFactory {
   PaperlessNgxClient paperlessNgx(Credentials credentials) =>
       PaperlessNgxClient.forCredentials(
         credentials,
-        httpAdapter: httpAdapters(credentials.clientCertificate),
+        httpAdapter: httpAdapters(
+          credentials.clientCertificate,
+          plainHttp: credentials.url.isPlainHttp,
+        ),
         onError: onError,
         now: now,
       );

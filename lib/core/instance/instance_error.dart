@@ -15,14 +15,15 @@ final class InvalidUrlError extends InstanceError {
   const InvalidUrlError();
 }
 
-/// The URL uses plain `http://` to a host that is not local. Plain HTTP is
-/// only ever allowed to a local host (see `isLocalHost`).
+/// Plain `http://` to a host that is not in the home network or a VPN:
+/// it resolves to no such address (ADR 0009), or the URL must be HTTPS,
+/// as an identity provider's must. Nothing was sent.
 final class InsecureUrlError extends InstanceError {
   const InsecureUrlError();
 }
 
-/// The URL uses plain `http://` to a local host, but the user has not
-/// allowed local HTTP in the advanced sign-in options.
+/// The URL uses plain `http://`, but the user has not allowed local HTTP
+/// in the advanced sign-in options.
 final class LocalHttpNotAllowedError extends InstanceError {
   const LocalHttpNotAllowedError();
 }

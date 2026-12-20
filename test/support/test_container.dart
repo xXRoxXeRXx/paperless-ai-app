@@ -212,7 +212,7 @@ List<Override> accountStoreOverrides({
 InstanceHttpAdapterFactory _sameAdapter(
   HttpClientAdapter adapter,
   List<ClientCertificate?>? presented,
-) => (certificate) {
+) => (certificate, {required plainHttp}) {
   presented?.add(certificate);
   return adapter;
 };

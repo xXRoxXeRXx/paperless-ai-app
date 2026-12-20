@@ -61,7 +61,7 @@ void main() {
   InstanceClient client(ClientCertificate? certificate) => InstanceClient(
     url: url,
     apiKey: 'key',
-    httpAdapter: instanceHttpAdapters([ca])(certificate),
+    httpAdapter: instanceHttpAdapters([ca])(certificate, plainHttp: false),
     timeout: const Duration(seconds: 5),
   );
 

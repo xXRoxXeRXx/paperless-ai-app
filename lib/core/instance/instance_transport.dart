@@ -9,6 +9,7 @@ import 'instance_download.dart';
 import 'instance_error.dart';
 import 'instance_response_parser.dart' as parser;
 import 'instance_url.dart';
+import 'local_network.dart';
 import 'proxy_headers.dart';
 
 /// A file the Instance sent (a thumbnail or a Document file).
@@ -101,9 +102,13 @@ abstract class InstanceProtocol {
 /// The HTTP transport under both Instance clients. Only they use it.
 ///
 /// It owns the rules ADR 0003 sets for every Instance Type, in one place:
-/// * HTTPS only, or plain HTTP to a local host the user allowed (ADR
-///   0004): it takes an [InstanceUrl], which holds nothing else, and
-///   never follows redirects (no silent downgrade, no login pages).
+/// * HTTPS only, or plain HTTP the user allowed (ADR 0004): it takes an
+///   [InstanceUrl], which holds nothing else, and never follows redirects
+///   (no silent downgrade, no login pages).
+/// * Plain HTTP goes only to an address in the home network or a VPN
+///   (ADR 0009): without an [HttpClientAdapter] it uses
+///   [localNetworkHttpAdapter]; the adapter factory gives one for plain
+///   HTTP too.
 /// * The secret goes only in a header, from [InstanceProtocol.headers]. No
 ///   logging interceptor is installed, so neither headers nor bodies are
 ///   printed.
@@ -139,7 +144,9 @@ class InstanceTransport {
            headers: {...proxyHeaders.headers, ..._protocol.headers},
          ),
        ) {
-    if (httpAdapter != null) _dio.httpClientAdapter = httpAdapter;
+    final adapter =
+        httpAdapter ?? (url.isPlainHttp ? localNetworkHttpAdapter() : null);
+    if (adapter != null) _dio.httpClientAdapter = adapter;
   }
 
   final InstanceUrl url;

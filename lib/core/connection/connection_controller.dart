@@ -148,6 +148,7 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
       proxyHeaders: settings.proxyHeaders,
       httpAdapter: ref.read(instanceHttpAdapterFactoryProvider)(
         settings.clientCertificate,
+        plainHttp: settings.url.isPlainHttp,
       ),
       onError: instanceErrorLogger(ref.read(appLoggerProvider)),
     );
@@ -183,6 +184,7 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
       proxyHeaders: settings.proxyHeaders,
       httpAdapter: ref.read(instanceHttpAdapterFactoryProvider)(
         settings.clientCertificate,
+        plainHttp: settings.url.isPlainHttp,
       ),
       onError: instanceErrorLogger(ref.read(appLoggerProvider)),
     );
@@ -202,6 +204,7 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
       proxyHeaders: settings.proxyHeaders,
       httpAdapter: ref.read(instanceHttpAdapterFactoryProvider)(
         settings.clientCertificate,
+        plainHttp: settings.url.isPlainHttp,
       ),
       onError: instanceErrorLogger(ref.read(appLoggerProvider)),
     );
@@ -241,7 +244,10 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
       // The identity provider is no part of the Instance: it gets no
       // Client Certificate.
       final idp = IdentityProviderClient(
-        httpAdapter: ref.read(instanceHttpAdapterFactoryProvider)(null),
+        httpAdapter: ref.read(instanceHttpAdapterFactoryProvider)(
+          null,
+          plainHttp: false,
+        ),
       );
       final String idToken;
       try {

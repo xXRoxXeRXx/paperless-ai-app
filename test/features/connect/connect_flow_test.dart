@@ -239,17 +239,16 @@ void main() {
     expect(instance.requests, hasLength(requestsAfterUrl));
   });
 
-  testWidgets('plain http is refused before anything is sent', (tester) async {
+  testWidgets('plain http is refused until local HTTP is allowed', (
+    tester,
+  ) async {
     final instance = FakeInstance();
     await pumpTestApp(tester, locale: const Locale('en'), instance: instance);
 
     await _openConnectFlow(tester);
     await _enterUrl(tester, 'http://fake.instance');
 
-    expect(
-      find.textContaining('only works for addresses in your home network'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('turn on Allow local HTTP'), findsOneWidget);
     expect(find.text('Step 1 of 2'), findsOneWidget);
     expect(instance.requests, isEmpty);
   });

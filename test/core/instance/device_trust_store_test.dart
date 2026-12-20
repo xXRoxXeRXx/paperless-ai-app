@@ -109,7 +109,7 @@ void main() {
 
   group('instanceHttpAdapters', () {
     test('is null without user certificates, so dio keeps its default', () {
-      expect(instanceHttpAdapters(const [])(null), isNull);
+      expect(instanceHttpAdapters(const [])(null, plainHttp: false), isNull);
     });
 
     test('skips a certificate it cannot read and reports it', () {
@@ -120,14 +120,20 @@ void main() {
         _caDer(),
       ], onSkipped: skipped.add);
 
-      expect(adapters(null), isNotNull);
+      expect(adapters(null, plainHttp: false), isNotNull);
       expect(skipped, hasLength(1));
     });
 
     test('makes a new adapter for every client', () {
       final adapters = instanceHttpAdapters([_caDer()]);
 
-      expect(identical(adapters(null), adapters(null)), isFalse);
+      expect(
+        identical(
+          adapters(null, plainHttp: false),
+          adapters(null, plainHttp: false),
+        ),
+        isFalse,
+      );
     });
   });
 
@@ -176,7 +182,7 @@ void main() {
       final client = InstanceClient(
         url: url,
         apiKey: 'key',
-        httpAdapter: instanceHttpAdapters([_caDer()])(null),
+        httpAdapter: instanceHttpAdapters([_caDer()])(null, plainHttp: false),
       );
 
       expect(await client.getJson('/api/session'), {'ok': true});
@@ -189,7 +195,7 @@ void main() {
       final probe = InstanceClient(
         url: url,
         apiKey: 'key',
-        httpAdapter: adapters(null),
+        httpAdapter: adapters(null, plainHttp: false),
       );
       expect(await probe.getJson('/api/session'), {'ok': true});
       probe.close();
@@ -197,7 +203,7 @@ void main() {
       final next = InstanceClient(
         url: url,
         apiKey: 'key',
-        httpAdapter: adapters(null),
+        httpAdapter: adapters(null, plainHttp: false),
       );
 
       expect(await next.getJson('/api/session'), {'ok': true});
@@ -208,7 +214,7 @@ void main() {
       final client = InstanceClient(
         url: url,
         apiKey: 'key',
-        httpAdapter: instanceHttpAdapters([other])(null),
+        httpAdapter: instanceHttpAdapters([other])(null, plainHttp: false),
       );
 
       await expectLater(
