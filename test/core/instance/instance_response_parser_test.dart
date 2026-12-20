@@ -187,6 +187,26 @@ void main() {
             .having((e) => e.code, 'code', 'invalid_input'),
       );
     });
+
+    test('keeps what Paperless-AI said for a 400, for matching only', () {
+      expect(
+        mapHttpError(
+          status: 400,
+          json: {'error': 'No library “Family”'},
+          retryAfter: null,
+          now: now,
+        ),
+        isA<BadRequestError>().having(
+          (e) => e.message,
+          'message',
+          'No library “Family”',
+        ),
+      );
+      expect(
+        mapHttpError(status: 400, json: null, retryAfter: null, now: now),
+        isA<BadRequestError>().having((e) => e.message, 'message', isNull),
+      );
+    });
   });
 
   group('mapDioException', () {

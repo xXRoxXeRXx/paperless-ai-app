@@ -132,17 +132,90 @@ void main() {
     expect(upload.sentToDefault, isTrue);
   });
 
-  test('a file rejected again was refused for itself: no mark', () async {
+  test('a file rejected for itself is not sent again', () async {
     final upload = await uploadToLibrary(
       sender((_) => const UploadRejected('Unsupported file type')),
       library: _company,
       capabilities: _caps(),
     );
 
-    expect(sent, [2, null]);
+    expect(sent, [2]);
     expect(upload.sentToDefault, isFalse);
     expect(upload.result, isA<UploadRejected>());
   });
+
+  test('a 404 for the upload is retried once without the Library', () async {
+    final upload = await uploadToLibrary(
+      sender(
+        (id) => id == null ? const UploadStored(7) : const NotFoundError(),
+      ),
+      library: _company,
+      capabilities: _caps(),
+    );
+
+    expect(sent, [2, null]);
+    expect(upload.sentToDefault, isTrue);
+  });
+
+  test('a 400 that names the Library is retried once without it', () async {
+    final upload = await uploadToLibrary(
+      sender(
+        (id) => id == null
+            ? const UploadStored(7)
+            : const BadRequestError(statusCode: 400, message: 'No library 7'),
+      ),
+      library: _company,
+      capabilities: _caps(),
+    );
+
+    expect(sent, [2, null]);
+    expect(upload.sentToDefault, isTrue);
+  });
+
+  test('any other 400 is not retried', () async {
+    await expectLater(
+      uploadToLibrary(
+        sender(
+          (_) => const BadRequestError(
+            statusCode: 400,
+            message: 'Send the files as multipart/form-data',
+          ),
+        ),
+        library: _company,
+        capabilities: _caps(),
+      ),
+      throwsA(isA<BadRequestError>()),
+    );
+    expect(sent, [2]);
+  });
+
+  test('a duplicate after the retry went nowhere new: no mark', () async {
+    final upload = await uploadToLibrary(
+      sender(
+        (id) => id == null ? const UploadDuplicate(5) : const ForbiddenError(),
+      ),
+      library: _company,
+      capabilities: _caps(),
+    );
+
+    expect(sent, [2, null]);
+    expect(upload.result, isA<UploadDuplicate>());
+    expect(upload.sentToDefault, isFalse);
+  });
+
+  test(
+    'a duplicate for a Library missing from the Capabilities: no mark',
+    () async {
+      final upload = await uploadToLibrary(
+        sender((_) => const UploadDuplicate(5)),
+        library: const UploadLibrary(id: 9, name: 'Old'),
+        capabilities: _caps(),
+      );
+
+      expect(sent, [null]);
+      expect(upload.sentToDefault, isFalse);
+    },
+  );
 
   test('a failure of the retry is thrown', () async {
     await expectLater(

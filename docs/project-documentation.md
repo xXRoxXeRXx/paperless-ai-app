@@ -472,8 +472,8 @@ The first tab. A floating search app bar (a full-width `OverviewSearch` with the
 
 - The Library is resolved when a file enters the queue and kept on its entry (`UploadItem.library`), so a retry goes to the same place. Watched Folders follow the Account's setting.
 - `uploadToLibrary` sends it as the multipart field `libraryId` (Paperless-AI 4.8+); without a chosen Library the field is left out and the Instance uses its default Library. The app and the background run both send through it.
-- A chosen Library missing from the current `uploadLibraries` (deleted, or no write access) is left out, and the entry is marked `sentToDefaultLibrary`. When the Instance still refuses it (stale Capabilities: 403, or the file `rejected` because the Library is gone), the file is sent once more without it, with the same `Idempotency-Key`, and marked the same way; a file rejected again was refused for itself and is not marked.
-- The Uploads list names each entry's Library when the Account has Libraries ("Library: Company", or "Instance default Library (Company not available)"), and with at least two writable Libraries a "Target: …" chip above the list opens the same choice.
+- A chosen Library missing from the current `uploadLibraries` (deleted, or no write access) is left out. When the Instance still refuses it (stale Capabilities: 403 or 404, a 400 whose message names the Library, or the file `rejected` with a reason naming it, such as "Library not found"), the file is sent once more without it, with the same `Idempotency-Key`. Any other rejection is about the file and is not sent again. Either way the entry is marked `sentToDefaultLibrary` only when the file was stored or handed on; a duplicate is not marked.
+- The Uploads list names each entry's Library when the Account has Libraries ("Library: Company", or "Instance default Library (Company not available)"), and with at least two writable Libraries a "Target: …" chip opens the same choice, above the list and on the empty screen.
 
 **Queue (`UploadController`).**
 

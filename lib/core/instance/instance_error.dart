@@ -322,8 +322,9 @@ final class BadRequestError extends InstanceError {
   final int statusCode;
   final String? code;
 
-  /// What the Instance said, when it said something (Paperless-ngx: the DRF
-  /// `detail`, `non_field_errors` or field errors). For logs and matching
+  /// What the Instance said, when it said something (Paperless-AI: its
+  /// `error`; Paperless-ngx: the DRF `detail`, `non_field_errors` or field
+  /// errors). For logs and matching
   /// only; never shown as is.
   final String? message;
 

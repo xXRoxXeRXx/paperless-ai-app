@@ -145,6 +145,37 @@ void main() {
       expect(instance.uploads.first.fields.containsKey('libraryId'), isFalse);
     });
 
+    testWidgets('the empty Uploads screen already names the target and '
+        'changes it', (tester) async {
+      final preferences = FakePreferenceStore();
+      await _start(
+        tester,
+        instance: FakeInstance()..libraries = _twoWritable,
+        preferences: preferences,
+      );
+      await _openUploads(tester);
+
+      expect(find.text('No uploads yet'), findsOneWidget);
+      expect(find.text('Target: Instance default'), findsOneWidget);
+
+      await _choose(tester, find.text('Target: Instance default'), 'Home');
+
+      expect(find.text('Target: Home'), findsOneWidget);
+      expect(
+        await UploadLibraryStore(preferences).read(),
+        const UploadLibrary(id: 1, name: 'Home'),
+      );
+    });
+
+    testWidgets('the empty Uploads screen names no target with one writable '
+        'Library', (tester) async {
+      await _start(tester, instance: FakeInstance());
+      await _openUploads(tester);
+
+      expect(find.text('No uploads yet'), findsOneWidget);
+      expect(find.textContaining('Target:'), findsNothing);
+    });
+
     testWidgets('an entry sent to the default Library in place of a chosen '
         'one says so', (tester) async {
       final preferences = FakePreferenceStore();

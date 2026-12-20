@@ -15,15 +15,19 @@ typedef LibraryUploadResult = ({UploadResult result, bool sentToDefault});
 /// Without a [library], or when the Instance has no Libraries (any
 /// longer), no Library is sent. A [library] missing from the
 /// [capabilities]' upload Libraries (deleted, or no write access) is left
-/// out, and the file goes to the default Library ([sentToDefault]). When
-/// the [capabilities] are not known yet, the [library] is sent.
+/// out. When the [capabilities] are not known yet, the [library] is sent.
 ///
-/// When the Instance still refuses the Library (stale Capabilities):
-/// Paperless-AI answers 403 when the user may not add to it, and rejects
-/// the file when it is gone. The file is then sent once more without the
-/// Library, with the same idempotency key, which the Instance takes again
-/// after a refusal. A file that is rejected again was refused for itself,
-/// not for its Library.
+/// When the Instance still refuses the Library (stale Capabilities), the
+/// file is sent once more without it, with the same idempotency key,
+/// which the Instance takes again after a refusal. Paperless-AI answers
+/// 403 when the user may not add to the Library, and rejects the file
+/// with "Library not found" when it is gone; a 404, or a 400 whose
+/// message names the Library, counts too. Any other rejection is about the file itself: it
+/// is not sent again.
+///
+/// [LibraryUploadResult.sentToDefault] holds only when the file was
+/// stored or handed on without the chosen Library; a duplicate went
+/// nowhere new.
 ///
 /// The app and the background run both send through here.
 Future<LibraryUploadResult> uploadToLibrary(
@@ -31,30 +35,44 @@ Future<LibraryUploadResult> uploadToLibrary(
   required UploadLibrary? library,
   required Capabilities? capabilities,
 }) async {
-  Future<LibraryUploadResult> toDefault({required bool fallback}) async {
+  Future<LibraryUploadResult> withoutLibrary({required bool fallback}) async {
     final result = await send(null);
-    return (result: result, sentToDefault: fallback);
+    return (result: result, sentToDefault: fallback && _stored(result));
   }
 
-  if (library == null) return toDefault(fallback: false);
+  if (library == null) return withoutLibrary(fallback: false);
   if (capabilities != null) {
-    if (!capabilities.hasLibraries) return toDefault(fallback: false);
+    if (!capabilities.hasLibraries) return withoutLibrary(fallback: false);
     if (!capabilities.uploadLibraries.any((l) => l.id == library.id)) {
-      return toDefault(fallback: true);
+      return withoutLibrary(fallback: true);
     }
   }
 
   final UploadResult first;
   try {
     first = await send(library.id);
-  } on ForbiddenError {
-    return _retried(await send(null));
+  } on InstanceError catch (error) {
+    if (!_refusesLibrary(error)) rethrow;
+    return withoutLibrary(fallback: true);
   }
-  if (first is! UploadRejected) return (result: first, sentToDefault: false);
-  return _retried(await send(null));
+  if (first case UploadRejected(:final reason) when _namesLibrary(reason)) {
+    return withoutLibrary(fallback: true);
+  }
+  return (result: first, sentToDefault: false);
 }
 
-/// The answer to the retry without the Library: a rejection says the file
-/// itself is refused, so it did not go to the default Library.
-LibraryUploadResult _retried(UploadResult result) =>
-    (result: result, sentToDefault: result is! UploadRejected);
+/// The Instance stored the file, or handed it on.
+bool _stored(UploadResult result) =>
+    result is UploadStored || result is UploadForwarded;
+
+/// Whether [error], the answer to an upload that named a Library, refuses
+/// that Library: a 403, a 404, or a 400 whose message names it.
+bool _refusesLibrary(InstanceError error) => switch (error) {
+  ForbiddenError() => true,
+  NotFoundError() => true,
+  BadRequestError(:final message) => _namesLibrary(message),
+  _ => false,
+};
+
+bool _namesLibrary(String? text) =>
+    text != null && text.toLowerCase().contains('librar');

@@ -191,7 +191,14 @@ InstanceError mapHttpError({
     404 => NotFoundError(code: code),
     409 => ConflictError(code: code),
     429 => RateLimitedError(retryAfter: parseRetryAfter(retryAfter, now: now)),
-    _ => BadRequestError(statusCode: status, code: code),
+    _ => BadRequestError(
+      statusCode: status,
+      code: code,
+      message: switch (json) {
+        {'error': final String message} => message,
+        _ => null,
+      },
+    ),
   };
 }
 

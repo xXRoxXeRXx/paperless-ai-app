@@ -67,37 +67,72 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
       body: SafeArea(
         child: hasItems
             ? _UploadsQueueBody(queue: queue)
-            : CapabilitiesStateView(
-                padding: const EdgeInsets.all(AppSpacingTokens.md),
-                builder: (context, caps) {
-                  final reason = unavailableReasonText(
-                    l10n,
-                    caps.upload,
-                    missingPermission: l10n.accessUploadMissingPermission,
-                  );
-                  if (reason != null) {
-                    return AppStateView(
-                      icon: Icons.block,
-                      title: l10n.uploadTitle,
-                      message: reason,
+            : _EmptyUploadsBody(
+                child: CapabilitiesStateView(
+                  padding: const EdgeInsets.all(AppSpacingTokens.md),
+                  builder: (context, caps) {
+                    final reason = unavailableReasonText(
+                      l10n,
+                      caps.upload,
+                      missingPermission: l10n.accessUploadMissingPermission,
                     );
-                  }
-                  return AppStateView(
-                    icon: Icons.cloud_upload_outlined,
-                    title: l10n.uploadsEmptyTitle,
-                    message: l10n.uploadsEmptyMessage,
-                    actionLabel: l10n.addDocumentUpload,
-                    actionIcon: Icons.upload_file_outlined,
-                    onAction: () => unawaited(
-                      ref.read(uploadEntryProvider).pickAndUpload(),
-                    ),
-                    secondaryActionLabel: l10n.addDocumentScan,
-                    secondaryActionIcon: Icons.document_scanner_outlined,
-                    onSecondaryAction: () => unawaited(startScan(context, ref)),
-                  );
-                },
+                    if (reason != null) {
+                      return AppStateView(
+                        icon: Icons.block,
+                        title: l10n.uploadTitle,
+                        message: reason,
+                      );
+                    }
+                    return AppStateView(
+                      icon: Icons.cloud_upload_outlined,
+                      title: l10n.uploadsEmptyTitle,
+                      message: l10n.uploadsEmptyMessage,
+                      actionLabel: l10n.addDocumentUpload,
+                      actionIcon: Icons.upload_file_outlined,
+                      onAction: () => unawaited(
+                        ref.read(uploadEntryProvider).pickAndUpload(),
+                      ),
+                      secondaryActionLabel: l10n.addDocumentScan,
+                      secondaryActionIcon: Icons.document_scanner_outlined,
+                      onSecondaryAction: () =>
+                          unawaited(startScan(context, ref)),
+                    );
+                  },
+                ),
               ),
       ),
+    );
+  }
+}
+
+/// The empty Uploads screen: where new uploads go ([UploadLibraryTargetLine])
+/// above [child], so the target can be seen and changed before the first
+/// scan or upload.
+class _EmptyUploadsBody extends ConsumerWidget {
+  const _EmptyUploadsBody({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final showsTarget = ref.watch(
+      capabilitiesProvider.select(
+        (c) => c.current?.canChooseUploadLibrary ?? false,
+      ),
+    );
+    if (!showsTarget) return child;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: listPagePadding.copyWith(
+            top: AppSpacingTokens.md,
+            bottom: 0,
+          ),
+          child: const UploadLibraryTargetLine(),
+        ),
+        Expanded(child: child),
+      ],
     );
   }
 }
