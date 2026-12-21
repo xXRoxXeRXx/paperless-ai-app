@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../../../core/cache/app_cache.dart';
 import '../../../../core/instance/instance_error.dart';
 import '../../../../core/instance/paperless_ngx_client.dart';
@@ -162,13 +164,18 @@ class PaperlessNgxDocumentPagesRepository implements DocumentPagesRepository {
 
   /// `GET /api/documents/<id>/download/` and `/thumb/` into the cache.
   @override
-  Future<void> refreshFiles(int documentId) async {
+  Future<Uint8List?> refreshFiles(int documentId) async {
     await _cache.removeDocumentBinaries(documentId);
+    final Uint8List file;
     try {
-      final file = await _client.getBinary(
-        '/api/documents/$documentId/download/',
-      );
-      await _cache.write(DocumentBinaryCache.fileKey(documentId), file.bytes);
+      file = (await _client.getBinary('/api/documents/$documentId/download/'))
+          .bytes;
+      await _cache.write(DocumentBinaryCache.fileKey(documentId), file);
+    } on Object {
+      // Read again when next opened.
+      return null;
+    }
+    try {
       final thumb = await _client.getBinary(
         '/api/documents/$documentId/thumb/',
       );
@@ -177,8 +184,9 @@ class PaperlessNgxDocumentPagesRepository implements DocumentPagesRepository {
         thumb.bytes,
       );
     } on Object {
-      // Read again when next opened.
+      // Read again when next shown.
     }
+    return file;
   }
 
   /// `archive_checksum` of the Document's metadata; null without an

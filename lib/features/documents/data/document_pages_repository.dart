@@ -89,9 +89,26 @@ sealed class PageSplitResult {
 /// The Instance stored the parts as new Documents [documents], in the
 /// order of the parts (Paperless-AI).
 final class PageSplitStored extends PageSplitResult {
-  const PageSplitStored(this.documents);
+  const PageSplitStored(this.documents, {this.originalChanged = false});
 
   final List<int> documents;
+
+  /// Whether the original kept was left with the edited pages: turning
+  /// them needed a new version, and making the one before current again
+  /// failed.
+  final bool originalChanged;
+}
+
+/// Splitting failed after the original had been given the edited pages,
+/// and making its version before current again failed too; [cause] is
+/// why the split failed.
+final class PageSplitOriginalChanged implements Exception {
+  const PageSplitOriginalChanged(this.cause);
+
+  final Object cause;
+
+  @override
+  String toString() => 'PageSplitOriginalChanged($cause)';
 }
 
 /// The Instance makes the new Documents in its task queue
@@ -160,10 +177,11 @@ abstract interface class DocumentPagesRepository {
   Future<void> undo(int documentId, PageEditStored stored);
 
   /// Drops the file and thumbnail of Document [documentId] kept on the
-  /// device and reads them again from the Instance, so every view (a
-  /// pinned Document's offline copy included) gets the edited pages.
-  /// Failing to read them again only leaves them to be read later.
-  Future<void> refreshFiles(int documentId);
+  /// device and reads them again from the Instance, so every view gets the
+  /// edited pages. Returns the new file, or null when it could not be read
+  /// (it is then read when next opened); a missing thumbnail does not
+  /// count.
+  Future<Uint8List?> refreshFiles(int documentId);
 }
 
 /// The repository for the current connection; null while disconnected.

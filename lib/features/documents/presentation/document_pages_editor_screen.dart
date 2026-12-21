@@ -155,6 +155,8 @@ class _DocumentPagesEditorScreenState
     final pages = [for (var p = 1; p <= pageCount; p++) EditedPage(p)];
     _original = pages;
     _pages = pages;
+    // Marks of the PDF before would split the wrong pages, or none.
+    _splits = const {};
   }
 
   void _turn(int index, int degrees) => setState(() {

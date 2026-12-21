@@ -182,22 +182,29 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
         parts,
         deleteOriginal: deleteOriginal,
       );
-    } catch (error) {
-      // A turned page may already be saved as a new version.
+    } on PageSplitOriginalChanged catch (error) {
+      // The original was left with the turned pages.
       await _showEdited(repository);
+      if (ref.mounted) state = PageEditPhase.idle;
+      keep.close();
+      return PageSplitFailed(error.cause);
+    } catch (error) {
+      // Nothing changed on the Instance: the file on the device stays.
       if (ref.mounted) state = PageEditPhase.idle;
       keep.close();
       return PageSplitFailed(error);
     }
     switch (result) {
-      case PageSplitStored(:final documents):
+      case PageSplitStored(:final documents, :final originalChanged):
         _showSplit(deleteOriginal: deleteOriginal);
-        if (!deleteOriginal) await _showEdited(repository);
+        if (originalChanged) await _showEdited(repository);
         if (ref.mounted) state = PageEditPhase.idle;
         keep.close();
         return PageSplitDone(documents);
       case PageSplitQueued(:final queued) when queued.taskId == null:
-        // Nothing to follow: the new Documents appear once processed.
+        // Nothing to follow: the new Documents appear once processed, and
+        // a trashed original leaves the list now.
+        _showSplit(deleteOriginal: deleteOriginal);
         state = PageEditPhase.idle;
         keep.close();
         return const PageSplitProcessing();
@@ -311,22 +318,27 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
   );
 
   /// Reads the file again and refreshes every view of the Document, a
-  /// pinned Document's offline copy included.
+  /// pinned Document's offline copy included: replaced by the file just
+  /// read, or dropped when it could not be read, so the old pages are not
+  /// shown (or edited) again.
   Future<void> _showEdited(DocumentPagesRepository repository) async {
-    await repository.refreshFiles(documentId);
+    final file = await repository.refreshFiles(documentId);
     if (!ref.mounted) return;
     ref.read(documentInvalidationProvider).documentFileChanged(documentId);
     final pinned = ref.read(pinnedDocumentProvider(documentId));
-    if (pinned != null) {
-      // Takes the file just read into the cache.
-      await ref
-          .read(pinnedDocumentsProvider.notifier)
-          .pin(
-            documentId,
-            title: pinned.title,
-            correspondent: pinned.correspondent,
-          );
+    if (pinned == null) return;
+    final pins = ref.read(pinnedDocumentsProvider.notifier);
+    if (file == null) {
+      _log('Failed to read the edited file', null);
+      await pins.dropOfflineCopy(documentId);
+      return;
     }
+    await pins.pin(
+      documentId,
+      title: pinned.title,
+      correspondent: pinned.correspondent,
+      fileBytes: file,
+    );
   }
 
   void _log(String message, Object? error) => unawaited(

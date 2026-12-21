@@ -879,5 +879,6 @@
   "mergeTitleField": "Titel",
   "mergeTitleHelper": "Laat leeg om de titel van het eerste document te houden",
   "mergeTrashOriginals": "Originelen naar de prullenbak verplaatsen",
-  "mergeAction": "Samenvoegen"
+  "mergeAction": "Samenvoegen",
+  "mergeSelectionNotLoaded": "Sommige geselecteerde documenten staan niet meer in de lijst. Selecteer ze opnieuw om samen te voegen."
 }

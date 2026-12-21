@@ -117,7 +117,7 @@ void main() {
     });
 
     test('a turned page is saved as a new version before splitting', () async {
-      await repository().splitPages(1, const [
+      final result = await repository().splitPages(1, const [
         [PageEdit(3, rotate: 90)],
         [PageEdit(1)],
       ], deleteOriginal: false);
@@ -136,6 +136,70 @@ void main() {
         ],
         'deleteOriginal': false,
       });
+      // The original gets its pages back.
+      expect(instance.activatedVersions, [(1, 2)]);
+      expect(instance.currentVersions[1], 2);
+      expect((result as PageSplitStored).originalChanged, isFalse);
+    });
+
+    test('a trashed original is not given its pages back', () async {
+      await repository().splitPages(1, const [
+        [PageEdit(1, rotate: 90)],
+        [PageEdit(2)],
+      ], deleteOriginal: true);
+
+      expect(instance.splitRequests, hasLength(1));
+      expect(instance.activatedVersions, isEmpty);
+    });
+
+    test('a failed split gives the original its pages back', () async {
+      instance.failRequest = (request) =>
+          request.path.endsWith('/split') ? 500 : null;
+
+      await expectLater(
+        repository().splitPages(1, const [
+          [PageEdit(1, rotate: 90)],
+          [PageEdit(2)],
+        ], deleteOriginal: false),
+        throwsA(isA<InstanceError>()),
+      );
+      expect(instance.activatedVersions, [(1, 2)]);
+    });
+
+    test('a split that leaves the original changed says so', () async {
+      instance.failRequest = (request) =>
+          request.path.endsWith('/split') || request.path.endsWith('/activate')
+          ? 500
+          : null;
+
+      await expectLater(
+        repository().splitPages(1, const [
+          [PageEdit(1, rotate: 90)],
+          [PageEdit(2)],
+        ], deleteOriginal: false),
+        throwsA(
+          isA<PageSplitOriginalChanged>().having(
+            (e) => e.cause,
+            'cause',
+            isA<InstanceError>(),
+          ),
+        ),
+      );
+    });
+
+    test('splitting without turns leaves the versions alone', () async {
+      instance.failRequest = (request) =>
+          request.path.endsWith('/split') ? 500 : null;
+
+      await expectLater(
+        repository().splitPages(1, const [
+          [PageEdit(1)],
+          [PageEdit(2)],
+        ], deleteOriginal: false),
+        throwsA(isA<InstanceError>()),
+      );
+      expect(instance.pageEditRequests, isEmpty);
+      expect(instance.activatedVersions, isEmpty);
     });
 
     test('merges in the chosen order, with a title', () async {
@@ -195,7 +259,9 @@ void main() {
     test('reads the file and thumbnail again into the cache', () async {
       cache.entries[DocumentBinaryCache.fileKey(1)] = FakeInstance.avatarBytes;
 
-      await repository().refreshFiles(1);
+      final file = await repository().refreshFiles(1);
+
+      expect(file, FakeInstance.fileBytes(instance.documents.single));
 
       expect(
         cache.entries[DocumentBinaryCache.fileKey(1)],
@@ -205,6 +271,16 @@ void main() {
         cache.entries[DocumentBinaryCache.thumbnailKey(1)],
         FakeInstance.thumbnailBytes(1),
       );
+    });
+
+    test('a file that cannot be read again is not returned', () async {
+      cache.entries[DocumentBinaryCache.fileKey(1)] = FakeInstance.avatarBytes;
+      instance.failRequest = (request) =>
+          request.path.endsWith('/file') ? 500 : null;
+
+      expect(await repository().refreshFiles(1), isNull);
+      // The old file is gone, to be read when next opened.
+      expect(cache.entries[DocumentBinaryCache.fileKey(1)], isNull);
     });
   });
 

@@ -879,5 +879,6 @@
   "mergeTitleField": "タイトル",
   "mergeTitleHelper": "空欄のままにすると最初のドキュメントのタイトルを使います",
   "mergeTrashOriginals": "元のドキュメントをゴミ箱に移動",
-  "mergeAction": "結合"
+  "mergeAction": "結合",
+  "mergeSelectionNotLoaded": "選択したドキュメントの一部が一覧にありません。結合するにはもう一度選択してください。"
 }

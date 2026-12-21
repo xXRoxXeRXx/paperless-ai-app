@@ -879,5 +879,6 @@
   "mergeTitleField": "Título",
   "mergeTitleHelper": "Déjalo vacío para mantener el título del primer documento",
   "mergeTrashOriginals": "Mover los originales a la papelera",
-  "mergeAction": "Combinar"
+  "mergeAction": "Combinar",
+  "mergeSelectionNotLoaded": "Algunos documentos seleccionados ya no están en la lista. Vuelve a seleccionarlos para combinarlos."
 }

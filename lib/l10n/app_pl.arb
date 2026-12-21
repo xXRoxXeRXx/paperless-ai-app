@@ -879,5 +879,6 @@
   "mergeTitleField": "Tytuł",
   "mergeTitleHelper": "Zostaw puste, aby zachować tytuł pierwszego dokumentu",
   "mergeTrashOriginals": "Przenieś oryginały do kosza",
-  "mergeAction": "Scal"
+  "mergeAction": "Scal",
+  "mergeSelectionNotLoaded": "Niektórych zaznaczonych dokumentów nie ma już na liście. Zaznacz je ponownie, aby je scalić."
 }

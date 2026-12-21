@@ -2258,7 +2258,23 @@ class FakeNgxInstance implements HttpClientAdapter {
       };
       return _json(200, {'result': 'OK', 'task_id': taskId});
     }
-    if (updateDocument) document.pageCount = operations.length;
+    if (updateDocument) {
+      document.pageCount = operations.length;
+    } else {
+      // The parts, as the 2.x consumer adds them shortly after.
+      final parts = {for (final op in operations) (op as Map)['doc'] ?? 0};
+      var next = documents.fold(0, (max, d) => d.id > max ? d.id : max);
+      documents = [
+        for (final (i, _) in parts.indexed)
+          FakeNgxDocument(
+            id: ++next,
+            title: '${document.title}_${i + 1}',
+            owner: user.id,
+          ),
+        for (final d in documents)
+          if (!deleteOriginal || d.id != document.id) d,
+      ];
+    }
     return _json(200, {'result': 'OK'});
   }
 

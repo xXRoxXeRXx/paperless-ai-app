@@ -276,6 +276,91 @@ void main() {
       );
     });
 
+    testWidgets('a pinned Document drops its offline copy when the edited '
+        'file cannot be read', (tester) async {
+      final instance = _paperlessAi();
+      final pinned = FakePinnedDocumentsStore()
+        ..entries[1] = PinnedDocument(
+          documentId: 1,
+          title: 'Scan',
+          pinnedAt: DateTime.utc(2026, 12, 1),
+        )
+        ..files[1] = Uint8List.fromList('%PDF-1.4 old'.codeUnits);
+      await _openDocument(
+        tester,
+        instance: instance,
+        title: 'Scan',
+        pinned: pinned,
+      );
+      await _openEditor(tester);
+      await _turnRight(tester, 1);
+      instance.failRequest = (request) =>
+          request.path.endsWith('/file') ? 500 : null;
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      // Still pinned, but the old pages are not kept as its offline copy.
+      expect(pinned.entries.keys, [1]);
+      expect(pinned.files[1], isNull);
+    });
+
+    testWidgets('a reloaded PDF with other pages drops the split marks', (
+      tester,
+    ) async {
+      var pageCount = 4;
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        instance: _paperlessAi(),
+        store: FakeCredentialStore(
+          Credentials(
+            url: InstanceUrl.parse(FakeInstance.baseUrl),
+            apiKey: FakeInstance.validKey,
+          ),
+        ),
+        overrides: [
+          pdfPagesLoaderProvider.overrideWithValue(
+            ({
+              required bytes,
+              required sourceName,
+              required builder,
+              required loading,
+              required error,
+            }) => Builder(
+              builder: (context) => builder(
+                context,
+                pageCount,
+                (context, page) => Text('Image $page'),
+              ),
+            ),
+          ),
+        ],
+      );
+      await tester.tap(find.text('Documents'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Scan'));
+      await tester.pumpAndSettle();
+      await _openEditor(tester);
+      await _pageAction(tester, 4, 'Split before this page');
+      expect(find.text('Document 2'), findsOneWidget);
+
+      pageCount = 2;
+      // The editor builds again with the reloaded PDF.
+      tester.element(find.byType(DocumentPagesEditorScreen)).markNeedsBuild();
+      await tester.pumpAndSettle();
+      // And once more, now reading the reloaded pages throughout.
+      tester.element(find.byType(DocumentPagesEditorScreen)).markNeedsBuild();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(_order(tester), [1, 2]);
+      expect(find.text('Document 2'), findsNothing);
+      // Nothing to split: Save, off until something changes.
+      final save = find.widgetWithText(FilledButton, 'Save');
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+    });
+
     testWidgets('the last page cannot be removed', (tester) async {
       await _openDocument(
         tester,
@@ -682,6 +767,32 @@ void main() {
         find.text('Only the owner of the Document may move it to the Trash'),
         findsOneWidget,
       );
+      // Nothing changed: the file is not read again.
+      expect(
+        ngx.requests.where((r) => r.uri.path.endsWith('/download/')),
+        hasLength(1),
+      );
+    });
+
+    testWidgets('Paperless-ngx 2.x: a trashed original leaves the list', (
+      tester,
+    ) async {
+      final ngx = _ngx(version: '2.20.0');
+      await _openDocument(tester, ngx: ngx, title: 'Scan');
+      await _openEditor(tester);
+      await _pageAction(tester, 2, 'Split before this page');
+
+      await openSplitSheet(tester);
+      await tester.tap(find.text('Move the original to the Trash'));
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet(find.widgetWithText(FilledButton, 'Split')));
+      await tester.pumpAndSettle();
+
+      // Back on a refreshed Document list.
+      expect(find.byType(DocumentPagesEditorScreen), findsNothing);
+      expect(find.text('Scan'), findsNothing);
+      expect(find.text('Scan_1'), findsOneWidget);
+      expect(find.text('Scan_2'), findsOneWidget);
     });
   });
 }

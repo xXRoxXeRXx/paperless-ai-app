@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../../../core/cache/app_cache.dart';
 import '../../../../core/instance/instance_client.dart';
 import '../../../../core/instance/instance_error.dart';
@@ -47,9 +49,15 @@ class PaperlessAiDocumentPagesRepository implements DocumentPagesRepository {
     required bool deleteOriginal,
   }) async {
     final turns = parts.any((part) => part.any((p) => p.rotate % 360 != 0));
+    // `/split` cannot turn pages: the turned pages are saved as a new
+    // version first, split, and the version before made current again, so
+    // the original keeps its pages.
+    PageEditStored? turned;
     final List<List<int>> numbers;
     if (turns) {
-      await editPages(documentId, [for (final part in parts) ...part]);
+      turned = await editPages(documentId, [
+        for (final part in parts) ...part,
+      ]) as PageEditStored;
       var next = 1;
       numbers = [
         for (final part in parts) [for (final _ in part) next++],
@@ -59,15 +67,40 @@ class PaperlessAiDocumentPagesRepository implements DocumentPagesRepository {
         for (final part in parts) [for (final p in part) p.page],
       ];
     }
-    final json = await _client.postJson('/api/documents/$documentId/split', {
-      'parts': numbers,
-      'deleteOriginal': deleteOriginal,
-    });
+    final Object? json;
+    try {
+      json = await _client.postJson('/api/documents/$documentId/split', {
+        'parts': numbers,
+        'deleteOriginal': deleteOriginal,
+      });
+    } catch (error) {
+      if (turned != null && !await _restore(documentId, turned)) {
+        throw PageSplitOriginalChanged(error);
+      }
+      rethrow;
+    }
+    // A trashed original needs no restoring.
+    final originalChanged =
+        turned != null &&
+        !deleteOriginal &&
+        !await _restore(documentId, turned);
     final ids = switch (json) {
       {'documents': final List list} => [for (final id in list) ?_id(id)],
       _ => <int>[],
     };
-    return PageSplitStored(ids);
+    return PageSplitStored(ids, originalChanged: originalChanged);
+  }
+
+  /// Makes the version before [stored] current again; false when that
+  /// failed and the Document keeps the edited pages.
+  Future<bool> _restore(int documentId, PageEditStored stored) async {
+    if (stored.previousVersion == null) return false;
+    try {
+      await undo(documentId, stored);
+      return true;
+    } on Object {
+      return false;
+    }
   }
 
   static int? _id(Object? value) => value is int ? value : null;
@@ -112,18 +145,25 @@ class PaperlessAiDocumentPagesRepository implements DocumentPagesRepository {
 
   /// `GET /api/documents/<id>/file` and `/thumb` into the cache.
   @override
-  Future<void> refreshFiles(int documentId) async {
+  Future<Uint8List?> refreshFiles(int documentId) async {
     await _cache.removeDocumentBinaries(documentId);
+    final Uint8List file;
     try {
-      final file = await _client.getBinary('/api/documents/$documentId/file');
-      await _cache.write(DocumentBinaryCache.fileKey(documentId), file.bytes);
+      file = (await _client.getBinary('/api/documents/$documentId/file')).bytes;
+      await _cache.write(DocumentBinaryCache.fileKey(documentId), file);
+    } on Object {
+      // Read again when next opened.
+      return null;
+    }
+    try {
       final thumb = await _client.getBinary('/api/documents/$documentId/thumb');
       await _cache.write(
         DocumentBinaryCache.thumbnailKey(documentId),
         thumb.bytes,
       );
     } on Object {
-      // Read again when next opened.
+      // Read again when next shown.
     }
+    return file;
   }
 }

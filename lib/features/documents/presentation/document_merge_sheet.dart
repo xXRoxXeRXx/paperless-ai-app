@@ -48,6 +48,13 @@ class DocumentMergeButton extends ConsumerWidget {
     final caps = ref.read(capabilitiesProvider).current;
     if (caps == null) return;
     final rows = _selectedRows(ref);
+    // A selected Document the list no longer holds would be left out.
+    if (rows.length != ref.read(documentMultiselectProvider).count) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.mergeSelectionNotLoaded)),
+      );
+      return;
+    }
     final blocker = caps.mergeBlocker([
       for (final row in rows)
         (libraryId: row.libraryId, mimeType: row.mimeType),

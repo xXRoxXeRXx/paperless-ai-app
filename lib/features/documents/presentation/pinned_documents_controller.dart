@@ -75,6 +75,20 @@ class PinnedDocumentsController extends AsyncNotifier<List<PinnedDocument>> {
     return PinOutcome.pinned;
   }
 
+  /// Keeps Document [documentId] pinned but deletes its offline file and
+  /// thumbnail, which no longer match the Document; they are read from the
+  /// Instance until it is pinned again.
+  Future<void> dropOfflineCopy(int documentId) async {
+    final store = ref.read(pinnedDocumentsStoreProvider);
+    final entry = (await store.readAll())
+        .where((p) => p.documentId == documentId)
+        .firstOrNull;
+    if (entry == null) return;
+    await store.remove(documentId);
+    await store.save(entry);
+    if (ref.mounted) state = AsyncData(await store.readAll());
+  }
+
   /// Unpins Document [documentId] and deletes its offline file and thumbnail.
   Future<void> unpin(int documentId) async {
     final store = ref.read(pinnedDocumentsStoreProvider);

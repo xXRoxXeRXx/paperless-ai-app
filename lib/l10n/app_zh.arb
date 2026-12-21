@@ -879,5 +879,6 @@
   "mergeTitleField": "标题",
   "mergeTitleHelper": "留空则保留第一个文档的标题",
   "mergeTrashOriginals": "将原件移至回收站",
-  "mergeAction": "合并"
+  "mergeAction": "合并",
+  "mergeSelectionNotLoaded": "部分所选文档已不在列表中。请重新选择后再合并。"
 }

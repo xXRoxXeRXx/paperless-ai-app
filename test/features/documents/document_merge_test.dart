@@ -1,9 +1,11 @@
 import 'package:flutter/semantics.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/features/documents/presentation/document_invalidation.dart';
 import 'package:paperless_ai/features/documents/presentation/document_page_edit_controller.dart';
 
 import '../../support/fake_credential_store.dart';
@@ -206,6 +208,40 @@ void main() {
         find.text('Documents from different Libraries cannot be merged'),
         findsOneWidget,
       );
+      expect(instance.mergeRequests, isEmpty);
+    });
+
+    testWidgets('a selected Document no longer in the list is not left out', (
+      tester,
+    ) async {
+      final instance = _paperlessAi();
+      await _select(tester, [
+        'Letter',
+        'Appendix',
+        'Cover',
+      ], instance: instance);
+      // The list reloads without one of them.
+      instance.documents = const [
+        FakeDocument(1, title: 'Letter'),
+        FakeDocument(2, title: 'Appendix'),
+      ];
+      ProviderScope.containerOf(tester.element(find.text('Letter')))
+          .read(documentInvalidationProvider)
+          .documentsAdded();
+      await tester.pumpAndSettle();
+      expect(find.text('Cover'), findsNothing);
+      expect(find.text('3 selected'), findsOneWidget);
+
+      await _openSheet(tester);
+
+      expect(
+        find.text(
+          'Some selected Documents are no longer in the list. Select them '
+          'again to merge.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Merge 2 Documents?'), findsNothing);
       expect(instance.mergeRequests, isEmpty);
     });
 

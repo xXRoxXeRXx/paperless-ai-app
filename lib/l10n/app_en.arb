@@ -3826,5 +3826,7 @@
   "mergeTrashOriginals": "Move the originals to the Trash",
   "@mergeTrashOriginals": {"description": "Merge sheet: switch moving the merged Documents to the Trash afterwards."},
   "mergeAction": "Merge",
-  "@mergeAction": {"description": "Merge sheet: button that merges."}
+  "@mergeAction": {"description": "Merge sheet: button that merges."},
+  "mergeSelectionNotLoaded": "Some selected Documents are no longer in the list. Select them again to merge.",
+  "@mergeSelectionNotLoaded": {"description": "Snackbar: some selected Documents are no longer loaded in the list (it refreshed or its filter changed), so Merge would leave them out."}
 }
