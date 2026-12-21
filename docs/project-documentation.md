@@ -381,8 +381,10 @@ Each function gets an `Access` value: `available`, `missingPermission`, `disable
 | `canRead` | `read` scope |
 | `canWrite` / `canEditDocument(libraryId)` | `write` scope; with Libraries also write access (editor/owner/admin) to that Library |
 | `canDelete` / `canDeleteDocument(libraryId)` | `delete` scope; with Libraries also write access (editor/owner/admin) to that Library |
-| `documentChat` | `chat` scope |
-| `archiveChat` | `chat` scope **and** `features.rag` on the Instance |
+| `documentChat` | `chat` scope; on Paperless-ngx as `archiveChat` |
+| `archiveChat` | `chat` scope **and** `features.rag` on the Instance; on Paperless-ngx `settings.ai_enabled` of `GET /api/ui_settings/` (absent counts as off) **and** `view_document` |
+| `archiveChatInApp` / `documentChatInApp` | The two above where the app has chat for the Instance Type (`InstanceType.hasChatInApp`, Paperless-AI only so far), else `unsupportedByInstanceType`; entry points follow these |
+| `aiSuggestions` | Paperless-ngx only: `settings.ai_enabled` **and** `change_document`. No entry point yet |
 | `upload` | `upload` scope; with Libraries at least one writable Library |
 | `calendar` | `read` scope **and** `features.calendar` |
 | `shareLinksAvailable` / `canShareLinks(libraryId)` | Built-in Archive, `archive.shareLinks` (Paperless-AI 4.8.1+, switched on), `read` **and** `write` scopes; with Libraries also write access (editor/owner/admin) to that Library |
@@ -392,7 +394,7 @@ Each function gets an `Access` value: `available`, `missingPermission`, `disable
 | `canSplitDocument(…)` / `canTrashSplitOriginal(libraryId)` | `canEditPages` and on Paperless-ngx `add_document`; moving the original to the Trash needs `canDeleteDocument` (on Paperless-ngx also ownership, told by a 403) |
 | `canMergeDocuments` / `mergeBlocker(documents)` / `canTrashMergedOriginals(libraryId)` | Merge in the multiselect: Paperless-AI Built-in Archive 4.8.2+ with `write` and an editable Library, Paperless-ngx `add_document`; a selection needs at least two PDFs and, on Paperless-AI, one Library the user may change (`MergeBlocker` says why not); moving the originals to the Trash needs `canDeleteDocument` (on Paperless-ngx also ownership of all, told by a 403) |
 | `hasLibraries`, `libraries`, `uploadLibraries` | Built-in Archive only |
-| Semantic search | `chat` scope (`semanticSearchAvailableProvider`) |
+| Semantic search | Paperless-AI only, as `archiveChat` (`semanticSearchAvailableProvider`) |
 
 The UI hides or explains unavailable functions (`capabilities_text.dart`, `CapabilitiesStateView`, `ChatUnavailableView`).
 

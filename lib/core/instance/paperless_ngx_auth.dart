@@ -111,6 +111,7 @@ class PaperlessNgxAuth {
       },
       version: _client.instanceVersion,
       notesEnabled: settings is! Map || settings['notes_enabled'] != false,
+      aiEnabled: settings is Map && settings['ai_enabled'] == true,
       trashDelayDays: switch (settings is Map
           ? settings['trash_delay']
           : null) {
@@ -170,6 +171,7 @@ class PaperlessNgxProfile {
     this.permissions = const {},
     this.version,
     this.notesEnabled = true,
+    this.aiEnabled = false,
     this.trashDelayDays = defaultTrashDelayDays,
   });
 
@@ -185,6 +187,11 @@ class PaperlessNgxProfile {
   /// The user's `notes_enabled` UI setting: whether Document Notes are
   /// switched on. On when the Instance does not say.
   final bool notesEnabled;
+
+  /// Whether the Instance has its AI features (chat, AI suggestions)
+  /// switched on (`settings.ai_enabled`, Paperless-ngx 3.x). Off when the
+  /// Instance does not say, as releases without AI.
+  final bool aiEnabled;
 
   /// A superuser has every permission, listed or not.
   final bool isSuperuser;

@@ -9,11 +9,13 @@ import '../data/semantic_search_repository.dart';
 import '../data/semantic_match.dart';
 
 /// Whether the semantic search may be offered: it needs the `chat` scope
-/// and RAG switched on, exactly what Archive Chat needs.
-final semanticSearchAvailableProvider = Provider<bool>(
-  (ref) =>
-      ref.watch(capabilitiesProvider).current?.archiveChat.isAvailable ?? false,
-);
+/// and RAG switched on, exactly what Archive Chat needs. Paperless-AI only.
+final semanticSearchAvailableProvider = Provider<bool>((ref) {
+  final caps = ref.watch(capabilitiesProvider).current;
+  return caps != null &&
+      caps.instanceType.hasSemanticSearch &&
+      caps.archiveChat.isAvailable;
+});
 
 /// The text of the semantic search; blank means none yet.
 class SemanticQueryController extends Notifier<String> {

@@ -109,12 +109,12 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 
-  /// Whether the active Account's Instance Type has chat, decided like the
+  /// Whether the app has chat for the active Account's Instance Type, decided like the
   /// Chat tab so the saved chats never show where they cannot be opened.
   static bool _hasChat(WidgetRef ref) =>
       (ref.watch(connectedCredentialsProvider.select((c) => c?.instanceType)) ??
               InstanceType.paperlessAi)
-          .hasChat;
+          .hasChatInApp;
 
   /// The stats always sit right under the greeting, as on expanded
   /// screens; pinned Documents and saved views follow them when there are

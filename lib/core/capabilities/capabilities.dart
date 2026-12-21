@@ -23,14 +23,15 @@ enum Access {
   missingPermission,
 
   /// The Instance has the function switched off (chat without RAG, no
-  /// date recognition).
+  /// date recognition, AI off on Paperless-ngx).
   disabledOnInstance,
 
   /// Built-in Archive only: the key may upload, but there is no Library the
   /// user may add Documents to.
   noWritableLibrary,
 
-  /// The Instance Type has no such function, such as chat on Paperless-ngx.
+  /// The Instance Type has no such function, such as the Calendar on
+  /// Paperless-ngx.
   /// Its entry points are left out rather than explained.
   unsupportedByInstanceType;
 
@@ -98,8 +99,13 @@ class NoteRights {
 
 /// The functions an [InstanceType] has at all, whatever the permissions.
 extension InstanceTypeFunctions on InstanceType {
-  /// Archive Chat, Document Chat and semantic search.
-  bool get hasChat => this == InstanceType.paperlessAi;
+  /// The app has Archive Chat and Document Chat for it. Paperless-ngx 3.x
+  /// can chat, too ([Capabilities.archiveChat]), but the app has no entry
+  /// points for that yet.
+  bool get hasChatInApp => this == InstanceType.paperlessAi;
+
+  /// The semantic search of Paperless-AI.
+  bool get hasSemanticSearch => this == InstanceType.paperlessAi;
 
   /// The Calendar of dates found in Documents.
   bool get hasCalendar => this == InstanceType.paperlessAi;
@@ -134,6 +140,7 @@ class Capabilities {
     required this.canRead,
     required this.archiveChat,
     required this.documentChat,
+    this.aiSuggestions = Access.unsupportedByInstanceType,
     required this.upload,
     required this.hasLibraries,
     this.canWrite = false,
@@ -252,6 +259,8 @@ class Capabilities {
   /// deleting `delete_document`; a superuser has every
   /// permission. Each Document may further restrict editing (see
   /// [canEditDocument]). The trash needs `delete_document`.
+  /// Chat and AI suggestions need the Instance's AI switched on, and
+  /// `view_document` or `change_document`.
   /// Every function Paperless-ngx does not offer through the app yet is
   /// [Access.unsupportedByInstanceType] or false. There are no Libraries.
   factory Capabilities.deriveNgx(PaperlessNgxProfile profile) {
@@ -277,7 +286,13 @@ class Capabilities {
     final changeForNotes = !v3 || may(ngxChangeDocumentPermission);
     const unsupported = Access.unsupportedByInstanceType;
     const type = InstanceType.paperlessNgx;
-    assert(!type.hasChat && !type.hasCalendar);
+    assert(!type.hasCalendar);
+    Access ai(String permission) => !profile.aiEnabled
+        ? Access.disabledOnInstance
+        : may(permission)
+        ? Access.available
+        : Access.missingPermission;
+    final chat = ai(ngxViewDocumentPermission);
     return Capabilities(
       instanceType: type,
       archiveMode: null,
@@ -309,8 +324,9 @@ class Capabilities {
         add: readNotes && changeForNotes && may(ngxAddNotePermission),
         delete: readNotes && changeForNotes && may(ngxDeleteNotePermission),
       ),
-      archiveChat: unsupported,
-      documentChat: unsupported,
+      archiveChat: chat,
+      documentChat: chat,
+      aiSuggestions: ai(ngxChangeDocumentPermission),
       calendar: unsupported,
       trash: may(ngxDeleteDocumentPermission)
           ? Access.available
@@ -704,11 +720,28 @@ class Capabilities {
     return allowed.any((l) => l.id == libraryId);
   }
 
-  /// Archive Chat needs the `chat` scope and chat switched on.
+  /// Archive Chat needs the `chat` scope and chat switched on; on
+  /// Paperless-ngx AI switched on and `view_document`. This is what the
+  /// Instance allows: entry points follow [archiveChatInApp].
   final Access archiveChat;
 
-  /// Document Chat needs only the `chat` scope.
+  /// Document Chat needs only the `chat` scope; on Paperless-ngx the same as
+  /// [archiveChat]. Entry points follow [documentChatInApp].
   final Access documentChat;
+
+  /// [archiveChat] where the app has it for the Instance Type
+  /// ([InstanceTypeFunctions.hasChatInApp]), else unsupported.
+  Access get archiveChatInApp => _chatInApp(archiveChat);
+
+  /// [documentChat], as [archiveChatInApp].
+  Access get documentChatInApp => _chatInApp(documentChat);
+
+  Access _chatInApp(Access access) =>
+      instanceType.hasChatInApp ? access : Access.unsupportedByInstanceType;
+
+  /// AI suggestions for a Document's metadata, on Paperless-ngx only: AI
+  /// switched on and `change_document`.
+  final Access aiSuggestions;
 
   /// Adding Documents.
   final Access upload;

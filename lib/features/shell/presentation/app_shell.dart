@@ -104,7 +104,7 @@ class AppShellMenuButton extends StatelessWidget {
 
 /// The tabs the navigation bar shows: Overview and Documents, then Chat and
 /// Calendar on Paperless-AI, or Metadata and Share links on Paperless-ngx,
-/// which has no Chat and Calendar (on Paperless-AI those two stay in the
+/// for which the app has no Chat and Calendar (on Paperless-AI those two stay in the
 /// navigation menu). A tab whose function is switched off or not permitted
 /// stays and explains why.
 ///
@@ -118,7 +118,7 @@ final shownShellTabsProvider = Provider<List<ShellTab>>((ref) {
     for (final tab in ShellTab.values)
       if (switch (tab) {
         ShellTab.overview || ShellTab.documents => true,
-        ShellTab.chat => type.hasChat,
+        ShellTab.chat => type.hasChatInApp,
         ShellTab.calendar => type.hasCalendar,
         ShellTab.metadata || ShellTab.shareLinks => _hasMenuTabs(type),
       })

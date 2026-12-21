@@ -157,22 +157,22 @@ class InstanceScreen extends ConsumerWidget {
                   AppListItem(
                     leading: AppListLeading.tonalIcon(
                       Icons.forum_outlined,
-                      tone: caps.archiveChat.isAvailable
+                      tone: caps.archiveChatInApp.isAvailable
                           ? AppIconTone.primary
                           : _tone,
                     ),
                     title: l10n.homeArchiveChat,
-                    subtitle: _accessText(l10n, caps.archiveChat),
+                    subtitle: _accessText(l10n, caps.archiveChatInApp),
                   ),
                   AppListItem(
                     leading: AppListLeading.tonalIcon(
                       Icons.chat_bubble_outline,
-                      tone: caps.documentChat.isAvailable
+                      tone: caps.documentChatInApp.isAvailable
                           ? AppIconTone.primary
                           : _tone,
                     ),
                     title: l10n.chatDocumentTitle,
-                    subtitle: _accessText(l10n, caps.documentChat),
+                    subtitle: _accessText(l10n, caps.documentChatInApp),
                   ),
                   AppListItem(
                     leading: AppListLeading.tonalIcon(

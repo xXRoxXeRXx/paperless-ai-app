@@ -1,3 +1,5 @@
+import 'dart:ui' show Locale;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/capabilities/capabilities.dart';
@@ -14,6 +16,9 @@ import 'package:paperless_ai/features/chat/data/chat_repository.dart';
 import 'package:paperless_ai/features/documents/data/document_notes_repository.dart';
 import 'package:paperless_ai/features/documents/data/semantic_search_repository.dart';
 import 'package:paperless_ai/features/documents/data/share_links_repository.dart';
+import 'package:paperless_ai/core/shortcuts/app_shortcuts.dart';
+import 'package:paperless_ai/features/documents/presentation/semantic_search_controller.dart';
+import 'package:paperless_ai/features/shortcuts/presentation/app_shortcuts_scope.dart';
 import 'package:paperless_ai/features/trash/data/paperless_ngx/paperless_ngx_trash_repository.dart';
 import 'package:paperless_ai/features/trash/data/trash_repository.dart';
 
@@ -138,13 +143,95 @@ void main() {
       final caps = await capabilitiesOnStart(makeContainer());
       const unsupported = Access.unsupportedByInstanceType;
 
-      expect(caps.archiveChat, unsupported);
-      expect(caps.documentChat, unsupported);
+      expect(caps.archiveChatInApp, unsupported);
+      expect(caps.documentChatInApp, unsupported);
       expect(caps.calendar, unsupported);
       expect(caps.hasLibraries, isFalse);
       expect(caps.libraries, isEmpty);
     },
   );
+
+  group('AI', () {
+    Capabilities withAi(
+      Set<String> permissions, {
+      bool aiEnabled = true,
+      bool isSuperuser = false,
+    }) => Capabilities.deriveNgx(
+      PaperlessNgxProfile(
+        user: const SessionUser(username: 'casey'),
+        permissions: permissions,
+        isSuperuser: isSuperuser,
+        aiEnabled: aiEnabled,
+      ),
+    );
+    void expectAi(Capabilities caps, {required Access chat, Access? suggest}) {
+      expect(caps.archiveChat, chat);
+      expect(caps.documentChat, chat);
+      expect(caps.aiSuggestions, suggest ?? chat);
+    }
+
+    const both = {ngxViewDocumentPermission, ngxChangeDocumentPermission};
+
+    test('switched on: chat needs view_document, suggestions '
+        'change_document', () {
+      expectAi(withAi(both), chat: Access.available);
+      expectAi(
+        withAi({ngxViewDocumentPermission}),
+        chat: Access.available,
+        suggest: Access.missingPermission,
+      );
+      expectAi(
+        withAi({ngxChangeDocumentPermission}),
+        chat: Access.missingPermission,
+        suggest: Access.available,
+      );
+      expectAi(withAi({}), chat: Access.missingPermission);
+      expectAi(withAi({}, isSuperuser: true), chat: Access.available);
+    });
+
+    test('switched off: disabled, whatever the permissions', () {
+      expectAi(withAi(both, aiEnabled: false), chat: Access.disabledOnInstance);
+      expectAi(withAi({}, aiEnabled: false), chat: Access.disabledOnInstance);
+    });
+
+    for (final (settings, access) in [
+      (<String, Object?>{'ai_enabled': true}, Access.available),
+      (<String, Object?>{'ai_enabled': false}, Access.disabledOnInstance),
+      (<String, Object?>{'ai_enabled': null}, Access.disabledOnInstance),
+      (<String, Object?>{'ai_enabled': 'true'}, Access.disabledOnInstance),
+      (<String, Object?>{}, Access.disabledOnInstance),
+    ]) {
+      test('ui_settings $settings: $access', () async {
+        ngx.uiSettings = settings;
+        ngx.users[0] = _user(permissions: both);
+        expectAi(await capabilitiesOnStart(makeContainer()), chat: access);
+        expect(profileReads(), 1);
+      });
+    }
+
+    test(
+      'switched on, the app offers no chat or semantic search yet',
+      () async {
+        ngx.uiSettings = {'ai_enabled': true};
+        final container = makeContainer();
+        final caps = await capabilitiesOnStart(container);
+
+        expect(caps.archiveChat, Access.available);
+        expect(caps.archiveChatInApp, Access.unsupportedByInstanceType);
+        expect(caps.documentChatInApp, Access.unsupportedByInstanceType);
+        expect(container.read(semanticSearchAvailableProvider), isFalse);
+        final sub = container.listen(
+          quickActionItemsProvider(const Locale('en')),
+          (_, _) {},
+        );
+        addTearDown(sub.close);
+        expect(
+          sub.read().map((item) => item.shortcut),
+          isNot(contains(AppShortcut.archiveChat)),
+        );
+      },
+    );
+  });
 
   group('editing and deleting', () {
     Capabilities withPermissions(Set<String> permissions) =>
@@ -601,9 +688,11 @@ void main() {
   });
 
   test('the Instance Type decides which functions exist at all', () {
-    expect(InstanceType.paperlessAi.hasChat, isTrue);
+    expect(InstanceType.paperlessAi.hasChatInApp, isTrue);
+    expect(InstanceType.paperlessAi.hasSemanticSearch, isTrue);
     expect(InstanceType.paperlessAi.hasCalendar, isTrue);
-    expect(InstanceType.paperlessNgx.hasChat, isFalse);
+    expect(InstanceType.paperlessNgx.hasChatInApp, isFalse);
+    expect(InstanceType.paperlessNgx.hasSemanticSearch, isFalse);
     expect(InstanceType.paperlessNgx.hasCalendar, isFalse);
   });
 }

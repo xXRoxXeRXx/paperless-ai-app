@@ -31,7 +31,7 @@ class ArchiveChatScreen extends ConsumerWidget {
     final statusBarHeight = MediaQuery.paddingOf(context).top;
     final unavailable = chatUnavailableReason(
       l10n,
-      ref.watch(capabilitiesProvider).current?.archiveChat,
+      ref.watch(capabilitiesProvider).current?.archiveChatInApp,
     );
     // Nothing to start anew until a conversation has begun.
     final started = ref.watch(
