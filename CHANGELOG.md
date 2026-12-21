@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-21
+
 ### Added
 - **Merge Documents** into one, for example the front and back of a letter scanned separately: select at least two PDFs in the Document list and tap *Merge selected*. A sheet lists them in order; drag them into the order you want (screen readers get move actions). The merged Document takes the details of the first one. On Paperless-AI 4.8.2 or later (Built-in Archive) you can also give it a title, the Documents must be in the same Library, and the new Document opens right away. On Paperless-ngx the Instance names it "… (merged)" and it appears in the list once processed. You can move the originals to the Trash at the same time when you may delete them (#287).
 - **Split a Document** into several, for example a batch scan holding several letters: in Edit pages, choose *Split before this page* in a page's menu wherever a new Document should start. Each part becomes a new Document with the details of the original, and you can move the original to the Trash at the same time (when you may delete it). Turning, removing and reordering pages still apply to each part. On Paperless-AI you can open the first new Document right away; on Paperless-ngx the new Documents appear in the list once the Instance has made them (#286).
