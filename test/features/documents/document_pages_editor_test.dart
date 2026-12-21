@@ -492,4 +492,196 @@ void main() {
       );
     });
   });
+
+  group('splitting', () {
+    Finder inSheet(Finder finder) =>
+        find.descendant(of: find.byType(BottomSheet), matching: finder);
+
+    Future<void> openSplitSheet(WidgetTester tester) async {
+      await tester.tap(find.widgetWithText(FilledButton, 'Split'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('split marks start new Documents and can be removed', (
+      tester,
+    ) async {
+      await _openDocument(tester, instance: _paperlessAi(), title: 'Scan');
+      await _openEditor(tester);
+
+      await _pageAction(tester, 3, 'Split before this page');
+
+      expect(find.text('Document 1'), findsOneWidget);
+      expect(find.text('Document 2'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Page 3, position 3 of 3, new Document 2'),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(FilledButton, 'Split'), findsOneWidget);
+
+      await _pageAction(tester, 3, 'Remove split');
+
+      expect(find.text('Document 2'), findsNothing);
+      final save = find.widgetWithText(FilledButton, 'Save');
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+    });
+
+    testWidgets('the first page offers no split mark', (tester) async {
+      await _openDocument(tester, instance: _paperlessAi(), title: 'Scan');
+      await _openEditor(tester);
+
+      await tester.tap(
+        find.descendant(of: _tile(1), matching: find.byTooltip('Page actions')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Split before this page'), findsNothing);
+    });
+
+    testWidgets('removing the only page of a part drops its mark', (
+      tester,
+    ) async {
+      await _openDocument(tester, instance: _paperlessAi(), title: 'Scan');
+      await _openEditor(tester);
+      await _pageAction(tester, 3, 'Split before this page');
+
+      await _pageAction(tester, 3, 'Remove page');
+
+      expect(find.text('Document 2'), findsNothing);
+      expect(find.widgetWithText(FilledButton, 'Save'), findsOneWidget);
+    });
+
+    testWidgets('Paperless-AI splits, trashes the original and opens the '
+        'first new Document', (tester) async {
+      final instance = _paperlessAi();
+      await _openDocument(tester, instance: instance, title: 'Scan');
+      await _openEditor(tester);
+      await _pageAction(tester, 2, 'Split before this page');
+
+      await openSplitSheet(tester);
+      expect(find.text('Split into 2 Documents?'), findsOneWidget);
+      await tester.tap(find.text('Move the original to the Trash'));
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet(find.widgetWithText(FilledButton, 'Split')));
+      await tester.pumpAndSettle();
+
+      expect(instance.splitRequests.single, {
+        'parts': [
+          [1],
+          [2, 3],
+        ],
+        'deleteOriginal': true,
+      });
+      // The original is gone: back on the Document list.
+      expect(find.byType(DocumentPagesEditorScreen), findsNothing);
+      expect(find.text('Scan (1/2)'), findsOneWidget);
+      expect(find.text('Split into 2 Documents'), findsOneWidget);
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('Scan (1/2)'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('cancelling the sheet splits nothing', (tester) async {
+      final instance = _paperlessAi();
+      await _openDocument(tester, instance: instance, title: 'Scan');
+      await _openEditor(tester);
+      await _pageAction(tester, 2, 'Split before this page');
+
+      await openSplitSheet(tester);
+      await tester.tap(inSheet(find.text('Cancel')));
+      await tester.pumpAndSettle();
+
+      expect(instance.splitRequests, isEmpty);
+      expect(find.byType(DocumentPagesEditorScreen), findsOneWidget);
+    });
+
+    testWidgets('without the delete scope the original stays', (tester) async {
+      final instance = FakeInstance(
+        version: '4.8.2',
+        keys: {
+          FakeInstance.validKey: FakeApiKey(
+            scopes: FakeApiKey.allScopes.difference({'delete'}),
+          ),
+        },
+      )..documents = const [FakeDocument(1, title: 'Scan', pageCount: 3)];
+      await _openDocument(tester, instance: instance, title: 'Scan');
+      await _openEditor(tester);
+      await _pageAction(tester, 2, 'Split before this page');
+
+      await openSplitSheet(tester);
+
+      expect(find.text('Move the original to the Trash'), findsNothing);
+      await tester.tap(inSheet(find.widgetWithText(FilledButton, 'Split')));
+      await tester.pumpAndSettle();
+      expect((instance.splitRequests.single as Map)['deleteOriginal'], isFalse);
+      // Back on the original.
+      expect(
+        find.descendant(of: find.byType(AppBar), matching: find.text('Scan')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Paperless-ngx 3.x follows the split task', (tester) async {
+      final ngx = _ngx(version: '3.0.0');
+      await _openDocument(tester, ngx: ngx, title: 'Scan');
+      await _openEditor(tester);
+      await _pageAction(tester, 3, 'Split before this page');
+
+      await openSplitSheet(tester);
+      await tester.tap(inSheet(find.widgetWithText(FilledButton, 'Split')));
+      await _pumpFor(tester, const Duration(milliseconds: 900));
+
+      final edit = ngx.pdfEdits.single;
+      expect(edit.updateDocument, isFalse);
+      expect(edit.operations, [
+        {'page': 1, 'doc': 0},
+        {'page': 2, 'doc': 0},
+        {'page': 3, 'doc': 1},
+      ]);
+      expect(find.byType(DocumentPagesEditorScreen), findsNothing);
+      expect(
+        find.text(
+          'Being split: the new Documents appear in the list once the '
+          'Instance is done',
+        ),
+        findsOneWidget,
+      );
+
+      ngx.finishTask('edit-1');
+      await _pumpFor(tester, _checkInterval);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Split into 2 Documents'), findsOneWidget);
+    });
+
+    testWidgets('Paperless-ngx: only the owner may trash the original', (
+      tester,
+    ) async {
+      final ngx = _ngx(version: '2.20.0');
+      ngx.documents.single.owner = 99;
+      await _openDocument(tester, ngx: ngx, title: 'Scan');
+      await _openEditor(tester);
+      await _pageAction(tester, 2, 'Split before this page');
+
+      await openSplitSheet(tester);
+      await tester.tap(find.text('Move the original to the Trash'));
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet(find.widgetWithText(FilledButton, 'Split')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DocumentPagesEditorScreen), findsOneWidget);
+      expect(
+        find.text('Only the owner of the Document may move it to the Trash'),
+        findsOneWidget,
+      );
+    });
+  });
 }

@@ -847,5 +847,19 @@
   "editPagesInvalidPdf": "PDF jest zaszyfrowany lub nieczytelny, więc jego stron nie można edytować",
   "editPagesChangedMeanwhile": "Dokument zmienił się w międzyczasie. Otwórz ponownie Edytuj strony.",
   "editPagesNothingChanged": "Nic nie zmieniono",
-  "editPagesOwnerOnly": "Tylko właściciel dokumentu może edytować jego strony"
+  "editPagesOwnerOnly": "Tylko właściciel dokumentu może edytować jego strony",
+  "editPagesSplitBefore": "Podziel przed tą stroną",
+  "editPagesRemoveSplit": "Usuń podział",
+  "editPagesPartLabel": "Dokument {part}",
+  "editPagesPageInPartSemantics": "Strona {page}, pozycja {position} z {count}, nowy dokument {part}",
+  "editPagesSplitAction": "Podziel",
+  "editPagesSplitTitle": "{count, plural, one{Podzielić na {count} dokument?} few{Podzielić na {count} dokumenty?} many{Podzielić na {count} dokumentów?} other{Podzielić na {count} dokumentu?}}",
+  "editPagesSplitBody": "Każda część stanie się nowym dokumentem ze szczegółami tego dokumentu.",
+  "editPagesSplitTrash": "Przenieś oryginał do kosza",
+  "editPagesSplitDone": "{count, plural, one{Podzielono na {count} dokument} few{Podzielono na {count} dokumenty} many{Podzielono na {count} dokumentów} other{Podzielono na {count} dokumentu}}",
+  "editPagesSplitOpen": "Otwórz",
+  "editPagesSplitProcessing": "Dzielenie: nowe dokumenty pojawią się na liście, gdy instancja skończy",
+  "editPagesSplitFailed": "Instancja nie mogła podzielić dokumentu",
+  "editPagesSplitFailedWithReason": "Instancja nie mogła podzielić dokumentu: {reason}",
+  "editPagesSplitOwnerOnly": "Tylko właściciel dokumentu może przenieść go do kosza"
 }

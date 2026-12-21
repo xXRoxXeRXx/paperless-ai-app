@@ -847,5 +847,19 @@
   "editPagesInvalidPdf": "Le PDF est chiffré ou illisible : ses pages ne peuvent pas être modifiées",
   "editPagesChangedMeanwhile": "Le document a changé entre-temps. Ouvrez à nouveau Modifier les pages.",
   "editPagesNothingChanged": "Aucune modification",
-  "editPagesOwnerOnly": "Seul le propriétaire du document peut modifier ses pages"
+  "editPagesOwnerOnly": "Seul le propriétaire du document peut modifier ses pages",
+  "editPagesSplitBefore": "Scinder avant cette page",
+  "editPagesRemoveSplit": "Supprimer la séparation",
+  "editPagesPartLabel": "Document {part}",
+  "editPagesPageInPartSemantics": "Page {page}, position {position} sur {count}, nouveau document {part}",
+  "editPagesSplitAction": "Scinder",
+  "editPagesSplitTitle": "{count, plural, one{Scinder en {count} document ?} other{Scinder en {count} documents ?}}",
+  "editPagesSplitBody": "Chaque partie devient un nouveau document avec les détails de celui-ci.",
+  "editPagesSplitTrash": "Placer l'original dans la corbeille",
+  "editPagesSplitDone": "{count, plural, one{Scindé en {count} document} other{Scindé en {count} documents}}",
+  "editPagesSplitOpen": "Ouvrir",
+  "editPagesSplitProcessing": "Scission en cours : les nouveaux documents apparaîtront dans la liste dès que l'instance aura terminé",
+  "editPagesSplitFailed": "L'instance n'a pas pu scinder le document",
+  "editPagesSplitFailedWithReason": "L'instance n'a pas pu scinder le document : {reason}",
+  "editPagesSplitOwnerOnly": "Seul le propriétaire du document peut le placer dans la corbeille"
 }

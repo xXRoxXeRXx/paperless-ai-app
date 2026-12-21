@@ -97,6 +97,47 @@ void main() {
       );
     });
 
+    test('splits by the pages of the current PDF, in one step', () async {
+      final result = await repository().splitPages(1, const [
+        [PageEdit(2), PageEdit(1)],
+        [PageEdit(3)],
+      ], deleteOriginal: true);
+
+      expect(instance.pageEditRequests, isEmpty);
+      final request = instance.requests.last;
+      expect(request.uri.path, '/api/documents/1/split');
+      expect(request.data, {
+        'parts': [
+          [2, 1],
+          [3],
+        ],
+        'deleteOriginal': true,
+      });
+      expect((result as PageSplitStored).documents, [2, 3]);
+    });
+
+    test('a turned page is saved as a new version before splitting', () async {
+      await repository().splitPages(1, const [
+        [PageEdit(3, rotate: 90)],
+        [PageEdit(1)],
+      ], deleteOriginal: false);
+
+      // Page 2 is left out; the new version holds pages 3 and 1.
+      expect(instance.pageEditRequests.single, {
+        'pages': [
+          {'page': 3, 'rotate': 90},
+          {'page': 1},
+        ],
+      });
+      expect(instance.splitRequests.single, {
+        'parts': [
+          [1],
+          [2],
+        ],
+        'deleteOriginal': false,
+      });
+    });
+
     test('reads the file and thumbnail again into the cache', () async {
       cache.entries[DocumentBinaryCache.fileKey(1)] = FakeInstance.avatarBytes;
 
@@ -229,6 +270,57 @@ void main() {
 
       expect(queued.archiveChecksum, isNull);
       expect(await repository().checkProgress(1, queued), isA<PageEditDone>());
+    });
+
+    test('3.x: splits with edit_pdf into new Documents', () async {
+      connect(version: '3.0.0');
+      await client.getJson('/api/documents/1/');
+
+      final result = await repository().splitPages(1, const [
+        [PageEdit(1)],
+        [PageEdit(3, rotate: 270), PageEdit(2)],
+      ], deleteOriginal: true);
+
+      final request = ngx.requests.last;
+      expect(request.uri.path, '/api/documents/edit_pdf/');
+      expect(request.data, {
+        'documents': [1],
+        'operations': [
+          {'page': 1, 'doc': 0},
+          {'page': 3, 'rotate': 270, 'doc': 1},
+          {'page': 2, 'doc': 1},
+        ],
+        'update_document': false,
+        'delete_original': true,
+        'include_metadata': true,
+      });
+      expect((result as PageSplitQueued).queued.taskId, 'edit-1');
+    });
+
+    test('2.x: splits with bulk_edit, without a task to follow', () async {
+      connect(version: '2.18.0');
+
+      final result = await repository().splitPages(1, const [
+        [PageEdit(1)],
+        [PageEdit(2)],
+      ], deleteOriginal: false);
+
+      final request = ngx.requests.last;
+      expect(request.uri.path, '/api/documents/bulk_edit/');
+      expect(request.data, {
+        'documents': [1],
+        'method': 'edit_pdf',
+        'parameters': {
+          'operations': [
+            {'page': 1, 'doc': 0},
+            {'page': 2, 'doc': 1},
+          ],
+          'update_document': false,
+          'delete_original': false,
+          'include_metadata': true,
+        },
+      });
+      expect((result as PageSplitQueued).queued.taskId, isNull);
     });
 
     test('only the owner may edit the pages', () async {

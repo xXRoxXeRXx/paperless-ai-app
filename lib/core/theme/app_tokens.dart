@@ -306,6 +306,9 @@ abstract final class AppPageEditorTokens {
   /// Width to height of a page card: room for a portrait A4 page image
   /// and the 48dp row of its number and actions below.
   static const tileAspectRatio = 0.62;
+
+  /// The icon before the name of a new Document at the start of a part.
+  static const partIconSize = 16.0;
 }
 
 /// The Material 3 (Expressive) list, as Jetpack Compose `ListTokens`

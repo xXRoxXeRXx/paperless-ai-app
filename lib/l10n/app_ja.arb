@@ -847,5 +847,19 @@
   "editPagesInvalidPdf": "PDF が暗号化されているか読み取れないため、ページを編集できません",
   "editPagesChangedMeanwhile": "この間にドキュメントが変更されました。「ページを編集」を開き直してください。",
   "editPagesNothingChanged": "変更はありません",
-  "editPagesOwnerOnly": "ドキュメントの所有者だけがページを編集できます"
+  "editPagesOwnerOnly": "ドキュメントの所有者だけがページを編集できます",
+  "editPagesSplitBefore": "このページの前で分割",
+  "editPagesRemoveSplit": "分割を解除",
+  "editPagesPartLabel": "ドキュメント {part}",
+  "editPagesPageInPartSemantics": "{page} ページ、{count} 件中 {position} 番目、新しいドキュメント {part}",
+  "editPagesSplitAction": "分割",
+  "editPagesSplitTitle": "{count, plural, other{{count} 件のドキュメントに分割しますか？}}",
+  "editPagesSplitBody": "各部分は、このドキュメントの詳細を引き継いだ新しいドキュメントになります。",
+  "editPagesSplitTrash": "元のドキュメントをゴミ箱に移動",
+  "editPagesSplitDone": "{count, plural, other{{count} 件のドキュメントに分割しました}}",
+  "editPagesSplitOpen": "開く",
+  "editPagesSplitProcessing": "分割中です。インスタンスの処理が終わると、新しいドキュメントがリストに表示されます",
+  "editPagesSplitFailed": "インスタンスはドキュメントを分割できませんでした",
+  "editPagesSplitFailedWithReason": "インスタンスはドキュメントを分割できませんでした: {reason}",
+  "editPagesSplitOwnerOnly": "ドキュメントの所有者だけがゴミ箱に移動できます"
 }

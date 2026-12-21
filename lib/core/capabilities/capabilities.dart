@@ -558,6 +558,30 @@ class Capabilities {
         : _versionAtLeast(paperlessNgxPageEditMinimumVersion) && isPdf;
   }
 
+  /// Whether Edit pages may split the Document into several: [canEditPages]
+  /// and, on Paperless-ngx, adding Documents (`add_document`). Paperless-AI
+  /// adds the parts to the Document's own Library, which [canEditPages]
+  /// already lets the user change.
+  bool canSplitDocument({
+    int? libraryId,
+    bool? userCanChange,
+    String? mimeType,
+    bool hasArchive = false,
+  }) =>
+      canEditPages(
+        libraryId: libraryId,
+        userCanChange: userCanChange,
+        mimeType: mimeType,
+        hasArchive: hasArchive,
+      ) &&
+      (_isPaperlessAi || upload.isAvailable);
+
+  /// Whether splitting may move the original to the Trash: deleting the
+  /// Document is allowed ([canDeleteDocument]). On Paperless-ngx only its
+  /// owner may, which the Instance tells by refusing.
+  bool canTrashSplitOriginal({int? libraryId}) =>
+      canDeleteDocument(libraryId: libraryId);
+
   /// Whether saving edited pages replaces the original file for good:
   /// Paperless-ngx 2.x. Paperless-AI and Paperless-ngx 3.x keep the
   /// version before.

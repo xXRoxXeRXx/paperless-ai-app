@@ -51,6 +51,48 @@ class PaperlessNgxDocumentPagesRepository implements DocumentPagesRepository {
         : PageEditQueued(archiveChecksum: archiveChecksum);
   }
 
+  /// `edit_pdf` as [editPages] does, with each page's part as `doc`,
+  /// `update_document: false`, `include_metadata: true` and
+  /// `delete_original`: the Instance makes the parts new Documents with
+  /// the original's metadata in its task queue. Answered with the task on
+  /// 3.x; 2.x answers without one.
+  @override
+  Future<PageSplitResult> splitPages(
+    int documentId,
+    List<List<PageEdit>> parts, {
+    required bool deleteOriginal,
+  }) async {
+    final operations = [
+      for (final (doc, part) in parts.indexed)
+        for (final p in part)
+          {
+            'page': p.page,
+            if (p.rotate % 360 != 0) 'rotate': p.rotate % 360,
+            'doc': doc,
+          },
+    ];
+    final values = {
+      'operations': operations,
+      'update_document': false,
+      'delete_original': deleteOriginal,
+      'include_metadata': true,
+    };
+    final Object? json;
+    if (_client.apiVersion >= paperlessNgxNewestApiVersion) {
+      json = await _client.postJson('/api/documents/edit_pdf/', {
+        'documents': [documentId],
+        ...values,
+      });
+    } else {
+      json = await _client.postJson('/api/documents/bulk_edit/', {
+        'documents': [documentId],
+        'method': 'edit_pdf',
+        'parameters': values,
+      });
+    }
+    return PageSplitQueued(PageEditQueued(taskId: _taskId(json)));
+  }
+
   /// `GET /api/tasks/?task_id=<uuid>` for a task, else
   /// `GET /api/documents/<id>/metadata/` until the archived PDF changed.
   @override

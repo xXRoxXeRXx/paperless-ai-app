@@ -81,6 +81,28 @@ final class PageEditFailed extends PageEditProgress {
   final String? message;
 }
 
+/// What splitting a Document started on the Instance.
+sealed class PageSplitResult {
+  const PageSplitResult();
+}
+
+/// The Instance stored the parts as new Documents [documents], in the
+/// order of the parts (Paperless-AI).
+final class PageSplitStored extends PageSplitResult {
+  const PageSplitStored(this.documents);
+
+  final List<int> documents;
+}
+
+/// The Instance makes the new Documents in its task queue
+/// (Paperless-ngx). [queued] names the task to follow, when the Instance
+/// answered with one; without it nothing can be followed.
+final class PageSplitQueued extends PageSplitResult {
+  const PageSplitQueued(this.queued);
+
+  final PageEditQueued queued;
+}
+
 /// Turns, removes and reorders the pages of a Document. One implementation
 /// per Instance Type; whether it is offered at all is for the
 /// Capabilities (`canEditPages`) to say.
@@ -88,6 +110,17 @@ abstract interface class DocumentPagesRepository {
   /// Makes [pages], in their order, the pages of Document [documentId];
   /// pages of its current PDF left out are removed. At least one page.
   Future<PageEditResult> editPages(int documentId, List<PageEdit> pages);
+
+  /// Makes each of [parts] (at least two, each with at least one page of
+  /// the Document's current PDF, in its order and turned as given) a new
+  /// Document with the metadata of Document [documentId]; pages in no
+  /// part are left out. With [deleteOriginal] the Document then goes to
+  /// the Trash.
+  Future<PageSplitResult> splitPages(
+    int documentId,
+    List<List<PageEdit>> parts, {
+    required bool deleteOriginal,
+  });
 
   /// How far the Instance got with [queued].
   Future<PageEditProgress> checkProgress(int documentId, PageEditQueued queued);

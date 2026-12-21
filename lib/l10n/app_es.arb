@@ -847,5 +847,19 @@
   "editPagesInvalidPdf": "El PDF está cifrado o no se puede leer, así que no se pueden editar sus páginas",
   "editPagesChangedMeanwhile": "El documento cambió mientras tanto. Abre Editar páginas de nuevo.",
   "editPagesNothingChanged": "No se cambió nada",
-  "editPagesOwnerOnly": "Solo el propietario del documento puede editar sus páginas"
+  "editPagesOwnerOnly": "Solo el propietario del documento puede editar sus páginas",
+  "editPagesSplitBefore": "Dividir antes de esta página",
+  "editPagesRemoveSplit": "Quitar división",
+  "editPagesPartLabel": "Documento {part}",
+  "editPagesPageInPartSemantics": "Página {page}, posición {position} de {count}, nuevo documento {part}",
+  "editPagesSplitAction": "Dividir",
+  "editPagesSplitTitle": "{count, plural, one{¿Dividir en {count} documento?} other{¿Dividir en {count} documentos?}}",
+  "editPagesSplitBody": "Cada parte se convierte en un nuevo documento con los detalles de este.",
+  "editPagesSplitTrash": "Mover el original a la papelera",
+  "editPagesSplitDone": "{count, plural, one{Dividido en {count} documento} other{Dividido en {count} documentos}}",
+  "editPagesSplitOpen": "Abrir",
+  "editPagesSplitProcessing": "Dividiendo: los nuevos documentos aparecerán en la lista cuando la instancia termine",
+  "editPagesSplitFailed": "La instancia no pudo dividir el documento",
+  "editPagesSplitFailedWithReason": "La instancia no pudo dividir el documento: {reason}",
+  "editPagesSplitOwnerOnly": "Solo el propietario del documento puede moverlo a la papelera"
 }

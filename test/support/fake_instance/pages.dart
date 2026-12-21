@@ -19,6 +19,9 @@ mixin _Pages on _FakeInstanceBase, _Documents {
   /// `code` and `error`, as for an encrypted PDF (`invalid_pdf`).
   ({String code, String error})? pageEditRefusal;
 
+  /// The bodies of `POST /api/documents/<id>/split`, in order.
+  final List<Object?> splitRequests = [];
+
   /// The newest version of each Document id.
   final Map<int, int> _newestVersions = {};
 
@@ -59,6 +62,56 @@ final _pageRoutes = [
       'version': version,
       'pages': pages.length,
       'comment': 'Pages edited',
+    });
+  }),
+  _Route('POST', r'/api/documents/(\d+)/split', 'write', (fake, options, m) {
+    if (fake.archiveMode != FakeArchiveMode.builtin) {
+      return _json(409, {
+        'error': 'Editing PDFs is not supported by this backend',
+        'code': 'not_supported_by_backend',
+      });
+    }
+    final id = int.parse(m.group(1)!);
+    final document = fake._document(id);
+    if (document == null) {
+      return _json(404, {'error': 'Document not found'});
+    }
+    final body = options.data;
+    fake.splitRequests.add(body);
+    if (body is! Map || body['parts'] is! List) {
+      return _json(400, {'error': 'Invalid body'});
+    }
+    final parts = body['parts'] as List;
+    if (parts.length < 2) {
+      return _json(400, {
+        'error': 'Split into at least two parts',
+        'code': 'invalid_split',
+      });
+    }
+    final deleteOriginal = body['deleteOriginal'] == true;
+    final key = fake.keys[_presentedKey(options)];
+    if (deleteOriginal && !(key?.scopes.contains('delete') ?? false)) {
+      return _json(403, {
+        'error': 'The API key does not have the "delete" scope',
+      });
+    }
+    var next = fake.documents.fold(0, (max, d) => d.id > max ? d.id : max);
+    final created = [
+      for (final (i, part) in parts.indexed)
+        FakeDocument(
+          ++next,
+          title: '${document.title} (${i + 1}/${parts.length})',
+          pageCount: (part as List).length,
+          libraryId: document.libraryId,
+        ),
+    ];
+    fake.documents = [
+      ...created,
+      for (final d in fake.documents)
+        if (!deleteOriginal || d.id != id) d,
+    ];
+    return _json(200, {
+      'documents': [for (final d in created) d.id],
     });
   }),
   _Route('POST', r'/api/documents/(\d+)/versions/(\d+)/activate', 'write', (

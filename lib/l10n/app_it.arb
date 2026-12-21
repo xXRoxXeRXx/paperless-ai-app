@@ -847,5 +847,19 @@
   "editPagesInvalidPdf": "Il PDF è cifrato o illeggibile, quindi le sue pagine non si possono modificare",
   "editPagesChangedMeanwhile": "Il documento è cambiato nel frattempo. Apri di nuovo Modifica pagine.",
   "editPagesNothingChanged": "Nessuna modifica",
-  "editPagesOwnerOnly": "Solo il proprietario del documento può modificarne le pagine"
+  "editPagesOwnerOnly": "Solo il proprietario del documento può modificarne le pagine",
+  "editPagesSplitBefore": "Dividi prima di questa pagina",
+  "editPagesRemoveSplit": "Rimuovi divisione",
+  "editPagesPartLabel": "Documento {part}",
+  "editPagesPageInPartSemantics": "Pagina {page}, posizione {position} di {count}, nuovo documento {part}",
+  "editPagesSplitAction": "Dividi",
+  "editPagesSplitTitle": "{count, plural, one{Dividere in {count} documento?} other{Dividere in {count} documenti?}}",
+  "editPagesSplitBody": "Ogni parte diventa un nuovo documento con i dettagli di questo.",
+  "editPagesSplitTrash": "Sposta l'originale nel cestino",
+  "editPagesSplitDone": "{count, plural, one{Diviso in {count} documento} other{Diviso in {count} documenti}}",
+  "editPagesSplitOpen": "Apri",
+  "editPagesSplitProcessing": "Divisione in corso: i nuovi documenti appariranno nell'elenco quando l'istanza avrà finito",
+  "editPagesSplitFailed": "L'istanza non è riuscita a dividere il documento",
+  "editPagesSplitFailedWithReason": "L'istanza non è riuscita a dividere il documento: {reason}",
+  "editPagesSplitOwnerOnly": "Solo il proprietario del documento può spostarlo nel cestino"
 }

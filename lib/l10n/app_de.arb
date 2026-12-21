@@ -847,5 +847,19 @@
   "editPagesInvalidPdf": "Das PDF ist verschlüsselt oder nicht lesbar, daher lassen sich seine Seiten nicht bearbeiten",
   "editPagesChangedMeanwhile": "Das Dokument hat sich inzwischen geändert. Öffne „Seiten bearbeiten“ erneut.",
   "editPagesNothingChanged": "Nichts geändert",
-  "editPagesOwnerOnly": "Nur der Eigentümer des Dokuments darf seine Seiten bearbeiten"
+  "editPagesOwnerOnly": "Nur der Eigentümer des Dokuments darf seine Seiten bearbeiten",
+  "editPagesSplitBefore": "Vor dieser Seite teilen",
+  "editPagesRemoveSplit": "Teilung entfernen",
+  "editPagesPartLabel": "Dokument {part}",
+  "editPagesPageInPartSemantics": "Seite {page}, Position {position} von {count}, neues Dokument {part}",
+  "editPagesSplitAction": "Teilen",
+  "editPagesSplitTitle": "{count, plural, one{In {count} Dokument teilen?} other{In {count} Dokumente teilen?}}",
+  "editPagesSplitBody": "Jeder Teil wird ein neues Dokument mit den Details dieses Dokuments.",
+  "editPagesSplitTrash": "Original in den Papierkorb verschieben",
+  "editPagesSplitDone": "{count, plural, one{In {count} Dokument geteilt} other{In {count} Dokumente geteilt}}",
+  "editPagesSplitOpen": "Öffnen",
+  "editPagesSplitProcessing": "Wird geteilt: Die neuen Dokumente erscheinen in der Liste, sobald die Instanz fertig ist",
+  "editPagesSplitFailed": "Die Instanz konnte das Dokument nicht teilen",
+  "editPagesSplitFailedWithReason": "Die Instanz konnte das Dokument nicht teilen: {reason}",
+  "editPagesSplitOwnerOnly": "Nur der Eigentümer des Dokuments darf es in den Papierkorb verschieben"
 }

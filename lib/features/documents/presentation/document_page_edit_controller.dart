@@ -51,6 +51,32 @@ final class PageEditSaveFailed extends PageEditSaveOutcome {
   final Object error;
 }
 
+/// What splitting a Document came to.
+sealed class PageSplitOutcome {
+  const PageSplitOutcome();
+}
+
+/// The parts are new Documents [documents] (Paperless-AI), in their order.
+final class PageSplitDone extends PageSplitOutcome {
+  const PageSplitDone(this.documents);
+
+  final List<int> documents;
+}
+
+/// Handed to the Instance's task queue (Paperless-ngx): the new Documents
+/// appear once it is done. The controller follows the task when the
+/// Instance named one and tells the outcome through the [AppMessenger].
+final class PageSplitProcessing extends PageSplitOutcome {
+  const PageSplitProcessing();
+}
+
+/// Not split: [error] says why.
+final class PageSplitFailed extends PageSplitOutcome {
+  const PageSplitFailed(this.error);
+
+  final Object error;
+}
+
 /// How long to wait between two checks of an edit the Instance processes.
 final pageEditCheckIntervalProvider = Provider<Duration>(
   (ref) => const Duration(seconds: 2),
@@ -106,6 +132,61 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
     }
   }
 
+  /// Makes each of [parts] a new Document with the metadata of this one;
+  /// with [deleteOriginal] this one then goes to the Trash.
+  Future<PageSplitOutcome> split(
+    List<List<PageEdit>> parts, {
+    required bool deleteOriginal,
+  }) async {
+    final repository = ref.read(documentPagesRepositoryProvider);
+    if (repository == null) {
+      return PageSplitFailed(StateError('Not connected'));
+    }
+    if (state != PageEditPhase.idle) {
+      return PageSplitFailed(StateError('Already saving'));
+    }
+    final keep = ref.keepAlive();
+    state = PageEditPhase.saving;
+    final PageSplitResult result;
+    try {
+      result = await repository.splitPages(
+        documentId,
+        parts,
+        deleteOriginal: deleteOriginal,
+      );
+    } catch (error) {
+      // A turned page may already be saved as a new version.
+      await _showEdited(repository);
+      if (ref.mounted) state = PageEditPhase.idle;
+      keep.close();
+      return PageSplitFailed(error);
+    }
+    switch (result) {
+      case PageSplitStored(:final documents):
+        _showSplit(deleteOriginal: deleteOriginal);
+        if (!deleteOriginal) await _showEdited(repository);
+        if (ref.mounted) state = PageEditPhase.idle;
+        keep.close();
+        return PageSplitDone(documents);
+      case PageSplitQueued(:final queued) when queued.taskId == null:
+        // Nothing to follow: the new Documents appear once processed.
+        state = PageEditPhase.idle;
+        keep.close();
+        return const PageSplitProcessing();
+      case PageSplitQueued(:final queued):
+        state = PageEditPhase.processing;
+        unawaited(
+          _followSplit(
+            repository,
+            queued,
+            count: parts.length,
+            deleteOriginal: deleteOriginal,
+          ).whenComplete(keep.close),
+        );
+        return const PageSplitProcessing();
+    }
+  }
+
   /// Makes the version current again that was current before [stored].
   /// True when it did.
   Future<bool> undo(PageEditStored stored) async {
@@ -133,21 +214,8 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
     PageEditQueued queued,
   ) async {
     final messenger = ref.read(appMessengerProvider);
-    final interval = ref.read(pageEditCheckIntervalProvider);
-    PageEditProgress progress = const PageEditRunning();
-    for (var check = 0; check < pageEditMaxChecks; check++) {
-      await Future<void>.delayed(interval);
-      if (!ref.mounted) return;
-      try {
-        progress = await repository.checkProgress(documentId, queued);
-      } catch (error) {
-        // A failed check is not a failed edit: check again.
-        _log('Failed to check edited pages', error);
-        continue;
-      }
-      if (progress is! PageEditRunning) break;
-    }
-    if (!ref.mounted) return;
+    final progress = await _progressOf(repository, queued);
+    if (progress == null) return;
     switch (progress) {
       case PageEditDone():
         await _showEdited(repository);
@@ -165,6 +233,66 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
         messenger.show((l10n) => l10n.editPagesStillProcessing);
     }
     if (ref.mounted) state = PageEditPhase.idle;
+  }
+
+  /// Checks [queued] until the Instance is done with the split, then
+  /// refreshes the views of Documents and tells how it went.
+  Future<void> _followSplit(
+    DocumentPagesRepository repository,
+    PageEditQueued queued, {
+    required int count,
+    required bool deleteOriginal,
+  }) async {
+    final messenger = ref.read(appMessengerProvider);
+    final progress = await _progressOf(repository, queued);
+    if (progress == null) return;
+    switch (progress) {
+      case PageEditDone():
+        _showSplit(deleteOriginal: deleteOriginal);
+        messenger.show((l10n) => l10n.editPagesSplitDone(count));
+      case PageEditFailed(:final message):
+        _log('The Instance could not split the Document', message);
+        messenger.show(
+          (l10n) => message == null
+              ? l10n.editPagesSplitFailed
+              : l10n.editPagesSplitFailedWithReason(message),
+        );
+      case PageEditRunning():
+        messenger.show((l10n) => l10n.editPagesSplitProcessing);
+    }
+    if (ref.mounted) state = PageEditPhase.idle;
+  }
+
+  /// The new Documents of a split show in the list; a trashed original
+  /// leaves it.
+  void _showSplit({required bool deleteOriginal}) {
+    final invalidation = ref.read(documentInvalidationProvider);
+    invalidation.documentsAdded();
+    if (deleteOriginal) invalidation.documentsRemoved([documentId]);
+  }
+
+  /// How [queued] ended, checked every [pageEditCheckIntervalProvider]
+  /// for at most [pageEditMaxChecks] times ([PageEditRunning] when it had
+  /// not ended by then); null once the controller is gone.
+  Future<PageEditProgress?> _progressOf(
+    DocumentPagesRepository repository,
+    PageEditQueued queued,
+  ) async {
+    final interval = ref.read(pageEditCheckIntervalProvider);
+    PageEditProgress progress = const PageEditRunning();
+    for (var check = 0; check < pageEditMaxChecks; check++) {
+      await Future<void>.delayed(interval);
+      if (!ref.mounted) return null;
+      try {
+        progress = await repository.checkProgress(documentId, queued);
+      } catch (error) {
+        // A failed check is not a failed edit: check again.
+        _log('Failed to check edited pages', error);
+        continue;
+      }
+      if (progress is! PageEditRunning) break;
+    }
+    return ref.mounted ? progress : null;
   }
 
   /// Reads the file again and refreshes every view of the Document, a

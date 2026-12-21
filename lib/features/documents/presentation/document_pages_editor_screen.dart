@@ -6,11 +6,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../../../app/app_messenger.dart';
+import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_bottom_actions.dart';
+import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
@@ -19,6 +21,7 @@ import '../../../core/widgets/app_menu_button.dart';
 import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/app_state_view.dart';
+import '../../../core/widgets/app_switch_list_item.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/document_pages_repository.dart';
 import 'document_detail_controller.dart';
@@ -93,14 +96,23 @@ class EditedPage {
   int get hashCode => Object.hash(page, rotate);
 }
 
-enum _PageAction { turnLeft, moveEarlier, moveLater, remove }
+enum _PageAction {
+  turnLeft,
+  moveEarlier,
+  moveLater,
+  splitBefore,
+  unsplit,
+  remove,
+}
 
 /// Edit pages: the pages of one Document's PDF as a grid of thumbnails,
 /// drawn on the device. The user turns single pages, removes pages (one
 /// must remain) and drags pages into a new order (or moves them with the
-/// page's menu and screen-reader actions), then saves. Leaving with
-/// changes asks first; on Paperless-ngx 2.x saving warns that the
-/// original is replaced for good.
+/// page's menu and screen-reader actions), then saves. Where the
+/// Capabilities allow it, split marks before pages make each part a new
+/// Document when saved (a sheet asks whether the original goes to the
+/// Trash). Leaving with changes asks first; on Paperless-ngx 2.x saving
+/// an edit warns that the original is replaced for good.
 class DocumentPagesEditorScreen extends ConsumerStatefulWidget {
   const DocumentPagesEditorScreen({super.key, required this.documentId});
 
@@ -117,11 +129,26 @@ class _DocumentPagesEditorScreenState
   List<EditedPage>? _original;
   List<EditedPage> _pages = const [];
 
+  /// The positions (from 1, before the last page) a new Document starts
+  /// at: a split mark before the page there. Marks stay in place while
+  /// pages move; every part keeps at least one page.
+  Set<int> _splits = const {};
+
   /// Set once saved or discarded, so leaving asks no more.
   bool _leaving = false;
 
   bool get _changed =>
-      _original != null && !listEquals<EditedPage>(_original, _pages);
+      _original != null &&
+      (_splits.isNotEmpty || !listEquals<EditedPage>(_original, _pages));
+
+  /// The pages in their parts: one part without split marks.
+  List<List<EditedPage>> get _parts {
+    final starts = [0, ..._splits.toList()..sort(), _pages.length];
+    return [
+      for (var i = 0; i + 1 < starts.length; i++)
+        _pages.sublist(starts[i], starts[i + 1]),
+    ];
+  }
 
   void _open(int pageCount) {
     if (_original?.length == pageCount) return;
@@ -136,7 +163,25 @@ class _DocumentPagesEditorScreenState
 
   void _remove(int index) {
     if (_pages.length <= 1) return;
-    setState(() => _pages = [..._pages]..removeAt(index));
+    setState(() {
+      _pages = [..._pages]..removeAt(index);
+      // Marks after the page move up with the pages; one that would end
+      // a part without pages, or start none, goes.
+      _splits = {
+        for (final split in _splits)
+          if ((split > index ? split - 1 : split) case final at
+              when at > 0 && at < _pages.length)
+            at,
+      };
+    });
+  }
+
+  void _toggleSplit(int index, {required bool split}) {
+    if (index <= 0 || index >= _pages.length) return;
+    setState(
+      () =>
+          _splits = split ? {..._splits, index} : ({..._splits}..remove(index)),
+    );
   }
 
   void _move(int from, int to) {
@@ -153,6 +198,8 @@ class _DocumentPagesEditorScreenState
     _PageAction.turnLeft => _turn(index, 270),
     _PageAction.moveEarlier => _move(index, index - 1),
     _PageAction.moveLater => _move(index, index + 1),
+    _PageAction.splitBefore => _toggleSplit(index, split: true),
+    _PageAction.unsplit => _toggleSplit(index, split: false),
     _PageAction.remove => _remove(index),
   };
 
@@ -170,6 +217,7 @@ class _DocumentPagesEditorScreenState
   }
 
   Future<void> _save() async {
+    if (_splits.isNotEmpty) return _split();
     final l10n = AppLocalizations.of(context);
     final caps = ref.read(capabilitiesProvider).current;
     if (caps?.pageEditReplacesOriginal ?? false) {
@@ -220,9 +268,79 @@ class _DocumentPagesEditorScreenState
     }
   }
 
+  /// Asks how to split (whether the original goes to the Trash), then
+  /// makes each part a new Document.
+  Future<void> _split() async {
+    final l10n = AppLocalizations.of(context);
+    final caps = ref.read(capabilitiesProvider).current;
+    final detail = ref.read(documentDetailProvider(widget.documentId)).value;
+    final parts = _parts;
+    bool? trash;
+    await showCompactAppBottomSheet(
+      context,
+      builder: (context) => _SplitSheet(
+        count: parts.length,
+        canTrash:
+            caps?.canTrashSplitOriginal(libraryId: detail?.libraryId) ?? false,
+        onSplit: (choice) => trash = choice,
+      ),
+    );
+    final deleteOriginal = trash;
+    if (deleteOriginal == null || !mounted) return;
+    final router = GoRouter.of(context);
+    final messenger = ref.read(appMessengerProvider);
+    final localMessenger = ScaffoldMessenger.of(context);
+    final outcome = await ref
+        .read(documentPageEditProvider(widget.documentId).notifier)
+        .split([
+          for (final part in parts) [for (final page in part) page.toEdit()],
+        ], deleteOriginal: deleteOriginal);
+    if (!mounted) return;
+    switch (outcome) {
+      case PageSplitDone(:final documents):
+        _leaveAfterSplit(deleteOriginal: deleteOriginal);
+        messenger.show(
+          (l10n) => l10n.editPagesSplitDone(parts.length),
+          actionLabel: documents.isEmpty
+              ? null
+              : (l10n) => l10n.editPagesSplitOpen,
+          onAction: documents.isEmpty
+              ? null
+              : () => router.go(AppRoutes.documentDetail(documents.first)),
+        );
+      case PageSplitProcessing():
+        _leaveAfterSplit(deleteOriginal: deleteOriginal);
+        messenger.show((l10n) => l10n.editPagesSplitProcessing);
+      case PageSplitFailed(:final error):
+        showAppSnackBar(
+          localMessenger,
+          error is ForbiddenError &&
+                  deleteOriginal &&
+                  caps?.instanceType == InstanceType.paperlessNgx
+              ? l10n.editPagesSplitOwnerOnly
+              : pageEditErrorText(
+                  l10n,
+                  error,
+                  instanceType: caps?.instanceType,
+                ),
+        );
+    }
+  }
+
   void _leaveSaved() {
     setState(() => _leaving = true);
     context.pop();
+  }
+
+  /// Back to the Document, or to the Document list when it goes to the
+  /// Trash.
+  void _leaveAfterSplit({required bool deleteOriginal}) {
+    setState(() => _leaving = true);
+    if (deleteOriginal) {
+      context.go(AppRoutes.documents);
+    } else {
+      context.pop();
+    }
   }
 
   @override
@@ -232,6 +350,19 @@ class _DocumentPagesEditorScreenState
     final phase = ref.watch(documentPageEditProvider(widget.documentId));
     final saving = phase != PageEditPhase.idle;
     final loader = ref.watch(pdfPagesLoaderProvider);
+    final detail = ref.watch(documentDetailProvider(widget.documentId)).value;
+    final canSplit =
+        detail != null &&
+        (ref
+                .watch(capabilitiesProvider)
+                .current
+                ?.canSplitDocument(
+                  libraryId: detail.libraryId,
+                  userCanChange: detail.userCanChange,
+                  mimeType: detail.mimeType,
+                  hasArchive: detail.hasArchive,
+                ) ??
+            false);
 
     final Widget body = switch (file) {
       AsyncValue(:final value?) when value.isPdf => loader(
@@ -246,6 +377,8 @@ class _DocumentPagesEditorScreenState
           _open(pageCount);
           return _PageGrid(
             pages: _pages,
+            splits: _splits,
+            canSplit: canSplit,
             enabled: !saving,
             pageImage: pageImage,
             onTurn: (index) => _turn(index, 90),
@@ -290,7 +423,9 @@ class _DocumentPagesEditorScreenState
               AppBottomActions(
                 children: [
                   AppButton(
-                    label: l10n.editPagesSave,
+                    label: _splits.isEmpty
+                        ? l10n.editPagesSave
+                        : l10n.editPagesSplitAction,
                     icon: Icons.check,
                     onPressed: _changed && !saving ? _save : null,
                   ),
@@ -328,6 +463,8 @@ String pageEditErrorText(
 class _PageGrid extends StatelessWidget {
   const _PageGrid({
     required this.pages,
+    required this.splits,
+    required this.canSplit,
     required this.enabled,
     required this.pageImage,
     required this.onTurn,
@@ -336,6 +473,8 @@ class _PageGrid extends StatelessWidget {
   });
 
   final List<EditedPage> pages;
+  final Set<int> splits;
+  final bool canSplit;
   final bool enabled;
   final PdfPageImageBuilder pageImage;
   final ValueChanged<int> onTurn;
@@ -355,11 +494,18 @@ class _PageGrid extends StatelessWidget {
     ),
     itemCount: pages.length,
     itemBuilder: (context, index) {
+      // The part the page is in, from 1; null without split marks.
+      final part = splits.isEmpty
+          ? null
+          : 1 + splits.where((split) => split <= index).length;
       final tile = _PageTile(
         key: ValueKey(pages[index].page),
         page: pages[index],
         position: index + 1,
         count: pages.length,
+        part: part,
+        startsPart: part != null && (index == 0 || splits.contains(index)),
+        canSplit: canSplit && index > 0,
         enabled: enabled,
         image: pageImage(context, pages[index].page),
         onTurn: () => onTurn(index),
@@ -405,14 +551,19 @@ class _PageGrid extends StatelessWidget {
 }
 
 /// One page: its image, turned as edited, the page number, a Turn right
-/// button and a menu with Turn left, Move earlier, Move later and Remove.
-/// Screen readers get Move earlier and Move later as actions, too.
+/// button and a menu with Turn left, Move earlier, Move later, the split
+/// mark before it and Remove. Screen readers get Move earlier and Move
+/// later as actions, too. The first page of each part, once there are
+/// split marks, names its new Document above the image.
 class _PageTile extends StatelessWidget {
   const _PageTile({
     super.key,
     required this.page,
     required this.position,
     required this.count,
+    required this.part,
+    required this.startsPart,
+    required this.canSplit,
     required this.enabled,
     required this.image,
     required this.onTurn,
@@ -422,6 +573,13 @@ class _PageTile extends StatelessWidget {
   final EditedPage page;
   final int position;
   final int count;
+
+  /// The new Document the page goes to, from 1; null without split marks.
+  final int? part;
+  final bool startsPart;
+
+  /// A split mark may go before the page (not the first one).
+  final bool canSplit;
   final bool enabled;
   final Widget image;
   final VoidCallback onTurn;
@@ -434,7 +592,14 @@ class _PageTile extends StatelessWidget {
     final canEarlier = enabled && position > 1;
     final canLater = enabled && position < count;
     return Semantics(
-      label: l10n.editPagesPageSemantics(page.page, position, count),
+      label: part == null
+          ? l10n.editPagesPageSemantics(page.page, position, count)
+          : l10n.editPagesPageInPartSemantics(
+              page.page,
+              position,
+              count,
+              part!,
+            ),
       customSemanticsActions: {
         if (canEarlier)
           CustomSemanticsAction(label: l10n.editPagesMoveEarlier): () =>
@@ -447,6 +612,39 @@ class _PageTile extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (startsPart)
+              ExcludeSemantics(
+                child: ColoredBox(
+                  color: theme.colorScheme.secondaryContainer,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacingTokens.smd,
+                      vertical: AppSpacingTokens.xs,
+                    ),
+                    child: Row(
+                      spacing: AppSpacingTokens.xs,
+                      children: [
+                        Icon(
+                          position == 1
+                              ? Icons.description_outlined
+                              : Icons.content_cut,
+                          size: AppPageEditorTokens.partIconSize,
+                          color: theme.colorScheme.onSecondaryContainer,
+                        ),
+                        Expanded(
+                          child: Text(
+                            l10n.editPagesPartLabel(part!),
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: theme.colorScheme.onSecondaryContainer,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             Expanded(
               child: ExcludeSemantics(
                 child: ColoredBox(
@@ -502,6 +700,18 @@ class _PageTile extends StatelessWidget {
                         icon: Icons.arrow_forward,
                         enabled: canLater,
                       ),
+                      if (canSplit)
+                        startsPart
+                            ? AppMenuOption(
+                                value: _PageAction.unsplit,
+                                label: l10n.editPagesRemoveSplit,
+                                icon: Icons.link,
+                              )
+                            : AppMenuOption(
+                                value: _PageAction.splitBefore,
+                                label: l10n.editPagesSplitBefore,
+                                icon: Icons.content_cut,
+                              ),
                       AppMenuOption(
                         value: _PageAction.remove,
                         label: l10n.editPagesRemove,
@@ -517,6 +727,96 @@ class _PageTile extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Before splitting: how many new Documents there will be, whether the
+/// original goes to the Trash (only when the user may delete it; off by
+/// default) and Split. [onSplit] gets that choice when the user splits.
+class _SplitSheet extends StatefulWidget {
+  const _SplitSheet({
+    required this.count,
+    required this.canTrash,
+    required this.onSplit,
+  });
+
+  final int count;
+  final bool canTrash;
+  final ValueChanged<bool> onSplit;
+
+  @override
+  State<_SplitSheet> createState() => _SplitSheetState();
+}
+
+class _SplitSheetState extends State<_SplitSheet> {
+  bool _trash = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacingTokens.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpacingTokens.sm,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  l10n.editPagesSplitTitle(widget.count),
+                  style: theme.textTheme.headlineSmall,
+                ),
+              ),
+              Text(
+                l10n.editPagesSplitBody,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (widget.canTrash) ...[
+          const SizedBox(height: AppSpacingTokens.md),
+          Padding(
+            padding: listPagePadding,
+            child: AppSegmentedList(
+              children: [
+                AppSwitchListItem(
+                  title: l10n.editPagesSplitTrash,
+                  leadingIcon: Icons.delete_outline,
+                  value: _trash,
+                  onChanged: (on) => setState(() => _trash = on),
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: AppSpacingTokens.md),
+        AppBottomActions(
+          children: [
+            AppButton(
+              label: l10n.editPagesSplitAction,
+              icon: Icons.content_cut,
+              onPressed: () {
+                widget.onSplit(_trash);
+                Navigator.of(context).pop();
+              },
+            ),
+            AppButton(
+              label: l10n.cancel,
+              style: AppButtonStyle.text,
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

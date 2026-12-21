@@ -847,5 +847,19 @@
   "editPagesInvalidPdf": "PDF 已加密或无法读取，因此无法编辑其页面",
   "editPagesChangedMeanwhile": "文档在此期间已更改。请重新打开“编辑页面”。",
   "editPagesNothingChanged": "没有更改",
-  "editPagesOwnerOnly": "只有文档的所有者可以编辑其页面"
+  "editPagesOwnerOnly": "只有文档的所有者可以编辑其页面",
+  "editPagesSplitBefore": "在此页前拆分",
+  "editPagesRemoveSplit": "移除拆分",
+  "editPagesPartLabel": "文档 {part}",
+  "editPagesPageInPartSemantics": "第 {page} 页，第 {position} 个，共 {count} 个，新文档 {part}",
+  "editPagesSplitAction": "拆分",
+  "editPagesSplitTitle": "{count, plural, other{拆分为 {count} 个文档？}}",
+  "editPagesSplitBody": "每个部分都会成为一个新文档，并沿用此文档的详细信息。",
+  "editPagesSplitTrash": "将原件移至回收站",
+  "editPagesSplitDone": "{count, plural, other{已拆分为 {count} 个文档}}",
+  "editPagesSplitOpen": "打开",
+  "editPagesSplitProcessing": "正在拆分：实例完成后，新文档将出现在列表中",
+  "editPagesSplitFailed": "实例无法拆分文档",
+  "editPagesSplitFailedWithReason": "实例无法拆分文档：{reason}",
+  "editPagesSplitOwnerOnly": "只有文档的所有者可以将其移至回收站"
 }

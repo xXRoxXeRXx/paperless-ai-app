@@ -8,12 +8,14 @@ Capabilities _paperlessAi({
   String version = '4.8.2',
   ArchiveMode mode = ArchiveMode.builtIn,
   bool canWrite = true,
+  bool canDelete = true,
   List<Library> libraries = const [],
 }) => Capabilities(
   archiveMode: mode,
   instanceVersion: version,
   canRead: true,
   canWrite: canWrite,
+  canDelete: canDelete,
   archiveChat: Access.available,
   documentChat: Access.available,
   upload: Access.available,
@@ -24,18 +26,23 @@ Capabilities _paperlessAi({
       .toList(),
 );
 
-Capabilities _ngx({String version = '2.18.0', bool canWrite = true}) =>
-    Capabilities(
-      instanceType: InstanceType.paperlessNgx,
-      archiveMode: null,
-      instanceVersion: version,
-      canRead: true,
-      canWrite: canWrite,
-      archiveChat: Access.unsupportedByInstanceType,
-      documentChat: Access.unsupportedByInstanceType,
-      upload: Access.available,
-      hasLibraries: false,
-    );
+Capabilities _ngx({
+  String version = '2.18.0',
+  bool canWrite = true,
+  bool canDelete = true,
+  Access upload = Access.available,
+}) => Capabilities(
+  instanceType: InstanceType.paperlessNgx,
+  archiveMode: null,
+  instanceVersion: version,
+  canRead: true,
+  canWrite: canWrite,
+  canDelete: canDelete,
+  archiveChat: Access.unsupportedByInstanceType,
+  documentChat: Access.unsupportedByInstanceType,
+  upload: upload,
+  hasLibraries: false,
+);
 
 void main() {
   group('Edit pages on Paperless-AI', () {
@@ -124,6 +131,30 @@ void main() {
     test('replaces the original on 2.x only', () {
       expect(_ngx(version: '2.20.0').pageEditReplacesOriginal, isTrue);
       expect(_ngx(version: '3.0.0').pageEditReplacesOriginal, isFalse);
+    });
+  });
+
+  group('splitting', () {
+    test('Paperless-AI splits wherever pages may be edited', () {
+      expect(_paperlessAi().canSplitDocument(mimeType: _pdf), isTrue);
+      expect(
+        _paperlessAi(version: '4.8.1').canSplitDocument(mimeType: _pdf),
+        isFalse,
+      );
+    });
+
+    test('Paperless-ngx also needs adding Documents', () {
+      expect(_ngx().canSplitDocument(mimeType: _pdf), isTrue);
+      expect(
+        _ngx(upload: Access.missingPermission).canSplitDocument(mimeType: _pdf),
+        isFalse,
+      );
+    });
+
+    test('the original goes to the Trash only with the right to delete', () {
+      expect(_paperlessAi().canTrashSplitOriginal(), isTrue);
+      expect(_paperlessAi(canDelete: false).canTrashSplitOriginal(), isFalse);
+      expect(_ngx(canDelete: false).canTrashSplitOriginal(), isFalse);
     });
   });
 }

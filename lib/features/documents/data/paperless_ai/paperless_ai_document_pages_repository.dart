@@ -34,6 +34,43 @@ class PaperlessAiDocumentPagesRepository implements DocumentPagesRepository {
     return PageEditStored(previousVersion: previous);
   }
 
+  /// `POST /api/documents/<id>/split` with `{parts: [[page, …], …],
+  /// deleteOriginal}`, answered with `{documents: [id, …]}`. `/split` does
+  /// not turn pages: when a part turns one, the pages are first saved in
+  /// their new order and turned as a new version (`/pages`), and the parts
+  /// are then given as runs of the new version's pages.
+  @override
+  Future<PageSplitResult> splitPages(
+    int documentId,
+    List<List<PageEdit>> parts, {
+    required bool deleteOriginal,
+  }) async {
+    final turns = parts.any((part) => part.any((p) => p.rotate % 360 != 0));
+    final List<List<int>> numbers;
+    if (turns) {
+      await editPages(documentId, [for (final part in parts) ...part]);
+      var next = 1;
+      numbers = [
+        for (final part in parts) [for (final _ in part) next++],
+      ];
+    } else {
+      numbers = [
+        for (final part in parts) [for (final p in part) p.page],
+      ];
+    }
+    final json = await _client.postJson('/api/documents/$documentId/split', {
+      'parts': numbers,
+      'deleteOriginal': deleteOriginal,
+    });
+    final ids = switch (json) {
+      {'documents': final List list} => [for (final id in list) ?_id(id)],
+      _ => <int>[],
+    };
+    return PageSplitStored(ids);
+  }
+
+  static int? _id(Object? value) => value is int ? value : null;
+
   /// Never queued: [editPages] answers once the edit is stored.
   @override
   Future<PageEditProgress> checkProgress(

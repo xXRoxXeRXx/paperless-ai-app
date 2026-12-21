@@ -1884,6 +1884,7 @@ class FakeNgxInstance implements HttpClientAdapter {
         body['documents'] as List,
         params['operations'],
         updateDocument: params['update_document'] == true,
+        deleteOriginal: params['delete_original'] == true,
         user: user,
       );
     }
@@ -2152,8 +2153,17 @@ class FakeNgxInstance implements HttpClientAdapter {
   }
 
   /// Each page edit (`edit_pdf`, by either endpoint), in order: the
-  /// Document and its `operations`.
-  final List<({int document, List<Object?> operations})> pdfEdits = [];
+  /// Document, its `operations` and whether it replaces the Document
+  /// (`update_document`) or makes new ones, deleting the original after.
+  final List<
+    ({
+      int document,
+      List<Object?> operations,
+      bool updateDocument,
+      bool deleteOriginal,
+    })
+  >
+  pdfEdits = [];
 
   /// `POST /api/documents/edit_pdf/`: API v10 only (3.x).
   ResponseBody _editPdfEndpoint(RequestOptions options, FakeNgxUser user) {
@@ -2165,19 +2175,24 @@ class FakeNgxInstance implements HttpClientAdapter {
       body['documents'] as List,
       body['operations'],
       updateDocument: body['update_document'] == true,
+      deleteOriginal: body['delete_original'] == true,
       user: user,
     );
   }
 
-  /// `edit_pdf` with `update_document`: one Document, owned by [user]
-  /// (or a superuser). 3.x queues a task for the new version and answers
-  /// with its id (the test finishes it with [finishTask]); 2.x replaces
-  /// the original at once and answers without a task, the archived PDF
-  /// following later ([makeArchive]).
+  /// `edit_pdf` on one Document. With `update_document` the Document must
+  /// be owned by [user] (or a superuser): 3.x queues a task for the new
+  /// version and answers with its id (the test finishes it with
+  /// [finishTask]); 2.x replaces the original at once and answers without
+  /// a task, the archived PDF following later ([makeArchive]). Without it
+  /// the operations' `doc` parts become new Documents, which needs
+  /// `add_document`, and `delete_original` ownership: queued as a task on
+  /// 3.x, answered without one on 2.x.
   ResponseBody _editPdf(
     List<Object?> ids,
     Object? operations, {
     required bool updateDocument,
+    required bool deleteOriginal,
     required FakeNgxUser user,
   }) {
     if (ids.length != 1) {
@@ -2191,7 +2206,9 @@ class FakeNgxInstance implements HttpClientAdapter {
         'operations': ['operations not specified'],
       });
     }
-    if (!user.isSuperuser && document.owner != user.id) {
+    final owns = user.isSuperuser || document.owner == user.id;
+    if ((updateDocument || deleteOriginal) && !owns ||
+        !updateDocument && !user.may('add_document')) {
       return _json(403, {'detail': 'Insufficient permissions'});
     }
     for (final op in operations) {
@@ -2205,7 +2222,12 @@ class FakeNgxInstance implements HttpClientAdapter {
         });
       }
     }
-    pdfEdits.add((document: document.id, operations: operations));
+    pdfEdits.add((
+      document: document.id,
+      operations: operations,
+      updateDocument: updateDocument,
+      deleteOriginal: deleteOriginal,
+    ));
     if (_major >= 3) {
       final taskId = 'edit-${pdfEdits.length}';
       tasks[taskId] = {
@@ -2220,7 +2242,7 @@ class FakeNgxInstance implements HttpClientAdapter {
       };
       return _json(200, {'result': 'OK', 'task_id': taskId});
     }
-    document.pageCount = operations.length;
+    if (updateDocument) document.pageCount = operations.length;
     return _json(200, {'result': 'OK'});
   }
 

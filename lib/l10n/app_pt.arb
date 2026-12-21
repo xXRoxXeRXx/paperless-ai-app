@@ -847,5 +847,19 @@
   "editPagesInvalidPdf": "O PDF está criptografado ou ilegível, então suas páginas não podem ser editadas",
   "editPagesChangedMeanwhile": "O documento mudou nesse meio-tempo. Abra Editar páginas novamente.",
   "editPagesNothingChanged": "Nada foi alterado",
-  "editPagesOwnerOnly": "Só o proprietário do documento pode editar suas páginas"
+  "editPagesOwnerOnly": "Só o proprietário do documento pode editar suas páginas",
+  "editPagesSplitBefore": "Dividir antes desta página",
+  "editPagesRemoveSplit": "Remover divisão",
+  "editPagesPartLabel": "Documento {part}",
+  "editPagesPageInPartSemantics": "Página {page}, posição {position} de {count}, novo documento {part}",
+  "editPagesSplitAction": "Dividir",
+  "editPagesSplitTitle": "{count, plural, one{Dividir em {count} documento?} other{Dividir em {count} documentos?}}",
+  "editPagesSplitBody": "Cada parte vira um novo documento com os detalhes deste.",
+  "editPagesSplitTrash": "Mover o original para a lixeira",
+  "editPagesSplitDone": "{count, plural, one{Dividido em {count} documento} other{Dividido em {count} documentos}}",
+  "editPagesSplitOpen": "Abrir",
+  "editPagesSplitProcessing": "Dividindo: os novos documentos aparecerão na lista quando a instância terminar",
+  "editPagesSplitFailed": "A instância não conseguiu dividir o documento",
+  "editPagesSplitFailedWithReason": "A instância não conseguiu dividir o documento: {reason}",
+  "editPagesSplitOwnerOnly": "Só o proprietário do documento pode movê-lo para a lixeira"
 }

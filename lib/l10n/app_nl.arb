@@ -847,5 +847,19 @@
   "editPagesInvalidPdf": "De pdf is versleuteld of onleesbaar, dus de pagina's kunnen niet worden bewerkt",
   "editPagesChangedMeanwhile": "Het document is intussen gewijzigd. Open Pagina's bewerken opnieuw.",
   "editPagesNothingChanged": "Niets gewijzigd",
-  "editPagesOwnerOnly": "Alleen de eigenaar van het document mag de pagina's bewerken"
+  "editPagesOwnerOnly": "Alleen de eigenaar van het document mag de pagina's bewerken",
+  "editPagesSplitBefore": "Splitsen vóór deze pagina",
+  "editPagesRemoveSplit": "Splitsing verwijderen",
+  "editPagesPartLabel": "Document {part}",
+  "editPagesPageInPartSemantics": "Pagina {page}, positie {position} van {count}, nieuw document {part}",
+  "editPagesSplitAction": "Splitsen",
+  "editPagesSplitTitle": "{count, plural, one{Splitsen in {count} document?} other{Splitsen in {count} documenten?}}",
+  "editPagesSplitBody": "Elk deel wordt een nieuw document met de details van dit document.",
+  "editPagesSplitTrash": "Origineel naar de prullenbak verplaatsen",
+  "editPagesSplitDone": "{count, plural, one{Gesplitst in {count} document} other{Gesplitst in {count} documenten}}",
+  "editPagesSplitOpen": "Openen",
+  "editPagesSplitProcessing": "Wordt gesplitst: de nieuwe documenten verschijnen in de lijst zodra de instantie klaar is",
+  "editPagesSplitFailed": "De instantie kon het document niet splitsen",
+  "editPagesSplitFailedWithReason": "De instantie kon het document niet splitsen: {reason}",
+  "editPagesSplitOwnerOnly": "Alleen de eigenaar van het document mag het naar de prullenbak verplaatsen"
 }
