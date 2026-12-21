@@ -215,7 +215,8 @@ class FakeNgxDocument {
     this.notes = const [],
     this.deletedAt,
     this.checksum,
-  });
+    String? archiveChecksum,
+  }) : archiveChecksum = archiveChecksum ?? 'archive-$id';
 
   final int id;
   String title;
@@ -263,6 +264,10 @@ class FakeNgxDocument {
 
   /// `deleted_at`, once in the trash.
   String? deletedAt;
+
+  /// `archive_checksum` of its metadata while it [hasArchive]: changes
+  /// once Paperless-ngx made the archived PDF again.
+  String archiveChecksum;
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -1082,7 +1087,27 @@ class FakeNgxInstance implements HttpClientAdapter {
       'POST',
       r'/api/documents/bulk_edit/',
       'change_document',
-      (f, o, m, u) => f._bulkEdit(o),
+      (f, o, m, u) => f._bulkEdit(o, u),
+    ),
+    _NgxRoute(
+      'POST',
+      r'/api/documents/edit_pdf/',
+      'change_document',
+      (f, o, m, u) => f._editPdfEndpoint(o, u),
+    ),
+    _NgxRoute(
+      'GET',
+      r'/api/documents/(\d+)/metadata/',
+      'view_document',
+      (f, o, m, u) => f._document(
+        m,
+        (d) => _json(200, {
+          'original_checksum': d.checksum ?? 'original-${d.id}',
+          'original_mime_type': d.mimeType,
+          'archive_checksum': d.hasArchive ? d.archiveChecksum : null,
+          'has_archive_version': d.hasArchive,
+        }),
+      ),
     ),
     _NgxRoute(
       'GET',
@@ -1850,9 +1875,18 @@ class FakeNgxInstance implements HttpClientAdapter {
 
   /// `POST /api/documents/bulk_edit/`: all or nothing. Paperless-ngx 3.x
   /// runs it as a task and answers with its id; 2.x answers when done.
-  ResponseBody _bulkEdit(RequestOptions options) {
+  ResponseBody _bulkEdit(RequestOptions options, FakeNgxUser user) {
     final body = _jsonBody(options);
     bulkEdits.add(body);
+    if (body['method'] == 'edit_pdf') {
+      final params = body['parameters'] as Map;
+      return _editPdf(
+        body['documents'] as List,
+        params['operations'],
+        updateDocument: params['update_document'] == true,
+        user: user,
+      );
+    }
     final ids = [for (final id in body['documents'] as List) id as int];
     final params = body['parameters'] as Map;
     final docs = [
@@ -2115,6 +2149,85 @@ class FakeNgxInstance implements HttpClientAdapter {
     final from = text.indexOf('\r\n\r\n', start) + 4;
     final to = text.indexOf('\r\n--$boundary', from);
     return Uint8List.sublistView(body, from, to);
+  }
+
+  /// Each page edit (`edit_pdf`, by either endpoint), in order: the
+  /// Document and its `operations`.
+  final List<({int document, List<Object?> operations})> pdfEdits = [];
+
+  /// `POST /api/documents/edit_pdf/`: API v10 only (3.x).
+  ResponseBody _editPdfEndpoint(RequestOptions options, FakeNgxUser user) {
+    if (!apiVersions.contains(10)) {
+      return _json(404, {'detail': 'Not found.'});
+    }
+    final body = _jsonBody(options);
+    return _editPdf(
+      body['documents'] as List,
+      body['operations'],
+      updateDocument: body['update_document'] == true,
+      user: user,
+    );
+  }
+
+  /// `edit_pdf` with `update_document`: one Document, owned by [user]
+  /// (or a superuser). 3.x queues a task for the new version and answers
+  /// with its id (the test finishes it with [finishTask]); 2.x replaces
+  /// the original at once and answers without a task, the archived PDF
+  /// following later ([makeArchive]).
+  ResponseBody _editPdf(
+    List<Object?> ids,
+    Object? operations, {
+    required bool updateDocument,
+    required FakeNgxUser user,
+  }) {
+    if (ids.length != 1) {
+      return _json(400, {
+        'non_field_errors': ['Edit PDF method only supports one document'],
+      });
+    }
+    final document = documents.where((d) => d.id == ids.single).firstOrNull;
+    if (document == null || operations is! List || operations.isEmpty) {
+      return _json(400, {
+        'operations': ['operations not specified'],
+      });
+    }
+    if (!user.isSuperuser && document.owner != user.id) {
+      return _json(403, {'detail': 'Insufficient permissions'});
+    }
+    for (final op in operations) {
+      final page = (op as Map)['page'] as int;
+      if (page < 1 || page > document.pageCount) {
+        return _json(400, {
+          'operations': [
+            'Page $page is out of bounds for document with '
+                '${document.pageCount} pages.',
+          ],
+        });
+      }
+    }
+    pdfEdits.add((document: document.id, operations: operations));
+    if (_major >= 3) {
+      final taskId = 'edit-${pdfEdits.length}';
+      tasks[taskId] = {
+        'id': tasks.length + 1,
+        'task_id': taskId,
+        'task_file_name': '${document.title}.pdf',
+        'type': 'file',
+        'status': 'PENDING',
+        'result': null,
+        'acknowledged': false,
+        'related_document': null,
+      };
+      return _json(200, {'result': 'OK', 'task_id': taskId});
+    }
+    document.pageCount = operations.length;
+    return _json(200, {'result': 'OK'});
+  }
+
+  /// Paperless-ngx 2.x made the archived PDF of Document [id] again.
+  void makeArchive(int id) {
+    final document = documents.firstWhere((d) => d.id == id);
+    document.archiveChecksum = '${document.archiveChecksum}+';
   }
 
   /// Consumes the upload of the task [taskId], as the Paperless-ngx

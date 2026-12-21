@@ -535,6 +535,35 @@ class Capabilities {
       (userCanChange ?? true) &&
       _hasLibraryAccess(uploadLibraries, libraryId);
 
+  /// Whether the user may turn, remove and reorder the pages of a Document
+  /// belonging to [libraryId] whose file has [mimeType]; see
+  /// [canEditDocument]. On Paperless-AI the Built-in Archive of 4.8.2+
+  /// edits a PDF, or the archived PDF of an Office document or e-mail
+  /// ([hasArchive]); Companion Mode cannot. On Paperless-ngx 2.18+ edits
+  /// a PDF original; only its owner may (the Instance tells by refusing).
+  bool canEditPages({
+    int? libraryId,
+    bool? userCanChange,
+    String? mimeType,
+    bool hasArchive = false,
+  }) {
+    if (!canEditDocument(libraryId: libraryId, userCanChange: userCanChange)) {
+      return false;
+    }
+    final isPdf = mimeType == 'application/pdf';
+    return _isPaperlessAi
+        ? archiveMode == ArchiveMode.builtIn &&
+              _versionAtLeast(pageEditMinimumVersion) &&
+              (isPdf || hasArchive)
+        : _versionAtLeast(paperlessNgxPageEditMinimumVersion) && isPdf;
+  }
+
+  /// Whether saving edited pages replaces the original file for good:
+  /// Paperless-ngx 2.x. Paperless-AI and Paperless-ngx 3.x keep the
+  /// version before.
+  bool get pageEditReplacesOriginal =>
+      !_isPaperlessAi && !_versionAtLeast('3.0.0');
+
   /// Whether several Documents may be edited at once: some Document may
   /// be edited.
   bool get canBulkEdit => canBulkEditDocument();

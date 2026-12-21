@@ -296,6 +296,18 @@ abstract final class AppCardTokens {
   static const pinnedCardWidth = 148.0;
 }
 
+/// The page grid of Edit pages: filled cards (`AppCardTokens`) holding a
+/// page image above its number and actions.
+abstract final class AppPageEditorTokens {
+  /// Widest a page card grows before another column is added: 2–3
+  /// columns on phones, more on wider screens.
+  static const tileMaxWidth = 180.0;
+
+  /// Width to height of a page card: room for a portrait A4 page image
+  /// and the 48dp row of its number and actions below.
+  static const tileAspectRatio = 0.62;
+}
+
 /// The Material 3 (Expressive) list, as Jetpack Compose `ListTokens`
 /// gives it (`docs/design.md`, Lists). Colours are colour roles: a
 /// segment on `itemSurface` (`surfaceContainerLowest` on the

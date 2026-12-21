@@ -18,6 +18,14 @@ const fileLookupMinimumVersion = '4.9.1';
 /// (`GET /api/documents/:id/notes`).
 const notesMinimumVersion = '4.8.1';
 
+/// Oldest Paperless-AI version that turns, removes and reorders the pages
+/// of a Document (`POST /api/documents/:id/pages`).
+const pageEditMinimumVersion = '4.8.2';
+
+/// Oldest Paperless-ngx release that turns single pages, removes and
+/// reorders them (`edit_pdf`); 2.16 and 2.17 only turn all pages at once.
+const paperlessNgxPageEditMinimumVersion = '2.18.0';
+
 /// Whether [version] (for example `4.8.0` or `4.9.0-beta.1`) is at least
 /// [minimumInstanceVersion]. Unparseable versions are not supported.
 bool isSupportedVersion(String version) =>

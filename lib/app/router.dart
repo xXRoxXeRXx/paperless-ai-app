@@ -12,6 +12,7 @@ import '../features/connect/presentation/connect_screen.dart';
 import '../features/connection/presentation/instance_screen.dart';
 import '../features/documents/data/document_passage.dart';
 import '../features/documents/presentation/document_detail_screen.dart';
+import '../features/documents/presentation/document_pages_editor_screen.dart';
 import '../features/documents/presentation/documents_screen.dart';
 import '../features/documents/presentation/share_links_overview_screen.dart';
 import '../features/home/presentation/home_screen.dart';
@@ -51,6 +52,9 @@ abstract final class AppRoutes {
 
   /// The Document Chat about one Document.
   static String documentChat(int id) => '${documentDetail(id)}/chat';
+
+  /// Edit pages of one Document: turn, remove and reorder its pages.
+  static String documentPages(int id) => '${documentDetail(id)}/pages';
 
   /// The Archive Chat.
   static const archiveChat = '/home/chat';
@@ -263,6 +267,14 @@ final routerProvider = Provider<GoRouter>((ref) {
                             builder: (context, state) => DocumentChatScreen(
                               documentId: _documentId(state)!,
                             ),
+                          ),
+                          GoRoute(
+                            path: 'pages',
+                            parentNavigatorKey: rootKey,
+                            builder: (context, state) =>
+                                DocumentPagesEditorScreen(
+                                  documentId: _documentId(state)!,
+                                ),
                           ),
                         ],
                       ),

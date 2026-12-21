@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Edit pages** of a Document right on your phone: turn single pages, remove pages such as blank backs, and drag pages into a new order, then save. Thumbnails of every page show what you change, and leaving with unsaved changes asks first. On Paperless-AI 4.8.2 or later (Built-in Archive) the edit becomes a new version of the Document and the snackbar offers Undo. On Paperless-ngx 2.18 or later the Instance processes the change and the Document shows it once done; on 2.x the app warns first that the original is replaced for good. Offered only for PDFs (on Paperless-AI also Office documents and e-mails with an archived PDF) and only when you may change the Document (#285).
+
 ## [0.14.0] - 2026-12-20
 
 ### Added

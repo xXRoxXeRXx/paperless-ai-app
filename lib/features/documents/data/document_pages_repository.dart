@@ -1,0 +1,118 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/cache/app_cache.dart';
+import '../../../core/connection/connection_controller.dart';
+import 'paperless_ai/paperless_ai_document_pages_repository.dart';
+import 'paperless_ngx/paperless_ngx_document_pages_repository.dart';
+
+/// One page of a Document after editing its pages: [page] is its number in
+/// the Document's current PDF (1 for the first), [rotate] how far it is
+/// turned clockwise (0, 90, 180 or 270).
+@immutable
+class PageEdit {
+  const PageEdit(this.page, {this.rotate = 0});
+
+  final int page;
+  final int rotate;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PageEdit && other.page == page && other.rotate == rotate;
+
+  @override
+  int get hashCode => Object.hash(page, rotate);
+
+  @override
+  String toString() => 'PageEdit($page, rotate: $rotate)';
+}
+
+/// What saving edited pages started on the Instance.
+sealed class PageEditResult {
+  const PageEditResult();
+}
+
+/// The Instance stored the edited pages as a new version of the Document
+/// (Paperless-AI). [previousVersion] is the version that was current
+/// before, which Undo makes current again; null when the Instance did not
+/// tell.
+final class PageEditStored extends PageEditResult {
+  const PageEditStored({this.previousVersion});
+
+  final int? previousVersion;
+}
+
+/// The Instance processes the edited pages in its task queue
+/// (Paperless-ngx); follow it with
+/// [DocumentPagesRepository.checkProgress].
+///
+/// [taskId] names the task when the Instance answered with one (3.x).
+/// Without one (2.x) the original file is already replaced and the
+/// Instance makes its archived PDF again: the edit is done once the
+/// archived PDF's checksum is no longer [archiveChecksum] (null: there
+/// is no archived PDF to wait for).
+final class PageEditQueued extends PageEditResult {
+  const PageEditQueued({this.taskId, this.archiveChecksum});
+
+  final String? taskId;
+  final String? archiveChecksum;
+}
+
+/// How far the Instance got with a [PageEditQueued].
+sealed class PageEditProgress {
+  const PageEditProgress();
+}
+
+/// Still being processed.
+final class PageEditRunning extends PageEditProgress {
+  const PageEditRunning();
+}
+
+/// The Document holds the edited pages.
+final class PageEditDone extends PageEditProgress {
+  const PageEditDone();
+}
+
+/// The Instance could not edit the pages; [message] is what its task said,
+/// in English, when it said something.
+final class PageEditFailed extends PageEditProgress {
+  const PageEditFailed([this.message]);
+
+  final String? message;
+}
+
+/// Turns, removes and reorders the pages of a Document. One implementation
+/// per Instance Type; whether it is offered at all is for the
+/// Capabilities (`canEditPages`) to say.
+abstract interface class DocumentPagesRepository {
+  /// Makes [pages], in their order, the pages of Document [documentId];
+  /// pages of its current PDF left out are removed. At least one page.
+  Future<PageEditResult> editPages(int documentId, List<PageEdit> pages);
+
+  /// How far the Instance got with [queued].
+  Future<PageEditProgress> checkProgress(int documentId, PageEditQueued queued);
+
+  /// Undoes [stored]: makes the version current again that was current
+  /// before. Only where the Instance keeps versions (Paperless-AI).
+  Future<void> undo(int documentId, PageEditStored stored);
+
+  /// Drops the file and thumbnail of Document [documentId] kept on the
+  /// device and reads them again from the Instance, so every view (a
+  /// pinned Document's offline copy included) gets the edited pages.
+  /// Failing to read them again only leaves them to be read later.
+  Future<void> refreshFiles(int documentId);
+}
+
+/// The repository for the current connection; null while disconnected.
+final documentPagesRepositoryProvider = Provider<DocumentPagesRepository?>((
+  ref,
+) {
+  final cache = ref.watch(appCacheProvider);
+  if (ref.watch(instanceClientProvider) case final client?) {
+    return PaperlessAiDocumentPagesRepository(client: client, cache: cache);
+  }
+  if (ref.watch(paperlessNgxClientProvider) case final client?) {
+    return PaperlessNgxDocumentPagesRepository(client: client, cache: cache);
+  }
+  return null;
+});

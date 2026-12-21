@@ -22,6 +22,7 @@ import 'document_edit_sheet.dart';
 import 'document_file_view.dart';
 import 'document_list_controller.dart';
 import 'document_notes_sheet.dart';
+import 'document_page_edit_controller.dart';
 import 'pinned_documents_controller.dart';
 import 'share_links_sheet.dart';
 
@@ -53,6 +54,7 @@ enum _MenuAction {
   details,
   togglePin,
   edit,
+  editPages,
   download,
   share,
   print,
@@ -66,7 +68,9 @@ enum _MenuAction {
 /// bar, with Edit details (when permitted), download, share, print (for a
 /// PDF or an image), Share Links (when permitted), "open in another app"
 /// and (when permitted) delete in the app bar's overflow menu and, when
-/// the Capabilities allow it, a Document Chat about it.
+/// the Capabilities allow it, a Document Chat about it and Edit pages.
+/// While the Instance processes edited pages, a progress bar runs under
+/// the app bar.
 class DocumentDetailScreen extends ConsumerStatefulWidget {
   const DocumentDetailScreen({
     super.key,
@@ -235,6 +239,9 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
           ref,
           widget.documentId,
         ),
+        _MenuAction.editPages => context.push(
+          AppRoutes.documentPages(widget.documentId),
+        ),
         _MenuAction.download => _download(context),
         _MenuAction.share => _handOver(context, share: true),
         _MenuAction.print => _print(context),
@@ -319,6 +326,17 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
               userCanChange: detail.value!.userCanChange,
             ) ??
             false);
+    final pagePhase = ref.watch(documentPageEditProvider(widget.documentId));
+    final canEditPages =
+        !gone &&
+        detail.hasValue &&
+        (caps?.canEditPages(
+              libraryId: detail.value!.libraryId,
+              userCanChange: detail.value!.userCanChange,
+              mimeType: detail.value!.mimeType,
+              hasArchive: detail.value!.hasArchive,
+            ) ??
+            false);
     // The icons that fit beside a readable title; the rest move into the
     // More menu, the first given up first.
     final available = [
@@ -336,7 +354,12 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
     final menuEnabled =
         inMenu.isNotEmpty ||
         (!busy &&
-            (canPin || file.hasValue || canDelete || canShareLinks || canEdit));
+            (canPin ||
+                file.hasValue ||
+                canDelete ||
+                canShareLinks ||
+                canEdit ||
+                canEditPages));
 
     return Scaffold(
       appBar: AppBar(
@@ -345,6 +368,14 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
           detail.value?.title ?? pinned?.title ?? l10n.documentsTitle,
           overflow: TextOverflow.ellipsis,
         ),
+        bottom: pagePhase == PageEditPhase.processing
+            ? PreferredSize(
+                preferredSize: const Size.fromHeight(4),
+                child: LinearProgressIndicator(
+                  semanticsLabel: l10n.editPagesProcessing,
+                ),
+              )
+            : null,
         actions: [
           if (inBar.contains(_BarAction.search))
             AppIconButton(
@@ -418,6 +449,13 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
                   label: l10n.editDetails,
                   icon: Icons.edit_outlined,
                   enabled: !busy,
+                ),
+              if (canEditPages)
+                AppMenuOption(
+                  value: _MenuAction.editPages,
+                  label: l10n.editPages,
+                  icon: Icons.edit_document,
+                  enabled: !busy && pagePhase == PageEditPhase.idle,
                 ),
               AppMenuOption(
                 value: _MenuAction.download,

@@ -1,0 +1,71 @@
+import '../../../../core/cache/app_cache.dart';
+import '../../../../core/instance/instance_client.dart';
+import '../document_binary_cache.dart';
+import '../document_pages_repository.dart';
+
+/// [DocumentPagesRepository] of a Paperless-AI Instance (Built-in Archive,
+/// 4.8.2+), through [InstanceClient]. An edit is stored at once as a new
+/// version of the Document; the version before stays, so Undo makes it
+/// current again.
+class PaperlessAiDocumentPagesRepository implements DocumentPagesRepository {
+  PaperlessAiDocumentPagesRepository({
+    required this._client,
+    required this._cache,
+  });
+
+  final InstanceClient _client;
+  final AppCache _cache;
+
+  /// `GET /api/documents/<id>` for the version that is current now, then
+  /// `POST /api/documents/<id>/pages` with `{pages: [{page, rotate?}]}`.
+  @override
+  Future<PageEditResult> editPages(int documentId, List<PageEdit> pages) async {
+    final detail = await _client.getJson('/api/documents/$documentId');
+    final previous = switch (detail) {
+      {'current_version': final int version} => version,
+      _ => null,
+    };
+    await _client.postJson('/api/documents/$documentId/pages', {
+      'pages': [
+        for (final p in pages)
+          {'page': p.page, if (p.rotate % 360 != 0) 'rotate': p.rotate % 360},
+      ],
+    });
+    return PageEditStored(previousVersion: previous);
+  }
+
+  /// Never queued: [editPages] answers once the edit is stored.
+  @override
+  Future<PageEditProgress> checkProgress(
+    int documentId,
+    PageEditQueued queued,
+  ) async => const PageEditDone();
+
+  /// `POST /api/documents/<id>/versions/<previous>/activate`.
+  @override
+  Future<void> undo(int documentId, PageEditStored stored) async {
+    final version = stored.previousVersion;
+    if (version == null) throw StateError('No version to go back to');
+    await _client.postJson(
+      '/api/documents/$documentId/versions/$version/activate',
+      const <String, Object?>{},
+    );
+  }
+
+  /// `GET /api/documents/<id>/file` and `/thumb` into the cache.
+  @override
+  Future<void> refreshFiles(int documentId) async {
+    await _cache.removeDocumentBinaries(documentId);
+    try {
+      final file = await _client.getBinary('/api/documents/$documentId/file');
+      await _cache.write(DocumentBinaryCache.fileKey(documentId), file.bytes);
+      final thumb = await _client.getBinary('/api/documents/$documentId/thumb');
+      await _cache.write(
+        DocumentBinaryCache.thumbnailKey(documentId),
+        thumb.bytes,
+      );
+    } on Object {
+      // Read again when next opened.
+    }
+  }
+}

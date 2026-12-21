@@ -237,6 +237,8 @@ final _documentRoutes = [
       'has_archive': document.hasArchive,
       if (fake.archiveMode == FakeArchiveMode.builtin)
         'note_count': fake.noteRecords[document.id]?.length ?? 0,
+      if (fake.archiveMode == FakeArchiveMode.builtin)
+        'current_version': fake._currentVersionOf(document.id),
       'url': '/documents/${document.id}',
       'role': null,
     });

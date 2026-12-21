@@ -33,7 +33,7 @@ Scan, search, organize, and chat with the documents in your self-hosted Paperles
 ## Features
 
 - **Overview & Offline Quick Access**: At-a-glance archive stats (total, added in 7 days, due in 7 days), upcoming deadlines, recent documents, and **Pinned Documents** stored offline per Account. Adapts to a two-column layout on tablets and landscape screens.
-- **Browse, Search & PDF Viewer**: Filter, sort, and scope Documents to a Library; run keyword or semantic search with local recent-search history; read PDFs with in-document text search and match navigation; inspect formatted Custom Fields; edit single or bulk Document metadata; download multiple Documents as a `.zip` archive (Paperless-AI 4.8.1+); manage Tags, Correspondents, Document Types, Notes (4.8.1+), and Trash.
+- **Browse, Search & PDF Viewer**: Filter, sort, and scope Documents to a Library; run keyword or semantic search with local recent-search history; read PDFs with in-document text search and match navigation; inspect formatted Custom Fields; edit single or bulk Document metadata; turn, remove and reorder the pages of a PDF (Paperless-AI 4.8.2+ Built-in Archive, Paperless-ngx 2.18+); download multiple Documents as a `.zip` archive (Paperless-AI 4.8.1+); manage Tags, Correspondents, Document Types, Notes (4.8.1+), and Trash.
 - **Archive Chat & Document Chat**: Stream AI answers across your entire archive (optionally filtered by date range, correspondent, and document type) or chat about a single Document. Clickable cited Sources jump directly to the cited PDF page and highlight the passage. Chat history stays local on the device and is cleared on sign-out.
 - **Calendar & Reminders**: View appointments, due dates, and deadlines extracted from your documents; enable local Reminders (1, 3, or 7 days in advance — privacy-safe when app lock is active) and export any date to your device calendar via `.ics` share.
 - **Share Links**: Create, copy, share, and revoke time-limited or permanent public links to archived PDFs or original files — directly on a Document (Paperless-AI 4.8.1+) or across all writable Libraries in the app-wide *Share links* overview (4.9.0+).
@@ -60,7 +60,7 @@ The app supports both **Built-in Archive** and **Companion Mode** (Paperless-AI 
 | --- | --- | --- |
 | **Libraries** | Supported (scoping, upload target selection, per-Library access) | Not applicable; Library controls are hidden |
 | **Uploads** | Persistent queue with foreground Processing Status tracking across restarts | Forwarded to Paperless-ngx without Processing Status tracking |
-| **Document editing & metadata** | Edit details, bulk edits, Tags / Correspondents / Document Types | Edit details & bulk edits where supported by Capabilities; Custom Fields are read-only in both modes |
+| **Document editing & metadata** | Edit details, bulk edits, Edit pages (4.8.2+, with Undo), Tags / Correspondents / Document Types | Edit details & bulk edits where supported by Capabilities; Custom Fields are read-only in both modes |
 | **Notes, Share Links & Trash** | Supported (Notes & Share Links on 4.8.1+, Share Links overview on 4.9.0+, Trash restore/delete) | Hidden when not advertised by Instance Capabilities |
 | **Filter counts** | Exact counts | May be approximate on large archives (shown with `~`) |
 
@@ -72,7 +72,7 @@ The app also connects directly to a Paperless-ngx server, without Paperless-AI i
 | --- | --- |
 | **Sign-in** | Password (with two-factor code), single sign-on with the Instance's OpenID Connect providers (3.0 or later, see below), or API Token; Instances older than 2.16.0 and reverse-proxy login pages are refused with a clear message |
 | **Documents** | Browse, keyword search, filter and sort with exact filter counts; PDF viewer with in-document search; thumbnails; Pinned Documents |
-| **Editing** | Edit details, bulk edits, delete; manage Tags, Correspondents and Document Types; Custom Fields are shown read-only |
+| **Editing** | Edit details, bulk edits, Edit pages (2.18+; on 2.x it replaces the original), delete; manage Tags, Correspondents and Document Types; Custom Fields are shown read-only |
 | **Notes, Share Links & Trash** | Supported, including the app-wide *Share links* overview; Trash restore and delete |
 | **ZIP download** | Supported, without a limit on the number of Documents |
 | **Uploads** | File picker, scanner and share intake through the persistent queue, with Processing Status tracking |

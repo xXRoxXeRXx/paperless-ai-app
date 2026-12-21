@@ -29,6 +29,15 @@ class DocumentInvalidation {
     _refreshAggregateViews();
   }
 
+  /// The file of Document [id] changed (its pages were edited, or an edit
+  /// undone): its detail (page count), file and thumbnail, the Document
+  /// list and every view aggregating Documents.
+  void documentFileChanged(int id) {
+    _invalidateDocument(id);
+    _refreshList();
+    _refreshAggregateViews();
+  }
+
   /// Refreshes the Document list in place, keeping it on screen.
   void _refreshList() {
     // Reading a list nobody shows would only start loading it.

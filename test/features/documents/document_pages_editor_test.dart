@@ -1,0 +1,495 @@
+import 'dart:typed_data';
+
+import 'package:flutter/gestures.dart' show kLongPressTimeout;
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:paperless_ai/core/pinned_documents/pinned_documents_store.dart';
+import 'package:paperless_ai/core/credentials/credentials.dart';
+import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/widgets/app_card.dart';
+import 'package:paperless_ai/features/documents/presentation/document_page_edit_controller.dart';
+import 'package:paperless_ai/features/documents/presentation/document_pages_editor_screen.dart';
+
+import '../../support/fake_credential_store.dart';
+import '../../support/fake_instance.dart';
+import '../../support/fake_ngx_instance.dart';
+import '../../support/fake_pinned_documents_store.dart';
+import '../../support/test_app.dart';
+
+/// Opens PDFs as [pageCount] plain pages, without the PDF engine.
+PdfPagesLoader _fakeLoader(int pageCount) =>
+    ({
+      required bytes,
+      required sourceName,
+      required builder,
+      required loading,
+      required error,
+    }) => Builder(
+      builder: (context) => builder(
+        context,
+        pageCount,
+        (context, page) => ColoredBox(
+          color: Colors.white,
+          child: Center(child: Text('Image $page')),
+        ),
+      ),
+    );
+
+const _checkInterval = Duration(seconds: 1);
+
+/// Pumps frames for [duration], in small steps: a running progress bar
+/// never lets `pumpAndSettle` end.
+Future<void> _pumpFor(WidgetTester tester, Duration duration) async {
+  const step = Duration(milliseconds: 50);
+  for (var t = Duration.zero; t < duration; t += step) {
+    await tester.pump(step);
+  }
+}
+
+List<Override> _overrides(int pageCount) => [
+  pdfPagesLoaderProvider.overrideWithValue(_fakeLoader(pageCount)),
+  pageEditCheckIntervalProvider.overrideWithValue(_checkInterval),
+];
+
+Future<void> _openDocument(
+  WidgetTester tester, {
+  FakeInstance? instance,
+  FakeNgxInstance? ngx,
+  required String title,
+  int pageCount = 3,
+  FakePinnedDocumentsStore? pinned,
+}) async {
+  await pumpTestApp(
+    tester,
+    locale: const Locale('en'),
+    pinnedDocuments: pinned,
+    instance: instance,
+    httpAdapter: ngx,
+    store: FakeCredentialStore(
+      ngx == null
+          ? Credentials(
+              url: InstanceUrl.parse(FakeInstance.baseUrl),
+              apiKey: FakeInstance.validKey,
+            )
+          : Credentials(
+              url: InstanceUrl.parse(FakeNgxInstance.baseUrl),
+              apiKey: FakeNgxInstance.validToken,
+              instanceType: InstanceType.paperlessNgx,
+            ),
+    ),
+    overrides: _overrides(pageCount),
+  );
+  await tester.tap(find.text('Documents'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(title));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openMenu(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('More actions'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openEditor(WidgetTester tester) async {
+  await _openMenu(tester);
+  await tester.tap(find.text('Edit pages'));
+  await tester.pumpAndSettle();
+}
+
+/// The card of the page that was page [page] before editing.
+Finder _tile(int page) =>
+    find.ancestor(of: find.text('Page $page'), matching: find.byType(AppCard));
+
+Future<void> _pageAction(WidgetTester tester, int page, String label) async {
+  await tester.tap(
+    find.descendant(of: _tile(page), matching: find.byTooltip('Page actions')),
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(label));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _turnRight(WidgetTester tester, int page) async {
+  await tester.tap(
+    find.descendant(of: _tile(page), matching: find.byTooltip('Turn right')),
+  );
+  await tester.pumpAndSettle();
+}
+
+/// The pages in the order the grid shows them, by their number before.
+List<int> _order(WidgetTester tester) {
+  final labels = tester
+      .widgetList<Text>(find.textContaining(RegExp(r'^Page \d+$')))
+      .map((t) => int.parse(t.data!.substring(5)))
+      .toList();
+  return labels;
+}
+
+FakeInstance _paperlessAi({String version = '4.8.2'}) =>
+    FakeInstance(version: version)
+      ..documents = const [FakeDocument(1, title: 'Scan', pageCount: 3)]
+      ..currentVersions = {1: 4};
+
+FakeNgxInstance _ngx({required String version}) => FakeNgxInstance(
+  version: version,
+  apiVersions: version.startsWith('3.') ? {9, 10} : null,
+)..documents = [FakeNgxDocument(id: 1, title: 'Scan', pageCount: 3, owner: 3)];
+
+void main() {
+  group('availability', () {
+    testWidgets('Paperless-AI 4.8.2 offers Edit pages for a PDF', (
+      tester,
+    ) async {
+      await _openDocument(tester, instance: _paperlessAi(), title: 'Scan');
+      await _openMenu(tester);
+
+      expect(find.text('Edit pages'), findsOneWidget);
+    });
+
+    testWidgets('Paperless-AI below 4.8.2 does not', (tester) async {
+      await _openDocument(
+        tester,
+        instance: _paperlessAi(version: '4.8.1'),
+        title: 'Scan',
+      );
+      await _openMenu(tester);
+
+      expect(find.text('Edit pages'), findsNothing);
+    });
+
+    testWidgets('a Paperless-AI image is not offered', (tester) async {
+      final instance = _paperlessAi()
+        ..documents = const [
+          FakeDocument(1, title: 'Photo', mimeType: 'image/png'),
+        ];
+      await _openDocument(tester, instance: instance, title: 'Photo');
+      await _openMenu(tester);
+
+      expect(find.text('Edit pages'), findsNothing);
+    });
+
+    testWidgets('Paperless-ngx 2.17 does not offer it', (tester) async {
+      await _openDocument(
+        tester,
+        ngx: _ngx(version: '2.17.0'),
+        title: 'Scan',
+      );
+      await _openMenu(tester);
+      expect(find.text('Edit pages'), findsNothing);
+    });
+
+    testWidgets('a Document the user may not change is not offered', (
+      tester,
+    ) async {
+      final ngx = _ngx(version: '2.20.0');
+      ngx.documents.single.userCanChange = false;
+      await _openDocument(tester, ngx: ngx, title: 'Scan');
+      await _openMenu(tester);
+
+      expect(find.text('Edit pages'), findsNothing);
+    });
+  });
+
+  group('the editor', () {
+    testWidgets('shows every page; Save is off until something changed', (
+      tester,
+    ) async {
+      await _openDocument(tester, instance: _paperlessAi(), title: 'Scan');
+      await _openEditor(tester);
+
+      expect(_order(tester), [1, 2, 3]);
+      expect(find.text('Image 2'), findsOneWidget);
+      final save = find.widgetWithText(FilledButton, 'Save');
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+
+      await _turnRight(tester, 2);
+      expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+      // Turned four times is as before.
+      for (var i = 0; i < 3; i++) {
+        await _turnRight(tester, 2);
+      }
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+    });
+
+    testWidgets('turns, removes and moves pages, saves, and undoes', (
+      tester,
+    ) async {
+      final instance = _paperlessAi();
+      await _openDocument(tester, instance: instance, title: 'Scan');
+      await _openEditor(tester);
+
+      await _turnRight(tester, 1);
+      await _pageAction(tester, 2, 'Remove page');
+      await _pageAction(tester, 3, 'Move earlier');
+      expect(_order(tester), [3, 1]);
+      await _pageAction(tester, 3, 'Turn left');
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(instance.pageEditRequests.single, {
+        'pages': [
+          {'page': 3, 'rotate': 270},
+          {'page': 1, 'rotate': 90},
+        ],
+      });
+      // Back on the Document.
+      expect(find.byType(DocumentPagesEditorScreen), findsNothing);
+      expect(find.text('Pages saved'), findsOneWidget);
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+
+      expect(instance.activatedVersions, [(1, 4)]);
+      expect(find.text('Pages restored'), findsOneWidget);
+    });
+
+    testWidgets('a pinned Document keeps the edited file offline', (
+      tester,
+    ) async {
+      final instance = _paperlessAi();
+      final pinned = FakePinnedDocumentsStore()
+        ..entries[1] = PinnedDocument(
+          documentId: 1,
+          title: 'Scan',
+          pinnedAt: DateTime.utc(2026, 12, 1),
+        )
+        ..files[1] = Uint8List.fromList('%PDF-1.4 old'.codeUnits);
+      await _openDocument(
+        tester,
+        instance: instance,
+        title: 'Scan',
+        pinned: pinned,
+      );
+      await _openEditor(tester);
+      await _turnRight(tester, 1);
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(pinned.entries.keys, [1]);
+      expect(
+        pinned.files[1],
+        FakeInstance.fileBytes(instance.documents.single),
+      );
+    });
+
+    testWidgets('the last page cannot be removed', (tester) async {
+      await _openDocument(
+        tester,
+        instance: _paperlessAi(),
+        title: 'Scan',
+        pageCount: 2,
+      );
+      await _openEditor(tester);
+
+      await _pageAction(tester, 1, 'Remove page');
+      expect(_order(tester), [2]);
+
+      await tester.tap(
+        find.descendant(of: _tile(2), matching: find.byTooltip('Page actions')),
+      );
+      await tester.pumpAndSettle();
+      final remove = find.ancestor(
+        of: find.text('Remove page'),
+        matching: find.byType(MenuItemButton),
+      );
+      expect(tester.widget<MenuItemButton>(remove).onPressed, isNull);
+    });
+
+    testWidgets('a page is dragged into a new place', (tester) async {
+      await _openDocument(tester, instance: _paperlessAi(), title: 'Scan');
+      await _openEditor(tester);
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Image 1')),
+      );
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 100));
+      await gesture.moveTo(tester.getCenter(find.text('Image 3').first));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(_order(tester), [2, 3, 1]);
+    });
+
+    testWidgets('screen readers move a page with custom actions', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await _openDocument(tester, instance: _paperlessAi(), title: 'Scan');
+      await _openEditor(tester);
+
+      final page1 = find.semantics.byLabel('Page 1, position 1 of 3');
+      final actions = tester
+          .getSemantics(find.bySemanticsLabel('Page 1, position 1 of 3'))
+          .getSemanticsData()
+          .customSemanticsActionIds!
+          .map((id) => CustomSemanticsAction.getAction(id)!.label);
+      // The first page cannot move earlier.
+      expect(actions, ['Move later']);
+
+      tester.semantics.customAction(
+        page1,
+        const CustomSemanticsAction(label: 'Move later'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(_order(tester), [2, 1, 3]);
+      semantics.dispose();
+    });
+
+    testWidgets('leaving with changes asks first', (tester) async {
+      final instance = _paperlessAi();
+      await _openDocument(tester, instance: instance, title: 'Scan');
+      await _openEditor(tester);
+      await _turnRight(tester, 1);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Discard changes?'), findsOneWidget);
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DocumentPagesEditorScreen), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DocumentPagesEditorScreen), findsNothing);
+      expect(instance.pageEditRequests, isEmpty);
+    });
+
+    testWidgets('leaving without changes asks nothing', (tester) async {
+      await _openDocument(tester, instance: _paperlessAi(), title: 'Scan');
+      await _openEditor(tester);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(find.byType(DocumentPagesEditorScreen), findsNothing);
+    });
+
+    testWidgets('a refused PDF keeps the editor open with the reason', (
+      tester,
+    ) async {
+      final instance = _paperlessAi()
+        ..pageEditRefusal = (code: 'invalid_pdf', error: 'Encrypted');
+      await _openDocument(tester, instance: instance, title: 'Scan');
+      await _openEditor(tester);
+      await _turnRight(tester, 1);
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DocumentPagesEditorScreen), findsOneWidget);
+      expect(
+        find.text(
+          'The PDF is encrypted or cannot be read, so its pages cannot be '
+          'edited',
+        ),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('Paperless-ngx', () {
+    testWidgets('2.x warns that the original is replaced, then follows the '
+        'archived PDF', (tester) async {
+      final ngx = _ngx(version: '2.20.0');
+      await _openDocument(tester, ngx: ngx, title: 'Scan');
+      await _openEditor(tester);
+      await _pageAction(tester, 2, 'Remove page');
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Replace the original?'), findsOneWidget);
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(ngx.pdfEdits, isEmpty);
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Replace'));
+      await _pumpFor(tester, const Duration(milliseconds: 900));
+
+      expect(ngx.pdfEdits.single.operations, [
+        {'page': 1},
+        {'page': 3},
+      ]);
+      expect(find.byType(DocumentPagesEditorScreen), findsNothing);
+      expect(
+        find.text(
+          'Being processed: the Document shows the edited pages once the '
+          'Instance is done',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+      await _pumpFor(tester, _checkInterval);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+      ngx.makeArchive(1);
+      await _pumpFor(tester, _checkInterval);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      // Shown once "Being processed" is gone.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text('Pages saved'), findsOneWidget);
+      expect(find.text('Undo'), findsNothing);
+    });
+
+    testWidgets('3.x saves a new version without asking and follows its task', (
+      tester,
+    ) async {
+      final ngx = _ngx(version: '3.0.0');
+      await _openDocument(tester, ngx: ngx, title: 'Scan');
+      await _openEditor(tester);
+      await _turnRight(tester, 3);
+
+      await tester.tap(find.text('Save'));
+      await _pumpFor(tester, const Duration(milliseconds: 900));
+      expect(find.text('Replace the original?'), findsNothing);
+      expect(ngx.pdfEdits, hasLength(1));
+
+      ngx.finishTask('edit-1', status: 'FAILURE', result: 'Broken PDF');
+      await _pumpFor(tester, _checkInterval);
+      await tester.pumpAndSettle();
+
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      // API v10 tasks carry no result text.
+      expect(
+        find.text('The Instance could not edit the pages'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('only the owner may edit the pages', (tester) async {
+      final ngx = _ngx(version: '2.20.0');
+      ngx.documents.single.owner = 99;
+      await _openDocument(tester, ngx: ngx, title: 'Scan');
+      await _openEditor(tester);
+      await _turnRight(tester, 1);
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Replace'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DocumentPagesEditorScreen), findsOneWidget);
+      expect(
+        find.text('Only the owner of the Document may edit its pages'),
+        findsOneWidget,
+      );
+    });
+  });
+}
