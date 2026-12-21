@@ -1091,6 +1091,12 @@ class FakeNgxInstance implements HttpClientAdapter {
     ),
     _NgxRoute(
       'POST',
+      r'/api/documents/merge/',
+      'change_document',
+      (f, o, m, u) => f._mergeEndpoint(o, u),
+    ),
+    _NgxRoute(
+      'POST',
       r'/api/documents/edit_pdf/',
       'change_document',
       (f, o, m, u) => f._editPdfEndpoint(o, u),
@@ -1878,6 +1884,16 @@ class FakeNgxInstance implements HttpClientAdapter {
   ResponseBody _bulkEdit(RequestOptions options, FakeNgxUser user) {
     final body = _jsonBody(options);
     bulkEdits.add(body);
+    if (body['method'] == 'merge') {
+      final params = body['parameters'] as Map;
+      return _merge(
+        body['documents'] as List,
+        metadataDocument: params['metadata_document_id'],
+        deleteOriginals: params['delete_originals'] == true,
+        archiveFallback: params['archive_fallback'] == true,
+        user: user,
+      );
+    }
     if (body['method'] == 'edit_pdf') {
       final params = body['parameters'] as Map;
       return _editPdf(
@@ -2243,6 +2259,91 @@ class FakeNgxInstance implements HttpClientAdapter {
       return _json(200, {'result': 'OK', 'task_id': taskId});
     }
     if (updateDocument) document.pageCount = operations.length;
+    return _json(200, {'result': 'OK'});
+  }
+
+  /// Each merge (by either endpoint), in order: the Documents in order,
+  /// the one whose metadata the result takes, and the flags.
+  final List<
+    ({
+      List<int> documents,
+      Object? metadataDocument,
+      bool deleteOriginals,
+      bool archiveFallback,
+    })
+  >
+  merges = [];
+
+  /// `POST /api/documents/merge/`: API v10 only (3.x).
+  ResponseBody _mergeEndpoint(RequestOptions options, FakeNgxUser user) {
+    if (!apiVersions.contains(10)) {
+      return _json(404, {'detail': 'Not found.'});
+    }
+    final body = _jsonBody(options);
+    return _merge(
+      body['documents'] as List,
+      metadataDocument: body['metadata_document_id'],
+      deleteOriginals: body['delete_originals'] == true,
+      archiveFallback: body['archive_fallback'] == true,
+      user: user,
+    );
+  }
+
+  /// Merges Documents into a new one, which needs `add_document`; with
+  /// `delete_originals` also `delete_document` and ownership of all. 3.x
+  /// queues a task (finished by the test with [finishTask]); 2.x answers
+  /// without one and adds the merged Document at once.
+  ResponseBody _merge(
+    List<Object?> ids, {
+    required Object? metadataDocument,
+    required bool deleteOriginals,
+    required bool archiveFallback,
+    required FakeNgxUser user,
+  }) {
+    final docs = [
+      for (final id in ids) ?documents.where((d) => d.id == id).firstOrNull,
+    ];
+    if (ids.isEmpty || docs.length != ids.length) {
+      return _json(400, {
+        'documents': ['Some documents do not exist.'],
+      });
+    }
+    final ownsAll = user.isSuperuser || docs.every((d) => d.owner == user.id);
+    if (!user.may('add_document') ||
+        deleteOriginals && (!ownsAll || !user.may('delete_document'))) {
+      return _json(403, {'detail': 'Insufficient permissions'});
+    }
+    merges.add((
+      documents: [for (final d in docs) d.id],
+      metadataDocument: metadataDocument,
+      deleteOriginals: deleteOriginals,
+      archiveFallback: archiveFallback,
+    ));
+    if (_major >= 3) {
+      final taskId = 'merge-${merges.length}';
+      tasks[taskId] = {
+        'id': tasks.length + 1,
+        'task_id': taskId,
+        'task_file_name': '${docs.first.title}.pdf',
+        'type': 'file',
+        'status': 'PENDING',
+        'result': null,
+        'acknowledged': false,
+        'related_document': null,
+      };
+      return _json(200, {'task_id': taskId});
+    }
+    final next = documents.fold(0, (max, d) => d.id > max ? d.id : max) + 1;
+    documents = [
+      FakeNgxDocument(
+        id: next,
+        title: '${docs.first.title} (merged)',
+        pageCount: docs.fold(0, (sum, d) => sum + d.pageCount),
+        owner: user.id,
+      ),
+      for (final d in documents)
+        if (!deleteOriginals || !docs.contains(d)) d,
+    ];
     return _json(200, {'result': 'OK'});
   }
 

@@ -103,6 +103,26 @@ final class PageSplitQueued extends PageSplitResult {
   final PageEditQueued queued;
 }
 
+/// What merging Documents started on the Instance.
+sealed class PageMergeResult {
+  const PageMergeResult();
+}
+
+/// The Instance stored the merged Document [documentId] (Paperless-AI).
+final class PageMergeStored extends PageMergeResult {
+  const PageMergeStored(this.documentId);
+
+  final int documentId;
+}
+
+/// The Instance merges in its task queue (Paperless-ngx). [queued] names
+/// the task to follow, when the Instance answered with one.
+final class PageMergeQueued extends PageMergeResult {
+  const PageMergeQueued(this.queued);
+
+  final PageEditQueued queued;
+}
+
 /// Turns, removes and reorders the pages of a Document. One implementation
 /// per Instance Type; whether it is offered at all is for the
 /// Capabilities (`canEditPages`) to say.
@@ -120,6 +140,16 @@ abstract interface class DocumentPagesRepository {
     int documentId,
     List<List<PageEdit>> parts, {
     required bool deleteOriginal,
+  });
+
+  /// Merges the Documents [ids] (at least two), in this order, into one new
+  /// Document with the metadata of the first. [title] names it where the
+  /// Instance takes one (Paperless-AI); null keeps the first one's. With
+  /// [deleteOriginals] the Documents then go to the Trash.
+  Future<PageMergeResult> mergeDocuments(
+    List<int> ids, {
+    String? title,
+    required bool deleteOriginals,
   });
 
   /// How far the Instance got with [queued].

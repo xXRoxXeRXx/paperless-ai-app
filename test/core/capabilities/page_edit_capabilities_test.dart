@@ -157,4 +157,98 @@ void main() {
       expect(_ngx(canDelete: false).canTrashSplitOriginal(), isFalse);
     });
   });
+
+  group('merging', () {
+    const pdf = (libraryId: null, mimeType: _pdf);
+
+    test('Paperless-AI offers Merge in the Built-in Archive of 4.8.2+', () {
+      expect(_paperlessAi().canMergeDocuments, isTrue);
+      expect(_paperlessAi(version: '4.8.1').canMergeDocuments, isFalse);
+      expect(
+        _paperlessAi(mode: ArchiveMode.companion).canMergeDocuments,
+        isFalse,
+      );
+      expect(_paperlessAi(canWrite: false).canMergeDocuments, isFalse);
+    });
+
+    test('Paperless-ngx offers Merge with the right to add Documents', () {
+      expect(_ngx(version: '2.16.0').canMergeDocuments, isTrue);
+      expect(_ngx(upload: Access.missingPermission).canMergeDocuments, isFalse);
+    });
+
+    test('needs at least two Documents', () {
+      expect(_paperlessAi().mergeBlocker(const [pdf]), MergeBlocker.tooFew);
+      expect(_ngx().mergeBlocker(const [pdf]), MergeBlocker.tooFew);
+      expect(_paperlessAi().mergeBlocker(const [pdf, pdf]), isNull);
+      expect(_ngx().mergeBlocker(const [pdf, pdf]), isNull);
+    });
+
+    test('takes only PDFs', () {
+      const png = (libraryId: null, mimeType: 'image/png');
+      expect(
+        _paperlessAi().mergeBlocker(const [pdf, png]),
+        MergeBlocker.notPdf,
+      );
+      expect(_ngx().mergeBlocker(const [png, pdf]), MergeBlocker.notPdf);
+    });
+
+    test('Paperless-AI needs one Library the user may change', () {
+      final caps = _paperlessAi(
+        libraries: const [
+          Library(id: 1, name: 'Home', role: LibraryRole.editor),
+          Library(id: 2, name: 'Work', role: LibraryRole.editor),
+          Library(id: 3, name: 'Shared', role: LibraryRole.viewer),
+        ],
+      );
+      expect(
+        caps.mergeBlocker(const [
+          (libraryId: 1, mimeType: _pdf),
+          (libraryId: 1, mimeType: _pdf),
+        ]),
+        isNull,
+      );
+      expect(
+        caps.mergeBlocker(const [
+          (libraryId: 1, mimeType: _pdf),
+          (libraryId: 2, mimeType: _pdf),
+        ]),
+        MergeBlocker.mixedLibraries,
+      );
+      expect(
+        caps.mergeBlocker(const [
+          (libraryId: 3, mimeType: _pdf),
+          (libraryId: 3, mimeType: _pdf),
+        ]),
+        MergeBlocker.notAllowed,
+      );
+    });
+
+    test('Paperless-ngx has no Libraries to mix', () {
+      expect(
+        _ngx().mergeBlocker(const [
+          (libraryId: 1, mimeType: _pdf),
+          (libraryId: 2, mimeType: _pdf),
+        ]),
+        isNull,
+      );
+    });
+
+    test('without rights Merge is unavailable', () {
+      expect(
+        _paperlessAi(canWrite: false).mergeBlocker(const [pdf, pdf]),
+        MergeBlocker.notAllowed,
+      );
+      expect(
+        _ngx(upload: Access.missingPermission).mergeBlocker(const [pdf, pdf]),
+        MergeBlocker.notAllowed,
+      );
+    });
+
+    test('the originals go to the Trash only with the right to delete', () {
+      expect(_paperlessAi().canTrashMergedOriginals(), isTrue);
+      expect(_ngx().canTrashMergedOriginals(), isTrue);
+      expect(_paperlessAi(canDelete: false).canTrashMergedOriginals(), isFalse);
+      expect(_ngx(canDelete: false).canTrashMergedOriginals(), isFalse);
+    });
+  });
 }

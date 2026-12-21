@@ -138,6 +138,60 @@ void main() {
       });
     });
 
+    test('merges in the chosen order, with a title', () async {
+      instance.documents = const [
+        FakeDocument(1, title: 'Letter', pageCount: 2),
+        FakeDocument(2, title: 'Appendix', pageCount: 1),
+        FakeDocument(3, title: 'Cover', pageCount: 1),
+      ];
+
+      final result = await repository().mergeDocuments(
+        [3, 1, 2],
+        title: '  Contract  ',
+        deleteOriginals: false,
+      );
+
+      final request = instance.requests.last;
+      expect(request.method, 'POST');
+      expect(request.uri.path, '/api/documents/merge');
+      expect(request.data, {
+        'ids': [3, 1, 2],
+        'title': 'Contract',
+        'deleteOriginals': false,
+      });
+      expect((result as PageMergeStored).documentId, 4);
+      expect(instance.documents.first.title, 'Contract');
+      expect(instance.documents, hasLength(4));
+    });
+
+    test('merging without a title keeps the first one\'s', () async {
+      instance.documents = const [FakeDocument(1), FakeDocument(2)];
+
+      await repository().mergeDocuments(
+        [2, 1],
+        title: ' ',
+        deleteOriginals: true,
+      );
+
+      expect(instance.mergeRequests.single, {
+        'ids': [2, 1],
+        'deleteOriginals': true,
+      });
+      expect(instance.documents.single.title, 'Document 2');
+    });
+
+    test('Documents of different Libraries are refused', () async {
+      instance.documents = const [
+        FakeDocument(1, libraryId: 1),
+        FakeDocument(2, libraryId: 3),
+      ];
+
+      await expectLater(
+        repository().mergeDocuments([1, 2], deleteOriginals: false),
+        throwsA(isA<BadRequestError>()),
+      );
+    });
+
     test('reads the file and thumbnail again into the cache', () async {
       cache.entries[DocumentBinaryCache.fileKey(1)] = FakeInstance.avatarBytes;
 
@@ -331,6 +385,84 @@ void main() {
         repository().editPages(1, const [PageEdit(1, rotate: 90)]),
         throwsA(isA<ForbiddenError>()),
       );
+    });
+
+    test('3.x: merges with the merge endpoint, followed by its task', () async {
+      connect(version: '3.0.0');
+      ngx.documents = [
+        FakeNgxDocument(id: 1, title: 'Letter', owner: 3),
+        FakeNgxDocument(id: 2, title: 'Appendix', owner: 3),
+      ];
+      await client.getJson('/api/documents/1/');
+
+      final result = await repository().mergeDocuments(
+        [2, 1],
+        title: 'Ignored',
+        deleteOriginals: true,
+      );
+
+      final request = ngx.requests.last;
+      expect(request.uri.path, '/api/documents/merge/');
+      // The Instance names the result itself: no title is sent.
+      expect(request.data, {
+        'documents': [2, 1],
+        'metadata_document_id': 2,
+        'delete_originals': true,
+        'archive_fallback': true,
+      });
+      final queued = (result as PageMergeQueued).queued;
+      expect(queued.taskId, 'merge-1');
+      expect(
+        await repository().checkProgress(2, queued),
+        isA<PageEditRunning>(),
+      );
+      ngx.finishTask('merge-1');
+      expect(await repository().checkProgress(2, queued), isA<PageEditDone>());
+    });
+
+    test('2.x: merges with bulk_edit, without a task to follow', () async {
+      connect(version: '2.16.0');
+      ngx.documents = [
+        FakeNgxDocument(id: 1, title: 'Letter'),
+        FakeNgxDocument(id: 2, title: 'Appendix'),
+        FakeNgxDocument(id: 3, title: 'Cover'),
+      ];
+
+      final result = await repository().mergeDocuments([
+        3,
+        1,
+        2,
+      ], deleteOriginals: false);
+
+      final request = ngx.requests.last;
+      expect(request.uri.path, '/api/documents/bulk_edit/');
+      expect(request.data, {
+        'documents': [3, 1, 2],
+        'method': 'merge',
+        'parameters': {
+          'metadata_document_id': 3,
+          'delete_originals': false,
+          'archive_fallback': true,
+        },
+      });
+      expect((result as PageMergeQueued).queued.taskId, isNull);
+      expect(ngx.documents.first.title, 'Cover (merged)');
+    });
+
+    test('moving the originals to the Trash needs to own them all', () async {
+      connect(version: '2.20.0');
+      ngx.documents = [
+        FakeNgxDocument(id: 1, title: 'Mine', owner: 3),
+        FakeNgxDocument(id: 2, title: 'Theirs', owner: 99),
+      ];
+
+      await expectLater(
+        repository().mergeDocuments([1, 2], deleteOriginals: true),
+        throwsA(isA<ForbiddenError>()),
+      );
+      // Keeping them is allowed.
+      await repository().mergeDocuments([1, 2], deleteOriginals: false);
+      expect(ngx.merges, hasLength(1));
     });
 
     test('has no Undo', () {

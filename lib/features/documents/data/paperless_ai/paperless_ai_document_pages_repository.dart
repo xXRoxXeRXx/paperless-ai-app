@@ -1,5 +1,6 @@
 import '../../../../core/cache/app_cache.dart';
 import '../../../../core/instance/instance_client.dart';
+import '../../../../core/instance/instance_error.dart';
 import '../document_binary_cache.dart';
 import '../document_pages_repository.dart';
 
@@ -70,6 +71,26 @@ class PaperlessAiDocumentPagesRepository implements DocumentPagesRepository {
   }
 
   static int? _id(Object? value) => value is int ? value : null;
+
+  /// `POST /api/documents/merge` with `{ids, title?, deleteOriginals}`,
+  /// answered with `{documentId}`. All Documents must be in one Library.
+  @override
+  Future<PageMergeResult> mergeDocuments(
+    List<int> ids, {
+    String? title,
+    required bool deleteOriginals,
+  }) async {
+    final trimmed = title?.trim();
+    final json = await _client.postJson('/api/documents/merge', {
+      'ids': ids,
+      if (trimmed != null && trimmed.isNotEmpty) 'title': trimmed,
+      'deleteOriginals': deleteOriginals,
+    });
+    return switch (json) {
+      {'documentId': final int id} => PageMergeStored(id),
+      _ => throw const NotPaperlessAiError(),
+    };
+  }
 
   /// Never queued: [editPages] answers once the edit is stored.
   @override

@@ -105,6 +105,21 @@ extension InstanceTypeFunctions on InstanceType {
   bool get hasCalendar => this == InstanceType.paperlessAi;
 }
 
+/// Why selected Documents cannot be merged ([Capabilities.mergeBlocker]).
+enum MergeBlocker {
+  /// Fewer than two Documents are selected.
+  tooFew,
+
+  /// Some selected Document is not a PDF.
+  notPdf,
+
+  /// The selected Documents are in different Libraries (Paperless-AI).
+  mixedLibraries,
+
+  /// The user may not merge these Documents.
+  notAllowed,
+}
+
 /// What the connected Instance allows the app to do: derived from its
 /// Instance Type, archive mode and the permissions (scopes) of the API Key,
 /// or on Paperless-ngx from the user's permissions.
@@ -580,6 +595,43 @@ class Capabilities {
   /// Document is allowed ([canDeleteDocument]). On Paperless-ngx only its
   /// owner may, which the Instance tells by refusing.
   bool canTrashSplitOriginal({int? libraryId}) =>
+      canDeleteDocument(libraryId: libraryId);
+
+  /// Whether the Document list offers Merge at all: on Paperless-AI the
+  /// Built-in Archive of 4.8.2+ with the `write` scope and some Library
+  /// the user may change; on Paperless-ngx (all supported versions) adding
+  /// Documents (`add_document`).
+  bool get canMergeDocuments => _isPaperlessAi
+      ? archiveMode == ArchiveMode.builtIn &&
+            _versionAtLeast(pageEditMinimumVersion) &&
+            canEditDocument()
+      : upload.isAvailable;
+
+  /// Why the selected [documents] cannot be merged, or null when they can:
+  /// at least two, all PDFs and, on Paperless-AI, all in one Library the
+  /// user may change ([canEditDocument]).
+  MergeBlocker? mergeBlocker(
+    List<({int? libraryId, String? mimeType})> documents,
+  ) {
+    if (!canMergeDocuments) return MergeBlocker.notAllowed;
+    if (documents.length < 2) return MergeBlocker.tooFew;
+    if (documents.any((d) => d.mimeType != 'application/pdf')) {
+      return MergeBlocker.notPdf;
+    }
+    if (!_isPaperlessAi) return null;
+    final libraryId = documents.first.libraryId;
+    if (documents.any((d) => d.libraryId != libraryId)) {
+      return MergeBlocker.mixedLibraries;
+    }
+    return canEditDocument(libraryId: libraryId)
+        ? null
+        : MergeBlocker.notAllowed;
+  }
+
+  /// Whether merging may move the originals, belonging to [libraryId], to
+  /// the Trash ([canDeleteDocument]). On Paperless-ngx only the owner of
+  /// all may, which the Instance tells by refusing.
+  bool canTrashMergedOriginals({int? libraryId}) =>
       canDeleteDocument(libraryId: libraryId);
 
   /// Whether saving edited pages replaces the original file for good:

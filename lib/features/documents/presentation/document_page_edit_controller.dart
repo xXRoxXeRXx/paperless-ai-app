@@ -86,6 +86,34 @@ final pageEditCheckIntervalProvider = Provider<Duration>(
 /// the Document as it is then (about five minutes at the usual interval).
 const pageEditMaxChecks = 150;
 
+/// How [queued] on Document [documentId] ended, checked every
+/// [pageEditCheckIntervalProvider] for at most [pageEditMaxChecks] times
+/// ([PageEditRunning] when it had not ended by then); null once [ref] is
+/// gone. A failed check goes to [onCheckFailed] and is checked again.
+Future<PageEditProgress?> checkPageTaskUntilDone(
+  Ref ref,
+  DocumentPagesRepository repository,
+  int documentId,
+  PageEditQueued queued, {
+  required void Function(Object error) onCheckFailed,
+}) async {
+  final interval = ref.read(pageEditCheckIntervalProvider);
+  PageEditProgress progress = const PageEditRunning();
+  for (var check = 0; check < pageEditMaxChecks; check++) {
+    await Future<void>.delayed(interval);
+    if (!ref.mounted) return null;
+    try {
+      progress = await repository.checkProgress(documentId, queued);
+    } catch (error) {
+      // A failed check is not a failed edit: check again.
+      onCheckFailed(error);
+      continue;
+    }
+    if (progress is! PageEditRunning) break;
+  }
+  return ref.mounted ? progress : null;
+}
+
 /// Saves the edited pages of one Document, follows the Instance until the
 /// Document holds them and undoes an edit (Paperless-AI). Kept while it
 /// follows an edit, even after the editor and the Document closed, so the
@@ -271,29 +299,16 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
     if (deleteOriginal) invalidation.documentsRemoved([documentId]);
   }
 
-  /// How [queued] ended, checked every [pageEditCheckIntervalProvider]
-  /// for at most [pageEditMaxChecks] times ([PageEditRunning] when it had
-  /// not ended by then); null once the controller is gone.
   Future<PageEditProgress?> _progressOf(
     DocumentPagesRepository repository,
     PageEditQueued queued,
-  ) async {
-    final interval = ref.read(pageEditCheckIntervalProvider);
-    PageEditProgress progress = const PageEditRunning();
-    for (var check = 0; check < pageEditMaxChecks; check++) {
-      await Future<void>.delayed(interval);
-      if (!ref.mounted) return null;
-      try {
-        progress = await repository.checkProgress(documentId, queued);
-      } catch (error) {
-        // A failed check is not a failed edit: check again.
-        _log('Failed to check edited pages', error);
-        continue;
-      }
-      if (progress is! PageEditRunning) break;
-    }
-    return ref.mounted ? progress : null;
-  }
+  ) => checkPageTaskUntilDone(
+    ref,
+    repository,
+    documentId,
+    queued,
+    onCheckFailed: (error) => _log('Failed to check edited pages', error),
+  );
 
   /// Reads the file again and refreshes every view of the Document, a
   /// pinned Document's offline copy included.

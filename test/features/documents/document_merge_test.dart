@@ -1,0 +1,334 @@
+import 'package:flutter/semantics.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:paperless_ai/core/credentials/credentials.dart';
+import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/features/documents/presentation/document_page_edit_controller.dart';
+
+import '../../support/fake_credential_store.dart';
+import '../../support/fake_instance.dart';
+import '../../support/fake_ngx_instance.dart';
+import '../../support/test_app.dart';
+
+final _aiCredentials = Credentials(
+  url: InstanceUrl.parse(FakeInstance.baseUrl),
+  apiKey: FakeInstance.validKey,
+);
+
+final _ngxCredentials = Credentials(
+  url: InstanceUrl.parse(FakeNgxInstance.baseUrl),
+  apiKey: FakeNgxInstance.validToken,
+  instanceType: InstanceType.paperlessNgx,
+);
+
+final List<Override> _overrides = [
+  pageEditCheckIntervalProvider.overrideWithValue(
+    const Duration(milliseconds: 100),
+  ),
+];
+
+/// Opens the Document list on a tall surface and selects [titles].
+Future<void> _select(
+  WidgetTester tester,
+  List<String> titles, {
+  FakeInstance? instance,
+  FakeNgxInstance? ngx,
+}) async {
+  tester.view.physicalSize = Size(
+    tester.view.physicalSize.width,
+    tester.view.physicalSize.height * 3,
+  );
+  addTearDown(tester.view.resetPhysicalSize);
+  await pumpTestApp(
+    tester,
+    locale: const Locale('en'),
+    instance: instance,
+    httpAdapter: ngx,
+    store: FakeCredentialStore(ngx == null ? _aiCredentials : _ngxCredentials),
+    overrides: _overrides,
+  );
+  await tester.tap(find.text('Documents'));
+  await tester.pumpAndSettle();
+  await tester.longPress(find.text(titles.first));
+  await tester.pumpAndSettle();
+  for (final title in titles.skip(1)) {
+    await tester.tap(find.text(title));
+    await tester.pumpAndSettle();
+  }
+}
+
+Future<void> _openSheet(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Merge selected'));
+  await tester.pumpAndSettle();
+}
+
+/// Pumps [duration] in small steps, for answers and timers to arrive.
+Future<void> _pumpFor(WidgetTester tester, Duration duration) async {
+  const step = Duration(milliseconds: 50);
+  for (var t = Duration.zero; t < duration; t += step) {
+    await tester.pump(step);
+  }
+}
+
+FakeInstance _paperlessAi({
+  List<FakeDocument>? documents,
+  Set<String>? scopes,
+  String version = '4.8.2',
+}) =>
+    FakeInstance(
+        version: version,
+        keys: {
+          FakeInstance.validKey: scopes == null
+              ? const FakeApiKey()
+              : FakeApiKey(scopes: scopes),
+        },
+      )
+      ..documents =
+          documents ??
+          const [
+            FakeDocument(1, title: 'Letter'),
+            FakeDocument(2, title: 'Appendix'),
+            FakeDocument(3, title: 'Cover'),
+          ];
+
+void main() {
+  group('Paperless-AI', () {
+    testWidgets('merges the selected PDFs in the chosen order and opens the '
+        'new Document', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final instance = _paperlessAi();
+      await _select(tester, [
+        'Letter',
+        'Appendix',
+        'Cover',
+      ], instance: instance);
+      await _openSheet(tester);
+
+      expect(find.text('Merge 3 Documents?'), findsOneWidget);
+      // Screen readers move a Document with the list's own actions.
+      tester.semantics.customAction(
+        find.semantics.byLabel(RegExp('Cover')),
+        const CustomSemanticsAction(label: 'Move to the start'),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Title'),
+        'Contract',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Merge'));
+      await tester.pumpAndSettle();
+
+      final request = instance.mergeRequests.single as Map;
+      expect((request['ids'] as List).first, 3);
+      expect(request['ids'], unorderedEquals([1, 2, 3]));
+      expect(request['title'], 'Contract');
+      expect(request['deleteOriginals'], isFalse);
+      expect(find.text('Documents merged'), findsOneWidget);
+      // The new Document is open; the selection has ended.
+      expect(find.text('Contract'), findsWidgets);
+      expect(find.text('3 selected'), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('moves the originals to the Trash when asked', (tester) async {
+      final instance = _paperlessAi();
+      await _select(tester, ['Letter', 'Appendix'], instance: instance);
+      await _openSheet(tester);
+
+      await tester.tap(find.text('Move the originals to the Trash'));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Merge'));
+      await tester.pumpAndSettle();
+
+      expect((instance.mergeRequests.single as Map)['deleteOriginals'], isTrue);
+      // The merged Document is left; the originals are gone.
+      expect(instance.documents.map((d) => d.id), [4, 3]);
+    });
+
+    testWidgets('without the delete scope the Trash option is missing', (
+      tester,
+    ) async {
+      final instance = _paperlessAi(scopes: const {'read', 'write'});
+      await _select(tester, ['Letter', 'Appendix'], instance: instance);
+      await _openSheet(tester);
+
+      expect(find.text('Merge 2 Documents?'), findsOneWidget);
+      expect(find.text('Move the originals to the Trash'), findsNothing);
+    });
+
+    testWidgets('dismissing the sheet merges nothing', (tester) async {
+      final instance = _paperlessAi();
+      await _select(tester, ['Letter', 'Appendix'], instance: instance);
+      await _openSheet(tester);
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(instance.mergeRequests, isEmpty);
+      expect(find.text('2 selected'), findsOneWidget);
+    });
+
+    testWidgets('one selected Document cannot be merged', (tester) async {
+      await _select(tester, ['Letter'], instance: _paperlessAi());
+
+      final button = tester.widget<IconButton>(
+        find.widgetWithIcon(IconButton, Icons.merge),
+      );
+      expect(button.onPressed, isNull);
+    });
+
+    testWidgets('a selected Document that is no PDF is told', (tester) async {
+      final instance = _paperlessAi(
+        documents: const [
+          FakeDocument(1, title: 'Letter'),
+          FakeDocument(2, title: 'Photo', mimeType: 'image/png'),
+        ],
+      );
+      await _select(tester, ['Letter', 'Photo'], instance: instance);
+      await _openSheet(tester);
+
+      expect(find.text('Only PDFs can be merged'), findsOneWidget);
+      expect(find.text('Merge 2 Documents?'), findsNothing);
+    });
+
+    testWidgets('Documents of different Libraries are told', (tester) async {
+      final instance = _paperlessAi(
+        documents: const [
+          FakeDocument(1, title: 'Letter', libraryId: 1),
+          FakeDocument(2, title: 'Appendix', libraryId: 2),
+        ],
+      );
+      await _select(tester, ['Letter', 'Appendix'], instance: instance);
+      await _openSheet(tester);
+
+      expect(
+        find.text('Documents from different Libraries cannot be merged'),
+        findsOneWidget,
+      );
+      expect(instance.mergeRequests, isEmpty);
+    });
+
+    testWidgets('below 4.8.2 Merge is missing', (tester) async {
+      await _select(tester, [
+        'Letter',
+        'Appendix',
+      ], instance: _paperlessAi(version: '4.8.1'));
+
+      expect(find.byTooltip('Merge selected'), findsNothing);
+    });
+
+    testWidgets('without the write scope Merge is missing', (tester) async {
+      await _select(tester, [
+        'Letter',
+        'Appendix',
+      ], instance: _paperlessAi(scopes: const {'read', 'delete'}));
+
+      expect(find.byTooltip('Merge selected'), findsNothing);
+    });
+  });
+
+  group('Paperless-ngx', () {
+    FakeNgxInstance ngxInstance({String version = '3.0.0'}) =>
+        FakeNgxInstance(
+            version: version,
+            apiVersions: version.startsWith('3.') ? {9, 10} : null,
+          )
+          ..documents = [
+            FakeNgxDocument(id: 1, title: 'Letter'),
+            FakeNgxDocument(id: 2, title: 'Appendix'),
+            FakeNgxDocument(id: 3, title: 'Not mine', owner: 9),
+          ];
+
+    testWidgets('3.x: merges without a title field and follows the task', (
+      tester,
+    ) async {
+      final ngx = ngxInstance();
+      await _select(tester, ['Letter', 'Appendix'], ngx: ngx);
+      await _openSheet(tester);
+
+      // The Instance names the merged Document itself.
+      expect(find.widgetWithText(TextField, 'Title'), findsNothing);
+      await tester.tap(find.widgetWithText(FilledButton, 'Merge'));
+      await _pumpFor(tester, const Duration(seconds: 1));
+
+      final merge = ngx.merges.single;
+      expect(merge.documents, unorderedEquals([1, 2]));
+      expect(merge.metadataDocument, merge.documents.first);
+      expect(merge.deleteOriginals, isFalse);
+      expect(merge.archiveFallback, isTrue);
+      expect(
+        find.text(
+          'Being merged: the new Document appears in the list once the '
+          'Instance is done',
+        ),
+        findsOneWidget,
+      );
+
+      ngx.finishTask('merge-1');
+      await _pumpFor(tester, const Duration(seconds: 6));
+      expect(find.text('Documents merged'), findsOneWidget);
+    });
+
+    testWidgets('2.x: merges with bulk_edit', (tester) async {
+      final ngx = ngxInstance(version: '2.16.0');
+      await _select(tester, ['Letter', 'Appendix'], ngx: ngx);
+      await _openSheet(tester);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Merge'));
+      await _pumpFor(tester, const Duration(seconds: 1));
+
+      expect(ngx.bulkEdits.single['method'], 'merge');
+      expect(ngx.merges.single.documents, unorderedEquals([1, 2]));
+    });
+
+    testWidgets('trashing Documents of others is refused clearly', (
+      tester,
+    ) async {
+      final ngx = ngxInstance();
+      await _select(tester, ['Letter', 'Not mine'], ngx: ngx);
+      await _openSheet(tester);
+
+      await tester.tap(find.text('Move the originals to the Trash'));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Merge'));
+      await _pumpFor(tester, const Duration(seconds: 1));
+
+      expect(ngx.merges, isEmpty);
+      expect(
+        find.textContaining('moving the originals to the Trash needs to own'),
+        findsOneWidget,
+      );
+      // The selection stays for another try.
+      expect(find.text('2 selected'), findsOneWidget);
+    });
+
+    testWidgets('without the right to add Documents Merge is missing', (
+      tester,
+    ) async {
+      final ngx =
+          FakeNgxInstance(
+              users: [
+                FakeNgxUser(
+                  id: 3,
+                  username: FakeNgxInstance.validUsername,
+                  password: FakeNgxInstance.validPassword,
+                  token: FakeNgxInstance.validToken,
+                  permissions: {
+                    for (final p in allNgxDocumentPermissions)
+                      if (p != 'add_document') p,
+                  },
+                ),
+              ],
+            )
+            ..documents = [
+              FakeNgxDocument(id: 1, title: 'Letter'),
+              FakeNgxDocument(id: 2, title: 'Appendix'),
+            ];
+      await _select(tester, ['Letter', 'Appendix'], ngx: ngx);
+
+      expect(find.text('2 selected'), findsOneWidget);
+      expect(find.byTooltip('Merge selected'), findsNothing);
+    });
+  });
+}

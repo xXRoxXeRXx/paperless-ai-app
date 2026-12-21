@@ -22,6 +22,9 @@ mixin _Pages on _FakeInstanceBase, _Documents {
   /// The bodies of `POST /api/documents/<id>/split`, in order.
   final List<Object?> splitRequests = [];
 
+  /// The bodies of `POST /api/documents/merge`, in order.
+  final List<Object?> mergeRequests = [];
+
   /// The newest version of each Document id.
   final Map<int, int> _newestVersions = {};
 
@@ -113,6 +116,56 @@ final _pageRoutes = [
     return _json(200, {
       'documents': [for (final d in created) d.id],
     });
+  }),
+  _Route('POST', r'/api/documents/merge', 'write', (fake, options, m) {
+    if (fake.archiveMode != FakeArchiveMode.builtin) {
+      return _json(409, {
+        'error': 'Editing PDFs is not supported by this backend',
+        'code': 'not_supported_by_backend',
+      });
+    }
+    final body = options.data;
+    fake.mergeRequests.add(body);
+    if (body is! Map || body['ids'] is! List) {
+      return _json(400, {'error': 'Invalid body'});
+    }
+    final ids = [for (final id in body['ids'] as List) id as int];
+    if (ids.length < 2) {
+      return _json(400, {'error': 'Merge at least two documents'});
+    }
+    final docs = [for (final id in ids) ?fake._document(id)];
+    if (docs.length != ids.length) {
+      return _json(404, {'error': 'Document not found'});
+    }
+    final library = fake._libraryOf(docs.first);
+    if (docs.any((d) => fake._libraryOf(d) != library)) {
+      return _json(400, {'error': 'All documents must be in the same library'});
+    }
+    if (!fake._canEditMetadataLibrary(options, library)) {
+      return _json(403, {'error': 'Forbidden'});
+    }
+    final deleteOriginals = body['deleteOriginals'] == true;
+    final key = fake.keys[_presentedKey(options)];
+    if (deleteOriginals && !(key?.scopes.contains('delete') ?? false)) {
+      return _json(403, {
+        'error': 'The API key does not have the "delete" scope',
+      });
+    }
+    final next =
+        fake.documents.fold(0, (max, d) => d.id > max ? d.id : max) + 1;
+    final title = body['title'];
+    final merged = FakeDocument(
+      next,
+      title: title is String && title.isNotEmpty ? title : docs.first.title,
+      pageCount: docs.fold<int>(0, (sum, d) => sum + (d.pageCount ?? 1)),
+      libraryId: docs.first.libraryId,
+    );
+    fake.documents = [
+      merged,
+      for (final d in fake.documents)
+        if (!deleteOriginals || !ids.contains(d.id)) d,
+    ];
+    return _json(200, {'documentId': next});
   }),
   _Route('POST', r'/api/documents/(\d+)/versions/(\d+)/activate', 'write', (
     fake,

@@ -23,6 +23,7 @@ import 'document_detail_screen.dart';
 import 'document_filter_sheet.dart';
 import 'document_list_controller.dart';
 import 'document_list_view.dart';
+import 'document_merge_sheet.dart';
 import 'document_multiselect.dart';
 import 'document_selection.dart';
 import 'document_sort_button.dart';
@@ -295,6 +296,7 @@ class _DocumentListPane extends ConsumerWidget {
                       },
               ),
               const DocumentBulkEditButton(),
+              const DocumentMergeButton(),
               if (canDownloadZip)
                 AppIconButton(
                   icon: Icons.download_outlined,

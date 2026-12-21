@@ -93,6 +93,38 @@ class PaperlessNgxDocumentPagesRepository implements DocumentPagesRepository {
     return PageSplitQueued(PageEditQueued(taskId: _taskId(json)));
   }
 
+  /// API v10: `POST /api/documents/merge/` with `documents` (in order),
+  /// `metadata_document_id` (the first), `delete_originals` and
+  /// `archive_fallback: true`; API v9: `bulk_edit` with `method: merge`
+  /// and the same values in `parameters`. The Instance names the new
+  /// Document itself, so [title] is not sent.
+  @override
+  Future<PageMergeResult> mergeDocuments(
+    List<int> ids, {
+    String? title,
+    required bool deleteOriginals,
+  }) async {
+    final values = {
+      'metadata_document_id': ids.first,
+      'delete_originals': deleteOriginals,
+      'archive_fallback': true,
+    };
+    final Object? json;
+    if (_client.apiVersion >= paperlessNgxNewestApiVersion) {
+      json = await _client.postJson('/api/documents/merge/', {
+        'documents': ids,
+        ...values,
+      });
+    } else {
+      json = await _client.postJson('/api/documents/bulk_edit/', {
+        'documents': ids,
+        'method': 'merge',
+        'parameters': values,
+      });
+    }
+    return PageMergeQueued(PageEditQueued(taskId: _taskId(json)));
+  }
+
   /// `GET /api/tasks/?task_id=<uuid>` for a task, else
   /// `GET /api/documents/<id>/metadata/` until the archived PDF changed.
   @override
