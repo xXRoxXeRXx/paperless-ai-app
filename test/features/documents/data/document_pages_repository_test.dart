@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/instance/instance_client.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
@@ -11,6 +14,17 @@ import 'package:paperless_ai/features/documents/data/paperless_ngx/paperless_ngx
 import '../../../support/fake_app_cache.dart';
 import '../../../support/fake_instance.dart';
 import '../../../support/fake_ngx_instance.dart';
+
+/// A cache on a full device: nothing can be written or removed.
+class _FullAppCache extends FakeAppCache {
+  @override
+  Future<void> write(String key, Uint8List bytes) =>
+      throw const FileSystemException('No space left on device');
+
+  @override
+  Future<void> remove(String key) =>
+      throw const FileSystemException('Cannot delete');
+}
 
 void main() {
   late FakeAppCache cache;
@@ -256,6 +270,71 @@ void main() {
       );
     });
 
+    test('loads the file from the Instance, not from the cache', () async {
+      cache.entries[DocumentBinaryCache.fileKey(1)] = FakeInstance.avatarBytes;
+      cache.entries[DocumentBinaryCache.thumbnailKey(1)] =
+          FakeInstance.avatarBytes;
+
+      final loaded = await repository().loadFile(1);
+
+      final current = FakeInstance.fileBytes(instance.documents.single);
+      expect(loaded.file.bytes, current);
+      expect(loaded.revision, '2');
+      expect(cache.entries[DocumentBinaryCache.fileKey(1)], current);
+      // The thumbnail of the old file goes with it.
+      expect(cache.entries[DocumentBinaryCache.thumbnailKey(1)], isNull);
+    });
+
+    test('loads the file although it cannot be cached', () async {
+      final current = FakeInstance.fileBytes(instance.documents.single);
+      cache = _FullAppCache();
+      expect((await repository().loadFile(1)).file.bytes, current);
+
+      cache.entries[DocumentBinaryCache.fileKey(1)] = FakeInstance.avatarBytes;
+      expect((await repository().loadFile(1)).file.bytes, current);
+    });
+
+    test('a file that cannot be loaded leaves the cached one', () async {
+      cache.entries[DocumentBinaryCache.fileKey(1)] = FakeInstance.avatarBytes;
+      instance.networkFailure = FakeNetworkFailure.unreachable;
+
+      await expectLater(
+        repository().loadFile(1),
+        throwsA(isA<UnreachableError>()),
+      );
+      expect(
+        cache.entries[DocumentBinaryCache.fileKey(1)],
+        FakeInstance.avatarBytes,
+      );
+    });
+
+    test('edits and splits nothing once the Document changed', () async {
+      final revision = (await repository().loadFile(1)).revision;
+      instance.currentVersions[1] = 3;
+
+      final changed = throwsA(isA<DocumentFileChangedError>());
+      await expectLater(
+        repository().editPages(1, const [PageEdit(1)], revision: revision),
+        changed,
+      );
+      for (final rotate in [0, 90]) {
+        await expectLater(
+          repository().splitPages(
+            1,
+            [
+              [PageEdit(1, rotate: rotate)],
+              const [PageEdit(2)],
+            ],
+            deleteOriginal: false,
+            revision: revision,
+          ),
+          changed,
+        );
+      }
+      expect(instance.pageEditRequests, isEmpty);
+      expect(instance.splitRequests, isEmpty);
+    });
+
     test('reads the file and thumbnail again into the cache', () async {
       cache.entries[DocumentBinaryCache.fileKey(1)] = FakeInstance.avatarBytes;
 
@@ -338,6 +417,51 @@ void main() {
 
       ngx.finishTask('edit-1');
       expect(await repository().checkProgress(1, queued), isA<PageEditDone>());
+    });
+
+    for (final version in ['2.20.0', '3.0.0']) {
+      test('$version: loads the current file and edits and splits nothing once '
+          'the Document changed', () async {
+        connect(version: version);
+        await client.getJson('/api/documents/1/');
+        cache.entries[DocumentBinaryCache.fileKey(1)] = Uint8List(1);
+
+        final loaded = await repository().loadFile(1);
+        expect(loaded.file.bytes, FakeNgxInstance.fileBytes(1));
+        expect(loaded.revision, isNotNull);
+
+        Future<void> edit() => repository().editPages(1, const [
+          PageEdit(1),
+        ], revision: loaded.revision);
+        Future<void> split() => repository().splitPages(
+          1,
+          const [
+            [PageEdit(1)],
+            [PageEdit(2)],
+          ],
+          deleteOriginal: false,
+          revision: loaded.revision,
+        );
+
+        ngx.documents.single.checksum = 'replaced';
+        final changed = throwsA(isA<DocumentFileChangedError>());
+        await expectLater(edit(), changed);
+        await expectLater(split(), changed);
+        expect(ngx.pdfEdits, isEmpty);
+
+        ngx.documents.single.checksum = null;
+        await edit();
+        expect(ngx.pdfEdits, hasLength(1));
+      });
+    }
+
+    test('loads the file although it cannot be cached', () async {
+      connect(version: '3.0.0');
+      cache = _FullAppCache();
+
+      final loaded = await repository().loadFile(1);
+
+      expect(loaded.file.bytes, FakeNgxInstance.fileBytes(1));
     });
 
     test('3.x: a failed task is told', () async {

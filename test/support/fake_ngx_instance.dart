@@ -573,6 +573,10 @@ class FakeNgxInstance implements HttpClientAdapter {
     ...utf8.encode('$id'),
   ]);
 
+  /// The archived PDF per Document id that `/download/` answers instead of
+  /// [fileBytes].
+  final Map<int, Uint8List> files = {};
+
   /// The file `/download/` answers: a tiny PDF.
   static Uint8List fileBytes(int id) =>
       Uint8List.fromList(utf8.encode('%PDF-1.4\n% Document $id\n%%EOF\n'));
@@ -1077,7 +1081,7 @@ class FakeNgxInstance implements HttpClientAdapter {
       (f, o, m, u) => f._document(
         m,
         (d) => d.hasArchive
-            ? _bytes(fileBytes(d.id), 'application/pdf')
+            ? _bytes(f.files[d.id] ?? fileBytes(d.id), 'application/pdf')
             : _bytes(originalBytes(d), d.mimeType),
       ),
     ),

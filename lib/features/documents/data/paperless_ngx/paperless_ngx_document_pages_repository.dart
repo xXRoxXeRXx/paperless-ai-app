@@ -4,6 +4,7 @@ import '../../../../core/cache/app_cache.dart';
 import '../../../../core/instance/instance_error.dart';
 import '../../../../core/instance/paperless_ngx_client.dart';
 import '../document_binary_cache.dart';
+import '../document_file.dart';
 import '../document_pages_repository.dart';
 
 /// [DocumentPagesRepository] of a Paperless-ngx Instance (2.18+), through
@@ -20,6 +21,39 @@ class PaperlessNgxDocumentPagesRepository implements DocumentPagesRepository {
   final PaperlessNgxClient _client;
   final AppCache _cache;
 
+  /// `GET /api/documents/<id>/download/`; the revision is made of the
+  /// checksums of `GET /api/documents/<id>/metadata/`, read first: a
+  /// change between the two is then found when saving.
+  @override
+  Future<EditableDocumentFile> loadFile(int documentId) async {
+    final checksums = await _checksums(documentId);
+    final binary = await _client.getBinary(
+      '/api/documents/$documentId/download/',
+    );
+    await _cache.replaceDocumentFile(documentId, binary.bytes);
+    return (
+      file: DocumentFile.fromBytes(
+        binary.bytes,
+        contentType: binary.contentType,
+      ),
+      revision: _revisionOf(checksums),
+    );
+  }
+
+  /// Names the original and the archived PDF; null when the Instance told
+  /// no checksum.
+  static String? _revisionOf(_Checksums checksums) =>
+      checksums.original == null && checksums.archive == null
+      ? null
+      : '${checksums.original}/${checksums.archive}';
+
+  static void _checkRevision(String? expected, _Checksums checksums) {
+    final now = _revisionOf(checksums);
+    if (expected != null && now != null && expected != now) {
+      throw const DocumentFileChangedError();
+    }
+  }
+
   /// API v10 (3.x): `POST /api/documents/edit_pdf/` with `documents`,
   /// `operations` and `update_document: true`, answered with the task's
   /// `task_id`. API v9 (2.18–2.20): `POST /api/documents/bulk_edit/` with
@@ -28,12 +62,19 @@ class PaperlessNgxDocumentPagesRepository implements DocumentPagesRepository {
   /// checksum is read before (`GET /api/documents/<id>/metadata/`) to tell
   /// when the Instance has made it again.
   @override
-  Future<PageEditResult> editPages(int documentId, List<PageEdit> pages) async {
+  Future<PageEditResult> editPages(
+    int documentId,
+    List<PageEdit> pages, {
+    String? revision,
+  }) async {
     final operations = [
       for (final p in pages)
         {'page': p.page, if (p.rotate % 360 != 0) 'rotate': p.rotate % 360},
     ];
     if (_client.apiVersion >= paperlessNgxNewestApiVersion) {
+      if (revision != null) {
+        _checkRevision(revision, await _checksums(documentId));
+      }
       final json = await _client.postJson('/api/documents/edit_pdf/', {
         'documents': [documentId],
         'operations': operations,
@@ -41,7 +82,8 @@ class PaperlessNgxDocumentPagesRepository implements DocumentPagesRepository {
       });
       return PageEditQueued(taskId: _taskId(json));
     }
-    final archiveChecksum = await _archiveChecksum(documentId);
+    final checksums = await _checksums(documentId);
+    _checkRevision(revision, checksums);
     final json = await _client.postJson('/api/documents/bulk_edit/', {
       'documents': [documentId],
       'method': 'edit_pdf',
@@ -50,7 +92,7 @@ class PaperlessNgxDocumentPagesRepository implements DocumentPagesRepository {
     final taskId = _taskId(json);
     return taskId != null
         ? PageEditQueued(taskId: taskId)
-        : PageEditQueued(archiveChecksum: archiveChecksum);
+        : PageEditQueued(archiveChecksum: checksums.archive);
   }
 
   /// `edit_pdf` as [editPages] does, with each page's part as `doc`,
@@ -63,7 +105,11 @@ class PaperlessNgxDocumentPagesRepository implements DocumentPagesRepository {
     int documentId,
     List<List<PageEdit>> parts, {
     required bool deleteOriginal,
+    String? revision,
   }) async {
+    if (revision != null) {
+      _checkRevision(revision, await _checksums(documentId));
+    }
     final operations = [
       for (final (doc, part) in parts.indexed)
         for (final p in part)
@@ -149,7 +195,7 @@ class PaperlessNgxDocumentPagesRepository implements DocumentPagesRepository {
       return parsePaperlessNgxPageEditTask(tasks.first);
     }
     if (queued.archiveChecksum case final before?) {
-      final now = await _archiveChecksum(documentId);
+      final now = (await _checksums(documentId)).archive;
       return now != null && now != before
           ? const PageEditDone()
           : const PageEditRunning();
@@ -189,15 +235,22 @@ class PaperlessNgxDocumentPagesRepository implements DocumentPagesRepository {
     return file;
   }
 
-  /// `archive_checksum` of the Document's metadata; null without an
-  /// archived PDF.
-  Future<String?> _archiveChecksum(int documentId) async {
+  /// `original_checksum` and `archive_checksum` of the Document's metadata
+  /// (on 3.x of its newest version); no archive one without an archived
+  /// PDF.
+  Future<_Checksums> _checksums(int documentId) async {
     final json = await _client.getJson('/api/documents/$documentId/metadata/');
-    return switch (json) {
-      {'archive_checksum': final String checksum} when checksum.isNotEmpty =>
-        checksum,
+    String? checksum(String key) => switch (json) {
+      final Map map => switch (map[key]) {
+        final String value when value.isNotEmpty => value,
+        _ => null,
+      },
       _ => null,
     };
+    return (
+      original: checksum('original_checksum'),
+      archive: checksum('archive_checksum'),
+    );
   }
 
   static String? _taskId(Object? json) => switch (json) {
@@ -205,6 +258,8 @@ class PaperlessNgxDocumentPagesRepository implements DocumentPagesRepository {
     _ => null,
   };
 }
+
+typedef _Checksums = ({String? original, String? archive});
 
 /// How the Paperless-ngx task of an edit stands: `SUCCESS` is done,
 /// `FAILURE` and `REVOKED` failed (with the task's `result` in API v9, or

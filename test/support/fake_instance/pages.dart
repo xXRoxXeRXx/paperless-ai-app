@@ -8,6 +8,10 @@ mixin _Pages on _FakeInstanceBase, _Documents {
   /// absent.
   Map<int, int> currentVersions = {};
 
+  /// The file per Document id that `GET /api/documents/<id>/file` answers
+  /// instead of [FakeInstance.fileBytes].
+  final Map<int, Uint8List> files = {};
+
   /// The bodies of `POST /api/documents/<id>/pages`, in order.
   final List<Object?> pageEditRequests = [];
 

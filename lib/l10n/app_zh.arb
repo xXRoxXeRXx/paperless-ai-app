@@ -835,6 +835,7 @@
   "editPagesMoveLater": "后移",
   "editPagesRemove": "移除页面",
   "editPagesPageActions": "页面操作",
+  "editPagesLoadFailed": "无法打开“编辑页面”",
   "editPagesUnreadable": "无法显示此文档的页面",
   "editPagesDiscardTitle": "放弃更改？",
   "editPagesDiscardBody": "页面将保持原样。",

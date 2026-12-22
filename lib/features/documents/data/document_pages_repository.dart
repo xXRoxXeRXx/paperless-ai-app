@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/cache/app_cache.dart';
 import '../../../core/connection/connection_controller.dart';
+import 'document_file.dart';
 import 'paperless_ai/paperless_ai_document_pages_repository.dart';
 import 'paperless_ngx/paperless_ngx_document_pages_repository.dart';
 
@@ -25,6 +26,20 @@ class PageEdit {
 
   @override
   String toString() => 'PageEdit($page, rotate: $rotate)';
+}
+
+/// The [file] of a Document as the Instance holds it now, for editing its
+/// pages. [revision] tells it from the Document's other files; null when
+/// the Instance did not tell.
+typedef EditableDocumentFile = ({DocumentFile file, String? revision});
+
+/// The Document holds another file than the one whose pages were edited:
+/// their numbers would mean other pages, so nothing was sent.
+final class DocumentFileChangedError implements Exception {
+  const DocumentFileChangedError();
+
+  @override
+  String toString() => 'DocumentFileChangedError';
 }
 
 /// What saving edited pages started on the Instance.
@@ -144,19 +159,33 @@ final class PageMergeQueued extends PageMergeResult {
 /// per Instance Type; whether it is offered at all is for the
 /// Capabilities (`canEditPages`) to say.
 abstract interface class DocumentPagesRepository {
+  /// The file of Document [documentId], always read from the Instance
+  /// (never from the cache or the offline copy) and then cached. Fails
+  /// without a connection.
+  Future<EditableDocumentFile> loadFile(int documentId);
+
   /// Makes [pages], in their order, the pages of Document [documentId];
   /// pages of its current PDF left out are removed. At least one page.
-  Future<PageEditResult> editPages(int documentId, List<PageEdit> pages);
+  ///
+  /// [revision] is that of the file the pages were numbered by
+  /// ([loadFile]): throws [DocumentFileChangedError], changing nothing,
+  /// when the Document holds another one by now. Null skips the check.
+  Future<PageEditResult> editPages(
+    int documentId,
+    List<PageEdit> pages, {
+    String? revision,
+  });
 
   /// Makes each of [parts] (at least two, each with at least one page of
   /// the Document's current PDF, in its order and turned as given) a new
   /// Document with the metadata of Document [documentId]; pages in no
   /// part are left out. With [deleteOriginal] the Document then goes to
-  /// the Trash.
+  /// the Trash. [revision] is checked as by [editPages].
   Future<PageSplitResult> splitPages(
     int documentId,
     List<List<PageEdit>> parts, {
     required bool deleteOriginal,
+    String? revision,
   });
 
   /// Merges the Documents [ids] (at least two), in this order, into one new

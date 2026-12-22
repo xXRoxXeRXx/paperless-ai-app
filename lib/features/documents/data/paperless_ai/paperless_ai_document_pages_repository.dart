@@ -4,6 +4,7 @@ import '../../../../core/cache/app_cache.dart';
 import '../../../../core/instance/instance_client.dart';
 import '../../../../core/instance/instance_error.dart';
 import '../document_binary_cache.dart';
+import '../document_file.dart';
 import '../document_pages_repository.dart';
 
 /// [DocumentPagesRepository] of a Paperless-AI Instance (Built-in Archive,
@@ -19,15 +20,47 @@ class PaperlessAiDocumentPagesRepository implements DocumentPagesRepository {
   final InstanceClient _client;
   final AppCache _cache;
 
+  /// `GET /api/documents/<id>/file`; the revision is the `current_version`
+  /// of `GET /api/documents/<id>`, read first: a change between the two
+  /// is then found when saving.
+  @override
+  Future<EditableDocumentFile> loadFile(int documentId) async {
+    final version = await _currentVersion(documentId);
+    final binary = await _client.getBinary('/api/documents/$documentId/file');
+    await _cache.replaceDocumentFile(documentId, binary.bytes);
+    return (
+      file: DocumentFile.fromBytes(
+        binary.bytes,
+        contentType: binary.contentType,
+      ),
+      revision: version?.toString(),
+    );
+  }
+
+  /// `current_version` of the Document; null when the Instance does not
+  /// tell.
+  Future<int?> _currentVersion(int documentId) async =>
+      switch (await _client.getJson('/api/documents/$documentId')) {
+        {'current_version': final int version} => version,
+        _ => null,
+      };
+
+  static void _checkRevision(String? expected, int? version) {
+    if (expected != null && version != null && expected != '$version') {
+      throw const DocumentFileChangedError();
+    }
+  }
+
   /// `GET /api/documents/<id>` for the version that is current now, then
   /// `POST /api/documents/<id>/pages` with `{pages: [{page, rotate?}]}`.
   @override
-  Future<PageEditResult> editPages(int documentId, List<PageEdit> pages) async {
-    final detail = await _client.getJson('/api/documents/$documentId');
-    final previous = switch (detail) {
-      {'current_version': final int version} => version,
-      _ => null,
-    };
+  Future<PageEditResult> editPages(
+    int documentId,
+    List<PageEdit> pages, {
+    String? revision,
+  }) async {
+    final previous = await _currentVersion(documentId);
+    _checkRevision(revision, previous);
     await _client.postJson('/api/documents/$documentId/pages', {
       'pages': [
         for (final p in pages)
@@ -47,6 +80,7 @@ class PaperlessAiDocumentPagesRepository implements DocumentPagesRepository {
     int documentId,
     List<List<PageEdit>> parts, {
     required bool deleteOriginal,
+    String? revision,
   }) async {
     final turns = parts.any((part) => part.any((p) => p.rotate % 360 != 0));
     // `/split` cannot turn pages: the turned pages are saved as a new
@@ -57,12 +91,15 @@ class PaperlessAiDocumentPagesRepository implements DocumentPagesRepository {
     if (turns) {
       turned = await editPages(documentId, [
         for (final part in parts) ...part,
-      ]) as PageEditStored;
+      ], revision: revision) as PageEditStored;
       var next = 1;
       numbers = [
         for (final part in parts) [for (final _ in part) next++],
       ];
     } else {
+      if (revision != null) {
+        _checkRevision(revision, await _currentVersion(documentId));
+      }
       numbers = [
         for (final part in parts) [for (final p in part) p.page],
       ];

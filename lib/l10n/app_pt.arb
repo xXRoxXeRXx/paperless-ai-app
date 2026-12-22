@@ -835,6 +835,7 @@
   "editPagesMoveLater": "Mover para depois",
   "editPagesRemove": "Remover página",
   "editPagesPageActions": "Ações da página",
+  "editPagesLoadFailed": "Não é possível abrir Editar páginas",
   "editPagesUnreadable": "Não é possível mostrar as páginas deste documento",
   "editPagesDiscardTitle": "Descartar as alterações?",
   "editPagesDiscardBody": "As páginas ficam como estavam.",

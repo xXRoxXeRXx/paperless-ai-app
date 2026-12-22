@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 
 import '../../../core/cache/app_cache.dart';
 import '../../../core/instance/instance_client.dart';
@@ -17,6 +17,21 @@ extension DocumentBinaryCache on AppCache {
   Future<void> removeDocumentBinaries(int id) async {
     await remove(fileKey(id));
     await remove(thumbnailKey(id));
+  }
+
+  /// Keeps [bytes], just read from the Instance, as the file of Document
+  /// [id]. When another file was cached, its thumbnail goes too, to be
+  /// read again when next shown. Never fails: a full or broken storage must
+  /// not keep the caller from using [bytes].
+  Future<void> replaceDocumentFile(int id, Uint8List bytes) async {
+    try {
+      final cached = await read(fileKey(id));
+      if (cached != null && listEquals(cached, bytes)) return;
+      if (cached != null) await removeDocumentBinaries(id);
+      await write(fileKey(id), bytes);
+    } on Object {
+      // Read from the Instance again when next opened.
+    }
   }
 
   /// The bytes cached under [key], or kept offline for a pinned Document

@@ -37,6 +37,28 @@ PdfPagesLoader _fakeLoader(int pageCount) =>
       ),
     );
 
+/// A PDF of [pageCount] pages for [_countingLoader].
+Uint8List _pdf(int pageCount) =>
+    Uint8List.fromList('%PDF-1.4 pages=$pageCount'.codeUnits);
+
+/// Opens the PDFs of [_pdf] with their number of pages, any other with 3.
+Widget _countingLoader({
+  required Uint8List bytes,
+  required String sourceName,
+  required Widget Function(BuildContext, int, PdfPageImageBuilder) builder,
+  required WidgetBuilder loading,
+  required WidgetBuilder error,
+}) {
+  final count = RegExp(r'pages=(\d+)').firstMatch(String.fromCharCodes(bytes));
+  return Builder(
+    builder: (context) => builder(
+      context,
+      int.parse(count?.group(1) ?? '3'),
+      (context, page) => Text('Image $page'),
+    ),
+  );
+}
+
 const _checkInterval = Duration(seconds: 1);
 
 /// Pumps frames for [duration], in small steps: a running progress bar
@@ -60,6 +82,7 @@ Future<void> _openDocument(
   required String title,
   int pageCount = 3,
   FakePinnedDocumentsStore? pinned,
+  PdfPagesLoader? loader,
 }) async {
   await pumpTestApp(
     tester,
@@ -79,7 +102,9 @@ Future<void> _openDocument(
               instanceType: InstanceType.paperlessNgx,
             ),
     ),
-    overrides: _overrides(pageCount),
+    overrides: loader == null
+        ? _overrides(pageCount)
+        : [pdfPagesLoaderProvider.overrideWithValue(loader)],
   );
   await tester.tap(find.text('Documents'));
   await tester.pumpAndSettle();
@@ -482,6 +507,118 @@ void main() {
     });
   });
 
+  group('the current file', () {
+    const changedMeanwhile =
+        'The Document changed in the meantime. Open Edit pages again.';
+
+    testWidgets('a file changed since it was cached shows its new pages', (
+      tester,
+    ) async {
+      final instance = _paperlessAi()..files[1] = _pdf(3);
+      await _openDocument(
+        tester,
+        instance: instance,
+        title: 'Scan',
+        loader: _countingLoader,
+      );
+      instance
+        ..files[1] = _pdf(2)
+        ..currentVersions[1] = 5;
+
+      await _openEditor(tester);
+      expect(_order(tester), [1, 2]);
+
+      await _turnRight(tester, 2);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(instance.pageEditRequests, hasLength(1));
+      expect(find.byType(DocumentPagesEditorScreen), findsNothing);
+    });
+
+    testWidgets('a pinned offline copy is not edited either', (tester) async {
+      final instance = _paperlessAi()..files[1] = _pdf(2);
+      final pinned = FakePinnedDocumentsStore()
+        ..entries[1] = PinnedDocument(
+          documentId: 1,
+          title: 'Scan',
+          pinnedAt: DateTime.utc(2026, 12, 1),
+        )
+        ..files[1] = _pdf(3);
+      await _openDocument(
+        tester,
+        instance: instance,
+        title: 'Scan',
+        pinned: pinned,
+        loader: _countingLoader,
+      );
+      await _openEditor(tester);
+
+      expect(_order(tester), [1, 2]);
+    });
+
+    testWidgets('a Document changed while editing is not saved; opened again '
+        'the editor shows its new pages', (tester) async {
+      final instance = _paperlessAi()..files[1] = _pdf(3);
+      await _openDocument(
+        tester,
+        instance: instance,
+        title: 'Scan',
+        loader: _countingLoader,
+      );
+      await _openEditor(tester);
+      await _pageAction(tester, 1, 'Remove page');
+      instance
+        ..files[1] = _pdf(2)
+        ..currentVersions[1] = 5;
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(instance.pageEditRequests, isEmpty);
+      expect(find.text(changedMeanwhile), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      await _openEditor(tester);
+      expect(_order(tester), [1, 2]);
+    });
+
+    testWidgets('Paperless-ngx: a Document changed while editing is not '
+        'split', (tester) async {
+      final ngx = _ngx(version: '3.0.0');
+      await _openDocument(tester, ngx: ngx, title: 'Scan');
+      await _openEditor(tester);
+      await _pageAction(tester, 2, 'Split before this page');
+      ngx.documents.single.checksum = 'replaced';
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Split'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Split').last);
+      await tester.pumpAndSettle();
+
+      expect(ngx.pdfEdits, isEmpty);
+      expect(find.text(changedMeanwhile), findsOneWidget);
+    });
+
+    testWidgets('without a connection the editor says that it cannot be '
+        'opened, and opens on Try again', (tester) async {
+      final instance = _paperlessAi();
+      await _openDocument(tester, instance: instance, title: 'Scan');
+      instance.networkFailure = FakeNetworkFailure.unreachable;
+      await _openEditor(tester);
+
+      expect(find.text('Edit pages cannot be opened'), findsOneWidget);
+      expect(find.text('Image 1'), findsNothing);
+
+      instance.networkFailure = null;
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(_order(tester), [1, 2, 3]);
+    });
+  });
+
   group('Paperless-ngx', () {
     testWidgets('2.x warns that the original is replaced, then follows the '
         'archived PDF', (tester) async {
@@ -767,10 +904,11 @@ void main() {
         find.text('Only the owner of the Document may move it to the Trash'),
         findsOneWidget,
       );
-      // Nothing changed: the file is not read again.
+      // Nothing changed: the file is read for the Document and the editor,
+      // not again.
       expect(
         ngx.requests.where((r) => r.uri.path.endsWith('/download/')),
-        hasLength(1),
+        hasLength(2),
       );
     });
 

@@ -105,14 +105,14 @@ enum _PageAction {
   remove,
 }
 
-/// Edit pages: the pages of one Document's PDF as a grid of thumbnails,
-/// drawn on the device. The user turns single pages, removes pages (one
-/// must remain) and drags pages into a new order (or moves them with the
-/// page's menu and screen-reader actions), then saves. Where the
-/// Capabilities allow it, split marks before pages make each part a new
-/// Document when saved (a sheet asks whether the original goes to the
-/// Trash). Leaving with changes asks first; on Paperless-ngx 2.x saving
-/// an edit warns that the original is replaced for good.
+/// Edit pages: the pages of one Document's PDF, as the Instance holds it
+/// now, as a grid of thumbnails drawn on the device. The user turns single
+/// pages, removes pages (one must remain) and drags pages into a new order
+/// (or moves them with the page's menu and screen-reader actions), then
+/// saves. Where the Capabilities allow it, split marks before pages make
+/// each part a new Document when saved (a sheet asks whether the original
+/// goes to the Trash). Leaving with changes asks first; on Paperless-ngx
+/// 2.x saving an edit warns that the original is replaced for good.
 class DocumentPagesEditorScreen extends ConsumerStatefulWidget {
   const DocumentPagesEditorScreen({super.key, required this.documentId});
 
@@ -125,6 +125,14 @@ class DocumentPagesEditorScreen extends ConsumerStatefulWidget {
 
 class _DocumentPagesEditorScreenState
     extends ConsumerState<DocumentPagesEditorScreen> {
+  /// Numbers the files opened by any editor: `pdfrx` tells PDFs apart by
+  /// their name only.
+  static int _filesOpened = 0;
+
+  /// The file whose pages are edited; null until it is loaded.
+  EditableDocumentFile? _file;
+  int _fileNumber = 0;
+
   /// The pages as the PDF has them; null until it is open.
   List<EditedPage>? _original;
   List<EditedPage> _pages = const [];
@@ -148,6 +156,23 @@ class _DocumentPagesEditorScreenState
       for (var i = 0; i + 1 < starts.length; i++)
         _pages.sublist(starts[i], starts[i + 1]),
     ];
+  }
+
+  /// Edits [loaded] from now on. Changes made to another file go: their
+  /// page numbers mean other pages in this one.
+  void _use(EditableDocumentFile loaded) {
+    final before = _file;
+    if (identical(before?.file, loaded.file)) return;
+    if (before != null &&
+        before.revision == loaded.revision &&
+        listEquals(before.file.bytes, loaded.file.bytes)) {
+      return;
+    }
+    _file = loaded;
+    _fileNumber = ++_filesOpened;
+    _original = null;
+    _pages = const [];
+    _splits = const {};
   }
 
   void _open(int pageCount) {
@@ -221,6 +246,9 @@ class _DocumentPagesEditorScreenState
   Future<void> _save() async {
     if (_splits.isNotEmpty) return _split();
     final l10n = AppLocalizations.of(context);
+    // Read before asking: pages and revision of the same file.
+    final revision = _file?.revision;
+    final pages = [for (final page in _pages) page.toEdit()];
     final caps = ref.read(capabilitiesProvider).current;
     if (caps?.pageEditReplacesOriginal ?? false) {
       final replace = await showAppConfirmDialog(
@@ -238,7 +266,7 @@ class _DocumentPagesEditorScreenState
     final documentId = widget.documentId;
     final outcome = await ref
         .read(documentPageEditProvider(documentId).notifier)
-        .save([for (final page in _pages) page.toEdit()]);
+        .save(pages, revision: revision);
     if (!mounted) return;
     switch (outcome) {
       case PageEditSaveStored(:final stored, :final canUndo):
@@ -277,6 +305,7 @@ class _DocumentPagesEditorScreenState
     final caps = ref.read(capabilitiesProvider).current;
     final detail = ref.read(documentDetailProvider(widget.documentId)).value;
     final parts = _parts;
+    final revision = _file?.revision;
     bool? trash;
     await showCompactAppBottomSheet(
       context,
@@ -294,9 +323,13 @@ class _DocumentPagesEditorScreenState
     final localMessenger = ScaffoldMessenger.of(context);
     final outcome = await ref
         .read(documentPageEditProvider(widget.documentId).notifier)
-        .split([
-          for (final part in parts) [for (final page in part) page.toEdit()],
-        ], deleteOriginal: deleteOriginal);
+        .split(
+          [
+            for (final part in parts) [for (final page in part) page.toEdit()],
+          ],
+          deleteOriginal: deleteOriginal,
+          revision: revision,
+        );
     if (!mounted) return;
     switch (outcome) {
       case PageSplitDone(:final documents):
@@ -348,7 +381,10 @@ class _DocumentPagesEditorScreenState
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final file = ref.watch(documentFileProvider(widget.documentId));
+    final loading = ref.watch(editableDocumentFileProvider(widget.documentId));
+    // While it loads again or failed to, the file before is not offered.
+    final loaded = loading.isLoading || loading.hasError ? null : loading.value;
+    if (loaded != null) _use(loaded);
     final phase = ref.watch(documentPageEditProvider(widget.documentId));
     final saving = phase != PageEditPhase.idle;
     final loader = ref.watch(pdfPagesLoaderProvider);
@@ -366,10 +402,18 @@ class _DocumentPagesEditorScreenState
                 ) ??
             false);
 
-    final Widget body = switch (file) {
-      AsyncValue(:final value?) when value.isPdf => loader(
-        bytes: value.bytes,
-        sourceName: 'pages-${widget.documentId}-${value.bytes.length}',
+    final Widget body = switch (loading) {
+      AsyncValue(isLoading: true) => const AppStateView.loading(),
+      AsyncValue(:final error?) => AppStateView.error(
+        title: l10n.editPagesLoadFailed,
+        message: errorText(l10n, error),
+        actionLabel: l10n.tryAgain,
+        onAction: () =>
+            ref.invalidate(editableDocumentFileProvider(widget.documentId)),
+      ),
+      AsyncValue(value: (:final file, revision: _)) when file.isPdf => loader(
+        bytes: file.bytes,
+        sourceName: 'pages-${widget.documentId}-$_fileNumber',
         loading: (_) => const AppStateView.loading(),
         error: (_) => AppStateView(
           icon: Icons.broken_image_outlined,
@@ -389,17 +433,10 @@ class _DocumentPagesEditorScreenState
           );
         },
       ),
-      AsyncValue(:final value?) when !value.isPdf => AppStateView(
+      _ => AppStateView(
         icon: Icons.broken_image_outlined,
         title: l10n.editPagesUnreadable,
       ),
-      AsyncValue(:final error?) => AppStateView.error(
-        title: l10n.detailLoadFailed,
-        message: errorText(l10n, error),
-        actionLabel: l10n.tryAgain,
-        onAction: () => ref.invalidate(documentFileProvider(widget.documentId)),
-      ),
-      _ => const AppStateView.loading(),
     };
 
     return PopScope(
@@ -429,7 +466,9 @@ class _DocumentPagesEditorScreenState
                         ? l10n.editPagesSave
                         : l10n.editPagesSplitAction,
                     icon: Icons.check,
-                    onPressed: _changed && !saving ? _save : null,
+                    onPressed: loaded != null && _changed && !saving
+                        ? _save
+                        : null,
                   ),
                 ],
               ),
@@ -450,6 +489,7 @@ String pageEditErrorText(
   Object error, {
   InstanceType? instanceType,
 }) => switch (error) {
+  DocumentFileChangedError() => l10n.editPagesChangedMeanwhile,
   BadRequestError(code: 'invalid_pdf') => l10n.editPagesInvalidPdf,
   BadRequestError(code: 'invalid_page' || 'no_pages') =>
     l10n.editPagesChangedMeanwhile,

@@ -835,6 +835,7 @@
   "editPagesMoveLater": "Naar achteren",
   "editPagesRemove": "Pagina verwijderen",
   "editPagesPageActions": "Pagina-acties",
+  "editPagesLoadFailed": "Pagina's bewerken kan niet worden geopend",
   "editPagesUnreadable": "De pagina's van dit document kunnen niet worden getoond",
   "editPagesDiscardTitle": "Wijzigingen verwerpen?",
   "editPagesDiscardBody": "De pagina's blijven zoals ze waren.",

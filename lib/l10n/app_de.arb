@@ -835,6 +835,7 @@
   "editPagesMoveLater": "Nach hinten verschieben",
   "editPagesRemove": "Seite entfernen",
   "editPagesPageActions": "Seitenaktionen",
+  "editPagesLoadFailed": "„Seiten bearbeiten“ kann nicht geöffnet werden",
   "editPagesUnreadable": "Die Seiten dieses Dokuments können nicht angezeigt werden",
   "editPagesDiscardTitle": "Änderungen verwerfen?",
   "editPagesDiscardBody": "Die Seiten bleiben, wie sie waren.",

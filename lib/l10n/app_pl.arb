@@ -835,6 +835,7 @@
   "editPagesMoveLater": "Przesuń później",
   "editPagesRemove": "Usuń stronę",
   "editPagesPageActions": "Akcje strony",
+  "editPagesLoadFailed": "Nie można otworzyć Edytuj strony",
   "editPagesUnreadable": "Nie można wyświetlić stron tego dokumentu",
   "editPagesDiscardTitle": "Odrzucić zmiany?",
   "editPagesDiscardBody": "Strony pozostaną bez zmian.",

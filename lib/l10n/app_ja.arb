@@ -835,6 +835,7 @@
   "editPagesMoveLater": "後ろへ移動",
   "editPagesRemove": "ページを削除",
   "editPagesPageActions": "ページの操作",
+  "editPagesLoadFailed": "「ページを編集」を開けません",
   "editPagesUnreadable": "このドキュメントのページを表示できません",
   "editPagesDiscardTitle": "変更を破棄しますか？",
   "editPagesDiscardBody": "ページは元のままです。",

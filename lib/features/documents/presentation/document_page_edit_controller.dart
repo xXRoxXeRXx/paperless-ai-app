@@ -1,13 +1,34 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/app_messenger.dart';
+import '../../../core/instance/instance_error.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/logging/log_redaction.dart';
 import '../data/document_pages_repository.dart';
+import 'document_detail_controller.dart';
 import 'document_invalidation.dart';
 import 'pinned_documents_controller.dart';
+
+/// The file whose pages the editor shows, read from the Instance each time
+/// the editor opens: page numbers of an outdated copy would mean other
+/// pages there. When the views of the Document still show another file,
+/// they are refreshed. Fails without a connection.
+final editableDocumentFileProvider = FutureProvider.autoDispose
+    .family<EditableDocumentFile, int>((ref, id) async {
+      final repository = ref.watch(documentPagesRepositoryProvider);
+      if (repository == null) throw const UnreachableError();
+      final loaded = await repository.loadFile(id);
+      if (ref.mounted && ref.read(documentFileProvider(id).exists)) {
+        final shown = ref.read(documentFileProvider(id)).value;
+        if (shown != null && !listEquals(shown.bytes, loaded.file.bytes)) {
+          ref.read(documentInvalidationProvider).documentFileChanged(id);
+        }
+      }
+      return loaded;
+    }, retry: (_, _) => null);
 
 /// Where editing the pages of one Document stands.
 enum PageEditPhase {
@@ -128,8 +149,13 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
 
   /// Makes [pages] the pages of the Document. Returns once the Instance
   /// stored them or took them into its task queue; a queued edit is
-  /// followed in the background ([PageEditPhase.processing]).
-  Future<PageEditSaveOutcome> save(List<PageEdit> pages) async {
+  /// followed in the background ([PageEditPhase.processing]). [revision]
+  /// is that of the file edited: fails with [DocumentFileChangedError]
+  /// when the Document holds another one by now.
+  Future<PageEditSaveOutcome> save(
+    List<PageEdit> pages, {
+    String? revision,
+  }) async {
     final repository = ref.read(documentPagesRepositoryProvider);
     if (repository == null) {
       return PageEditSaveFailed(StateError('Not connected'));
@@ -141,7 +167,11 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
     state = PageEditPhase.saving;
     final PageEditResult result;
     try {
-      result = await repository.editPages(documentId, pages);
+      result = await repository.editPages(
+        documentId,
+        pages,
+        revision: revision,
+      );
     } catch (error) {
       if (ref.mounted) state = PageEditPhase.idle;
       keep.close();
@@ -161,10 +191,12 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
   }
 
   /// Makes each of [parts] a new Document with the metadata of this one;
-  /// with [deleteOriginal] this one then goes to the Trash.
+  /// with [deleteOriginal] this one then goes to the Trash. [revision] is
+  /// checked as by [save].
   Future<PageSplitOutcome> split(
     List<List<PageEdit>> parts, {
     required bool deleteOriginal,
+    String? revision,
   }) async {
     final repository = ref.read(documentPagesRepositoryProvider);
     if (repository == null) {
@@ -181,10 +213,12 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
         documentId,
         parts,
         deleteOriginal: deleteOriginal,
+        revision: revision,
       );
     } on PageSplitOriginalChanged catch (error) {
       // The original was left with the turned pages.
       await _showEdited(repository);
+      _reloadEditor();
       if (ref.mounted) state = PageEditPhase.idle;
       keep.close();
       return PageSplitFailed(error.cause);
@@ -232,6 +266,7 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
     try {
       await repository.undo(documentId, stored);
       await _showEdited(repository);
+      _reloadEditor();
       return true;
     } catch (error) {
       _log('Failed to undo editing pages', error);
@@ -254,6 +289,7 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
     switch (progress) {
       case PageEditDone():
         await _showEdited(repository);
+        _reloadEditor();
         messenger.show((l10n) => l10n.editPagesSaved);
       case PageEditFailed(:final message):
         _log('The Instance could not edit the pages', message);
@@ -265,6 +301,7 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
       case PageEditRunning():
         // Shown as it is now; the edited pages follow once processed.
         await _showEdited(repository);
+        _reloadEditor();
         messenger.show((l10n) => l10n.editPagesStillProcessing);
     }
     if (ref.mounted) state = PageEditPhase.idle;
@@ -316,6 +353,11 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
     queued,
     onCheckFailed: (error) => _log('Failed to check edited pages', error),
   );
+
+  /// An editor open on the Document (again) reads the file that changed.
+  void _reloadEditor() {
+    if (ref.mounted) ref.invalidate(editableDocumentFileProvider(documentId));
+  }
 
   /// Reads the file again and refreshes every view of the Document, a
   /// pinned Document's offline copy included: replaced by the file just
