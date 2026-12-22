@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Files from a Watched Folder no longer end up in the wrong Account when you switch Accounts or sign out while the folder is still being read. They are left alone and the next sync of the Account the folder belongs to uploads them (#296).
+
 ## [0.16.0] - 2026-12-22
 
 ### Added

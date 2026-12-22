@@ -21,19 +21,28 @@ export '../data/device_tag_setup.dart'
 export '../data/watched_folder_sync.dart';
 
 /// The active Account's upload queue, as the place a sync queues files.
+/// It takes files only while the Account it was made for is active.
 class _UploadControllerQueue implements WatchedUploadQueue {
-  const _UploadControllerQueue(this._controller);
+  const _UploadControllerQueue(this._controller, this._accountId);
 
+  /// Shared by every Account: it holds the queue of the active one.
   final UploadController _controller;
+
+  /// The Account the sync started for.
+  final String _accountId;
 
   @override
   Future<Set<String>> queuedHashes() => _controller.queuedWatchedHashes();
 
   @override
-  Future<void> enqueue(
+  Future<bool> enqueue(
     List<(UploadFile, UploadOrigin)> files, {
     Map<String, UploadLibrary> libraries = const {},
-  }) => _controller.enqueueFromWatchedFolders(files, libraries: libraries);
+  }) => _controller.enqueueFromWatchedFolders(
+    files,
+    accountId: _accountId,
+    libraries: libraries,
+  );
 }
 
 /// The Watched Folder sync of the active Account, queueing into its upload
@@ -42,7 +51,10 @@ final watchedFolderSyncProvider = Provider<WatchedFolderSync>(
   (ref) => WatchedFolderSync(
     folders: ref.watch(folderAccessProvider),
     store: ref.watch(watchedFolderStoreProvider),
-    queue: _UploadControllerQueue(ref.watch(uploadControllerProvider.notifier)),
+    queue: _UploadControllerQueue(
+      ref.watch(uploadControllerProvider.notifier),
+      ref.watch(activeAccountIdProvider),
+    ),
     now: ref.watch(nowProvider),
     releaseFolder: ref.watch(releaseUnwatchedFolderProvider),
     lockName: watchedFolderSyncLock(ref.watch(activeAccountIdProvider)),

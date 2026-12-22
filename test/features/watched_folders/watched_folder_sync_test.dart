@@ -549,7 +549,7 @@ void main() {
     );
   });
 
-  group('folder access is shared by every Account', () {
+  group('with several Accounts', () {
     const otherKey = 'pai_ffff0000_0therS3cret0therS3cret0';
     final active = Account(id: 'active', credentials: fakeInstanceCredentials);
     final other = Account(
@@ -559,6 +559,17 @@ void main() {
         apiKey: otherKey,
       ),
     );
+
+    late FakeInstance instance;
+
+    setUp(() {
+      instance = FakeInstance(
+        keys: {
+          FakeInstance.validKey: const FakeApiKey(),
+          otherKey: const FakeApiKey(),
+        },
+      );
+    });
 
     Future<(ProviderContainer, FakeAccountStores)> twoAccounts(
       String uri,
@@ -572,12 +583,7 @@ void main() {
             ),
           );
       final container = testContainer(
-        instance: FakeInstance(
-          keys: {
-            FakeInstance.validKey: const FakeApiKey(),
-            otherKey: const FakeApiKey(),
-          },
-        ),
+        instance: instance,
         store: FakeCredentialStore()
           ..accounts = AccountList(
             accounts: [active, other],
@@ -618,6 +624,158 @@ void main() {
         expect(device.released, isEmpty);
       },
     );
+
+    test('switching the Account while a sync reads a file queues it for '
+        'neither; the next sync of the first Account uploads it', () async {
+      final uri = device.addFolder('Scans');
+      final (c, stores) = await twoAccounts(uri);
+      final folder = await add(c, uri, uploadExisting: false);
+      final mine = stores.watchedFoldersOf('active');
+      final syncedAt = mine.state.byId(folder.id)!.lastSyncedAt;
+      device.write(uri, 'Letter.pdf', _letter);
+      device.holdRead = Completer<void>();
+
+      final syncing = sync(c).sync();
+      await device.readHeld.future;
+      await c
+          .read(connectionControllerProvider.notifier)
+          .switchAccount('other');
+      expect(items(c), isEmpty);
+      device.holdRead!.complete();
+      final result = await syncing;
+      await pumpEventQueue();
+
+      expect(result.queued, 0);
+      expect(result.complete, isFalse);
+      expect(result.accountLeft, isTrue);
+      expect(items(c), isEmpty);
+      expect(instance.uploads, isEmpty);
+      expect(mine.state.uploaded, isEmpty);
+      expect(mine.state.byId(folder.id)!.lastSyncedAt, syncedAt);
+
+      await c
+          .read(connectionControllerProvider.notifier)
+          .switchAccount('active');
+      await c.read(capabilitiesProvider.future);
+      expect((await sync(c).sync()).queued, 1);
+      await settle(c, 1);
+
+      expect(instance.uploads.single.fileName, 'Letter.pdf');
+      expect(mine.state.uploaded, {_sha(_letter)});
+    });
+
+    for (final looked in [true, false]) {
+      test(
+        'switching to another Account and back while a sync reads a file '
+        'still uploads it${looked ? '' : ', with the queue not shown'}',
+        () async {
+          final uri = device.addFolder('Scans');
+          final (c, stores) = await twoAccounts(uri);
+          await add(c, uri, uploadExisting: false);
+          device.write(uri, 'Letter.pdf', _letter);
+          device.holdRead = Completer<void>();
+          final connection = c.read(connectionControllerProvider.notifier);
+
+          final syncing = sync(c).sync();
+          await device.readHeld.future;
+          await connection.switchAccount('other');
+          if (looked) expect(items(c), isEmpty);
+          await connection.switchAccount('active');
+          if (looked) expect(items(c), isEmpty);
+          device.holdRead!.complete();
+          final result = await syncing;
+          await settle(c, 1);
+
+          expect(result.queued, 1);
+          expect(result.accountLeft, isFalse);
+          expect(instance.uploads.single.fileName, 'Letter.pdf');
+          expect(stores.watchedFoldersOf('active').state.uploaded, {
+            _sha(_letter),
+          });
+        },
+      );
+    }
+
+    test('signing in again as the same user while a sync reads a file still '
+        'uploads it', () async {
+      final uri = device.addFolder('Scans');
+      final (c, _) = await twoAccounts(uri);
+      await add(c, uri, uploadExisting: false);
+      device.write(uri, 'Letter.pdf', _letter);
+      device.holdRead = Completer<void>();
+      const newKey = 'pai_eeee0000_n3wS3cretn3wS3cretn3wS3cr';
+      instance.keys[newKey] = const FakeApiKey();
+
+      final before = c.read(uploadRepositoryProvider);
+      final syncing = sync(c).sync();
+      await device.readHeld.future;
+      await c
+          .read(connectionControllerProvider.notifier)
+          .connect(
+            Credentials(
+              url: InstanceUrl.parse(FakeInstance.baseUrl),
+              apiKey: newKey,
+            ),
+          );
+      expect(c.read(activeAccountIdProvider), 'active');
+      expect(c.read(uploadRepositoryProvider), isNot(same(before)));
+      device.holdRead!.complete();
+      final result = await syncing;
+      await settle(c, 1);
+
+      expect(result.queued, 1);
+      expect(instance.uploads.single.fileName, 'Letter.pdf');
+    });
+
+    test('signing out while a sync reads a file queues it for no other '
+        'Account', () async {
+      final uri = device.addFolder('Scans');
+      final (c, stores) = await twoAccounts(uri);
+      await add(c, uri, uploadExisting: false);
+      device.write(uri, 'Letter.pdf', _letter);
+      device.holdRead = Completer<void>();
+
+      final syncing = sync(c).sync();
+      await device.readHeld.future;
+      await c.read(connectionControllerProvider.notifier).disconnect();
+      expect(c.read(activeAccountIdProvider), 'other');
+      expect(items(c), isEmpty);
+      device.holdRead!.complete();
+      final result = await syncing;
+      await pumpEventQueue();
+
+      expect(result.queued, 0);
+      expect(items(c), isEmpty);
+      expect(instance.uploads, isEmpty);
+      expect(stores.watchedFoldersOf('active').state.folders, isEmpty);
+    });
+
+    test('signing out of the last Account while a sync reads a file leaves '
+        'nothing for the Account signed in next', () async {
+      final instance = FakeInstance();
+      final c = await connect(instance: instance);
+      final uri = device.addFolder('Scans');
+      await add(c, uri, uploadExisting: false);
+      device.write(uri, 'Letter.pdf', _letter);
+      device.holdRead = Completer<void>();
+
+      final syncing = sync(c).sync();
+      await device.readHeld.future;
+      final connection = c.read(connectionControllerProvider.notifier);
+      await connection.disconnect();
+      device.holdRead!.complete();
+      expect((await syncing).queued, 0);
+      expect(items(c), isEmpty);
+
+      instance.keys[otherKey] = const FakeApiKey();
+      await connection.connect(other.credentials);
+      await c.read(capabilitiesProvider.future);
+      await c.read(uploadControllerProvider.notifier).queuedWatchedHashes();
+      await pumpEventQueue();
+
+      expect(items(c), isEmpty);
+      expect(instance.uploads, isEmpty);
+    });
   });
 
   test('a queued file keeps its Watched Folder across a restart', () async {

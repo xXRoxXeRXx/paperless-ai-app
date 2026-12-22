@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
@@ -196,6 +197,55 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('1 new file is being uploaded'), findsOneWidget);
+  });
+
+  testWidgets('Sync now says nothing about new files once the user switched '
+      'the Account while they were read', (tester) async {
+    final uri = device.addFolder('Scans');
+    device.nextPick = uri;
+    instance.keys[_otherKey] = const FakeApiKey();
+    await start(
+      tester,
+      accountStores: FakeAccountStores(),
+      credentials: FakeCredentialStore()
+        ..accounts = AccountList(
+          accounts: [
+            Account(id: 'active', credentials: fakeInstanceCredentials),
+            Account(
+              id: 'other',
+              credentials: Credentials(
+                url: InstanceUrl.parse(FakeInstance.baseUrl),
+                apiKey: _otherKey,
+              ),
+            ),
+          ],
+          activeId: 'active',
+        ),
+    );
+    await tapAdd(tester);
+    // Let the message about the added folder go.
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    device.write(uri, 'New.pdf', '%PDF-1.4 New');
+    device.holdRead = Completer<void>();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byTooltip('Watched Folder actions')),
+    );
+
+    await tester.tap(find.byTooltip('Watched Folder actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sync now'));
+    await tester.pumpAndSettle();
+    expect(device.readHeld.isCompleted, isTrue);
+    await container
+        .read(connectionControllerProvider.notifier)
+        .switchAccount('other');
+    await tester.pumpAndSettle();
+    device.holdRead!.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SnackBar), findsNothing);
+    expect(instance.uploads, isEmpty);
   });
 
   testWidgets('Sync now of a folder that can no longer be read says so', (

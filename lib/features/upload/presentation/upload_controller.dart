@@ -194,30 +194,47 @@ class UploadController extends Notifier<UploadQueueState> {
   /// as it is now ([uploadLibraryProvider]), so a retry goes to the same
   /// place.
   Future<void> enqueue(List<UploadFile> files) =>
-      _enqueue([for (final file in files) (file, null)]);
+      _enqueue([for (final file in files) (file, null)], _repository);
 
   /// Like [enqueue], for files found in a Watched Folder, each with its
   /// origin. A file whose folder has its own upload Library in
   /// [libraries] (by folder id) keeps that one instead of the Account's.
-  Future<void> enqueueFromWatchedFolders(
+  ///
+  /// [accountId] is the Account the files were looked for. Reading them
+  /// takes a while: when another Account, or none, is active by now, none
+  /// is queued and this returns false. The same Account signed in again, or
+  /// switched back to, still gets them.
+  Future<bool> enqueueFromWatchedFolders(
     List<(UploadFile, UploadOrigin)> files, {
+    required String accountId,
     Map<String, UploadLibrary> libraries = const {},
-  }) => _enqueue(files, folderLibraries: libraries);
+  }) async {
+    if (!ref.mounted || ref.read(activeAccountIdProvider) != accountId) {
+      return false;
+    }
+    final repository = ref.read(uploadRepositoryProvider);
+    // Signed out: the active Account id then says nothing.
+    if (repository == null) return false;
+    return _enqueue(files, repository, folderLibraries: libraries);
+  }
 
-  Future<void> _enqueue(
-    List<(UploadFile, UploadOrigin?)> files, {
+  /// Queues [files] for the connection of [repository]; false, with none
+  /// of them queued, once that is no longer the current one.
+  Future<bool> _enqueue(
+    List<(UploadFile, UploadOrigin?)> files,
+    UploadRepository? repository, {
     Map<String, UploadLibrary> folderLibraries = const {},
   }) async {
-    if (files.isEmpty) return;
-    // An Account switch while staging must not add these files to the next
-    // Account (see [_isCurrent]).
-    final repository = _repository;
+    // An Account switch before or while staging must not add these files
+    // to the next Account (see [_isCurrent]).
+    if (!_isCurrent(repository)) return false;
+    if (files.isEmpty) return true;
     final staging = _staging;
     await _restoring;
-    if (!_isCurrent(repository)) return;
+    if (!_isCurrent(repository)) return false;
 
     final accountLibrary = await _currentLibrary();
-    if (!_isCurrent(repository)) return;
+    if (!_isCurrent(repository)) return false;
     UploadLibrary? libraryOf(UploadOrigin? origin) {
       final own = folderLibraries[origin?.folderId];
       return own == null ? accountLibrary : _withCurrentName(own);
@@ -244,7 +261,7 @@ class UploadController extends Notifier<UploadQueueState> {
         final staged = await staging.stage(id, file);
         if (!_isCurrent(repository)) {
           abandon(staged.path);
-          return;
+          return false;
         }
         added.add(
           UploadItem(
@@ -265,7 +282,7 @@ class UploadController extends Notifier<UploadQueueState> {
       } on Object catch (error) {
         if (!_isCurrent(repository)) {
           abandon();
-          return;
+          return false;
         }
         unawaited(
           ref
@@ -291,12 +308,12 @@ class UploadController extends Notifier<UploadQueueState> {
 
     if (!_isCurrent(repository)) {
       abandon();
-      return;
+      return false;
     }
-    if (added.isEmpty) return;
     state = state.copyWith(items: _trimHistory([...state.items, ...added]));
     unawaited(_persist());
     unawaited(_sendWaiting());
+    return true;
   }
 
   /// Cancels a waiting or currently uploading item and deletes its staged

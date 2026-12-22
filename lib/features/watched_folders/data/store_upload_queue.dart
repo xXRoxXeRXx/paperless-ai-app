@@ -42,7 +42,7 @@ class StoreUploadQueue implements WatchedUploadQueue {
       queuedWatchedHashesIn(await _queue.read());
 
   @override
-  Future<void> enqueue(
+  Future<bool> enqueue(
     List<(UploadFile, UploadOrigin)> files, {
     Map<String, UploadLibrary> libraries = const {},
   }) async {
@@ -76,9 +76,10 @@ class StoreUploadQueue implements WatchedUploadQueue {
         ),
       );
     }
-    if (added.isEmpty) return;
+    if (added.isEmpty) return true;
     await guardedMerge(_queue, _guard, changed: added);
     _signal.notify(_accountId);
+    return true;
   }
 
   /// The Account's upload Library; an unreadable one is the Instance's

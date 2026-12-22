@@ -25,7 +25,11 @@ abstract interface class WatchedUploadQueue {
   /// the own upload Library of each Watched Folder that has one, by the
   /// folder's id: its files go there. The files of the other folders go
   /// to the Account's upload Library.
-  Future<void> enqueue(
+  ///
+  /// False when the queue no longer takes files for the Account the sync
+  /// started for, such as after an Account switch: none was queued, and
+  /// that Account's next sync finds them again.
+  Future<bool> enqueue(
     List<(UploadFile, UploadOrigin)> files, {
     Map<String, UploadLibrary> libraries = const {},
   });
@@ -38,6 +42,7 @@ class WatchedFolderSyncResult {
     this.unreachable = const {},
     this.waitingForUnmetered = const {},
     this.complete = true,
+    this.accountLeft = false,
   });
 
   /// Files queued for upload.
@@ -50,9 +55,14 @@ class WatchedFolderSyncResult {
   /// The ids of Watched Folders left out on a metered network.
   final Set<String> waitingForUnmetered;
 
-  /// False when the time ran out before every folder was looked through:
-  /// the next sync goes on where this one stopped.
+  /// False when the time ran out before every folder was looked through,
+  /// or the Account was left before the files were queued: the next sync
+  /// goes on where this one stopped.
   final bool complete;
+
+  /// True when new files were found but not queued, as the Account was
+  /// left meanwhile (a switch or sign-out): its next sync queues them.
+  final bool accountLeft;
 }
 
 /// The Watched Folders of one Account: adds and removes them, and uploads
@@ -306,7 +316,7 @@ class WatchedFolderSync {
     final notAsked = await _leaveOutHeld(files, deadline: deadline);
     if (notAsked.isNotEmpty) complete = false;
     if (files.isNotEmpty) {
-      await _queue.enqueue(
+      final queued = await _queue.enqueue(
         files,
         // Read again: the user may have changed a folder's Library while
         // the files were read.
@@ -314,6 +324,14 @@ class WatchedFolderSync {
           for (final f in (await _store.read()).folders) f.id: ?f.library,
         },
       );
+      if (!queued) {
+        return WatchedFolderSyncResult(
+          unreachable: unreachable,
+          waitingForUnmetered: waiting,
+          complete: false,
+          accountLeft: true,
+        );
+      }
     }
     await _markSynced(lookedThrough.difference(notAsked));
     return WatchedFolderSyncResult(

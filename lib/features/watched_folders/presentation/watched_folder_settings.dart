@@ -443,6 +443,9 @@ class WatchedFolderSettings extends ConsumerWidget {
     final result = await ref
         .read(watchedFoldersProvider.notifier)
         .syncNow(folder.id);
+    // New files were found but left for the Account's next sync: "No new
+    // files" would be wrong, and the user is in another Account by now.
+    if (result.accountLeft) return;
     showAppSnackBar(
       messenger,
       result.unreachable.contains(folder.id)
