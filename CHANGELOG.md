@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- The app logs now mask the values of your Proxy Headers whatever the headers are called, for example `X-Proxy-Auth`. Before, only some names were recognised. Very short values and single ordinary words are masked only right after their header name. No log entry that contained such a value is known (#305).
 - On iOS, the copy of a file shared into the app is deleted once the file is queued for upload or dropped, and copies left over from earlier are removed the next time the app starts. Signing out drops shared files that are still waiting, on Android too, instead of uploading them to the next Account (#304).
 - Edit pages always loads the current file from the Instance instead of a copy kept on the device, so pages changed elsewhere (for example in the web interface) no longer make it remove, turn or split the wrong pages. If the Document changes while you edit, saving is refused and says so. Without a connection, Edit pages says that it cannot be opened (#299).
 - Trying an upload again after a server or gateway error (such as 502 or 504 from a reverse proxy) no longer creates a second Document on Paperless-ngx 3.x when the first attempt was stored after all. The app now looks for the Document first (#298).

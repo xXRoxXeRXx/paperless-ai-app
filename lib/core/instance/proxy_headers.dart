@@ -1,3 +1,4 @@
+import '../logging/log_redaction.dart';
 import 'instance_error.dart';
 
 /// The Proxy Headers of an Account: request headers the app sends with
@@ -8,7 +9,7 @@ import 'instance_error.dart';
 /// Holding [ProxyHeaders] means they were checked: every name is a valid
 /// header name the Instance clients do not set themselves, and every value
 /// is one line of visible text. Their values are secrets, like the API Key:
-/// [toString] names the headers only.
+/// [toString] names the headers only, and the log redaction masks them.
 final class ProxyHeaders {
   const ProxyHeaders._(this._headers);
 
@@ -65,6 +66,7 @@ final class ProxyHeaders {
       }
       headers[name] = value;
     }
+    registerProxyHeadersForRedaction(headers);
     return headers.isEmpty ? none : ProxyHeaders._(Map.unmodifiable(headers));
   }
 

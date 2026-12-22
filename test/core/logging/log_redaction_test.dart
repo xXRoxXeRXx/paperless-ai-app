@@ -148,6 +148,36 @@ void main() {
       });
     }
 
+    test('masks a quoted secret up to its real end', () {
+      for (final key in ['password', 'token', 'Authorization', 'Cookie']) {
+        for (final (text, expected) in [
+          ('{"$key": "ab\\"cdefgh", "a": 1}', '{"$key": <redacted>, "a": 1}'),
+          ("{'$key': 'ab\\'cdefgh', 'a': 1}", "{'$key': <redacted>, 'a': 1}"),
+          ('$key: "ab cdefgh\\" next', '$key: <redacted> next'),
+          ('$key: "ab cdefgh', '$key: <redacted>'),
+          (
+            r'{\"KEY\":\"ab\\\"cdefgh\",\"a\":1}'.replaceFirst('KEY', key),
+            r'{\"KEY\":<redacted>,\"a\":1}'.replaceFirst('KEY', key),
+          ),
+        ]) {
+          expect(redactLogText(text), expected, reason: text);
+        }
+      }
+    });
+
+    test('masks a truncated list of cookies', () {
+      expect(redactLogText('set-cookie: [a=bcd'), 'set-cookie: [<redacted>');
+    });
+
+    test('stays fast on long runs of quotes and backslashes', () {
+      final watch = Stopwatch()..start();
+      for (final run in [r'\', r'\"', '"', ' ', 'a']) {
+        redactLogText('password: "${run * 5000}');
+        redactLogText('password: \\"${run * 5000}');
+      }
+      expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+    });
+
     test('keeps API paths and plain diagnostics', () {
       const text = 'GET /api/documents/12 failed (TimeoutError)';
       expect(redactLogText(text), text);
