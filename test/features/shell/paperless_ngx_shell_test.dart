@@ -10,6 +10,7 @@ import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/widgets/app_navigation_rail.dart';
+import 'package:paperless_ai/features/calendar/presentation/calendar_screen.dart';
 import 'package:paperless_ai/features/chat/presentation/archive_chat_screen.dart';
 import 'package:paperless_ai/features/documents/presentation/share_links_overview_screen.dart';
 import 'package:paperless_ai/features/home/presentation/recent_chats.dart';
@@ -73,52 +74,44 @@ ProviderContainer _container(WidgetTester tester) =>
     ProviderScope.containerOf(tester.element(find.byType(NavigationBar)));
 
 void main() {
-  testWidgets('Paperless-ngx shows Metadata and Share links in place of '
-      'Chat and Calendar', (tester) async {
+  testWidgets('Paperless-ngx without AI shows Overview, Documents and '
+      'Share links', (tester) async {
     await _pump(tester);
 
     expect(overviewScreen, findsOneWidget);
-    for (final tab in ['Overview', 'Documents', 'Metadata', 'Share links']) {
+    for (final tab in ['Overview', 'Documents', 'Share links']) {
       expect(appShellTab(tab), findsOneWidget);
     }
     expect(appShellTab('Chat'), findsNothing);
     expect(appShellTab('Calendar'), findsNothing);
+    expect(appShellTab('Metadata'), findsNothing);
 
-    await openTab(tester, 'Documents');
+    await openTab(tester, 'Share links');
     final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
-    expect(bar.selectedIndex, 1);
-    expect(bar.destinations, hasLength(4));
+    expect(bar.selectedIndex, 2);
+    expect(bar.destinations, hasLength(3));
   });
 
   group('with AI switched on, Paperless-ngx', () {
     FakeNgxInstance withAi() =>
         FakeNgxInstance()..uiSettings = {'ai_enabled': true};
 
-    testWidgets('shows Chat in the last place and Share links in the '
-        'navigation menu', (tester) async {
+    testWidgets('shows Chat in the third place, before Share links', (
+      tester,
+    ) async {
       await _pump(tester, ngx: withAi());
 
       final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
       expect(bar.destinations, hasLength(4));
-      for (final tab in ['Overview', 'Documents', 'Metadata', 'Chat']) {
+      for (final tab in ['Overview', 'Documents', 'Chat', 'Share links']) {
         expect(appShellTab(tab), findsOneWidget);
       }
-      expect(appShellTab('Share links'), findsNothing);
 
       await openTab(tester, 'Chat');
       expect(find.byType(ArchiveChatScreen), findsOneWidget);
       expect(
         tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-        3,
-      );
-      await tester.tap(find.byTooltip('Open navigation menu'));
-      await tester.pumpAndSettle();
-      expect(
-        find.descendant(
-          of: find.byType(AppModalNavigationRail),
-          matching: find.text('Share links'),
-        ),
-        findsOneWidget,
+        2,
       );
     });
 
@@ -183,13 +176,18 @@ void main() {
         findsOneWidget,
       );
 
+      // Chat kept its place before Share links while it was open.
+      final kept = tester.widget<NavigationBar>(find.byType(NavigationBar));
+      expect(kept.selectedIndex, 2);
+
       await openTab(tester, 'Overview');
       expect(appShellTab('Chat'), findsNothing);
       expect(appShellTab('Share links'), findsOneWidget);
     });
 
-    testWidgets('keeps the open Share links tab until it is left when AI is '
-        'found', (tester) async {
+    testWidgets('keeps the open Share links tab selected when AI is found', (
+      tester,
+    ) async {
       final ngx = FakeNgxInstance();
       await _pump(tester, ngx: ngx);
       await openTab(tester, 'Share links');
@@ -197,21 +195,17 @@ void main() {
       ngx.uiSettings = {'ai_enabled': true};
       await recheck(tester);
       expect(find.byType(ShareLinksOverviewScreen), findsOneWidget);
-      expect(appShellTab('Share links'), findsOneWidget);
-
-      await openTab(tester, 'Overview');
       expect(appShellTab('Chat'), findsOneWidget);
-      expect(appShellTab('Share links'), findsNothing);
+      expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        3,
+      );
     });
   });
 
-  testWidgets('the Metadata and Share links tabs lead with the menu button '
-      'and leave the navigation menu', (tester) async {
+  testWidgets('the Share links tab leads with the menu button, and Metadata '
+      'is in the navigation menu, but not the Calendar', (tester) async {
     await _pump(tester);
-
-    await openTab(tester, 'Metadata');
-    expect(find.byType(MetadataScreen), findsOneWidget);
-    expect(find.byType(BackButton), findsNothing);
 
     await openTab(tester, 'Share links');
     expect(find.byType(ShareLinksOverviewScreen), findsOneWidget);
@@ -220,44 +214,40 @@ void main() {
     await tester.tap(find.byTooltip('Open navigation menu'));
     await tester.pumpAndSettle();
     final menu = find.byType(AppModalNavigationRail);
-    expect(
-      find.descendant(of: menu, matching: find.text('Settings')),
-      findsOneWidget,
-    );
-    expect(
+    for (final entry in ['Metadata', 'Settings']) {
+      expect(
+        find.descendant(of: menu, matching: find.text(entry)),
+        findsOneWidget,
+      );
+    }
+    for (final entry in ['Share links', 'Calendar']) {
+      expect(
+        find.descendant(of: menu, matching: find.text(entry)),
+        findsNothing,
+      );
+    }
+
+    await tester.tap(
       find.descendant(of: menu, matching: find.text('Metadata')),
-      findsNothing,
     );
-    expect(
-      find.descendant(of: menu, matching: find.text('Share links')),
-      findsNothing,
-    );
+    await tester.pumpAndSettle();
+    expect(find.byType(MetadataScreen), findsOneWidget);
+    expect(find.byType(BackButton), findsOneWidget);
   });
 
-  testWidgets('Paperless-AI keeps all four tabs', (tester) async {
+  testWidgets('Paperless-AI shows the same four tabs, the Calendar in the '
+      'navigation menu', (tester) async {
     await _pump(tester, active: 'ai');
 
-    for (final tab in ['Overview', 'Documents', 'Chat', 'Calendar']) {
+    for (final tab in ['Overview', 'Documents', 'Chat', 'Share links']) {
       expect(appShellTab(tab), findsOneWidget);
     }
+    expect(appShellTab('Calendar'), findsNothing);
     expect(appShellTab('Metadata'), findsNothing);
-    expect(appShellTab('Share links'), findsNothing);
-  });
 
-  testWidgets('switching to Paperless-AI on the Metadata tab shows the '
-      'Overview', (tester) async {
-    await _pump(tester);
-    await openTab(tester, 'Metadata');
-
-    await _container(tester)
-        .read(connectionControllerProvider.notifier)
-        .switchAccount('ai');
-    await tester.pumpAndSettle();
-
-    expect(find.byType(MetadataScreen), findsNothing);
-    expect(overviewScreen, findsOneWidget);
-    final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
-    expect(bar.selectedIndex, 0);
+    await openFromNavigationMenu(tester, 'Calendar');
+    expect(find.byType(CalendarScreen), findsOneWidget);
+    expect(find.byType(BackButton), findsOneWidget);
   });
 
   testWidgets('the Overview of Paperless-ngx shows no recent chats', (
@@ -322,7 +312,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(appShellTab('Chat'), findsOneWidget);
-    expect(appShellTab('Calendar'), findsOneWidget);
+    expect(appShellTab('Share links'), findsOneWidget);
   });
 
   testWidgets('the Accounts name the Instance Type of each Account', (

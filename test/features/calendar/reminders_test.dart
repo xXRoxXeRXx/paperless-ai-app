@@ -447,7 +447,7 @@ void main() {
       share: share,
       deviceCalendar: FakeDeviceCalendar(handled: false),
     );
-    await openTab(tester, 'Calendar');
+    await openFromNavigationMenu(tester, 'Calendar');
     expect(find.byType(CalendarScreen), findsOneWidget);
 
     await tester.tap(find.byTooltip('Add to calendar').at(1));
@@ -477,7 +477,7 @@ void main() {
           FakeCalendarEvent(1, title: 'Rent 05/2026', date: '2026-12-01'),
         ],
     );
-    await openTab(tester, 'Calendar');
+    await openFromNavigationMenu(tester, 'Calendar');
 
     await tester.tap(find.byTooltip('Add to calendar'));
     await tester.pumpAndSettle();

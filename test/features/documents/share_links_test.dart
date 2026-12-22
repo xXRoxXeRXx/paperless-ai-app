@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 
+import '../../support/app_shell.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/fake_share_service.dart';
@@ -67,7 +68,7 @@ Future<void> _openMenu(WidgetTester tester) async {
 
 Future<void> _openShareLinks(WidgetTester tester) async {
   await _openMenu(tester);
-  await tester.tap(find.text('Share links'));
+  await tester.tap(textOutsideNavigationBar('Share links'));
   await tester.pumpAndSettle();
 }
 
@@ -104,7 +105,7 @@ void main() {
       await _openDocument(tester, instance);
       await _openMenu(tester);
 
-      expect(find.text('Share links'), findsOneWidget);
+      expect(textOutsideNavigationBar('Share links'), findsOneWidget);
     });
 
     testWidgets('is hidden when the Instance does not offer share links', (
@@ -114,7 +115,7 @@ void main() {
       await _openDocument(tester, instance);
       await _openMenu(tester);
 
-      expect(find.text('Share links'), findsNothing);
+      expect(textOutsideNavigationBar('Share links'), findsNothing);
     });
 
     testWidgets('is hidden for a Document in a read-only Library', (
@@ -126,7 +127,7 @@ void main() {
       await _openDocument(tester, instance);
       await _openMenu(tester);
 
-      expect(find.text('Share links'), findsNothing);
+      expect(textOutsideNavigationBar('Share links'), findsNothing);
     });
   });
 

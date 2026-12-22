@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/upload/upload_queue_store.dart';
 import 'package:paperless_ai/core/widgets/app_brand.dart';
 import 'package:paperless_ai/core/widgets/app_navigation_rail.dart';
+import 'package:paperless_ai/features/documents/presentation/share_links_overview_screen.dart';
 import 'package:paperless_ai/features/shell/presentation/app_shell.dart';
 import 'package:paperless_ai/l10n/generated/app_localizations.dart';
 
@@ -77,7 +78,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(_menuSwipeOpens(tester), isFalse);
 
-    for (final tab in ['Overview', 'Chat', 'Calendar']) {
+    for (final tab in ['Overview', 'Chat', 'Share links']) {
       await openTab(tester, tab);
       expect(_menuSwipeOpens(tester), isTrue, reason: tab);
     }
@@ -88,9 +89,10 @@ void main() {
   ) async {
     await _startConnected(tester, FakeInstance());
 
-    for (final label in ['Overview', 'Documents', 'Chat', 'Calendar']) {
+    for (final label in ['Overview', 'Documents', 'Chat', 'Share links']) {
       expect(appShellTab(label), findsOneWidget);
     }
+    expect(appShellTab('Calendar'), findsNothing);
     expect(_selectedTab(tester), 0);
     expect(overviewScreen, findsOneWidget);
   });
@@ -98,7 +100,7 @@ void main() {
   testWidgets('the tabs are labelled in German', (tester) async {
     await _startConnected(tester, FakeInstance(), locale: const Locale('de'));
 
-    for (final label in ['Übersicht', 'Dokumente', 'Chat', 'Kalender']) {
+    for (final label in ['Übersicht', 'Dokumente', 'Chat', 'Freigabelinks']) {
       expect(appShellTab(label), findsOneWidget);
     }
   });
@@ -116,9 +118,36 @@ void main() {
     expect(find.text('Ask your archive'), findsOneWidget);
     expect(_selectedTab(tester), 2);
 
-    await openTab(tester, 'Calendar');
-    expect(find.text('No upcoming dates'), findsOneWidget);
+    await openTab(tester, 'Share links');
+    expect(find.byType(ShareLinksOverviewScreen), findsOneWidget);
     expect(_selectedTab(tester), 3);
+  });
+
+  testWidgets('the navigation menu offers the Calendar also when Capability '
+      'detection failed, which then says so', (tester) async {
+    final instance = FakeInstance(calendarEnabled: true)
+      ..failRequest = (r) => r.uri.path == '/api/libraries' ? 500 : null;
+    await _startConnected(tester, instance);
+
+    await openFromNavigationMenu(tester, 'Calendar');
+    expect(
+      find.text('Could not check what this Instance allows'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the navigation menu opens the Calendar above the tabs', (
+    tester,
+  ) async {
+    await _startConnected(tester, FakeInstance(calendarEnabled: true));
+
+    await openFromNavigationMenu(tester, 'Calendar');
+    expect(find.text('No upcoming dates'), findsOneWidget);
+    expect(find.byType(BackButton), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(overviewScreen, findsOneWidget);
   });
 
   testWidgets('switching tabs keeps each tab where it was', (tester) async {
@@ -224,7 +253,7 @@ void main() {
     ) async {
       await _startConnected(tester, FakeInstance(calendarEnabled: true));
 
-      for (final tab in ['Documents', 'Chat', 'Calendar']) {
+      for (final tab in ['Documents', 'Chat', 'Share links']) {
         await openTab(tester, tab);
         expect(await pressBack(tester), isFalse, reason: tab);
         expect(_selectedTab(tester), 0, reason: tab);
@@ -569,15 +598,15 @@ void main() {
         await openTab(tester, 'Chat');
         final chatCenter = visibleMenuCenter();
 
-        await openTab(tester, 'Calendar');
-        final calendarCenter = visibleMenuCenter();
+        await openTab(tester, 'Share links');
+        final shareLinksCenter = visibleMenuCenter();
 
         expect(documentsCenter.dx, closeTo(overviewCenter.dx, 0.5));
         expect(documentsCenter.dy, closeTo(overviewCenter.dy, 0.5));
         expect(chatCenter.dx, closeTo(overviewCenter.dx, 0.5));
         expect(chatCenter.dy, closeTo(overviewCenter.dy, 0.5));
-        expect(calendarCenter.dx, closeTo(overviewCenter.dx, 0.5));
-        expect(calendarCenter.dy, closeTo(overviewCenter.dy, 0.5));
+        expect(shareLinksCenter.dx, closeTo(overviewCenter.dx, 0.5));
+        expect(shareLinksCenter.dy, closeTo(overviewCenter.dy, 0.5));
       },
     );
   }

@@ -22,20 +22,34 @@ final overviewList = find
 Finder appShellTab(String label) =>
     find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
 
+/// The text [label] outside the bottom navigation bar, such as a menu
+/// entry that shares its label with a tab ("Share links").
+Finder textOutsideNavigationBar(String label) => find.byElementPredicate(
+  (element) =>
+      element.widget is Text &&
+      (element.widget as Text).data == label &&
+      element.findAncestorWidgetOfExactType<NavigationBar>() == null,
+);
+
 /// Switches the App Shell to the tab labelled [label] (Overview,
-/// Documents, Chat or Calendar, or their German labels).
+/// Documents, Chat or Share links, or their German labels).
 Future<void> openTab(WidgetTester tester, String label) async {
   await tester.tap(appShellTab(label));
   await tester.pumpAndSettle();
 }
 
-/// Opens Settings from the navigation menu.
-Future<void> openSettings(WidgetTester tester) async {
+/// Opens the entry labelled [label] (Calendar, Metadata, Settings, ...)
+/// from the navigation menu.
+Future<void> openFromNavigationMenu(WidgetTester tester, String label) async {
   await tester.tap(find.byTooltip('Open navigation menu'));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Settings'));
+  await tester.tap(find.text(label));
   await tester.pumpAndSettle();
 }
+
+/// Opens Settings from the navigation menu.
+Future<void> openSettings(WidgetTester tester) =>
+    openFromNavigationMenu(tester, 'Settings');
 
 /// The FAB menu button for adding Documents (on the Overview and the
 /// Documents tab), open or closed.

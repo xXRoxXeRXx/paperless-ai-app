@@ -11,6 +11,7 @@ import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/features/documents/presentation/share_links_overview_controller.dart';
 
+import '../../support/app_shell.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/fake_share_service.dart';
@@ -44,11 +45,6 @@ Map<String, Object?> _link({
   'lastAccessAt': lastAccessAt,
 };
 
-Future<void> _openNavigationMenu(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Open navigation menu'));
-  await tester.pumpAndSettle();
-}
-
 Future<void> _openOverview(
   WidgetTester tester,
   FakeInstance instance, {
@@ -63,9 +59,7 @@ Future<void> _openOverview(
     store: FakeCredentialStore(_credentials),
     overrides: overrides,
   );
-  await _openNavigationMenu(tester);
-  await tester.tap(find.text('Share links'));
-  await tester.pumpAndSettle();
+  await openTab(tester, 'Share links');
 }
 
 Future<void> _runLinkAction(WidgetTester tester, String label) async {
@@ -88,54 +82,44 @@ void main() {
       ];
   });
 
-  group('navigation rail entry', () {
-    testWidgets('is shown when shareLinksOverview is available', (
+  group('Share links tab', () {
+    testWidgets('opens the overview when shareLinksOverview is available', (
       tester,
     ) async {
-      await pumpTestApp(
-        tester,
-        locale: const Locale('en'),
-        instance: instance,
-        store: FakeCredentialStore(_credentials),
+      await _openOverview(tester, instance);
+
+      expect(
+        find.textContaining('needs Paperless-AI 4.9 or later'),
+        findsNothing,
       );
-
-      await _openNavigationMenu(tester);
-
-      expect(find.text('Share links'), findsOneWidget);
     });
 
-    testWidgets('is hidden when shareLinkList is absent (4.8.x)', (
+    testWidgets('explains why when shareLinkList is absent (4.8.x)', (
       tester,
     ) async {
       instance.shareLinkList = null;
-      await pumpTestApp(
-        tester,
-        locale: const Locale('en'),
-        instance: instance,
-        store: FakeCredentialStore(_credentials),
+      await _openOverview(tester, instance);
+
+      expect(appShellTab('Share links'), findsOneWidget);
+      expect(
+        find.textContaining('needs Paperless-AI 4.9 or later'),
+        findsOneWidget,
       );
-
-      await _openNavigationMenu(tester);
-
-      expect(find.text('Share links'), findsNothing);
     });
 
-    testWidgets('is hidden when the user has only viewer Libraries', (
+    testWidgets('explains why when the user has only viewer Libraries', (
       tester,
     ) async {
       instance.libraries = const [
         FakeLibrary(id: 3, name: 'Family', role: 'viewer'),
       ];
-      await pumpTestApp(
-        tester,
-        locale: const Locale('en'),
-        instance: instance,
-        store: FakeCredentialStore(_credentials),
+      await _openOverview(tester, instance);
+
+      expect(appShellTab('Share links'), findsOneWidget);
+      expect(
+        find.textContaining('needs Paperless-AI 4.9 or later'),
+        findsOneWidget,
       );
-
-      await _openNavigationMenu(tester);
-
-      expect(find.text('Share links'), findsNothing);
     });
   });
 
@@ -378,7 +362,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('More actions'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Share links'));
+    await tester.tap(textOutsideNavigationBar('Share links'));
     await tester.pumpAndSettle();
     expect(find.text('https://fake.instance/share/link100'), findsOneWidget);
 
@@ -404,7 +388,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('More actions'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Share links'));
+    await tester.tap(textOutsideNavigationBar('Share links'));
     await tester.pumpAndSettle();
 
     expect(find.text('https://fake.instance/share/slug1'), findsNothing);

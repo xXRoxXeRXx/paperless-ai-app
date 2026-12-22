@@ -39,7 +39,7 @@ Future<void> _openMetadata(WidgetTester tester, FakeNgxInstance ngx) async {
     httpAdapter: ngx,
     store: FakeCredentialStore(_credentials),
   );
-  await openTab(tester, 'Metadata');
+  await openFromNavigationMenu(tester, 'Metadata');
 }
 
 Finder _actionsOf(String name) => find.descendant(

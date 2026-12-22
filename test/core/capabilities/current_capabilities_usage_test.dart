@@ -119,7 +119,7 @@ void main() {
         expect(find.text('Uploads'), findsNothing);
         expect(find.text('Metadata'), findsNothing);
         expect(find.text('Trash'), findsNothing);
-        expect(find.text('Share links'), findsNothing);
+        expect(textOutsideNavigationBar('Share links'), findsNothing);
       },
     );
 

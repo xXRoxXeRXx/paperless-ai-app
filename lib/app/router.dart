@@ -67,7 +67,8 @@ abstract final class AppRoutes {
   /// there is no Chat tab (Paperless-ngx with AI off).
   static const savedArchiveChat = '/home/saved-archive-chat';
 
-  /// The Calendar: dates found in Documents.
+  /// The Calendar: dates found in Documents. Opened from the navigation
+  /// menu and the Overview (Paperless-AI).
   static const calendar = '/home/calendar';
 
   /// The upload form. Open it through `uploadEntryProvider`, which also
@@ -75,20 +76,17 @@ abstract final class AppRoutes {
   static const upload = '/home/upload';
 
   /// Tags, correspondents and document types management, opened from the
-  /// navigation menu (Paperless-AI).
+  /// navigation menu.
   static const metadata = '/home/metadata';
-
-  /// The same management as the Metadata tab (Paperless-ngx).
-  static const metadataTab = '/home/metadata-tab';
 
   /// Soft-deleted Documents in the Instance's Trash (Built-in Archive).
   static const trash = '/home/trash';
 
-  /// App-wide overview of Share Links across all writable Libraries,
-  /// opened from the navigation menu (Paperless-AI).
+  /// App-wide overview of Share Links across all writable Libraries, on a
+  /// page of its own above the App Shell.
   static const shareLinks = '/home/share-links';
 
-  /// The same overview as the Share links tab (Paperless-ngx).
+  /// The same overview as the Share links tab.
   static const shareLinksTab = '/home/share-links-tab';
 
   /// Settings. Reachable with and without a connection (from the Accounts
@@ -111,13 +109,9 @@ abstract final class AppRoutes {
 enum ShellTab {
   overview,
   documents,
+
+  /// On Paperless-ngx only once the Capabilities allowed it.
   chat,
-  calendar,
-
-  /// Paperless-ngx only, in place of Chat and Calendar.
-  metadata,
-
-  /// Paperless-ngx only, in place of Chat and Calendar.
   shareLinks;
 
   /// The tab of the shell branch at [index].
@@ -231,6 +225,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                         builder: (context, state) => const UploadScreen(),
                       ),
                       GoRoute(
+                        path: 'calendar',
+                        parentNavigatorKey: rootKey,
+                        builder: (context, state) => const CalendarScreen(),
+                      ),
+                      GoRoute(
                         path: 'metadata',
                         parentNavigatorKey: rootKey,
                         builder: (context, state) => const MetadataScreen(),
@@ -296,23 +295,6 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: AppRoutes.archiveChat,
                     builder: (context, state) => const ArchiveChatScreen(),
-                  ),
-                ],
-              ),
-              ShellTab.calendar => StatefulShellBranch(
-                routes: [
-                  GoRoute(
-                    path: AppRoutes.calendar,
-                    builder: (context, state) => const CalendarScreen(),
-                  ),
-                ],
-              ),
-              ShellTab.metadata => StatefulShellBranch(
-                routes: [
-                  GoRoute(
-                    path: AppRoutes.metadataTab,
-                    builder: (context, state) =>
-                        const MetadataScreen(asTab: true),
                   ),
                 ],
               ),

@@ -231,7 +231,7 @@ void main() {
       await _openCalendar(tester);
 
       expect(find.byType(CalendarScreen), findsOneWidget);
-      expect(find.widgetWithText(AppBar, 'Calendar'), findsNothing);
+      expect(find.widgetWithText(AppBar, 'Calendar'), findsOneWidget);
       expect(find.byType(AppButtonGroup<CalendarRange>), findsOneWidget);
       expect(
         find.text(
@@ -299,7 +299,7 @@ void main() {
     ) async {
       final instance = _calendarInstance()..calendarEnabled = false;
       await _startConnected(tester, instance);
-      await openTab(tester, 'Calendar');
+      await openFromNavigationMenu(tester, 'Calendar');
 
       expect(find.text('Not available'), findsOneWidget);
       expect(
@@ -316,7 +316,7 @@ void main() {
       final instance = _calendarInstance();
       instance.keys[FakeInstance.validKey] = const FakeApiKey(scopes: {'chat'});
       await _startConnected(tester, instance);
-      await openTab(tester, 'Calendar');
+      await openFromNavigationMenu(tester, 'Calendar');
 
       expect(find.text('Not available'), findsOneWidget);
       expect(
@@ -433,7 +433,7 @@ void main() {
     await tester.tap(seeAll);
     await tester.pumpAndSettle();
     expect(find.byType(CalendarScreen), findsOneWidget);
-    expect(find.widgetWithText(AppBar, 'Kalender'), findsNothing);
+    expect(find.widgetWithText(AppBar, 'Kalender'), findsOneWidget);
     expect(
       find.text('Termine, Fälligkeiten und Fristen aus deinen Dokumenten.'),
       findsOneWidget,

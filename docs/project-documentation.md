@@ -209,7 +209,7 @@ Defined once in `AppRoutes` (`lib/app/router.dart`); features never hard-code pa
 | `/home/chat` | `ArchiveChatScreen` — tab 3 | Connected |
 | `/home/calendar` | `CalendarScreen` — tab 4 | Connected |
 
-The four tabs are branches of a `StatefulShellRoute.indexedStack` rendered by `AppShell` with a bottom `AppNavigationBar`; each tab keeps its own stack and scroll position, and tapping the active tab returns to its root. Detail pages use `parentNavigatorKey: rootKey`, so they cover the whole shell.
+The tabs (Overview, Documents, Chat, Share links) are branches of a `StatefulShellRoute.indexedStack` rendered by `AppShell` with a bottom `AppNavigationBar`; each tab keeps its own stack and scroll position, and tapping the active tab returns to its root. Detail pages use `parentNavigatorKey: rootKey`, so they cover the whole shell.
 
 ### 5.3 Redirect rules
 

@@ -102,43 +102,34 @@ class AppShellMenuButton extends StatelessWidget {
   }
 }
 
-/// The tabs the navigation bar shows, in order.
+/// The tabs the navigation bar shows, in order: Overview, Documents, Chat
+/// and Share links on both Instance Types, so the bar looks the same.
+/// Calendar and Metadata are in the navigation menu.
 ///
-/// On Paperless-AI: Overview, Documents, Chat and Calendar, whatever the
-/// Capabilities say; a tab whose function is switched off or not permitted
-/// stays and explains why. Metadata and Share links are in the navigation
-/// menu.
-///
-/// On Paperless-ngx: Overview, Documents, Metadata and Share links. AI is
-/// optional there and mostly off, so Chat shows only once the Capabilities
-/// allowed it ([Account.hasChat], which a failed detection leaves as it is):
-/// it takes the last place, no other tab moves, and Share links
-/// goes to the navigation menu.
+/// On Paperless-AI Chat always shows; when its function is switched off or
+/// not permitted the tab stays and explains why. On Paperless-ngx AI is
+/// optional and mostly off, so Chat shows only once the Capabilities allowed
+/// it ([Account.hasChat], which a failed detection leaves as it is); until
+/// then the bar has three tabs.
 final shownShellTabsProvider = Provider<List<ShellTab>>((ref) {
   final type =
       ref.watch(connectedCredentialsProvider.select((c) => c?.instanceType)) ??
       InstanceType.paperlessAi;
-  if (type == InstanceType.paperlessAi) {
-    return const [
-      ShellTab.overview,
-      ShellTab.documents,
-      ShellTab.chat,
-      ShellTab.calendar,
-    ];
-  }
-  final hasChat = ref.watch(
-    connectionControllerProvider.select(
-      (c) => switch (c.value) {
-        Connected(:final account) => account.hasChat,
-        _ => false,
-      },
-    ),
-  );
+  final hasChat =
+      type == InstanceType.paperlessAi ||
+      ref.watch(
+        connectionControllerProvider.select(
+          (c) => switch (c.value) {
+            Connected(:final account) => account.hasChat,
+            _ => false,
+          },
+        ),
+      );
   return [
     ShellTab.overview,
     ShellTab.documents,
-    ShellTab.metadata,
-    hasChat ? ShellTab.chat : ShellTab.shareLinks,
+    if (hasChat) ShellTab.chat,
+    ShellTab.shareLinks,
   ];
 });
 
@@ -174,6 +165,11 @@ class _AppShellState extends ConsumerState<AppShell> {
     context.push(AppRoutes.settings);
   }
 
+  void _openCalendar() {
+    _closeMenu();
+    context.push(AppRoutes.calendar);
+  }
+
   void _openMetadata() {
     _closeMenu();
     context.push(AppRoutes.metadata);
@@ -187,9 +183,9 @@ class _AppShellState extends ConsumerState<AppShell> {
   /// The tab last shown, and for which Account.
   (String, ShellTab)? _lastShown;
 
-  /// [tabs], but with the tab the user is on when it just lost its place to
-  /// another one (Chat and Share links on Paperless-ngx, once the
-  /// Capabilities are detected): it stays until the user leaves it.
+  /// [tabs], but with the tab the user is on when it just lost its place
+  /// (Chat on Paperless-ngx, once the Capabilities are detected): it stays,
+  /// in its usual place, until the user leaves it.
   List<ShellTab> _keepingCurrent(
     List<ShellTab> tabs,
     ShellTab current,
@@ -200,14 +196,14 @@ class _AppShellState extends ConsumerState<AppShell> {
       return tabs;
     }
     return _lastShown == (accountId, current)
-        ? [...tabs.take(tabs.length - 1), current]
+        ? ([...tabs, current]..sort((a, b) => a.index.compareTo(b.index)))
         : tabs;
   }
 
   bool _leavingHiddenTab = false;
 
-  /// Leaves a tab that is no longer shown, such as Calendar after switching
-  /// to a Paperless-ngx Account, for the Overview.
+  /// Leaves a tab that is no longer shown, such as Chat after switching to
+  /// a Paperless-ngx Account without AI, for the Overview.
   void _showOverviewInstead() {
     if (_leavingHiddenTab) return;
     _leavingHiddenTab = true;
@@ -218,11 +214,6 @@ class _AppShellState extends ConsumerState<AppShell> {
       if (ref.read(shownShellTabsProvider).contains(current)) return;
       widget.navigationShell.goBranch(ShellTab.overview.index);
     });
-  }
-
-  void _openShareLinks() {
-    _closeMenu();
-    context.push(AppRoutes.shareLinks);
   }
 
   /// System back on a tab other than the Overview: the tabs keep no history
@@ -247,16 +238,19 @@ class _AppShellState extends ConsumerState<AppShell> {
         (c) => c.current?.upload.isAvailable ?? false,
       ),
     );
+    // By Instance Type, as a tab would be: the Calendar itself explains a
+    // detection still running or failed, or a function switched off.
+    final showCalendar =
+        (ref.watch(
+              connectedCredentialsProvider.select((c) => c?.instanceType),
+            ) ??
+            InstanceType.paperlessAi) ==
+        InstanceType.paperlessAi;
     final showMetadata = ref.watch(
       capabilitiesProvider.select((c) => c.current?.canRead ?? false),
     );
     final showTrash = ref.watch(
       capabilitiesProvider.select((c) => c.current?.trash.isAvailable ?? false),
-    );
-    final showShareLinks = ref.watch(
-      capabilitiesProvider.select(
-        (c) => c.current?.shareLinksOverview ?? false,
-      ),
     );
     // Watching uploadControllerProvider here also ensures persisted uploads
     // restore and resume automatically as soon as the connected shell mounts.
@@ -276,10 +270,6 @@ class _AppShellState extends ConsumerState<AppShell> {
       currentTab,
       ref.watch(activeAccountIdProvider),
     );
-    // As tabs they leave the navigation menu.
-    final metadataInMenu = showMetadata && !tabs.contains(ShellTab.metadata);
-    final shareLinksInMenu =
-        showShareLinks && !tabs.contains(ShellTab.shareLinks);
     if (!tabs.contains(currentTab)) _showOverviewInstead();
     // Let a Document opened in the Documents tab keep the leading-edge back
     // swipe gesture (iOS) instead of opening the modal rail over it.
@@ -317,7 +307,14 @@ class _AppShellState extends ConsumerState<AppShell> {
                   badgeIsError: uploadBadge.hasError,
                   onSelected: _openUploads,
                 ),
-              if (metadataInMenu)
+              if (showCalendar)
+                AppNavigationRailDestination(
+                  label: l10n.navCalendar,
+                  icon: Icons.calendar_month_outlined,
+                  selectedIcon: Icons.calendar_month,
+                  onSelected: _openCalendar,
+                ),
+              if (showMetadata)
                 AppNavigationRailDestination(
                   label: l10n.metadataTitle,
                   icon: Icons.label_outlined,
@@ -330,13 +327,6 @@ class _AppShellState extends ConsumerState<AppShell> {
                   icon: Icons.delete_outline,
                   selectedIcon: Icons.delete,
                   onSelected: _openTrash,
-                ),
-              if (shareLinksInMenu)
-                AppNavigationRailDestination(
-                  label: l10n.shareLinks,
-                  icon: Icons.link,
-                  selectedIcon: Icons.link,
-                  onSelected: _openShareLinks,
                 ),
               AppNavigationRailDestination(
                 label: l10n.settingsTitle,
@@ -373,16 +363,6 @@ class _AppShellState extends ConsumerState<AppShell> {
                     label: l10n.navChat,
                     icon: Icons.forum_outlined,
                     selectedIcon: Icons.forum,
-                  ),
-                  ShellTab.calendar => AppNavigationDestination(
-                    label: l10n.navCalendar,
-                    icon: Icons.calendar_month_outlined,
-                    selectedIcon: Icons.calendar_month,
-                  ),
-                  ShellTab.metadata => AppNavigationDestination(
-                    label: l10n.metadataTitle,
-                    icon: Icons.label_outlined,
-                    selectedIcon: Icons.label,
                   ),
                   ShellTab.shareLinks => AppNavigationDestination(
                     label: l10n.shareLinks,

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:paperless_ai/features/calendar/presentation/calendar_screen.dart';
 import 'package:paperless_ai/features/home/presentation/overview_greeting.dart';
 import 'package:paperless_ai/features/home/presentation/overview_stats.dart';
 
@@ -210,16 +211,13 @@ void main() {
       );
       expect(unfilteredDocCall.uri.queryParameters['addedFrom'], isNull);
 
-      // Return to Overview and tap Due (7d) -> opens Calendar tab.
+      // Return to Overview and tap Due (7d) -> opens the Calendar.
       await tester.tap(find.text('Overview'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('overview-stat-upcoming')));
       await tester.pumpAndSettle();
 
-      expect(
-        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-        3,
-      );
+      expect(find.byType(CalendarScreen), findsOneWidget);
     });
 
     testWidgets('pull to refresh updates the stats strip counts', (

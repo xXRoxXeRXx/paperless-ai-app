@@ -134,7 +134,7 @@ class OverviewStatsStrip extends ConsumerWidget {
           icon: Icons.event_outlined,
           label: l10n.homeStatsUpcomingWeek,
           count: ref.watch(overviewUpcomingDeadlinesCountProvider),
-          onTap: () => context.go(AppRoutes.calendar),
+          onTap: () => context.push(AppRoutes.calendar),
         ),
     ];
 

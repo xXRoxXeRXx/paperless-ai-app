@@ -16,7 +16,6 @@ import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../../shell/presentation/app_shell.dart';
 import '../data/metadata_repository.dart';
 import 'metadata_controller.dart';
 import 'metadata_editor_sheet.dart';
@@ -29,11 +28,7 @@ enum _MetadataRowAction { edit, delete }
 /// Write actions (create, edit, delete) are gated by [Capabilities] (the
 /// `metadata` scope and Library write roles in the Built-in Archive).
 class MetadataScreen extends ConsumerStatefulWidget {
-  const MetadataScreen({super.key, this.asTab = false});
-
-  /// Shown as a tab of the App Shell (Paperless-ngx): the app bar leads
-  /// with the navigation menu button instead of a back button.
-  final bool asTab;
+  const MetadataScreen({super.key});
 
   @override
   ConsumerState<MetadataScreen> createState() => _MetadataScreenState();
@@ -179,10 +174,7 @@ class _MetadataScreenState extends ConsumerState<MetadataScreen> {
         caps.canAddItem(_kind, libraryId: activeLibraryId);
 
     return Scaffold(
-      appBar: AppBar(
-        leading: widget.asTab ? const AppShellMenuButton() : null,
-        title: Text(l10n.metadataTitle),
-      ),
+      appBar: AppBar(title: Text(l10n.metadataTitle)),
       floatingActionButton: canCreate
           ? AppFab(
               icon: Icons.add,
