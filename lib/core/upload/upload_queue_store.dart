@@ -90,6 +90,7 @@ class PersistedUploadItem {
     this.taskId,
     this.errorMessage,
     this.afterLostAnswer = false,
+    this.afterServerError = false,
     this.origin,
     this.failedRuns = 0,
     this.library,
@@ -115,6 +116,10 @@ class PersistedUploadItem {
   final String? taskId;
   final String? errorMessage;
   final bool afterLostAnswer;
+
+  /// An earlier attempt was answered with a 5xx; false for queues stored
+  /// before it was kept.
+  final bool afterServerError;
 
   /// The Watched Folder the file came from; null for a file the user chose.
   final UploadOrigin? origin;
@@ -145,6 +150,7 @@ class PersistedUploadItem {
     taskId: taskId,
     errorMessage: errorMessage,
     afterLostAnswer: afterLostAnswer,
+    afterServerError: afterServerError,
     origin: origin,
     failedRuns: count,
     library: library,
@@ -164,6 +170,7 @@ class PersistedUploadItem {
     if (taskId != null) 'taskId': taskId,
     if (errorMessage != null) 'errorMessage': errorMessage,
     if (afterLostAnswer) 'afterLostAnswer': true,
+    if (afterServerError) 'afterServerError': true,
     if (origin case final origin?) 'origin': origin.toJson(),
     if (failedRuns > 0) 'failedRuns': failedRuns,
     if (library case final library?) 'library': library.toJson(),
@@ -201,6 +208,7 @@ class PersistedUploadItem {
           ? json['errorMessage'] as String
           : null,
       afterLostAnswer: json['afterLostAnswer'] == true,
+      afterServerError: json['afterServerError'] == true,
       origin: UploadOrigin.tryParse(json['origin']),
       failedRuns: json['failedRuns'] is int ? json['failedRuns'] as int : 0,
       library: UploadLibrary.tryParse(json['library']),
@@ -223,6 +231,7 @@ class PersistedUploadItem {
       other.taskId == taskId &&
       other.errorMessage == errorMessage &&
       other.afterLostAnswer == afterLostAnswer &&
+      other.afterServerError == afterServerError &&
       other.origin == origin &&
       other.failedRuns == failedRuns &&
       other.library == library &&
@@ -242,6 +251,7 @@ class PersistedUploadItem {
     taskId,
     errorMessage,
     afterLostAnswer,
+    afterServerError,
     origin,
     failedRuns,
     library,

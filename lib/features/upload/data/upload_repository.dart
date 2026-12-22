@@ -140,10 +140,10 @@ abstract interface class UploadRepository {
   /// [idempotencyKey] never creates a second Document where the Instance
   /// supports it.
   ///
-  /// [afterLostAnswer] tells that an earlier attempt got no answer and may
-  /// have stored the file already. Where the Instance has no idempotent
-  /// upload, the repository then looks for that Document first and answers
-  /// [UploadDuplicate] of it.
+  /// [afterLostAnswer] tells that the answer to an earlier attempt was lost
+  /// (none came, or a 5xx), so it may have stored the file already. Where
+  /// the Instance has no idempotent upload, the repository then looks for
+  /// that Document first and answers [UploadDuplicate] of it.
   ///
   /// The Document is given [tags]; see [UploadTag]. Throws
   /// [UploadTagNotFoundError] when the Instance no longer has one of them.

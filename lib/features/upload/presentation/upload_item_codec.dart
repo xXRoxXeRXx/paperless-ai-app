@@ -6,19 +6,31 @@ import 'upload_item.dart';
 /// [item] as the upload queue stores it across restarts. The staged file
 /// is named only while the file may still be sent.
 PersistedUploadItem persistUploadItem(UploadItem item) {
-  final (stagedRequest, errorMessage, afterLostAnswer) = switch (item.phase) {
-    WaitingPhase(:final request, :final afterLostAnswer) ||
+  final (
+    stagedRequest,
+    errorMessage,
+    afterLostAnswer,
+    afterServerError,
+  ) = switch (item.phase) {
+    WaitingPhase(
+      :final request,
+      :final afterLostAnswer,
+      :final afterServerError,
+    ) ||
     SendingPhase(
       :final request,
       :final afterLostAnswer,
-    ) => (request, null, afterLostAnswer),
-    SendFailedPhase(:final request, :final reason, :final afterLostAnswer) => (
-      request,
-      reason,
-      afterLostAnswer,
-    ),
-    RejectedPhase(:final reason) => (null, reason, false),
-    _ => (null, null, false),
+      :final afterServerError,
+    ) => (request, null, afterLostAnswer, afterServerError),
+    SendFailedPhase(
+      :final request,
+      :final reason,
+      :final afterLostAnswer,
+      :final afterServerError,
+    ) =>
+      (request, reason, afterLostAnswer, afterServerError),
+    RejectedPhase(:final reason) => (null, reason, false, false),
+    _ => (null, null, false, false),
   };
   final request = stagedRequest?.stagedPath == null ? null : stagedRequest;
   return PersistedUploadItem(
@@ -40,6 +52,7 @@ PersistedUploadItem persistUploadItem(UploadItem item) {
     },
     errorMessage: errorMessage,
     afterLostAnswer: afterLostAnswer,
+    afterServerError: afterServerError,
     origin: item.origin,
     failedRuns: item.failedRuns,
     library: item.library,
@@ -92,6 +105,7 @@ UploadItem restoreUploadItem(
         afterLostAnswer:
             persisted.kind == PersistedUploadKind.sending ||
             persisted.afterLostAnswer,
+        afterServerError: persisted.afterServerError,
       ),
       null => const SendFailedPhase(),
     },
@@ -99,6 +113,7 @@ UploadItem restoreUploadItem(
       request: request(),
       reason: persisted.errorMessage,
       afterLostAnswer: persisted.afterLostAnswer,
+      afterServerError: persisted.afterServerError,
     ),
     PersistedUploadKind.processing when target != null => ProcessingPhase(
       target,

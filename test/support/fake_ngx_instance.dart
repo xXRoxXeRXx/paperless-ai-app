@@ -554,6 +554,10 @@ class FakeNgxInstance implements HttpClientAdapter {
   /// lost on the way back, like a connection that drops. Resets itself.
   bool loseNextUploadAnswer = false;
 
+  /// When set, the next `post_document` takes the file but is answered with
+  /// this status, like a reverse proxy that gave up waiting. Resets itself.
+  int? nextUploadGatewayError;
+
   /// The body of the multipart request being answered.
   Uint8List? _multipartBody;
 
@@ -2226,6 +2230,16 @@ class FakeNgxInstance implements HttpClientAdapter {
       throw DioException.connectionError(
         requestOptions: options,
         reason: 'Connection closed while receiving data',
+      );
+    }
+    if (nextUploadGatewayError case final status?) {
+      nextUploadGatewayError = null;
+      return ResponseBody.fromString(
+        '<html><body>Gateway error</body></html>',
+        status,
+        headers: {
+          Headers.contentTypeHeader: ['text/html'],
+        },
       );
     }
     return _json(200, taskId);

@@ -412,10 +412,16 @@ class UploadController extends Notifier<UploadQueueState> {
   /// The phase a retryable item in [phase] is retried from.
   static UploadPhase _resetForRetry(UploadPhase phase) => switch (phase) {
     ProcessingPhase(:final target) => ProcessingPhase(target),
-    SendFailedPhase(:final request?, :final error, :final afterLostAnswer) =>
+    SendFailedPhase(
+      :final request?,
+      :final error,
+      :final afterLostAnswer,
+      :final afterServerError,
+    ) =>
       WaitingPhase(
         request,
         afterLostAnswer: afterLostAnswer || answerMayBeLost(error),
+        afterServerError: afterServerError || error is InternalError,
       ),
     _ => phase,
   };
@@ -514,13 +520,17 @@ class UploadController extends Notifier<UploadQueueState> {
         phase is! WaitingPhase) {
       return;
     }
-    final WaitingPhase(:request, :afterLostAnswer) = phase;
+    final WaitingPhase(:request, :afterLostAnswer, :afterServerError) = phase;
 
     final cancelToken = InstanceCancelToken();
     _cancelTokens[item.id] = cancelToken;
     _update(
       item.id,
-      (_) => SendingPhase(request, afterLostAnswer: afterLostAnswer),
+      (_) => SendingPhase(
+        request,
+        afterLostAnswer: afterLostAnswer,
+        afterServerError: afterServerError,
+      ),
     );
     unawaited(_persist(repository));
 
@@ -532,7 +542,7 @@ class UploadController extends Notifier<UploadQueueState> {
           origin: item.origin,
           folders: _watchedFolders,
           idempotencyKey: request.idempotencyKey,
-          afterLostAnswer: afterLostAnswer,
+          afterLostAnswer: afterLostAnswer || afterServerError,
           libraryId: libraryId,
           cancelToken: cancelToken,
           onProgress: (sent) {
@@ -544,6 +554,7 @@ class UploadController extends Notifier<UploadQueueState> {
                       request,
                       progress: sent,
                       afterLostAnswer: afterLostAnswer,
+                      afterServerError: afterServerError,
                     )
                   : phase,
             );
@@ -559,6 +570,7 @@ class UploadController extends Notifier<UploadQueueState> {
         result,
         request,
         afterLostAnswer: afterLostAnswer,
+        afterServerError: afterServerError,
         canTrack: _canTrack(),
       );
       // A file sent starts its count of failed runs over.
@@ -581,7 +593,12 @@ class UploadController extends Notifier<UploadQueueState> {
         unawaited(_deleteStaged(request.stagedPath!));
       }
       state = state.copyWith(items: _trimHistory(state.items));
-      if (phase is ProcessingPhase || phase is StoredPhase) _documentsAdded();
+      // After a 5xx, a duplicate may be what that attempt stored.
+      if (phase is ProcessingPhase ||
+          phase is StoredPhase ||
+          (phase is DuplicatePhase && afterServerError)) {
+        _documentsAdded();
+      }
       if (phase is ProcessingPhase) _schedulePoll();
       unawaited(_persist(repository));
     } on InstanceRequestCancelled {
@@ -596,11 +613,16 @@ class UploadController extends Notifier<UploadQueueState> {
         (_) => !_schedule.isForeground && lostAnswer
             // Socket dropped while backgrounded: re-queue for automatic
             // resume when the app returns to the foreground.
-            ? WaitingPhase(request, afterLostAnswer: true)
+            ? WaitingPhase(
+                request,
+                afterLostAnswer: true,
+                afterServerError: afterServerError,
+              )
             : SendFailedPhase(
                 request: request,
                 error: error,
                 afterLostAnswer: afterLostAnswer || lostAnswer,
+                afterServerError: afterServerError || error is InternalError,
               ),
       );
       unawaited(_persist(repository));

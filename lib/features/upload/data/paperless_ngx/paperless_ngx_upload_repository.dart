@@ -9,7 +9,8 @@ import '../upload_repository.dart';
 ///
 /// Paperless-ngx has no idempotent upload: `post_document` ignores an
 /// `Idempotency-Key`, so none is sent. When the Instance took a file but
-/// its answer was lost (a timeout), posting it again behaves per release:
+/// its answer was lost (a timeout, or a 504 from a proxy), posting it again
+/// behaves per release:
 ///
 /// - 2.x always refuses a duplicate (by MD5, trash included): the second
 ///   task fails as a duplicate and no second Document is created.

@@ -8,12 +8,14 @@ import 'package:paperless_ai/core/capabilities/capabilities.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/features/upload/presentation/poll_schedule.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_controller.dart';
 
 import '../../support/app_shell.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_document_picker.dart';
 import '../../support/fake_ngx_instance.dart';
+import '../../support/fake_poll_schedule.dart';
 import '../../support/fake_upload_staging_store.dart';
 import '../../support/test_app.dart';
 import '../../support/test_container.dart';
@@ -147,6 +149,97 @@ void main() {
         expect(ngx.documents, hasLength(1));
       });
     }
+
+    for (final status in [502, 503, 504]) {
+      test('retrying an upload the Instance took but a proxy answered with '
+          '$status does not store it twice', () async {
+        ngx
+          ..version = '3.0.0'
+          ..apiVersions = {9, 10}
+          ..nextUploadGatewayError = status;
+        final container = await connected();
+
+        final controller = container.read(uploadControllerProvider.notifier);
+        await controller.enqueue([_pdf('Bill.pdf')]);
+        await _eventually(() => stageOf(container) == UploadStage.failed);
+        expect(stageOf(container), UploadStage.failed);
+        final document = ngx.consumeTask(ngx.uploads.single.taskId)!;
+
+        await controller.retry(
+          container.read(uploadControllerProvider).items.single.id,
+        );
+        await controller.checkStatusNow();
+        await _eventually(() => stageOf(container) == UploadStage.duplicate);
+
+        final item = container.read(uploadControllerProvider).items.single;
+        expect(item.stage, UploadStage.duplicate);
+        expect(item.openableDocumentId, document.id);
+        expect(ngx.uploads, hasLength(1), reason: 'not posted again');
+        expect(ngx.documents, hasLength(1));
+      });
+    }
+
+    test('a file the Instance held before a gateway error is a duplicate, '
+        'not newly stored', () async {
+      ngx
+        ..version = '3.0.0'
+        ..apiVersions = {9, 10};
+      final container = await connected();
+      final controller = container.read(uploadControllerProvider.notifier);
+      await controller.enqueue([_pdf('Bill.pdf')]);
+      await _eventually(() => stageOf(container) == UploadStage.processing);
+      final older = ngx.consumeTask(ngx.uploads.single.taskId)!;
+
+      ngx.failRequest = (r) =>
+          r.uri.path == '/api/documents/post_document/' ? 503 : null;
+      await controller.enqueue([_pdf('Bill.pdf')]);
+      UploadItem second() => container
+          .read(uploadControllerProvider)
+          .items
+          .firstWhere(
+            (i) => i.phase is! ProcessingPhase && i.phase is! StoredPhase,
+          );
+      await _eventually(
+        () => container
+            .read(uploadControllerProvider)
+            .items
+            .any((i) => i.stage == UploadStage.failed),
+      );
+      ngx.failRequest = null;
+      await controller.retry(second().id);
+      await _eventually(() => second().stage == UploadStage.duplicate);
+
+      expect(second().stage, UploadStage.duplicate);
+      expect(second().openableDocumentId, older.id);
+      expect(ngx.uploads, hasLength(1));
+    });
+
+    test('a gateway error in the background fails the upload instead of '
+        'sending it again on return', () async {
+      final schedule = FakePollSchedule();
+      final container = testContainer(
+        httpAdapter: ngx,
+        store: FakeCredentialStore(_credentials),
+        uploadStaging: staging,
+        overrides: [pollScheduleProvider.overrideWithValue(schedule.create)],
+      );
+      await container.read(connectionControllerProvider.future);
+      await container.read(capabilitiesProvider.future);
+      ngx.failRequest = (r) {
+        if (r.uri.path != '/api/documents/post_document/') return null;
+        schedule.hide();
+        return 503;
+      };
+
+      await container.read(uploadControllerProvider.notifier).enqueue([
+        _pdf('Bill.pdf'),
+      ]);
+      await _eventually(() => stageOf(container) == UploadStage.failed);
+
+      final phase = container.read(uploadControllerProvider).items.single.phase;
+      expect(phase, isA<SendFailedPhase>());
+      expect((phase as SendFailedPhase).afterServerError, isTrue);
+    });
 
     group('Processing Status', () {
       Future<(ProviderContainer, String)> uploaded() async {

@@ -98,6 +98,26 @@ void main() {
     expect((restore('w').phase as WaitingPhase).afterLostAnswer, isFalse);
   });
 
+  test('a failed or waiting file keeps the server error across restarts', () {
+    final json = (jsonDecode(_storedQueue) as List).cast<Map>();
+    for (final id in ['f', 'w']) {
+      final entry = PersistedUploadItem.tryParse({
+        ...json.firstWhere((e) => e['id'] == id),
+        'afterServerError': true,
+      })!;
+      final item = restoreUploadItem(
+        entry,
+        staging: staging,
+        stagedExists: true,
+      );
+      final again = persistUploadItem(item);
+
+      expect(again.afterServerError, isTrue, reason: id);
+      expect(again.toJson()['afterServerError'], isTrue, reason: id);
+      expect(persistUploadItem(restore(id)).afterServerError, isFalse);
+    }
+  });
+
   test('a failed file keeps its reason, its key and the lost answer', () {
     final item = restore('f');
     final phase = item.phase as SendFailedPhase;

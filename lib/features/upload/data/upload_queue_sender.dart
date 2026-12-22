@@ -1,6 +1,7 @@
 import '../../../core/background/app_locks.dart';
 import '../../../core/background/queue_change_signal.dart';
 import '../../../core/capabilities/capabilities.dart';
+import '../../../core/instance/instance_error.dart';
 import '../../../core/upload/account_data_guard.dart';
 import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/upload_staging_store.dart';
@@ -220,10 +221,16 @@ class UploadQueueSender {
       await _write(item, onlyStored: true);
       return _SendOutcome.skipped;
     }
-    final (:request, :afterLostAnswer) = toSend;
+    final (:request, :afterLostAnswer, :afterServerError) = toSend;
 
     if (!await _write(
-      item.withPhase(SendingPhase(request, afterLostAnswer: afterLostAnswer)),
+      item.withPhase(
+        SendingPhase(
+          request,
+          afterLostAnswer: afterLostAnswer,
+          afterServerError: afterServerError,
+        ),
+      ),
       onlyStored: true,
     )) {
       return _SendOutcome.skipped;
@@ -244,7 +251,7 @@ class UploadQueueSender {
           origin: item.origin,
           folders: _watchedFolders,
           idempotencyKey: request.idempotencyKey,
-          afterLostAnswer: afterLostAnswer,
+          afterLostAnswer: afterLostAnswer || afterServerError,
           libraryId: libraryId,
           onProgress: onProgress,
         ),
@@ -257,6 +264,7 @@ class UploadQueueSender {
         result,
         request,
         afterLostAnswer: afterLostAnswer,
+        afterServerError: afterServerError,
         canTrack: canTrack,
       );
     } on Object catch (error) {
@@ -264,6 +272,7 @@ class UploadQueueSender {
         request: request,
         error: error,
         afterLostAnswer: afterLostAnswer || answerMayBeLost(error),
+        afterServerError: afterServerError || error is InternalError,
       );
     }
 

@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- Trying an upload again after a server or gateway error (such as 502 or 504 from a reverse proxy) no longer creates a second Document on Paperless-ngx 3.x when the first attempt was stored after all. The app now looks for the Document first (#298).
 - Files of a Watched Folder set to Wi-Fi only are no longer sent over mobile data while the app is open. They stay in Uploads as "Waiting for Wi-Fi…" and go out once you are on Wi-Fi, or when you let the folder use mobile data. *Sync now* on mobile data queues new files and says that they wait. Files you choose yourself are still sent right away (#297).
 - Files from a Watched Folder no longer end up in the wrong Account when you switch Accounts or sign out while the folder is still being read. They are left alone and the next sync of the Account the folder belongs to uploads them (#296).
 - The app no longer keeps sending requests to a Paperless-ngx Instance that refuses to tell what your Account may do, for example after a permission change or a new proxy rule. It asks once and lets you check again (#292).

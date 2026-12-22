@@ -76,13 +76,24 @@ sealed class UploadPhase {
 
 /// Not sent yet: waits for its turn.
 final class WaitingPhase extends UploadPhase {
-  const WaitingPhase(this.request, {this.afterLostAnswer = false});
+  const WaitingPhase(
+    this.request, {
+    this.afterLostAnswer = false,
+    this.afterServerError = false,
+  });
 
   final UploadRequest request;
 
   /// The answer to an earlier attempt was lost: that attempt may have
   /// stored the file already, so a duplicate answer means stored.
   final bool afterLostAnswer;
+
+  /// An earlier attempt was answered with a 5xx. A reverse proxy gives one
+  /// (502, 504) also after the Instance took the file, so the file is looked
+  /// for before it is sent again. Unlike [afterLostAnswer], a duplicate
+  /// answer stays a duplicate: mostly nothing was stored, and the Document
+  /// found may be an older one.
+  final bool afterServerError;
 }
 
 /// Being sent right now.
@@ -91,6 +102,7 @@ final class SendingPhase extends UploadPhase {
     this.request, {
     this.progress = 0,
     this.afterLostAnswer = false,
+    this.afterServerError = false,
   });
 
   final UploadRequest request;
@@ -100,6 +112,9 @@ final class SendingPhase extends UploadPhase {
 
   /// See [WaitingPhase.afterLostAnswer].
   final bool afterLostAnswer;
+
+  /// See [WaitingPhase.afterServerError].
+  final bool afterServerError;
 }
 
 /// The request failed, the Instance could not store the file, or it could
@@ -110,6 +125,7 @@ final class SendFailedPhase extends UploadPhase {
     this.error,
     this.reason,
     this.afterLostAnswer = false,
+    this.afterServerError = false,
   });
 
   /// What sends the file again; null when it cannot be sent again (its
@@ -126,6 +142,10 @@ final class SendFailedPhase extends UploadPhase {
   /// The failed attempt, or one before it, got no answer. See
   /// [WaitingPhase.afterLostAnswer].
   final bool afterLostAnswer;
+
+  /// The failed attempt, or one before it, was answered with a 5xx. See
+  /// [WaitingPhase.afterServerError].
+  final bool afterServerError;
 }
 
 /// Stored as a Document, or being consumed by a Paperless-ngx task: the
@@ -193,6 +213,7 @@ UploadPhase phaseAfterUpload(
   UploadResult result,
   UploadRequest request, {
   required bool afterLostAnswer,
+  required bool afterServerError,
   required bool canTrack,
 }) {
   // The lost attempt stored the file: the Instance names it as a duplicate
@@ -211,6 +232,7 @@ UploadPhase phaseAfterUpload(
       request: request,
       reason: reason,
       afterLostAnswer: afterLostAnswer,
+      afterServerError: afterServerError,
     ),
     UploadForwarded(:final target?) when canTrack => ProcessingPhase(target),
     UploadForwarded() => const ForwardedPhase(),
@@ -218,8 +240,8 @@ UploadPhase phaseAfterUpload(
 }
 
 /// The attempt that failed with [error] got no answer, so it may have
-/// stored the file. An answer from the Instance (any HTTP status) means it
-/// did not.
+/// stored the file. An answer (any HTTP status) means it did not, except
+/// for a 5xx, which [WaitingPhase.afterServerError] covers.
 bool answerMayBeLost(Object? error) => switch (error) {
   null => false,
   UnreachableError() || TimeoutError() => true,
@@ -292,17 +314,31 @@ class UploadItem {
   /// What a background run sends now: a file waiting, or one from a
   /// Watched Folder that failed and still has its staged copy. Null when
   /// there is nothing to send.
-  ({UploadRequest request, bool afterLostAnswer})? get toSend =>
-      switch (phase) {
-        WaitingPhase(:final request, :final afterLostAnswer) => (
-          request: request,
-          afterLostAnswer: afterLostAnswer,
-        ),
-        SendFailedPhase(:final request?, :final afterLostAnswer)
-            when origin != null =>
-          (request: request, afterLostAnswer: afterLostAnswer),
-        _ => null,
-      };
+  ({UploadRequest request, bool afterLostAnswer, bool afterServerError})?
+  get toSend => switch (phase) {
+    WaitingPhase(
+      :final request,
+      :final afterLostAnswer,
+      :final afterServerError,
+    ) =>
+      (
+        request: request,
+        afterLostAnswer: afterLostAnswer,
+        afterServerError: afterServerError,
+      ),
+    SendFailedPhase(
+      :final request?,
+      :final afterLostAnswer,
+      :final afterServerError,
+    )
+        when origin != null =>
+      (
+        request: request,
+        afterLostAnswer: afterLostAnswer,
+        afterServerError: afterServerError,
+      ),
+    _ => null,
+  };
 
   /// Whether the Instance holds the file: stored, handed on, or already
   /// there. Its hash then enters the upload record of a Watched Folder.

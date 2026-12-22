@@ -398,6 +398,25 @@ void main() {
     expect(stores.watchedFoldersOf('anna').state.uploaded, hasLength(1));
   });
 
+  test('after a gateway error, a file the Instance already holds is a '
+      'duplicate, not newly stored', () async {
+    instance.failUploads = const FakeUploadFailure.status(503);
+    await watch(anna, 'Scans', {'Letter.pdf': '%PDF anna'});
+    await run();
+
+    final failed = (await queueOf(anna)).single;
+    expect(failed.kind, PersistedUploadKind.failed);
+    expect(failed.afterServerError, isTrue);
+    expect(failed.afterLostAnswer, isFalse);
+
+    instance
+      ..failUploads = null
+      ..uploadOutcome = (_) => FakeUploadOutcome.duplicate;
+    await run();
+
+    expect((await queueOf(anna)).single.kind, PersistedUploadKind.duplicate);
+  });
+
   test('on a metered network, only folders that may use mobile data '
       'upload', () async {
     deviceState.metered = true;
