@@ -485,7 +485,7 @@ The first tab. A floating search app bar (a full-width `OverviewSearch` with the
 
 ### 10.4 Upload (`features/upload`)
 
-**Entry points.** File picker and photos (`DocumentPicker`), share sheet and "Open with" (`ShareIntake` → `SharedFilesInbox`, on iOS also the Share Extension), and camera scan (`scan_capture.dart`). All of them end in `UploadEntry.enqueue(files)`, which queues the files at once and shows a Snackbar with a View action to the Uploads screen; there is no upload form (removed in #87). Shares that arrive before the app is connected wait in the inbox and are queued after connecting. Watched Folders queue their files from the background run (`StoreUploadQueue`). The Instance assigns title, tags, correspondent and document type after processing.
+**Entry points.** File picker and photos (`DocumentPicker`), share sheet and "Open with" (`ShareIntake` → `SharedFilesInbox`, on iOS also the Share Extension), and camera scan (`scan_capture.dart`). All of them end in `UploadEntry.enqueue(files)`, which queues the files at once and shows a Snackbar with a View action to the Uploads screen; there is no upload form (removed in #87). Shares that arrive before the app is connected wait in the inbox and are queued after connecting; signing out drops those still waiting. The intake deletes its copy of each file once that is queued or dropped. Watched Folders queue their files from the background run (`StoreUploadQueue`). The Instance assigns title, tags, correspondent and document type after processing.
 
 **Upload Library.** In the Built-in Archive with Libraries, each Account has an upload Library: Settings > *Upload Library*, "Instance default" (the default) or one of `Capabilities.uploadLibraries`. It is offered only when `Capabilities.canChooseUploadLibrary` (Built-in Archive, uploads allowed, at least two writable Libraries), and also while a chosen Library is no longer available, so another can be picked; never in Companion Mode or on Paperless-ngx. Uploads never ask. The choice is kept on the device per Account (`UploadLibraryStore`, id and name) and deleted on sign-out; nothing is stored on the Instance.
 
@@ -534,6 +534,7 @@ Groups: connection (Instance page with address, archive mode, version, user; dis
 | Instance URL + API Key | Keychain (`first_unlock_this_device`) / Android encrypted storage | Until disconnect; wiped on first launch after reinstall |
 | Thumbnails, Document files | `<cache dir>/instance_cache/` | Until cleared by OS or disconnect |
 | Handed-over shared file (at most one) | `<cache dir>/shared/` | Replaced on next hand-over; deleted on disconnect |
+| Copies of files shared into the app | Android `<cache dir>/shared_intake/`, iOS App Group container (`shared_intake/` once taken) | Until queued or dropped (also on sign-out); leftovers deleted on app start |
 | Chat history | `<support dir>/chat_history/<id>.json`, atomic write (tmp + rename), excluded from iCloud backup | Until deleted or disconnect |
 | Recent Searches (keyword, semantic; max 10 each) | Shared preferences `search_history_keyword` / `search_history_semantic` (suffixed with the Account id) | Until removed, cleared or disconnect |
 | Pending uploads (id + file name) | Shared preferences `pending_uploads` | Until processed or disconnect |

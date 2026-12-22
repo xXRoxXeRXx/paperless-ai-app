@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:paperless_ai/core/connection/connection_controller.dart';
+import 'package:paperless_ai/core/credentials/account.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/lock/device_authenticator.dart';
@@ -554,6 +557,130 @@ void main() {
     });
   });
 
+  group('DeviceShareIntake copies', () {
+    late Directory container;
+
+    setUp(() {
+      container = Directory.systemTemp.createTempSync('app_group_test');
+    });
+
+    tearDown(() {
+      if (container.existsSync()) container.deleteSync(recursive: true);
+    });
+
+    File write(String name, [String content = 'content']) =>
+        File('${container.path}/$name')
+          ..createSync(recursive: true)
+          ..writeAsStringSync(content);
+
+    SharedMediaFile shared(File file) =>
+        SharedMediaFile(path: file.path, type: SharedMediaType.file);
+
+    /// An intake that looks [later] than the files were written.
+    DeviceShareIntake intake({
+      List<SharedMediaFile> initial = const [],
+      Stream<List<SharedMediaFile>> stream = const Stream.empty(),
+      Duration later = Duration.zero,
+    }) => DeviceShareIntake(
+      getInitialMedia: () async => initial,
+      getMediaStream: () => stream,
+      reset: () async {},
+      sharedFilesRoot: () async => container.path,
+      now: () => DateTime.now().add(later),
+    );
+
+    List<String> filesLeft() => [
+      for (final entry in container.listSync(recursive: true))
+        if (entry is File) entry.uri.pathSegments.last,
+    ];
+
+    Future<String> read(UploadFile file) async => String.fromCharCodes([
+      await for (final chunk in file.openRead()) ...chunk,
+    ]);
+
+    test('release deletes the copy of each file, and only that', () async {
+      final shares = intake(
+        initial: [shared(write('A.pdf')), shared(write('B.pdf'))],
+      );
+      final batch = await shares.initialFiles();
+      expect(batch.files.map((f) => f.name), ['A.pdf', 'B.pdf']);
+
+      await shares.release([batch.files.first, batch.files.first]);
+
+      expect(filesLeft(), ['B.pdf']);
+    });
+
+    test('release leaves files it did not hand out alone', () async {
+      final other = write('Picked.pdf');
+
+      await intake().release([await UploadFile.fromPath(other.path)]);
+
+      expect(other.existsSync(), true);
+    });
+
+    test('a later share of the same name keeps its own copy', () async {
+      final stream = StreamController<List<SharedMediaFile>>();
+      addTearDown(stream.close);
+      final shares = intake(stream: stream.stream);
+      final batches = StreamIterator(shares.sharedFiles);
+      addTearDown(batches.cancel);
+
+      stream.add([shared(write('Scan.pdf', 'first'))]);
+      await batches.moveNext();
+      final first = batches.current.files.single;
+      stream.add([shared(write('Scan.pdf', 'second'))]);
+      await batches.moveNext();
+      final second = batches.current.files.single;
+
+      expect(await read(first), 'first');
+      await shares.release([first]);
+      expect(await read(second), 'second');
+    });
+
+    test('a file in a folder of the container is not taken', () async {
+      final preferences = write('Library/Preferences/group.plist');
+
+      final batch = await intake(initial: [shared(preferences)]).initialFiles();
+
+      expect(batch.files, isEmpty);
+      expect(batch.skipped, 1);
+      expect(preferences.existsSync(), true);
+    });
+
+    test('the app start deletes copies left over, but not the share that '
+        'started it nor what the system keeps there', () async {
+      write('Old.pdf');
+      write('${DeviceShareIntake.takenFolder}/x/Killed.pdf');
+      write('.com.apple.metadata.plist');
+      write('Library/Preferences/group.plist');
+      final waiting = write('Waiting.pdf', 'waiting');
+
+      final batch = await intake(
+        initial: [shared(waiting)],
+        later: const Duration(hours: 1),
+      ).initialFiles();
+
+      expect(await read(batch.files.single), 'waiting');
+      expect(
+        filesLeft(),
+        unorderedEquals([
+          '.com.apple.metadata.plist',
+          'group.plist',
+          'Waiting.pdf',
+        ]),
+      );
+    });
+
+    test('the app start keeps a copy written just now, which the extension '
+        'may still hand over', () async {
+      final fresh = write('Fresh.pdf');
+
+      await intake().initialFiles();
+
+      expect(fresh.existsSync(), true);
+    });
+  });
+
   testWidgets('a share where every file is unreadable reports how many were '
       'skipped', (tester) async {
     final instance = FakeInstance();
@@ -851,6 +978,56 @@ void main() {
       expect(intake.released, isEmpty);
     });
   });
+
+  for (final accounts in [1, 2]) {
+    testWidgets('signing out drops the files still waiting '
+        '($accounts on the device)', (tester) async {
+      final instance = FakeInstance();
+      final intake = FakeShareIntake();
+      final authenticator = FakeDeviceAuthenticator(succeeds: false);
+      final store = FakeCredentialStore(_credentials);
+      if (accounts == 2) {
+        await store.write(
+          AccountList(
+            accounts: [
+              Account(id: 'one', credentials: _credentials),
+              Account(id: 'two', credentials: _credentials),
+            ],
+            activeId: 'one',
+          ),
+        );
+      }
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        instance: instance,
+        store: store,
+        authenticator: authenticator,
+        preferences: await lockedPreferences(),
+        shareIntake: intake,
+      );
+      final letter = fakeUploadFile('Letter.pdf');
+      intake.share([letter]);
+      await tester.pumpAndSettle();
+      expect(intake.released, isEmpty);
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(MaterialApp)),
+      );
+      unawaited(
+        container.read(connectionControllerProvider.notifier).disconnect(),
+      );
+      await tester.pumpAndSettle();
+
+      expect(intake.released, [letter]);
+      authenticator.succeeds = true;
+      if (find.text('Unlock').evaluate().isNotEmpty) {
+        await tester.tap(find.text('Unlock'));
+        await tester.pumpAndSettle();
+      }
+      expect(instance.uploads, isEmpty);
+    });
+  }
 
   group('with the App Lock on', () {
     Future<void> unlock(WidgetTester tester) async {

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
@@ -40,15 +41,30 @@ abstract interface class ShareIntake {
 
 /// [ShareIntake] with the iOS Share Extension, through
 /// receive_sharing_intent. The extension has already copied each shared file
-/// into the App Group container; only a file inside it is taken, as any
-/// other path did not come from a share. Android uses [AndroidShareIntake].
+/// into the App Group container, under its own name; only a file directly in
+/// there is taken, as any other path did not come from a share. Android uses
+/// [AndroidShareIntake].
+///
+/// Each copy taken is moved into a folder of its own ([takenFolder]), so a
+/// later share of a file with the same name neither replaces it nor loses
+/// its own copy to [release]. Copies an earlier run left behind are deleted
+/// by [initialFiles].
 class DeviceShareIntake implements ShareIntake {
-  const DeviceShareIntake({
+  DeviceShareIntake({
     this._getInitialMedia,
     this._getMediaStream,
     this._reset,
     this._sharedFilesRoot,
+    this._now = DateTime.now,
   });
+
+  /// The folder in the App Group container that holds the copies taken.
+  @visibleForTesting
+  static const takenFolder = 'shared_intake';
+
+  /// How old a copy not taken must be to count as left behind: a younger
+  /// one may belong to a share the extension is just handing over.
+  static const _leftoverAge = Duration(minutes: 1);
 
   /// The App Group the app shares with its Share Extension
   /// (`Runner.entitlements`); receive_sharing_intent's default for the
@@ -59,6 +75,14 @@ class DeviceShareIntake implements ShareIntake {
   final Stream<List<SharedMediaFile>> Function()? _getMediaStream;
   final Future<void> Function()? _reset;
   final Future<String?> Function()? _sharedFilesRoot;
+  final DateTime Function() _now;
+
+  /// The copy each handed-out file was read from.
+  final _copies = Expando<String>('share copy');
+
+  /// Completes once the copies an earlier run had taken are deleted; none
+  /// is taken before.
+  late final Future<void> _earlierRunCleared = _clearEarlierRun();
 
   ReceiveSharingIntent get _plugin => ReceiveSharingIntent.instance;
 
@@ -67,19 +91,98 @@ class DeviceShareIntake implements ShareIntake {
     final shared = await (_getInitialMedia ?? _plugin.getInitialMedia)();
     // Marks the share as handled, so it does not come back on next start.
     unawaited((_reset ?? _plugin.reset)());
-    return _toSharedBatch(shared);
+    // Moves the copies of this share away before the rest is deleted.
+    final batch = await _toSharedBatch(shared);
+    await _earlierRunCleared;
+    await _deleteLeftovers();
+    return batch;
   }
 
   @override
   Stream<SharedBatch> get sharedFiles =>
       (_getMediaStream ?? _plugin.getMediaStream)().asyncMap(_toSharedBatch);
 
-  /// The Share Extension's copies are the plugin's to manage.
+  /// Deletes the folder of each file's copy.
   @override
-  Future<void> release(List<UploadFile> files) async {}
+  Future<void> release(List<UploadFile> files) async {
+    for (final file in files) {
+      final path = _copies[file];
+      if (path == null) continue;
+      _copies[file] = null;
+      try {
+        await File(path).parent.delete(recursive: true);
+      } on FileSystemException {
+        // Gone already; the next start clears whatever is left.
+      }
+    }
+  }
 
   static Future<String?> _defaultRoot() =>
       PathProviderFoundation().getContainerPath(appGroupIdentifier: appGroup);
+
+  /// The App Group container with links resolved; null when there is none.
+  Future<String?> _root() async {
+    try {
+      final root = await (_sharedFilesRoot ?? _defaultRoot)();
+      return root == null ? null : await Directory(root).resolveSymbolicLinks();
+    } on Exception {
+      return null;
+    }
+  }
+
+  Future<void> _clearEarlierRun() async {
+    final root = await _root();
+    if (root == null) return;
+    try {
+      await Directory('$root/$takenFolder').delete(recursive: true);
+    } on FileSystemException {
+      // Nothing was left, or the next start tries again.
+    }
+  }
+
+  /// Deletes the copies in the App Group container that no share took. They
+  /// lie directly in it; its folders and hidden files are the system's.
+  Future<void> _deleteLeftovers() async {
+    final root = await _root();
+    if (root == null) return;
+    final before = _now().subtract(_leftoverAge);
+    try {
+      await for (final entry in Directory(root).list(followLinks: false)) {
+        if (entry is! File || entry.uri.pathSegments.last.startsWith('.')) {
+          continue;
+        }
+        try {
+          // Not `modified`, which a copy keeps from the original.
+          if ((await entry.stat()).changed.isBefore(before)) {
+            await entry.delete();
+          }
+        } on FileSystemException {
+          // The next start tries again.
+        }
+      }
+    } on FileSystemException {
+      // The next start tries again.
+    }
+  }
+
+  /// Moves the copy at [path] into a folder of its own and returns its new
+  /// path. Throws a [FileSystemException] when it does not lie directly in
+  /// [root] or cannot be moved.
+  Future<String> _take(String path, String root) async {
+    final copy = File(await File(path).resolveSymbolicLinks());
+    if (copy.parent.path != root) {
+      throw const FileSystemException('Not a shared file');
+    }
+    final taken = await Directory('$root/$takenFolder').create();
+    final folder = await taken.createTemp();
+    try {
+      final name = copy.uri.pathSegments.last;
+      return (await copy.rename('${folder.path}/$name')).path;
+    } on FileSystemException {
+      await folder.delete(recursive: true);
+      rethrow;
+    }
+  }
 
   Future<SharedBatch> _toSharedBatch(List<SharedMediaFile> shared) async {
     final files = <UploadFile>[];
@@ -90,20 +193,21 @@ class DeviceShareIntake implements ShareIntake {
       if (!_isFile(file)) continue;
       if (!rootRead) {
         rootRead = true;
-        try {
-          root = await (_sharedFilesRoot ?? _defaultRoot)();
-        } on Exception {
-          root = null;
-        }
+        root = await _root();
+        await _earlierRunCleared;
       }
-      if (root == null || !await _isInside(file.path, root)) {
+      if (root == null) {
         skipped++;
         continue;
       }
       try {
-        files.add(
-          await UploadFile.fromPath(file.path, mimeType: _mimeTypeOf(file)),
+        final path = await _take(file.path, root);
+        final taken = await UploadFile.fromPath(
+          path,
+          mimeType: _mimeTypeOf(file),
         );
+        _copies[taken] = path;
+        files.add(taken);
       } on FileSystemException {
         skipped++;
       }
@@ -235,6 +339,5 @@ Future<bool> _isInside(String path, String root) async {
 
 /// The app's [ShareIntake]. Override in tests with a fake.
 final shareIntakeProvider = Provider<ShareIntake>(
-  (ref) =>
-      Platform.isAndroid ? AndroidShareIntake() : const DeviceShareIntake(),
+  (ref) => Platform.isAndroid ? AndroidShareIntake() : DeviceShareIntake(),
 );

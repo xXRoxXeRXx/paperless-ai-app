@@ -40,6 +40,7 @@ No `AppGroupId` key and no `CUSTOM_GROUP_ID` build setting are needed: the plugi
 - Photos: the photo arrives as `.jpg`, not `.heic`.
 - Share a text or a link, a text selection, and a page from Safari: Paperless-AI is not offered.
 - Share before connecting to an Instance: the files wait and open in the upload form after connecting.
+- After the uploads, download the app's containers (Xcode > Devices and Simulators; on a simulator `xcrun simctl get_app_container booted io.github.xxroxxerxx.paperlessAi groups`): the App Group container holds none of the shared files. Share a file while the app is locked, unlock: it still uploads. The Widget still shows its buttons.
 
 ## Open point
 

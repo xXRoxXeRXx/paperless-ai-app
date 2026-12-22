@@ -21,7 +21,7 @@ import 'upload_entry.dart';
 /// its Capabilities are being detected. Without the upload Capability the
 /// files are dropped and the user is told why. While the app lock holds,
 /// or before it is known whether it holds, shares wait until the owner
-/// unlocks.
+/// unlocks. Signing out drops the shares still waiting.
 class SharedFilesInbox {
   SharedFilesInbox(this._ref) : _intake = _ref.read(shareIntakeProvider) {
     _subscription = _intake.sharedFiles.listen(_receive, onError: _onError);
@@ -29,6 +29,10 @@ class SharedFilesInbox {
 
     final router = _ref.read(routerProvider);
     router.routerDelegate.addListener(_deliverLater);
+    _ref.listen<ConnectionStatus?>(
+      connectionControllerProvider.select((c) => c.value),
+      _dropOnSignOut,
+    );
     _ref.listen(capabilitiesProvider, (_, _) => _deliverLater());
     _ref.listen(appLockControllerProvider, (_, _) => _deliverLater());
     _ref.onDispose(() {
@@ -72,6 +76,17 @@ class SharedFilesInbox {
   /// dropped.
   void _release(List<UploadFile> files) {
     if (files.isNotEmpty) unawaited(_intake.release(files));
+  }
+
+  /// Drops the waiting files when the Account that was active is signed
+  /// out of: they must not reach the next one.
+  void _dropOnSignOut(ConnectionStatus? previous, ConnectionStatus? next) {
+    if (previous is! Connected || _waiting.isEmpty) return;
+    final id = previous.account.id;
+    if (next is Connected && next.accounts.any((a) => a.id == id)) return;
+    final files = List.of(_waiting);
+    _waiting.clear();
+    _release(files);
   }
 
   void _onError(Object error, StackTrace _) {
