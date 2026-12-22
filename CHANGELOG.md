@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Files from a Watched Folder no longer end up in the wrong Account when you switch Accounts or sign out while the folder is still being read. They are left alone and the next sync of the Account the folder belongs to uploads them (#296).
+- The app no longer keeps sending requests to a Paperless-ngx Instance that refuses to tell what your Account may do, for example after a permission change or a new proxy rule. It asks once and lets you check again (#292).
 
 ## [0.16.0] - 2026-12-22
 

@@ -81,9 +81,17 @@ class PaperlessNgxAuth {
   /// `GET /api/ui_settings/`: the user behind the client's API Token with
   /// their permissions, and the release the Instance runs. Parsed
   /// defensively: anything but a list of strings counts as no permission.
-  /// Throws as [fetchUser] does.
-  Future<PaperlessNgxProfile> fetchProfile({bool quiet = false}) async {
-    final json = await _client.getJson('/api/ui_settings/', quiet: quiet);
+  /// Throws as [fetchUser] does. [quiet] and [announcePermissionErrors] are
+  /// those of [PaperlessNgxClient.getJson].
+  Future<PaperlessNgxProfile> fetchProfile({
+    bool quiet = false,
+    bool announcePermissionErrors = true,
+  }) async {
+    final json = await _client.getJson(
+      '/api/ui_settings/',
+      quiet: quiet,
+      announcePermissionErrors: announcePermissionErrors,
+    );
     final user = json is Map ? json['user'] : null;
     final username = user is Map ? user['username'] : null;
     if (username is! String || username.isEmpty) {

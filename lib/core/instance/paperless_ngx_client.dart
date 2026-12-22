@@ -101,12 +101,20 @@ class PaperlessNgxClient {
   /// `GET` a JSON resource. Returns the decoded body.
   ///
   /// A [quiet] request does not announce permission errors on
-  /// [permissionErrors].
+  /// [permissionErrors], nor does it log its errors. Without
+  /// [announcePermissionErrors] they are still logged.
   Future<Object?> getJson(
     String path, {
     Map<String, String>? query,
     bool quiet = false,
-  }) => _transport.send('GET', path, query: query, quiet: quiet);
+    bool announcePermissionErrors = true,
+  }) => _transport.send(
+    'GET',
+    path,
+    query: query,
+    quiet: quiet,
+    announcePermissionErrors: announcePermissionErrors,
+  );
 
   /// The largest `page_size` Paperless-ngx accepts.
   static const maxPageSize = 100000;

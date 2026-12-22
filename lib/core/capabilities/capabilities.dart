@@ -834,8 +834,14 @@ Future<Capabilities> detectCapabilities(InstanceClient client) async {
 }
 
 /// Detects the Capabilities of a Paperless-ngx Instance for [client].
+///
+/// A refusal is logged but not announced as a permission error:
+/// [CapabilitiesController] would detect again, without end.
 Future<Capabilities> detectNgxCapabilities(PaperlessNgxClient client) async =>
-    Capabilities.deriveNgx(await PaperlessNgxAuth(client).fetchProfile());
+    Capabilities.deriveNgx(
+      await PaperlessNgxAuth(client)
+          .fetchProfile(announcePermissionErrors: false),
+    );
 
 /// Reads [capabilitiesProvider] past the Capabilities it still holds of
 /// the previous connection, such as the Account switched from, while

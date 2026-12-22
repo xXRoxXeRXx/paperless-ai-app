@@ -23,6 +23,7 @@ import 'package:paperless_ai/features/shortcuts/presentation/app_shortcuts_scope
 import 'package:paperless_ai/features/trash/data/paperless_ngx/paperless_ngx_trash_repository.dart';
 import 'package:paperless_ai/features/trash/data/trash_repository.dart';
 
+import '../../support/fake_app_log_store.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_ngx_instance.dart';
 import '../../support/test_container.dart';
@@ -578,6 +579,34 @@ void main() {
       expect(after!.canRead, isTrue);
     },
   );
+
+  test('a refused ui_settings fails detection once and is logged '
+      '(#292)', () async {
+    final logs = FakeAppLogStore();
+    final container = testContainer(
+      httpAdapter: ngx,
+      store: FakeCredentialStore(credentials),
+      logs: logs,
+    );
+    await capabilitiesOnStart(container);
+    ngx.requests.clear();
+    ngx.failRequest = (r) => r.uri.path == '/api/ui_settings/' ? 403 : null;
+
+    await expectLater(
+      container.read(capabilitiesProvider.notifier).recheck(),
+      throwsA(isA<ForbiddenError>()),
+    );
+    // Long enough for a detection that restarts itself to do so.
+    for (var i = 0; i < 10; i++) {
+      await pumpEventQueue();
+    }
+
+    expect(profileReads(), 1);
+    expect(container.read(capabilitiesProvider).detectionFailed, isTrue);
+    expect((await logs.readAll()).map((e) => e.message), [
+      'GET /api/ui_settings/ failed (ForbiddenError)',
+    ]);
+  });
 
   test('Calendar and the Paperless-AI-only repositories are null; Chat, '
       'Notes, Share Links and Trash have their own', () async {

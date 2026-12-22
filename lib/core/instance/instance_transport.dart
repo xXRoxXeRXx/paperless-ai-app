@@ -168,19 +168,22 @@ class InstanceTransport {
       _onError;
 
   /// A JSON request: [body] sent as JSON, the decoded JSON answer
-  /// returned. A [quiet] request does not announce its errors.
+  /// returned. A [quiet] request does not announce its errors; without
+  /// [announcePermissionErrors] they reach the error listener only.
   Future<Object?> send(
     String method,
     String path, {
     Map<String, String>? query,
     Object? body,
     bool quiet = false,
+    bool announcePermissionErrors = true,
   }) => guard(
     () async =>
         checkedJson(await call<String>(method, path, query: query, body: body)),
     method: method,
     path: path,
     quiet: quiet,
+    announcePermissionErrors: announcePermissionErrors,
   );
 
   /// `DELETE` a resource. Accepts any 2xx answer, with or without a body.
@@ -438,18 +441,21 @@ class InstanceTransport {
   }
 
   /// Runs [request]; unless it is [quiet], reports an [InstanceError] to
-  /// the error listener and a permission error on [permissionErrors].
+  /// the error listener and, with [announcePermissionErrors], a permission
+  /// error on [permissionErrors].
   Future<T> guard<T>(
     Future<T> Function() request, {
     required String method,
     required String path,
     bool quiet = false,
+    bool announcePermissionErrors = true,
   }) async {
     try {
       return await request();
     } on InstanceError catch (e) {
       if (!quiet) _onError?.call(method, path, e);
       if (!quiet &&
+          announcePermissionErrors &&
           _protocol.isPermissionError(e) &&
           !_permissionErrors.isClosed) {
         _permissionErrors.add(e);
