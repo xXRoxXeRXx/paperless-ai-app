@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -328,6 +329,107 @@ class InstanceTransport {
     method: 'POST',
     path: path,
   );
+
+  /// `POST` a JSON [body] and receive a `text/event-stream` answer: its text
+  /// as it arrives, in network-sized chunks (multi-byte characters are
+  /// never split). [idleTimeout] is how long the Instance may stay silent.
+  ///
+  /// An error answer before the stream starts is emitted as its
+  /// [InstanceError] ([errorOfText] first, for one that is not JSON); so is
+  /// a connection failure while streaming. Cancelling the subscription
+  /// closes the connection, which stops the Instance from answering
+  /// further.
+  Stream<String> eventStream(
+    String path,
+    Object? body, {
+    Map<String, Object?>? headers,
+    required Duration idleTimeout,
+    InstanceError? Function(int status, String text)? errorOfText,
+  }) {
+    final cancel = CancelToken();
+    // Set when the listener stops, as opposed to the client cancelling
+    // [cancel] itself to close an answer it rejects.
+    var stopped = false;
+    StreamSubscription<String>? subscription;
+    late final StreamController<String> out;
+
+    Future<void> start() async {
+      try {
+        final response = await guard(
+          () async {
+            final response = await call<ResponseBody>(
+              'POST',
+              path,
+              body: body,
+              responseType: ResponseType.stream,
+              headers: headers,
+              receiveTimeout: idleTimeout,
+              cancelToken: cancel,
+            );
+            final status = response.statusCode ?? 0;
+            if (!parser.isSuccessStatus(status)) {
+              final text = await parser.readErrorText(response.data);
+              if (text != null) {
+                if (errorOfText?.call(status, text) case final error?) {
+                  throw error;
+                }
+              }
+              expectSuccess(response, text);
+            }
+            final contentType = response.headers.value(
+              Headers.contentTypeHeader,
+            );
+            if (!(contentType?.contains('text/event-stream') ?? false)) {
+              // Close the connection: the answer is never read.
+              cancel.cancel();
+              throw const NotPaperlessAiError();
+            }
+            return response;
+          },
+          method: 'POST',
+          path: path,
+        );
+        if (stopped) {
+          // Stopped while waiting for the answer: close it unread.
+          await response.data?.stream.listen(null).cancel();
+          await out.close();
+          return;
+        }
+        subscription = utf8.decoder
+            .bind(response.data!.stream)
+            .listen(
+              out.add,
+              onError: (Object e, StackTrace s) {
+                out.addError(
+                  e is DioException
+                      ? parser.mapDioException(e)
+                      : const UnreachableError(),
+                  s,
+                );
+                // cancelOnError ends the subscription without onDone.
+                out.close();
+              },
+              onDone: out.close,
+              cancelOnError: true,
+            );
+      } on Object catch (e, s) {
+        if (!stopped) out.addError(e, s);
+        await out.close();
+      }
+    }
+
+    out = StreamController<String>(
+      onListen: start,
+      onPause: () => subscription?.pause(),
+      onResume: () => subscription?.resume(),
+      onCancel: () async {
+        stopped = true;
+        cancel.cancel();
+        await subscription?.cancel();
+      },
+    );
+    return out.stream;
+  }
 
   /// Releases the connection pool.
   void close() {

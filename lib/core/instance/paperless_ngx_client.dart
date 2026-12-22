@@ -15,6 +15,7 @@ import 'paperless_ngx_errors.dart';
 
 export 'paperless_ngx_errors.dart'
     show
+        paperlessNgxAiDisabledMessage,
         paperlessNgxApiVersion,
         paperlessNgxMinimumVersion,
         paperlessNgxNewestApiVersion;
@@ -92,8 +93,8 @@ class PaperlessNgxClient {
   /// header, such as `2.20.0`; null before any answer carried it.
   String? get instanceVersion => _protocol.instanceVersion;
 
-  /// Every [ForbiddenError] a request ran into, except those of quiet
-  /// requests. The Capabilities listen here to re-check what the user may
+  /// Every [ForbiddenError], and every refusal because AI is switched off, a
+  /// request ran into, except those of quiet requests. The Capabilities listen here to re-check what the user may
   /// do.
   Stream<InstanceError> get permissionErrors => _transport.permissionErrors;
 
@@ -180,6 +181,33 @@ class PaperlessNgxClient {
   /// [quiet].
   Future<Object?> postJson(String path, Object? body, {bool quiet = false}) =>
       _transport.send('POST', path, body: body, quiet: quiet);
+
+  /// How long the Instance may stay silent while it answers a chat
+  /// question. It sends no keep-alive, and a language model on a home
+  /// server may think for minutes before its first word.
+  static const chatIdleTimeout = Duration(minutes: 5);
+
+  /// `POST` a JSON body and receive the streamed text of a chat answer; see
+  /// [InstanceTransport.eventStream].
+  ///
+  /// `Accept` stays the JSON one of every request: the endpoint refuses
+  /// `text/event-stream` (406), though that is what it answers with. Its
+  /// own refusals are plain text rather than JSON: a [BadRequestError] with
+  /// that text as its message.
+  Stream<String> postForTextStream(String path, Object? body) =>
+      _transport.eventStream(
+        path,
+        body,
+        idleTimeout: chatIdleTimeout,
+        errorOfText: (status, text) {
+          final message = text.trim();
+          return status == 400 &&
+                  message.isNotEmpty &&
+                  !message.startsWith(RegExp(r'[<{\[]'))
+              ? BadRequestError(statusCode: status, message: message)
+              : null;
+        },
+      );
 
   /// `PATCH` a JSON body. Returns the decoded body. See [getJson] for
   /// [quiet].
@@ -328,5 +356,9 @@ class _PaperlessNgxProtocol extends InstanceProtocol {
   );
 
   @override
-  bool isPermissionError(InstanceError error) => error is ForbiddenError;
+  bool isPermissionError(InstanceError error) => switch (error) {
+    ForbiddenError() => true,
+    BadRequestError(message: paperlessNgxAiDisabledMessage) => true,
+    _ => false,
+  };
 }

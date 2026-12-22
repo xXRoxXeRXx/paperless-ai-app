@@ -76,7 +76,8 @@ The app also connects directly to a Paperless-ngx server, without Paperless-AI i
 | **Notes, Share Links & Trash** | Supported, including the app-wide *Share links* overview; Trash restore and delete |
 | **ZIP download** | Supported, without a limit on the number of Documents |
 | **Uploads** | File picker, scanner and share intake through the persistent queue, with Processing Status tracking |
-| **Not available** | Archive Chat, Document Chat, semantic search, Calendar and Libraries (these need Paperless-AI); their tabs and entries are hidden |
+| **With AI switched on (3.x)** | Archive Chat and Document Chat; each question stands alone, without filters |
+| **Not available** | Semantic search, Calendar and Libraries (these need Paperless-AI); their tabs and entries are hidden |
 
 #### Single sign-on on Paperless-ngx
 

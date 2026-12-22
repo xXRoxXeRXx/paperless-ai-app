@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:paperless_ai/core/capabilities/capabilities.dart'
+    show capabilitiesProvider;
 import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
@@ -46,12 +50,16 @@ FakeCredentialStore _store(String active) => FakeCredentialStore()
     activeId: active,
   );
 
-Future<void> _pump(WidgetTester tester, {String active = 'ngx'}) => pumpTestApp(
+Future<void> _pump(
+  WidgetTester tester, {
+  String active = 'ngx',
+  FakeNgxInstance? ngx,
+}) => pumpTestApp(
   tester,
   locale: const Locale('en'),
   httpAdapter: HostRoutingAdapter({
     Uri.parse(FakeInstance.baseUrl).host: FakeInstance(),
-    Uri.parse(FakeNgxInstance.baseUrl).host: FakeNgxInstance(),
+    Uri.parse(FakeNgxInstance.baseUrl).host: ngx ?? FakeNgxInstance(),
   }),
   store: _store(active),
 );
@@ -80,6 +88,121 @@ void main() {
     final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
     expect(bar.selectedIndex, 1);
     expect(bar.destinations, hasLength(4));
+  });
+
+  group('with AI switched on, Paperless-ngx', () {
+    FakeNgxInstance withAi() =>
+        FakeNgxInstance()..uiSettings = {'ai_enabled': true};
+
+    testWidgets('shows Chat in the last place and Share links in the '
+        'navigation menu', (tester) async {
+      await _pump(tester, ngx: withAi());
+
+      final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+      expect(bar.destinations, hasLength(4));
+      for (final tab in ['Overview', 'Documents', 'Metadata', 'Chat']) {
+        expect(appShellTab(tab), findsOneWidget);
+      }
+      expect(appShellTab('Share links'), findsNothing);
+
+      await openTab(tester, 'Chat');
+      expect(find.byType(ArchiveChatScreen), findsOneWidget);
+      expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        3,
+      );
+      await tester.tap(find.byTooltip('Open navigation menu'));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(AppModalNavigationRail),
+          matching: find.text('Share links'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('shows the recent chats on the Overview', (tester) async {
+      await _pump(tester, ngx: withAi());
+      expect(find.byType(RecentChats), findsOneWidget);
+    });
+
+    Future<void> recheck(WidgetTester tester) async {
+      unawaited(
+        _container(tester)
+            .read(capabilitiesProvider.notifier)
+            .recheck()
+            .catchError((_) {}),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('keeps the Chat tab when detection fails', (tester) async {
+      final ngx = withAi();
+      await _pump(tester, ngx: ngx);
+      await openTab(tester, 'Chat');
+
+      ngx.networkFailure = FakeNetworkFailure.timeout;
+      await recheck(tester);
+
+      expect(find.byType(ArchiveChatScreen), findsOneWidget);
+      await openTab(tester, 'Overview');
+      expect(appShellTab('Chat'), findsOneWidget);
+    });
+
+    testWidgets('shows Chat from the start once it was available, also '
+        'offline', (tester) async {
+      final ngx = withAi()..networkFailure = FakeNetworkFailure.unreachable;
+      final account = _ngxAccount.withSession(
+        _ngxAccount.credentials,
+        username: _ngxAccount.username,
+        displayName: _ngxAccount.displayName,
+        hasChat: true,
+      );
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        httpAdapter: ngx,
+        store: FakeCredentialStore()
+          ..accounts = AccountList(accounts: [account], activeId: 'ngx'),
+      );
+      expect(appShellTab('Chat'), findsOneWidget);
+    });
+
+    testWidgets('keeps the open Chat tab, saying why, until it is left when '
+        'AI is switched off', (tester) async {
+      final ngx = withAi();
+      await _pump(tester, ngx: ngx);
+      await openTab(tester, 'Chat');
+
+      ngx.uiSettings = {'ai_enabled': false};
+      await recheck(tester);
+      expect(find.byType(ArchiveChatScreen), findsOneWidget);
+      expect(
+        find.text('Chat is switched off on this Instance.'),
+        findsOneWidget,
+      );
+
+      await openTab(tester, 'Overview');
+      expect(appShellTab('Chat'), findsNothing);
+      expect(appShellTab('Share links'), findsOneWidget);
+    });
+
+    testWidgets('keeps the open Share links tab until it is left when AI is '
+        'found', (tester) async {
+      final ngx = FakeNgxInstance();
+      await _pump(tester, ngx: ngx);
+      await openTab(tester, 'Share links');
+
+      ngx.uiSettings = {'ai_enabled': true};
+      await recheck(tester);
+      expect(find.byType(ShareLinksOverviewScreen), findsOneWidget);
+      expect(appShellTab('Share links'), findsOneWidget);
+
+      await openTab(tester, 'Overview');
+      expect(appShellTab('Chat'), findsOneWidget);
+      expect(appShellTab('Share links'), findsNothing);
+    });
   });
 
   testWidgets('the Metadata and Share links tabs lead with the menu button '
@@ -228,10 +351,8 @@ void main() {
     expect(find.text('Version'), findsOneWidget);
     expect(find.text('2.20.0'), findsOneWidget);
     expect(find.text('Archive mode'), findsNothing);
-    expect(
-      find.text('Not available for Paperless-ngx'),
-      findsAtLeastNWidgets(3),
-    );
+    expect(find.text('Not available for Paperless-ngx'), findsOneWidget);
+    expect(find.text('Disabled on Instance'), findsNWidgets(2));
   });
 
   testWidgets('the Instance Type is translated to German', (tester) async {

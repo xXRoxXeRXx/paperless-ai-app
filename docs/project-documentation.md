@@ -383,7 +383,6 @@ Each function gets an `Access` value: `available`, `missingPermission`, `disable
 | `canDelete` / `canDeleteDocument(libraryId)` | `delete` scope; with Libraries also write access (editor/owner/admin) to that Library |
 | `documentChat` | `chat` scope; on Paperless-ngx as `archiveChat` |
 | `archiveChat` | `chat` scope **and** `features.rag` on the Instance; on Paperless-ngx `settings.ai_enabled` of `GET /api/ui_settings/` (absent counts as off) **and** `view_document` |
-| `archiveChatInApp` / `documentChatInApp` | The two above where the app has chat for the Instance Type (`InstanceType.hasChatInApp`, Paperless-AI only so far), else `unsupportedByInstanceType`; entry points follow these |
 | `aiSuggestions` | Paperless-ngx only: `settings.ai_enabled` **and** `change_document`. No entry point yet |
 | `upload` | `upload` scope; with Libraries at least one writable Library |
 | `calendar` | `read` scope **and** `features.calendar` |
@@ -471,10 +470,12 @@ The first tab. A floating search app bar (a full-width `OverviewSearch` with the
 | Event | Meaning |
 |---|---|
 | `ChatStatus(message)` | Transient progress text ("Searching…"), replaced by the next status or the answer |
-| `ChatSources([...])` | Archive Chat only, once before the text: cited Documents with number, title, snippet, score |
+| `ChatSources([...])` | Archive Chat only, once before the text (Paperless-ngx: after it): cited Documents with number, title, snippet, score |
 | `ChatDelta(text)` | Next piece of the answer (Markdown) |
 | `ChatDone` | Answer complete |
 | `ChatStreamError(message)` | Instance failed while answering (free text) |
+
+**Paperless-ngx (3.x with AI on).** `ChatRepository` has one implementation per Instance Type. `PaperlessNgxChatRepository` sends every question to `POST /api/documents/chat/` as `{q, document_id?}`. The endpoint knows neither earlier turns nor filters (`answersFollowUps` and `hasFilters` are false: the chat says that each question stands alone, and the filters are hidden). It answers with `text/event-stream` but refuses that in `Accept` (406), so the JSON `Accept` of every request stays. The body is bare Markdown without event framing, ending in `\n\n__PAPERLESS_CHAT_METADATA__{"references":[{"id","title"}]}` when there are references; `parsePaperlessNgxChat` splits it, also when the delimiter is cut across chunks, and turns the two fixed "Sorry, …" texts into a `ChatStreamError`. It sends no keep-alive, so 5 minutes of silence are allowed. Its Sources have no passage and are not cited in the text by number (`ChatSource.citedInText` false): tapping one opens the Document at once. Document Chat leaves out the reference to its own Document. A refusal because AI is switched off re-checks the Capabilities, and questions are limited to 4000 characters (`maxQuestionLength`). Whether chat was available is remembered as `Account.hasChat`, which decides on the Chat tab; saved chats stay readable from the Overview without it.
 
 **Controllers.** `ChatController` (abstract) holds one conversation: ask, stop (cancels the stream → closes the connection), regenerate the latest answer, load/continue from history. Up to `ChatRepository.maxHistory` (50) earlier successful turns are sent with each question. `ArchiveChatController` adds filters (date range, correspondent, document type — no tags, the endpoint does not support them); `DocumentChatController` is a `NotifierProvider.family` keyed by Document id and not disposed when unwatched, so returning to a Document continues its conversation.
 

@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:paperless_ai/features/chat/data/chat_event.dart';
+import 'package:paperless_ai/features/chat/presentation/chat_message_actions.dart';
+import 'package:paperless_ai/l10n/generated/app_localizations.dart';
 
 import '../../support/archive_chat.dart';
 import '../../support/fake_chat_history_store.dart';
@@ -418,4 +421,29 @@ void main() {
       expect(share.sharedTexts, [expected]);
     },
   );
+
+  testWidgets('Sources the text does not cite by number are listed without '
+      'one', (tester) async {
+    late String text;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) {
+            text = formatChatAnswerForExport(context, 'Paid [1].', const [
+              ChatSource(
+                number: 1,
+                documentId: 8,
+                title: 'Water bill',
+                citedInText: false,
+              ),
+            ]);
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    expect(text, 'Paid [1].\n\nSources:\n• Water bill');
+  });
 }

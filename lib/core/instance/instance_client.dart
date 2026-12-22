@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -235,87 +234,13 @@ class InstanceClient {
   /// [postJson]; so is a connection failure while streaming. Cancelling the
   /// subscription closes the connection, which stops the Instance from
   /// answering further.
-  Stream<String> postEventStream(String path, Object? body) {
-    final cancel = CancelToken();
-    // Set when the listener stops, as opposed to the client cancelling
-    // [cancel] itself to close an answer it rejects.
-    var stopped = false;
-    StreamSubscription<String>? subscription;
-    late final StreamController<String> out;
-
-    Future<void> start() async {
-      try {
-        final response = await _transport.guard(
-          () async {
-            final response = await _transport.call<ResponseBody>(
-              'POST',
-              path,
-              body: body,
-              responseType: ResponseType.stream,
-              headers: {'accept': 'text/event-stream'},
-              receiveTimeout: eventStreamIdleTimeout,
-              cancelToken: cancel,
-            );
-            if (!parser.isSuccessStatus(response.statusCode ?? 0)) {
-              _transport.expectSuccess(
-                response,
-                await parser.readErrorText(response.data),
-              );
-            }
-            final contentType = response.headers.value(
-              Headers.contentTypeHeader,
-            );
-            if (!(contentType?.contains('text/event-stream') ?? false)) {
-              // Close the connection: the answer is never read.
-              cancel.cancel();
-              throw const NotPaperlessAiError();
-            }
-            return response;
-          },
-          method: 'POST',
-          path: path,
-        );
-        if (stopped) {
-          // Stopped while waiting for the answer: close it unread.
-          await response.data?.stream.listen(null).cancel();
-          await out.close();
-          return;
-        }
-        subscription = utf8.decoder
-            .bind(response.data!.stream)
-            .listen(
-              out.add,
-              onError: (Object e, StackTrace s) {
-                out.addError(
-                  e is DioException
-                      ? parser.mapDioException(e)
-                      : const UnreachableError(),
-                  s,
-                );
-                // cancelOnError ends the subscription without onDone.
-                out.close();
-              },
-              onDone: out.close,
-              cancelOnError: true,
-            );
-      } on Object catch (e, s) {
-        if (!stopped) out.addError(e, s);
-        await out.close();
-      }
-    }
-
-    out = StreamController<String>(
-      onListen: start,
-      onPause: () => subscription?.pause(),
-      onResume: () => subscription?.resume(),
-      onCancel: () async {
-        stopped = true;
-        cancel.cancel();
-        await subscription?.cancel();
-      },
-    );
-    return out.stream;
-  }
+  Stream<String> postEventStream(String path, Object? body) =>
+      _transport.eventStream(
+        path,
+        body,
+        headers: {'accept': 'text/event-stream'},
+        idleTimeout: eventStreamIdleTimeout,
+      );
 
   /// Releases the connection pool.
   void close() => _transport.close();

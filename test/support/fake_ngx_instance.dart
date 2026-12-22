@@ -1182,6 +1182,12 @@ class FakeNgxInstance implements HttpClientAdapter {
     ),
     _NgxRoute(
       'POST',
+      r'/api/documents/chat/',
+      'view_document',
+      (f, o, m, u) => f._chat(o),
+    ),
+    _NgxRoute(
+      'POST',
       r'/api/documents/bulk_download/',
       'view_document',
       (f, o, m, u) => f._bulkDownload(o),
@@ -1647,6 +1653,75 @@ class FakeNgxInstance implements HttpClientAdapter {
         if (n.id != id) n,
     ];
     return _notes(d);
+  }
+
+  /// The answer `POST /api/documents/chat/` streams, one network chunk per
+  /// entry, when [chatStream] is null.
+  List<String> chatChunks = ['You paid 40 EUR.'];
+
+  /// When set, a chat answer streams the chunks the test adds here and ends
+  /// when the test closes it.
+  StreamController<String>? chatStream;
+
+  /// How many chat answers the app cancelled before they ended.
+  int chatCancellations = 0;
+
+  /// The JSON bodies of the chat questions, in order.
+  final List<Map<String, Object?>> chatQuestions = [];
+
+  /// `POST /api/documents/chat/`: its refusals are plain text sent as HTML,
+  /// and its stream carries bare text without event framing. Only JSON can
+  /// be negotiated, so `Accept: text/event-stream` is refused.
+  ResponseBody _chat(RequestOptions options) {
+    if (!(_header(options, 'accept') ?? '').contains('application/json')) {
+      return _json(406, {
+        'detail': 'Could not satisfy the request Accept header.',
+      });
+    }
+    if (uiSettings['ai_enabled'] != true) {
+      return _html(400, 'AI is required for this feature');
+    }
+    final body = _jsonBody(options);
+    chatQuestions.add(body);
+    if ((body['q'] as String).length > 4000) {
+      return _json(400, {
+        'q': ['Ensure this field has no more than 4000 characters.'],
+      });
+    }
+    if (body['document_id'] case final int id) {
+      final document = documents.where((d) => d.id == id).firstOrNull;
+      if (document == null) return _html(400, 'Document not found');
+      if (!document.userCanView) return _html(403, 'Insufficient permissions');
+    }
+    final chunks = chatStream?.stream ?? Stream.fromIterable(chatChunks);
+    var ended = false;
+    late final StreamController<Uint8List> out;
+    out = StreamController<Uint8List>(
+      onListen: () {
+        final subscription = chunks.listen(
+          (text) => out.add(utf8.encode(text)),
+          onError: (Object error, StackTrace stack) {
+            ended = true;
+            out.addError(error, stack);
+          },
+          onDone: () {
+            ended = true;
+            out.close();
+          },
+        );
+        out.onCancel = () {
+          if (!ended) chatCancellations++;
+          return subscription.cancel();
+        };
+      },
+    );
+    return ResponseBody(
+      out.stream,
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['text/event-stream'],
+      },
+    );
   }
 
   /// The bytes `POST /api/documents/bulk_download/` sends when

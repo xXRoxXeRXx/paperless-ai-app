@@ -15,7 +15,7 @@ import 'chat_unavailable_view.dart';
 /// detail screen. Its conversation stays when the screen closes, so coming
 /// back continues it. Explains instead of offering the chat when the
 /// Capabilities lack it (for example after the key lost the chat
-/// permission).
+/// permission), unless there is a conversation to read.
 class DocumentChatScreen extends ConsumerWidget {
   const DocumentChatScreen({super.key, required this.documentId});
 
@@ -28,7 +28,10 @@ class DocumentChatScreen extends ConsumerWidget {
     final title = ref.watch(documentDetailProvider(documentId)).value?.title;
     final unavailable = chatUnavailableReason(
       l10n,
-      ref.watch(capabilitiesProvider).current?.documentChatInApp,
+      ref.watch(capabilitiesProvider).current?.documentChat,
+    );
+    final readable = ref.watch(
+      documentChatProvider(documentId).select((chat) => chat.hasAnswer),
     );
 
     return Scaffold(
@@ -55,13 +58,14 @@ class DocumentChatScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: unavailable != null
+      body: unavailable != null && !readable
           ? ChatUnavailableView(
               title: l10n.chatDocumentTitle,
               reason: unavailable,
             )
           : ChatConversationView(
               chat: documentChatProvider(documentId),
+              unavailable: unavailable,
               emptyTitle: l10n.chatDocumentEmptyTitle,
               emptyMessage: l10n.chatDocumentEmptyBody,
               starterPrompts: [

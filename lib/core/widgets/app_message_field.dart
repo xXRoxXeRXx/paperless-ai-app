@@ -23,6 +23,8 @@ class AppMessageField extends StatefulWidget {
     required this.busy,
     required this.onSend,
     required this.onStop,
+    this.maxLength,
+    this.tooLongText,
   });
 
   final String hint;
@@ -37,6 +39,11 @@ class AppMessageField extends StatefulWidget {
 
   /// The user tapped stop while [busy].
   final VoidCallback onStop;
+
+  /// How many characters a message may have. A longer one cannot be sent and
+  /// stays in the field, with [tooLongText] of its length under the pill.
+  final int? maxLength;
+  final String Function(int length)? tooLongText;
 
   @override
   State<AppMessageField> createState() => _AppMessageFieldState();
@@ -64,9 +71,15 @@ class _AppMessageFieldState extends State<AppMessageField>
   @override
   void didChangeMetrics() => setState(() {});
 
+  /// The length of [text] as it would be sent, when that is too long.
+  int? _excessLength(String text) {
+    final length = text.trim().runes.length;
+    return length > (widget.maxLength ?? length) ? length : null;
+  }
+
   void _send() {
     final text = _controller.text.trim();
-    if (text.isEmpty || widget.busy) return;
+    if (text.isEmpty || widget.busy || _excessLength(text) != null) return;
     _controller.clear();
     widget.onSend(text);
   }
@@ -82,7 +95,7 @@ class _AppMessageFieldState extends State<AppMessageField>
     final maxHeight = math.max(AppSizeTokens.searchBar, visibleHeight / 3);
     // The app's input theme outlines text fields; inside the pill
     // the field must stay plain, as in the search bar.
-    return Theme(
+    final pill = Theme(
       data: theme.copyWith(
         inputDecorationTheme: const InputDecorationThemeData(),
       ),
@@ -140,7 +153,9 @@ class _AppMessageFieldState extends State<AppMessageField>
                     : ValueListenableBuilder<TextEditingValue>(
                         valueListenable: _controller,
                         builder: (context, value, _) {
-                          final canSend = value.text.trim().isNotEmpty;
+                          final canSend =
+                              value.text.trim().isNotEmpty &&
+                              _excessLength(value.text) == null;
                           return AppIconButton.filled(
                             icon: Icons.arrow_upward,
                             tooltip: widget.sendTooltip,
@@ -153,6 +168,36 @@ class _AppMessageFieldState extends State<AppMessageField>
           ),
         ),
       ),
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        pill,
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _controller,
+          builder: (context, value, _) {
+            final length = _excessLength(value.text);
+            final message = length == null
+                ? null
+                : widget.tooLongText?.call(length);
+            if (message == null) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.only(
+                top: AppSpacingTokens.xs,
+                left: AppSpacingTokens.md,
+                right: AppSpacingTokens.md,
+              ),
+              child: Text(
+                message,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            );
+          },
+        ),
+      ],
     );
   }
 }

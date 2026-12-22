@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../core/instance/instance_error.dart';
+
 /// One Source of a chat answer: a Document the answer cites as evidence,
 /// with the passage it was drawn from (a `RagSource`). Correspondent, type
-/// and tags arrive as names, not ids.
+/// and tags arrive as names, not ids. Paperless-ngx names only the Document.
 @immutable
 class ChatSource {
   const ChatSource({
@@ -16,6 +18,7 @@ class ChatSource {
     this.snippet = '',
     this.score = 0,
     this.page,
+    this.citedInText = true,
   });
 
   /// The marker the answer cites this Source with, as `[number]`.
@@ -36,6 +39,14 @@ class ChatSource {
 
   /// Optional 1-based PDF page number when provided by the Instance.
   final int? page;
+
+  /// Whether the answer text cites this Source with its [number]. False on
+  /// Paperless-ngx: a `[1]` in its text means something else.
+  final bool citedInText;
+
+  /// Whether there is more to show of it than its title.
+  bool get hasPreview =>
+      snippet.trim().isNotEmpty || correspondent != null || created != null;
 
   /// Parses one source; null when [json] lacks a marker or document id.
   static ChatSource? tryParse(Object? json) {
@@ -65,6 +76,7 @@ class ChatSource {
       snippet: text('snippet') ?? '',
       score: score is num ? score.toDouble() : 0,
       page: page,
+      citedInText: json['citedInText'] != false,
     );
   }
 
@@ -80,6 +92,7 @@ class ChatSource {
     'snippet': snippet,
     'score': score,
     'page': ?page,
+    if (!citedInText) 'citedInText': false,
   };
 
   @override
@@ -94,7 +107,8 @@ class ChatSource {
       listEquals(other.tags, tags) &&
       other.snippet == snippet &&
       other.score == score &&
-      other.page == page;
+      other.page == page &&
+      other.citedInText == citedInText;
 
   @override
   int get hashCode => Object.hash(
@@ -108,6 +122,7 @@ class ChatSource {
     snippet,
     score,
     page,
+    citedInText,
   );
 
   @override
@@ -182,7 +197,7 @@ final class ChatStatus extends ChatEvent {
 }
 
 /// The Sources the answer cites. Archive Chat sends them once, before the
-/// answer text; Document Chat sends none.
+/// answer text (Paperless-ngx: after it); Document Chat sends none.
 final class ChatSources extends ChatEvent {
   const ChatSources(this.sources);
 
@@ -198,6 +213,10 @@ final class ChatSources extends ChatEvent {
   @override
   String toString() => 'ChatSources($sources)';
 }
+
+/// The code of the [ConflictError] when AI is switched off on a Paperless-ngx
+/// Instance.
+const chatAiDisabledCode = 'ai_disabled';
 
 /// The answer is complete.
 final class ChatDone extends ChatEvent {

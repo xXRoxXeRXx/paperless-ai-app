@@ -13,6 +13,7 @@ class Account {
     required this.credentials,
     this.username,
     this.displayName,
+    this.hasChat = false,
   });
 
   /// The id of the Account an earlier, single-account version of the app
@@ -41,6 +42,11 @@ class Account {
   /// The user's display name, as last seen.
   final String? displayName;
 
+  /// Whether chat was available when the Capabilities of a Paperless-ngx
+  /// Instance were last detected, so its navigation is right from the start
+  /// and offline. Unused on Paperless-AI, which always shows its Chat tab.
+  final bool hasChat;
+
   /// How to address the user: the display name, or else the username.
   String? get userName => displayName ?? username;
 
@@ -50,16 +56,18 @@ class Account {
       credentials.url.toString() == url.toString() && this.username == username;
 
   /// This Account with [credentials] and the user as the Instance last
-  /// reported them.
+  /// reported them; [hasChat] stays as it is when null.
   Account withSession(
     Credentials credentials, {
     required String? username,
     required String? displayName,
+    bool? hasChat,
   }) => Account(
     id: id,
     credentials: credentials,
     username: username,
     displayName: displayName,
+    hasChat: hasChat ?? this.hasChat,
   );
 
   Map<String, Object?> toJson() => {
@@ -74,6 +82,7 @@ class Account {
       'clientCertificate': certificate.toJson(),
     if (username != null) 'username': username,
     if (displayName != null) 'displayName': displayName,
+    if (hasChat) 'hasChat': true,
   };
 
   /// Null when [json] is no readable Account.
@@ -108,6 +117,7 @@ class Account {
           displayName: json['displayName'] is String
               ? json['displayName'] as String
               : null,
+          hasChat: json['hasChat'] == true,
         );
       } on InstanceError {
         return null;

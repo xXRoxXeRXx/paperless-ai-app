@@ -98,6 +98,10 @@ class ChatConversation {
   bool get isAnswering =>
       messages.isNotEmpty && messages.last.state == AnswerState.streaming;
 
+  /// There is something to read: some answer has text.
+  bool get hasAnswer =>
+      messages.any((m) => m.role == ChatRole.assistant && m.text.isNotEmpty);
+
   /// The last answer has ended (arrived, stopped or failed) and its
   /// question can be asked again in its place.
   bool get canRegenerate =>

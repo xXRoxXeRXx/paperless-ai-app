@@ -207,4 +207,42 @@ void main() {
     );
     semantics.dispose();
   });
+
+  testWidgets('a message that is too long is not sent and stays', (
+    tester,
+  ) async {
+    final sent = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AppMessageField(
+            hint: 'Ask a question',
+            sendTooltip: 'Send',
+            stopTooltip: 'Stop',
+            busy: false,
+            onSend: sent.add,
+            onStop: () {},
+            maxLength: 5,
+            tooLongText: (length) => '$length of 5',
+          ),
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextField), '123456 ');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pump();
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pump();
+    expect(sent, isEmpty);
+    expect(find.text('6 of 5'), findsOneWidget);
+    expect(find.text('123456 '), findsOneWidget);
+
+    // Characters count, not UTF-16 code units.
+    await tester.enterText(find.byType(TextField), '1234😀');
+    await tester.pump();
+    expect(find.text('6 of 5'), findsNothing);
+    await tester.tap(find.byTooltip('Send'));
+    expect(sent, ['1234😀']);
+  });
 }

@@ -102,33 +102,45 @@ class AppShellMenuButton extends StatelessWidget {
   }
 }
 
-/// The tabs the navigation bar shows: Overview and Documents, then Chat and
-/// Calendar on Paperless-AI, or Metadata and Share links on Paperless-ngx,
-/// for which the app has no Chat and Calendar (on Paperless-AI those two stay in the
-/// navigation menu). A tab whose function is switched off or not permitted
-/// stays and explains why.
+/// The tabs the navigation bar shows, in order.
 ///
-/// Decided by the active Account's Instance Type, which is known before
-/// the Capabilities are detected, so no tab shows up only to disappear.
+/// On Paperless-AI: Overview, Documents, Chat and Calendar, whatever the
+/// Capabilities say; a tab whose function is switched off or not permitted
+/// stays and explains why. Metadata and Share links are in the navigation
+/// menu.
+///
+/// On Paperless-ngx: Overview, Documents, Metadata and Share links. AI is
+/// optional there and mostly off, so Chat shows only once the Capabilities
+/// allowed it ([Account.hasChat], which a failed detection leaves as it is):
+/// it takes the last place, no other tab moves, and Share links
+/// goes to the navigation menu.
 final shownShellTabsProvider = Provider<List<ShellTab>>((ref) {
   final type =
       ref.watch(connectedCredentialsProvider.select((c) => c?.instanceType)) ??
       InstanceType.paperlessAi;
+  if (type == InstanceType.paperlessAi) {
+    return const [
+      ShellTab.overview,
+      ShellTab.documents,
+      ShellTab.chat,
+      ShellTab.calendar,
+    ];
+  }
+  final hasChat = ref.watch(
+    connectionControllerProvider.select(
+      (c) => switch (c.value) {
+        Connected(:final account) => account.hasChat,
+        _ => false,
+      },
+    ),
+  );
   return [
-    for (final tab in ShellTab.values)
-      if (switch (tab) {
-        ShellTab.overview || ShellTab.documents => true,
-        ShellTab.chat => type.hasChatInApp,
-        ShellTab.calendar => type.hasCalendar,
-        ShellTab.metadata || ShellTab.shareLinks => _hasMenuTabs(type),
-      })
-        tab,
+    ShellTab.overview,
+    ShellTab.documents,
+    ShellTab.metadata,
+    hasChat ? ShellTab.chat : ShellTab.shareLinks,
   ];
 });
-
-/// Whether Metadata and Share links are tabs rather than destinations of
-/// the navigation menu: on Paperless-ngx, in the places of Chat and Calendar.
-bool _hasMenuTabs(InstanceType type) => type == InstanceType.paperlessNgx;
 
 /// The connected App Shell: the top-level tabs (see [shownShellTabsProvider])
 /// behind a bottom navigation bar, plus a Material 3
@@ -172,10 +184,30 @@ class _AppShellState extends ConsumerState<AppShell> {
     context.push(AppRoutes.trash);
   }
 
+  /// The tab last shown, and for which Account.
+  (String, ShellTab)? _lastShown;
+
+  /// [tabs], but with the tab the user is on when it just lost its place to
+  /// another one (Chat and Share links on Paperless-ngx, once the
+  /// Capabilities are detected): it stays until the user leaves it.
+  List<ShellTab> _keepingCurrent(
+    List<ShellTab> tabs,
+    ShellTab current,
+    String accountId,
+  ) {
+    if (tabs.contains(current)) {
+      _lastShown = (accountId, current);
+      return tabs;
+    }
+    return _lastShown == (accountId, current)
+        ? [...tabs.take(tabs.length - 1), current]
+        : tabs;
+  }
+
   bool _leavingHiddenTab = false;
 
-  /// Leaves a tab the Instance Type has no such function for, such as Chat
-  /// after switching to a Paperless-ngx Account, for the Overview.
+  /// Leaves a tab that is no longer shown, such as Calendar after switching
+  /// to a Paperless-ngx Account, for the Overview.
   void _showOverviewInstead() {
     if (_leavingHiddenTab) return;
     _leavingHiddenTab = true;
@@ -238,12 +270,16 @@ class _AppShellState extends ConsumerState<AppShell> {
       ),
     );
     final showUploads = canUpload || uploadBadge.hasItems;
-    final tabs = ref.watch(shownShellTabsProvider);
+    final currentTab = ShellTab.at(widget.navigationShell.currentIndex);
+    final tabs = _keepingCurrent(
+      ref.watch(shownShellTabsProvider),
+      currentTab,
+      ref.watch(activeAccountIdProvider),
+    );
     // As tabs they leave the navigation menu.
     final metadataInMenu = showMetadata && !tabs.contains(ShellTab.metadata);
     final shareLinksInMenu =
         showShareLinks && !tabs.contains(ShellTab.shareLinks);
-    final currentTab = ShellTab.at(widget.navigationShell.currentIndex);
     if (!tabs.contains(currentTab)) _showOverviewInstead();
     // Let a Document opened in the Documents tab keep the leading-edge back
     // swipe gesture (iOS) instead of opening the modal rail over it.

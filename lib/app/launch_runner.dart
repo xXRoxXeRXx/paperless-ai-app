@@ -10,6 +10,7 @@ import '../core/shortcuts/app_shortcuts.dart';
 import '../features/app_lock/presentation/app_lock_controller.dart';
 import '../features/documents/presentation/documents_search_header.dart';
 import '../features/scan/presentation/scan_capture.dart';
+import '../features/shell/presentation/app_shell.dart';
 import '../features/upload/presentation/upload_entry.dart';
 import 'router.dart';
 
@@ -122,7 +123,12 @@ class _LaunchRunnerState extends ConsumerState<LaunchRunner> {
   /// detected for the current connection. After detection failed it no
   /// longer waits; the target then opens as if the Capability is missing.
   bool _awaitsCapabilities(LaunchTarget target) {
-    if (target != const ShortcutLaunch(AppShortcut.scanPaper) &&
+    // On Paperless-ngx there may be no Chat tab until they are detected.
+    final awaitsChat =
+        target == const ShortcutLaunch(AppShortcut.archiveChat) &&
+        !ref.read(shownShellTabsProvider).contains(ShellTab.chat);
+    if (!awaitsChat &&
+        target != const ShortcutLaunch(AppShortcut.scanPaper) &&
         target != const ShortcutLaunch(AppShortcut.uploadFile)) {
       return false;
     }

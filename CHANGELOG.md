@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Chat on Paperless-ngx**: Archive Chat and Document Chat now work with a Paperless-ngx 3.x Instance that has its AI features switched on, when you may view Documents. Chat then takes the last place in the navigation bar and Share links moves to the navigation menu; without AI nothing changes. Answers list the Documents they come from; tap one to open it. Paperless-ngx answers each question on its own, without the earlier ones, and offers no chat filters (#290).
+
 ## [0.15.0] - 2026-12-21
 
 ### Added

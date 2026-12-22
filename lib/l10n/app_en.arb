@@ -1731,6 +1731,30 @@
       }
     }
   },
+  "chatQuestionsStandAlone": "Each question is answered on its own, without the earlier ones.",
+  "@chatQuestionsStandAlone": {
+    "description": "Chat on Paperless-ngx: note in the empty conversation and under the latest answer that follow-up questions have no context."
+  },
+  "chatErrorGenerating": "The Instance ran into a problem while writing the answer.",
+  "@chatErrorGenerating": {
+    "description": "Chat on Paperless-ngx: error when the Instance failed while generating the answer."
+  },
+  "chatErrorNoContent": "The Instance found nothing to answer this with. Its AI index may still be empty.",
+  "@chatErrorNoContent": {
+    "description": "Chat on Paperless-ngx: error when the Instance found no content for the question, also while its AI index is empty."
+  },
+  "chatQuestionTooLong": "This question is too long: {length} characters, at most {max} are possible.",
+  "@chatQuestionTooLong": {
+    "description": "Chat: under the question field while the question is longer than the Instance accepts; it cannot be sent.",
+    "placeholders": {
+      "length": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
   "chatErrorDocumentUnavailable": "This document is not available. It may have been deleted, or your API Key can no longer read it.",
   "@chatErrorDocumentUnavailable": {
     "description": "Document Chat: the Instance could not find the Document the questions are about."

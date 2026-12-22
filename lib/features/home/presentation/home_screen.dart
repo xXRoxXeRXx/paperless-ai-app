@@ -1,14 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
-import '../../../core/connection/connection_controller.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_edge_to_edge_scaffold.dart';
 import '../../../core/widgets/app_refresh.dart';
 import '../../../core/widgets/app_segmented_list.dart';
 import '../../calendar/presentation/calendar_providers.dart';
 import '../../connection/presentation/capabilities_state_view.dart';
+import '../../chat/presentation/chat_history_controller.dart';
 import '../../documents/presentation/pinned_documents_controller.dart';
 import '../../documents/presentation/saved_views_controller.dart';
 import '../../shell/presentation/app_shell.dart';
@@ -109,12 +110,11 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 
-  /// Whether the app has chat for the active Account's Instance Type, decided like the
-  /// Chat tab so the saved chats never show where they cannot be opened.
+  /// Whether there is a Chat tab, or chats kept on the device from when there
+  /// was one: they can still be read and deleted.
   static bool _hasChat(WidgetRef ref) =>
-      (ref.watch(connectedCredentialsProvider.select((c) => c?.instanceType)) ??
-              InstanceType.paperlessAi)
-          .hasChatInApp;
+      ref.watch(shownShellTabsProvider).contains(ShellTab.chat) ||
+      (ref.watch(chatHistoryProvider).value?.isNotEmpty ?? false);
 
   /// The stats always sit right under the greeting, as on expanded
   /// screens; pinned Documents and saved views follow them when there are

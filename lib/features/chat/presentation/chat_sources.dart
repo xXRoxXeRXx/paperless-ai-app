@@ -49,7 +49,8 @@ Future<void> showSourcePreview(BuildContext context, ChatSource source) =>
 /// The Sources under an answer: one line of small chips, each with its
 /// number and title, that scrolls sideways across the whole width. An edge
 /// fades where more chips lie beyond it, so every Source the answer cites
-/// can be found. Tapping one previews it (see [showSourcePreview]).
+/// can be found. Tapping one previews it (see [showSourcePreview]), or opens
+/// its Document when there is nothing to preview (Paperless-ngx).
 class ChatSourceChips extends StatelessWidget {
   const ChatSourceChips(
     this.sources, {
@@ -65,7 +66,7 @@ class ChatSourceChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hint = AppLocalizations.of(context).chatSourcePreview;
+    final l10n = AppLocalizations.of(context);
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacingTokens.sm),
       child: AppScrollEdgeFade(
@@ -81,11 +82,15 @@ class ChatSourceChips extends StatelessWidget {
                 MergeSemantics(
                   child: Semantics(
                     button: true,
-                    onTapHint: hint,
+                    onTapHint: source.hasPreview
+                        ? l10n.chatSourcePreview
+                        : l10n.chatSourceOpenDocument,
                     child: AppActionChip(
                       leading: SourceNumberBadge(source.number),
                       label: source.title,
-                      onPressed: () => showSourcePreview(context, source),
+                      onPressed: () => source.hasPreview
+                          ? showSourcePreview(context, source)
+                          : openSource(context, source),
                     ),
                   ),
                 ),

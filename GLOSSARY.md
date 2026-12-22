@@ -1,6 +1,6 @@
 # Paperless-AI Mobile App
 
-A community mobile client (iOS and Android) for Paperless-AI and Paperless-ngx. It lets people browse, search, upload and chat with the documents held in their own Paperless-AI archive, or browse, search and upload those of their own Paperless-ngx server.
+A community mobile client (iOS and Android) for Paperless-AI and Paperless-ngx. It lets people browse, search, upload and chat with the documents held in their own Paperless-AI archive, or browse, search and upload those of their own Paperless-ngx server, and chat with them where its AI is switched on.
 
 ## Language
 
@@ -41,7 +41,7 @@ A conversation about one single Document.
 _Avoid_: Single chat, file chat
 
 **Source**:
-A Document cited in a chat answer as evidence, shown with the passage it was drawn from.
+A Document cited in a chat answer as evidence, shown with the passage it was drawn from. Paperless-ngx names only the Document, without the passage.
 _Avoid_: Reference, citation, hit
 
 **Capabilities**:

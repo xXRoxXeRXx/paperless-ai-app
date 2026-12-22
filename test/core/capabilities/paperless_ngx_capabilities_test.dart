@@ -13,6 +13,7 @@ import 'package:paperless_ai/features/documents/data/paperless_ngx/paperless_ngx
 import 'package:paperless_ai/features/documents/data/paperless_ngx/paperless_ngx_document_notes_repository.dart';
 import 'package:paperless_ai/features/calendar/data/calendar_repository.dart';
 import 'package:paperless_ai/features/chat/data/chat_repository.dart';
+import 'package:paperless_ai/features/chat/data/paperless_ngx/paperless_ngx_chat_repository.dart';
 import 'package:paperless_ai/features/documents/data/document_notes_repository.dart';
 import 'package:paperless_ai/features/documents/data/semantic_search_repository.dart';
 import 'package:paperless_ai/features/documents/data/share_links_repository.dart';
@@ -143,8 +144,6 @@ void main() {
       final caps = await capabilitiesOnStart(makeContainer());
       const unsupported = Access.unsupportedByInstanceType;
 
-      expect(caps.archiveChatInApp, unsupported);
-      expect(caps.documentChatInApp, unsupported);
       expect(caps.calendar, unsupported);
       expect(caps.hasLibraries, isFalse);
       expect(caps.libraries, isEmpty);
@@ -209,28 +208,23 @@ void main() {
       });
     }
 
-    test(
-      'switched on, the app offers no chat or semantic search yet',
-      () async {
-        ngx.uiSettings = {'ai_enabled': true};
-        final container = makeContainer();
-        final caps = await capabilitiesOnStart(container);
+    test('switched on, Archive Chat is a Shortcut, but there is no semantic '
+        'search', () async {
+      ngx.uiSettings = {'ai_enabled': true};
+      final container = makeContainer();
+      await capabilitiesOnStart(container);
 
-        expect(caps.archiveChat, Access.available);
-        expect(caps.archiveChatInApp, Access.unsupportedByInstanceType);
-        expect(caps.documentChatInApp, Access.unsupportedByInstanceType);
-        expect(container.read(semanticSearchAvailableProvider), isFalse);
-        final sub = container.listen(
-          quickActionItemsProvider(const Locale('en')),
-          (_, _) {},
-        );
-        addTearDown(sub.close);
-        expect(
-          sub.read().map((item) => item.shortcut),
-          isNot(contains(AppShortcut.archiveChat)),
-        );
-      },
-    );
+      expect(container.read(semanticSearchAvailableProvider), isFalse);
+      final sub = container.listen(
+        quickActionItemsProvider(const Locale('en')),
+        (_, _) {},
+      );
+      addTearDown(sub.close);
+      expect(
+        sub.read().map((item) => item.shortcut),
+        contains(AppShortcut.archiveChat),
+      );
+    });
   });
 
   group('editing and deleting', () {
@@ -585,12 +579,15 @@ void main() {
     },
   );
 
-  test('Chat, Calendar and the Paperless-AI-only repositories are null; '
+  test('Calendar and the Paperless-AI-only repositories are null; Chat, '
       'Notes, Share Links and Trash have their own', () async {
     final container = makeContainer();
     await capabilitiesOnStart(container);
 
-    expect(container.read(chatRepositoryProvider), isNull);
+    expect(
+      container.read(chatRepositoryProvider),
+      isA<PaperlessNgxChatRepository>(),
+    );
     expect(container.read(calendarRepositoryProvider), isNull);
     expect(container.read(semanticSearchRepositoryProvider), isNull);
     expect(
@@ -688,10 +685,8 @@ void main() {
   });
 
   test('the Instance Type decides which functions exist at all', () {
-    expect(InstanceType.paperlessAi.hasChatInApp, isTrue);
     expect(InstanceType.paperlessAi.hasSemanticSearch, isTrue);
     expect(InstanceType.paperlessAi.hasCalendar, isTrue);
-    expect(InstanceType.paperlessNgx.hasChatInApp, isFalse);
     expect(InstanceType.paperlessNgx.hasSemanticSearch, isFalse);
     expect(InstanceType.paperlessNgx.hasCalendar, isFalse);
   });

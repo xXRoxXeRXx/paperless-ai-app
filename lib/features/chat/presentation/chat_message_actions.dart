@@ -37,9 +37,10 @@ String _formatSourceFootnote(ChatSource source, DateFormat dateFormat) {
     if (source.correspondent case final String c when c.isNotEmpty) c,
     if (source.created case final DateTime d) dateFormat.format(d),
   ];
-  return parts.isEmpty
-      ? '[${source.number}]'
-      : '[${source.number}] ${parts.join(' · ')}';
+  // A number the text does not cite would credit a `[1]` in it to the wrong
+  // Document.
+  final marker = source.citedInText ? '[${source.number}]' : '•';
+  return parts.isEmpty ? marker : '$marker ${parts.join(' · ')}';
 }
 
 /// The subtle row of actions under an ended answer: copy it and share it

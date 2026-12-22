@@ -392,6 +392,25 @@ void main() {
       activeId: 'a1',
     );
 
+    test('whether chat is available is kept until told otherwise', () async {
+      storeTwoAccounts();
+      final container = makeContainer();
+      await container.read(connectionControllerProvider.future);
+      final controller = container.read(connectionControllerProvider.notifier);
+      const bob = SessionUser(username: 'bob');
+
+      await controller.rememberUser('b2', bob, hasChat: true);
+      await controller.rememberUser('b2', const SessionUser(username: 'bobby'));
+      expect(store.accounts.byId('b2')!.hasChat, isTrue);
+      expect(
+        Account.tryParse(store.accounts.byId('b2')!.toJson())!.hasChat,
+        isTrue,
+      );
+
+      await controller.rememberUser('b2', bob, hasChat: false);
+      expect(store.accounts.byId('b2')!.hasChat, isFalse);
+    });
+
     test('a new name of the active Account reaches Connected', () async {
       storeTwoAccounts();
       final container = makeContainer();

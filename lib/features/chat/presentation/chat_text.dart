@@ -3,6 +3,7 @@ import '../../../core/instance/instance_error_text.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/chat_event.dart';
 import '../data/chat_message.dart';
+import '../data/paperless_ngx/paperless_ngx_chat_parser.dart';
 
 /// Classifies a Document Chat stream error from the Instance.
 ///
@@ -33,7 +34,12 @@ String chatStatusText(AppLocalizations l10n, String message) => switch (message
 String chatFailureText(AppLocalizations l10n, Object? failure) =>
     switch (failure) {
       ConflictError(code: 'not_configured') => l10n.chatErrorNotConfigured,
+      ConflictError(code: chatAiDisabledCode) => l10n.accessChatDisabled,
       ConflictError() => l10n.chatErrorDisabled,
+      ChatStreamError(message: paperlessNgxChatFailed) =>
+        l10n.chatErrorGenerating,
+      ChatStreamError(message: paperlessNgxChatNoContent) =>
+        l10n.chatErrorNoContent,
       ChatStreamError(:final message) => l10n.chatErrorAnswer(message),
       ChatInterrupted() => l10n.chatErrorInterrupted,
       NotFoundError() => l10n.chatErrorDocumentUnavailable,

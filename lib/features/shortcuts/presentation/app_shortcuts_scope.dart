@@ -30,7 +30,7 @@ final quickActionItemsProvider = Provider.autoDispose
           AppShortcut.searchDocuments,
           l10n.shortcutSearchDocuments,
         ),
-        if (capabilities.archiveChatInApp.isAvailable)
+        if (capabilities.archiveChat.isAvailable)
           AppShortcutItem(AppShortcut.archiveChat, l10n.shortcutArchiveChat),
       ];
     });

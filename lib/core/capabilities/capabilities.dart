@@ -99,11 +99,6 @@ class NoteRights {
 
 /// The functions an [InstanceType] has at all, whatever the permissions.
 extension InstanceTypeFunctions on InstanceType {
-  /// The app has Archive Chat and Document Chat for it. Paperless-ngx 3.x
-  /// can chat, too ([Capabilities.archiveChat]), but the app has no entry
-  /// points for that yet.
-  bool get hasChatInApp => this == InstanceType.paperlessAi;
-
   /// The semantic search of Paperless-AI.
   bool get hasSemanticSearch => this == InstanceType.paperlessAi;
 
@@ -721,23 +716,12 @@ class Capabilities {
   }
 
   /// Archive Chat needs the `chat` scope and chat switched on; on
-  /// Paperless-ngx AI switched on and `view_document`. This is what the
-  /// Instance allows: entry points follow [archiveChatInApp].
+  /// Paperless-ngx AI switched on and `view_document`.
   final Access archiveChat;
 
   /// Document Chat needs only the `chat` scope; on Paperless-ngx the same as
-  /// [archiveChat]. Entry points follow [documentChatInApp].
+  /// [archiveChat].
   final Access documentChat;
-
-  /// [archiveChat] where the app has it for the Instance Type
-  /// ([InstanceTypeFunctions.hasChatInApp]), else unsupported.
-  Access get archiveChatInApp => _chatInApp(archiveChat);
-
-  /// [documentChat], as [archiveChatInApp].
-  Access get documentChatInApp => _chatInApp(documentChat);
-
-  Access _chatInApp(Access access) =>
-      instanceType.hasChatInApp ? access : Access.unsupportedByInstanceType;
 
   /// AI suggestions for a Document's metadata, on Paperless-ngx only: AI
   /// switched on and `change_document`.
@@ -813,7 +797,13 @@ class CapabilitiesController extends AsyncNotifier<Capabilities?> {
     final capabilities = await detect();
     await ref
         .read(connectionControllerProvider.notifier)
-        .rememberUser(accountId, capabilities.user);
+        .rememberUser(
+          accountId,
+          capabilities.user,
+          hasChat: capabilities.instanceType == InstanceType.paperlessNgx
+              ? capabilities.archiveChat.isAvailable
+              : null,
+        );
     return capabilities;
   }
 

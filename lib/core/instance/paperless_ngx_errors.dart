@@ -14,6 +14,10 @@ const paperlessNgxApiVersion = 9;
 /// Instance offers it (3.x).
 const paperlessNgxNewestApiVersion = 10;
 
+/// The plain text Paperless-ngx refuses an AI request with (400) while its AI
+/// is switched off.
+const paperlessNgxAiDisabledMessage = 'AI is required for this feature';
+
 /// What a Paperless-ngx (Django REST framework) error body says, as one
 /// line: `detail`, else `error`, else `non_field_errors`, else the field
 /// errors as `field: message`. Null when it says nothing readable.

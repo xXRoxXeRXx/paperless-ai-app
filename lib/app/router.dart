@@ -63,6 +63,10 @@ abstract final class AppRoutes {
   /// below the Archive Chat, so it opens also while that is unavailable.
   static const chatHistory = '/home/chats';
 
+  /// The Archive Chat opened from [chatHistory] on a page of its own, where
+  /// there is no Chat tab (Paperless-ngx with AI off).
+  static const savedArchiveChat = '/home/saved-archive-chat';
+
   /// The Calendar: dates found in Documents.
   static const calendar = '/home/calendar';
 
@@ -210,6 +214,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                                 const ConnectScreen(addingAccount: true),
                           ),
                         ],
+                      ),
+                      GoRoute(
+                        path: 'saved-archive-chat',
+                        parentNavigatorKey: rootKey,
+                        builder: (context, state) => const ArchiveChatScreen(),
                       ),
                       GoRoute(
                         path: 'chats',

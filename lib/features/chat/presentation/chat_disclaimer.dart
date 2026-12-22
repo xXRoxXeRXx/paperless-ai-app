@@ -24,17 +24,24 @@ int? chatDisclaimerPosition(List<ChatMessage> messages) {
 }
 
 /// A quiet line saying that the answer above was written by an AI and may
-/// be wrong.
+/// be wrong, and, unless the Instance [answersFollowUps], that the next
+/// question stands alone.
 class ChatDisclaimer extends StatelessWidget {
-  const ChatDisclaimer({super.key});
+  const ChatDisclaimer({super.key, this.answersFollowUps = true});
+
+  final bool answersFollowUps;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacingTokens.sm),
       child: Text(
-        AppLocalizations.of(context).chatAiDisclaimer,
+        [
+          l10n.chatAiDisclaimer,
+          if (!answersFollowUps) l10n.chatQuestionsStandAlone,
+        ].join('\n'),
         style: theme.textTheme.bodySmall?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
         ),

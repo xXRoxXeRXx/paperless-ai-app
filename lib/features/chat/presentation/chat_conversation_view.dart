@@ -10,6 +10,7 @@ import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_message_field.dart';
 import '../../../core/widgets/app_pulsing_dots.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../data/chat_repository.dart';
 import 'chat_answer_text.dart';
 import 'chat_controller.dart';
 import 'chat_disclaimer.dart';
@@ -37,6 +38,7 @@ class ChatConversationView extends ConsumerStatefulWidget {
     this.starterPrompts = const [],
     this.topPadding = 0,
     this.aboveField,
+    this.unavailable,
   });
 
   /// The conversation to show and drive.
@@ -57,6 +59,10 @@ class ChatConversationView extends ConsumerStatefulWidget {
   /// the conversation, such as the active filter chips: it never scrolls
   /// away, so what goes with the next question stays in sight.
   final Widget? aboveField;
+
+  /// Why nothing can be asked now; shown in place of the question field, so
+  /// a conversation kept on the device can still be read.
+  final String? unavailable;
 
   @override
   ConsumerState<ChatConversationView> createState() =>
@@ -176,6 +182,10 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
     ref.listen(widget.chat, _onChanged);
     final conversation = ref.watch(widget.chat);
     final controller = ref.read(widget.chat.notifier);
+    final repository = ref.watch(chatRepositoryProvider);
+    final answersFollowUps = repository?.answersFollowUps ?? true;
+    final maxQuestionLength = repository?.maxQuestionLength;
+    final unavailable = widget.unavailable;
     final messages = conversation.messages;
     final disclaimerPosition = chatDisclaimerPosition(messages);
 
@@ -190,7 +200,10 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
                     Expanded(
                       child: ChatEmptyView(
                         title: widget.emptyTitle,
-                        message: widget.emptyMessage,
+                        message: [
+                          widget.emptyMessage,
+                          if (!answersFollowUps) l10n.chatQuestionsStandAlone,
+                        ].join('\n\n'),
                         prompts: widget.starterPrompts,
                         onAsk: controller.ask,
                       ),
@@ -227,10 +240,13 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
                                           answer: message,
                                           showDisclaimer:
                                               position == disclaimerPosition,
+                                          answersFollowUps: answersFollowUps,
                                           onOpenLink: (url) =>
                                               _confirmAndOpenLink(context, url),
                                           onRegenerate:
-                                              position == messages.length - 1 &&
+                                              unavailable == null &&
+                                                  position ==
+                                                      messages.length - 1 &&
                                                   conversation.canRegenerate
                                               ? controller.regenerate
                                               : null,
@@ -288,14 +304,27 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
                 constraints: const BoxConstraints(
                   maxWidth: AppBreakpoints.readingWidth,
                 ),
-                child: AppMessageField(
-                  hint: l10n.chatInputHint,
-                  sendTooltip: l10n.chatSend,
-                  stopTooltip: l10n.chatStop,
-                  busy: conversation.isAnswering,
-                  onSend: controller.ask,
-                  onStop: controller.stop,
-                ),
+                child: unavailable != null
+                    ? Text(
+                        unavailable,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      )
+                    : AppMessageField(
+                        hint: l10n.chatInputHint,
+                        sendTooltip: l10n.chatSend,
+                        stopTooltip: l10n.chatStop,
+                        busy: conversation.isAnswering,
+                        onSend: controller.ask,
+                        onStop: controller.stop,
+                        maxLength: maxQuestionLength,
+                        tooLongText: (length) => l10n.chatQuestionTooLong(
+                          length,
+                          maxQuestionLength ?? length,
+                        ),
+                      ),
               ),
             ),
           ),
@@ -358,6 +387,7 @@ class _Answer extends StatelessWidget {
     required this.sides,
     required this.answer,
     this.showDisclaimer = false,
+    this.answersFollowUps = true,
     required this.onOpenLink,
     required this.onRegenerate,
   });
@@ -370,6 +400,9 @@ class _Answer extends StatelessWidget {
 
   /// Whether the AI disclaimer closes this answer, under its Sources.
   final bool showDisclaimer;
+
+  /// See [ChatDisclaimer.answersFollowUps].
+  final bool answersFollowUps;
 
   /// Called when the user taps an `http`/`https` link in the answer.
   final ValueChanged<Uri> onOpenLink;
@@ -452,7 +485,10 @@ class _Answer extends StatelessWidget {
           if (answer.sources.isNotEmpty)
             ChatSourceChips(answer.sources, padding: sides),
           if (showDisclaimer)
-            Padding(padding: sides, child: const ChatDisclaimer()),
+            Padding(
+              padding: sides,
+              child: ChatDisclaimer(answersFollowUps: answersFollowUps),
+            ),
         ],
       ),
     );

@@ -36,7 +36,10 @@ class ChatAnswerText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final byNumber = {for (final s in sources) s.number: s};
+    final byNumber = {
+      for (final s in sources)
+        if (s.citedInText) s.number: s,
+    };
     final onOpen = onOpenSource;
     return AppMarkdownView(
       data: text,

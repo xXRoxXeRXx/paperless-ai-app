@@ -631,18 +631,25 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   /// Keeps the user an Instance reported for the Account [accountId], so
   /// the Account can be named while another one is active. A changed user
   /// reaches [Connected.accounts] (and [Connected.account]) at once; the
-  /// credentials stay the same, so the Instance client is kept.
-  Future<void> rememberUser(String accountId, SessionUser? user) async {
+  /// credentials stay the same, so the Instance client is kept. [hasChat]
+  /// is kept with it when given; see [Account.hasChat].
+  Future<void> rememberUser(
+    String accountId,
+    SessionUser? user, {
+    bool? hasChat,
+  }) async {
     final account = _accounts.byId(accountId);
     if (account == null) return;
     if (account.username == user?.username &&
-        account.displayName == user?.displayName) {
+        account.displayName == user?.displayName &&
+        (hasChat == null || account.hasChat == hasChat)) {
       return;
     }
     final updated = account.withSession(
       account.credentials,
       username: user?.username,
       displayName: user?.displayName,
+      hasChat: hasChat,
     );
     _accounts = AccountList(
       accounts: [
