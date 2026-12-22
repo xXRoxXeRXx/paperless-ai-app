@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/background/app_locks.dart';
+import '../../../core/background/device_state.dart';
 import '../../../core/background/queue_change_signal.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/connection/connection_controller.dart';
@@ -18,6 +20,7 @@ import '../../../core/upload/watched_folder_store.dart';
 import '../../documents/presentation/document_invalidation.dart';
 import '../data/device_tag_upload.dart';
 import '../data/library_upload.dart';
+import '../data/upload_network_rule.dart';
 import '../data/upload_repository.dart';
 import 'poll_schedule.dart';
 import 'upload_ids.dart';
@@ -36,15 +39,21 @@ export 'upload_item.dart';
 /// (`UploadQueueSender`). So the controller writes only the items it
 /// changed ([UploadQueueStore.merge]), takes in what the background run
 /// changed when told so ([QueueChangeSignal]), and sends only while it
-/// holds the Account's send lock ([uploadSendLock]).
+/// holds the Account's send lock ([uploadSendLock]). Both leave files of
+/// Wi-Fi-only folders in the queue on a metered network
+/// ([UploadNetworkRule]).
 class UploadController extends Notifier<UploadQueueState> {
   /// How often a pending Processing Status is checked.
   static const pollInterval = Duration(seconds: 3);
+
+  /// How often the network is checked while files wait for an unmetered one.
+  static const networkCheckInterval = Duration(seconds: 15);
 
   /// Maximum number of completed history entries kept across restarts.
   static const maxCompletedHistory = 50;
 
   late PollSchedule _schedule;
+  late PollSchedule _networkCheck;
   late UploadQueueStore _store;
   late UploadStagingStore _staging;
   late WatchedFolderStore _watchedFolders;
@@ -59,6 +68,10 @@ class UploadController extends Notifier<UploadQueueState> {
   final Map<String, InstanceCancelToken> _cancelTokens = {};
   bool _polling = false;
   bool _sending = false;
+
+  /// Sending was asked for while [_sending]: it may have looked at the
+  /// queue or the network too early to see why, so it looks once more.
+  bool _sendAgain = false;
   Future<void>? _restoring;
   Future<void> _persisting = Future.value();
   UploadRepository? _repository;
@@ -78,6 +91,7 @@ class UploadController extends Notifier<UploadQueueState> {
     final repository = _repository = ref.watch(uploadRepositoryProvider);
     // Work still running for an earlier connection no longer owns these.
     _sending = false;
+    _sendAgain = false;
     _polling = false;
     _cancelTokens.clear();
     final schedule = _schedule = ref.read(pollScheduleProvider)(
@@ -86,6 +100,11 @@ class UploadController extends Notifier<UploadQueueState> {
         unawaited(_sendWaiting());
       },
       onDue: () => unawaited(_poll()),
+    );
+    final networkCheck = _networkCheck = ref.read(networkCheckScheduleProvider)(
+      // [_schedule] sends on resume already.
+      onResume: () {},
+      onDue: () => unawaited(_sendWaiting()),
     );
     _accountId = ref.read(activeAccountIdProvider);
     final changes = ref
@@ -96,6 +115,7 @@ class UploadController extends Notifier<UploadQueueState> {
     ref.onDispose(() {
       unawaited(changes.cancel());
       schedule.dispose();
+      networkCheck.dispose();
       for (final token in _cancelTokens.values) {
         token.cancel();
       }
@@ -415,13 +435,50 @@ class UploadController extends Notifier<UploadQueueState> {
     await _persist();
   }
 
+  /// Sends the waiting files the network allows now, for example after a
+  /// Watched Folder was let use mobile data.
+  Future<void> sendAllowed() => _sendWaiting();
+
+  /// The first waiting file that may be sent on the network now; null when
+  /// there is none. Files held for an unmetered network are noted in the
+  /// state, and the network is checked again later while there are any.
+  Future<UploadItem?> _nextToSend(UploadRepository? repository) async {
+    UploadNetworkRule? rule;
+    if (state.items.any((i) => i.waiting && i.origin != null)) {
+      final metered = await ref.read(deviceStateProvider).isMeteredNetwork();
+      if (!_isCurrent(repository)) return null;
+      rule = await UploadNetworkRule.read(_watchedFolders, metered: metered);
+      if (!_isCurrent(repository)) return null;
+    }
+    // Read only now: the queue may have changed meanwhile. A file from a
+    // Watched Folder added since then waits for the next look.
+    bool allowed(UploadItem item) =>
+        item.origin == null || (rule?.allows(item.origin) ?? false);
+    final waiting = state.items.where((i) => i.waiting).toList();
+    final held = {
+      for (final item in waiting)
+        if (!allowed(item)) item.id,
+    };
+    if (!setEquals(held, state.heldForUnmetered)) {
+      state = state.copyWith(heldForUnmetered: held);
+    }
+    if (held.isNotEmpty) _networkCheck.schedule(networkCheckInterval);
+    return waiting.where(allowed).firstOrNull;
+  }
+
   Future<void> _sendWaiting() async {
-    if (_sending) return;
+    if (_sending) {
+      _sendAgain = true;
+      return;
+    }
     if (!state.items.any((i) => i.waiting)) return;
     final repository = _repository;
     _sending = true;
+    _sendAgain = false;
     AppLockLease? lease;
     try {
+      // With every file held, the background run keeps the lock to itself.
+      if (await _nextToSend(repository) == null) return;
       // The background run may be sending this queue: it says when it is
       // done, and the files left are sent then.
       lease = await ref
@@ -434,14 +491,18 @@ class UploadController extends Notifier<UploadQueueState> {
       if (!_isCurrent(repository)) return;
       await _absorb(stored, repository, _staging);
       while (_isCurrent(repository) && _schedule.isForeground) {
-        final next = state.items.where((i) => i.waiting).firstOrNull;
-        if (next == null) break;
+        // Asked before each file: the network may have changed.
+        final next = await _nextToSend(repository);
+        if (next == null || !_schedule.isForeground) break;
         await _send(next);
       }
     } finally {
       await lease?.release();
       // A newer build resets the flag and may be sending already.
-      if (_isCurrent(repository)) _sending = false;
+      if (_isCurrent(repository)) {
+        _sending = false;
+        if (_sendAgain) unawaited(_sendWaiting());
+      }
     }
   }
 

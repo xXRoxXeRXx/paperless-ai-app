@@ -384,9 +384,16 @@ class UploadItem {
 
 /// State of the persistent upload queue and lightweight completed history.
 class UploadQueueState {
-  const UploadQueueState({this.items = const []});
+  const UploadQueueState({
+    this.items = const [],
+    this.heldForUnmetered = const {},
+  });
 
   final List<UploadItem> items;
+
+  /// The ids of the waiting files held back until the network is unmetered,
+  /// as last checked: their Watched Folder uploads on Wi-Fi only.
+  final Set<String> heldForUnmetered;
 
   /// Number of open/active and problematic items shown in the Navigation Rail
   /// badge and menu-button status dot.
@@ -436,6 +443,11 @@ class UploadQueueState {
     _ => 4,
   };
 
-  UploadQueueState copyWith({List<UploadItem>? items}) =>
-      UploadQueueState(items: items ?? this.items);
+  UploadQueueState copyWith({
+    List<UploadItem>? items,
+    Set<String>? heldForUnmetered,
+  }) => UploadQueueState(
+    items: items ?? this.items,
+    heldForUnmetered: heldForUnmetered ?? this.heldForUnmetered,
+  );
 }

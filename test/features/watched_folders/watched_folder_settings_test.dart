@@ -199,6 +199,24 @@ void main() {
     expect(find.text('1 new file is being uploaded'), findsOneWidget);
   });
 
+  testWidgets('Sync now of a Wi-Fi-only folder on mobile data queues new '
+      'files and says that they wait', (tester) async {
+    final uri = device.addFolder('Scans');
+    device.nextPick = uri;
+    await start(tester);
+    await tapAdd(tester);
+    device.write(uri, 'New.pdf', '%PDF-1.4 New');
+    deviceState.metered = true;
+
+    await tester.tap(find.byTooltip('Watched Folder actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sync now'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 new file will be uploaded on Wi-Fi'), findsOneWidget);
+    expect(instance.uploads, isEmpty);
+  });
+
   testWidgets('Sync now says nothing about new files once the user switched '
       'the Account while they were read', (tester) async {
     final uri = device.addFolder('Scans');

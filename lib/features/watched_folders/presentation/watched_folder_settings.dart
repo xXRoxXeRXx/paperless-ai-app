@@ -440,16 +440,19 @@ class WatchedFolderSettings extends ConsumerWidget {
   ) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final result = await ref
-        .read(watchedFoldersProvider.notifier)
-        .syncNow(folder.id);
+    final controller = ref.read(watchedFoldersProvider.notifier);
+    final result = await controller.syncNow(folder.id);
     // New files were found but left for the Account's next sync: "No new
     // files" would be wrong, and the user is in another Account by now.
     if (result.accountLeft) return;
+    final held =
+        result.queued > 0 && await controller.waitsForUnmetered(folder.id);
     showAppSnackBar(
       messenger,
       result.unreachable.contains(folder.id)
           ? l10n.watchedFolderNotReachable
+          : held
+          ? l10n.watchedFolderQueuedForUnmetered(result.queued)
           : l10n.watchedFolderQueued(result.queued),
     );
   }

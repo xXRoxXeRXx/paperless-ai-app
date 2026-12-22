@@ -234,12 +234,44 @@ class CachedHash {
   };
 }
 
+/// What is kept of a Watched Folder the user removed, for its files still
+/// in the upload queue.
+class RemovedWatchedFolder {
+  const RemovedWatchedFolder({
+    required this.id,
+    required this.uri,
+    required this.allowMetered,
+  });
+
+  final String id;
+  final String uri;
+
+  /// [WatchedFolder.allowMetered] as it was when the folder was removed.
+  final bool allowMetered;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'uri': uri,
+    if (allowMetered) 'allowMetered': true,
+  };
+
+  static RemovedWatchedFolder? tryParse(Object? json) => switch (json) {
+    {'id': final String id, 'uri': final String uri} => RemovedWatchedFolder(
+      id: id,
+      uri: uri,
+      allowMetered: json['allowMetered'] == true,
+    ),
+    _ => null,
+  };
+}
+
 /// What the device keeps for one Account's Watched Folders.
 class WatchedFolderState {
   const WatchedFolderState({
     this.folders = const [],
     this.uploaded = const {},
     this.pathCache = const {},
+    this.removed = const [],
   });
 
   static const empty = WatchedFolderState();
@@ -257,6 +289,42 @@ class WatchedFolderState {
   /// folder, so that unchanged files are not read again.
   final Map<String, Map<String, CachedHash>> pathCache;
 
+  /// The folders the user removed: their queued files still follow the
+  /// network setting (see [idsAllowingMetered]).
+  final List<RemovedWatchedFolder> removed;
+
+  /// The ids of the folders whose files may be sent on a metered network.
+  /// A removed folder keeps the setting it had, unless the same folder was
+  /// added again: then the setting it has now counts.
+  Set<String> get idsAllowingMetered => {
+    for (final f in folders)
+      if (f.allowMetered) f.id,
+    for (final r in removed)
+      if (folders.where((f) => f.uri == r.uri).firstOrNull?.allowMetered ??
+          r.allowMetered)
+        r.id,
+  };
+
+  /// This state without the folder [id], of which only what its queued
+  /// files need is kept in [removed].
+  WatchedFolderState withoutFolder(String id) => copyWith(
+    folders: [
+      for (final f in folders)
+        if (f.id != id) f,
+    ],
+    pathCache: {...pathCache}..remove(id),
+    removed: [
+      ...removed,
+      for (final f in folders)
+        if (f.id == id)
+          RemovedWatchedFolder(
+            id: f.id,
+            uri: f.uri,
+            allowMetered: f.allowMetered,
+          ),
+    ],
+  );
+
   WatchedFolder? byId(String id) =>
       folders.where((f) => f.id == id).firstOrNull;
 
@@ -270,10 +338,12 @@ class WatchedFolderState {
     List<WatchedFolder>? folders,
     Set<String>? uploaded,
     Map<String, Map<String, CachedHash>>? pathCache,
+    List<RemovedWatchedFolder>? removed,
   }) => WatchedFolderState(
     folders: folders ?? this.folders,
     uploaded: uploaded ?? this.uploaded,
     pathCache: pathCache ?? this.pathCache,
+    removed: removed ?? this.removed,
   );
 
   Map<String, Object?> toJson() => {
@@ -286,6 +356,7 @@ class WatchedFolderState {
             path: hash.toJson(),
         },
     },
+    if (removed.isNotEmpty) 'removed': [for (final r in removed) r.toJson()],
   };
 
   /// [empty] for anything unreadable, so a damaged file never stops the
@@ -318,6 +389,10 @@ class WatchedFolderState {
                   if (path is String) path: ?CachedHash.tryParse(hash),
               },
       },
+      removed: [
+        if (json['removed'] case final List removed)
+          for (final r in removed) ?RemovedWatchedFolder.tryParse(r),
+      ],
     );
   }
 }

@@ -152,22 +152,16 @@ class WatchedFolderSync {
     return (await _store.read()).byId(added.id) ?? added;
   });
 
-  /// Stops watching the folder [folderId] and forgets its path cache. The
+  /// Stops watching the folder [folderId] and forgets its path cache. Its
+  /// files already in the queue are still sent, on the networks it allowed
+  /// ([WatchedFolderState.idsAllowingMetered]). The
   /// upload record stays: adding the folder again uploads nothing the
   /// Account already uploaded. The access to the folder is given up unless
   /// a Watched Folder of any Account still uses it.
   Future<void> remove(String folderId) => _exclusive(() async {
     final removed = (await _store.read()).byId(folderId);
     if (removed == null) return;
-    await _store.update(
-      (state) => state.copyWith(
-        folders: [
-          for (final f in state.folders)
-            if (f.id != folderId) f,
-        ],
-        pathCache: {...state.pathCache}..remove(folderId),
-      ),
-    );
+    await _store.update((state) => state.withoutFolder(folderId));
     await _releaseFolder(removed.uri);
   });
 

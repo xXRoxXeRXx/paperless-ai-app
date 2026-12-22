@@ -2040,6 +2040,10 @@
   "@uploadWaiting": {
     "description": "Upload result: the file waits for its turn."
   },
+  "uploadWaitingForUnmetered": "Waiting for Wi-Fi…",
+  "@uploadWaitingForUnmetered": {
+    "description": "Uploads: the file is held back until the device is on an unmetered network such as Wi-Fi, because its Watched Folder uploads on Wi-Fi only."
+  },
   "uploadSending": "Uploading… {percent}%",
   "@uploadSending": {
     "description": "Upload result: the file is being sent.",
@@ -3587,6 +3591,8 @@
   "@watchedFolderAdded": {"description": "Snackbar after adding a Watched Folder; name is the folder's name.", "placeholders": {"name": {"type": "String"}}},
   "watchedFolderQueued": "{count, plural, =0{No new files} =1{1 new file is being uploaded} other{{count} new files are being uploaded}}",
   "@watchedFolderQueued": {"description": "Snackbar after Sync now of a Watched Folder.", "placeholders": {"count": {"type": "int"}}},
+  "watchedFolderQueuedForUnmetered": "{count, plural, one{1 new file will be uploaded on Wi-Fi} other{{count} new files will be uploaded on Wi-Fi}}",
+  "@watchedFolderQueuedForUnmetered": {"description": "Snackbar after Sync now of a Watched Folder that uploads on Wi-Fi only, while on mobile data: the new files wait for Wi-Fi.", "placeholders": {"count": {"type": "int"}}},
   "watchedFolderNotReachable": "The folder can't be read. It may have been deleted, or the app's access to it was taken away.",
   "@watchedFolderNotReachable": {"description": "Snackbar when a Watched Folder, or a folder just picked, cannot be read."},
   "uploadFromWatchedFolder": "From {name}",

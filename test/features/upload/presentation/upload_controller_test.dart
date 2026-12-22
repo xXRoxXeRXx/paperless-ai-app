@@ -271,7 +271,10 @@ void main() {
     final controller = container.read(uploadControllerProvider.notifier);
 
     await controller.enqueue([_pdf('A.pdf'), _pdf('B.pdf')]);
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await _eventually(
+      () async =>
+          container.read(uploadControllerProvider).retryableFailedCount == 2,
+    );
 
     expect(container.read(uploadControllerProvider).retryableFailedCount, 2);
     expect(container.read(uploadControllerProvider).hasError, isTrue);
@@ -279,7 +282,9 @@ void main() {
     instance.uploadOutcome = (_) => FakeUploadOutcome.stored;
     instance.archiveMode = FakeArchiveMode.paperless;
     await controller.retryAllFailed();
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await _eventually(
+      () async => container.read(uploadControllerProvider).badgeCount == 0,
+    );
 
     final afterRetry = container.read(uploadControllerProvider);
     expect(afterRetry.badgeCount, 0);

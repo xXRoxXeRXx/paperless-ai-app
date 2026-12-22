@@ -30,6 +30,10 @@ class FakeDeviceState implements DeviceState {
   });
 
   bool metered;
+
+  /// When set, [isMeteredNetwork] answers only once it completes, with
+  /// what held when it was asked.
+  Completer<void>? holdMetered;
   bool batteryOptimized;
 
   /// The name the user gave the device; null for none.
@@ -39,7 +43,11 @@ class FakeDeviceState implements DeviceState {
   var settingsOpened = 0;
 
   @override
-  Future<bool> isMeteredNetwork() async => metered;
+  Future<bool> isMeteredNetwork() async {
+    final asked = metered;
+    await holdMetered?.future;
+    return asked;
+  }
 
   @override
   Future<bool> isBatteryOptimized() async => batteryOptimized;

@@ -9,6 +9,7 @@ import '../presentation/upload_item.dart';
 import '../presentation/upload_item_codec.dart';
 import 'device_tag_upload.dart';
 import 'library_upload.dart';
+import 'upload_network_rule.dart';
 import 'upload_repository.dart';
 
 /// How far a [UploadQueueSender] got: [sent] of [total] files, and the
@@ -118,13 +119,15 @@ class UploadQueueSender {
   /// The ids of the files waiting to be sent, left sending by a run that
   /// ended early, or from a Watched Folder and failed. On a [metered]
   /// network, files from a Watched Folder that waits for an unmetered one
-  /// are left out.
+  /// are left out ([UploadNetworkRule]).
   Future<List<String>> waiting({required bool metered}) async {
-    final allowed = await _foldersAllowingMetered();
+    final rule = await UploadNetworkRule.read(
+      _watchedFolders,
+      metered: metered,
+    );
     return [
       for (final item in await _queue.read())
-        if (_sendable(item) && (!metered || _allowsMetered(item, allowed)))
-          item.id,
+        if (_sendable(item) && rule.allows(item.origin)) item.id,
     ];
   }
 
@@ -388,11 +391,6 @@ class UploadQueueSender {
     }
   }
 
-  Future<Set<String>> _foldersAllowingMetered() async => {
-    for (final folder in (await _watchedFolders.read()).folders)
-      if (folder.allowMetered) folder.id,
-  };
-
   static bool _sendable(PersistedUploadItem item) => switch (item.kind) {
     PersistedUploadKind.waiting || PersistedUploadKind.sending => true,
     // Sent again from its staged copy.
@@ -400,12 +398,6 @@ class UploadQueueSender {
       item.origin != null && item.stagedPath != null,
     _ => false,
   };
-
-  static bool _allowsMetered(PersistedUploadItem item, Set<String> allowed) =>
-      switch (item.origin) {
-        null => true,
-        final origin => allowed.contains(origin.folderId),
-      };
 }
 
 /// What became of one file [UploadQueueSender] took on.

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -9,13 +10,17 @@ import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/account.dart';
 import 'package:paperless_ai/core/upload/upload_queue_store.dart';
 import 'package:paperless_ai/core/upload/watched_folder_store.dart';
+import 'package:paperless_ai/features/upload/presentation/poll_schedule.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_controller.dart';
+import 'package:paperless_ai/features/watched_folders/presentation/watched_folders_controller.dart';
 
 import '../../../support/fake_background.dart';
 import '../../../support/fake_credential_store.dart';
 import '../../../support/fake_instance.dart';
+import '../../../support/fake_poll_schedule.dart';
 import '../../../support/fake_preference_store.dart';
 import '../../../support/fake_upload_staging_store.dart';
+import '../../../support/fake_watched_folder_store.dart';
 import '../../../support/test_container.dart';
 
 UploadFile _pdf(String name) => UploadFile.fromBytes(
@@ -41,6 +46,9 @@ void main() {
   late FakeUploadStagingStore staging;
   late FakeQueueChangeSignal signal;
   late InProcessAppLocks locks;
+  late FakeDeviceState device;
+  late FakeWatchedFolderStore watchedFolders;
+  late FakePollSchedule networkCheck;
   late ProviderContainer container;
 
   setUp(() async {
@@ -49,6 +57,9 @@ void main() {
     staging = FakeUploadStagingStore();
     signal = FakeQueueChangeSignal();
     locks = InProcessAppLocks();
+    device = FakeDeviceState();
+    watchedFolders = FakeWatchedFolderStore();
+    networkCheck = FakePollSchedule();
     container = testContainer(
       instance: instance,
       store: FakeCredentialStore(fakeInstanceCredentials),
@@ -56,6 +67,11 @@ void main() {
       uploadStaging: staging,
       queueChanges: signal,
       locks: locks,
+      device: device,
+      watchedFolders: watchedFolders,
+      overrides: [
+        networkCheckScheduleProvider.overrideWithValue(networkCheck.create),
+      ],
     );
     await container.read(connectionControllerProvider.future);
     await container.read(capabilitiesProvider.future);
@@ -73,6 +89,7 @@ void main() {
     String name, {
     int failedRuns = 0,
     PersistedUploadKind kind = PersistedUploadKind.waiting,
+    String folderId = 'scans',
   }) async {
     final staged = await staging.stage(id, _pdf(name));
     await store().merge(
@@ -86,8 +103,8 @@ void main() {
           mimeType: staged.mimeType,
           fileLength: staged.length,
           idempotencyKey: 'key-$id',
-          origin: const UploadOrigin(
-            folderId: 'scans',
+          origin: UploadOrigin(
+            folderId: folderId,
             folderName: 'Scans',
             sha256: 'abc',
           ),
@@ -239,9 +256,7 @@ void main() {
 
     // Sending starts before the app takes in what the background run told.
     await controller().enqueue([_pdf('Other.pdf')]);
-    await _eventually(
-      () async => items().every((i) => i.stage != UploadStage.waiting),
-    );
+    await _eventually(() async => items().every((i) => i.reachedInstance));
 
     expect(instance.uploads.map((u) => u.fileName), ['Other.pdf']);
     expect(
@@ -308,4 +323,168 @@ void main() {
       await lease!.release();
     });
   }
+
+  group('on a metered network', () {
+    setUp(() async {
+      device.metered = true;
+      await watchedFolders.update(
+        (state) => state.copyWith(
+          folders: [
+            WatchedFolder(id: 'scans', uri: 'content://scans', name: 'Scans'),
+            WatchedFolder(
+              id: 'phone',
+              uri: 'content://phone',
+              name: 'Phone',
+              allowMetered: true,
+            ),
+          ],
+        ),
+      );
+    });
+
+    Iterable<String> sent() => instance.uploads.map((u) => u.fileName);
+    UploadItem named(String name) =>
+        items().singleWhere((i) => i.fileName == name);
+
+    /// Opens the app with [name] of the Wi-Fi-only folder left in the queue.
+    Future<void> openWithHeld(String name) async {
+      await queueInBackground('wifi', name);
+      controller();
+      await _eventually(() async => networkCheck.isScheduled);
+    }
+
+    test('holds the files of a Wi-Fi-only folder, and sends those of a '
+        'folder that may use mobile data and those the user chose', () async {
+      await queueInBackground('wifi', 'Wifi.pdf');
+      await queueInBackground('mobile', 'Mobile.pdf', folderId: 'phone');
+      await controller().enqueue([_pdf('Chosen.pdf')]);
+      await _eventually(
+        () async =>
+            named('Mobile.pdf').reachedInstance &&
+            named('Chosen.pdf').reachedInstance,
+      );
+
+      expect(sent(), unorderedEquals(['Mobile.pdf', 'Chosen.pdf']));
+      expect(named('Wifi.pdf').stage, UploadStage.waiting);
+      expect(container.read(uploadControllerProvider).heldForUnmetered, {
+        'wifi',
+      });
+    });
+
+    test('sends the files left of a removed folder that could use mobile '
+        'data, and holds those of a removed Wi-Fi-only one', () async {
+      final folders = container.read(watchedFoldersProvider.notifier);
+      await folders.remove('phone');
+      await folders.remove('scans');
+      await queueInBackground('mobile', 'Mobile.pdf', folderId: 'phone');
+      await queueInBackground('wifi', 'Wifi.pdf');
+      signal.notify(Account.legacyId);
+      await _eventually(
+        () async =>
+            networkCheck.isScheduled && named('Mobile.pdf').reachedInstance,
+      );
+
+      expect(watchedFolders.state.folders, isEmpty);
+      expect(sent(), ['Mobile.pdf']);
+      expect(named('Wifi.pdf').stage, UploadStage.waiting);
+    });
+
+    test('sends the files left of a removed Wi-Fi-only folder once it is '
+        'added again and may use mobile data', () async {
+      await openWithHeld('Wifi.pdf');
+      final folders = container.read(watchedFoldersProvider.notifier);
+      await folders.remove('scans');
+      await watchedFolders.update(
+        (state) => state.copyWith(
+          folders: [
+            ...state.folders,
+            const WatchedFolder(
+              id: 'scans-again',
+              uri: 'content://scans',
+              name: 'Scans',
+            ),
+          ],
+        ),
+      );
+
+      await folders.setAllowMetered('scans-again', allow: true);
+      await _eventually(() async => items().single.reachedInstance);
+
+      expect(sent(), ['Wifi.pdf']);
+    });
+
+    test('sends held files once the network is unmetered', () async {
+      await openWithHeld('Wifi.pdf');
+
+      // Still metered: held on, and checked again.
+      networkCheck.due();
+      await _eventually(() async => networkCheck.isScheduled);
+      expect(sent(), isEmpty);
+
+      device.metered = false;
+      networkCheck.due();
+      await _eventually(() async => items().single.reachedInstance);
+
+      expect(sent(), ['Wifi.pdf']);
+      expect(
+        container.read(uploadControllerProvider).heldForUnmetered,
+        isEmpty,
+      );
+      expect(networkCheck.isScheduled, isFalse);
+    });
+
+    test('looks again when asked to send while the network is being '
+        'checked', () async {
+      await openWithHeld('Wifi.pdf');
+      final hold = device.holdMetered = Completer<void>();
+      networkCheck.due();
+
+      // The check under way still answers "metered".
+      device.metered = false;
+      await controller().sendAllowed();
+      device.holdMetered = null;
+      hold.complete();
+      await _eventually(() async => items().single.reachedInstance);
+
+      expect(sent(), ['Wifi.pdf']);
+    });
+
+    test('leaves the send lock free while it holds every file', () async {
+      await openWithHeld('Wifi.pdf');
+
+      final lease = await locks.tryHold(uploadSendLock(Account.legacyId));
+
+      expect(lease, isNotNull);
+      await lease!.release();
+    });
+
+    test('sends held files once their folder may use mobile data', () async {
+      await openWithHeld('Wifi.pdf');
+
+      await container
+          .read(watchedFoldersProvider.notifier)
+          .setAllowMetered('scans', allow: true);
+      await _eventually(() async => items().single.reachedInstance);
+
+      expect(sent(), ['Wifi.pdf']);
+    });
+
+    test(
+      'trying a failed file of a Wi-Fi-only folder again holds it',
+      () async {
+        await queueInBackground(
+          'wifi',
+          'Wifi.pdf',
+          kind: PersistedUploadKind.failed,
+        );
+        controller();
+        await _eventually(() async => items().isNotEmpty);
+
+        await controller().retry('wifi');
+
+        expect(sent(), isEmpty);
+        expect(items().single.stage, UploadStage.waiting);
+      },
+    );
+  });
 }

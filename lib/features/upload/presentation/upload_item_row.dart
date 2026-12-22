@@ -24,27 +24,30 @@ class UploadItemRow extends ConsumerWidget {
 
   final UploadItem item;
 
-  String _statusText(AppLocalizations l10n) => switch (item.stage) {
-    UploadStage.waiting => l10n.uploadWaiting,
-    UploadStage.sending => l10n.uploadSending((_progress! * 100).round()),
-    UploadStage.processing => l10n.uploadProcessing,
-    UploadStage.stored => l10n.uploadStored,
-    UploadStage.processed => l10n.uploadProcessed,
-    UploadStage.processingFailed => l10n.uploadProcessingFailed,
-    UploadStage.processingSkipped => l10n.uploadProcessingSkipped,
-    UploadStage.statusUnknown => l10n.uploadStatusUnknown,
-    UploadStage.duplicate => l10n.uploadDuplicate,
-    UploadStage.rejected => switch (item.phase) {
-      RejectedPhase(:final reason?) => l10n.uploadRejectedReason(reason),
-      _ => l10n.uploadRejected,
-    },
-    UploadStage.failed => switch (item.phase) {
-      SendFailedPhase(:final error?) => errorText(l10n, error),
-      SendFailedPhase(:final reason?) => l10n.uploadFailedReason(reason),
-      _ => l10n.uploadFailed,
-    },
-    UploadStage.forwarded => l10n.uploadForwarded,
-  };
+  String _statusText(AppLocalizations l10n, {required bool heldForUnmetered}) =>
+      switch (item.stage) {
+        UploadStage.waiting when heldForUnmetered =>
+          l10n.uploadWaitingForUnmetered,
+        UploadStage.waiting => l10n.uploadWaiting,
+        UploadStage.sending => l10n.uploadSending((_progress! * 100).round()),
+        UploadStage.processing => l10n.uploadProcessing,
+        UploadStage.stored => l10n.uploadStored,
+        UploadStage.processed => l10n.uploadProcessed,
+        UploadStage.processingFailed => l10n.uploadProcessingFailed,
+        UploadStage.processingSkipped => l10n.uploadProcessingSkipped,
+        UploadStage.statusUnknown => l10n.uploadStatusUnknown,
+        UploadStage.duplicate => l10n.uploadDuplicate,
+        UploadStage.rejected => switch (item.phase) {
+          RejectedPhase(:final reason?) => l10n.uploadRejectedReason(reason),
+          _ => l10n.uploadRejected,
+        },
+        UploadStage.failed => switch (item.phase) {
+          SendFailedPhase(:final error?) => errorText(l10n, error),
+          SendFailedPhase(:final reason?) => l10n.uploadFailedReason(reason),
+          _ => l10n.uploadFailed,
+        },
+        UploadStage.forwarded => l10n.uploadForwarded,
+      };
 
   /// The Library this file goes or went to, when the Account has
   /// Libraries: the one chosen when it was queued, or the Instance's
@@ -133,6 +136,11 @@ class UploadItemRow extends ConsumerWidget {
     final hasLibraries = ref.watch(
       capabilitiesProvider.select((c) => c.current?.hasLibraries ?? false),
     );
+    final heldForUnmetered = ref.watch(
+      uploadControllerProvider.select(
+        (s) => s.heldForUnmetered.contains(item.id),
+      ),
+    );
     final overline = [
       ?_libraryText(l10n, hasLibraries: hasLibraries),
       if (item.origin case final origin?)
@@ -147,7 +155,7 @@ class UploadItemRow extends ConsumerWidget {
           ? null
           : overline.reduce(l10n.watchedFolderJoin),
       title: item.fileName,
-      subtitle: _statusText(l10n),
+      subtitle: _statusText(l10n, heldForUnmetered: heldForUnmetered),
       isThreeLine: true,
       onTap: openable == null
           ? null

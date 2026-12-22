@@ -14,8 +14,12 @@ import 'package:paperless_ai/l10n/generated/app_localizations.dart';
 
 /// An upload queue that does nothing, so a row can be shown on its own.
 class _IdleUploads extends UploadController {
+  _IdleUploads(this._held);
+
+  final Set<String> _held;
+
   @override
-  UploadQueueState build() => const UploadQueueState();
+  UploadQueueState build() => UploadQueueState(heldForUnmetered: _held);
 }
 
 final _request = UploadRequest(
@@ -31,9 +35,12 @@ void main() {
     WidgetTester tester,
     UploadPhase phase, {
     UploadOrigin? origin,
+    Set<String> held = const {},
   }) => tester.pumpWidget(
     ProviderScope(
-      overrides: [uploadControllerProvider.overrideWith(_IdleUploads.new)],
+      overrides: [
+        uploadControllerProvider.overrideWith(() => _IdleUploads(held)),
+      ],
       child: MaterialApp(
         theme: AppTheme.light(),
         locale: const Locale('en'),
@@ -64,6 +71,18 @@ void main() {
           .value,
       0.42,
     );
+  });
+
+  testWidgets('a waiting file held for an unmetered network says so', (
+    tester,
+  ) async {
+    await pumpRow(tester, WaitingPhase(_request), held: {'u1'});
+    expect(find.text('Waiting for Wi-Fi…'), findsOneWidget);
+  });
+
+  testWidgets('a waiting file that is not held just waits', (tester) async {
+    await pumpRow(tester, WaitingPhase(_request), held: {'other'});
+    expect(find.text('Waiting…'), findsOneWidget);
   });
 
   testWidgets('a file from a Watched Folder names the folder', (tester) async {

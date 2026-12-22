@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/background/app_locks.dart';
+import '../../../core/background/device_state.dart';
 import '../../../core/background/watched_folder_schedule.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/clock/now.dart';
@@ -176,6 +179,19 @@ class WatchedFoldersController extends AsyncNotifier<List<WatchedFolder>> {
     await _sync.setAllowMetered(folderId, allow: allow);
     await _reload();
     await _reschedule();
+    // Files held for an unmetered network may go now.
+    if (ref.mounted) {
+      unawaited(ref.read(uploadControllerProvider.notifier).sendAllowed());
+    }
+  }
+
+  /// Whether files of the folder [folderId] wait in the queue for now: it
+  /// uploads on unmetered networks only, and this one is metered.
+  Future<bool> waitsForUnmetered(String folderId) async {
+    final device = ref.read(deviceStateProvider);
+    final folders = await _sync.folders();
+    return folders.any((f) => f.id == folderId && !f.allowMetered) &&
+        await device.isMeteredNetwork();
   }
 
   /// Gives up the access to [folder] when the user did not add it after
@@ -190,7 +206,9 @@ class WatchedFoldersController extends AsyncNotifier<List<WatchedFolder>> {
     await _reschedule();
   }
 
-  /// Looks through the folder [folderId] now and queues its new files.
+  /// Looks through the folder [folderId] now and queues its new files. On
+  /// a metered network they stay in the queue unless the folder may use it
+  /// (see [waitsForUnmetered]).
   /// A folder found not reachable may leave none to sync in the
   /// background.
   Future<WatchedFolderSyncResult> syncNow(String folderId) async {
