@@ -7,11 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-- The navigation bar now has the same tabs on Paperless-AI and Paperless-ngx: Overview, Documents, Chat and Share links. The Calendar and Metadata open from the navigation menu (on Paperless-ngx without AI the bar shows Overview, Documents and Share links).
+## [0.16.0] - 2026-12-22
 
 ### Added
 - **Chat on Paperless-ngx**: Archive Chat and Document Chat now work with a Paperless-ngx 3.x Instance that has its AI features switched on, when you may view Documents. Chat then shows in the navigation bar between Documents and Share links. Answers list the Documents they come from; tap one to open it. Paperless-ngx answers each question on its own, without the earlier ones, and offers no chat filters (#290).
+
+### Changed
+- The navigation bar now has the same tabs on Paperless-AI and Paperless-ngx: Overview, Documents, Chat and Share links. The Calendar and Metadata open from the navigation menu (on Paperless-ngx without AI the bar shows Overview, Documents and Share links).
 
 ## [0.15.0] - 2026-12-21
 
