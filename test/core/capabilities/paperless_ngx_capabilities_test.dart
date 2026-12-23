@@ -218,7 +218,7 @@ void main() {
 
       expect(container.read(semanticSearchAvailableProvider), isFalse);
       final sub = container.listen(
-        quickActionItemsProvider(const Locale('en')),
+        launchWorkflowItemsProvider(const Locale('en')),
         (_, _) {},
       );
       addTearDown(sub.close);

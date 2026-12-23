@@ -15,7 +15,7 @@ import '../../../l10n/generated/app_localizations.dart';
 /// The workflows the app can be opened at in [locale]: none while
 /// disconnected or while the Capabilities are not known yet, so neither
 /// the app icon nor the Widget offers what the Instance cannot do.
-final quickActionItemsProvider = Provider.autoDispose
+final launchWorkflowItemsProvider = Provider.autoDispose
     .family<List<AppShortcutItem>, Locale>((ref, locale) {
       final connected = ref.watch(connectionControllerProvider).value;
       final capabilities = ref.watch(capabilitiesProvider).current;
@@ -36,16 +36,16 @@ final quickActionItemsProvider = Provider.autoDispose
     });
 
 /// The Shortcuts the app icon offers in [locale]: the
-/// [quickActionItemsProvider] ones that have an app icon image.
+/// [launchWorkflowItemsProvider] ones that have an app icon image.
 final appShortcutItemsProvider = Provider.autoDispose
     .family<List<AppShortcutItem>, Locale>(
       (ref, locale) => [
-        for (final item in ref.watch(quickActionItemsProvider(locale)))
+        for (final item in ref.watch(launchWorkflowItemsProvider(locale)))
           if (item.shortcut.icon != null) item,
       ],
     );
 
-/// What the Widget shows in [locale]: the [quickActionItemsProvider] ones,
+/// What the Widget shows in [locale]: the [launchWorkflowItemsProvider] ones,
 /// or only "Open app" while disconnected.
 ///
 /// Null while that is not known yet: on app start, before the connection
@@ -61,7 +61,7 @@ final homeWidgetContentProvider = Provider.autoDispose
         return null;
       }
       return HomeWidgetContent(
-        actions: ref.watch(quickActionItemsProvider(locale)),
+        actions: ref.watch(launchWorkflowItemsProvider(locale)),
         openAppTitle: lookupAppLocalizations(locale).widgetOpenApp,
       );
     });
