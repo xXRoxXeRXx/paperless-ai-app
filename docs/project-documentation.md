@@ -507,7 +507,7 @@ The first tab. A floating search app bar (a full-width `OverviewSearch` with the
 - Files are sent **one per request, sequentially**, each with a random 128-bit `Idempotency-Key`; per-file progress is shown.
 - Results: `UploadStored(id)`, `UploadDuplicate`, `UploadRejected`, `UploadFailed`, `UploadForwarded` (Companion Mode — nothing to follow).
 - **Retry** reuses the same key. If the previous attempt failed without an answer (timeout/unreachable), a `duplicate` result naming a Document is treated as the stored file itself.
-- **Processing Status** (Built-in Archive with `read`): polled every 3 s via `GET /api/documents/:id`, only while the app is in the foreground (`PollSchedule`), immediately on resume; failed checks back off exponentially and eventually stop until the user retries. 404 or missing scope stops tracking.
+- **Processing Status** (Built-in Archive with `read`): polled every 3 s via `GET /api/documents/:id`, only while the app is in the foreground (`ProcessingPoller`, `PollSchedule`), immediately on resume; failed checks back off exponentially and eventually stop until the user retries. 404 or missing scope stops tracking.
 - Documents still processing are kept in the `PendingUploadStore` and checked again on next start.
 - The controller lives as long as the connection, so results survive closing the form.
 

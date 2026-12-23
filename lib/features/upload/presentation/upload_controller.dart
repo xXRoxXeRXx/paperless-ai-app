@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,12 +18,14 @@ import '../../../core/upload/upload_staging_store.dart';
 import '../../../core/upload/watched_folder_store.dart';
 import '../../documents/presentation/document_invalidation.dart';
 import '../data/queued_file_send.dart';
+import '../data/stored_queue_sync.dart';
+import '../data/upload_history.dart';
 import '../data/upload_ids.dart';
 import '../data/upload_item.dart';
-import '../data/upload_item_codec.dart';
 import '../data/upload_network_rule.dart';
 import '../data/upload_repository.dart';
 import 'poll_schedule.dart';
+import 'processing_poller.dart';
 
 export '../data/upload_item.dart';
 export '../data/upload_repository.dart';
@@ -35,15 +36,14 @@ export '../data/upload_repository.dart';
 /// and keeps a lightweight history of completed items across restarts.
 ///
 /// The background run of Watched Folders works on the same stored queue
-/// (`UploadQueueSender`). So the controller writes only the items it
-/// changed ([UploadQueueStore.merge]), takes in what the background run
-/// changed when told so ([QueueChangeSignal]), and sends only while it
-/// holds the Account's send lock ([uploadSendLock]). Both leave files of
-/// Wi-Fi-only folders in the queue on a metered network
-/// ([UploadNetworkRule]).
+/// (`UploadQueueSender`). So the controller shares it through
+/// [StoredQueueSync], takes in what the background run changed when told
+/// so ([QueueChangeSignal]), and sends only while it holds the Account's
+/// send lock ([uploadSendLock]). Both leave files of Wi-Fi-only folders in
+/// the queue on a metered network ([UploadNetworkRule]).
 class UploadController extends Notifier<UploadQueueState> {
   /// How often a pending Processing Status is checked.
-  static const pollInterval = Duration(seconds: 3);
+  static const pollInterval = ProcessingPoller.interval;
 
   /// How often the network is checked while files wait for an unmetered one.
   static const networkCheckInterval = Duration(seconds: 15);
@@ -56,23 +56,18 @@ class UploadController extends Notifier<UploadQueueState> {
   late UploadQueueStore _store;
   late UploadStagingStore _staging;
   late WatchedFolderStore _watchedFolders;
+  late StoredQueueSync _stored;
   late String _accountId;
 
-  /// Each item as this controller last wrote or took it in.
-  Map<String, PersistedUploadItem> _written = const {};
+  /// Null while not connected.
+  ProcessingPoller? _poller;
 
-  /// Each item as last read from the store; a stored item that differs was
-  /// changed by the background run.
-  Map<String, PersistedUploadItem> _seen = const {};
   final Map<String, InstanceCancelToken> _cancelTokens = {};
-  bool _polling = false;
   bool _sending = false;
 
   /// Sending was asked for while [_sending]: it may have looked at the
   /// queue or the network too early to see why, so it looks once more.
   bool _sendAgain = false;
-  Future<void>? _restoring;
-  Future<void> _persisting = Future.value();
   UploadRepository? _repository;
 
   /// Whether the build that was current when [repository] was taken still
@@ -91,7 +86,6 @@ class UploadController extends Notifier<UploadQueueState> {
     // Work still running for an earlier connection no longer owns these.
     _sending = false;
     _sendAgain = false;
-    _polling = false;
     _cancelTokens.clear();
     final schedule = _schedule = ref.read(pollScheduleProvider)(
       onResume: () {
@@ -100,6 +94,16 @@ class UploadController extends Notifier<UploadQueueState> {
       },
       onDue: () => unawaited(_poll()),
     );
+    _poller = repository == null
+        ? null
+        : ProcessingPoller(
+            repository: repository,
+            schedule: schedule,
+            isCurrent: () => _isCurrent(repository),
+            items: () => state.items,
+            update: _updateProcessing,
+            onChecked: _statusChecked,
+          );
     final networkCheck = _networkCheck = ref.read(networkCheckScheduleProvider)(
       // [_schedule] sends on resume already.
       onResume: () {},
@@ -123,64 +127,37 @@ class UploadController extends Notifier<UploadQueueState> {
     _store = ref.read(uploadQueueStoreProvider);
     _staging = ref.read(uploadStagingStoreProvider);
     _watchedFolders = ref.read(watchedFolderStoreProvider);
-    _written = {};
-    _seen = {};
-    _persisting = Future.value();
-    _restoring = repository == null ? null : _restore();
+    final stored = _stored = StoredQueueSync(
+      store: _store,
+      staging: _staging,
+      isCurrent: () => _isCurrent(repository),
+      items: () => state.items,
+      isSending: _cancelTokens.containsKey,
+      onTaken: _takeIn,
+      onSaveFailed: _logSaveFailure,
+    );
+    // Resumes interrupted uploads and Processing Status checks too.
+    if (repository != null) unawaited(stored.restore());
     return const UploadQueueState();
-  }
-
-  /// Restores persisted queue items and lightweight history on app start,
-  /// resuming any waiting/interrupted uploads and processing status polls.
-  Future<void> _restore() async {
-    final repository = _repository;
-    final staging = _staging;
-    final stored = await _store.read();
-    if (!_isCurrent(repository)) return;
-    await _absorb(stored, repository, staging);
   }
 
   /// Takes in the changes another isolate (the background run of Watched
   /// Folders) made to the stored queue, then goes on with what is left.
   Future<void> refreshFromStore() async {
     final repository = _repository;
-    final staging = _staging;
-    await _restoring;
+    final stored = _stored;
+    await stored.restored;
     if (!_isCurrent(repository) || repository == null) return;
-    final stored = await _store.read();
+    await stored.takeInStored();
     if (!_isCurrent(repository)) return;
-    await _absorb(stored, repository, staging);
     // The background run may have given up the send lock.
     unawaited(_sendWaiting());
   }
 
-  /// Puts every [stored] item this controller has not seen in that form
-  /// into the queue, unless it is sending that item itself; then polls and
-  /// sends what that calls for.
-  Future<void> _absorb(
-    List<PersistedUploadItem> stored,
-    UploadRepository? repository,
-    UploadStagingStore staging,
-  ) async {
-    final taken = <UploadItem>[];
-    for (final entry in stored) {
-      if (_seen[entry.id] == entry) continue;
-      _seen = {..._seen, entry.id: entry};
-      if (_written[entry.id] == entry) continue;
-      if (_cancelTokens.containsKey(entry.id)) continue;
-      final path = entry.stagedPath;
-      final stagedExists = path != null && await staging.exists(path);
-      if (!_isCurrent(repository)) return;
-      taken.add(
-        restoreUploadItem(entry, staging: staging, stagedExists: stagedExists),
-      );
-    }
-    if (taken.isEmpty) return;
+  /// Puts the items [taken] in from the store into the queue; then polls
+  /// and sends what that calls for.
+  void _takeIn(List<UploadItem> taken) {
     final byId = {for (final item in taken) item.id: item};
-    _written = {
-      ..._written,
-      for (final item in taken) item.id: persistUploadItem(item),
-    };
     final known = {for (final item in state.items) item.id};
     state = state.copyWith(
       items: [
@@ -200,7 +177,7 @@ class UploadController extends Notifier<UploadQueueState> {
   /// what the background run queued and this controller has not taken in
   /// yet (see [queuedWatchedHashesIn]).
   Future<Set<String>> queuedWatchedHashes() async {
-    await _restoring;
+    await _stored.restored;
     final stored = await _store.read();
     return {
       for (final item in state.items) ?item.origin?.sha256,
@@ -249,7 +226,7 @@ class UploadController extends Notifier<UploadQueueState> {
     if (!_isCurrent(repository)) return false;
     if (files.isEmpty) return true;
     final staging = _staging;
-    await _restoring;
+    await _stored.restored;
     if (!_isCurrent(repository)) return false;
 
     final accountLibrary = await _currentLibrary();
@@ -492,9 +469,7 @@ class UploadController extends Notifier<UploadQueueState> {
       if (lease == null) return;
       // The background run may have sent these files just before it gave
       // up the lock: what it stored is taken in before anything is sent.
-      final stored = await _store.read();
-      if (!_isCurrent(repository)) return;
-      await _absorb(stored, repository, _staging);
+      await _stored.takeInStored();
       while (_isCurrent(repository) && _schedule.isForeground) {
         // Asked before each file: the network may have changed.
         final next = await _nextToSend(repository);
@@ -617,134 +592,36 @@ class UploadController extends Notifier<UploadQueueState> {
   bool _canTrack() =>
       ref.read(capabilitiesProvider).current?.canTrackProcessing ?? false;
 
-  /// Schedules the next check while any Document is processing. After
-  /// failed checks it waits twice as long for each.
-  void _schedulePoll() {
-    if (_polling) return;
-    final failures = [
-      for (final item in state.items)
-        if (item.phase case ProcessingPhase(
-          :final checkFailures,
-          statusUnknown: false,
-        ))
-          checkFailures,
-    ];
-    if (failures.isEmpty) return;
-    _schedule.schedule(pollInterval * (1 << failures.reduce(max)));
-  }
-
   /// Checks the Processing Status of every stored Document that is still
-  /// pending, then schedules the next check while any remains.
-  Future<void> _poll() async {
-    final repository = _repository;
-    if (_polling || !_isCurrent(repository)) return;
-    final pending = state.items.where((i) => i.processing).toList();
-    if (repository == null || pending.isEmpty) return;
-    _schedule.cancel();
-    _polling = true;
-    var ended = false;
-    try {
-      for (final item in pending) {
-        final followed = item.phase as ProcessingPhase;
-        final target = followed.target;
-        final id = followed.documentId;
-        try {
-          final update = await repository.fetchProcessingUpdate(target);
-          if (!_isCurrent(repository)) return;
-          _updateProcessing(
-            item.id,
-            (_) => update == null
-                ? ProcessingPhase(target)
-                : StoredPhase(update.documentId ?? id, status: update.status),
-          );
-          if (update != null) ended = true;
-        } on InstanceError catch (error) {
-          if (!_isCurrent(repository)) return;
-          _updateProcessing(
-            item.id,
-            (phase) => error is NotFoundError || error is MissingScopeError
-                // Gone, or no longer readable: nothing left to follow.
-                ? StoredPhase(id)
-                // Unreachable for now: tried again later, then given up.
-                : ProcessingPhase(
-                    target,
-                    checkFailures: phase.checkFailures + 1,
-                  ),
-          );
-        }
-      }
-    } finally {
-      // A newer build may be polling already; it owns the flag now.
-      if (_isCurrent(repository)) _polling = false;
-    }
-    if (!_isCurrent(repository)) return;
+  /// pending (see [ProcessingPoller.check]).
+  Future<void> _poll() async => await _poller?.check();
+
+  /// Goes on after a round of Processing Status checks.
+  Future<void> _statusChecked({required bool ended}) {
     state = state.copyWith(items: _trimHistory(state.items));
     // Processing gave the Documents their title, tags and other metadata.
     if (ended) _documentsAdded();
-    _schedulePoll();
-    await _persist(repository);
+    return _persist();
   }
 
-  /// Writes the queue to the store of the connection that was current when
-  /// [repository] was taken (by default now), unless that changed meanwhile.
-  ///
-  /// One write at a time: each is based on what the one before stored.
-  Future<void> _persist([UploadRepository? repository]) {
-    final current = repository ?? _repository;
-    final write = _persisting.then((_) => _persistNow(current));
-    _persisting = write.catchError((Object _) {});
-    return write;
+  /// Writes the queue to the store of the current connection, unless that
+  /// is no longer the one of [repository], when given.
+  Future<void> _persist([UploadRepository? repository]) async {
+    if (repository != null && !_isCurrent(repository)) return;
+    await _stored.save();
   }
 
-  Future<void> _persistNow(UploadRepository? current) async {
-    final store = _store;
-    await _restoring;
-    if (!_isCurrent(current) || !identical(store, _store)) return;
-    final snapshot = {
-      for (final item in state.items) item.id: persistUploadItem(item),
-    };
-    final written = _written;
-    final changed = [
-      for (final MapEntry(key: id, value: item) in snapshot.entries)
-        if (written[id] != item) item,
-    ];
-    final removed = {
-      for (final id in written.keys)
-        if (!snapshot.containsKey(id)) id,
-    };
-    if (changed.isEmpty && removed.isEmpty) return;
-    _written = snapshot;
-    try {
-      // An item the background run changed since it was last read keeps
-      // that change; [_absorb] takes it in.
-      final stored = await store.merge(
-        changed: changed,
-        removed: removed,
-        basedOn: _seen,
-      );
-      if (!_isCurrent(current)) return;
-      final storedById = {for (final item in stored) item.id: item};
-      _seen = {
-        ..._seen,
-        for (final item in changed)
-          if (storedById[item.id] == item) item.id: item,
-      }..removeWhere((id, _) => removed.contains(id));
-      await _absorb(stored, current, _staging);
-    } on Object catch (error) {
-      // Written again with the next change.
-      if (_isCurrent(current)) _written = written;
-      if (ref.mounted) {
-        unawaited(
-          ref
-              .read(appLoggerProvider)
-              .warning(
-                'upload',
-                'Failed to persist upload queue',
-                detail: describeErrorForLog(error),
-              ),
-        );
-      }
-    }
+  void _logSaveFailure(Object error) {
+    if (!ref.mounted) return;
+    unawaited(
+      ref
+          .read(appLoggerProvider)
+          .warning(
+            'upload',
+            'Failed to persist upload queue',
+            detail: describeErrorForLog(error),
+          ),
+    );
   }
 
   /// Deletes the staged file at [path] from [from], the staging of the
@@ -769,21 +646,8 @@ class UploadController extends Notifier<UploadQueueState> {
 
   /// Caps the completed history at [maxCompletedHistory] newest items while
   /// never dropping active or problem items.
-  List<UploadItem> _trimHistory(List<UploadItem> items) {
-    final completed = [
-      for (final item in items)
-        if (item.isCompleted) item,
-    ];
-    if (completed.length <= maxCompletedHistory) return items;
-    completed.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    final keepCompletedIds = {
-      for (final item in completed.take(maxCompletedHistory)) item.id,
-    };
-    return [
-      for (final item in items)
-        if (!item.isCompleted || keepCompletedIds.contains(item.id)) item,
-    ];
-  }
+  List<UploadItem> _trimHistory(List<UploadItem> items) =>
+      trimUploadHistory(items, max: maxCompletedHistory);
 
   UploadItem? _item(String id) =>
       state.items.where((i) => i.id == id).firstOrNull;
@@ -906,7 +770,7 @@ class _AppFileSend extends QueuedFileSend {
         (phase is DuplicatePhase && (item.toSend?.afterServerError ?? false))) {
       _controller._documentsAdded();
     }
-    if (phase is ProcessingPhase) _controller._schedulePoll();
+    if (phase is ProcessingPhase) _controller._poller?.scheduleNext();
     unawaited(_controller._persist(repository));
     return true;
   }
