@@ -20,15 +20,15 @@ import '../../../core/upload/watched_folder_store.dart';
 import '../../documents/presentation/document_invalidation.dart';
 import '../data/device_tag_upload.dart';
 import '../data/library_upload.dart';
+import '../data/upload_ids.dart';
+import '../data/upload_item.dart';
+import '../data/upload_item_codec.dart';
 import '../data/upload_network_rule.dart';
 import '../data/upload_repository.dart';
 import 'poll_schedule.dart';
-import 'upload_ids.dart';
-import 'upload_item.dart';
-import 'upload_item_codec.dart';
 
+export '../data/upload_item.dart';
 export '../data/upload_repository.dart';
-export 'upload_item.dart';
 
 /// Manages the persistent sequential upload queue: stages files on disk, sends
 /// them one by one with an `Idempotency-Key`, supports per-item cancellation

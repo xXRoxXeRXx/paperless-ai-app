@@ -2,7 +2,7 @@ import '../../../core/instance/instance_error.dart';
 import '../../../core/upload/upload_library_store.dart';
 import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/upload_staging_store.dart';
-import '../data/upload_repository.dart';
+import 'upload_repository.dart';
 
 /// Where one file in the upload queue stands.
 enum UploadStage {

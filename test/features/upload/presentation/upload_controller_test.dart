@@ -15,7 +15,7 @@ import 'package:paperless_ai/core/upload/upload_queue_store.dart';
 import 'package:paperless_ai/features/documents/presentation/document_invalidation.dart';
 import 'package:paperless_ai/features/upload/presentation/poll_schedule.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_controller.dart';
-import 'package:paperless_ai/features/upload/presentation/upload_ids.dart';
+import 'package:paperless_ai/features/upload/data/upload_ids.dart';
 
 import '../../../support/fake_app_log_store.dart';
 import '../../../support/fake_credential_store.dart';

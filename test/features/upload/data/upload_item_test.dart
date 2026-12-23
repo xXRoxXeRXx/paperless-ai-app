@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
-import 'package:paperless_ai/features/upload/presentation/upload_item.dart';
+import 'package:paperless_ai/features/upload/data/upload_item.dart';
 
 void main() {
   group('answerMayBeLost', () {

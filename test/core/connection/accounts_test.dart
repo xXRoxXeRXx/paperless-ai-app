@@ -14,7 +14,7 @@ import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/logging/app_log.dart';
 import 'package:paperless_ai/core/upload/upload_queue_store.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_controller.dart';
-import 'package:paperless_ai/features/upload/presentation/upload_ids.dart';
+import 'package:paperless_ai/features/upload/data/upload_ids.dart';
 import 'package:paperless_ai/features/documents/presentation/document_selection.dart';
 
 import '../../support/fake_account_stores.dart';

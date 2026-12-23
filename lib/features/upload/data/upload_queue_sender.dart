@@ -6,10 +6,10 @@ import '../../../core/upload/account_data_guard.dart';
 import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/upload_staging_store.dart';
 import '../../../core/upload/watched_folder_store.dart';
-import '../presentation/upload_item.dart';
-import '../presentation/upload_item_codec.dart';
 import 'device_tag_upload.dart';
 import 'library_upload.dart';
+import 'upload_item.dart';
+import 'upload_item_codec.dart';
 import 'upload_network_rule.dart';
 import 'upload_repository.dart';
 

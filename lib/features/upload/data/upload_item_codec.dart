@@ -1,7 +1,7 @@
 import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/upload_staging_store.dart';
-import '../data/upload_repository.dart';
 import 'upload_item.dart';
+import 'upload_repository.dart';
 
 /// [item] as the upload queue stores it across restarts. The staged file
 /// is named only while the file may still be sent.

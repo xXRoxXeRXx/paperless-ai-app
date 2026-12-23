@@ -5,8 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/upload/upload_library_store.dart';
 import 'package:paperless_ai/core/upload/upload_queue_store.dart';
 import 'package:paperless_ai/features/upload/data/upload_repository.dart';
-import 'package:paperless_ai/features/upload/presentation/upload_item.dart';
-import 'package:paperless_ai/features/upload/presentation/upload_item_codec.dart';
+import 'package:paperless_ai/features/upload/data/upload_item.dart';
+import 'package:paperless_ai/features/upload/data/upload_item_codec.dart';
 
 import '../../../support/fake_upload_staging_store.dart';
 

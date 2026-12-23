@@ -4,7 +4,7 @@ import '../../../core/upload/upload_file.dart';
 import '../../../core/upload/upload_library_store.dart';
 import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/upload_staging_store.dart';
-import '../../upload/presentation/upload_ids.dart';
+import '../../upload/data/upload_ids.dart';
 import 'watched_folder_sync.dart';
 
 /// An Account's saved upload queue as the place a sync in the background
