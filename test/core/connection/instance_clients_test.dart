@@ -1,7 +1,12 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
+import 'package:paperless_ai/core/credentials/account.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
+import 'package:paperless_ai/core/instance/instance_connection.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/instance/session_info.dart';
+import 'package:paperless_ai/core/instance/paperless_ngx_client.dart';
 import 'package:paperless_ai/core/search_history/search_history_controller.dart';
 
 import '../../support/client_certificates.dart';
@@ -14,6 +19,10 @@ final _ngxCredentials = Credentials(
   apiKey: FakeNgxInstance.validToken,
   instanceType: InstanceType.paperlessNgx,
 );
+
+PaperlessNgxClient _ngxClient(ProviderContainer container) =>
+    (container.read(instanceConnectionProvider)! as PaperlessNgxConnection)
+        .client;
 
 void main() {
   test('the clients of an Account present its Client Certificate', () async {
@@ -34,7 +43,7 @@ void main() {
     );
     await container.read(connectionControllerProvider.future);
 
-    container.read(paperlessNgxClientProvider);
+    container.read(instanceConnectionProvider);
 
     expect(presented, isNotEmpty);
     expect(presented, everyElement(same(certificate)));
@@ -68,8 +77,12 @@ void main() {
     await container.read(connectionControllerProvider.future);
 
     expect(container.read(connectedCredentialsProvider), isNotNull);
-    expect(container.read(instanceClientProvider), isNotNull);
-    expect(container.read(paperlessNgxClientProvider), isNull);
+    final connection = container.read(instanceConnectionProvider);
+    expect(connection, isA<PaperlessAiConnection>());
+    expect(
+      container.read(instanceClientProvider),
+      same((connection! as PaperlessAiConnection).client),
+    );
   });
 
   test('a Paperless-ngx Account gets the Paperless-ngx client only, and it '
@@ -83,7 +96,7 @@ void main() {
 
     expect(container.read(connectedCredentialsProvider), _ngxCredentials);
     expect(container.read(instanceClientProvider), isNull);
-    final client = container.read(paperlessNgxClientProvider)!;
+    final client = _ngxClient(container);
     expect(client.url.toString(), FakeNgxInstance.baseUrl);
 
     await client.getJson('/api/ui_settings/');
@@ -107,9 +120,7 @@ void main() {
     );
     await container.read(connectionControllerProvider.future);
 
-    await container
-        .read(paperlessNgxClientProvider)!
-        .getJson('/api/ui_settings/');
+    await _ngxClient(container).getJson('/api/ui_settings/');
 
     final headers = ngx.requests.single.headers;
     expect(headers['X-Proxy-Auth'], 'Basic abc');
@@ -122,7 +133,39 @@ void main() {
 
     expect(container.read(connectedCredentialsProvider), isNull);
     expect(container.read(instanceClientProvider), isNull);
-    expect(container.read(paperlessNgxClientProvider), isNull);
+    expect(container.read(instanceConnectionProvider), isNull);
+  });
+
+  test('switching Accounts closes the old connection and opens one of the '
+      'other Instance Type; a remembered user does neither', () async {
+    final container = testContainer(
+      httpAdapter: FakeNgxInstance(),
+      store: FakeCredentialStore()
+        ..accounts = AccountList(
+          accounts: [
+            Account(id: 'ngx', credentials: _ngxCredentials),
+            Account(id: 'ai', credentials: fakeInstanceCredentials),
+          ],
+          activeId: 'ngx',
+        ),
+    );
+    await container.read(connectionControllerProvider.future);
+    final controller = container.read(connectionControllerProvider.notifier);
+    container.listen(instanceConnectionProvider, (_, _) {});
+    final ngx = container.read(instanceConnectionProvider)!;
+    var closed = false;
+    ngx.permissionErrors.listen(null, onDone: () => closed = true);
+
+    await controller.rememberUser('ngx', const SessionUser(username: 'anna'));
+    await pumpEventQueue();
+    expect(container.read(instanceConnectionProvider), same(ngx));
+    expect(closed, isFalse);
+
+    await controller.switchAccount('ai');
+    final ai = container.read(instanceConnectionProvider);
+    await pumpEventQueue();
+    expect(ai, isA<PaperlessAiConnection>());
+    expect(closed, isTrue);
   });
 
   test('Recent Searches load on a Paperless-ngx Account, which has no '

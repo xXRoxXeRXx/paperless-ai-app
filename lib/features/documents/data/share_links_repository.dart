@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/clock/now.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/instance/cursor_page.dart';
+import '../../../core/instance/instance_connection.dart';
 import 'documents_repository.dart';
 import 'paperless_ai/paperless_ai_share_links_repository.dart';
 import 'paperless_ngx/paperless_ngx_share_links_repository.dart';
@@ -36,14 +37,14 @@ abstract interface class ShareLinksRepository {
 
 /// The repository for the current connection; null while disconnected.
 final shareLinksRepositoryProvider = Provider<ShareLinksRepository?>((ref) {
-  if (ref.watch(instanceClientProvider) case final client?) {
-    return PaperlessAiShareLinksRepository(client);
-  }
-  if (ref.watch(paperlessNgxClientProvider) case final client?) {
-    return PaperlessNgxShareLinksRepository(
+  return switch (ref.watch(instanceConnectionProvider)) {
+    PaperlessAiConnection(:final client) => PaperlessAiShareLinksRepository(
+      client,
+    ),
+    PaperlessNgxConnection(:final client) => PaperlessNgxShareLinksRepository(
       client,
       now: ref.watch(nowProvider),
-    );
-  }
-  return null;
+    ),
+    null => null,
+  };
 });

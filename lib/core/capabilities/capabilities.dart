@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../connection/connection_controller.dart';
 import '../instance/instance_auth.dart';
 import '../instance/instance_client.dart';
-import '../instance/instance_error.dart';
+import '../instance/instance_connection.dart';
 import '../instance/instance_type.dart';
 import '../instance/instance_version.dart';
 import '../instance/library.dart';
@@ -774,27 +774,15 @@ class CapabilitiesController extends AsyncNotifier<Capabilities?> {
         (status) => status is Connected ? status.account.id : null,
       ),
     );
-    final client = ref.watch(instanceClientProvider);
-    final ngxClient = ref.watch(paperlessNgxClientProvider);
-    if (accountId == null) return null;
-    final Stream<InstanceError> permissionErrorStream;
-    final Future<Capabilities> Function() detect;
-    if (client != null) {
-      permissionErrorStream = client.permissionErrors;
-      detect = () => detectCapabilities(client);
-    } else if (ngxClient != null) {
-      permissionErrorStream = ngxClient.permissionErrors;
-      detect = () => detectNgxCapabilities(ngxClient);
-    } else {
-      return null;
-    }
+    final connection = ref.watch(instanceConnectionProvider);
+    if (accountId == null || connection == null) return null;
 
-    final permissionErrors = permissionErrorStream.listen(
+    final permissionErrors = connection.permissionErrors.listen(
       (_) => ref.invalidateSelf(),
     );
     ref.onDispose(permissionErrors.cancel);
 
-    final capabilities = await detect();
+    final capabilities = await connection.detectCapabilities();
     await ref
         .read(connectionControllerProvider.notifier)
         .rememberUser(
@@ -815,9 +803,19 @@ class CapabilitiesController extends AsyncNotifier<Capabilities?> {
   }
 }
 
-/// Detects the Capabilities of a Paperless-AI Instance for [client], also
-/// where no connection is active, such as in the background run.
-Future<Capabilities> detectCapabilities(InstanceClient client) async {
+/// Detects the [Capabilities] of an Instance. An extension, so
+/// `core/instance/` does not depend on the Capabilities derived from it.
+extension DetectCapabilities on InstanceConnection {
+  /// Detects what the credentials may do on the Instance, whether the
+  /// connection is the active one or not, such as in the background run.
+  Future<Capabilities> detectCapabilities() => switch (this) {
+    PaperlessAiConnection(:final client) => _detectPaperlessAi(client),
+    PaperlessNgxConnection(:final client) => _detectPaperlessNgx(client),
+  };
+}
+
+/// Detects the Capabilities of a Paperless-AI Instance for [client].
+Future<Capabilities> _detectPaperlessAi(InstanceClient client) async {
   final probe = ScopeProbe(client);
   final session = await InstanceAuth(client).fetchUsableSession();
   final scopes = await probe.probeScopes();
@@ -837,7 +835,7 @@ Future<Capabilities> detectCapabilities(InstanceClient client) async {
 ///
 /// A refusal is logged but not announced as a permission error:
 /// [CapabilitiesController] would detect again, without end.
-Future<Capabilities> detectNgxCapabilities(PaperlessNgxClient client) async =>
+Future<Capabilities> _detectPaperlessNgx(PaperlessNgxClient client) async =>
     Capabilities.deriveNgx(
       await PaperlessNgxAuth(client)
           .fetchProfile(announcePermissionErrors: false),

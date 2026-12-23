@@ -4,6 +4,7 @@ import '../../../core/app_info/device_name.dart';
 import '../../../core/background/device_state.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/connection/connection_controller.dart';
+import '../../../core/instance/instance_connection.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/paperless_ngx_client.dart';
 import '../../../core/upload/watched_folder_store.dart';
@@ -109,14 +110,15 @@ class PaperlessNgxDeviceTagSetup implements DeviceTagSetup {
 
 /// The active Account's [DeviceTagSetup]; null while disconnected.
 final deviceTagSetupProvider = Provider<DeviceTagSetup?>((ref) {
-  if (ref.watch(instanceClientProvider) != null) {
-    return const PaperlessAiDeviceTagSetup();
-  }
-  if (ref.watch(paperlessNgxClientProvider) case final client?) {
-    final rights = ref.watch(capabilitiesProvider).current?.tagRights;
-    return PaperlessNgxDeviceTagSetup(client, canAddTags: rights?.add ?? false);
-  }
-  return null;
+  return switch (ref.watch(instanceConnectionProvider)) {
+    PaperlessAiConnection() => const PaperlessAiDeviceTagSetup(),
+    PaperlessNgxConnection(:final client) => PaperlessNgxDeviceTagSetup(
+      client,
+      canAddTags:
+          ref.watch(capabilitiesProvider).current?.tagRights.add ?? false,
+    ),
+    null => null,
+  };
 });
 
 /// The name suggested for the device tag: the name the user gave the

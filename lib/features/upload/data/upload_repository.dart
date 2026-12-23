@@ -5,6 +5,7 @@ import '../../../core/connection/connection_controller.dart';
 import '../../../core/credentials/credentials.dart';
 import '../../../core/instance/instance_client.dart';
 import '../../../core/instance/instance_client_factory.dart';
+import '../../../core/instance/instance_connection.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/processing_status.dart';
 import '../../../core/upload/upload_file.dart';
@@ -201,33 +202,18 @@ final class AccountUploadRepository implements UploadRepository {
     Credentials credentials,
     InstanceClientFactory clients,
   ) {
-    switch (credentials.instanceType) {
-      case InstanceType.paperlessAi:
-        final client = clients.paperlessAi(credentials);
-        return AccountUploadRepository._(
-          PaperlessAiUploadRepository(client: client),
-          () => detectCapabilities(client),
-          client.close,
-        );
-      case InstanceType.paperlessNgx:
-        final client = clients.paperlessNgx(credentials);
-        return AccountUploadRepository._(
-          PaperlessNgxUploadRepository(client: client),
-          () => detectNgxCapabilities(client),
-          client.close,
-        );
-    }
+    final connection = clients.connect(credentials);
+    return AccountUploadRepository._(connection, _uploadRepository(connection));
   }
 
-  AccountUploadRepository._(this._repository, this._detect, this._close);
+  AccountUploadRepository._(this._connection, this._repository);
 
+  final InstanceConnection _connection;
   final UploadRepository _repository;
-  final Future<Capabilities> Function() _detect;
-  final void Function() _close;
 
   /// Detects what the Account may do on its Instance, as the app does on
   /// connecting.
-  Future<Capabilities> capabilities() => _detect();
+  Future<Capabilities> capabilities() => _connection.detectCapabilities();
 
   @override
   Future<UploadResult> upload(
@@ -257,16 +243,24 @@ final class AccountUploadRepository implements UploadRepository {
       _repository.filesHeld(files);
 
   /// Closes the Instance client; the repository is unusable afterwards.
-  void close() => _close();
+  void close() => _connection.close();
 }
 
+/// The [UploadRepository] for the Instance Type of [connection].
+UploadRepository _uploadRepository(InstanceConnection connection) =>
+    switch (connection) {
+      PaperlessAiConnection(:final client) => PaperlessAiUploadRepository(
+        client: client,
+      ),
+      PaperlessNgxConnection(:final client) => PaperlessNgxUploadRepository(
+        client: client,
+      ),
+    };
+
 /// The repository for the current connection; null while disconnected.
-final uploadRepositoryProvider = Provider<UploadRepository?>((ref) {
-  if (ref.watch(instanceClientProvider) case final client?) {
-    return PaperlessAiUploadRepository(client: client);
-  }
-  if (ref.watch(paperlessNgxClientProvider) case final client?) {
-    return PaperlessNgxUploadRepository(client: client);
-  }
-  return null;
-});
+final uploadRepositoryProvider = Provider<UploadRepository?>(
+  (ref) => switch (ref.watch(instanceConnectionProvider)) {
+    final connection? => _uploadRepository(connection),
+    null => null,
+  },
+);

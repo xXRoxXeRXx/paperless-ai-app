@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/cache/app_cache.dart';
 import '../../../core/connection/connection_controller.dart';
+import '../../../core/instance/instance_connection.dart';
 import '../../../core/instance/instance_error.dart';
 import 'document_file.dart';
 import 'paperless_ai/paperless_ai_document_pages_repository.dart';
@@ -268,11 +269,13 @@ final documentPagesRepositoryProvider = Provider<DocumentPagesRepository?>((
   ref,
 ) {
   final cache = ref.watch(appCacheProvider);
-  if (ref.watch(instanceClientProvider) case final client?) {
-    return PaperlessAiDocumentPagesRepository(client: client, cache: cache);
-  }
-  if (ref.watch(paperlessNgxClientProvider) case final client?) {
-    return PaperlessNgxDocumentPagesRepository(client: client, cache: cache);
-  }
-  return null;
+  return switch (ref.watch(instanceConnectionProvider)) {
+    PaperlessAiConnection(:final client) => PaperlessAiDocumentPagesRepository(
+      client: client,
+      cache: cache,
+    ),
+    PaperlessNgxConnection(:final client) =>
+      PaperlessNgxDocumentPagesRepository(client: client, cache: cache),
+    null => null,
+  };
 });

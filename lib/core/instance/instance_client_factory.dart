@@ -1,5 +1,6 @@
 import '../credentials/credentials.dart';
 import 'instance_client.dart';
+import 'instance_connection.dart';
 import 'instance_error.dart';
 import 'paperless_ngx_client.dart';
 
@@ -26,6 +27,18 @@ class InstanceClientFactory {
 
   /// The clock the clients read a `Retry-After` against.
   final DateTime Function()? now;
+
+  /// A connection for [credentials], with the client of their Instance
+  /// Type. Close it when done.
+  InstanceConnection connect(Credentials credentials) =>
+      switch (credentials.instanceType) {
+        InstanceType.paperlessAi => PaperlessAiConnection(
+          paperlessAi(credentials),
+        ),
+        InstanceType.paperlessNgx => PaperlessNgxConnection(
+          paperlessNgx(credentials),
+        ),
+      };
 
   /// A Paperless-AI client for [credentials]. Close it when done.
   InstanceClient paperlessAi(Credentials credentials) =>

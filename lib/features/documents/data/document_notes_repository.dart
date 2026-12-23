@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/connection/connection_controller.dart';
+import '../../../core/instance/instance_connection.dart';
 import 'document_note.dart';
 import 'paperless_ai/paperless_ai_document_notes_repository.dart';
 import 'paperless_ngx/paperless_ngx_document_notes_repository.dart';
@@ -23,11 +24,12 @@ abstract interface class DocumentNotesRepository {
 final documentNotesRepositoryProvider = Provider<DocumentNotesRepository?>((
   ref,
 ) {
-  if (ref.watch(instanceClientProvider) case final client?) {
-    return PaperlessAiDocumentNotesRepository(client);
-  }
-  if (ref.watch(paperlessNgxClientProvider) case final client?) {
-    return PaperlessNgxDocumentNotesRepository(client);
-  }
-  return null;
+  return switch (ref.watch(instanceConnectionProvider)) {
+    PaperlessAiConnection(:final client) => PaperlessAiDocumentNotesRepository(
+      client,
+    ),
+    PaperlessNgxConnection(:final client) =>
+      PaperlessNgxDocumentNotesRepository(client),
+    null => null,
+  };
 });

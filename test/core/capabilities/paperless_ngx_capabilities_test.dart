@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/capabilities/capabilities.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
+import 'package:paperless_ai/core/instance/instance_connection.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/instance/paperless_ngx_auth.dart';
@@ -569,7 +570,9 @@ void main() {
         permissions: {ngxViewDocumentPermission, ngxAddDocumentPermission},
       );
       await expectLater(
-        container.read(paperlessNgxClientProvider)!.getJson('/api/tags/'),
+        (container.read(instanceConnectionProvider)! as PaperlessNgxConnection)
+            .client
+            .getJson('/api/tags/'),
         throwsA(isA<ForbiddenError>()),
       );
       await pumpEventQueue();

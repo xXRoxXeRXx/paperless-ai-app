@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/cache/app_cache.dart';
 import '../../../core/connection/connection_controller.dart';
+import '../../../core/instance/instance_connection.dart';
 import 'paperless_ai/paperless_ai_trash_repository.dart';
 import 'paperless_ngx/paperless_ngx_trash_repository.dart';
 import 'trashed_document.dart';
@@ -32,17 +33,15 @@ abstract interface class TrashRepository {
 
 /// The Trash repository for the current connection; null while disconnected.
 final trashRepositoryProvider = Provider<TrashRepository?>((ref) {
-  if (ref.watch(instanceClientProvider) case final client?) {
-    return PaperlessAiTrashRepository(
+  return switch (ref.watch(instanceConnectionProvider)) {
+    PaperlessAiConnection(:final client) => PaperlessAiTrashRepository(
       client: client,
       cache: ref.watch(appCacheProvider),
-    );
-  }
-  if (ref.watch(paperlessNgxClientProvider) case final client?) {
-    return PaperlessNgxTrashRepository(
+    ),
+    PaperlessNgxConnection(:final client) => PaperlessNgxTrashRepository(
       client: client,
       cache: ref.watch(appCacheProvider),
-    );
-  }
-  return null;
+    ),
+    null => null,
+  };
 });

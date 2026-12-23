@@ -7,6 +7,7 @@ import '../../../core/cache/app_cache.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/instance/cursor_page.dart';
 import '../../../core/instance/instance_client.dart';
+import '../../../core/instance/instance_connection.dart';
 import '../../../core/pinned_documents/pinned_documents_store.dart';
 import 'document.dart';
 import 'document_detail.dart';
@@ -136,19 +137,17 @@ class DocumentCount {
 final documentsRepositoryProvider = Provider<DocumentsRepository?>((ref) {
   final cache = ref.watch(appCacheProvider);
   final pinned = ref.watch(pinnedDocumentsStoreProvider);
-  if (ref.watch(instanceClientProvider) case final client?) {
-    return PaperlessAiDocumentsRepository(
+  return switch (ref.watch(instanceConnectionProvider)) {
+    PaperlessAiConnection(:final client) => PaperlessAiDocumentsRepository(
       client: client,
       cache: cache,
       pinnedDocuments: pinned,
-    );
-  }
-  if (ref.watch(paperlessNgxClientProvider) case final client?) {
-    return PaperlessNgxDocumentsRepository(
+    ),
+    PaperlessNgxConnection(:final client) => PaperlessNgxDocumentsRepository(
       client: client,
       cache: cache,
       pinnedDocuments: pinned,
-    );
-  }
-  return null;
+    ),
+    null => null,
+  };
 });

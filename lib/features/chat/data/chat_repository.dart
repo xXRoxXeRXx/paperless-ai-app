@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/connection/connection_controller.dart';
+import '../../../core/instance/instance_connection.dart';
 import 'chat_event.dart';
 import 'chat_filters.dart';
 import 'paperless_ai_chat_repository.dart';
@@ -72,11 +73,13 @@ abstract interface class ChatRepository {
 
 /// The repository for the current connection; null while disconnected.
 final chatRepositoryProvider = Provider<ChatRepository?>((ref) {
-  if (ref.watch(instanceClientProvider) case final client?) {
-    return PaperlessAiChatRepository(client: client);
-  }
-  if (ref.watch(paperlessNgxClientProvider) case final client?) {
-    return PaperlessNgxChatRepository(client: client);
-  }
-  return null;
+  return switch (ref.watch(instanceConnectionProvider)) {
+    PaperlessAiConnection(:final client) => PaperlessAiChatRepository(
+      client: client,
+    ),
+    PaperlessNgxConnection(:final client) => PaperlessNgxChatRepository(
+      client: client,
+    ),
+    null => null,
+  };
 });
