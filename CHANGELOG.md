@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - When a chat cannot be stored on the device, the app logs now say so, without anything from the chat, so you can report it. The conversation goes on as before (#313).
+- A chat answered just before you switch Accounts, while the chat history is still loading, no longer ends up in the history of the Account you switch to.
 - Edited pages of a pinned Document also show when you closed the app before Paperless-ngx was done with them: the app now follows such an edit to its end after the next start. Before, the pinned Document kept showing the old pages (#325).
 - *Open* in the message after a split or merge no longer opens another Document after you switched Accounts: the message goes away with the switch (#324).
 - Switching Accounts while a Paperless-ngx Instance still edits, splits or merges Documents no longer affects the Account you switch to: a Document that happens to have the same id there keeps its offline copy and its place in the list, and no message about the other Account's Documents appears. When you return, the app picks up where it left off: it tells you how it went and shows the edited pages. *Undo* no longer acts on a Document of another Account (#302).

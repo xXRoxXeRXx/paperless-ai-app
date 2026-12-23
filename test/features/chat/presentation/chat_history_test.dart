@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/chat_history/chat_history_store.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
@@ -516,6 +517,38 @@ void main() {
       expect(accountStores.historyOf(Account.legacyId).records, isEmpty);
       expect(await container.read(chatHistoryProvider.future), isEmpty);
       expect(accountStores.historyOf(alex).records.keys, [chat.key.id]);
+    });
+
+    test('a new chat answered while the history loads does not reach the '
+        "other Account's history after a switch", () async {
+      final container = await withSecondAccount();
+      final alex = activeAccountId(container);
+      container.listen(archiveChatProvider, (_, _) {});
+      // The history of alex's Account loads again and does not finish.
+      final loaded = Completer<void>();
+      accountStores.histories[alex] = _BlockingReadChatHistoryStore(loaded);
+      container.invalidate(chatHistoryStoreForAccountProvider(alex));
+      await pumpEventQueue();
+
+      answerWith('40 EUR.');
+      final asked = container
+          .read(archiveChatProvider.notifier)
+          .ask('Water costs?');
+      await pumpEventQueue();
+      expect(
+        container.read(archiveChatProvider).messages.last.state,
+        AnswerState.complete,
+      );
+      await container
+          .read(connectionControllerProvider.notifier)
+          .switchAccount(Account.legacyId);
+      await container.read(chatHistoryProvider.future);
+      loaded.complete();
+      await asked;
+      await pumpEventQueue();
+
+      expect(accountStores.historyOf(Account.legacyId).records, isEmpty);
+      expect(await container.read(chatHistoryProvider.future), isEmpty);
     });
   });
 }

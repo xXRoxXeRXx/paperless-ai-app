@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/clock/now.dart';
+import '../../../core/connection/connection_controller.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/logging/log_redaction.dart';
@@ -38,7 +39,10 @@ abstract class ChatController extends Notifier<ChatConversation> {
 
   /// The conversation shown; replaced, never changed, when another one
   /// starts or is restored, so a save still running keeps its own.
-  _Conversation _current = _Conversation();
+  late _Conversation _current;
+
+  /// The Account whose Instance this controller talks to.
+  late String _accountId;
   Future<void> _restoring = Future.value();
 
   /// The saves of ended answers, one after the other, so a conversation
@@ -63,7 +67,8 @@ abstract class ChatController extends Notifier<ChatConversation> {
   ChatConversation build() {
     _subscription = null;
     _regenerating = false;
-    _current = _Conversation();
+    _accountId = ref.watch(activeAccountIdProvider);
+    _current = _Conversation(_accountId);
     _restoring = Future.value();
     _keeping = Future.value();
     ref.onDispose(() => _subscription?.cancel());
@@ -93,7 +98,7 @@ abstract class ChatController extends Notifier<ChatConversation> {
         if (onlyIfEmpty && state.messages.isNotEmpty) return;
         await _cancelAnswer();
         if (!ref.mounted) return;
-        _current = _Conversation(key);
+        _current = _Conversation(_accountId, key);
         state = ChatConversation(saved.messages);
       }();
 
@@ -102,7 +107,7 @@ abstract class ChatController extends Notifier<ChatConversation> {
   @protected
   Future<void> forgetAndStartNew() async {
     await _cancelAnswer();
-    _current = _Conversation();
+    _current = _Conversation(_accountId);
     if (ref.mounted) state = const ChatConversation();
   }
 
@@ -239,16 +244,20 @@ abstract class ChatController extends Notifier<ChatConversation> {
   }
 
   /// Keeps [kept] of [conversation] in the history, under its key; one
-  /// started or restored since then does not take it over.
+  /// started or restored since then does not take it over. Dropped once
+  /// another Account is active, so it never lands in that one's history.
   Future<void> _keep(_Conversation conversation, List<ChatMessage> kept) async {
-    if (!ref.mounted || kept.isEmpty) return;
+    bool current() =>
+        ref.mounted &&
+        ref.read(activeAccountIdProvider) == conversation.accountId;
+    if (kept.isEmpty || !current()) return;
     // Read up front: the save may fail after this controller is disposed.
     final logger = ref.read(appLoggerProvider);
     try {
       if (conversation.key == null) {
         // A new key avoids those of the chats kept already.
         await ref.read(chatHistoryProvider.future);
-        if (!ref.mounted) return;
+        if (!current()) return;
       }
       final key = conversation.key ??= newHistoryKey();
       await ref
@@ -295,11 +304,13 @@ abstract class ChatController extends Notifier<ChatConversation> {
   }
 }
 
-/// One conversation of a [ChatController] and its key in the history:
-/// null until it is first kept, or the key it was restored from.
+/// One conversation of a [ChatController], the Account it belongs to and
+/// its key in the history: null until it is first kept, or the key it was
+/// restored from.
 class _Conversation {
-  _Conversation([this.key]);
+  _Conversation(this.accountId, [this.key]);
 
+  final String accountId;
   ChatKey? key;
 }
 
