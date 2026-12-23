@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- In Chinese, the two messages shown when you may not merge Documents now use the formal address (您) like the rest of the app (#308).
 - When a chat cannot be stored on the device, the app logs now say so, without anything from the chat, so you can report it. The conversation goes on as before (#313).
 - A chat answered just before you switch Accounts, while the chat history is still loading, no longer ends up in the history of the Account you switch to.
 - Edited pages of a pinned Document also show when you closed the app before Paperless-ngx was done with them: the app now follows such an edit to its end after the next start. Before, the pinned Document kept showing the old pages (#325).

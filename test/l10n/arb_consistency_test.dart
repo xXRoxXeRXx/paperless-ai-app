@@ -174,6 +174,17 @@ void main() {
     });
   });
 
+  test('Chinese strings use the formal address', () {
+    // docs/translations.md asks for 您, never the informal 你.
+    for (final name in const ['app_zh.arb', 'app_zh_Hans.arb']) {
+      final arb = _readArb(File('lib/l10n/$name'));
+      final informal = _messageKeys(arb)
+          .where((key) => (arb[key] as String).contains('你'))
+          .toList();
+      expect(informal, isEmpty, reason: 'Informal address (你) in $name');
+    }
+  });
+
   for (final file in arbFiles) {
     final fileName = file.uri.pathSegments.last;
     final expectedLocale = RegExp(r'^app_(.+)\.arb$')
