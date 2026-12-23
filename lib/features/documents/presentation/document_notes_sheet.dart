@@ -13,11 +13,11 @@ import '../../../core/widgets/app_outlined_text_field.dart';
 import '../../../core/widgets/app_section_heading.dart';
 import '../../../core/widgets/app_selectable_area.dart';
 import '../../../core/widgets/app_sheet_layout.dart';
-import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/document_note.dart';
+import 'busy_action.dart';
 import 'document_detail_controller.dart';
 import 'document_notes_controller.dart';
 
@@ -38,9 +38,9 @@ class DocumentNotesSheet extends ConsumerStatefulWidget {
   ConsumerState<DocumentNotesSheet> createState() => _DocumentNotesSheetState();
 }
 
-class _DocumentNotesSheetState extends ConsumerState<DocumentNotesSheet> {
+class _DocumentNotesSheetState extends ConsumerState<DocumentNotesSheet>
+    with BusyAction {
   final _text = TextEditingController();
-  var _busy = false;
 
   DocumentNotesController get _controller =>
       ref.read(documentNotesProvider(widget.documentId).notifier);
@@ -61,35 +61,11 @@ class _DocumentNotesSheetState extends ConsumerState<DocumentNotesSheet> {
 
   void _onTextChanged() => setState(() {});
 
-  void _show(ScaffoldMessengerState messenger, String message) {
-    if (messenger.mounted) {
-      showAppSnackBar(messenger, message);
-    }
-  }
-
-  Future<void> _run(
-    Future<void> Function() action, {
-    required String done,
-    required String Function(String reason) failed,
-  }) async {
-    final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    setState(() => _busy = true);
-    try {
-      await action();
-      _show(messenger, done);
-    } catch (error) {
-      _show(messenger, failed(errorText(l10n, error)));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   Future<void> _add() async {
     final trimmed = _text.text.trim();
-    if (trimmed.isEmpty || _busy) return;
+    if (trimmed.isEmpty || busy) return;
     final l10n = AppLocalizations.of(context);
-    await _run(
+    await runBusy(
       () async {
         await _controller.add(trimmed);
         if (mounted) _text.clear();
@@ -100,7 +76,7 @@ class _DocumentNotesSheetState extends ConsumerState<DocumentNotesSheet> {
   }
 
   Future<void> _delete(DocumentNote note) async {
-    if (_busy) return;
+    if (busy) return;
     final l10n = AppLocalizations.of(context);
     final confirmed = await showAppConfirmDialog(
       context,
@@ -110,7 +86,7 @@ class _DocumentNotesSheetState extends ConsumerState<DocumentNotesSheet> {
       icon: Icons.delete_outline,
     );
     if (!confirmed || !mounted) return;
-    await _run(
+    await runBusy(
       () => _controller.delete(note.id),
       done: l10n.notesDeleted,
       failed: l10n.notesDeleteFailed,
@@ -139,7 +115,7 @@ class _DocumentNotesSheetState extends ConsumerState<DocumentNotesSheet> {
           AppButton(
             label: l10n.notesAdd,
             icon: Icons.add,
-            onPressed: _busy || notes.isLoading || _text.text.trim().isEmpty
+            onPressed: busy || notes.isLoading || _text.text.trim().isEmpty
                 ? null
                 : _add,
           ),
@@ -155,7 +131,7 @@ class _DocumentNotesSheetState extends ConsumerState<DocumentNotesSheet> {
               controller: _text,
               label: l10n.notesFieldLabel,
               hint: l10n.notesFieldHint,
-              enabled: !_busy,
+              enabled: !busy,
               keyboardType: TextInputType.multiline,
               textInputAction: TextInputAction.newline,
               minLines: 2,
@@ -184,7 +160,7 @@ class _DocumentNotesSheetState extends ConsumerState<DocumentNotesSheet> {
                       userCanChange: detail.value?.userCanChange,
                     ) ??
                     false,
-                enabled: !_busy,
+                enabled: !busy,
                 onDelete: () => _delete(note),
               ),
           ]),

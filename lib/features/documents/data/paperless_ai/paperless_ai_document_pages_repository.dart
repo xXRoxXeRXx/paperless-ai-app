@@ -6,6 +6,7 @@ import '../../../../core/instance/instance_error.dart';
 import '../document_binary_cache.dart';
 import '../document_file.dart';
 import '../document_pages_repository.dart';
+import '../json_values.dart';
 
 /// [DocumentPagesRepository] of a Paperless-AI Instance (Built-in Archive,
 /// 4.8.2+), through [InstanceClient]. An edit is stored at once as a new
@@ -136,7 +137,7 @@ class PaperlessAiDocumentPagesRepository implements DocumentPagesRepository {
         !deleteOriginal &&
         !await _restore(documentId, turned);
     final ids = switch (json) {
-      {'documents': final List list} => [for (final id in list) ?_id(id)],
+      {'documents': final List list} => [for (final id in list) ?jsonInt(id)],
       _ => <int>[],
     };
     return PageSplitStored(ids, originalChanged: originalChanged);
@@ -156,8 +157,6 @@ class PaperlessAiDocumentPagesRepository implements DocumentPagesRepository {
       return false;
     }
   }
-
-  static int? _id(Object? value) => value is int ? value : null;
 
   /// `POST /api/documents/merge` with `{ids, title?, deleteOriginals}`,
   /// answered with `{documentId}`. All Documents must be in one Library.

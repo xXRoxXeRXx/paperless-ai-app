@@ -1,5 +1,3 @@
-import 'dart:ui' show Color;
-
 import '../../../../core/clock/iso_day.dart';
 import '../../../../core/instance/instance_error.dart';
 import '../document.dart';
@@ -9,6 +7,7 @@ import '../document_metadata.dart';
 import '../document_note.dart';
 import '../document_query.dart';
 import '../document_update.dart';
+import '../json_values.dart';
 import '../semantic_match.dart';
 import '../share_link.dart';
 
@@ -38,18 +37,18 @@ DocumentRow? parsePaperlessAiDocumentRow(Object? json) {
     title: title is String ? title : '',
     created: tryParseIsoDateOrDay(json['created']),
     added: tryParseIsoDateOrDay(json['added']),
-    correspondentId: _int(json['correspondent']),
-    documentTypeId: _int(json['document_type']),
-    storagePathId: _int(json['storage_path']),
+    correspondentId: jsonInt(json['correspondent']),
+    documentTypeId: jsonInt(json['document_type']),
+    storagePathId: jsonInt(json['storage_path']),
     tagIds: [
       if (tags is List)
-        for (final tag in tags) ?_int(tag),
+        for (final tag in tags) ?jsonInt(tag),
     ],
-    mimeType: _string(json['mime_type']),
-    pageCount: _int(json['page_count']),
+    mimeType: jsonString(json['mime_type']),
+    pageCount: jsonInt(json['page_count']),
     status: parsePaperlessAiProcessingStatus(json['status']),
-    libraryId: _int(json['library_id']),
-    snippet: _string(json['snippet']),
+    libraryId: jsonInt(json['library_id']),
+    snippet: jsonString(json['snippet']),
   );
 }
 
@@ -110,7 +109,7 @@ MetadataItem? parsePaperlessAiMetadataItem(Object? json) {
     name: name,
     documentCount: count is int ? count : null,
     libraryId: library is int ? library : null,
-    color: _parseColor(json['color']),
+    color: jsonColor(json['color']),
   );
 }
 
@@ -124,8 +123,8 @@ MetadataItem? parsePaperlessAiStoragePath(Object? json) {
   return MetadataItem(
     id: id,
     name: name,
-    documentCount: _int(json['documentCount']),
-    libraryId: _int(json['libraryId']),
+    documentCount: jsonInt(json['documentCount']),
+    libraryId: jsonInt(json['libraryId']),
   );
 }
 
@@ -429,19 +428,7 @@ ShareLink? parsePaperlessAiShareLink(Object? json) {
   );
 }
 
-int? _int(Object? value) => value is int ? value : null;
-
-String? _string(Object? value) => value is String ? value : null;
-
 /// An epoch-milliseconds timestamp as UTC; null when absent.
 DateTime? _epochMillis(Object? value) => value is num
     ? DateTime.fromMillisecondsSinceEpoch(value.toInt(), isUtc: true)
     : null;
-
-/// A CSS colour such as `#a6cee3`, fully opaque; null for anything else.
-Color? _parseColor(Object? css) {
-  final hex = RegExp(r'^#([0-9a-fA-F]{6})$')
-      .firstMatch(css is String ? css : '');
-  if (hex == null) return null;
-  return Color(0xFF000000 | int.parse(hex.group(1)!, radix: 16));
-}

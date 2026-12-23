@@ -7,10 +7,10 @@ import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_choice_list_item.dart';
 import '../../../core/widgets/app_section_heading.dart';
 import '../../../core/widgets/app_sheet_layout.dart';
-import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/share_link.dart';
+import 'busy_action.dart';
 import 'document_detail_controller.dart';
 import 'share_link_row.dart';
 import 'share_links_controller.dart';
@@ -33,43 +33,17 @@ class ShareLinksSheet extends ConsumerStatefulWidget {
   ConsumerState<ShareLinksSheet> createState() => _ShareLinksSheetState();
 }
 
-class _ShareLinksSheetState extends ConsumerState<ShareLinksSheet> {
+class _ShareLinksSheetState extends ConsumerState<ShareLinksSheet>
+    with BusyAction {
   var _expiry = ShareLinkExpiry.sevenDays;
   var _fileVersion = ShareLinkFileVersion.archive;
-
-  /// A create or revoke request is running.
-  var _busy = false;
 
   ShareLinksController get _controller =>
       ref.read(shareLinksProvider(widget.documentId).notifier);
 
-  void _show(ScaffoldMessengerState messenger, String message) {
-    if (messenger.mounted) {
-      showAppSnackBar(messenger, message);
-    }
-  }
-
-  Future<void> _run(
-    Future<void> Function() action, {
-    required String done,
-    required String Function(String reason) failed,
-  }) async {
-    final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    setState(() => _busy = true);
-    try {
-      await action();
-      _show(messenger, done);
-    } catch (error) {
-      _show(messenger, failed(errorText(l10n, error)));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   Future<void> _create(bool hasArchive) {
     final l10n = AppLocalizations.of(context);
-    return _run(
+    return runBusy(
       () => _controller.create(
         expiry: _expiry,
         fileVersion: hasArchive ? _fileVersion : ShareLinkFileVersion.archive,
@@ -86,7 +60,7 @@ class _ShareLinksSheetState extends ConsumerState<ShareLinksSheet> {
       ref,
       link,
       action,
-      onRevoke: () => _run(
+      onRevoke: () => runBusy(
         () => _controller.revoke(link.id),
         done: l10n.shareLinksRevoked,
         failed: l10n.shareLinksRevokeFailed,
@@ -126,9 +100,7 @@ class _ShareLinksSheetState extends ConsumerState<ShareLinksSheet> {
         AppButton(
           label: l10n.shareLinksCreate,
           icon: Icons.add_link,
-          onPressed: _busy || links.isLoading
-              ? null
-              : () => _create(hasArchive),
+          onPressed: busy || links.isLoading ? null : () => _create(hasArchive),
         ),
       ],
       children: [
@@ -141,7 +113,7 @@ class _ShareLinksSheetState extends ConsumerState<ShareLinksSheet> {
             choices: ShareLinkExpiry.values,
             label: expiryLabel,
             value: _expiry,
-            enabled: !_busy,
+            enabled: !busy,
             onSelected: (value) => setState(() => _expiry = value),
           ),
           if (hasArchive)
@@ -152,7 +124,7 @@ class _ShareLinksSheetState extends ConsumerState<ShareLinksSheet> {
               choices: ShareLinkFileVersion.values,
               label: fileLabel,
               value: _fileVersion,
-              enabled: !_busy,
+              enabled: !busy,
               onSelected: (value) => setState(() => _fileVersion = value),
             ),
         ]),
@@ -169,7 +141,7 @@ class _ShareLinksSheetState extends ConsumerState<ShareLinksSheet> {
             for (final link in value)
               ShareLinkRow(
                 link: link,
-                enabled: !_busy,
+                enabled: !busy,
                 canRevoke: canRevoke,
                 onAction: (action) => _onLinkAction(link, action),
               ),
