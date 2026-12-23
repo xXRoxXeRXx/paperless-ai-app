@@ -1,13 +1,13 @@
 import '../../../core/background/app_locks.dart';
 import '../../../core/background/queue_change_signal.dart';
 import '../../../core/capabilities/capabilities.dart';
-import '../../../core/instance/instance_error.dart';
 import '../../../core/upload/account_data_guard.dart';
+import '../../../core/upload/upload_library_store.dart';
 import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/upload_staging_store.dart';
 import '../../../core/upload/watched_folder_store.dart';
-import 'device_tag_upload.dart';
 import 'library_upload.dart';
+import 'queued_file_send.dart';
 import 'upload_item.dart';
 import 'upload_item_codec.dart';
 import 'upload_network_rule.dart';
@@ -214,92 +214,22 @@ class UploadQueueSender {
       staging: _staging,
       stagedExists: path != null && await _staging.exists(path),
     );
-    final toSend = item.toSend;
-    if (toSend == null) {
+    if (item.toSend == null) {
       // The staged copy is gone: the restored item says so, and is not
       // sent again.
-      await _write(item, onlyStored: true);
+      await _write(item);
       return _SendOutcome.skipped;
     }
-    final (:request, :afterLostAnswer, :afterServerError) = toSend;
-
-    if (!await _write(
-      item.withPhase(
-        SendingPhase(
-          request,
-          afterLostAnswer: afterLostAnswer,
-          afterServerError: afterServerError,
-        ),
-      ),
-      onlyStored: true,
-    )) {
-      return _SendOutcome.skipped;
-    }
-
-    UploadPhase next;
-    bool? sentToDefault;
-    var sentToLibrary = false;
-    try {
-      final (
-        :result,
-        sentToDefault: toDefault,
-        sentToLibrary: toLibrary,
-      ) = await uploadToLibrary(
-        (libraryId) => uploadWithDeviceTag(
-          _repository,
-          request.file,
-          origin: item.origin,
-          folders: _watchedFolders,
-          idempotencyKey: request.idempotencyKey,
-          afterLostAnswer: afterLostAnswer || afterServerError,
-          libraryId: libraryId,
-          onProgress: onProgress,
-        ),
-        library: item.library,
-        capabilities: capabilities,
-      );
-      sentToDefault = toDefault;
-      sentToLibrary = toLibrary;
-      next = phaseAfterUpload(
-        result,
-        request,
-        afterLostAnswer: afterLostAnswer,
-        afterServerError: afterServerError,
-        canTrack: canTrack,
-      );
-    } on Object catch (error) {
-      next = SendFailedPhase(
-        request: request,
-        error: error,
-        afterLostAnswer: afterLostAnswer || answerMayBeLost(error),
-        afterServerError: afterServerError || error is InternalError,
-      );
-    }
-
-    // A failed run adds one to the count; a sent file starts over.
-    final done = item.withPhase(
-      next,
-      failedRuns: next is SendFailedPhase && item.origin != null
-          ? item.failedRuns + 1
-          : 0,
-      sentToDefaultLibrary: sentToDefault,
-    );
-    final kept = await _write(done, onlyStored: true);
-    if (next is! SendFailedPhase || !kept) {
-      await _deleteStaged(request.stagedPath);
-    }
-    if (done.origin case final origin? when done.settled) {
-      await _watchedFolders.update(
-        (state) => state.copyWith(uploaded: {...state.uploaded, origin.sha256}),
-      );
-    }
-    if (kept) _countFailing(done, onFailing);
-    await _noteFolderLibrary(
-      done,
-      sentToDefault: sentToDefault ?? false,
-      sentToLibrary: sentToLibrary,
-      onUnavailable: onLibraryUnavailable,
-    );
+    final done = await _BackgroundFileSend(
+      this,
+      item,
+      capabilities: capabilities,
+      canTrack: canTrack,
+      reportProgress: onProgress,
+      onFailing: onFailing,
+      onLibraryUnavailable: onLibraryUnavailable,
+    ).run();
+    if (done == null) return _SendOutcome.skipped;
     return done.reachedInstance ? _SendOutcome.sent : _SendOutcome.failed;
   }
 
@@ -336,68 +266,18 @@ class UploadQueueSender {
     }
   }
 
-  /// Keeps on the Watched Folder [item] came from whether the folder's own
-  /// upload Library, which [item] was queued with, still takes its files
-  /// (see [noteFolderLibrary]): the first file sent to the Instance's
-  /// default Library in its place ([sentToDefault]) is told through
-  /// [onUnavailable], once; a file the Library took ([sentToLibrary]) lets
-  /// a later loss be told again.
-  Future<void> _noteFolderLibrary(
-    UploadItem item, {
-    required bool sentToDefault,
-    required bool sentToLibrary,
-    required void Function(UnavailableFolderLibrary folder) onUnavailable,
-  }) async {
-    final origin = item.origin;
-    final library = item.library;
-    if (origin == null || library == null) return;
-    if (!sentToDefault && !sentToLibrary) return;
-    final told = await noteFolderLibrary(
-      _watchedFolders,
-      folderId: origin.folderId,
-      library: library,
-      available: sentToLibrary,
-    );
-    if (told != null) {
-      onUnavailable((
-        folderId: origin.folderId,
-        folderName: told,
-        libraryName: library.name,
-      ));
-    }
-  }
-
-  static void _countFailing(
-    UploadItem item,
-    void Function(FailingUpload upload) onFailing,
-  ) {
-    if (item.origin case final origin?
-        when item.failedRuns == UploadItem.failedRunsToNotify) {
-      onFailing((fileName: item.fileName, folderName: origin.folderName));
-    }
-  }
-
   /// Writes [item] to the queue and tells the app; false when the user
-  /// removed it meanwhile and [onlyStored] kept it out.
-  Future<bool> _write(UploadItem item, {bool onlyStored = false}) async {
+  /// removed it meanwhile: it is not added again.
+  Future<bool> _write(UploadItem item) async {
     final persisted = persistUploadItem(item);
     final queue = await guardedMerge(
       _queue,
       _guard,
       changed: [persisted],
-      onlyStored: onlyStored,
+      onlyStored: true,
     );
     _signal.notify(_accountId);
     return queue.any((i) => i.id == item.id);
-  }
-
-  Future<void> _deleteStaged(String? path) async {
-    if (path == null) return;
-    try {
-      await _staging.delete(path);
-    } on Object {
-      // Left for the next start's clean-up.
-    }
   }
 
   static bool _sendable(PersistedUploadItem item) => switch (item.kind) {
@@ -407,6 +287,90 @@ class UploadQueueSender {
       item.origin != null && item.stagedPath != null,
     _ => false,
   };
+}
+
+/// How [UploadQueueSender] sends one file: it writes to the stored queue and
+/// waits for each step, counts failed runs, and tells of a file that keeps
+/// failing and of a Watched Folder's Library that is gone.
+///
+/// A file the user removed while it was sent still enters the upload
+/// record.
+class _BackgroundFileSend extends QueuedFileSend {
+  _BackgroundFileSend(
+    this._sender,
+    super.item, {
+    required super.capabilities,
+    required this.canTrack,
+    required this.reportProgress,
+    required this.onFailing,
+    required this.onLibraryUnavailable,
+  }) : super(repository: _sender._repository, folders: _sender._watchedFolders);
+
+  final UploadQueueSender _sender;
+  final void Function(double share) reportProgress;
+  final void Function(FailingUpload upload) onFailing;
+  final void Function(UnavailableFolderLibrary folder) onLibraryUnavailable;
+
+  @override
+  final bool canTrack;
+
+  @override
+  bool get countsFailedRuns => true;
+
+  @override
+  void onProgress(double share) => reportProgress(share);
+
+  @override
+  Future<bool> saveStarted(UploadItem sending) => _sender._write(sending);
+
+  @override
+  Future<bool> saveEnded(UploadItem done) async {
+    final kept = await _sender._write(done);
+    if (done.origin case final origin?
+        when kept && done.failedRuns == UploadItem.failedRunsToNotify) {
+      onFailing((fileName: done.fileName, folderName: origin.folderName));
+    }
+    return kept;
+  }
+
+  @override
+  Future<void> deleteStaged(String path) async {
+    try {
+      await _sender._staging.delete(path);
+    } on Object {
+      // Left for the next start's clean-up.
+    }
+  }
+
+  @override
+  Future<void> recordUploaded(String sha256) => folders.update(
+    (state) => state.copyWith(uploaded: {...state.uploaded, sha256}),
+  );
+
+  /// Keeps on the Watched Folder whether its own upload Library still takes
+  /// its files (see [noteFolderLibrary]): the first file that went to the
+  /// default Library in its place is told, once; a file the Library took
+  /// lets a later loss be told again.
+  @override
+  Future<void> noteLibrary(
+    UploadOrigin origin,
+    UploadLibrary library, {
+    required bool available,
+  }) async {
+    final told = await noteFolderLibrary(
+      folders,
+      folderId: origin.folderId,
+      library: library,
+      available: available,
+    );
+    if (told != null) {
+      onLibraryUnavailable((
+        folderId: origin.folderId,
+        folderName: told,
+        libraryName: library.name,
+      ));
+    }
+  }
 }
 
 /// What became of one file [UploadQueueSender] took on.

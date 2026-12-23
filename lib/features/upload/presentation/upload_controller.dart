@@ -18,8 +18,7 @@ import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/upload_staging_store.dart';
 import '../../../core/upload/watched_folder_store.dart';
 import '../../documents/presentation/document_invalidation.dart';
-import '../data/device_tag_upload.dart';
-import '../data/library_upload.dart';
+import '../data/queued_file_send.dart';
 import '../data/upload_ids.dart';
 import '../data/upload_item.dart';
 import '../data/upload_item_codec.dart';
@@ -514,126 +513,30 @@ class UploadController extends Notifier<UploadQueueState> {
 
   Future<void> _send(UploadItem item) async {
     final repository = _repository;
-    final phase = item.phase;
-    if (repository == null ||
-        !_isCurrent(repository) ||
-        phase is! WaitingPhase) {
-      return;
-    }
-    final WaitingPhase(:request, :afterLostAnswer, :afterServerError) = phase;
-
-    final cancelToken = InstanceCancelToken();
-    _cancelTokens[item.id] = cancelToken;
-    _update(
-      item.id,
-      (_) => SendingPhase(
-        request,
-        afterLostAnswer: afterLostAnswer,
-        afterServerError: afterServerError,
-      ),
-    );
-    unawaited(_persist(repository));
-
+    if (repository == null || !_isCurrent(repository) || !item.waiting) return;
+    final cancelToken = _cancelTokens[item.id] = InstanceCancelToken();
     try {
-      final (:result, :sentToDefault, :sentToLibrary) = await uploadToLibrary(
-        (libraryId) => uploadWithDeviceTag(
-          repository,
-          request.file,
-          origin: item.origin,
-          folders: _watchedFolders,
-          idempotencyKey: request.idempotencyKey,
-          afterLostAnswer: afterLostAnswer || afterServerError,
-          libraryId: libraryId,
-          cancelToken: cancelToken,
-          onProgress: (sent) {
-            if (!_isCurrent(repository)) return;
-            _update(
-              item.id,
-              (phase) => phase is SendingPhase
-                  ? SendingPhase(
-                      request,
-                      progress: sent,
-                      afterLostAnswer: afterLostAnswer,
-                      afterServerError: afterServerError,
-                    )
-                  : phase,
-            );
-          },
-        ),
-        library: item.library,
+      await _AppFileSend(
+        this,
+        item,
+        repository: repository,
         capabilities: ref.read(capabilitiesProvider).current,
-      );
-      _cancelTokens.remove(item.id);
-      if (!_isCurrent(repository) || _item(item.id) == null) return;
-
-      final phase = phaseAfterUpload(
-        result,
-        request,
-        afterLostAnswer: afterLostAnswer,
-        afterServerError: afterServerError,
-        canTrack: _canTrack(),
-      );
-      // A file sent starts its count of failed runs over.
-      _update(
-        item.id,
-        (_) => phase,
-        failedRuns: phase is SendFailedPhase ? null : 0,
-        sentToDefaultLibrary: sentToDefault,
-      );
-      if (item.origin case final origin? when item.withPhase(phase).settled) {
-        unawaited(_recordUploaded(origin.sha256));
+        cancelToken: cancelToken,
+      ).run();
+    } finally {
+      // A newer build may be sending the same file with its own token.
+      if (identical(_cancelTokens[item.id], cancelToken)) {
+        _cancelTokens.remove(item.id);
       }
-      // The folder's own Library took the file: a later loss is told
-      // again. Only the background run tells of a loss.
-      if ((item.origin, item.library) case (final origin?, final library?)
-          when sentToLibrary) {
-        unawaited(_noteLibraryAvailable(origin.folderId, library));
-      }
-      if (phase is! SendFailedPhase && request.stagedPath != null) {
-        unawaited(_deleteStaged(request.stagedPath!));
-      }
-      state = state.copyWith(items: _trimHistory(state.items));
-      // After a 5xx, a duplicate may be what that attempt stored.
-      if (phase is ProcessingPhase ||
-          phase is StoredPhase ||
-          (phase is DuplicatePhase && afterServerError)) {
-        _documentsAdded();
-      }
-      if (phase is ProcessingPhase) _schedulePoll();
-      unawaited(_persist(repository));
-    } on InstanceRequestCancelled {
-      _cancelTokens.remove(item.id);
-      // Item was already removed by cancel().
-    } on Object catch (error) {
-      _cancelTokens.remove(item.id);
-      if (!_isCurrent(repository) || _item(item.id) == null) return;
-      final lostAnswer = answerMayBeLost(error);
-      _update(
-        item.id,
-        (_) => !_schedule.isForeground && lostAnswer
-            // Socket dropped while backgrounded: re-queue for automatic
-            // resume when the app returns to the foreground.
-            ? WaitingPhase(
-                request,
-                afterLostAnswer: true,
-                afterServerError: afterServerError,
-              )
-            : SendFailedPhase(
-                request: request,
-                error: error,
-                afterLostAnswer: afterLostAnswer || lostAnswer,
-                afterServerError: afterServerError || error is InternalError,
-              ),
-      );
-      unawaited(_persist(repository));
     }
   }
 
   /// Adds [sha256] to the upload record of the Account's Watched Folders:
   /// the file is never uploaded from one again (see [UploadItem.settled]).
-  Future<void> _recordUploaded(String sha256) async {
+  /// [to] is the store of the current Account unless given.
+  Future<void> _recordUploaded(String sha256, {WatchedFolderStore? to}) async {
     try {
-      await _watchedFolders.update(
+      await (to ?? _watchedFolders).update(
         (state) => state.copyWith(uploaded: {...state.uploaded, sha256}),
       );
     } on Object catch (error) {
@@ -652,26 +555,29 @@ class UploadController extends Notifier<UploadQueueState> {
   }
 
   Future<void> _noteLibraryAvailable(
+    WatchedFolderStore folders,
     String folderId,
     UploadLibrary library,
   ) async {
     try {
       await noteFolderLibrary(
-        _watchedFolders,
+        folders,
         folderId: folderId,
         library: library,
         available: true,
       );
     } on Object catch (error) {
-      unawaited(
-        ref
-            .read(appLoggerProvider)
-            .warning(
-              'upload',
-              'Failed to update a Watched Folder',
-              detail: describeErrorForLog(error),
-            ),
-      );
+      if (ref.mounted) {
+        unawaited(
+          ref
+              .read(appLoggerProvider)
+              .warning(
+                'upload',
+                'Failed to update a Watched Folder',
+                detail: describeErrorForLog(error),
+              ),
+        );
+      }
     }
   }
 
@@ -884,23 +790,22 @@ class UploadController extends Notifier<UploadQueueState> {
 
   /// Moves item [id], if still queued, to the phase [change] makes of its
   /// current one.
-  void _update(
-    String id,
-    UploadPhase Function(UploadPhase phase) change, {
-    int? failedRuns,
-    bool? sentToDefaultLibrary,
-  }) {
+  void _update(String id, UploadPhase Function(UploadPhase phase) change) {
     state = state.copyWith(
       items: [
         for (final item in state.items)
-          item.id == id
-              ? item.withPhase(
-                  change(item.phase),
-                  failedRuns: failedRuns,
-                  sentToDefaultLibrary: sentToDefaultLibrary,
-                )
-              : item,
+          item.id == id ? item.withPhase(change(item.phase)) : item,
       ],
+    );
+  }
+
+  /// Puts [changed] in place of the queued item with its id, if still
+  /// queued.
+  void _replace(UploadItem changed) {
+    state = state.copyWith(
+      items: _trimHistory([
+        for (final item in state.items) item.id == changed.id ? changed : item,
+      ]),
     );
   }
 
@@ -916,6 +821,115 @@ class UploadController extends Notifier<UploadQueueState> {
         for (final item in state.items)
           if (item.id != id) item,
       ],
+    );
+  }
+}
+
+/// How [UploadController] sends one file: it shows each step in its state at
+/// once and saves behind it, without waiting. It gives up on a file the
+/// user cancelled ([UploadController.cancel] cleans up after it) and on one
+/// of a connection that is no longer current, which is sent again later.
+class _AppFileSend extends QueuedFileSend {
+  _AppFileSend(
+    this._controller,
+    super.item, {
+    required super.repository,
+    required super.capabilities,
+    required InstanceCancelToken super.cancelToken,
+  }) : _staging = _controller._staging,
+       super(folders: _controller._watchedFolders);
+
+  final UploadController _controller;
+
+  /// The staging of the Account the file belongs to.
+  final UploadStagingStore _staging;
+
+  @override
+  bool get canTrack => _controller._canTrack();
+
+  @override
+  bool get countsFailedRuns => false;
+
+  @override
+  bool get abandoned =>
+      !_controller._isCurrent(repository) || _controller._item(item.id) == null;
+
+  @override
+  void onProgress(double share) {
+    if (!_controller._isCurrent(repository)) return;
+    _controller._update(
+      item.id,
+      (phase) => phase is SendingPhase
+          ? SendingPhase(
+              phase.request,
+              progress: share,
+              afterLostAnswer: phase.afterLostAnswer,
+              afterServerError: phase.afterServerError,
+            )
+          : phase,
+    );
+  }
+
+  @override
+  UploadPhase phaseAfterError(Object error, SendFailedPhase failed) {
+    final request = failed.request;
+    if (request == null ||
+        _controller._schedule.isForeground ||
+        !answerMayBeLost(error)) {
+      return failed;
+    }
+    // Socket dropped while backgrounded: re-queue for automatic resume when
+    // the app returns to the foreground.
+    return WaitingPhase(
+      request,
+      afterLostAnswer: true,
+      afterServerError: failed.afterServerError,
+    );
+  }
+
+  @override
+  bool saveStarted(UploadItem sending) {
+    _controller._replace(sending);
+    unawaited(_controller._persist(repository));
+    return true;
+  }
+
+  @override
+  bool saveEnded(UploadItem done) {
+    // From here on, changes of the background run are taken in again.
+    _controller._cancelTokens.remove(done.id);
+    _controller._replace(done);
+    final phase = done.phase;
+    // After a 5xx, a duplicate may be what that attempt stored.
+    if (phase is ProcessingPhase ||
+        phase is StoredPhase ||
+        (phase is DuplicatePhase && (item.toSend?.afterServerError ?? false))) {
+      _controller._documentsAdded();
+    }
+    if (phase is ProcessingPhase) _controller._schedulePoll();
+    unawaited(_controller._persist(repository));
+    return true;
+  }
+
+  @override
+  void deleteStaged(String path) =>
+      unawaited(_controller._deleteStaged(path, from: _staging));
+
+  @override
+  void recordUploaded(String sha256) =>
+      unawaited(_controller._recordUploaded(sha256, to: folders));
+
+  /// Only the background run tells of a loss; a file the Library took lets
+  /// a later one be told again.
+  @override
+  void noteLibrary(
+    UploadOrigin origin,
+    UploadLibrary library, {
+    required bool available,
+  }) {
+    if (!available) return;
+    unawaited(
+      _controller._noteLibraryAvailable(folders, origin.folderId, library),
     );
   }
 }

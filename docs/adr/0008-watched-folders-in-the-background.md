@@ -7,7 +7,7 @@ A Watched Folder (#218) uploaded new files only when the user tapped "Sync now".
 The run works on the same saved upload queue the app shows (`UploadQueueStore`), not on a queue of its own. We considered a separate background uploader that never touches the app's queue. We rejected it because its files would have no progress and no "Try again" row: a file that fails in the background must show in Uploads like any other. So the background run:
 
 - stages each new file and saves it as waiting, with its origin (`StoreUploadQueue`)
-- sends the waiting files with the same mapping from upload result to phase as the app (`phaseAfterUpload`)
+- sends the waiting files with the same mapping from upload result to phase as the app (`phaseAfterUpload`), and through the same steps (`QueuedFileSend`)
 - leaves a failed file in the queue with its staged copy
 
 The app shows these files when it opens, or at once while it runs. While files upload, a silent notification shows a progress bar.
