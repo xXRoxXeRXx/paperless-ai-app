@@ -34,7 +34,7 @@ Locale fallback rules (`resolveLocale` in `lib/app/app.dart`):
    - Polish: `one`, `few`, `many`, `other`
    - Chinese (Simplified), Japanese: `other`
 5. **Follow platform UI conventions and sentence case** for labels, buttons, and headings.
-6. **Verify locally**: run `flutter pub get` (checks `untranslated-messages-file` in `l10n.yaml`) and `flutter test` (runs the ARB consistency test over all `lib/l10n/app_*.arb` files).
+6. **Verify locally**: run `flutter pub get` (checks `untranslated-messages-file` in `l10n.yaml`) and `flutter test` (runs the ARB consistency test over all `lib/l10n/app_*.arb` files, which also fails on keys that nothing in `lib/` uses).
 
 ## Terminology table
 

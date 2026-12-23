@@ -768,10 +768,6 @@
   "@accountsAdd": {
     "description": "Row on the Accounts page that signs in to another Instance or as another user; also the title of that sign-in flow."
   },
-  "accountsActive": "Active account",
-  "@accountsActive": {
-    "description": "Screen reader label of the check mark on the active account's row."
-  },
   "cancel": "Cancel",
   "@cancel": {
     "description": "Generic cancel button."
@@ -1610,14 +1606,6 @@
   "@semanticToggleOn": {
     "description": "Document list: tooltip of the toggle that switches the search field to semantic search."
   },
-  "semanticToggleOff": "Search by keywords",
-  "@semanticToggleOff": {
-    "description": "Document list: tooltip of the toggle that switches the search field back to keyword search."
-  },
-  "semanticModeIndicator": "AI search",
-  "@semanticModeIndicator": {
-    "description": "Document list: selected filter chip under the search field while the semantic search (by meaning, through the Instance's AI) is active; deselecting it switches back to keyword search."
-  },
   "semanticHint": "Describe what you are looking for",
   "@semanticHint": {
     "description": "Document list: hint in the search field in semantic mode."
@@ -1963,79 +1951,6 @@
       }
     }
   },
-  "uploadFilesHeading": "Files",
-  "@uploadFilesHeading": {
-    "description": "Upload form: heading above the chosen files."
-  },
-  "uploadNoFiles": "Choose files to add to your archive: PDFs, images, Office documents, text files or e-mails.",
-  "@uploadNoFiles": {
-    "description": "Upload form: shown while no file is chosen."
-  },
-  "uploadChooseFiles": "Choose files",
-  "@uploadChooseFiles": {
-    "description": "Upload form: button that opens the system file picker."
-  },
-  "uploadRemoveFile": "Remove file",
-  "@uploadRemoveFile": {
-    "description": "Upload form: tooltip of the button that removes a chosen file before upload."
-  },
-  "uploadDetailsHeading": "Details (optional)",
-  "@uploadDetailsHeading": {
-    "description": "Upload form: heading above the optional metadata."
-  },
-  "uploadTitleLabel": "Title",
-  "@uploadTitleLabel": {
-    "description": "Upload form: label of the title field."
-  },
-  "uploadDateLabel": "Date",
-  "@uploadDateLabel": {
-    "description": "Upload form: label of the document date."
-  },
-  "uploadClearDate": "Clear date",
-  "@uploadClearDate": {
-    "description": "Upload form: tooltip that clears the chosen date."
-  },
-  "uploadNotSet": "Not set",
-  "@uploadNotSet": {
-    "description": "Upload form: value of an optional field that is empty."
-  },
-  "uploadTagsLabel": "Tags",
-  "@uploadTagsLabel": {
-    "description": "Upload form: label of the tag choice."
-  },
-  "uploadCorrespondentLabel": "Correspondent",
-  "@uploadCorrespondentLabel": {
-    "description": "Upload form: label of the correspondent choice."
-  },
-  "uploadDocumentTypeLabel": "Document type",
-  "@uploadDocumentTypeLabel": {
-    "description": "Upload form: label of the document type choice."
-  },
-  "uploadLibraryLabel": "Library",
-  "@uploadLibraryLabel": {
-    "description": "Upload form: label of the target Library choice."
-  },
-  "uploadLibraryDefault": "Default",
-  "@uploadLibraryDefault": {
-    "description": "Upload form: the preselected Library option, which sends no Library and leaves the choice to the Instance."
-  },
-  "uploadNone": "None",
-  "@uploadNone": {
-    "description": "Upload form: option for no correspondent or document type."
-  },
-  "uploadStart": "Upload {count, plural, =1{1 file} other{{count} files}}",
-  "@uploadStart": {
-    "description": "Upload form: button that sends the chosen files.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "uploadResultsHeading": "Uploads",
-  "@uploadResultsHeading": {
-    "description": "Upload form: heading above the per-file results."
-  },
   "uploadWaiting": "Waiting…",
   "@uploadWaiting": {
     "description": "Upload result: the file waits for its turn."
@@ -2101,18 +2016,6 @@
   "uploadForwarded": "Sent to your archive. Processing continues there.",
   "@uploadForwarded": {
     "description": "Upload result in Companion Mode or on Paperless-ngx: handed on, nothing to follow."
-  },
-  "uploadOpenDocument": "Open document",
-  "@uploadOpenDocument": {
-    "description": "Upload result: opens the uploaded Document."
-  },
-  "uploadMore": "Upload more",
-  "@uploadMore": {
-    "description": "Upload form: button that chooses more files after an upload."
-  },
-  "uploadDone": "Done",
-  "@uploadDone": {
-    "description": "Upload form: closes the form and forgets finished results."
   },
   "addDocumentScan": "Scan document",
   "@addDocumentScan": {
@@ -2196,10 +2099,6 @@
         "type": "int"
       }
     }
-  },
-  "uploadScan": "Scan paper",
-  "@uploadScan": {
-    "description": "Upload form: button that scans paper with the camera."
   },
   "appLockLockedTitle": "Paperless-AI is locked",
   "@appLockLockedTitle": {

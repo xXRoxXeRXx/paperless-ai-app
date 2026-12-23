@@ -185,6 +185,27 @@ void main() {
     }
   });
 
+  test('every key is used in lib/', () {
+    // A key counts as used when it is read as a member (`l10n.someKey`), so a
+    // function or variable that shares its name does not keep it alive.
+    final memberAccess = RegExp(r'\.\s*(\w+)');
+    final used = <String>{
+      for (final file in Directory(
+        'lib',
+      ).listSync(recursive: true).whereType<File>())
+        if (file.path.endsWith('.dart') &&
+            !file.uri.path.contains('l10n/generated/'))
+          for (final match in memberAccess.allMatches(file.readAsStringSync()))
+            match.group(1)!,
+    };
+    final unused = templateKeys.difference(used);
+    expect(
+      unused,
+      isEmpty,
+      reason: 'Unused keys, remove them from all ARB files: $unused',
+    );
+  });
+
   for (final file in arbFiles) {
     final fileName = file.uri.pathSegments.last;
     final expectedLocale = RegExp(r'^app_(.+)\.arb$')
