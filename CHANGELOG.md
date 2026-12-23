@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-23
+
 ### Changed
 - English texts now write everyday words such as document, library, account and trash in lower case within a sentence; before, both spellings were mixed. Names such as Instance, API Key and Watched Folder keep their capitals (#316).
 - The numbers of Sources in chat answers are set in Roboto Medium instead of bold, like other emphasised text in the app (#310).
