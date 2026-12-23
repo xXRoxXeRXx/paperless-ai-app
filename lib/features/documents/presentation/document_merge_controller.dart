@@ -44,8 +44,14 @@ final class MergeFailed extends MergeOutcome {
 
 /// Merges selected Documents into one and follows the Instance until it is
 /// done. The state says whether a merge is under way; kept while it
-/// follows one, so the outcome is told wherever the user is.
+/// follows one, so the outcome is told wherever the user is; while another
+/// Account is active, once the user returns.
 class DocumentMergeController extends Notifier<bool> {
+  DocumentMergeController(this.account);
+
+  /// The Account whose Documents are merged.
+  final String account;
+
   @override
   bool build() => false;
 
@@ -58,10 +64,11 @@ class DocumentMergeController extends Notifier<bool> {
     required bool deleteOriginals,
   }) async {
     final repository = ref.read(documentPagesRepositoryProvider);
-    if (repository == null) return MergeFailed(StateError('Not connected'));
+    if (repository == null || !_isActive) {
+      return MergeFailed(StateError('Not connected'));
+    }
     if (state) return MergeFailed(StateError('Already merging'));
     final keep = ref.keepAlive();
-    final account = ref.read(activeAccountIdProvider);
     state = true;
     final PageMergeResult result;
     try {
@@ -74,7 +81,7 @@ class DocumentMergeController extends Notifier<bool> {
       _log('No answer to merging', error.cause);
       // The originals may be in the Trash. In another Account the ids are
       // other Documents.
-      if (ref.read(activeAccountIdProvider) == account) {
+      if (_isActive) {
         ref.read(documentInvalidationProvider).documentsChanged(ids);
       }
       if (ref.mounted) state = false;
@@ -100,7 +107,6 @@ class DocumentMergeController extends Notifier<bool> {
       case PageMergeQueued(:final queued):
         unawaited(
           _follow(
-            repository,
             ids,
             queued,
             deleteOriginals: deleteOriginals,
@@ -110,8 +116,12 @@ class DocumentMergeController extends Notifier<bool> {
     }
   }
 
+  bool get _isActive =>
+      ref.mounted && ref.read(activeAccountIdProvider) == account;
+
+  /// Checks [queued] until the Instance is done, then refreshes the views
+  /// of Documents and tells how it went.
   Future<void> _follow(
-    DocumentPagesRepository repository,
     List<int> ids,
     PageEditQueued queued, {
     required bool deleteOriginals,
@@ -119,7 +129,7 @@ class DocumentMergeController extends Notifier<bool> {
     final messenger = ref.read(appMessengerProvider);
     final progress = await checkPageTaskUntilDone(
       ref,
-      repository,
+      account,
       ids.first,
       queued,
       onCheckFailed: (error) => _log('Failed to check the merge', error),
@@ -143,7 +153,10 @@ class DocumentMergeController extends Notifier<bool> {
   }
 
   /// The merged Document shows in the list; trashed originals leave it.
+  /// Does nothing once [account] is no longer the active one: the ids are
+  /// other Documents there.
   void _showMerged(List<int> ids, {required bool deleteOriginals}) {
+    if (!_isActive) return;
     final invalidation = ref.read(documentInvalidationProvider);
     invalidation.documentsAdded();
     if (deleteOriginals) invalidation.documentsRemoved(ids);
@@ -160,8 +173,6 @@ class DocumentMergeController extends Notifier<bool> {
   );
 }
 
-/// Merging selected Documents.
-final documentMergeProvider =
-    NotifierProvider.autoDispose<DocumentMergeController, bool>(
-      DocumentMergeController.new,
-    );
+/// Merging selected Documents of an Account, by its id.
+final documentMergeProvider = NotifierProvider.autoDispose
+    .family<DocumentMergeController, bool, String>(DocumentMergeController.new);

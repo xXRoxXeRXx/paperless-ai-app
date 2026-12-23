@@ -8,6 +8,7 @@ import 'package:pdfrx/pdfrx.dart';
 import '../../../app/app_messenger.dart';
 import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
+import '../../../core/connection/connection_controller.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -263,9 +264,10 @@ class _DocumentPagesEditorScreenState
     final container = ProviderScope.containerOf(context);
     final messenger = ref.read(appMessengerProvider);
     final localMessenger = ScaffoldMessenger.of(context);
-    final documentId = widget.documentId;
+    final account = ref.read(activeAccountIdProvider);
+    final edited = (account: account, id: widget.documentId);
     final outcome = await ref
-        .read(documentPageEditProvider(documentId).notifier)
+        .read(documentPageEditProvider(edited).notifier)
         .save(pages, revision: revision);
     if (!mounted) return;
     switch (outcome) {
@@ -276,8 +278,12 @@ class _DocumentPagesEditorScreenState
           actionLabel: canUndo ? (l10n) => l10n.editPagesUndo : null,
           onAction: canUndo
               ? () async {
+                  // The same id is another Document in another Account.
+                  if (container.read(activeAccountIdProvider) != account) {
+                    return;
+                  }
                   final outcome = await container
-                      .read(documentPageEditProvider(documentId).notifier)
+                      .read(documentPageEditProvider(edited).notifier)
                       .undo(stored);
                   messenger.show(
                     (l10n) => switch (outcome) {
@@ -329,7 +335,12 @@ class _DocumentPagesEditorScreenState
     final messenger = ref.read(appMessengerProvider);
     final localMessenger = ScaffoldMessenger.of(context);
     final outcome = await ref
-        .read(documentPageEditProvider(widget.documentId).notifier)
+        .read(
+          documentPageEditProvider((
+            account: ref.read(activeAccountIdProvider),
+            id: widget.documentId,
+          )).notifier,
+        )
         .split(
           [
             for (final part in parts) [for (final page in part) page.toEdit()],
@@ -403,7 +414,12 @@ class _DocumentPagesEditorScreenState
     // While it loads again or failed to, the file before is not offered.
     final loaded = loading.isLoading || loading.hasError ? null : loading.value;
     if (loaded != null) _use(loaded);
-    final phase = ref.watch(documentPageEditProvider(widget.documentId));
+    final phase = ref.watch(
+      documentPageEditProvider((
+        account: ref.watch(activeAccountIdProvider),
+        id: widget.documentId,
+      )),
+    );
     final saving = phase != PageEditPhase.idle;
     final loader = ref.watch(pdfPagesLoaderProvider);
     final detail = ref.watch(documentDetailProvider(widget.documentId)).value;

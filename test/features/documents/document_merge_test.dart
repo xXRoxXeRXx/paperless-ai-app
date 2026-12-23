@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/features/documents/presentation/document_invalidation.dart';
@@ -38,6 +39,7 @@ Future<void> _select(
   List<String> titles, {
   FakeInstance? instance,
   FakeNgxInstance? ngx,
+  FakeCredentialStore? store,
 }) async {
   tester.view.physicalSize = Size(
     tester.view.physicalSize.width,
@@ -49,7 +51,9 @@ Future<void> _select(
     locale: const Locale('en'),
     instance: instance,
     httpAdapter: ngx,
-    store: FakeCredentialStore(ngx == null ? _aiCredentials : _ngxCredentials),
+    store:
+        store ??
+        FakeCredentialStore(ngx == null ? _aiCredentials : _ngxCredentials),
     overrides: _overrides,
   );
   await tester.tap(find.text('Documents'));
@@ -98,6 +102,43 @@ FakeInstance _paperlessAi({
 
 void main() {
   group('Paperless-AI', () {
+    testWidgets('a merge answered after an Account switch says and opens '
+        'nothing in the other Account', (tester) async {
+      final answer = Completer<void>();
+      final instance = FakeInstance(
+        version: '4.8.2',
+        keys: {
+          FakeInstance.validKey: const FakeApiKey(),
+          fakeBobApiKey: const FakeApiKey(),
+        },
+      )..documents = _paperlessAi().documents;
+      await _select(
+        tester,
+        ['Letter', 'Appendix'],
+        instance: instance,
+        store: twoAccountsStore(),
+      );
+      await _openSheet(tester);
+      instance.holdRequest = (request) =>
+          request.path.endsWith('/merge') ? answer.future : null;
+      await tester.tap(find.widgetWithText(FilledButton, 'Merge'));
+      await _pumpFor(tester, const Duration(seconds: 1));
+      expect(instance.mergeRequests, hasLength(1));
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(Scaffold).first),
+      );
+      await container
+          .read(connectionControllerProvider.notifier)
+          .switchAccount('b2');
+      answer.complete();
+      await _pumpFor(tester, const Duration(seconds: 2));
+
+      expect(find.byType(SnackBar), findsNothing);
+      // Still the Document list.
+      expect(find.text('Appendix'), findsOneWidget);
+    });
+
     testWidgets('merges the selected PDFs in the chosen order and opens the '
         'new Document', (tester) async {
       final semantics = tester.ensureSemantics();

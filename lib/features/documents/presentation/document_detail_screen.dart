@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/app_messenger.dart';
 import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
+import '../../../core/connection/connection_controller.dart';
 import '../../../core/connection/connection_value.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/print/printable_pdf.dart';
@@ -326,7 +327,12 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
               userCanChange: detail.value!.userCanChange,
             ) ??
             false);
-    final pagePhase = ref.watch(documentPageEditProvider(widget.documentId));
+    final pagePhase = ref.watch(
+      documentPageEditProvider((
+        account: ref.watch(activeAccountIdProvider),
+        id: widget.documentId,
+      )),
+    );
     final canEditPages =
         !gone &&
         detail.hasValue &&

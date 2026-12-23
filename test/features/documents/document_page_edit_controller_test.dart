@@ -71,7 +71,7 @@ void main() {
   });
 
   DocumentPageEditController controller() =>
-      container.read(documentPageEditProvider(1).notifier);
+      container.read(documentPageEditProvider((account: 'a1', id: 1)).notifier);
 
   Future<PageEditSaveOutcome> save() =>
       controller().save(const [PageEdit(1, rotate: 90)], revision: '4');
@@ -149,6 +149,27 @@ void main() {
     await letChecksRun();
     expect(pinned('b2').files[1], _oldFile);
   });
+
+  test(
+    'Undo after an Account switch asks nothing of the other Account',
+    () async {
+      final a1 = controller();
+      await container
+          .read(connectionControllerProvider.notifier)
+          .switchAccount('b2');
+      var asked = false;
+      instance.holdRequest = (request) {
+        asked = asked || request.path.endsWith('/activate');
+        return null;
+      };
+
+      expect(
+        await a1.undo(const PageEditStored(previousVersion: 3)),
+        PageEditUndoOutcome.failed,
+      );
+      expect(asked, isFalse);
+    },
+  );
 
   group('a split that turns pages', () {
     Future<PageSplitOutcome> split({required bool deleteOriginal}) =>

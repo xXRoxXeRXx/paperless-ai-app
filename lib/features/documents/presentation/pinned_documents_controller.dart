@@ -69,9 +69,7 @@ class PinnedDocumentsController extends AsyncNotifier<List<PinnedDocument>> {
       return PinOutcome.failed;
     }
 
-    if (ref.mounted) {
-      state = AsyncData(await store.readAll());
-    }
+    await _showEntriesOf(store);
     return PinOutcome.pinned;
   }
 
@@ -86,14 +84,25 @@ class PinnedDocumentsController extends AsyncNotifier<List<PinnedDocument>> {
     if (entry == null) return;
     await store.remove(documentId);
     await store.save(entry);
-    if (ref.mounted) state = AsyncData(await store.readAll());
+    await _showEntriesOf(store);
+  }
+
+  /// Whether [store] is still that of the active Account.
+  bool _isActive(PinnedDocumentsStore store) =>
+      ref.mounted && identical(ref.read(pinnedDocumentsStoreProvider), store);
+
+  /// Shows what [store] holds now, unless the Account was switched since.
+  Future<void> _showEntriesOf(PinnedDocumentsStore store) async {
+    if (!_isActive(store)) return;
+    final entries = await store.readAll();
+    if (_isActive(store)) state = AsyncData(entries);
   }
 
   /// Unpins Document [documentId] and deletes its offline file and thumbnail.
   Future<void> unpin(int documentId) async {
     final store = ref.read(pinnedDocumentsStoreProvider);
     await store.remove(documentId);
-    if (ref.mounted) {
+    if (_isActive(store)) {
       final current = state.value;
       if (current != null) {
         state = AsyncData([

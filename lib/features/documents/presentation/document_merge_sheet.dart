@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
+import '../../../core/connection/connection_controller.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -76,14 +77,19 @@ class DocumentMergeButton extends ConsumerWidget {
     );
     if (request == null || !context.mounted) return;
 
+    final container = ProviderScope.containerOf(context, listen: false);
+    final account = ref.read(activeAccountIdProvider);
     final location = router.state.matchedLocation;
     final outcome = await ref
-        .read(documentMergeProvider.notifier)
+        .read(documentMergeProvider(account).notifier)
         .merge(
           request.ids,
           title: request.title,
           deleteOriginals: request.deleteOriginals,
         );
+    // Says nothing about these Documents, and opens none, in another
+    // Account.
+    if (container.read(activeAccountIdProvider) != account) return;
     // The user may have ended the selection or gone elsewhere while the
     // Instance merged: the merged Document then opens only when asked.
     final stillHere =
@@ -123,7 +129,9 @@ class DocumentMergeButton extends ConsumerWidget {
     final caps = ref.watch(capabilitiesProvider).current;
     if (!(caps?.canMergeDocuments ?? false)) return const SizedBox.shrink();
     final multiselect = ref.watch(documentMultiselectProvider);
-    final merging = ref.watch(documentMergeProvider);
+    final merging = ref.watch(
+      documentMergeProvider(ref.watch(activeAccountIdProvider)),
+    );
     return AppIconButton(
       icon: Icons.merge,
       tooltip: l10n.mergeSelected,
