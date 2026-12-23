@@ -145,7 +145,7 @@ sealed class ChatEvent {
         _ => null,
       },
       'status' => switch (json['message']) {
-        final String message => ChatStatus(message),
+        final String message => ChatStatus.parse(message),
         _ => null,
       },
       'sources' => ChatSources([
@@ -177,20 +177,53 @@ final class ChatDelta extends ChatEvent {
   String toString() => 'ChatDelta($text)';
 }
 
+/// What a [ChatStatus] the app knows says.
+enum ChatStep {
+  understanding,
+  searching,
+  writing,
+
+  /// The search index is still empty; the Instance has started to fill it.
+  indexEmpty,
+
+  /// The Document is long, so only its most relevant passages are used.
+  documentLong,
+}
+
 /// What the Instance is doing right now, such as searching. Transient: it
 /// is replaced by the next status or by the answer text.
 final class ChatStatus extends ChatEvent {
-  const ChatStatus(this.message);
+  const ChatStatus(this.message, {this.step});
 
-  /// An English text from the Instance, shown as it is.
+  /// The status for the English text [message] of the Instance.
+  factory ChatStatus.parse(String message) => ChatStatus(
+    message,
+    step: switch (message.trim()) {
+      'Understanding the question…' ||
+      'Understanding the question...' => ChatStep.understanding,
+      'Searching documents…' || 'Searching documents...' => ChatStep.searching,
+      'Writing answer…' || 'Writing answer...' => ChatStep.writing,
+      'The search index is still empty – indexing has started, please try again in a moment.' =>
+        ChatStep.indexEmpty,
+      'The document is long – using the most relevant passages.' =>
+        ChatStep.documentLong,
+      _ => null,
+    },
+  );
+
+  /// The English text as received.
   final String message;
+
+  /// What [message] says; null for a text the app does not know, which is
+  /// shown as received so newer Instance versions keep working.
+  final ChatStep? step;
 
   @override
   bool operator ==(Object other) =>
-      other is ChatStatus && other.message == message;
+      other is ChatStatus && other.message == message && other.step == step;
 
   @override
-  int get hashCode => message.hashCode;
+  int get hashCode => Object.hash(message, step);
 
   @override
   String toString() => 'ChatStatus($message)';
@@ -218,6 +251,14 @@ final class ChatSources extends ChatEvent {
 /// Instance.
 const chatAiDisabledCode = 'ai_disabled';
 
+/// The Instance has no AI provider to answer with (Paperless-AI).
+final class ChatNotConfiguredError implements Exception {
+  const ChatNotConfiguredError();
+
+  @override
+  String toString() => 'ChatNotConfiguredError';
+}
+
 /// The answer is complete.
 final class ChatDone extends ChatEvent {
   const ChatDone();
@@ -232,19 +273,36 @@ final class ChatDone extends ChatEvent {
   String toString() => 'ChatDone()';
 }
 
+/// Why the Instance failed while answering, where it says so reliably.
+enum ChatErrorReason {
+  /// It could not generate (the rest of) the answer.
+  generating,
+
+  /// No Document has anything on the question.
+  noContent,
+
+  /// The Document asked about is gone or may not be read.
+  documentUnavailable,
+}
+
 /// The Instance failed while answering. The [message] is a free English
-/// text (for example from the AI provider) and cannot be classified.
+/// text (for example from the AI provider).
 final class ChatStreamError extends ChatEvent {
-  const ChatStreamError(this.message);
+  const ChatStreamError(this.message, {this.reason});
 
   final String message;
 
-  @override
-  bool operator ==(Object other) =>
-      other is ChatStreamError && other.message == message;
+  /// What [message] means; null when it cannot be classified.
+  final ChatErrorReason? reason;
 
   @override
-  int get hashCode => message.hashCode;
+  bool operator ==(Object other) =>
+      other is ChatStreamError &&
+      other.message == message &&
+      other.reason == reason;
+
+  @override
+  int get hashCode => Object.hash(message, reason);
 
   @override
   String toString() => 'ChatStreamError($message)';

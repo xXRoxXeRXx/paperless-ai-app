@@ -518,12 +518,8 @@ class _DocumentPagesEditorScreenState
 String pageEditErrorText(AppLocalizations l10n, Object error) =>
     switch (error) {
       DocumentFileChangedError() => l10n.editPagesChangedMeanwhile,
-      BadRequestError(code: 'invalid_pdf') => l10n.editPagesInvalidPdf,
-      BadRequestError(code: 'invalid_page' || 'no_pages') =>
-        l10n.editPagesChangedMeanwhile,
-      BadRequestError(:final message?)
-          when message.toLowerCase().contains('nothing to change') =>
-        l10n.editPagesNothingChanged,
+      InvalidPdfError() => l10n.editPagesInvalidPdf,
+      PagesUnchangedError() => l10n.editPagesNothingChanged,
       DocumentOwnerOnlyError() => l10n.editPagesOwnerOnly,
       _ => errorText(l10n, error),
     };

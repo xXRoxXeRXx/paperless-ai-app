@@ -12,6 +12,7 @@ import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/widgets/app_card.dart';
+import 'package:paperless_ai/features/documents/data/document_pages_repository.dart';
 import 'package:paperless_ai/features/documents/presentation/document_page_edit_controller.dart';
 import 'package:paperless_ai/features/documents/presentation/document_pages_editor_screen.dart';
 import 'package:paperless_ai/l10n/generated/app_localizations.dart';
@@ -557,6 +558,19 @@ void main() {
         findsOneWidget,
       );
     });
+  });
+
+  test('a refused edit names its reason', () {
+    final l10n = lookupAppLocalizations(const Locale('en'));
+
+    for (final (error, text) in [
+      (const InvalidPdfError(), l10n.editPagesInvalidPdf),
+      (const DocumentFileChangedError(), l10n.editPagesChangedMeanwhile),
+      (const PagesUnchangedError(), l10n.editPagesNothingChanged),
+      (const BadRequestError(statusCode: 400), l10n.errorUnexpected),
+    ]) {
+      expect(pageEditErrorText(l10n, error), text);
+    }
   });
 
   test('only a refusal for not owning the Document names the owner', () {

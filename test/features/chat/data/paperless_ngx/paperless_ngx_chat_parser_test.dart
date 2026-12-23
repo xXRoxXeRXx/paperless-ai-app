@@ -76,17 +76,24 @@ void main() {
     await chunks.close();
   });
 
-  for (final message in [paperlessNgxChatFailed, paperlessNgxChatNoContent]) {
+  for (final (message, reason) in [
+    (paperlessNgxChatFailed, ChatErrorReason.generating),
+    (paperlessNgxChatNoContent, ChatErrorReason.noContent),
+  ]) {
     test('"$message" is an error, also in pieces', () async {
-      expect(await _parse([message]), [ChatStreamError(message)]);
-      expect(await _parse(message.split('')), [ChatStreamError(message)]);
+      final error = ChatStreamError(message, reason: reason);
+      expect(await _parse([message]), [error]);
+      expect(await _parse(message.split('')), [error]);
     });
   }
 
   test('a failure in mid-answer keeps the text so far', () async {
     expect(await _parse(['You paid', paperlessNgxChatFailed]), [
       const ChatDelta('You paid'),
-      const ChatStreamError(paperlessNgxChatFailed),
+      const ChatStreamError(
+        paperlessNgxChatFailed,
+        reason: ChatErrorReason.generating,
+      ),
     ]);
   });
 

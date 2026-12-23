@@ -113,19 +113,30 @@ void main() {
       expect(instance.currentVersions[1], 2);
     });
 
-    test('an encrypted PDF is refused with its code', () async {
-      instance.pageEditRefusal = (
-        code: 'invalid_pdf',
-        error: 'The PDF is encrypted',
-      );
+    for (final (code, error, matcher) in [
+      ('invalid_pdf', 'The PDF is encrypted', isA<InvalidPdfError>()),
+      ('invalid_page', 'No such page', isA<DocumentFileChangedError>()),
+      ('no_pages', 'No pages', isA<DocumentFileChangedError>()),
+      ('other', 'Nothing to change', isA<PagesUnchangedError>()),
+      ('other', 'Something else', isA<BadRequestError>()),
+    ]) {
+      test('the refusal $code "$error" is told by its type', () async {
+        instance.pageEditRefusal = (code: code, error: error);
 
-      await expectLater(
-        repository().editPages(1, const [PageEdit(1, rotate: 90)]),
-        throwsA(
-          isA<BadRequestError>().having((e) => e.code, 'code', 'invalid_pdf'),
-        ),
-      );
-    });
+        await expectLater(
+          repository().editPages(1, const [PageEdit(1, rotate: 90)]),
+          throwsA(matcher),
+        );
+        // Splitting saves turned pages first.
+        await expectLater(
+          repository().splitPages(1, const [
+            [PageEdit(1, rotate: 90)],
+            [PageEdit(2)],
+          ], deleteOriginal: false),
+          throwsA(matcher),
+        );
+      });
+    }
 
     test('splits by the pages of the current PDF, in one step', () async {
       final result = await repository().splitPages(1, const [

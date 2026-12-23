@@ -71,9 +71,8 @@ class _PaperlessNgxChatSink implements EventSink<String> {
     if (_inMetadata) {
       final sources = _sources(_pending);
       if (sources.isNotEmpty) _out.add(ChatSources(sources));
-    } else if (_pending == paperlessNgxChatFailed ||
-        (_pending == paperlessNgxChatNoContent && !_hasText)) {
-      _out.add(ChatStreamError(_pending));
+    } else if (_failureReason() case final reason?) {
+      _out.add(ChatStreamError(_pending, reason: reason));
       _out.close();
       return;
     } else {
@@ -82,6 +81,13 @@ class _PaperlessNgxChatSink implements EventSink<String> {
     if (_hasText) _out.add(const ChatDone());
     _out.close();
   }
+
+  /// Which fixed message [_pending] is; null when it is answer text.
+  ChatErrorReason? _failureReason() => switch (_pending) {
+    paperlessNgxChatFailed => ChatErrorReason.generating,
+    paperlessNgxChatNoContent when !_hasText => ChatErrorReason.noContent,
+    _ => null,
+  };
 
   /// Passes on the first [length] characters of [_pending].
   void _emitText(int length) {

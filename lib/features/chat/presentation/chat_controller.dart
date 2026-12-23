@@ -13,7 +13,6 @@ import '../data/chat_message.dart';
 import '../data/chat_repository.dart';
 import 'archive_chat_filters.dart';
 import 'chat_history_controller.dart';
-import 'chat_text.dart';
 
 export '../data/chat_message.dart';
 export '../data/chat_repository.dart' show ChatRole;
@@ -57,11 +56,6 @@ abstract class ChatController extends Notifier<ChatConversation> {
   /// The key under which a new conversation is kept in the history.
   @protected
   ChatKey newHistoryKey();
-
-  /// What an error the Instance sent while answering means, where its
-  /// text tells reliably; otherwise [error] itself.
-  @protected
-  Object failureOf(ChatStreamError error) => error;
 
   @override
   ChatConversation build() {
@@ -189,8 +183,8 @@ abstract class ChatController extends Notifier<ChatConversation> {
 
   void _apply(ChatEvent event) {
     switch (event) {
-      case ChatStatus(:final message):
-        _update((a) => a.text.isEmpty ? a.copyWith(progress: message) : a);
+      case ChatStatus():
+        _update((a) => a.text.isEmpty ? a.copyWith(progress: event) : a);
       case ChatSources(:final sources):
         _update((a) => a.copyWith(sources: sources));
       case ChatDelta(text: final delta):
@@ -200,7 +194,7 @@ abstract class ChatController extends Notifier<ChatConversation> {
         _update((a) => a.copyWith(state: AnswerState.complete, progress: null));
         _complete();
       case ChatStreamError():
-        _fail(failureOf(event));
+        _fail(event);
     }
   }
 
@@ -375,9 +369,6 @@ class DocumentChatController extends ChatController {
 
   @override
   ChatKey newHistoryKey() => DocumentChatKey(documentId);
-
-  @override
-  Object failureOf(ChatStreamError error) => classifyDocumentChatFailure(error);
 
   @override
   Stream<ChatEvent>? openAnswer(String question, List<ChatTurn> history) => ref

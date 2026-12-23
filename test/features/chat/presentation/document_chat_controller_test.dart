@@ -2,8 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
-import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/features/chat/data/chat_event.dart';
 import 'package:paperless_ai/features/chat/presentation/chat_controller.dart';
 
 import '../../../support/fake_credential_store.dart';
@@ -140,7 +140,14 @@ void main() {
 
       final answer = conversation(container, 77).messages.last;
       expect(answer.state, AnswerState.failed);
-      expect(answer.failure, isA<NotFoundError>());
+      expect(
+        answer.failure,
+        isA<ChatStreamError>().having(
+          (e) => e.reason,
+          'reason',
+          ChatErrorReason.documentUnavailable,
+        ),
+      );
       expect(conversation(container, 77).canRegenerate, isTrue);
     },
   );

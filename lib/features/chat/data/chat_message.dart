@@ -63,11 +63,12 @@ class ChatMessage {
   final List<ChatSource> sources;
 
   /// What the Instance is doing while the answer has no text yet, such as
-  /// "Searching documents…". Null once the text starts.
-  final String? progress;
+  /// searching Documents. Null once the text starts.
+  final ChatStatus? progress;
 
-  /// Why the answer failed: an [InstanceError], a [ChatStreamError] or
-  /// [ChatInterrupted]. Null unless [state] is [AnswerState.failed].
+  /// Why the answer failed: an [InstanceError], a [ChatStreamError],
+  /// [ChatNotConfiguredError] or [ChatInterrupted]. Null unless [state] is
+  /// [AnswerState.failed].
   final Object? failure;
 
   /// This answer with the given parts changed. Pass [progress] as null to
@@ -82,7 +83,9 @@ class ChatMessage {
     text: text ?? this.text,
     state: state ?? this.state,
     sources: sources ?? this.sources,
-    progress: identical(progress, unset) ? this.progress : progress as String?,
+    progress: identical(progress, unset)
+        ? this.progress
+        : progress as ChatStatus?,
     failure: failure ?? this.failure,
   );
 }

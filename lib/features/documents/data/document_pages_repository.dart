@@ -36,12 +36,29 @@ class PageEdit {
 typedef EditableDocumentFile = ({DocumentFile file, String? revision});
 
 /// The Document holds another file than the one whose pages were edited:
-/// their numbers would mean other pages, so nothing was sent.
+/// their numbers would mean other pages, so nothing was sent, or the
+/// Instance refused them because it has no such pages.
 final class DocumentFileChangedError implements Exception {
   const DocumentFileChangedError();
 
   @override
   String toString() => 'DocumentFileChangedError';
+}
+
+/// The Instance refused to edit the PDF: it is encrypted or cannot be read.
+final class InvalidPdfError implements Exception {
+  const InvalidPdfError();
+
+  @override
+  String toString() => 'InvalidPdfError';
+}
+
+/// The Instance refused the edit because it would change nothing.
+final class PagesUnchangedError implements Exception {
+  const PagesUnchangedError();
+
+  @override
+  String toString() => 'PagesUnchangedError';
 }
 
 /// The Instance was asked to change something, but its answer never came
@@ -61,10 +78,22 @@ final class PageAnswerLost implements Exception {
 const pageRequestTimeout = Duration(minutes: 2);
 
 /// Runs [send], a request that changes Documents: throws [PageAnswerLost]
-/// when it failed in a way that does not tell whether they changed.
+/// when it failed in a way that does not tell whether they changed, and
+/// [InvalidPdfError], [DocumentFileChangedError] or [PagesUnchangedError]
+/// when the Instance refused it for that reason.
 Future<T> sendPageRequest<T>(Future<T> Function() send) async {
   try {
     return await send();
+  } on BadRequestError catch (error) {
+    throw switch (error) {
+      BadRequestError(code: 'invalid_pdf') => const InvalidPdfError(),
+      BadRequestError(code: 'invalid_page' || 'no_pages') =>
+        const DocumentFileChangedError(),
+      BadRequestError(:final message?)
+          when message.toLowerCase().contains('nothing to change') =>
+        const PagesUnchangedError(),
+      _ => error,
+    };
   } on InstanceError catch (error) {
     final lost = switch (error) {
       TimeoutError(:final requestSent) ||

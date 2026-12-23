@@ -27,7 +27,7 @@ void main() {
     ]);
 
     expect(events, [
-      const ChatStatus('Searching documents…'),
+      const ChatStatus('Searching documents…', step: ChatStep.searching),
       ChatSources([
         ChatSource(
           number: 1,
@@ -103,6 +103,30 @@ void main() {
     ]);
 
     expect(events, [const ChatStreamError('Invalid API key')]);
+  });
+
+  test('known status texts are recognised, others kept as received', () {
+    for (final (message, step) in [
+      ('Understanding the question…', ChatStep.understanding),
+      ('Understanding the question...', ChatStep.understanding),
+      (' Searching documents... ', ChatStep.searching),
+      ('Writing answer…', ChatStep.writing),
+      (
+        'The search index is still empty – indexing has started, please try '
+            'again in a moment.',
+        ChatStep.indexEmpty,
+      ),
+      (
+        'The document is long – using the most relevant passages.',
+        ChatStep.documentLong,
+      ),
+      (' Reading the stars… ', null),
+    ]) {
+      expect(
+        ChatEvent.tryParse({'type': 'status', 'message': message}),
+        ChatStatus(message, step: step),
+      );
+    }
   });
 
   test('unknown events and malformed JSON are skipped', () async {

@@ -475,7 +475,7 @@ The first tab. A floating search app bar (a full-width `OverviewSearch` with the
 
 | Event | Meaning |
 |---|---|
-| `ChatStatus(message)` | Transient progress text ("Searching…"), replaced by the next status or the answer |
+| `ChatStatus(message, step)` | Transient progress text ("Searching…"; `step` is null for a text the app does not know), replaced by the next status or the answer |
 | `ChatSources([...])` | Archive Chat only, once before the text (Paperless-ngx: after it): cited Documents with number, title, snippet, score |
 | `ChatDelta(text)` | Next piece of the answer (Markdown) |
 | `ChatDone` | Answer complete |
