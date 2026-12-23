@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
+import 'package:paperless_ai/core/instance/instance_sign_in.dart';
 import 'package:paperless_ai/core/instance/instance_type.dart';
 import 'package:paperless_ai/core/instance/sso_browser.dart';
 import 'package:paperless_ai/core/widgets/app_outlined_text_field.dart';
@@ -333,6 +334,19 @@ void main() {
         instance.requests.where((r) => r.uri.path == '/api/auth/token'),
         isEmpty,
       );
+    });
+
+    test('an issued API Key that fails the check is revoked', () async {
+      instance.issuedKeyScopes = const {'chat'};
+      await flow().submitUrl(FakeInstance.baseUrl);
+
+      expect(await flow().submitAppSso(), isFalse);
+
+      final revoked = instance.requests.singleWhere(
+        (r) => r.method == 'DELETE' && r.uri.path == '/api/auth/token',
+      );
+      expect(instance.keys, isNot(contains(revoked.headers['x-api-key'])));
+      expect(store.stored, isNull);
     });
 
     test('is not offered by an Instance that does not let apps in', () async {

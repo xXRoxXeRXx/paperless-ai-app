@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
+import 'package:paperless_ai/core/instance/instance_sign_in.dart';
 import 'package:paperless_ai/core/instance/instance_type.dart';
 import 'package:paperless_ai/core/instance/paperless_ngx_sso.dart';
 import 'package:paperless_ai/core/instance/sso_browser.dart';

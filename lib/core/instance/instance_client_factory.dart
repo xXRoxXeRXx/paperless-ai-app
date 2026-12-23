@@ -1,16 +1,20 @@
+import 'package:dio/dio.dart' show HttpClientAdapter;
+
 import '../credentials/credentials.dart';
 import 'instance_client.dart';
 import 'instance_connection.dart';
 import 'instance_error.dart';
 import 'paperless_ngx_client.dart';
+import 'paperless_ngx_sso.dart';
 
 /// Builds the Instance client for the credentials of any stored Account,
-/// the active one or not, each with its own HTTP adapter (which presents
-/// that Account's Client Certificate).
+/// the active one or not, or, before sign-in, for the settings an Instance
+/// is reached with. Each gets its own HTTP adapter (which presents the
+/// Client Certificate).
 ///
 /// Plain Dart, without Riverpod, so code that runs without the UI (a
 /// background isolate) can build one from the same seams `main` sets up.
-/// A client built here talks only to the Instance in its credentials (ADR
+/// A client built here talks only to the Instance it was built for (ADR
 /// 0003); whoever builds one closes it.
 class InstanceClientFactory {
   const InstanceClientFactory({
@@ -44,10 +48,7 @@ class InstanceClientFactory {
   InstanceClient paperlessAi(Credentials credentials) =>
       InstanceClient.forCredentials(
         credentials,
-        httpAdapter: httpAdapters(
-          credentials.clientCertificate,
-          plainHttp: credentials.url.isPlainHttp,
-        ),
+        httpAdapter: _adapterFor(credentials.connectionSettings),
         onError: onError,
         now: now,
       );
@@ -56,11 +57,44 @@ class InstanceClientFactory {
   PaperlessNgxClient paperlessNgx(Credentials credentials) =>
       PaperlessNgxClient.forCredentials(
         credentials,
-        httpAdapter: httpAdapters(
-          credentials.clientCertificate,
-          plainHttp: credentials.url.isPlainHttp,
-        ),
+        httpAdapter: _adapterFor(credentials.connectionSettings),
         onError: onError,
         now: now,
       );
+
+  /// A Paperless-AI client without an API Key, for the Instance reached
+  /// with [settings]. Close it when done.
+  InstanceClient paperlessAiAt(ConnectionSettings settings) => InstanceClient(
+    url: settings.url,
+    proxyHeaders: settings.proxyHeaders,
+    httpAdapter: _adapterFor(settings),
+    onError: onError,
+    now: now,
+  );
+
+  /// A Paperless-ngx client without an API Token, for the Instance reached
+  /// with [settings]. Close it when done.
+  PaperlessNgxClient paperlessNgxAt(ConnectionSettings settings) =>
+      PaperlessNgxClient(
+        url: settings.url,
+        proxyHeaders: settings.proxyHeaders,
+        httpAdapter: _adapterFor(settings),
+        onError: onError,
+        now: now,
+      );
+
+  /// The headless sign-in API of the Paperless-ngx Instance reached with
+  /// [settings]. Close it when done.
+  PaperlessNgxHeadless paperlessNgxHeadless(ConnectionSettings settings) =>
+      PaperlessNgxHeadless(
+        url: settings.url,
+        proxyHeaders: settings.proxyHeaders,
+        httpAdapter: _adapterFor(settings),
+        onError: onError,
+      );
+
+  HttpClientAdapter? _adapterFor(ConnectionSettings settings) => httpAdapters(
+    settings.clientCertificate,
+    plainHttp: settings.url.isPlainHttp,
+  );
 }

@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
-import 'package:paperless_ai/core/instance/instance_auth.dart';
+import 'package:paperless_ai/core/instance/instance_sign_in.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/instance/session_info.dart';
@@ -32,6 +32,7 @@ import '../../support/fake_preference_store.dart';
 import '../../support/fake_share_service.dart';
 import '../../support/fake_upload_staging_store.dart';
 import '../../support/test_container.dart';
+import '../../support/sign_in.dart';
 
 void main() {
   late FakeInstance instance;
@@ -46,6 +47,12 @@ void main() {
   final credentials = Credentials(
     url: InstanceUrl.parse(FakeInstance.baseUrl),
     apiKey: FakeInstance.validKey,
+  );
+
+  final pastedCredentials = Credentials(
+    url: credentials.url,
+    apiKey: credentials.apiKey,
+    keyOrigin: KeyOrigin.pasted,
   );
 
   ProviderContainer makeContainer() => testContainer(
@@ -310,7 +317,8 @@ void main() {
 
   failures.forEach((name, spec) {
     final (configure, matcher) = spec;
-    test('connect fails with $name and stores nothing', () async {
+    test('connect with a pasted key fails with $name, stores nothing and '
+        'never revokes the key', () async {
       configure(instance);
       final container = makeContainer();
       await container.read(connectionControllerProvider.future);
@@ -318,7 +326,7 @@ void main() {
       await expectLater(
         container
             .read(connectionControllerProvider.notifier)
-            .connect(credentials),
+            .connect(pastedCredentials),
         throwsA(matcher),
       );
 
@@ -535,7 +543,8 @@ void main() {
       clientCertificate: certificate,
     );
     final type = await controller.checkInstance(settings);
-    await controller.signIn(
+    await signInWithPassword(
+      container,
       settings: settings,
       username: FakeInstance.validUsername,
       password: FakeInstance.validPassword,
@@ -760,16 +769,15 @@ void main() {
         );
         await container.read(connectionControllerProvider.future);
 
-        final result = await container
-            .read(connectionControllerProvider.notifier)
-            .signIn(
-              settings: ConnectionSettings(credentials.url),
-              username: FakeInstance.validUsername,
-              password: FakeInstance.validPassword,
-            );
+        final result = await signInWithPassword(
+          container,
+          settings: ConnectionSettings(credentials.url),
+          username: FakeInstance.validUsername,
+          password: FakeInstance.validPassword,
+        );
 
-        expect(result, isA<SignInSuccess>());
-        final issuedKey = (result as SignInSuccess).apiKey;
+        expect(result, isA<SignedIn>());
+        final issuedKey = (result as SignedIn).credentials.apiKey;
         expect(store.stored?.url, credentials.url);
         expect(store.stored?.apiKey, issuedKey);
         expect(store.stored?.apiKey, isNot(FakeInstance.validPassword));
@@ -802,13 +810,12 @@ void main() {
       await container.read(connectionControllerProvider.future);
 
       await expectLater(
-        container
-            .read(connectionControllerProvider.notifier)
-            .signIn(
-              settings: ConnectionSettings(credentials.url),
-              username: FakeInstance.validUsername,
-              password: 'wrong-password',
-            ),
+        signInWithPassword(
+          container,
+          settings: ConnectionSettings(credentials.url),
+          username: FakeInstance.validUsername,
+          password: 'wrong-password',
+        ),
         throwsA(isA<InvalidCredentialsError>()),
       );
 
@@ -825,13 +832,12 @@ void main() {
       await container.read(connectionControllerProvider.future);
 
       await expectLater(
-        container
-            .read(connectionControllerProvider.notifier)
-            .signIn(
-              settings: ConnectionSettings(credentials.url),
-              username: FakeInstance.validUsername,
-              password: FakeInstance.validPassword,
-            ),
+        signInWithPassword(
+          container,
+          settings: ConnectionSettings(credentials.url),
+          username: FakeInstance.validUsername,
+          password: FakeInstance.validPassword,
+        ),
         throwsA(isA<PasswordSignInDisabledError>()),
       );
 
@@ -847,13 +853,12 @@ void main() {
         await container.read(connectionControllerProvider.future);
 
         await expectLater(
-          container
-              .read(connectionControllerProvider.notifier)
-              .signIn(
-                settings: ConnectionSettings(credentials.url),
-                username: FakeInstance.validUsername,
-                password: FakeInstance.validPassword,
-              ),
+          signInWithPassword(
+            container,
+            settings: ConnectionSettings(credentials.url),
+            username: FakeInstance.validUsername,
+            password: FakeInstance.validPassword,
+          ),
           throwsA(
             isA<MissingScopeError>().having(
               (e) => e.scope,
@@ -877,13 +882,12 @@ void main() {
         await container.read(connectionControllerProvider.future);
 
         await expectLater(
-          container
-              .read(connectionControllerProvider.notifier)
-              .signIn(
-                settings: ConnectionSettings(credentials.url),
-                username: FakeInstance.validUsername,
-                password: FakeInstance.validPassword,
-              ),
+          signInWithPassword(
+            container,
+            settings: ConnectionSettings(credentials.url),
+            username: FakeInstance.validUsername,
+            password: FakeInstance.validPassword,
+          ),
           throwsA(
             isA<MissingScopeError>().having(
               (e) => e.scope,
@@ -899,21 +903,20 @@ void main() {
     );
 
     test(
-      'returns SignInTwoFactorRequired without connecting or storing anything',
+      'returns TwoFactorRequired without connecting or storing anything',
       () async {
         instance.twoFactorRequired = true;
         final container = makeContainer();
         await container.read(connectionControllerProvider.future);
 
-        final result = await container
-            .read(connectionControllerProvider.notifier)
-            .signIn(
-              settings: ConnectionSettings(credentials.url),
-              username: FakeInstance.validUsername,
-              password: FakeInstance.validPassword,
-            );
+        final result = await signInWithPassword(
+          container,
+          settings: ConnectionSettings(credentials.url),
+          username: FakeInstance.validUsername,
+          password: FakeInstance.validPassword,
+        );
 
-        expect(result, isA<SignInTwoFactorRequired>());
+        expect(result, isA<TwoFactorRequired>());
         expect(store.stored, isNull);
         expect(store.writes, 0);
         expect(
@@ -929,28 +932,27 @@ void main() {
       final container = makeContainer();
       await container.read(connectionControllerProvider.future);
 
-      final challenge =
-          await container
-                  .read(connectionControllerProvider.notifier)
-                  .signIn(
-                    settings: ConnectionSettings(credentials.url),
-                    username: FakeInstance.validUsername,
-                    password: FakeInstance.validPassword,
-                  )
-              as SignInTwoFactorRequired;
+      final challenge = await signInWithPassword(
+        container,
+        settings: ConnectionSettings(credentials.url),
+        username: FakeInstance.validUsername,
+        password: FakeInstance.validPassword,
+      ) as TwoFactorRequired;
 
-      await container
-          .read(connectionControllerProvider.notifier)
-          .verifyTwoFactor(
-            settings: ConnectionSettings(credentials.url),
-            ticket: challenge.ticket,
-            code: FakeInstance.validTwoFactorCode,
-          );
+      await verifyTwoFactorCode(
+        container,
+        settings: ConnectionSettings(credentials.url),
+        challenge: challenge.challenge,
+        code: FakeInstance.validTwoFactorCode,
+      );
 
       expect(store.stored, isNotNull);
       expect(store.stored!.url, credentials.url);
       expect(store.stored!.apiKey, isNotEmpty);
-      expect(store.stored!.apiKey, isNot(challenge.ticket));
+      expect(
+        store.stored!.apiKey,
+        isNot((challenge.challenge as TicketChallenge).ticket),
+      );
       expect(store.stored!.apiKey, isNot(FakeInstance.validTwoFactorCode));
       expect(store.stored!.apiKey, isNot(FakeInstance.validPassword));
       expect(
@@ -974,24 +976,20 @@ void main() {
         final container = makeContainer();
         await container.read(connectionControllerProvider.future);
 
-        final challenge =
-            await container
-                    .read(connectionControllerProvider.notifier)
-                    .signIn(
-                      settings: ConnectionSettings(credentials.url),
-                      username: FakeInstance.validUsername,
-                      password: FakeInstance.validPassword,
-                    )
-                as SignInTwoFactorRequired;
+        final challenge = await signInWithPassword(
+          container,
+          settings: ConnectionSettings(credentials.url),
+          username: FakeInstance.validUsername,
+          password: FakeInstance.validPassword,
+        ) as TwoFactorRequired;
 
         await expectLater(
-          container
-              .read(connectionControllerProvider.notifier)
-              .verifyTwoFactor(
-                settings: ConnectionSettings(credentials.url),
-                ticket: challenge.ticket,
-                code: '000000',
-              ),
+          verifyTwoFactorCode(
+            container,
+            settings: ConnectionSettings(credentials.url),
+            challenge: challenge.challenge,
+            code: '000000',
+          ),
           throwsA(isA<InvalidTwoFactorCodeError>()),
         );
 
@@ -1012,24 +1010,20 @@ void main() {
         final container = makeContainer();
         await container.read(connectionControllerProvider.future);
 
-        final challenge =
-            await container
-                    .read(connectionControllerProvider.notifier)
-                    .signIn(
-                      settings: ConnectionSettings(credentials.url),
-                      username: FakeInstance.validUsername,
-                      password: FakeInstance.validPassword,
-                    )
-                as SignInTwoFactorRequired;
+        final challenge = await signInWithPassword(
+          container,
+          settings: ConnectionSettings(credentials.url),
+          username: FakeInstance.validUsername,
+          password: FakeInstance.validPassword,
+        ) as TwoFactorRequired;
 
         await expectLater(
-          container
-              .read(connectionControllerProvider.notifier)
-              .verifyTwoFactor(
-                settings: ConnectionSettings(credentials.url),
-                ticket: challenge.ticket,
-                code: FakeInstance.validTwoFactorCode,
-              ),
+          verifyTwoFactorCode(
+            container,
+            settings: ConnectionSettings(credentials.url),
+            challenge: challenge.challenge,
+            code: FakeInstance.validTwoFactorCode,
+          ),
           throwsA(
             isA<MissingScopeError>().having(
               (e) => e.scope,
@@ -1073,13 +1067,12 @@ void main() {
       await container.read(connectionControllerProvider.future);
 
       await expectLater(
-        container
-            .read(connectionControllerProvider.notifier)
-            .signIn(
-              settings: ConnectionSettings(credentials.url),
-              username: FakeInstance.validUsername,
-              password: 'wrong-password',
-            ),
+        signInWithPassword(
+          container,
+          settings: ConnectionSettings(credentials.url),
+          username: FakeInstance.validUsername,
+          password: 'wrong-password',
+        ),
         throwsA(isA<InvalidCredentialsError>()),
       );
 
@@ -1101,7 +1094,7 @@ void main() {
         await expectLater(
           container
               .read(connectionControllerProvider.notifier)
-              .connect(credentials),
+              .connect(pastedCredentials),
           throwsA(isA<InternalError>()),
         );
 
@@ -1178,6 +1171,61 @@ void main() {
         throwsA(isA<UnauthorizedError>()),
       );
       expect(store.stored, isNull);
+    });
+
+    test('the API Token of a sign-in is not revoked when the check after it '
+        'fails', () async {
+      final ngx = FakeNgxInstance()
+        ..failRequest = (r) => r.uri.path == '/api/ui_settings/' ? 500 : null;
+      final container = testContainer(httpAdapter: ngx, store: store);
+      await container.read(connectionControllerProvider.future);
+
+      await expectLater(
+        signInWithPassword(
+          container,
+          type: InstanceType.paperlessNgx,
+          settings: ngxCredentials.connectionSettings,
+          username: FakeNgxInstance.validUsername,
+          password: FakeNgxInstance.validPassword,
+        ),
+        throwsA(isA<InternalError>()),
+      );
+
+      expect(ngx.requests.where((r) => r.method == 'DELETE'), isEmpty);
+      expect(store.stored, isNull);
+    });
+
+    test('signing in again as the same user does not revoke the replaced API '
+        'Token', () async {
+      final ngx = FakeNgxInstance();
+      store.accounts = AccountList(
+        accounts: [
+          Account(
+            id: 'n1',
+            username: FakeNgxInstance.validUsername,
+            credentials: Credentials.at(
+              ngxCredentials.connectionSettings,
+              apiKey: 'an-earlier-token',
+              instanceType: InstanceType.paperlessNgx,
+            ),
+          ),
+        ],
+        activeId: 'n1',
+      );
+      final container = testContainer(httpAdapter: ngx, store: store);
+      await container.read(connectionControllerProvider.future);
+
+      await signInWithPassword(
+        container,
+        type: InstanceType.paperlessNgx,
+        settings: ngxCredentials.connectionSettings,
+        username: FakeNgxInstance.validUsername,
+        password: FakeNgxInstance.validPassword,
+      );
+
+      expect(store.accounts.accounts.single.id, 'n1');
+      expect(store.stored!.apiKey, FakeNgxInstance.validToken);
+      expect(ngx.requests.where((r) => r.method == 'DELETE'), isEmpty);
     });
 
     test('disconnect signs out on the device only: Paperless-ngx has no '

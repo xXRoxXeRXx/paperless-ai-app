@@ -7,6 +7,7 @@ import 'package:paperless_ai/core/credentials/credentials.dart' show KeyOrigin;
 import 'package:paperless_ai/core/instance/connection_settings.dart';
 import 'package:paperless_ai/core/instance/instance_type.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
+import 'package:paperless_ai/core/instance/instance_sign_in.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/features/connect/presentation/connect_flow_controller.dart';
 

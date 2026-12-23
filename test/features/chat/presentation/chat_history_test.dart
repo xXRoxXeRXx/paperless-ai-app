@@ -19,6 +19,7 @@ import '../../../support/fake_chat_history_store.dart';
 import '../../../support/fake_credential_store.dart';
 import '../../../support/fake_instance.dart';
 import '../../../support/test_container.dart';
+import '../../../support/sign_in.dart';
 
 void main() {
   late FakeInstance instance;
@@ -442,15 +443,12 @@ void main() {
         accountStores: accountStores,
       );
       await container.read(connectionControllerProvider.future);
-      await container
-          .read(connectionControllerProvider.notifier)
-          .signIn(
-            settings: ConnectionSettings(
-              InstanceUrl.parse(FakeInstance.baseUrl),
-            ),
-            username: FakeInstance.validUsername,
-            password: FakeInstance.validPassword,
-          );
+      await signInWithPassword(
+        container,
+        settings: ConnectionSettings(InstanceUrl.parse(FakeInstance.baseUrl)),
+        username: FakeInstance.validUsername,
+        password: FakeInstance.validPassword,
+      );
       container.listen(chatHistoryProvider, (_, _) {});
       await container.read(chatHistoryProvider.future);
       return container;

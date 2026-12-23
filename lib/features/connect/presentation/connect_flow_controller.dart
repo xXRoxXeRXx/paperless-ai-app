@@ -4,9 +4,10 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/connection/connection_controller.dart';
+import '../../../core/connection/instance_sign_in_provider.dart';
 import '../../../core/credentials/credentials.dart';
-import '../../../core/instance/instance_auth.dart';
 import '../../../core/instance/instance_error.dart';
+import '../../../core/instance/instance_sign_in.dart';
 import '../../../core/instance/instance_url.dart';
 import '../../../core/instance/paperless_ngx_sso.dart';
 import '../../../core/logging/app_log.dart';
@@ -73,21 +74,6 @@ final class UrlStep extends ConnectFlowState {
 
   @override
   ConnectStage get stage => ConnectStage.instanceUrl;
-}
-
-/// A Paperless-AI Instance lets apps sign in with single sign-on.
-class AppSsoOffer {
-  const AppSsoOffer({this.label});
-
-  /// The button label the admin chose; null for the app's own.
-  final String? label;
-
-  @override
-  bool operator ==(Object other) =>
-      other is AppSsoOffer && other.label == label;
-
-  @override
-  int get hashCode => label.hashCode;
 }
 
 /// A step after the Instance reached with [settings] passed the check.
@@ -191,46 +177,6 @@ final class SignInStep extends InstanceCheckedStep {
   );
 }
 
-/// What a [TwoFactorStep] needs to finish signing in once the code is
-/// entered. Transient: it lives only in the step, is never persisted, and
-/// is dropped on every way out.
-sealed class TwoFactorChallenge {
-  const TwoFactorChallenge();
-}
-
-/// Paperless-AI hands out a ticket that stands for the checked password.
-final class TicketChallenge extends TwoFactorChallenge {
-  const TicketChallenge(this.ticket);
-
-  final String ticket;
-
-  @override
-  String toString() => 'TicketChallenge(<redacted>)';
-}
-
-/// Paperless-ngx hands out nothing: username and password go again with
-/// the code, so they are held here until then.
-final class CredentialsChallenge extends TwoFactorChallenge {
-  const CredentialsChallenge({required this.username, required this.password});
-
-  final String username;
-  final String password;
-
-  @override
-  String toString() => 'CredentialsChallenge(<redacted>)';
-}
-
-/// Paperless-ngx signed the user in with single sign-on and waits for the
-/// code under this session of its headless API.
-final class SsoSessionChallenge extends TwoFactorChallenge {
-  const SsoSessionChallenge(this.sessionToken);
-
-  final String sessionToken;
-
-  @override
-  String toString() => 'SsoSessionChallenge(<redacted>)';
-}
-
 /// Step 2, inline: the Instance at [url] asked for a two-factor code.
 ///
 /// [challenge] is transient: it lives only in this state while the prompt
@@ -298,6 +244,45 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
   ConnectionController get _connection =>
       ref.read(connectionControllerProvider.notifier);
 
+  /// Signs in with [signIn] at the Instance of [step] and connects with
+  /// what it hands out. Returns the two-factor challenge when the Instance
+  /// asks for a code instead, null once connected. Finishes even if the
+  /// flow is disposed meanwhile, so no issued API Key is left behind
+  /// unchecked.
+  Future<TwoFactorChallenge?> _signIn(
+    InstanceCheckedStep step,
+    Future<SignInOutcome> Function(InstanceSignIn instance) signIn,
+  ) async {
+    // Read before the first await: the flow may be gone after it.
+    final connection = _connection;
+    final instance = ref.read(instanceSignInProvider)(
+      step.instanceType,
+      step.settings,
+    );
+    switch (await signIn(instance)) {
+      case SignedIn(:final credentials):
+        await connection.connect(credentials);
+        return null;
+      case TwoFactorRequired(:final challenge):
+        return challenge;
+    }
+  }
+
+  /// The step after [_signIn] at [step]: the 2FA prompt for [challenge],
+  /// or the idle sign-in step without one.
+  ConnectFlowState _afterSignIn(
+    SignInStep step,
+    TwoFactorChallenge? challenge,
+  ) => challenge == null
+      ? step.withStatus()
+      : TwoFactorStep(
+          settings: step.settings,
+          instanceType: step.instanceType,
+          ssoProviders: step.ssoProviders,
+          appSso: step.appSso,
+          challenge: challenge,
+        );
+
   /// Checks the PKCS#12 file [pkcs12] the user picked, opened with
   /// [password], before anything is sent with it. Returns the Client
   /// Certificate, or null with [UrlStep.clientCertificateError] set when
@@ -364,24 +349,18 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
 
     state = const UrlStep(busy: true);
     try {
+      final signIn = ref.read(instanceSignInProvider);
       final type = await _connection.checkInstance(settings);
-      var providers = const <NgxSsoProvider>[];
-      AppSsoOffer? appSso;
-      switch (type) {
-        case InstanceType.paperlessNgx:
-          providers = await _connection.fetchPaperlessNgxSsoProviders(settings);
-        case InstanceType.paperlessAi:
-          final (offered, label) = await _connection.fetchPaperlessAiAppSso(
-            settings,
-          );
-          if (offered) appSso = AppSsoOffer(label: label);
-      }
+      final offers = await signIn(type, settings).fetchSsoOffers();
       if (ref.mounted) {
         state = SignInStep(
           settings: settings,
           instanceType: type,
-          ssoProviders: providers,
-          appSso: appSso,
+          ssoProviders: [
+            for (final offer in offers)
+              if (offer is ProviderSsoOffer) offer.provider,
+          ],
+          appSso: offers.whereType<AppSsoOffer>().firstOrNull,
         );
       }
     } on InstanceError catch (e) {
@@ -433,39 +412,11 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
 
     state = current.withStatus(busy: true);
     try {
-      final TwoFactorChallenge? challenge;
-      switch (current.instanceType) {
-        case InstanceType.paperlessAi:
-          final result = await _connection.signIn(
-            settings: current.settings,
-            username: name,
-            password: password,
-          );
-          challenge = switch (result) {
-            SignInSuccess() => null,
-            SignInTwoFactorRequired(:final ticket) => TicketChallenge(ticket),
-          };
-        case InstanceType.paperlessNgx:
-          final connected = await _connection.signInToPaperlessNgx(
-            settings: current.settings,
-            username: name,
-            password: password,
-          );
-          challenge = connected
-              ? null
-              : CredentialsChallenge(username: name, password: password);
-      }
-      if (ref.mounted) {
-        state = challenge == null
-            ? current.withStatus()
-            : TwoFactorStep(
-                settings: current.settings,
-                instanceType: current.instanceType,
-                ssoProviders: current.ssoProviders,
-                appSso: current.appSso,
-                challenge: challenge,
-              );
-      }
+      final challenge = await _signIn(
+        current,
+        (instance) => instance.withPassword(username: name, password: password),
+      );
+      if (ref.mounted) state = _afterSignIn(current, challenge);
       return challenge == null;
     } on PasswordSignInDisabledError {
       // No password gets in here: go straight to the way that does.
@@ -506,29 +457,12 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
 
     state = current.withStatus(busy: true);
     try {
-      switch (current.challenge) {
-        case TicketChallenge(:final ticket):
-          await _connection.verifyTwoFactor(
-            settings: current.settings,
-            ticket: ticket,
-            code: trimmed,
-          );
-        case CredentialsChallenge(:final username, :final password):
-          final connected = await _connection.signInToPaperlessNgx(
-            settings: current.settings,
-            username: username,
-            password: password,
-            code: trimmed,
-          );
-          // Asked for a code again although one was sent: a wrong code.
-          if (!connected) throw const InvalidTwoFactorCodeError();
-        case SsoSessionChallenge(:final sessionToken):
-          await _connection.verifyPaperlessNgxSsoTwoFactor(
-            settings: current.settings,
-            sessionToken: sessionToken,
-            code: trimmed,
-          );
-      }
+      await _signIn(
+        current,
+        (instance) async => SignedIn(
+          await instance.verifyTwoFactor(current.challenge, trimmed),
+        ),
+      );
       if (ref.mounted) {
         state = SignInStep(
           settings: current.settings,
@@ -613,23 +547,12 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
     }
     state = current.withStatus(busy: true);
     try {
-      final outcome = await _connection.signInToPaperlessNgxWithSso(
-        settings: current.settings,
-        provider: provider,
+      final challenge = await _signIn(
+        current,
+        (instance) => instance.withSso(ProviderSsoOffer(provider)),
       );
-      if (ref.mounted) {
-        state = switch (outcome) {
-          NgxSsoSignedIn() => current.withStatus(),
-          NgxSsoTwoFactorRequired(:final sessionToken) => TwoFactorStep(
-            settings: current.settings,
-            instanceType: current.instanceType,
-            ssoProviders: current.ssoProviders,
-            appSso: current.appSso,
-            challenge: SsoSessionChallenge(sessionToken),
-          ),
-        };
-      }
-      return outcome is NgxSsoSignedIn;
+      if (ref.mounted) state = _afterSignIn(current, challenge);
+      return challenge == null;
     } on SsoCancelledError {
       if (ref.mounted) state = current.withStatus();
       return false;
@@ -651,14 +574,18 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
   /// is now connected, even if the flow was disposed meanwhile.
   Future<bool> submitAppSso() async {
     final current = state;
-    if (current is! SignInStep || current.busy || current.appSso == null) {
+    final offer = current is SignInStep ? current.appSso : null;
+    if (current is! SignInStep || current.busy || offer == null) {
       return false;
     }
     state = current.withStatus(busy: true);
     try {
-      await _connection.signInToPaperlessAiWithSso(current.settings);
-      if (ref.mounted) state = current.withStatus();
-      return true;
+      final challenge = await _signIn(
+        current,
+        (instance) => instance.withSso(offer),
+      );
+      if (ref.mounted) state = _afterSignIn(current, challenge);
+      return challenge == null;
     } on SsoCancelledError {
       if (ref.mounted) state = current.withStatus(appSsoHint: true);
       return false;

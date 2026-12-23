@@ -24,6 +24,7 @@ import '../../support/fake_instance.dart';
 import '../../support/fake_preference_store.dart';
 import '../../support/fake_share_service.dart';
 import '../../support/test_container.dart';
+import '../../support/sign_in.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -66,7 +67,8 @@ void main() {
   Future<ProviderContainer> withSecondAccount() async {
     final container = makeContainer();
     await container.read(connectionControllerProvider.future);
-    await controllerOf(container).signIn(
+    await signInWithPassword(
+      container,
       settings: ConnectionSettings(url),
       username: FakeInstance.validUsername,
       password: FakeInstance.validPassword,
@@ -96,7 +98,8 @@ void main() {
     await container.read(connectionControllerProvider.future);
     expect(share.clears, 0);
 
-    await controllerOf(container).signIn(
+    await signInWithPassword(
+      container,
       settings: ConnectionSettings(url),
       username: FakeInstance.validUsername,
       password: FakeInstance.validPassword,
@@ -154,7 +157,8 @@ void main() {
     final container = await withSecondAccount();
     final first = connectedOf(container).account;
 
-    await controllerOf(container).signIn(
+    await signInWithPassword(
+      container,
       settings: ConnectionSettings(url),
       username: FakeInstance.validUsername,
       password: FakeInstance.validPassword,
@@ -180,7 +184,8 @@ void main() {
     );
     final first = connectedOf(container).account;
 
-    await controllerOf(container).signIn(
+    await signInWithPassword(
+      container,
       settings: ConnectionSettings(url),
       username: FakeInstance.validUsername,
       password: FakeInstance.validPassword,
@@ -267,7 +272,8 @@ void main() {
       locks: locks,
     );
     await container.read(connectionControllerProvider.future);
-    await controllerOf(container).signIn(
+    await signInWithPassword(
+      container,
       settings: ConnectionSettings(url),
       username: FakeInstance.validUsername,
       password: FakeInstance.validPassword,
@@ -445,7 +451,8 @@ void main() {
       await pumpEventQueue();
       final annas = onlyItem(container);
       expect(annas.stage, UploadStage.processing);
-      await controllerOf(container).signIn(
+      await signInWithPassword(
+        container,
         settings: ConnectionSettings(url),
         username: FakeInstance.validUsername,
         password: FakeInstance.validPassword,

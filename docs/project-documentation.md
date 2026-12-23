@@ -89,8 +89,8 @@ lib/
 ├── main.dart                  Entry point: error hooks → log file, ProviderScope
 ├── app/                       Root widget, router, messenger, bundled licences
 ├── core/                      Cross-feature building blocks (no screens)
-│   ├── instance/              THE network layer: InstanceClient, errors, URL, paging, session
-│   ├── connection/            ConnectionController + instanceClientProvider
+│   ├── instance/              THE network layer: InstanceClient, sign-in, errors, URL, paging, session
+│   ├── connection/            ConnectionController, instanceClientProvider, instanceSignInProvider
 │   ├── capabilities/          Capability detection and derivation
 │   ├── credentials/           Credentials model + secure store
 │   ├── cache/                 Disk LRU cache for thumbnails and files
@@ -246,15 +246,17 @@ A redirect cannot keep a target across `/loading`, so Shortcuts on the app icon 
 
 ### 6.1 Connect flow (`features/connect`)
 
+Signing in is the job of `InstanceSignIn` (`lib/core/instance/instance_sign_in.dart`, made by `instanceSignInProvider`), with one adapter per Instance Type: `fetchSsoOffers`, `withPassword`, `withSso` and `verifyTwoFactor`. A sign-in ends in a `SignInOutcome`: `SignedIn` with `Credentials`, or `TwoFactorRequired` with a challenge that goes back in with the code. The module keeps no state and stores nothing; `ConnectFlowController` hands the `Credentials` to `ConnectionController.connect` (6.2).
+
 A two-step flow in `ConnectScreen`:
 
 1. **Instance URL.** `InstanceUrl.parse` normalizes input (adds `https://` if no scheme, trims trailing slashes) and rejects `http://` (`InsecureUrlError`), whitespace, query, fragment or user-info (`InvalidUrlError`). `ConnectionController.checkInstance` then calls `GET /api/session` without authentication and verifies: it is Paperless-AI, version ≥ 4.8.0, setup complete.
 2. **Sign-in.** Username and password are sent to `POST /api/auth/token` together with the device name (`deviceNameProvider`), without `scopes`, so the Instance grants its default app scopes and issues a personal **API Key**.
-   - If the Instance answers `twoFactor: true`, the screen shows an inline code prompt. The transient `ticket` is kept only in widget state; `verifyTwoFactor` exchanges ticket + code for the API Key.
+   - If the Instance answers `twoFactor: true`, the screen shows an inline code prompt. The transient `ticket` is kept only in the flow's state; `verifyTwoFactor` exchanges ticket + code for the API Key.
    - Password and ticket are never persisted.
    - Instead of a password the user can paste an API Key (Paperless-AI) or API Token (Paperless-ngx). When Paperless-AI answers `PasswordSignInDisabledError`, the step switches to the API Key by itself.
-3. **Single sign-on on Paperless-AI 4.10+.** `GET /api/session` names `login.appSso` (and the button label `login.sso`); `fetchPaperlessAiAppSso` reads it after the URL check. `signInToPaperlessAiWithSso` opens `/api/auth/oidc/login?app=1&redirect_uri=…&code_challenge=…&code_challenge_method=S256&state=…&device_name=…` in the system browser; the user confirms the app there, and the browser returns with a one-time `code` (or `error`, `error_description`) and the `state`. `InstanceAuth.exchangeSsoCode` posts `{ code, codeVerifier, deviceName }` to `POST /api/auth/token` for a personal API Key (`invalid_code` when it expired or was used). The app talks only to the Instance, so ADR 0003 holds. Paperless-AI shows a refusal of an app it does not allow in the browser, never to the app: after a closed browser the step shows the redirect URI to allow, with a copy button.
-4. **Single sign-on on Paperless-ngx 3.0+** ([ADR 0006](adr/0006-sign-in-at-the-identity-provider-of-a-paperless-ngx-instance.md)). After the URL check, `fetchPaperlessNgxSsoProviders` reads `GET /api/auth/headless/app/v1/config`; each OpenID Connect provider gets a button. `signInToPaperlessNgxWithSso` (`lib/core/instance/paperless_ngx_sso.dart`):
+3. **Single sign-on on Paperless-AI 4.10+.** `GET /api/session` names `login.appSso` (and the button label `login.sso`); `fetchSsoOffers` reads it after the URL check. `withSso` opens `/api/auth/oidc/login?app=1&redirect_uri=…&code_challenge=…&code_challenge_method=S256&state=…&device_name=…` in the system browser; the user confirms the app there, and the browser returns with a one-time `code` (or `error`, `error_description`) and the `state`. `InstanceAuth.exchangeSsoCode` posts `{ code, codeVerifier, deviceName }` to `POST /api/auth/token` for a personal API Key (`invalid_code` when it expired or was used). The app talks only to the Instance, so ADR 0003 holds. Paperless-AI shows a refusal of an app it does not allow in the browser, never to the app: after a closed browser the step shows the redirect URI to allow, with a copy button.
+4. **Single sign-on on Paperless-ngx 3.0+** ([ADR 0006](adr/0006-sign-in-at-the-identity-provider-of-a-paperless-ngx-instance.md)). After the URL check, `fetchSsoOffers` reads `GET /api/auth/headless/app/v1/config`; each OpenID Connect provider gets a button. `withSso` (protocol in `lib/core/instance/paperless_ngx_sso.dart`):
    - reads the scope Paperless-ngx asks its provider for (`POST …/browser/v1/auth/provider/redirect` with a CSRF cookie and `Referer`, redirect not followed; falls back to `openid profile email`),
    - fetches the provider's discovery document and opens the authorization request (code + PKCE S256 + `state`, `redirect_uri` `io.github.xxroxxerxx.paperlessai:/oauth/callback`) in the system browser (`SsoBrowser`, `flutter_web_auth_2`),
    - exchanges the code at the provider's token endpoint (`IdentityProviderClient`: HTTPS only, no redirects, no Proxy Headers) for the `id_token`,
@@ -265,29 +267,33 @@ A two-step flow in `ConnectScreen`:
 sequenceDiagram
     participant U as User
     participant C as ConnectScreen
+    participant S as InstanceSignIn
     participant CC as ConnectionController
     participant I as Instance
     U->>C: URL
-    C->>CC: checkInstance(url)
+    C->>CC: checkInstance(settings)
     CC->>I: GET /api/session
     I-->>CC: version, archive, setupRequired
     U->>C: username + password
-    C->>CC: signIn(...)
-    CC->>I: POST /api/auth/token
+    C->>S: withPassword(...)
+    S->>I: POST /api/auth/token
     alt 2FA required
-        I-->>CC: {twoFactor, ticket}
+        I-->>S: {twoFactor, ticket}
+        S-->>C: TwoFactorRequired(challenge)
         U->>C: code
-        C->>CC: verifyTwoFactor(ticket, code)
-        CC->>I: POST /api/auth/token {ticket, code}
+        C->>S: verifyTwoFactor(challenge, code)
+        S->>I: POST /api/auth/token {ticket, code}
     end
-    I-->>CC: {token}
+    I-->>S: {token}
+    S-->>C: Credentials
+    C->>CC: connect(credentials)
     CC->>I: GET /api/session (x-api-key) + read probe
     CC->>CC: store URL + API Key, state = Connected
 ```
 
 ### 6.2 Connection check
 
-`ConnectionController.connect(credentials)` runs `fetchUsableSession()` (reachable + supported + authenticated) and `checkReadAccess()` (the key must have the `read` scope). Only if both pass are the credentials written to the `CredentialStore` and the state switched to `Connected`. Errors are thrown as `InstanceError`s and shown by the screen (`instance_error_text.dart` maps them to localized messages).
+`ConnectionController.connect(credentials)` runs `fetchUsableSession()` (reachable + supported + authenticated) and `checkReadAccess()` (the key must have the `read` scope). Only if both pass are the credentials written to the `CredentialStore` and the state switched to `Connected`. Errors are thrown as `InstanceError`s and shown by the screen (`instance_error_text.dart` maps them to localized messages). When the check fails, an API Key the app was just issued is revoked again; a pasted API Key and a Paperless-ngx API Token never are (`Credentials.revocable`).
 
 ### 6.3 Disconnect
 
