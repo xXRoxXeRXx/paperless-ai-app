@@ -35,9 +35,9 @@ dependencies:
   package_info_plus: ^10.2.2
   paperless_device:
     path: packages/paperless_device
-  path_provider: ^2.1.6
-  path_provider_foundation: ^2.6.0
-  pdf: ^3.13.1
+  path_provider: ^2.1.7
+  path_provider_foundation: ^2.6.1
+  pdf: ^3.14.0
   pdfrx: ^3.6.0
   printing: ^5.15.1
   quick_actions: ^1.1.1
