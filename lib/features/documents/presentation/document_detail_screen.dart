@@ -9,6 +9,7 @@ import '../../../core/connection/connection_controller.dart';
 import '../../../core/connection/connection_value.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/print/printable_pdf.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_menu_button.dart';
@@ -376,7 +377,7 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
         ),
         bottom: pagePhase == PageEditPhase.processing
             ? PreferredSize(
-                preferredSize: const Size.fromHeight(4),
+                preferredSize: const Size.fromHeight(AppSizeTokens.progressBar),
                 child: LinearProgressIndicator(
                   semanticsLabel: l10n.editPagesProcessing,
                 ),

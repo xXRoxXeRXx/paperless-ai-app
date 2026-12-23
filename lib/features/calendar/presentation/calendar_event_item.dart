@@ -147,14 +147,14 @@ class CalendarDayBadge extends StatelessWidget {
               color: isToday
                   ? colors.onPrimaryContainer
                   : colors.onSurfaceVariant,
-              height: 1.1,
+              height: AppTypeTokens.dayBadgeLineHeight,
             ),
           ),
           Text(
             '${day.day}',
             style: theme.textTheme.titleMedium?.copyWith(
               color: foreground,
-              height: 1.1,
+              height: AppTypeTokens.dayBadgeLineHeight,
             ),
           ),
         ],

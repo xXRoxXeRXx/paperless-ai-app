@@ -480,7 +480,7 @@ class _DocumentPagesEditorScreenState
           title: Text(l10n.editPages),
           bottom: saving
               ? const PreferredSize(
-                  preferredSize: Size.fromHeight(4),
+                  preferredSize: Size.fromHeight(AppSizeTokens.progressBar),
                   child: LinearProgressIndicator(),
                 )
               : null,
@@ -601,7 +601,7 @@ class _PageGrid extends StatelessWidget {
                   decoration: BoxDecoration(
                     border: Border.all(
                       color: Theme.of(context).colorScheme.primary,
-                      width: 2,
+                      width: AppPageEditorTokens.dropOutline,
                     ),
                     borderRadius: BorderRadius.circular(
                       AppCardTokens.containerRadius,

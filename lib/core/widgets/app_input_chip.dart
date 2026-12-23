@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_tokens.dart';
+
 /// A chip for an active choice, such as a filter, that the user can
 /// remove. Feature code uses this wrapper, never Material's chips
 /// directly.
@@ -18,7 +20,7 @@ class AppInputChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => InputChip(
     label: Text(label),
-    deleteIcon: const Icon(Icons.close, size: 18),
+    deleteIcon: const Icon(Icons.close, size: AppSizeTokens.iconSmall),
     deleteButtonTooltipMessage: removeTooltip,
     onDeleted: onRemoved,
   );

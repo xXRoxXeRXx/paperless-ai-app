@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_tokens.dart';
+
 /// Stands in for a line of text that is still loading, such as the tag
 /// names of a Document row while the names are on their way: a rounded bar
 /// as tall as a line of [style] (the surrounding text style by default),
@@ -30,11 +32,15 @@ class AppTextPlaceholder extends StatelessWidget {
             ),
             Positioned.fill(
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
+                padding: const EdgeInsets.symmetric(
+                  vertical: AppSpacingTokens.xxs,
+                ),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: color,
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: BorderRadius.circular(
+                      AppShapeTokens.extraSmall,
+                    ),
                   ),
                 ),
               ),

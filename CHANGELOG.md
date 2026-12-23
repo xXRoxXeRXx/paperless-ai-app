@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The numbers of Sources in chat answers are set in Roboto Medium instead of bold, like other emphasised text in the app (#310).
+
 ### Fixed
 - The privacy policy now describes what the app does today, in English and German: Paperless-ngx Instances, local HTTP, single sign-on, Watched Folders and their notifications, Proxy Headers and Client Certificates. It also says that Google's document scanner on Android sends technical usage data to Google (#303).
 - In Chinese, the two messages shown when you may not merge Documents now use the formal address (您) like the rest of the app (#308).

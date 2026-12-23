@@ -243,10 +243,8 @@ class SourceNumberBadge extends StatelessWidget {
       ),
       child: Text(
         '$number',
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: colors.onSecondaryContainer,
-          fontWeight: FontWeight.bold,
-        ),
+        style: Theme.of(context).textTheme.labelSmall
+            ?.copyWith(color: colors.onSecondaryContainer),
       ),
     );
   }

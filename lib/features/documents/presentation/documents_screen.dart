@@ -316,7 +316,9 @@ class _DocumentListPane extends ConsumerWidget {
             ],
             bottom: multiselect.isBusy
                 ? PreferredSize(
-                    preferredSize: const Size.fromHeight(4),
+                    preferredSize: const Size.fromHeight(
+                      AppSizeTokens.progressBar,
+                    ),
                     child: LinearProgressIndicator(
                       value: multiselect.isDownloading
                           ? multiselect.downloadProgress

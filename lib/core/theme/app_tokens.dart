@@ -64,6 +64,11 @@ abstract final class AppTypeTokens {
   /// text around it, so its wider letters do not look larger.
   static const monospaceFamily = 'Roboto Mono';
   static const monospaceScale = 0.875;
+
+  /// Line height of the month and day stacked in a Calendar date's badge
+  /// (`CalendarDayBadge`), tighter than the type scale so that both lines
+  /// fit the 56dp box at larger text sizes too.
+  static const dayBadgeLineHeight = 1.1;
 }
 
 /// Sizes of icons and of fixed-width elements.
@@ -83,6 +88,10 @@ abstract final class AppSizeTokens {
   /// Widest a compact chip grows before its label ends in an ellipsis,
   /// such as a chat answer's Source.
   static const chipMaxWidth = 240.0;
+
+  /// Height of a Material 3 linear progress indicator, such as the one
+  /// under an app bar while the screen works.
+  static const progressBar = 4.0;
 
   /// Diameter of a numbered step dot in a step indicator, such as the
   /// one guiding through connecting.
@@ -309,6 +318,9 @@ abstract final class AppPageEditorTokens {
 
   /// The icon before the name of a new Document at the start of a part.
   static const partIconSize = 16.0;
+
+  /// Width of the outline around the card a dragged page would land on.
+  static const dropOutline = 2.0;
 }
 
 /// The Material 3 (Expressive) list, as Jetpack Compose `ListTokens`
