@@ -117,6 +117,7 @@ class _ShareLinksOverviewScreenState
       showAppSnackBar(
         ScaffoldMessenger.of(context),
         l10n.shareLinksOverviewRefreshFailed(errorText(l10n, error)),
+        waitForCurrent: true,
       );
     });
 

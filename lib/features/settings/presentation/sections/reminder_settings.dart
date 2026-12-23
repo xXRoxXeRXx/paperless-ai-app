@@ -5,6 +5,7 @@ import '../../../../core/capabilities/capabilities.dart';
 import '../../../../core/connection/connection_controller.dart';
 import '../../../../core/widgets/app_choice_list_item.dart';
 import '../../../../core/widgets/app_list_group.dart';
+import '../../../../core/widgets/app_snack_bar.dart';
 import '../../../../core/widgets/app_switch_list_item.dart';
 import '../../../../core/widgets/app_tonal_icon.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -23,7 +24,7 @@ class ReminderSettings extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     final text = AppLocalizations.of(context).reminderPermissionDenied;
     if (!await reminders.enable()) {
-      messenger.showSnackBar(SnackBar(content: Text(text)));
+      showAppSnackBar(messenger, text);
     }
   }
 

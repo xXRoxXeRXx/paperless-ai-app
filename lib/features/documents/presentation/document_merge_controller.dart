@@ -138,16 +138,17 @@ class DocumentMergeController extends Notifier<bool> {
     switch (progress) {
       case PageEditDone():
         _showMerged(ids, deleteOriginals: deleteOriginals);
-        messenger.show((l10n) => l10n.mergeDone);
+        messenger.show((l10n) => l10n.mergeDone, waitForCurrent: true);
       case PageEditFailed(:final message):
         _log('The Instance could not merge the Documents', message);
         messenger.show(
           (l10n) => message == null
               ? l10n.mergeFailed
               : l10n.mergeFailedWithReason(message),
+          waitForCurrent: true,
         );
       case PageEditRunning():
-        messenger.show((l10n) => l10n.mergeProcessing);
+        messenger.show((l10n) => l10n.mergeProcessing, waitForCurrent: true);
     }
     if (ref.mounted) state = false;
   }

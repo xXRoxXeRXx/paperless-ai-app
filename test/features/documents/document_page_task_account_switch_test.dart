@@ -40,6 +40,7 @@ class _RecordingMessenger extends AppMessenger {
     String Function(AppLocalizations l10n) message, {
     String Function(AppLocalizations l10n)? actionLabel,
     VoidCallback? onAction,
+    bool waitForCurrent = false,
   }) => shown++;
 }
 

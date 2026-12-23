@@ -14,6 +14,7 @@ import '../../../core/widgets/app_button_group.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_segmented_list.dart';
+import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -49,7 +50,7 @@ class _AppLogsScreenState extends ConsumerState<AppLogsScreen> {
     final messenger = ScaffoldMessenger.of(context);
     await Clipboard.setData(ClipboardData(text: _buildExport(entries)));
     if (!mounted) return;
-    messenger.showSnackBar(SnackBar(content: Text(l10n.logsCopied)));
+    showAppSnackBar(messenger, l10n.logsCopied);
   }
 
   Future<void> _share(List<AppLogEntry> entries) async {
@@ -70,7 +71,7 @@ class _AppLogsScreenState extends ConsumerState<AppLogsScreen> {
     final messenger = ScaffoldMessenger.of(context);
     await ref.read(appLogsProvider.notifier).clear();
     if (!mounted) return;
-    messenger.showSnackBar(SnackBar(content: Text(l10n.logsCleared)));
+    showAppSnackBar(messenger, l10n.logsCleared);
   }
 
   @override

@@ -11,6 +11,7 @@ import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/lock/device_authenticator.dart';
 import 'package:paperless_ai/core/upload/share_intake.dart';
 import 'package:paperless_ai/core/upload/upload_file.dart';
+import 'package:paperless_ai/core/widgets/app_snack_bar.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
 import '../../support/app_shell.dart';
@@ -191,6 +192,12 @@ void main() {
       'Letter.pdf',
       'Receipt.jpg',
     ]);
+    // Its message follows once the first one, with View, had its time.
+    await tester.pump(appSnackBarActionTime);
+    await tester.pumpAndSettle();
+    expect(find.text('Uploading 1 file…'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text('View'), findsOneWidget);
   });
 
   testWidgets('a mixed share uploads every file of a type the app takes, '
@@ -298,6 +305,16 @@ void main() {
       find.text('1 shared file could not be read and was skipped.'),
       findsOneWidget,
     );
+
+    // The message about the upload waits instead of replacing it.
+    expect(find.text('Uploading 1 file…'), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('1 shared file could not be read and was skipped.'),
+      findsNothing,
+    );
+    expect(find.text('Uploading 1 file…'), findsOneWidget);
   });
 
   group('DeviceShareIntake (receive_sharing_intent, used on iOS)', () {
@@ -701,6 +718,40 @@ void main() {
       find.text('2 shared files could not be read and were skipped.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('a skipped file shared while earlier files wait is reported '
+      'before their upload', (tester) async {
+    final detection = Completer<void>();
+    final instance = FakeInstance()
+      ..holdRequest = (request) =>
+          request.method == 'GET' && request.uri.path == '/api/libraries'
+          ? detection.future
+          : null;
+    final intake = FakeShareIntake(initial: [fakeUploadFile('Letter.pdf')]);
+    await pumpTestApp(
+      tester,
+      locale: const Locale('en'),
+      instance: instance,
+      store: FakeCredentialStore(_credentials),
+      shareIntake: intake,
+      settle: false,
+    );
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    intake.share(const [], skipped: 1);
+    await tester.pump();
+    detection.complete();
+    await tester.pumpAndSettle();
+
+    const skipped = '1 shared file could not be read and was skipped.';
+    expect(instance.uploads, hasLength(1));
+    expect(find.text(skipped), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text(skipped), findsNothing);
+    expect(find.text('Uploading 1 file…'), findsOneWidget);
   });
 
   testWidgets('a share stream error is handled without losing later shares', (

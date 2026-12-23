@@ -17,6 +17,7 @@ import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_selectable_area.dart';
 import '../../../core/widgets/app_sheet_layout.dart';
+import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../core/widgets/app_tag_chip.dart';
 import '../../../core/widgets/app_tonal_icon.dart';
@@ -307,7 +308,7 @@ class _DocumentTextFieldState extends State<_DocumentTextField> {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     await Clipboard.setData(ClipboardData(text: text));
-    messenger.showSnackBar(SnackBar(content: Text(l10n.detailTextCopied)));
+    showAppSnackBar(messenger, l10n.detailTextCopied);
   }
 
   @override

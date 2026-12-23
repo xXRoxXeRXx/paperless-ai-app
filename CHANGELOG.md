@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - The numbers of Sources in chat answers are set in Roboto Medium instead of bold, like other emphasised text in the app (#310).
+- Short messages at the bottom of the screen all behave the same: the answer to what you just did shows at once, in place of the message before. Messages from the background, such as a finished merge, wait for their turn, at most 10 seconds behind one with a button such as *Undo* or *View*; before, they could wait without end (#315).
 
 ### Fixed
 - The privacy policy now describes what the app does today, in English and German: Paperless-ngx Instances, local HTTP, single sign-on, Watched Folders and their notifications, Proxy Headers and Client Certificates. It also says that Google's document scanner on Android sends technical usage data to Google (#303).

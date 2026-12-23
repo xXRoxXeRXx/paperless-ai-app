@@ -12,6 +12,7 @@ import '../../../core/share/share_service.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_list_item.dart';
+import '../../../core/widgets/app_snack_bar.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/calendar_event.dart';
 import '../data/calendar_ics.dart';
@@ -109,7 +110,7 @@ Future<void> addToDeviceCalendar(
           ),
         );
   } on Object {
-    messenger.showSnackBar(SnackBar(content: Text(l10n.calendarAddFailed)));
+    showAppSnackBar(messenger, l10n.calendarAddFailed);
   }
 }
 

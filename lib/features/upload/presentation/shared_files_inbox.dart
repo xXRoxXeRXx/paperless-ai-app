@@ -54,7 +54,10 @@ class SharedFilesInbox {
     if (batch.skipped > 0) {
       _ref
           .read(appMessengerProvider)
-          .show((l10n) => l10n.shareFilesSkipped(batch.skipped));
+          .show(
+            (l10n) => l10n.shareFilesSkipped(batch.skipped),
+            waitForCurrent: true,
+          );
     }
     if (batch.files.isEmpty) return;
     final supported = batch.files.where((f) => f.isUploadable).toList();
@@ -64,7 +67,7 @@ class SharedFilesInbox {
       if (batch.skipped == 0) {
         _ref
             .read(appMessengerProvider)
-            .show((l10n) => l10n.shareNothingToUpload);
+            .show((l10n) => l10n.shareNothingToUpload, waitForCurrent: true);
       }
       return;
     }
@@ -137,6 +140,7 @@ class SharedFilesInbox {
                 missingPermission: l10n.accessUploadMissingPermission,
               )!,
             ),
+            waitForCurrent: true,
           );
       _release(files);
       return;
@@ -144,7 +148,7 @@ class SharedFilesInbox {
     unawaited(
       _ref
           .read(uploadEntryProvider)
-          .enqueue(files)
+          .enqueue(files, waitForCurrentMessage: true)
           .whenComplete(() => _release(files)),
     );
   }

@@ -62,8 +62,12 @@ class UploadEntry {
   /// Stages and enqueues [files] immediately, showing a brief Snackbar with a
   /// "View" action to open the Uploads screen unless it is already open.
   /// Completes once every file is staged or dropped, so [files] are no
-  /// longer read.
-  Future<void> enqueue(List<UploadFile> files) async {
+  /// longer read. With [waitForCurrentMessage] the Snackbar shows after the
+  /// current one instead of replacing it.
+  Future<void> enqueue(
+    List<UploadFile> files, {
+    bool waitForCurrentMessage = false,
+  }) async {
     if (files.isEmpty) return;
     final count = files.length;
     final staged = _ref.read(uploadControllerProvider.notifier).enqueue(files);
@@ -75,6 +79,7 @@ class UploadEntry {
           (l10n) => l10n.uploadStartedMessage(count),
           actionLabel: onUploads ? null : (l10n) => l10n.uploadViewAction,
           onAction: onUploads ? null : openUploads,
+          waitForCurrent: waitForCurrentMessage,
         );
     await staged;
   }

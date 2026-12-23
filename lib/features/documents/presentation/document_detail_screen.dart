@@ -13,6 +13,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_menu_button.dart';
+import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/document_passage.dart';
@@ -120,7 +121,7 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
       DownloadOutcome.cancelled || DownloadOutcome.unavailable => null,
     };
     if (message != null && messenger.mounted) {
-      messenger.showSnackBar(SnackBar(content: Text(message)));
+      showAppSnackBar(messenger, message);
     }
   }
 
@@ -140,7 +141,7 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
       HandOverOutcome.completed || HandOverOutcome.unavailable => null,
     };
     if (message != null && messenger.mounted) {
-      messenger.showSnackBar(SnackBar(content: Text(message)));
+      showAppSnackBar(messenger, message);
     }
   }
 
@@ -154,7 +155,7 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
         );
     // The system print dialog reports completion and cancellation itself.
     if (outcome == PrintOutcome.failed && messenger.mounted) {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.detailPrintFailed)));
+      showAppSnackBar(messenger, l10n.detailPrintFailed);
     }
   }
 
@@ -180,10 +181,9 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
         messenger.show((l10n) => documentDeleteMessage(l10n, result.outcome));
       case DocumentDeleteFailed():
         if (localMessenger.mounted) {
-          localMessenger.showSnackBar(
-            SnackBar(
-              content: Text(documentDeleteMessage(l10n, result.outcome)),
-            ),
+          showAppSnackBar(
+            localMessenger,
+            documentDeleteMessage(l10n, result.outcome),
           );
         }
     }
@@ -198,7 +198,7 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
     if (isPinned) {
       await notifier.unpin(widget.documentId);
       if (messenger.mounted) {
-        messenger.showSnackBar(SnackBar(content: Text(l10n.detailUnpinned)));
+        showAppSnackBar(messenger, l10n.detailUnpinned);
       }
       return;
     }
@@ -226,7 +226,7 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
       PinOutcome.pinned => l10n.detailPinned,
       PinOutcome.failed => l10n.detailPinFailed,
     };
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    showAppSnackBar(messenger, message);
   }
 
   void _onMenuAction(BuildContext context, _MenuAction action) =>

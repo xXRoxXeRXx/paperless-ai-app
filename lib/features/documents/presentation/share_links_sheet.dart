@@ -7,6 +7,7 @@ import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_choice_list_item.dart';
 import '../../../core/widgets/app_section_heading.dart';
 import '../../../core/widgets/app_sheet_layout.dart';
+import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/share_link.dart';
@@ -44,7 +45,7 @@ class _ShareLinksSheetState extends ConsumerState<ShareLinksSheet> {
 
   void _show(ScaffoldMessengerState messenger, String message) {
     if (messenger.mounted) {
-      messenger.showSnackBar(SnackBar(content: Text(message)));
+      showAppSnackBar(messenger, message);
     }
   }
 

@@ -6,6 +6,7 @@ import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_load_more_footer.dart';
 import '../../../core/widgets/app_segmented_list.dart';
+import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../core/widgets/app_swipe_to_delete.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -40,10 +41,10 @@ class DocumentListSliver extends ConsumerWidget {
       error,
     ) {
       if (error == null) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(l10n.documentsRefreshFailed(errorText(l10n, error))),
-        ),
+      showAppSnackBar(
+        ScaffoldMessenger.of(context),
+        l10n.documentsRefreshFailed(errorText(l10n, error)),
+        waitForCurrent: true,
       );
     });
 
@@ -170,9 +171,7 @@ class _DocumentListRowItem extends ConsumerWidget {
     if (!confirmed || !context.mounted) return false;
     final outcome = await deleter.delete(row.id);
     if (messenger.mounted) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(documentDeleteMessage(l10n, outcome))),
-      );
+      showAppSnackBar(messenger, documentDeleteMessage(l10n, outcome));
     }
     return outcome is DocumentDeleted;
   }

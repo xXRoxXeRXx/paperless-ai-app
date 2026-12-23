@@ -7,6 +7,7 @@ import '../../../core/instance/instance_error_text.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_menu_button.dart';
 import '../../../core/widgets/app_option_picker_sheet.dart';
+import '../../../core/widgets/app_snack_bar.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/document.dart';
 import '../data/document_metadata.dart';
@@ -183,7 +184,7 @@ class DocumentBulkEditButton extends ConsumerWidget {
       message = l10n.documentsBulkEditFailed(errorText(l10n, error));
     }
     if (messenger.mounted) {
-      messenger.showSnackBar(SnackBar(content: Text(message)));
+      showAppSnackBar(messenger, message);
     }
   }
 

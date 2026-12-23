@@ -65,7 +65,9 @@ class _AppLockGateState extends ConsumerState<AppLockGate> {
   void _noticeInactive() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      ref.read(appMessengerProvider).show((l10n) => l10n.appLockInactive);
+      ref
+          .read(appMessengerProvider)
+          .show((l10n) => l10n.appLockInactive, waitForCurrent: true);
     });
   }
 

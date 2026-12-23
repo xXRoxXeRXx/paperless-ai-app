@@ -15,6 +15,7 @@ import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_outlined_text_field.dart';
 import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_sheet_layout.dart';
+import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/app_switch_list_item.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/document.dart';
@@ -51,9 +52,7 @@ class DocumentMergeButton extends ConsumerWidget {
     final rows = _selectedRows(ref);
     // A selected Document the list no longer holds would be left out.
     if (rows.length != ref.read(documentMultiselectProvider).count) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(l10n.mergeSelectionNotLoaded)),
-      );
+      showAppSnackBar(messenger, l10n.mergeSelectionNotLoaded);
       return;
     }
     final blocker = caps.mergeBlocker([
@@ -61,9 +60,7 @@ class DocumentMergeButton extends ConsumerWidget {
         (libraryId: row.libraryId, mimeType: row.mimeType),
     ]);
     if (blocker != null) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(mergeBlockerText(l10n, blocker))),
-      );
+      showAppSnackBar(messenger, mergeBlockerText(l10n, blocker));
       return;
     }
     final request = await showAppBottomSheet<MergeRequest>(
@@ -104,21 +101,21 @@ class DocumentMergeButton extends ConsumerWidget {
       MergeFailed(:final error) => mergeErrorText(l10n, error),
     };
     if (messenger.mounted) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(message),
-          action: switch (outcome) {
-            MergeDone(:final documentId) when !stillHere => SnackBarAction(
-              label: l10n.mergeOpen,
-              onPressed: () {
-                // The same id is another Document in another Account.
-                if (container.read(activeAccountIdProvider) != account) return;
-                router.push(AppRoutes.documentDetail(documentId));
-              },
-            ),
-            _ => null,
-          },
-        ),
+      showAppSnackBar(
+        messenger,
+        message,
+        waitForCurrent: !stillHere,
+        action: switch (outcome) {
+          MergeDone(:final documentId) when !stillHere => SnackBarAction(
+            label: l10n.mergeOpen,
+            onPressed: () {
+              // The same id is another Document in another Account.
+              if (container.read(activeAccountIdProvider) != account) return;
+              router.push(AppRoutes.documentDetail(documentId));
+            },
+          ),
+          _ => null,
+        },
       );
     }
     if (outcome case MergeDone(:final documentId) when stillHere) {

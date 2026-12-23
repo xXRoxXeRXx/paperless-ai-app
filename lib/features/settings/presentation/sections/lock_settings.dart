@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/lock/app_lock_settings.dart';
 import '../../../../core/widgets/app_choice_list_item.dart';
 import '../../../../core/widgets/app_list_group.dart';
+import '../../../../core/widgets/app_snack_bar.dart';
 import '../../../../core/widgets/app_switch_list_item.dart';
 import '../../../../core/widgets/app_tonal_icon.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -25,7 +26,7 @@ class LockSettings extends ConsumerWidget {
       authPrompt(l10n, reason: l10n.appLockEnableReason),
     );
     if (result == AppLockEnableResult.noScreenLock) {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.appLockNoScreenLock)));
+      showAppSnackBar(messenger, l10n.appLockNoScreenLock);
     }
   }
 

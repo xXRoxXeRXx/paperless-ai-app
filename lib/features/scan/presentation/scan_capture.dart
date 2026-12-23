@@ -11,6 +11,7 @@ import '../../../core/scan/camera_permission.dart';
 import '../../../core/scan/document_scanner.dart';
 import '../../../core/upload/upload_file.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
+import '../../../core/widgets/app_snack_bar.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../upload/presentation/upload_entry.dart';
 
@@ -89,8 +90,9 @@ Future<Uint8List?> _captureScan(BuildContext context, WidgetRef ref) async {
       ),
     );
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppLocalizations.of(context).scanFailed)),
+      showAppSnackBar(
+        ScaffoldMessenger.of(context),
+        AppLocalizations.of(context).scanFailed,
       );
     }
   }
@@ -104,8 +106,9 @@ String _formatScanError(Exception error, StackTrace stackTrace) {
 
 /// Says that this device has no camera the scanner can use.
 void _noCamera(BuildContext context) {
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text(AppLocalizations.of(context).scanNoCamera)),
+  showAppSnackBar(
+    ScaffoldMessenger.of(context),
+    AppLocalizations.of(context).scanNoCamera,
   );
 }
 

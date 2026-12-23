@@ -12,6 +12,7 @@ import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_nested_page.dart';
 import '../../../core/widgets/app_refresh.dart';
 import '../../../core/widgets/app_segmented_list.dart';
+import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../shell/presentation/app_shell.dart';
@@ -166,7 +167,7 @@ class _DocumentListPane extends ConsumerWidget {
       ZipDownloadCancelled() => null,
     };
     if (message != null) {
-      messenger.showSnackBar(SnackBar(content: Text(message)));
+      showAppSnackBar(messenger, message);
     }
   }
 
@@ -201,9 +202,7 @@ class _DocumentListPane extends ConsumerWidget {
         .read(documentMultiselectProvider.notifier)
         .deleteSelected();
     if (result == null || !context.mounted) return;
-    messenger.showSnackBar(
-      SnackBar(content: Text(batchDeleteMessage(l10n, result))),
-    );
+    showAppSnackBar(messenger, batchDeleteMessage(l10n, result));
   }
 
   @override

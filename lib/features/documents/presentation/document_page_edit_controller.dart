@@ -446,13 +446,14 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
     switch (progress) {
       case PageEditDone():
         if (!await _showFollowed()) return;
-        messenger.show((l10n) => l10n.editPagesSaved);
+        messenger.show((l10n) => l10n.editPagesSaved, waitForCurrent: true);
       case PageEditFailed(:final message):
         _log('The Instance could not edit the pages', message);
         messenger.show(
           (l10n) => message == null
               ? l10n.editPagesProcessingFailed
               : l10n.editPagesProcessingFailedWithReason(message),
+          waitForCurrent: true,
         );
       case PageEditRunning():
         // Without a connection the file on the device stays, and the edit
@@ -461,13 +462,19 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
           if (!ref.mounted) return;
           state = PageEditPhase.idle;
           if (_isActive) {
-            messenger.show((l10n) => l10n.editPagesStillProcessing);
+            messenger.show(
+              (l10n) => l10n.editPagesStillProcessing,
+              waitForCurrent: true,
+            );
           }
           return;
         }
         // Shown as it is now; the edited pages follow once processed.
         if (!await _showFollowed()) return;
-        messenger.show((l10n) => l10n.editPagesStillProcessing);
+        messenger.show(
+          (l10n) => l10n.editPagesStillProcessing,
+          waitForCurrent: true,
+        );
     }
     await _pending((store) => store.remove(documentId));
     if (!ref.mounted) return;
@@ -501,16 +508,23 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
     switch (progress) {
       case PageEditDone():
         _showSplit(deleteOriginal: deleteOriginal);
-        messenger.show((l10n) => l10n.editPagesSplitDone(count));
+        messenger.show(
+          (l10n) => l10n.editPagesSplitDone(count),
+          waitForCurrent: true,
+        );
       case PageEditFailed(:final message):
         _log('The Instance could not split the Document', message);
         messenger.show(
           (l10n) => message == null
               ? l10n.editPagesSplitFailed
               : l10n.editPagesSplitFailedWithReason(message),
+          waitForCurrent: true,
         );
       case PageEditRunning():
-        messenger.show((l10n) => l10n.editPagesSplitProcessing);
+        messenger.show(
+          (l10n) => l10n.editPagesSplitProcessing,
+          waitForCurrent: true,
+        );
     }
     state = PageEditPhase.idle;
   }

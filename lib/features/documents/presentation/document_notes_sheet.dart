@@ -13,6 +13,7 @@ import '../../../core/widgets/app_outlined_text_field.dart';
 import '../../../core/widgets/app_section_heading.dart';
 import '../../../core/widgets/app_selectable_area.dart';
 import '../../../core/widgets/app_sheet_layout.dart';
+import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -62,7 +63,7 @@ class _DocumentNotesSheetState extends ConsumerState<DocumentNotesSheet> {
 
   void _show(ScaffoldMessengerState messenger, String message) {
     if (messenger.mounted) {
-      messenger.showSnackBar(SnackBar(content: Text(message)));
+      showAppSnackBar(messenger, message);
     }
   }
 

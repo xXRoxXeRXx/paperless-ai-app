@@ -12,6 +12,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_list_group.dart';
 import '../../../core/widgets/app_list_item.dart';
 import '../../../core/widgets/app_segmented_list.dart';
+import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -108,7 +109,7 @@ class _AccountRow extends ConsumerWidget {
         .read(connectionControllerProvider.notifier)
         .switchAccount(account.id);
     // A message shown until now is about the Account left.
-    if (messenger.mounted) messenger.clearSnackBars();
+    clearAppSnackBars(messenger);
     router.go(AppRoutes.home);
   }
 

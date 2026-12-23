@@ -17,6 +17,7 @@ import '../../../core/widgets/app_option_picker_sheet.dart';
 import '../../../core/widgets/app_outlined_text_field.dart';
 import '../../../core/widgets/app_section_heading.dart';
 import '../../../core/widgets/app_sheet_layout.dart';
+import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/document_detail.dart';
@@ -297,29 +298,27 @@ class _DocumentEditFormState extends ConsumerState<_DocumentEditForm> {
           .read(documentEditorProvider)
           .update(widget.detail.id, changes);
       if (mounted) navigator.pop();
-      messenger.showSnackBar(
-        saved.notes.isEmpty
-            ? SnackBar(content: Text(l10n.editSaved))
-            : SnackBar(
-                content: Text(l10n.editSavedWithNotes(saved.notes.join(' '))),
-                duration: const Duration(seconds: 10),
-                showCloseIcon: true,
-              ),
-      );
+      if (saved.notes.isEmpty) {
+        showAppSnackBar(messenger, l10n.editSaved);
+      } else {
+        showAppSnackBar(
+          messenger,
+          l10n.editSavedWithNotes(saved.notes.join(' ')),
+          duration: const Duration(seconds: 10),
+          showCloseIcon: true,
+        );
+      }
     } catch (error) {
       if (mounted) setState(() => _saving = false);
       final rejected = switch (error) {
         CustomFieldRejectedError(:final fieldId) => _field(fieldId)?.name,
         _ => null,
       };
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            rejected != null
-                ? l10n.editCustomFieldRejected(rejected)
-                : l10n.editSaveFailed(errorText(l10n, error)),
-          ),
-        ),
+      showAppSnackBar(
+        messenger,
+        rejected != null
+            ? l10n.editCustomFieldRejected(rejected)
+            : l10n.editSaveFailed(errorText(l10n, error)),
       );
     }
   }
