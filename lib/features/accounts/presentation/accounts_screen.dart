@@ -103,9 +103,12 @@ class _AccountRow extends ConsumerWidget {
 
   Future<void> _switch(BuildContext context, WidgetRef ref) async {
     final router = GoRouter.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     await ref
         .read(connectionControllerProvider.notifier)
         .switchAccount(account.id);
+    // A message shown until now is about the Account left.
+    if (messenger.mounted) messenger.clearSnackBars();
     router.go(AppRoutes.home);
   }
 

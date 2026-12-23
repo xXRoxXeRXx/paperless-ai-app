@@ -20,6 +20,7 @@ import '../instance/scope_probe.dart';
 import '../instance/session_info.dart';
 import '../install/install_marker.dart';
 import '../logging/app_log.dart';
+import '../page_edits/pending_page_edits_store.dart';
 import '../pinned_documents/pinned_documents_store.dart';
 import '../search_history/search_history_store.dart';
 import '../share/share_service.dart';
@@ -84,7 +85,8 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
 
   /// Deletes what the device keeps for the Account [accountId]: cached
   /// files, chat history, pinned Documents, Recent Searches, its upload
-  /// Library, the uploads kept for the next start, and its Watched Folders
+  /// Library, the page edits still followed, the uploads kept for the next
+  /// start, and its Watched Folders
   /// with their upload record and path cache.
   ///
   /// The Account must no longer be among the stored Accounts: a background
@@ -97,6 +99,7 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
     await ref.read(pinnedDocumentsStoreForAccountProvider(accountId)).clear();
     await ref.read(searchHistoryStoreForAccountProvider(accountId)).clear();
     await ref.read(uploadLibraryStoreForAccountProvider(accountId)).clear();
+    await ref.read(pendingPageEditsStoreForAccountProvider(accountId)).clear();
     await ref.read(appLocksProvider).hold(accountDataLock(accountId), () async {
       await ref.read(uploadQueueStoreForAccountProvider(accountId)).clear();
       await ref.read(uploadStagingStoreForAccountProvider(accountId)).clear();

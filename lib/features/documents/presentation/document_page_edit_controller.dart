@@ -8,6 +8,7 @@ import '../../../core/connection/connection_controller.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/logging/log_redaction.dart';
+import '../../../core/page_edits/pending_page_edits_store.dart';
 import '../data/document_pages_repository.dart';
 import 'document_detail_controller.dart';
 import 'document_invalidation.dart';
@@ -269,9 +270,21 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
         if (ref.mounted) state = PageEditPhase.idle;
         keep.close();
         return PageEditSaveStored(result);
-      case PageEditQueued():
+      case final PageEditQueued queued:
         state = PageEditPhase.processing;
-        unawaited(_follow(result).whenComplete(keep.close));
+        // Kept for a restart before the Instance is done.
+        await _pending(
+          (store) => store.add(
+            PendingPageEdit(
+              documentId: documentId,
+              taskId: queued.taskId,
+              archiveChecksum: queued.archiveChecksum,
+            ),
+          ),
+        );
+        if (ref.mounted) {
+          unawaited(_follow(queued).whenComplete(keep.close));
+        }
         return const PageEditSaveQueued();
     }
   }
@@ -384,6 +397,46 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
     }
   }
 
+  /// Follows [edit], which the Instance still processed when the app was
+  /// closed, to its end. Does nothing while an edit is under way.
+  Future<void> resume(PendingPageEdit edit) async {
+    if (!_isActive || state != PageEditPhase.idle) return;
+    final keep = ref.keepAlive();
+    _edits++;
+    state = PageEditPhase.processing;
+    await _follow(
+      PageEditQueued(
+        taskId: edit.taskId,
+        archiveChecksum: edit.archiveChecksum,
+      ),
+    ).whenComplete(keep.close);
+  }
+
+  /// Changes the stored edits of [account]. A failure only means that a
+  /// restart does not follow the edit, or follows it once more.
+  Future<void> _pending(
+    Future<void> Function(PendingPageEditsStore store) change,
+  ) async {
+    try {
+      await change(ref.read(pendingPageEditsStoreForAccountProvider(account)));
+    } on Object catch (error) {
+      if (ref.mounted) _log('Failed to store a page edit', error);
+    }
+  }
+
+  /// Whether the Instance answers about the Document, if only that it is
+  /// gone.
+  Future<bool> _instanceAnswers() async {
+    try {
+      await ref.read(documentPagesRepositoryProvider)?.readRevision(documentId);
+      return true;
+    } on NotFoundError {
+      return true;
+    } on Object {
+      return false;
+    }
+  }
+
   /// Checks [queued] until the Instance is done with it, then shows the
   /// edited Document and tells the user how it went.
   Future<void> _follow(PageEditQueued queued) async {
@@ -402,10 +455,22 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
               : l10n.editPagesProcessingFailedWithReason(message),
         );
       case PageEditRunning():
+        // Without a connection the file on the device stays, and the edit
+        // is followed again on the next start or Account switch.
+        if (!await _instanceAnswers()) {
+          if (!ref.mounted) return;
+          state = PageEditPhase.idle;
+          if (_isActive) {
+            messenger.show((l10n) => l10n.editPagesStillProcessing);
+          }
+          return;
+        }
         // Shown as it is now; the edited pages follow once processed.
         if (!await _showFollowed()) return;
         messenger.show((l10n) => l10n.editPagesStillProcessing);
     }
+    await _pending((store) => store.remove(documentId));
+    if (!ref.mounted) return;
     state = PageEditPhase.idle;
   }
 
@@ -554,6 +619,13 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
     final file = await repository.refreshFiles(documentId);
     if (!_isActive) return;
     ref.read(documentInvalidationProvider).documentFileChanged(documentId);
+    try {
+      // Just after the start or an Account switch they may still load.
+      await ref.read(pinnedDocumentsProvider.future);
+    } on Object {
+      return;
+    }
+    if (!_isActive) return;
     final pinned = ref.read(pinnedDocumentProvider(documentId));
     if (pinned == null) return;
     final pins = ref.read(pinnedDocumentsProvider.notifier);
@@ -586,3 +658,30 @@ final documentPageEditProvider = NotifierProvider.autoDispose
     .family<DocumentPageEditController, PageEditPhase, AccountDocument>(
       DocumentPageEditController.new,
     );
+
+/// Follows the page edits the active Account's Instance still processed
+/// when the app was closed. Watched by the app as long as it runs; looks
+/// again whenever an Account is connected or switched to.
+final pageEditResumeProvider = Provider<void>((ref) {
+  if (ref.watch(documentPagesRepositoryProvider) == null) return;
+  final account = ref.watch(activeAccountIdProvider);
+  final store = ref.watch(pendingPageEditsStoreForAccountProvider(account));
+  Future<void> resume() async {
+    final List<PendingPageEdit> edits;
+    try {
+      edits = await store.read();
+    } on Object {
+      // Unreadable settings must not stop the app.
+      return;
+    }
+    if (!ref.mounted) return;
+    for (final edit in edits) {
+      final document = (account: account, id: edit.documentId);
+      unawaited(
+        ref.read(documentPageEditProvider(document).notifier).resume(edit),
+      );
+    }
+  }
+
+  unawaited(resume());
+});

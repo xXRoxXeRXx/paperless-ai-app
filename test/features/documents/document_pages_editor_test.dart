@@ -2,10 +2,12 @@ import 'dart:typed_data';
 
 import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/pinned_documents/pinned_documents_store.dart';
+import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/widgets/app_card.dart';
@@ -83,6 +85,7 @@ Future<void> _openDocument(
   int pageCount = 3,
   FakePinnedDocumentsStore? pinned,
   PdfPagesLoader? loader,
+  FakeCredentialStore? store,
 }) async {
   await pumpTestApp(
     tester,
@@ -90,18 +93,20 @@ Future<void> _openDocument(
     pinnedDocuments: pinned,
     instance: instance,
     httpAdapter: ngx,
-    store: FakeCredentialStore(
-      ngx == null
-          ? Credentials(
-              url: InstanceUrl.parse(FakeInstance.baseUrl),
-              apiKey: FakeInstance.validKey,
-            )
-          : Credentials(
-              url: InstanceUrl.parse(FakeNgxInstance.baseUrl),
-              apiKey: FakeNgxInstance.validToken,
-              instanceType: InstanceType.paperlessNgx,
-            ),
-    ),
+    store:
+        store ??
+        FakeCredentialStore(
+          ngx == null
+              ? Credentials(
+                  url: InstanceUrl.parse(FakeInstance.baseUrl),
+                  apiKey: FakeInstance.validKey,
+                )
+              : Credentials(
+                  url: InstanceUrl.parse(FakeNgxInstance.baseUrl),
+                  apiKey: FakeNgxInstance.validToken,
+                  instanceType: InstanceType.paperlessNgx,
+                ),
+        ),
     overrides: loader == null
         ? _overrides(pageCount)
         : [pdfPagesLoaderProvider.overrideWithValue(loader)],
@@ -853,6 +858,35 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets('Open after a split opens nothing in another Account', (
+      tester,
+    ) async {
+      final instance = _paperlessAi();
+      instance.keys[fakeBobApiKey] = const FakeApiKey();
+      await _openDocument(
+        tester,
+        instance: instance,
+        title: 'Scan',
+        store: twoAccountsStore(),
+      );
+      await _openEditor(tester);
+      await _pageAction(tester, 2, 'Split before this page');
+      await openSplitSheet(tester);
+      await tester.tap(find.text('Move the original to the Trash'));
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet(find.widgetWithText(FilledButton, 'Split')));
+      await tester.pumpAndSettle();
+
+      await ProviderScope.containerOf(tester.element(find.text('Open')))
+          .read(connectionControllerProvider.notifier)
+          .switchAccount('b2');
+      await _pumpFor(tester, const Duration(milliseconds: 500));
+      await tester.tap(find.text('Open'));
+      await _pumpFor(tester, const Duration(seconds: 1));
+
+      expect(find.byTooltip('More actions'), findsNothing);
     });
 
     testWidgets('a split without an answer is not called failed and shows '

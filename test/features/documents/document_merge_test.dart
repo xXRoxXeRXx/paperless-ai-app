@@ -249,6 +249,47 @@ void main() {
       expect(find.text('Contract'), findsWidgets);
     });
 
+    testWidgets('Open after a merge opens nothing in another Account', (
+      tester,
+    ) async {
+      final answer = Completer<void>();
+      final instance =
+          FakeInstance(
+              version: '4.8.2',
+              keys: {
+                FakeInstance.validKey: const FakeApiKey(),
+                fakeBobApiKey: const FakeApiKey(),
+              },
+            )
+            ..documents = _paperlessAi().documents
+            ..holdRequest = (request) =>
+                request.path.endsWith('/merge') ? answer.future : null;
+      await _select(
+        tester,
+        ['Letter', 'Appendix'],
+        instance: instance,
+        store: twoAccountsStore(),
+      );
+      await _openSheet(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Merge'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.close));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Overview'));
+      await tester.pumpAndSettle();
+      answer.complete();
+      await tester.pumpAndSettle();
+
+      await ProviderScope.containerOf(tester.element(find.text('Open')))
+          .read(connectionControllerProvider.notifier)
+          .switchAccount('b2');
+      await _pumpFor(tester, const Duration(milliseconds: 500));
+      await tester.tap(find.text('Open'));
+      await _pumpFor(tester, const Duration(seconds: 1));
+
+      expect(find.byTooltip('More actions'), findsNothing);
+    });
+
     testWidgets('a merge that was never sent fails and keeps the selection', (
       tester,
     ) async {

@@ -108,11 +108,17 @@ void main() {
     await pumpTestApp(tester, instance: _instance(), store: store);
     await _openAccounts(tester);
 
+    // A message about the Account left goes away with it.
+    ScaffoldMessenger.of(tester.element(find.text('bob'))).showSnackBar(
+      const SnackBar(content: Text('About Anna'), duration: Duration(days: 1)),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('bob'));
     await tester.pumpAndSettle();
 
     expect(find.text('Accounts'), findsNothing);
     expect(store.accounts.activeId, 'b2');
+    expect(find.text('About Anna'), findsNothing);
     await _openAccounts(tester);
     expect(_isSelected(tester, 'bob'), isTrue);
     expect(_isSelected(tester, 'Anna Schmidt'), isFalse);

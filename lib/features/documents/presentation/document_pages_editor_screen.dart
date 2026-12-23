@@ -332,14 +332,14 @@ class _DocumentPagesEditorScreenState
     final deleteOriginal = trash;
     if (deleteOriginal == null || !mounted) return;
     final router = GoRouter.of(context);
+    final container = ProviderScope.containerOf(context);
+    final account = ref.read(activeAccountIdProvider);
     final messenger = ref.read(appMessengerProvider);
     final localMessenger = ScaffoldMessenger.of(context);
     final outcome = await ref
         .read(
-          documentPageEditProvider((
-            account: ref.read(activeAccountIdProvider),
-            id: widget.documentId,
-          )).notifier,
+          documentPageEditProvider((account: account, id: widget.documentId))
+              .notifier,
         )
         .split(
           [
@@ -359,7 +359,13 @@ class _DocumentPagesEditorScreenState
               : (l10n) => l10n.editPagesSplitOpen,
           onAction: documents.isEmpty
               ? null
-              : () => router.go(AppRoutes.documentDetail(documents.first)),
+              : () {
+                  // The same id is another Document in another Account.
+                  if (container.read(activeAccountIdProvider) != account) {
+                    return;
+                  }
+                  router.go(AppRoutes.documentDetail(documents.first));
+                },
         );
       case PageSplitProcessing():
         _leaveAfterSplit(deleteOriginal: deleteOriginal);

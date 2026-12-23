@@ -11,6 +11,7 @@ import '../core/theme/app_tokens.dart';
 import '../core/theme/theme_mode_controller.dart';
 import '../features/app_lock/presentation/app_lock_gate.dart';
 import '../features/calendar/presentation/calendar_reminders_scope.dart';
+import '../features/documents/presentation/document_page_edit_controller.dart';
 import '../features/shortcuts/presentation/app_shortcuts_scope.dart';
 import '../features/upload/presentation/shared_files_inbox.dart';
 import '../features/watched_folders/presentation/watched_folders_scope.dart';
@@ -33,6 +34,8 @@ class PaperlessAiApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Files shared from other apps open the upload form.
     ref.watch(sharedFilesInboxProvider);
+    // Page edits the Instance still processed when the app was closed.
+    ref.watch(pageEditResumeProvider);
     final accent = ref.watch(accentProvider);
     final systemSeed = ref.watch(resolvedSystemSeedProvider);
     return MaterialApp.router(

@@ -15,6 +15,7 @@ import 'package:paperless_ai/core/instance/session_info.dart';
 import 'package:paperless_ai/core/install/install_marker.dart';
 import 'package:paperless_ai/core/logging/app_log.dart';
 import 'package:paperless_ai/core/search_history/search_history_store.dart';
+import 'package:paperless_ai/core/page_edits/pending_page_edits_store.dart';
 import 'package:paperless_ai/core/upload/upload_library_store.dart';
 import 'package:paperless_ai/core/upload/upload_queue_store.dart';
 
@@ -138,6 +139,8 @@ void main() {
     history.records['archive-1'] = '{}';
     await SearchHistoryStore(preferences).write(SearchKind.keyword, ['tax']);
     await SearchHistoryStore(preferences).write(SearchKind.semantic, ['lease']);
+    await PendingPageEditsStore(preferences)
+        .add(const PendingPageEdit(documentId: 1));
     await UploadLibraryStore(preferences)
         .write(const UploadLibrary(id: 2, name: 'Company'));
     await UploadQueueStore(preferences).write(const [
@@ -168,6 +171,7 @@ void main() {
     expect(history.records, isEmpty);
     expect(await UploadQueueStore(preferences).read(), isEmpty);
     expect(await UploadLibraryStore(preferences).read(), isNull);
+    expect(await PendingPageEditsStore(preferences).read(), isEmpty);
     expect(
       await SearchHistoryStore(preferences).read(SearchKind.keyword),
       isEmpty,
@@ -333,6 +337,8 @@ void main() {
     history.records['archive-1'] = '{}';
     await SearchHistoryStore(preferences).write(SearchKind.keyword, ['tax']);
     await SearchHistoryStore(preferences).write(SearchKind.semantic, ['lease']);
+    await PendingPageEditsStore(preferences)
+        .add(const PendingPageEdit(documentId: 1));
     await UploadLibraryStore(preferences)
         .write(const UploadLibrary(id: 2, name: 'Company'));
     await UploadQueueStore(preferences).write(const [
@@ -355,6 +361,7 @@ void main() {
     expect(history.records, isEmpty);
     expect(await UploadQueueStore(preferences).read(), isEmpty);
     expect(await UploadLibraryStore(preferences).read(), isNull);
+    expect(await PendingPageEditsStore(preferences).read(), isEmpty);
     expect(
       await SearchHistoryStore(preferences).read(SearchKind.keyword),
       isEmpty,

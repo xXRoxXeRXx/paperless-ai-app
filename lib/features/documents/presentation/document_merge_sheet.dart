@@ -110,8 +110,11 @@ class DocumentMergeButton extends ConsumerWidget {
           action: switch (outcome) {
             MergeDone(:final documentId) when !stillHere => SnackBarAction(
               label: l10n.mergeOpen,
-              onPressed: () =>
-                  router.push(AppRoutes.documentDetail(documentId)),
+              onPressed: () {
+                // The same id is another Document in another Account.
+                if (container.read(activeAccountIdProvider) != account) return;
+                router.push(AppRoutes.documentDetail(documentId));
+              },
             ),
             _ => null,
           },

@@ -19,7 +19,7 @@ All network requests go exclusively over HTTPS to the self-hosted Paperless-AI i
 ### 3. Data Stored Locally on Your Device
 To provide its functionality, the app stores the following data locally on your device:
 - **Account & authentication data:** Your Paperless-AI server URL(s), account metadata, and personal API keys stored in the platform's secure storage (Android Keystore / iOS Keychain). Passwords are used only during sign-in and are never saved.
-- **App data:** Offline pinned documents, local recent-search history, local AI chat history, pending upload queue files, and reminder preferences stored in app-private storage. Android cloud backup is disabled (`allowBackup="false"`).
+- **App data:** Offline pinned documents, local recent-search history, local AI chat history, pending upload queue files, page edits your server is still processing, and reminder preferences stored in app-private storage. Android cloud backup is disabled (`allowBackup="false"`).
 
 ### 4. Device Permissions & System Services
 - **Internet access:** Used solely to communicate with your configured Paperless-AI instance over HTTPS.
