@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -146,6 +148,81 @@ void main() {
       expect((instance.mergeRequests.single as Map)['deleteOriginals'], isTrue);
       // The merged Document is left; the originals are gone.
       expect(instance.documents.map((d) => d.id), [4, 3]);
+    });
+
+    testWidgets('a merge without an answer is not called failed and shows '
+        'what the Instance holds', (tester) async {
+      final instance = _paperlessAi()
+        ..loseAnswer = (request) =>
+            request.path.endsWith('/merge') ? FakeLostAnswer.timeout : null;
+      await _select(tester, ['Letter', 'Appendix'], instance: instance);
+      await _openSheet(tester);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Title'),
+        'Contract',
+      );
+      await tester.tap(find.text('Move the originals to the Trash'));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Merge'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('It may still merge the Documents'),
+        findsOneWidget,
+      );
+      // It did merge: the list shows it, and nothing is selected to merge
+      // again.
+      expect(find.text('Contract'), findsOneWidget);
+      expect(find.text('Letter'), findsNothing);
+      expect(find.byTooltip('Merge selected'), findsNothing);
+      expect(instance.mergeRequests, hasLength(1));
+    });
+
+    testWidgets('a merge that ends once the user went elsewhere offers to '
+        'open the Document', (tester) async {
+      final answer = Completer<void>();
+      final instance = _paperlessAi()
+        ..holdRequest = (request) =>
+            request.path.endsWith('/merge') ? answer.future : null;
+      await _select(tester, ['Letter', 'Appendix'], instance: instance);
+      await _openSheet(tester);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Title'),
+        'Contract',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Merge'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.close));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Overview'));
+      await tester.pumpAndSettle();
+      answer.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Documents merged'), findsOneWidget);
+      expect(find.byTooltip('More actions'), findsNothing);
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('More actions'), findsOneWidget);
+      expect(find.text('Contract'), findsWidgets);
+    });
+
+    testWidgets('a merge that was never sent fails and keeps the selection', (
+      tester,
+    ) async {
+      final instance = _paperlessAi();
+      await _select(tester, ['Letter', 'Appendix'], instance: instance);
+      await _openSheet(tester);
+      instance.networkFailure = FakeNetworkFailure.unreachable;
+      await tester.tap(find.widgetWithText(FilledButton, 'Merge'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('The Instance could not merge the Documents'),
+        findsOneWidget,
+      );
+      expect(find.text('2 selected'), findsOneWidget);
     });
 
     testWidgets('without the delete scope the Trash option is missing', (

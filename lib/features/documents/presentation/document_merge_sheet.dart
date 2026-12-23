@@ -76,6 +76,7 @@ class DocumentMergeButton extends ConsumerWidget {
     );
     if (request == null || !context.mounted) return;
 
+    final location = router.state.matchedLocation;
     final outcome = await ref
         .read(documentMergeProvider.notifier)
         .merge(
@@ -83,18 +84,35 @@ class DocumentMergeButton extends ConsumerWidget {
           title: request.title,
           deleteOriginals: request.deleteOriginals,
         );
-    if (outcome is! MergeFailed) {
+    // The user may have ended the selection or gone elsewhere while the
+    // Instance merged: the merged Document then opens only when asked.
+    final stillHere =
+        context.mounted && router.state.matchedLocation == location;
+    if (outcome is! MergeFailed && context.mounted) {
       ref.read(documentMultiselectProvider.notifier).clear();
     }
     final message = switch (outcome) {
       MergeDone() => l10n.mergeDone,
       MergeProcessing() => l10n.mergeProcessing,
+      MergeUnknown() => l10n.mergeOutcomeUnknown,
       MergeFailed(:final error) => mergeErrorText(l10n, error),
     };
     if (messenger.mounted) {
-      messenger.showSnackBar(SnackBar(content: Text(message)));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(message),
+          action: switch (outcome) {
+            MergeDone(:final documentId) when !stillHere => SnackBarAction(
+              label: l10n.mergeOpen,
+              onPressed: () =>
+                  router.push(AppRoutes.documentDetail(documentId)),
+            ),
+            _ => null,
+          },
+        ),
+      );
     }
-    if (outcome case MergeDone(:final documentId)) {
+    if (outcome case MergeDone(:final documentId) when stillHere) {
       router.push(AppRoutes.documentDetail(documentId));
     }
   }

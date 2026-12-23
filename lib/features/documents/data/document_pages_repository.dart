@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/cache/app_cache.dart';
 import '../../../core/connection/connection_controller.dart';
+import '../../../core/instance/instance_error.dart';
 import 'document_file.dart';
 import 'paperless_ai/paperless_ai_document_pages_repository.dart';
 import 'paperless_ngx/paperless_ngx_document_pages_repository.dart';
@@ -40,6 +41,43 @@ final class DocumentFileChangedError implements Exception {
 
   @override
   String toString() => 'DocumentFileChangedError';
+}
+
+/// The Instance was asked to change something, but its answer never came
+/// ([cause]: a timeout, a lost connection or a gateway that gave up
+/// waiting). It may have done so, or still do so.
+final class PageAnswerLost implements Exception {
+  const PageAnswerLost(this.cause);
+
+  final InstanceError cause;
+
+  @override
+  String toString() => 'PageAnswerLost($cause)';
+}
+
+/// How long to wait for the Instance to edit, split or merge PDFs, which
+/// it does before it answers.
+const pageRequestTimeout = Duration(minutes: 2);
+
+/// Runs [send], a request that changes Documents: throws [PageAnswerLost]
+/// when it failed in a way that does not tell whether they changed.
+Future<T> sendPageRequest<T>(Future<T> Function() send) async {
+  try {
+    return await send();
+  } on InstanceError catch (error) {
+    final lost = switch (error) {
+      TimeoutError(:final requestSent) ||
+      UnreachableError(:final requestSent) => requestSent,
+      // A reverse proxy lost the Instance or gave up waiting for it.
+      // Cloudflare's: 520 (the Instance's answer broke off), 522 (it
+      // stopped responding) and 524 (no answer in time). Its 521, 523, 525
+      // and 526 mean that it never reached the Instance.
+      InternalError(statusCode: 502 || 504 || 520 || 522 || 524) => true,
+      _ => false,
+    };
+    if (lost) throw PageAnswerLost(error);
+    rethrow;
+  }
 }
 
 /// What saving edited pages started on the Instance.
@@ -115,12 +153,16 @@ final class PageSplitStored extends PageSplitResult {
 }
 
 /// Splitting failed after the original had been given the edited pages,
-/// and making its version before current again failed too; [cause] is
-/// why the split failed.
+/// and making its version before current again failed too, or giving it
+/// the edited pages got no answer; [cause] is why the split failed.
 final class PageSplitOriginalChanged implements Exception {
-  const PageSplitOriginalChanged(this.cause);
+  const PageSplitOriginalChanged(this.cause, {this.splitSent = true});
 
   final Object cause;
+
+  /// False when the Instance was never asked to split: giving the original
+  /// the edited pages already got no answer.
+  final bool splitSent;
 
   @override
   String toString() => 'PageSplitOriginalChanged($cause)';
@@ -158,11 +200,19 @@ final class PageMergeQueued extends PageMergeResult {
 /// Turns, removes and reorders the pages of a Document. One implementation
 /// per Instance Type; whether it is offered at all is for the
 /// Capabilities (`canEditPages`) to say.
+///
+/// Whatever changes Documents throws [PageAnswerLost] when the Instance
+/// did not answer; after any other error nothing changed, unless
+/// [PageSplitOriginalChanged] says so.
 abstract interface class DocumentPagesRepository {
   /// The file of Document [documentId], always read from the Instance
   /// (never from the cache or the offline copy) and then cached. Fails
   /// without a connection.
   Future<EditableDocumentFile> loadFile(int documentId);
+
+  /// The revision of the file Document [documentId] holds now (see
+  /// [EditableDocumentFile]); null when the Instance does not tell.
+  Future<String?> readRevision(int documentId);
 
   /// Makes [pages], in their order, the pages of Document [documentId];
   /// pages of its current PDF left out are removed. At least one page.

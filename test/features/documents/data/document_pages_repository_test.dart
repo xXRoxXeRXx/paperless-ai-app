@@ -270,6 +270,104 @@ void main() {
       );
     });
 
+    test('changes to Documents wait longer for the answer', () async {
+      instance.documents = const [FakeDocument(1), FakeDocument(2)];
+      final edited = await repository().editPages(1, const [PageEdit(1)]);
+      await repository().undo(1, edited as PageEditStored);
+      await repository().splitPages(1, const [
+        [PageEdit(1)],
+        [PageEdit(2)],
+      ], deleteOriginal: false);
+      await repository().mergeDocuments([1, 2], deleteOriginals: false);
+
+      final posts = instance.requests.where((r) => r.method == 'POST');
+      expect(posts, hasLength(4));
+      for (final request in posts) {
+        expect(request.receiveTimeout, pageRequestTimeout);
+      }
+    });
+
+    for (final lost in FakeLostAnswer.values) {
+      test('an answer lost by ${lost.name} leaves the result open', () async {
+        instance
+          ..documents = const [FakeDocument(1), FakeDocument(2)]
+          ..loseAnswer = (request) => request.method == 'POST' ? lost : null;
+
+        final open = throwsA(isA<PageAnswerLost>());
+        await expectLater(
+          repository().mergeDocuments([1, 2], deleteOriginals: false),
+          open,
+        );
+        await expectLater(
+          repository().splitPages(1, const [
+            [PageEdit(1)],
+            [PageEdit(2)],
+          ], deleteOriginal: false),
+          open,
+        );
+        await expectLater(repository().editPages(1, const [PageEdit(1)]), open);
+        await expectLater(
+          repository().undo(1, const PageEditStored(previousVersion: 2)),
+          open,
+        );
+      });
+    }
+
+    test('a gateway that gave up waiting leaves the result open', () async {
+      for (final status in [502, 504, 520, 522, 524]) {
+        instance.failRequest = (_) => status;
+        await expectLater(
+          repository().mergeDocuments([1, 2], deleteOriginals: false),
+          throwsA(isA<PageAnswerLost>()),
+        );
+      }
+    });
+
+    test('without a connection nothing was sent', () async {
+      for (final (failure, error) in [
+        (FakeNetworkFailure.unreachable, isA<UnreachableError>()),
+        (FakeNetworkFailure.timeout, isA<TimeoutError>()),
+      ]) {
+        instance.networkFailure = failure;
+        await expectLater(
+          repository().mergeDocuments([1, 2], deleteOriginals: false),
+          throwsA(error),
+        );
+      }
+    });
+
+    test('no answer before the change is sent is a plain failure', () async {
+      instance.loseAnswer = (request) =>
+          request.method == 'GET' ? FakeLostAnswer.timeout : null;
+
+      await expectLater(
+        repository().editPages(1, const [PageEdit(1)]),
+        throwsA(isA<TimeoutError>()),
+      );
+      expect(instance.pageEditRequests, isEmpty);
+    });
+
+    test('no answer to turning pages before a split may leave the original '
+        'changed', () async {
+      instance.loseAnswer = (request) =>
+          request.path.endsWith('/pages') ? FakeLostAnswer.timeout : null;
+
+      await expectLater(
+        repository().splitPages(1, const [
+          [PageEdit(1, rotate: 90)],
+          [PageEdit(2)],
+        ], deleteOriginal: false),
+        throwsA(
+          isA<PageSplitOriginalChanged>().having(
+            (e) => e.cause,
+            'cause',
+            isA<PageAnswerLost>(),
+          ),
+        ),
+      );
+      expect(instance.splitRequests, isEmpty);
+    });
+
     test('loads the file from the Instance, not from the cache', () async {
       cache.entries[DocumentBinaryCache.fileKey(1)] = FakeInstance.avatarBytes;
       cache.entries[DocumentBinaryCache.thumbnailKey(1)] =
@@ -664,6 +762,38 @@ void main() {
       await repository().mergeDocuments([1, 2], deleteOriginals: false);
       expect(ngx.merges, hasLength(1));
     });
+
+    for (final version in ['3.0.0', '2.20.0']) {
+      test('$version: a lost answer leaves the result open', () async {
+        connect(version: version);
+        ngx
+          ..documents = [
+            FakeNgxDocument(id: 1, title: 'Scan', pageCount: 3, owner: 3),
+            FakeNgxDocument(id: 2, title: 'Letter', owner: 3),
+          ]
+          ..loseAnswer = (request) =>
+              request.method == 'POST' ? FakeLostAnswer.timeout : null;
+
+        final open = throwsA(isA<PageAnswerLost>());
+        await expectLater(
+          repository().mergeDocuments([1, 2], deleteOriginals: false),
+          open,
+        );
+        await expectLater(
+          repository().splitPages(1, const [
+            [PageEdit(1)],
+            [PageEdit(2)],
+          ], deleteOriginal: false),
+          open,
+        );
+        await expectLater(repository().editPages(1, const [PageEdit(1)]), open);
+        final posts = ngx.requests.where((r) => r.method == 'POST');
+        expect(posts, hasLength(3));
+        for (final request in posts) {
+          expect(request.receiveTimeout, pageRequestTimeout);
+        }
+      });
+    }
 
     test('has no Undo', () {
       connect(version: '3.0.0');

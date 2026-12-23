@@ -4,12 +4,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/app_messenger.dart';
+import '../../../core/connection/connection_controller.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/logging/log_redaction.dart';
 import '../data/document_pages_repository.dart';
 import 'document_detail_controller.dart';
 import 'document_invalidation.dart';
+import 'document_selection.dart';
 import 'pinned_documents_controller.dart';
 
 /// The file whose pages the editor shows, read from the Instance each time
@@ -65,6 +67,12 @@ final class PageEditSaveQueued extends PageEditSaveOutcome {
   const PageEditSaveQueued();
 }
 
+/// The Instance did not answer: it may have saved the pages, or still do
+/// so. The Document is refreshed once it changed.
+final class PageEditSaveUnknown extends PageEditSaveOutcome {
+  const PageEditSaveUnknown();
+}
+
 /// Not saved: [error] says why. Nothing changed on the Instance.
 final class PageEditSaveFailed extends PageEditSaveOutcome {
   const PageEditSaveFailed(this.error);
@@ -91,12 +99,32 @@ final class PageSplitProcessing extends PageSplitOutcome {
   const PageSplitProcessing();
 }
 
+/// The Instance did not answer: it may have split the Document, or still
+/// do so. The views of Documents were refreshed. With
+/// [originalMayHaveChanged] the original may also be left with the edited
+/// pages.
+final class PageSplitUnknown extends PageSplitOutcome {
+  const PageSplitUnknown({this.originalMayHaveChanged = false});
+
+  final bool originalMayHaveChanged;
+}
+
+/// Not split: the Instance did not answer when it was to give the original
+/// the edited pages first, and may have done so.
+final class PageSplitPagesUnknown extends PageSplitOutcome {
+  const PageSplitPagesUnknown();
+}
+
 /// Not split: [error] says why.
 final class PageSplitFailed extends PageSplitOutcome {
   const PageSplitFailed(this.error);
 
   final Object error;
 }
+
+/// What undoing edited pages came to. [unknown]: the Instance did not
+/// answer, so it may have undone them.
+enum PageEditUndoOutcome { undone, failed, unknown }
 
 /// How long to wait between two checks of an edit the Instance processes.
 final pageEditCheckIntervalProvider = Provider<Duration>(
@@ -106,6 +134,16 @@ final pageEditCheckIntervalProvider = Provider<Duration>(
 /// After this many checks the app stops waiting for the Instance and shows
 /// the Document as it is then (about five minutes at the usual interval).
 const pageEditMaxChecks = 150;
+
+/// How long to wait between two checks whether a Document changed after
+/// all, once the answer to an edit was lost.
+final pageEditLostCheckIntervalProvider = Provider<Duration>(
+  (ref) => const Duration(seconds: 10),
+);
+
+/// After this many of those checks (about five minutes) the app stops
+/// looking.
+const pageEditLostMaxChecks = 30;
 
 /// How [queued] on Document [documentId] ended, checked every
 /// [pageEditCheckIntervalProvider] for at most [pageEditMaxChecks] times
@@ -144,6 +182,9 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
 
   final int documentId;
 
+  /// Counts the edits, so [_watchAfterLostAnswer] ends with the next one.
+  int _edits = 0;
+
   @override
   PageEditPhase build() => PageEditPhase.idle;
 
@@ -164,6 +205,8 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
       return PageEditSaveFailed(StateError('Already saving'));
     }
     final keep = ref.keepAlive();
+    final account = ref.read(activeAccountIdProvider);
+    _edits++;
     state = PageEditPhase.saving;
     final PageEditResult result;
     try {
@@ -172,6 +215,12 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
         pages,
         revision: revision,
       );
+    } on PageAnswerLost catch (error) {
+      _log('No answer to editing pages', error.cause);
+      _watchAfterLostAnswer(account, revision);
+      if (ref.mounted) state = PageEditPhase.idle;
+      keep.close();
+      return const PageEditSaveUnknown();
     } catch (error) {
       if (ref.mounted) state = PageEditPhase.idle;
       keep.close();
@@ -179,13 +228,15 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
     }
     switch (result) {
       case PageEditStored():
-        await _showEdited(repository);
+        await _showEdited(repository, account);
         if (ref.mounted) state = PageEditPhase.idle;
         keep.close();
         return PageEditSaveStored(result);
       case PageEditQueued():
         state = PageEditPhase.processing;
-        unawaited(_follow(repository, result).whenComplete(keep.close));
+        unawaited(
+          _follow(repository, account, result).whenComplete(keep.close),
+        );
         return const PageEditSaveQueued();
     }
   }
@@ -206,6 +257,8 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
       return PageSplitFailed(StateError('Already saving'));
     }
     final keep = ref.keepAlive();
+    final account = ref.read(activeAccountIdProvider);
+    _edits++;
     state = PageEditPhase.saving;
     final PageSplitResult result;
     try {
@@ -216,12 +269,27 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
         revision: revision,
       );
     } on PageSplitOriginalChanged catch (error) {
-      // The original was left with the turned pages.
-      await _showEdited(repository);
-      _reloadEditor();
+      final cause = error.cause;
+      if (cause is PageAnswerLost) {
+        // The original may have been left with the turned pages.
+        _log('No answer to splitting the Document', cause.cause);
+        _watchAfterLostAnswer(account, revision);
+      } else {
+        await _showEdited(repository, account);
+        _reloadEditor();
+      }
       if (ref.mounted) state = PageEditPhase.idle;
       keep.close();
-      return PageSplitFailed(error.cause);
+      if (cause is! PageAnswerLost) return PageSplitFailed(cause);
+      return error.splitSent
+          ? const PageSplitUnknown(originalMayHaveChanged: true)
+          : const PageSplitPagesUnknown();
+    } on PageAnswerLost catch (error) {
+      _log('No answer to splitting the Document', error.cause);
+      if (_isActive(account)) _showSplitUnknown(deleteOriginal: deleteOriginal);
+      if (ref.mounted) state = PageEditPhase.idle;
+      keep.close();
+      return const PageSplitUnknown();
     } catch (error) {
       // Nothing changed on the Instance: the file on the device stays.
       if (ref.mounted) state = PageEditPhase.idle;
@@ -231,7 +299,7 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
     switch (result) {
       case PageSplitStored(:final documents, :final originalChanged):
         _showSplit(deleteOriginal: deleteOriginal);
-        if (originalChanged) await _showEdited(repository);
+        if (originalChanged) await _showEdited(repository, account);
         if (ref.mounted) state = PageEditPhase.idle;
         keep.close();
         return PageSplitDone(documents);
@@ -257,20 +325,27 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
   }
 
   /// Makes the version current again that was current before [stored].
-  /// True when it did.
-  Future<bool> undo(PageEditStored stored) async {
+  Future<PageEditUndoOutcome> undo(PageEditStored stored) async {
     final repository = ref.read(documentPagesRepositoryProvider);
-    if (repository == null || state != PageEditPhase.idle) return false;
+    if (repository == null || state != PageEditPhase.idle) {
+      return PageEditUndoOutcome.failed;
+    }
     final keep = ref.keepAlive();
+    final account = ref.read(activeAccountIdProvider);
+    _edits++;
     state = PageEditPhase.saving;
     try {
       await repository.undo(documentId, stored);
-      await _showEdited(repository);
+      await _showEdited(repository, account);
       _reloadEditor();
-      return true;
+      return PageEditUndoOutcome.undone;
+    } on PageAnswerLost catch (error) {
+      _log('No answer to undoing edited pages', error.cause);
+      _watchAfterLostAnswer(account, null);
+      return PageEditUndoOutcome.unknown;
     } catch (error) {
       _log('Failed to undo editing pages', error);
-      return false;
+      return PageEditUndoOutcome.failed;
     } finally {
       if (ref.mounted) state = PageEditPhase.idle;
       keep.close();
@@ -281,6 +356,7 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
   /// edited Document and tells the user how it went.
   Future<void> _follow(
     DocumentPagesRepository repository,
+    String account,
     PageEditQueued queued,
   ) async {
     final messenger = ref.read(appMessengerProvider);
@@ -288,7 +364,7 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
     if (progress == null) return;
     switch (progress) {
       case PageEditDone():
-        await _showEdited(repository);
+        await _showEdited(repository, account);
         _reloadEditor();
         messenger.show((l10n) => l10n.editPagesSaved);
       case PageEditFailed(:final message):
@@ -300,7 +376,7 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
         );
       case PageEditRunning():
         // Shown as it is now; the edited pages follow once processed.
-        await _showEdited(repository);
+        await _showEdited(repository, account);
         _reloadEditor();
         messenger.show((l10n) => l10n.editPagesStillProcessing);
     }
@@ -343,6 +419,77 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
     if (deleteOriginal) invalidation.documentsRemoved([documentId]);
   }
 
+  /// The Document may be split and in the Trash: its detail and every view
+  /// of Documents show what the Instance holds now. An original that was
+  /// to be trashed is closed, so the Document list shows.
+  void _showSplitUnknown({required bool deleteOriginal}) {
+    ref.read(documentInvalidationProvider).documentsChanged([documentId]);
+    // Reading a selection nobody shows would only create it.
+    if (deleteOriginal &&
+        ref.read(documentSelectionProvider.exists) &&
+        ref.read(documentSelectionProvider) == documentId) {
+      ref.read(documentSelectionProvider.notifier).close();
+    }
+  }
+
+  /// Whether [account], which an edit was made in, is still the active one:
+  /// the same id is another Document in another Account.
+  bool _isActive(String account) =>
+      ref.mounted && ref.read(activeAccountIdProvider) == account;
+
+  /// After a lost answer: refreshes the views of Documents now and, in the
+  /// background, the Document's file each time the Instance holds another
+  /// one than [revision]. Until then the file on the device is still the
+  /// right one and stays, also offline. With [revision] null the file is
+  /// read once in any case. Ends with the next edit, an Account switch or
+  /// after [pageEditLostMaxChecks].
+  void _watchAfterLostAnswer(String account, String? revision) {
+    if (!_isActive(account)) return;
+    ref.read(documentInvalidationProvider).documentsChanged([documentId]);
+    final keep = ref.keepAlive();
+    unawaited(_watch(account, revision).whenComplete(keep.close));
+  }
+
+  Future<void> _watch(String account, String? revision) async {
+    final edit = _edits;
+    bool current() => _isActive(account) && _edits == edit;
+    final interval = ref.read(pageEditLostCheckIntervalProvider);
+    var known = revision;
+    for (var check = 0; check < pageEditLostMaxChecks; check++) {
+      if (check > 0) await _wait(interval);
+      if (!current()) return;
+      final repository = ref.read(documentPagesRepositoryProvider);
+      if (repository == null) continue;
+      final String? now;
+      try {
+        now = await repository.readRevision(documentId);
+      } on NotFoundError {
+        // In the Trash.
+        return;
+      } on Object {
+        // Without a connection, for example: check again.
+        continue;
+      }
+      if (!current()) return;
+      if (now == null || now == known) continue;
+      known = now;
+      await _showEdited(repository, account);
+      _reloadEditor();
+    }
+  }
+
+  /// Waits [duration]; ends early once the controller is disposed.
+  Future<void> _wait(Duration duration) async {
+    final done = Completer<void>();
+    final timer = Timer(duration, done.complete);
+    final removeListener = ref.onDispose(() {
+      timer.cancel();
+      if (!done.isCompleted) done.complete();
+    });
+    await done.future;
+    removeListener();
+  }
+
   Future<PageEditProgress?> _progressOf(
     DocumentPagesRepository repository,
     PageEditQueued queued,
@@ -362,10 +509,14 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
   /// Reads the file again and refreshes every view of the Document, a
   /// pinned Document's offline copy included: replaced by the file just
   /// read, or dropped when it could not be read, so the old pages are not
-  /// shown (or edited) again.
-  Future<void> _showEdited(DocumentPagesRepository repository) async {
+  /// shown (or edited) again. Leaves the views and offline copies alone
+  /// once [account] is no longer the active one.
+  Future<void> _showEdited(
+    DocumentPagesRepository repository,
+    String account,
+  ) async {
     final file = await repository.refreshFiles(documentId);
-    if (!ref.mounted) return;
+    if (!_isActive(account)) return;
     ref.read(documentInvalidationProvider).documentFileChanged(documentId);
     final pinned = ref.read(pinnedDocumentProvider(documentId));
     if (pinned == null) return;

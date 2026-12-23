@@ -170,6 +170,8 @@ class InstanceTransport {
   /// A JSON request: [body] sent as JSON, the decoded JSON answer
   /// returned. A [quiet] request does not announce its errors; without
   /// [announcePermissionErrors] they reach the error listener only.
+  /// [receiveTimeout] is how long to wait for the answer when the usual
+  /// timeout is too short.
   Future<Object?> send(
     String method,
     String path, {
@@ -177,9 +179,17 @@ class InstanceTransport {
     Object? body,
     bool quiet = false,
     bool announcePermissionErrors = true,
+    Duration? receiveTimeout,
   }) => guard(
-    () async =>
-        checkedJson(await call<String>(method, path, query: query, body: body)),
+    () async => checkedJson(
+      await call<String>(
+        method,
+        path,
+        query: query,
+        body: body,
+        receiveTimeout: receiveTimeout,
+      ),
+    ),
     method: method,
     path: path,
     quiet: quiet,

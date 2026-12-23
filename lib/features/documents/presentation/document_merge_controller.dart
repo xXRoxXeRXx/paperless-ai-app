@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/app_messenger.dart';
+import '../../../core/connection/connection_controller.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/logging/log_redaction.dart';
 import '../data/document_pages_repository.dart';
@@ -26,6 +27,12 @@ final class MergeDone extends MergeOutcome {
 /// the Instance named one and tells the outcome through the [AppMessenger].
 final class MergeProcessing extends MergeOutcome {
   const MergeProcessing();
+}
+
+/// The Instance did not answer: it may have merged the Documents, or still
+/// do so. The views of Documents were refreshed.
+final class MergeUnknown extends MergeOutcome {
+  const MergeUnknown();
 }
 
 /// Not merged: [error] says why.
@@ -54,6 +61,7 @@ class DocumentMergeController extends Notifier<bool> {
     if (repository == null) return MergeFailed(StateError('Not connected'));
     if (state) return MergeFailed(StateError('Already merging'));
     final keep = ref.keepAlive();
+    final account = ref.read(activeAccountIdProvider);
     state = true;
     final PageMergeResult result;
     try {
@@ -62,6 +70,16 @@ class DocumentMergeController extends Notifier<bool> {
         title: title,
         deleteOriginals: deleteOriginals,
       );
+    } on PageAnswerLost catch (error) {
+      _log('No answer to merging', error.cause);
+      // The originals may be in the Trash. In another Account the ids are
+      // other Documents.
+      if (ref.read(activeAccountIdProvider) == account) {
+        ref.read(documentInvalidationProvider).documentsChanged(ids);
+      }
+      if (ref.mounted) state = false;
+      keep.close();
+      return const MergeUnknown();
     } catch (error) {
       if (ref.mounted) state = false;
       keep.close();

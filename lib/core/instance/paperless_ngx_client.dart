@@ -186,9 +186,20 @@ class PaperlessNgxClient {
   }
 
   /// `POST` a JSON body. Returns the decoded body. See [getJson] for
-  /// [quiet].
-  Future<Object?> postJson(String path, Object? body, {bool quiet = false}) =>
-      _transport.send('POST', path, body: body, quiet: quiet);
+  /// [quiet]. [receiveTimeout] replaces the usual timeout for an answer
+  /// that takes longer.
+  Future<Object?> postJson(
+    String path,
+    Object? body, {
+    bool quiet = false,
+    Duration? receiveTimeout,
+  }) => _transport.send(
+    'POST',
+    path,
+    body: body,
+    quiet: quiet,
+    receiveTimeout: receiveTimeout,
+  );
 
   /// How long the Instance may stay silent while it answers a chat
   /// question. It sends no keep-alive, and a language model on a home

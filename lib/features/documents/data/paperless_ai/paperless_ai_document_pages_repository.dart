@@ -20,6 +20,11 @@ class PaperlessAiDocumentPagesRepository implements DocumentPagesRepository {
   final InstanceClient _client;
   final AppCache _cache;
 
+  /// `POST`s a change to Documents; see [sendPageRequest].
+  Future<Object?> _post(String path, Object? body) => sendPageRequest(
+    () => _client.postJson(path, body, receiveTimeout: pageRequestTimeout),
+  );
+
   /// `GET /api/documents/<id>/file`; the revision is the `current_version`
   /// of `GET /api/documents/<id>`, read first: a change between the two
   /// is then found when saving.
@@ -36,6 +41,10 @@ class PaperlessAiDocumentPagesRepository implements DocumentPagesRepository {
       revision: version?.toString(),
     );
   }
+
+  @override
+  Future<String?> readRevision(int documentId) async =>
+      (await _currentVersion(documentId))?.toString();
 
   /// `current_version` of the Document; null when the Instance does not
   /// tell.
@@ -61,7 +70,7 @@ class PaperlessAiDocumentPagesRepository implements DocumentPagesRepository {
   }) async {
     final previous = await _currentVersion(documentId);
     _checkRevision(revision, previous);
-    await _client.postJson('/api/documents/$documentId/pages', {
+    await _post('/api/documents/$documentId/pages', {
       'pages': [
         for (final p in pages)
           {'page': p.page, if (p.rotate % 360 != 0) 'rotate': p.rotate % 360},
@@ -89,9 +98,14 @@ class PaperlessAiDocumentPagesRepository implements DocumentPagesRepository {
     PageEditStored? turned;
     final List<List<int>> numbers;
     if (turns) {
-      turned = await editPages(documentId, [
-        for (final part in parts) ...part,
-      ], revision: revision) as PageEditStored;
+      try {
+        turned = await editPages(documentId, [
+          for (final part in parts) ...part,
+        ], revision: revision) as PageEditStored;
+      } on PageAnswerLost catch (error) {
+        // Not split, but the pages may have been saved.
+        throw PageSplitOriginalChanged(error, splitSent: false);
+      }
       var next = 1;
       numbers = [
         for (final part in parts) [for (final _ in part) next++],
@@ -106,7 +120,7 @@ class PaperlessAiDocumentPagesRepository implements DocumentPagesRepository {
     }
     final Object? json;
     try {
-      json = await _client.postJson('/api/documents/$documentId/split', {
+      json = await _post('/api/documents/$documentId/split', {
         'parts': numbers,
         'deleteOriginal': deleteOriginal,
       });
@@ -129,11 +143,14 @@ class PaperlessAiDocumentPagesRepository implements DocumentPagesRepository {
   }
 
   /// Makes the version before [stored] current again; false when that
-  /// failed and the Document keeps the edited pages.
+  /// failed and the Document keeps the edited pages. A Document no longer
+  /// there went to the Trash with the split: nothing is left to restore.
   Future<bool> _restore(int documentId, PageEditStored stored) async {
     if (stored.previousVersion == null) return false;
     try {
       await undo(documentId, stored);
+      return true;
+    } on NotFoundError {
       return true;
     } on Object {
       return false;
@@ -151,7 +168,7 @@ class PaperlessAiDocumentPagesRepository implements DocumentPagesRepository {
     required bool deleteOriginals,
   }) async {
     final trimmed = title?.trim();
-    final json = await _client.postJson('/api/documents/merge', {
+    final json = await _post('/api/documents/merge', {
       'ids': ids,
       if (trimmed != null && trimmed.isNotEmpty) 'title': trimmed,
       'deleteOriginals': deleteOriginals,
@@ -174,7 +191,7 @@ class PaperlessAiDocumentPagesRepository implements DocumentPagesRepository {
   Future<void> undo(int documentId, PageEditStored stored) async {
     final version = stored.previousVersion;
     if (version == null) throw StateError('No version to go back to');
-    await _client.postJson(
+    await _post(
       '/api/documents/$documentId/versions/$version/activate',
       const <String, Object?>{},
     );

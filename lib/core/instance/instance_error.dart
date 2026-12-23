@@ -94,9 +94,13 @@ final class ClientCertificateRequiredError extends InstanceError {
   final String? cause;
 }
 
-/// DNS lookup or TCP connection failed.
+/// DNS lookup or TCP connection failed, or the connection was lost.
 final class UnreachableError extends InstanceError {
-  const UnreachableError({this.cause});
+  const UnreachableError({this.cause, this.requestSent = true});
+
+  /// False when no connection was made, so the Instance got nothing;
+  /// otherwise it may have received the request and acted on it.
+  final bool requestSent;
 
   /// What went wrong underneath (exception type and text), for the log only.
   final String? cause;
@@ -112,7 +116,10 @@ final class CertificateError extends InstanceError {
 
 /// The Instance did not answer in time.
 final class TimeoutError extends InstanceError {
-  const TimeoutError();
+  const TimeoutError({this.requestSent = true});
+
+  /// See [UnreachableError.requestSent].
+  final bool requestSent;
 }
 
 /// HTTP 401: the API Key is invalid, expired or revoked. The Instance does

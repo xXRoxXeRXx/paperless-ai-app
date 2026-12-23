@@ -21,6 +21,11 @@ class PaperlessNgxDocumentPagesRepository implements DocumentPagesRepository {
   final PaperlessNgxClient _client;
   final AppCache _cache;
 
+  /// `POST`s a change to Documents; see [sendPageRequest].
+  Future<Object?> _post(String path, Object? body) => sendPageRequest(
+    () => _client.postJson(path, body, receiveTimeout: pageRequestTimeout),
+  );
+
   /// `GET /api/documents/<id>/download/`; the revision is made of the
   /// checksums of `GET /api/documents/<id>/metadata/`, read first: a
   /// change between the two is then found when saving.
@@ -39,6 +44,10 @@ class PaperlessNgxDocumentPagesRepository implements DocumentPagesRepository {
       revision: _revisionOf(checksums),
     );
   }
+
+  @override
+  Future<String?> readRevision(int documentId) async =>
+      _revisionOf(await _checksums(documentId));
 
   /// Names the original and the archived PDF; null when the Instance told
   /// no checksum.
@@ -75,7 +84,7 @@ class PaperlessNgxDocumentPagesRepository implements DocumentPagesRepository {
       if (revision != null) {
         _checkRevision(revision, await _checksums(documentId));
       }
-      final json = await _client.postJson('/api/documents/edit_pdf/', {
+      final json = await _post('/api/documents/edit_pdf/', {
         'documents': [documentId],
         'operations': operations,
         'update_document': true,
@@ -84,7 +93,7 @@ class PaperlessNgxDocumentPagesRepository implements DocumentPagesRepository {
     }
     final checksums = await _checksums(documentId);
     _checkRevision(revision, checksums);
-    final json = await _client.postJson('/api/documents/bulk_edit/', {
+    final json = await _post('/api/documents/bulk_edit/', {
       'documents': [documentId],
       'method': 'edit_pdf',
       'parameters': {'operations': operations, 'update_document': true},
@@ -127,12 +136,12 @@ class PaperlessNgxDocumentPagesRepository implements DocumentPagesRepository {
     };
     final Object? json;
     if (_client.apiVersion >= paperlessNgxNewestApiVersion) {
-      json = await _client.postJson('/api/documents/edit_pdf/', {
+      json = await _post('/api/documents/edit_pdf/', {
         'documents': [documentId],
         ...values,
       });
     } else {
-      json = await _client.postJson('/api/documents/bulk_edit/', {
+      json = await _post('/api/documents/bulk_edit/', {
         'documents': [documentId],
         'method': 'edit_pdf',
         'parameters': values,
@@ -159,12 +168,12 @@ class PaperlessNgxDocumentPagesRepository implements DocumentPagesRepository {
     };
     final Object? json;
     if (_client.apiVersion >= paperlessNgxNewestApiVersion) {
-      json = await _client.postJson('/api/documents/merge/', {
+      json = await _post('/api/documents/merge/', {
         'documents': ids,
         ...values,
       });
     } else {
-      json = await _client.postJson('/api/documents/bulk_edit/', {
+      json = await _post('/api/documents/bulk_edit/', {
         'documents': ids,
         'method': 'merge',
         'parameters': values,

@@ -73,6 +73,29 @@ final class _StatusUploadFailure extends FakeUploadFailure {
 /// the same way dio's real IO adapter throws them.
 enum FakeNetworkFailure { unreachable, certificate, timeout }
 
+/// How the answer to a request gets lost after a fake Instance acted on it.
+enum FakeLostAnswer {
+  /// None comes in time.
+  timeout,
+
+  /// The connection closes before it.
+  connection;
+
+  Never lose(RequestOptions options) => throw switch (this) {
+    timeout => DioException.receiveTimeout(
+      timeout: options.receiveTimeout ?? Duration.zero,
+      requestOptions: options,
+    ),
+    connection => DioException.connectionError(
+      requestOptions: options,
+      reason: 'Connection closed before full header was received',
+      error: const HttpException(
+        'Connection closed before full header was received',
+      ),
+    ),
+  };
+}
+
 /// An in-memory Paperless-AI Instance behind dio's [HttpClientAdapter]
 /// seam. It reproduces the v4.5 HTTP contract documented for spec #1
 /// (auth order, error bodies, `/api/session`, scope checks, rate limit).
@@ -173,6 +196,10 @@ class FakeInstance extends _FakeInstanceBase
   /// 500) to answer [request] with, or null to answer it normally. Runs
   /// after auth and scope checks.
   int? Function(RequestOptions request)? failRequest;
+
+  /// Lets a test lose the answer to [request], which the Instance handled:
+  /// return how, or null to deliver it.
+  FakeLostAnswer? Function(RequestOptions request)? loseAnswer;
 
   /// Lets a test hold single answers, like a page still on its way: return
   /// a future to deliver the answer to [request] (made from the Instance's
@@ -299,6 +326,7 @@ class FakeInstance extends _FakeInstanceBase
       return _json(failure, {'error': 'Simulated failure'});
     }
     final answer = await route.handle(this, options, match);
+    loseAnswer?.call(options)?.lose(options);
     await holdRequest?.call(options);
     return answer;
   }

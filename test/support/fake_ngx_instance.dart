@@ -9,7 +9,8 @@ import 'package:dio/dio.dart';
 import 'package:paperless_ai/core/instance/paperless_ngx_sso.dart'
     show ssoRedirectUri;
 
-import 'fake_instance.dart' show FakeNetworkFailure, FakeUploadFailure;
+import 'fake_instance.dart'
+    show FakeLostAnswer, FakeNetworkFailure, FakeUploadFailure;
 
 export 'fake_instance.dart' show FakeNetworkFailure;
 
@@ -460,6 +461,10 @@ class FakeNgxInstance implements HttpClientAdapter {
   /// after auth and permission checks.
   int? Function(RequestOptions request)? failRequest;
 
+  /// Lets a test lose the answer to [request], which the Instance handled:
+  /// return how, or null to deliver it.
+  FakeLostAnswer? Function(RequestOptions request)? loseAnswer;
+
   /// Every request the app sent, in order, those to the identity
   /// provider at [idpBaseUrl] included.
   final List<RequestOptions> requests = [];
@@ -692,6 +697,7 @@ class FakeNgxInstance implements HttpClientAdapter {
       return _json(status, {'detail': 'Simulated failure'});
     }
     final answer = await handler.handle(this, options, match, user);
+    loseAnswer?.call(options)?.lose(options);
     return _withVersionHeaders(answer);
   }
 

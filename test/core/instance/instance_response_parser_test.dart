@@ -257,6 +257,45 @@ void main() {
         );
       },
     );
+
+    test('tells whether the Instance may have received the request', () {
+      bool sent(DioExceptionType type, [Object? error]) =>
+          switch (mapDioException(
+            DioException(requestOptions: options, type: type, error: error),
+          )) {
+            TimeoutError(:final requestSent) ||
+            UnreachableError(:final requestSent) => requestSent,
+            final other => fail('$other'),
+          };
+
+      expect(sent(DioExceptionType.connectionTimeout), isFalse);
+      expect(
+        sent(
+          DioExceptionType.connectionError,
+          const SocketException('Failed host lookup'),
+        ),
+        isFalse,
+      );
+      expect(sent(DioExceptionType.sendTimeout), isTrue);
+      expect(sent(DioExceptionType.receiveTimeout), isTrue);
+      expect(
+        sent(
+          DioExceptionType.connectionError,
+          const HttpException(
+            'Connection closed before full header was received',
+          ),
+        ),
+        isTrue,
+      );
+      // The connection broke while waiting for the answer.
+      expect(
+        sent(
+          DioExceptionType.unknown,
+          const SocketException('Connection reset by peer'),
+        ),
+        isTrue,
+      );
+    });
   });
 
   group('a server asking for a client certificate', () {

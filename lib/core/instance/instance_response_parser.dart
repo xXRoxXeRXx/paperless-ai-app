@@ -161,10 +161,16 @@ InstanceError mapDioException(DioException e) {
     return CertificateError(cause: description);
   }
   return switch (e.type) {
-    DioExceptionType.connectionTimeout ||
+    DioExceptionType.connectionTimeout => const TimeoutError(
+      requestSent: false,
+    ),
     DioExceptionType.sendTimeout ||
     DioExceptionType.receiveTimeout => const TimeoutError(),
     DioExceptionType.badCertificate => CertificateError(cause: description),
+    // Dio's adapter gives a SocketException this type only while it
+    // connects; a connection lost later has another type or cause.
+    DioExceptionType.connectionError when cause is SocketException =>
+      UnreachableError(cause: description, requestSent: false),
     _ => UnreachableError(cause: description),
   };
 }

@@ -183,9 +183,20 @@ class InstanceClient {
   );
 
   /// `POST` a JSON body. Returns the decoded body. See [getJson] for
-  /// [quiet].
-  Future<Object?> postJson(String path, Object? body, {bool quiet = false}) =>
-      _transport.send('POST', path, body: body, quiet: quiet);
+  /// [quiet]. [receiveTimeout] replaces the usual timeout for an answer
+  /// that takes longer.
+  Future<Object?> postJson(
+    String path,
+    Object? body, {
+    bool quiet = false,
+    Duration? receiveTimeout,
+  }) => _transport.send(
+    'POST',
+    path,
+    body: body,
+    quiet: quiet,
+    receiveTimeout: receiveTimeout,
+  );
 
   /// `PATCH` a JSON body. Returns the decoded body. See [getJson] for
   /// [quiet].

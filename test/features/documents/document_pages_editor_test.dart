@@ -271,6 +271,51 @@ void main() {
       expect(find.text('Pages restored'), findsOneWidget);
     });
 
+    testWidgets('no answer to saving leaves the editor and says that the '
+        'result is unknown', (tester) async {
+      final instance = _paperlessAi()
+        ..loseAnswer = (request) =>
+            request.path.endsWith('/pages') ? FakeLostAnswer.connection : null;
+      await _openDocument(tester, instance: instance, title: 'Scan');
+      await _openEditor(tester);
+      await _turnRight(tester, 1);
+      instance.requests.clear();
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DocumentPagesEditorScreen), findsNothing);
+      expect(
+        find.textContaining('The pages may still have changed'),
+        findsOneWidget,
+      );
+      // The Document is read again.
+      expect(
+        instance.requests.map((r) => '${r.method} ${r.uri.path}'),
+        contains('GET /api/documents/1/file'),
+      );
+    });
+
+    testWidgets('no answer to Undo says that the result is unknown', (
+      tester,
+    ) async {
+      final instance = _paperlessAi()
+        ..loseAnswer = (request) =>
+            request.path.endsWith('/activate') ? FakeLostAnswer.timeout : null;
+      await _openDocument(tester, instance: instance, title: 'Scan');
+      await _openEditor(tester);
+      await _turnRight(tester, 1);
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Could not undo the change'), findsNothing);
+      expect(
+        find.textContaining('The pages may still have changed'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('a pinned Document keeps the edited file offline', (
       tester,
     ) async {
@@ -808,6 +853,57 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets('a split without an answer is not called failed and shows '
+        'what the Instance holds', (tester) async {
+      final instance = _paperlessAi()
+        ..loseAnswer = (request) =>
+            request.path.endsWith('/split') ? FakeLostAnswer.timeout : null;
+      await _openDocument(tester, instance: instance, title: 'Scan');
+      await _openEditor(tester);
+      await _pageAction(tester, 2, 'Split before this page');
+      await openSplitSheet(tester);
+      await tester.tap(find.text('Move the original to the Trash'));
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet(find.widgetWithText(FilledButton, 'Split')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DocumentPagesEditorScreen), findsNothing);
+      expect(
+        find.textContaining('It may still split the Document'),
+        findsOneWidget,
+      );
+      // It did split: the list shows the parts, not the original.
+      expect(find.text('Scan (1/2)'), findsOneWidget);
+      expect(find.text('Scan (2/2)'), findsOneWidget);
+      expect(find.text('Scan'), findsNothing);
+      expect(instance.splitRequests, hasLength(1));
+    });
+
+    testWidgets('no answer to turning pages before a split goes back to the '
+        'original', (tester) async {
+      final instance = _paperlessAi()
+        ..loseAnswer = (request) =>
+            request.path.endsWith('/pages') ? FakeLostAnswer.timeout : null;
+      await _openDocument(tester, instance: instance, title: 'Scan');
+      await _openEditor(tester);
+      await _turnRight(tester, 1);
+      await _pageAction(tester, 2, 'Split before this page');
+      await openSplitSheet(tester);
+      await tester.tap(find.text('Move the original to the Trash'));
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet(find.widgetWithText(FilledButton, 'Split')));
+      await tester.pumpAndSettle();
+
+      expect(instance.splitRequests, isEmpty);
+      expect(find.byType(DocumentPagesEditorScreen), findsNothing);
+      expect(
+        find.textContaining('The pages may still have changed'),
+        findsOneWidget,
+      );
+      // The Document is still open.
+      expect(find.byTooltip('More actions'), findsOneWidget);
     });
 
     testWidgets('cancelling the sheet splits nothing', (tester) async {

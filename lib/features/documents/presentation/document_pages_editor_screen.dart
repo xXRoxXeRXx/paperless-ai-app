@@ -276,13 +276,16 @@ class _DocumentPagesEditorScreenState
           actionLabel: canUndo ? (l10n) => l10n.editPagesUndo : null,
           onAction: canUndo
               ? () async {
-                  final undone = await container
+                  final outcome = await container
                       .read(documentPageEditProvider(documentId).notifier)
                       .undo(stored);
                   messenger.show(
-                    (l10n) => undone
-                        ? l10n.editPagesUndone
-                        : l10n.editPagesUndoFailed,
+                    (l10n) => switch (outcome) {
+                      PageEditUndoOutcome.undone => l10n.editPagesUndone,
+                      PageEditUndoOutcome.failed => l10n.editPagesUndoFailed,
+                      PageEditUndoOutcome.unknown =>
+                        l10n.editPagesOutcomeUnknown,
+                    },
                   );
                 }
               : null,
@@ -290,6 +293,10 @@ class _DocumentPagesEditorScreenState
       case PageEditSaveQueued():
         _leaveSaved();
         messenger.show((l10n) => l10n.editPagesProcessing);
+      case PageEditSaveUnknown():
+        // Saving again could edit pages already edited.
+        _leaveSaved();
+        messenger.show((l10n) => l10n.editPagesOutcomeUnknown);
       case PageEditSaveFailed(:final error):
         showAppSnackBar(
           localMessenger,
@@ -346,6 +353,17 @@ class _DocumentPagesEditorScreenState
       case PageSplitProcessing():
         _leaveAfterSplit(deleteOriginal: deleteOriginal);
         messenger.show((l10n) => l10n.editPagesSplitProcessing);
+      case PageSplitPagesUnknown():
+        _leaveSaved();
+        messenger.show((l10n) => l10n.editPagesOutcomeUnknown);
+      case PageSplitUnknown(originalMayHaveChanged: true):
+        // Back to the original, which is to be checked too.
+        _leaveSaved();
+        messenger.show((l10n) => l10n.editPagesSplitOriginalOutcomeUnknown);
+      case PageSplitUnknown():
+        // Splitting again could make the new Documents twice.
+        _leaveAfterSplit(deleteOriginal: deleteOriginal);
+        messenger.show((l10n) => l10n.editPagesSplitOutcomeUnknown);
       case PageSplitFailed(:final error):
         showAppSnackBar(
           localMessenger,
