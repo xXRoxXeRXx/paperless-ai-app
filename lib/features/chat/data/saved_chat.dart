@@ -73,6 +73,10 @@ final class DocumentChatKey extends ChatKey {
 }
 
 /// A past Archive Chat or Document Chat, as kept on the device.
+///
+/// [encode] and [decode] define the record format. It belongs to the app
+/// alone and has nothing to do with how an Instance writes its answers.
+/// Records of earlier versions must stay readable, so keep its keys.
 @immutable
 class SavedChat {
   const SavedChat({
@@ -104,7 +108,7 @@ class SavedChat {
           'text': m.text,
           if (m.role == ChatRole.assistant) 'state': m.state.name,
           if (m.sources.isNotEmpty)
-            'sources': [for (final s in m.sources) s.toJson()],
+            'sources': [for (final s in m.sources) _encodeSource(s)],
         },
     ],
   });
@@ -145,8 +149,54 @@ class SavedChat {
           : AnswerState.complete,
       sources: [
         if (sources is List)
-          for (final s in sources) ?ChatSource.tryParse(s),
+          for (final s in sources) ?_decodeSource(s),
       ],
+    );
+  }
+
+  static Map<String, Object?> _encodeSource(ChatSource source) => {
+    'n': source.number,
+    'documentId': source.documentId,
+    'title': source.title,
+    'correspondent': ?source.correspondent,
+    'documentType': ?source.documentType,
+    'created': ?source.created?.toIso8601String(),
+    'tags': source.tags,
+    'snippet': source.snippet,
+    'score': source.score,
+    'page': ?source.page,
+    if (!source.citedInText) 'citedInText': false,
+  };
+
+  /// Null when [json] lacks a number or Document id.
+  static ChatSource? _decodeSource(Object? json) {
+    if (json is! Map) return null;
+    final number = json['n'];
+    final documentId = json['documentId'];
+    if (number is! int || documentId is! int) return null;
+    String? text(String key) => switch (json[key]) {
+      final String value => value,
+      _ => null,
+    };
+    final tags = json['tags'];
+    return ChatSource(
+      number: number,
+      documentId: documentId,
+      title: text('title') ?? '',
+      correspondent: text('correspondent'),
+      documentType: text('documentType'),
+      created: DateTime.tryParse(text('created') ?? ''),
+      tags: [if (tags is List) ...tags.whereType<String>()],
+      snippet: text('snippet') ?? '',
+      score: switch (json['score']) {
+        final num score => score.toDouble(),
+        _ => 0,
+      },
+      page: switch (json['page']) {
+        final int page when page > 0 => page,
+        _ => null,
+      },
+      citedInText: json['citedInText'] != false,
     );
   }
 }

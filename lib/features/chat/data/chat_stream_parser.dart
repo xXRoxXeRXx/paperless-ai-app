@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'chat_event.dart';
+import 'paperless_ai_chat_json.dart';
 
 /// Turns the text of a server-sent event stream from the Instance into
 /// [ChatEvent]s.
@@ -73,7 +74,7 @@ class _ChatEventSink implements EventSink<String> {
     } on FormatException {
       return;
     }
-    final event = ChatEvent.tryParse(json);
+    final event = parsePaperlessAiChatEvent(json);
     if (event != null) _out.add(event);
   }
 }

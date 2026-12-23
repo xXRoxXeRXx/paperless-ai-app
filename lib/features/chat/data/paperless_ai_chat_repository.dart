@@ -4,6 +4,7 @@ import 'chat_event.dart';
 import 'chat_filters.dart';
 import 'chat_repository.dart';
 import 'chat_stream_parser.dart';
+import 'paperless_ai_chat_json.dart';
 
 /// The chats of a Paperless-AI Instance.
 class PaperlessAiChatRepository implements ChatRepository {
@@ -37,8 +38,8 @@ class PaperlessAiChatRepository implements ChatRepository {
     ChatFilters filters = ChatFilters.none,
   }) => _ask('/api/rag/chat', {
     'question': question,
-    'history': [for (final turn in history) turn.toJson()],
-    if (!filters.isEmpty) 'filters': filters.toJson(),
+    'history': [for (final turn in history) paperlessAiChatTurn(turn)],
+    if (!filters.isEmpty) 'filters': paperlessAiChatFilters(filters),
   });
 
   /// `POST /api/chat/document/:id`. The Instance reports a missing Document
@@ -53,7 +54,7 @@ class PaperlessAiChatRepository implements ChatRepository {
   }) =>
       _ask('/api/chat/document/$documentId', {
         'message': question,
-        'history': [for (final turn in history) turn.toJson()],
+        'history': [for (final turn in history) paperlessAiChatTurn(turn)],
       }).map(
         (event) => switch (event) {
           ChatStreamError(:final message) when _notFound.hasMatch(message) =>
@@ -70,5 +71,7 @@ class PaperlessAiChatRepository implements ChatRepository {
   /// `GET /api/rag/filters`.
   @override
   Future<ChatFilterOptions> filterOptions() async =>
-      ChatFilterOptions.parse(await _client.getJson('/api/rag/filters'));
+      parsePaperlessAiChatFilterOptions(
+        await _client.getJson('/api/rag/filters'),
+      );
 }

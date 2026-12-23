@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/features/chat/data/chat_event.dart';
 import 'package:paperless_ai/features/chat/data/chat_stream_parser.dart';
+import 'package:paperless_ai/features/chat/data/paperless_ai_chat_json.dart';
 
 Future<List<ChatEvent>> _parse(List<String> chunks) =>
     parseChatEvents(Stream.fromIterable(chunks)).toList();
@@ -123,7 +124,7 @@ void main() {
       (' Reading the stars… ', null),
     ]) {
       expect(
-        ChatEvent.tryParse({'type': 'status', 'message': message}),
+        parsePaperlessAiChatEvent({'type': 'status', 'message': message}),
         ChatStatus(message, step: step),
       );
     }
@@ -164,8 +165,7 @@ void main() {
     expect(cancelled, isTrue);
   });
 
-  test('parses optional positive page number from source payload and '
-      'preserves it through toJson', () async {
+  test('parses optional positive page number from source payload', () async {
     final events = await _parse([
       'data: {"type":"sources","sources":['
           '{"n":1,"documentId":10,"title":"A","page":3},'
@@ -178,7 +178,5 @@ void main() {
 
     final sources = (events.single as ChatSources).sources;
     expect(sources.map((s) => s.page), [3, 5, 7, null, null]);
-    expect(ChatSource.tryParse(sources.first.toJson()), sources.first);
-    expect(sources[3].toJson().containsKey('page'), isFalse);
   });
 }

@@ -20,8 +20,6 @@ class ChatTurn {
   final ChatRole role;
   final String content;
 
-  Map<String, Object?> toJson() => {'role': role.name, 'content': content};
-
   @override
   bool operator ==(Object other) =>
       other is ChatTurn && other.role == role && other.content == content;

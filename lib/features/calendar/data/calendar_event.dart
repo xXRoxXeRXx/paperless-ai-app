@@ -1,5 +1,3 @@
-import '../../../core/clock/iso_day.dart';
-
 /// What kind of date a [CalendarEvent] is.
 enum CalendarEventKind {
   appointment,
@@ -10,19 +8,11 @@ enum CalendarEventKind {
 
   /// Something runs out, such as a contract or an ID card.
   expiry,
-  other;
-
-  static CalendarEventKind parse(Object? value) => switch (value) {
-    'appointment' => appointment,
-    'due' => due,
-    'deadline' => deadline,
-    'expiry' => expiry,
-    _ => other,
-  };
+  other,
 }
 
 /// One date the Instance found in a Document: an appointment, a due date
-/// or a deadline. One entry of `GET /api/calendar`.
+/// or a deadline.
 class CalendarEvent {
   const CalendarEvent({
     required this.id,
@@ -33,31 +23,6 @@ class CalendarEvent {
     this.documentTitle,
     this.time,
   });
-
-  /// Returns null when [json] is not a calendar entry.
-  static CalendarEvent? tryParse(Object? json) {
-    if (json is! Map) return null;
-    final id = json['id'];
-    final documentId = json['documentId'];
-    final title = json['title'];
-    final day = tryParseIsoDay(json['date']);
-    if (id is! int || documentId is! int || title is! String || day == null) {
-      return null;
-    }
-    final time = json['time'];
-    final documentTitle = json['documentTitle'];
-    return CalendarEvent(
-      id: id,
-      documentId: documentId,
-      title: title,
-      day: day,
-      kind: CalendarEventKind.parse(json['kind']),
-      time: time is String && time.isNotEmpty ? time : null,
-      documentTitle: documentTitle is String && documentTitle.isNotEmpty
-          ? documentTitle
-          : null,
-    );
-  }
 
   final int id;
   final int documentId;
@@ -85,6 +50,3 @@ int compareCalendarEvents(CalendarEvent a, CalendarEvent b) {
   if (byDay != 0) return byDay;
   return (a.time ?? '').compareTo(b.time ?? '');
 }
-
-/// `YYYY-MM-DD` of the local date [day].
-String calendarDayParameter(DateTime day) => formatIsoDay(day);

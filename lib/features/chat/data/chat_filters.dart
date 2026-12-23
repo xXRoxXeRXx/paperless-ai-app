@@ -40,15 +40,6 @@ class ChatFilters {
         : documentType as String?,
   );
 
-  /// The `filters` object of `POST /api/rag/chat`, with only the set
-  /// filters.
-  Map<String, Object?> toJson() => {
-    if (created.from case final from?) 'from': DayRange.format(from),
-    if (created.to case final to?) 'to': DayRange.format(to),
-    'correspondent': ?correspondent,
-    'documentType': ?documentType,
-  };
-
   @override
   bool operator ==(Object other) =>
       other is ChatFilters &&
@@ -72,19 +63,4 @@ class ChatFilterOptions {
 
   final List<String> correspondents;
   final List<String> documentTypes;
-
-  /// Reads the Instance's answer, skipping anything that is not a name.
-  static ChatFilterOptions parse(Object? json) {
-    List<String> names(Object? list) => [
-      if (list is List)
-        for (final name in list)
-          if (name is String && name.isNotEmpty) name,
-    ];
-    return json is Map
-        ? ChatFilterOptions(
-            correspondents: names(json['correspondents']),
-            documentTypes: names(json['documentTypes']),
-          )
-        : const ChatFilterOptions();
-  }
 }

@@ -48,53 +48,6 @@ class ChatSource {
   bool get hasPreview =>
       snippet.trim().isNotEmpty || correspondent != null || created != null;
 
-  /// Parses one source; null when [json] lacks a marker or document id.
-  static ChatSource? tryParse(Object? json) {
-    if (json is! Map) return null;
-    final number = json['n'];
-    final id = json['documentId'];
-    if (number is! int || id is! int) return null;
-    String? text(String key) =>
-        json[key] is String ? json[key] as String : null;
-    final created = text('created');
-    final tags = json['tags'];
-    final score = json['score'];
-    final rawPage = json['page'] ?? json['pageNumber'] ?? json['page_number'];
-    final page = rawPage is int && rawPage > 0 ? rawPage : null;
-    return ChatSource(
-      number: number,
-      documentId: id,
-      title: text('title') ?? '',
-      correspondent: text('correspondent'),
-      documentType: text('documentType'),
-      created: created == null ? null : DateTime.tryParse(created),
-      tags: [
-        if (tags is List)
-          for (final tag in tags)
-            if (tag is String) tag,
-      ],
-      snippet: text('snippet') ?? '',
-      score: score is num ? score.toDouble() : 0,
-      page: page,
-      citedInText: json['citedInText'] != false,
-    );
-  }
-
-  /// This source in the Instance's form, which [tryParse] reads back.
-  Map<String, Object?> toJson() => {
-    'n': number,
-    'documentId': documentId,
-    'title': title,
-    'correspondent': ?correspondent,
-    'documentType': ?documentType,
-    'created': ?created?.toIso8601String(),
-    'tags': tags,
-    'snippet': snippet,
-    'score': score,
-    'page': ?page,
-    if (!citedInText) 'citedInText': false,
-  };
-
   @override
   bool operator ==(Object other) =>
       other is ChatSource &&
@@ -134,31 +87,6 @@ class ChatSource {
 @immutable
 sealed class ChatEvent {
   const ChatEvent();
-
-  /// The event for one decoded JSON object; null for unknown or malformed
-  /// events, which the app skips.
-  static ChatEvent? tryParse(Object? json) {
-    if (json is! Map) return null;
-    return switch (json['type']) {
-      'delta' => switch (json['text']) {
-        final String text => ChatDelta(text),
-        _ => null,
-      },
-      'status' => switch (json['message']) {
-        final String message => ChatStatus.parse(message),
-        _ => null,
-      },
-      'sources' => ChatSources([
-        if (json['sources'] case final List sources)
-          for (final source in sources) ?ChatSource.tryParse(source),
-      ]),
-      'done' => const ChatDone(),
-      'error' => ChatStreamError(
-        json['message'] is String ? json['message'] as String : '',
-      ),
-      _ => null,
-    };
-  }
 }
 
 /// The next piece of the answer text.
@@ -194,22 +122,6 @@ enum ChatStep {
 /// is replaced by the next status or by the answer text.
 final class ChatStatus extends ChatEvent {
   const ChatStatus(this.message, {this.step});
-
-  /// The status for the English text [message] of the Instance.
-  factory ChatStatus.parse(String message) => ChatStatus(
-    message,
-    step: switch (message.trim()) {
-      'Understanding the question…' ||
-      'Understanding the question...' => ChatStep.understanding,
-      'Searching documents…' || 'Searching documents...' => ChatStep.searching,
-      'Writing answer…' || 'Writing answer...' => ChatStep.writing,
-      'The search index is still empty – indexing has started, please try again in a moment.' =>
-        ChatStep.indexEmpty,
-      'The document is long – using the most relevant passages.' =>
-        ChatStep.documentLong,
-      _ => null,
-    },
-  );
 
   /// The English text as received.
   final String message;
