@@ -724,7 +724,9 @@ void main() {
   test('the Instance Type decides which functions exist at all', () {
     expect(InstanceType.paperlessAi.hasSemanticSearch, isTrue);
     expect(InstanceType.paperlessAi.hasCalendar, isTrue);
+    expect(InstanceType.paperlessAi.chatIsOptional, isFalse);
     expect(InstanceType.paperlessNgx.hasSemanticSearch, isFalse);
     expect(InstanceType.paperlessNgx.hasCalendar, isFalse);
+    expect(InstanceType.paperlessNgx.chatIsOptional, isTrue);
   });
 }

@@ -116,7 +116,7 @@ final shownShellTabsProvider = Provider<List<ShellTab>>((ref) {
       ref.watch(connectedCredentialsProvider.select((c) => c?.instanceType)) ??
       InstanceType.paperlessAi;
   final hasChat =
-      type == InstanceType.paperlessAi ||
+      !type.chatIsOptional ||
       ref.watch(
         connectionControllerProvider.select(
           (c) => switch (c.value) {

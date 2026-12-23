@@ -104,6 +104,11 @@ extension InstanceTypeFunctions on InstanceType {
 
   /// The Calendar of dates found in Documents.
   bool get hasCalendar => this == InstanceType.paperlessAi;
+
+  /// Chat is an optional extra, mostly switched off, so the app offers it
+  /// only once the Capabilities allowed it: Paperless-ngx. On Paperless-AI
+  /// Chat always shows and explains why it is not available.
+  bool get chatIsOptional => this == InstanceType.paperlessNgx;
 }
 
 /// Why selected Documents cannot be merged ([Capabilities.mergeBlocker]).
@@ -796,7 +801,7 @@ class CapabilitiesController extends AsyncNotifier<Capabilities?> {
         .rememberUser(
           accountId,
           capabilities.user,
-          hasChat: capabilities.instanceType == InstanceType.paperlessNgx
+          hasChat: capabilities.instanceType.chatIsOptional
               ? capabilities.archiveChat.isAvailable
               : null,
         );
