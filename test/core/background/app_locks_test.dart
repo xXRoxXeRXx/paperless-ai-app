@@ -154,15 +154,19 @@ void main() {
       final a = locks();
       final b = locks();
       final order = <String>[];
+      final started = Completer<void>();
       final first = Completer<void>();
 
       final one = a.hold('store', () async {
         order.add('one starts');
+        started.complete();
         await first.future;
         order.add('one ends');
       });
-      await Future<void>.delayed(const Duration(milliseconds: 30));
+      // However long a busy machine takes to create the lock file.
+      await started.future;
       final two = b.hold('store', () async => order.add('two'));
+      // Time for a few tries, which must all find the lock held.
       await Future<void>.delayed(const Duration(milliseconds: 60));
       expect(order, ['one starts']);
 
