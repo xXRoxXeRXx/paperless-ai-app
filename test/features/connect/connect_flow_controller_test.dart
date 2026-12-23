@@ -762,6 +762,26 @@ void main() {
       expect(state().stage, ConnectStage.signIn);
     });
 
+    test('every step keeps the same checked Instance', () async {
+      CheckedInstance checked() => (state() as InstanceCheckedStep).instance;
+      final prompted = checked();
+
+      await flow().submitTwoFactor('000000');
+      expect(checked(), same(prompted));
+
+      flow().returnToCredentials();
+      expect(state(), isA<SignInStep>());
+      expect(checked(), same(prompted));
+
+      await signIn();
+      expect(state(), isA<TwoFactorStep>());
+      expect(checked(), same(prompted));
+
+      await flow().submitTwoFactor(FakeInstance.validTwoFactorCode);
+      expect(state(), isA<SignInStep>());
+      expect(checked(), same(prompted));
+    });
+
     test('an empty code keeps the last verification error visible', () async {
       await flow().submitTwoFactor('000000');
 

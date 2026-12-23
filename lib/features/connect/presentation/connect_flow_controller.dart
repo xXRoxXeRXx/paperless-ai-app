@@ -76,15 +76,15 @@ final class UrlStep extends ConnectFlowState {
   ConnectStage get stage => ConnectStage.instanceUrl;
 }
 
-/// A step after the Instance reached with [settings] passed the check.
-sealed class InstanceCheckedStep extends ConnectFlowState {
-  const InstanceCheckedStep({
+/// An Instance that passed the check, with everything the check found. The
+/// steps after it hand it on whole, so a new sign-in option is added here
+/// only.
+final class CheckedInstance {
+  const CheckedInstance({
     required this.settings,
-    required this.instanceType,
+    required this.type,
     this.ssoProviders = const [],
     this.appSso,
-    super.busy,
-    super.requestError,
   });
 
   /// The URL, Proxy Headers and Client Certificate the Instance was
@@ -92,7 +92,9 @@ sealed class InstanceCheckedStep extends ConnectFlowState {
   /// secrets are never printed.
   final ConnectionSettings settings;
 
-  InstanceUrl get url => settings.url;
+  /// What the check found at the URL of [settings]; shown so the user can
+  /// confirm it.
+  final InstanceType type;
 
   /// The single sign-on providers the Instance offers apps; each gets a
   /// button on the sign-in step. Only a Paperless-ngx Instance (3.0 and
@@ -102,9 +104,27 @@ sealed class InstanceCheckedStep extends ConnectFlowState {
   /// Whether a Paperless-AI Instance (4.10+) lets the app sign in with
   /// single sign-on; null when it does not.
   final AppSsoOffer? appSso;
+}
 
-  /// What the check found at [url]; shown so the user can confirm it.
-  final InstanceType instanceType;
+/// A step after [instance] passed the check.
+sealed class InstanceCheckedStep extends ConnectFlowState {
+  const InstanceCheckedStep({
+    required this.instance,
+    super.busy,
+    super.requestError,
+  });
+
+  final CheckedInstance instance;
+
+  ConnectionSettings get settings => instance.settings;
+
+  InstanceUrl get url => settings.url;
+
+  InstanceType get instanceType => instance.type;
+
+  List<NgxSsoProvider> get ssoProviders => instance.ssoProviders;
+
+  AppSsoOffer? get appSso => instance.appSso;
 
   @override
   ConnectStage get stage => ConnectStage.signIn;
@@ -113,10 +133,7 @@ sealed class InstanceCheckedStep extends ConnectFlowState {
 /// Step 2: the user signs in to the checked Instance at [url].
 final class SignInStep extends InstanceCheckedStep {
   const SignInStep({
-    required super.settings,
-    required super.instanceType,
-    super.ssoProviders,
-    super.appSso,
+    required super.instance,
     super.busy,
     super.requestError,
     this.method = SignInMethod.password,
@@ -161,10 +178,7 @@ final class SignInStep extends InstanceCheckedStep {
     bool? passwordSignInDisabled,
     bool appSsoHint = false,
   }) => SignInStep(
-    settings: settings,
-    instanceType: instanceType,
-    ssoProviders: ssoProviders,
-    appSso: appSso,
+    instance: instance,
     busy: busy,
     requestError: requestError,
     method: method ?? this.method,
@@ -183,10 +197,7 @@ final class SignInStep extends InstanceCheckedStep {
 /// is open, is never persisted, and is dropped on every way out.
 final class TwoFactorStep extends InstanceCheckedStep {
   const TwoFactorStep({
-    required super.settings,
-    required super.instanceType,
-    super.ssoProviders,
-    super.appSso,
+    required super.instance,
     required this.challenge,
     super.busy,
     super.requestError,
@@ -211,10 +222,7 @@ final class TwoFactorStep extends InstanceCheckedStep {
     Object? requestError,
     bool codeMissing = false,
   }) => TwoFactorStep(
-    settings: settings,
-    instanceType: instanceType,
-    ssoProviders: ssoProviders,
-    appSso: appSso,
+    instance: instance,
     challenge: challenge,
     busy: busy,
     requestError: requestError,
@@ -275,13 +283,7 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
     TwoFactorChallenge? challenge,
   ) => challenge == null
       ? step.withStatus()
-      : TwoFactorStep(
-          settings: step.settings,
-          instanceType: step.instanceType,
-          ssoProviders: step.ssoProviders,
-          appSso: step.appSso,
-          challenge: challenge,
-        );
+      : TwoFactorStep(instance: step.instance, challenge: challenge);
 
   /// Checks the PKCS#12 file [pkcs12] the user picked, opened with
   /// [password], before anything is sent with it. Returns the Client
@@ -354,13 +356,15 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
       final offers = await signIn(type, settings).fetchSsoOffers();
       if (ref.mounted) {
         state = SignInStep(
-          settings: settings,
-          instanceType: type,
-          ssoProviders: [
-            for (final offer in offers)
-              if (offer is ProviderSsoOffer) offer.provider,
-          ],
-          appSso: offers.whereType<AppSsoOffer>().firstOrNull,
+          instance: CheckedInstance(
+            settings: settings,
+            type: type,
+            ssoProviders: [
+              for (final offer in offers)
+                if (offer is ProviderSsoOffer) offer.provider,
+            ],
+            appSso: offers.whereType<AppSsoOffer>().firstOrNull,
+          ),
         );
       }
     } on InstanceError catch (e) {
@@ -464,12 +468,7 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
         ),
       );
       if (ref.mounted) {
-        state = SignInStep(
-          settings: current.settings,
-          instanceType: current.instanceType,
-          ssoProviders: current.ssoProviders,
-          appSso: current.appSso,
-        );
+        state = SignInStep(instance: current.instance);
       }
       return true;
     } on InstanceError catch (e) {
@@ -631,12 +630,7 @@ class ConnectFlowController extends Notifier<ConnectFlowState> {
   void returnToCredentials() {
     final current = state;
     if (current is! TwoFactorStep || current.busy) return;
-    state = SignInStep(
-      settings: current.settings,
-      instanceType: current.instanceType,
-      ssoProviders: current.ssoProviders,
-      appSso: current.appSso,
-    );
+    state = SignInStep(instance: current.instance);
   }
 
   /// Back to an empty URL step, dropping any 2FA challenge.
