@@ -588,7 +588,7 @@ void main() {
 
   group('the current file', () {
     const changedMeanwhile =
-        'The Document changed in the meantime. Open Edit pages again.';
+        'The document changed in the meantime. Open Edit pages again.';
 
     testWidgets('a file changed since it was cached shows its new pages', (
       tester,
@@ -726,7 +726,7 @@ void main() {
       expect(find.byType(DocumentPagesEditorScreen), findsNothing);
       expect(
         find.text(
-          'Being processed: the Document shows the edited pages once the '
+          'Being processed: the document shows the edited pages once the '
           'Instance is done',
         ),
         findsOneWidget,
@@ -788,7 +788,7 @@ void main() {
 
       expect(find.byType(DocumentPagesEditorScreen), findsOneWidget);
       expect(
-        find.text('Only the owner of the Document may edit its pages'),
+        find.text('Only the owner of the document may edit its pages'),
         findsOneWidget,
       );
     });
@@ -814,7 +814,7 @@ void main() {
       expect(find.text('Document 1'), findsOneWidget);
       expect(find.text('Document 2'), findsOneWidget);
       expect(
-        find.bySemanticsLabel('Page 3, position 3 of 3, new Document 2'),
+        find.bySemanticsLabel('Page 3, position 3 of 3, new document 2'),
         findsOneWidget,
       );
       expect(find.widgetWithText(FilledButton, 'Split'), findsOneWidget);
@@ -859,8 +859,8 @@ void main() {
       await _pageAction(tester, 2, 'Split before this page');
 
       await openSplitSheet(tester);
-      expect(find.text('Split into 2 Documents?'), findsOneWidget);
-      await tester.tap(find.text('Move the original to the Trash'));
+      expect(find.text('Split into 2 documents?'), findsOneWidget);
+      await tester.tap(find.text('Move the original to the trash'));
       await tester.pumpAndSettle();
       await tester.tap(inSheet(find.widgetWithText(FilledButton, 'Split')));
       await tester.pumpAndSettle();
@@ -875,7 +875,7 @@ void main() {
       // The original is gone: back on the Document list.
       expect(find.byType(DocumentPagesEditorScreen), findsNothing);
       expect(find.text('Scan (1/2)'), findsOneWidget);
-      expect(find.text('Split into 2 Documents'), findsOneWidget);
+      expect(find.text('Split into 2 documents'), findsOneWidget);
 
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
@@ -903,7 +903,7 @@ void main() {
       await _openEditor(tester);
       await _pageAction(tester, 2, 'Split before this page');
       await openSplitSheet(tester);
-      await tester.tap(find.text('Move the original to the Trash'));
+      await tester.tap(find.text('Move the original to the trash'));
       await tester.pumpAndSettle();
       await tester.tap(inSheet(find.widgetWithText(FilledButton, 'Split')));
       await tester.pumpAndSettle();
@@ -927,14 +927,14 @@ void main() {
       await _openEditor(tester);
       await _pageAction(tester, 2, 'Split before this page');
       await openSplitSheet(tester);
-      await tester.tap(find.text('Move the original to the Trash'));
+      await tester.tap(find.text('Move the original to the trash'));
       await tester.pumpAndSettle();
       await tester.tap(inSheet(find.widgetWithText(FilledButton, 'Split')));
       await tester.pumpAndSettle();
 
       expect(find.byType(DocumentPagesEditorScreen), findsNothing);
       expect(
-        find.textContaining('It may still split the Document'),
+        find.textContaining('It may still split the document'),
         findsOneWidget,
       );
       // It did split: the list shows the parts, not the original.
@@ -954,7 +954,7 @@ void main() {
       await _turnRight(tester, 1);
       await _pageAction(tester, 2, 'Split before this page');
       await openSplitSheet(tester);
-      await tester.tap(find.text('Move the original to the Trash'));
+      await tester.tap(find.text('Move the original to the trash'));
       await tester.pumpAndSettle();
       await tester.tap(inSheet(find.widgetWithText(FilledButton, 'Split')));
       await tester.pumpAndSettle();
@@ -998,7 +998,7 @@ void main() {
 
       await openSplitSheet(tester);
 
-      expect(find.text('Move the original to the Trash'), findsNothing);
+      expect(find.text('Move the original to the trash'), findsNothing);
       await tester.tap(inSheet(find.widgetWithText(FilledButton, 'Split')));
       await tester.pumpAndSettle();
       expect((instance.splitRequests.single as Map)['deleteOriginal'], isFalse);
@@ -1029,7 +1029,7 @@ void main() {
       expect(find.byType(DocumentPagesEditorScreen), findsNothing);
       expect(
         find.text(
-          'Being split: the new Documents appear in the list once the '
+          'Being split: the new documents appear in the list once the '
           'Instance is done',
         ),
         findsOneWidget,
@@ -1040,7 +1040,7 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
 
-      expect(find.text('Split into 2 Documents'), findsOneWidget);
+      expect(find.text('Split into 2 documents'), findsOneWidget);
     });
 
     testWidgets('Paperless-ngx: only the owner may trash the original', (
@@ -1053,14 +1053,14 @@ void main() {
       await _pageAction(tester, 2, 'Split before this page');
 
       await openSplitSheet(tester);
-      await tester.tap(find.text('Move the original to the Trash'));
+      await tester.tap(find.text('Move the original to the trash'));
       await tester.pumpAndSettle();
       await tester.tap(inSheet(find.widgetWithText(FilledButton, 'Split')));
       await tester.pumpAndSettle();
 
       expect(find.byType(DocumentPagesEditorScreen), findsOneWidget);
       expect(
-        find.text('Only the owner of the Document may move it to the Trash'),
+        find.text('Only the owner of the document may move it to the trash'),
         findsOneWidget,
       );
       // Nothing changed: the file is read for the Document and the editor,
@@ -1080,7 +1080,7 @@ void main() {
       await _pageAction(tester, 2, 'Split before this page');
 
       await openSplitSheet(tester);
-      await tester.tap(find.text('Move the original to the Trash'));
+      await tester.tap(find.text('Move the original to the trash'));
       await tester.pumpAndSettle();
       await tester.tap(inSheet(find.widgetWithText(FilledButton, 'Split')));
       await tester.pumpAndSettle();

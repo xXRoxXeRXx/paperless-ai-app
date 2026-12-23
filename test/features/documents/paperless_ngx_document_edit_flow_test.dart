@@ -142,7 +142,7 @@ void main() {
     expect(ngx.trashed, isEmpty);
     expect(find.text('Not mine'), findsOneWidget);
     expect(
-      find.textContaining('No permission for this Document.'),
+      find.textContaining('No permission for this document.'),
       findsOneWidget,
     );
   });
@@ -230,7 +230,7 @@ void main() {
       expect(
         find.text(
           '2 of 2 documents could not be changed. '
-          'No permission for at least one of the selected Documents.',
+          'No permission for at least one of the selected documents.',
         ),
         findsOneWidget,
       );

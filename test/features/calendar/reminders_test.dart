@@ -169,8 +169,8 @@ void main() {
       );
 
       await openSettings(tester);
-      await _scrollTo(tester, find.byTooltip('Change when Reminders come'));
-      await tester.tap(find.byTooltip('Change when Reminders come'));
+      await _scrollTo(tester, find.byTooltip('Change when reminders come'));
+      await tester.tap(find.byTooltip('Change when reminders come'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('7 days before').last);
       await tester.pumpAndSettle();
@@ -461,7 +461,7 @@ void main() {
     expect(ics, contains('DTSTART;VALUE=DATE:20261128\r\n'));
     expect(
       ics,
-      contains('DESCRIPTION:From the Document: Invoice ACME 2026-10\r\n'),
+      contains('DESCRIPTION:From the document: Invoice ACME 2026-10\r\n'),
     );
   });
 

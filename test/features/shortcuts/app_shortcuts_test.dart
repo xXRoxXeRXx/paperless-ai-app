@@ -28,7 +28,7 @@ void main() {
 
     expect(shortcuts.titles, [
       'Scan paper',
-      'Search Documents',
+      'Search documents',
       'Archive Chat',
     ]);
   });
@@ -62,7 +62,7 @@ void main() {
       shortcuts: shortcuts,
     );
 
-    expect(shortcuts.titles, ['Search Documents']);
+    expect(shortcuts.titles, ['Search documents']);
   });
 
   testWidgets('without an Account the app icon offers no Shortcuts', (
@@ -109,7 +109,7 @@ void main() {
     await tester.tap(find.text('bob'));
     await tester.pumpAndSettle();
 
-    expect(shortcuts.titles, ['Search Documents', 'Archive Chat']);
+    expect(shortcuts.titles, ['Search documents', 'Archive Chat']);
   });
 
   testWidgets('while the Capabilities of the next Account are unknown, the '

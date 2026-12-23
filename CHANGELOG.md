@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- English texts now write everyday words such as document, library, account and trash in lower case within a sentence; before, both spellings were mixed. Names such as Instance, API Key and Watched Folder keep their capitals (#316).
 - The numbers of Sources in chat answers are set in Roboto Medium instead of bold, like other emphasised text in the app (#310).
 - Short messages at the bottom of the screen all behave the same: the answer to what you just did shows at once, in place of the message before. Messages from the background, such as a finished merge, wait for their turn, at most 10 seconds behind one with a button such as *Undo* or *View*; before, they could wait without end (#315).
 

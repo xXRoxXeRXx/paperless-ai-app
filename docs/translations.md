@@ -33,8 +33,25 @@ Locale fallback rules (`resolveLocale` in `lib/app/app.dart`):
    - French: `one`, `other` (with `=0` where appropriate)
    - Polish: `one`, `few`, `many`, `other`
    - Chinese (Simplified), Japanese: `other`
-5. **Follow platform UI conventions and sentence case** for labels, buttons, and headings.
+5. **Follow platform UI conventions and sentence case** for labels, buttons, and headings. English copy also follows the [capitalisation rule](#capitalisation-in-english-ui-copy) below.
 6. **Verify locally**: run `flutter pub get` (checks `untranslated-messages-file` in `l10n.yaml`) and `flutter test` (runs the ARB consistency test over all `lib/l10n/app_*.arb` files, which also fails on keys that nothing in `lib/` uses).
+
+## Capitalisation in English UI copy
+
+[GLOSSARY.md](../GLOSSARY.md), the docs and the changelog capitalise every glossary term. In `app_en.arb` only these terms keep their capitals in the middle of a sentence, because they name something particular to the app or to Paperless:
+
+- Instance
+- API Key, API Token
+- Archive Chat, Document Chat
+- Built-in Archive, Companion Mode
+- Watched Folder
+- Calendar, when it means the app's own Calendar (a calendar app on the device is a "calendar")
+
+Every other term is an ordinary word and is written in lower case: document, library, account, source, reminder, share link, saved view, custom field, processing status, tag, correspondent, trash and so on. It gets a capital only at the start of a sentence or label ("Upload library", "Choose the library uploads go to").
+
+When a string quotes a label from the app or the web interface, it keeps the spelling of that label ("under Settings, API keys").
+
+The terminology table below lists terms, not their spelling within a sentence. The other languages follow their own spelling rules.
 
 ## Terminology table
 

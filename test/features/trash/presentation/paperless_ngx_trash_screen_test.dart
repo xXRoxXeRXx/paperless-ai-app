@@ -111,7 +111,10 @@ void main() {
 
     await tester.tap(find.byTooltip('Empty trash'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('All 300 documents in Trash'), findsOneWidget);
+    expect(
+      find.textContaining('All 300 documents in the trash'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Delete forever'));
     await tester.pumpAndSettle();
 

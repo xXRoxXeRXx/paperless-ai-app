@@ -348,7 +348,7 @@ void main() {
       expect(deviceCalendar.added, hasLength(1));
       final timed = deviceCalendar.added.single;
       expect(timed.title, 'Car inspection');
-      expect(timed.description, 'From the Document: Garage letter');
+      expect(timed.description, 'From the document: Garage letter');
       expect(timed.allDay, isFalse);
       expect(timed.start, DateTime(2026, 11, 27, 9, 30));
       expect(timed.end, DateTime(2026, 11, 27, 10, 30));

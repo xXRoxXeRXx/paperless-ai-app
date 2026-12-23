@@ -29,7 +29,7 @@ void main() {
     expect(find.text('Document management'), findsOneWidget);
     expect(find.text('Document scanning'), findsOneWidget);
     expect(find.text('Semantic search'), findsOneWidget);
-    expect(find.text('Document chat'), findsOneWidget);
+    expect(find.text('Document Chat'), findsOneWidget);
     expect(find.text('Archive Chat'), findsNothing);
     expect(find.text('Your own Instance'), findsNothing);
     expect(find.text('Connect to an Instance'), findsOneWidget);
@@ -41,7 +41,7 @@ void main() {
     final docsY = tester.getTopLeft(find.text('Document management')).dy;
     final scanY = tester.getTopLeft(find.text('Document scanning')).dy;
     final searchY = tester.getTopLeft(find.text('Semantic search')).dy;
-    final chatY = tester.getTopLeft(find.text('Document chat')).dy;
+    final chatY = tester.getTopLeft(find.text('Document Chat')).dy;
     expect(docsY, lessThan(scanY));
     expect(scanY, lessThan(searchY));
     expect(searchY, lessThan(chatY));
@@ -65,7 +65,7 @@ void main() {
       'Document management',
       'Document scanning',
       'Semantic search',
-      'Document chat',
+      'Document Chat',
     ]) {
       final row = find.widgetWithText(AppListItem, highlight);
       expect(row, findsOneWidget, reason: highlight);

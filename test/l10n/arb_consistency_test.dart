@@ -185,6 +185,45 @@ void main() {
     }
   });
 
+  test('English strings capitalise glossary terms as documented', () {
+    // The rule is in docs/translations.md. Calendar is left out: whether it
+    // takes a capital depends on which calendar is meant.
+    final ordinaryWord = RegExp(
+      r'(?<!^|[.!?] |\{)\b(Documents?(?! Chat)|Librar(y|ies)|Accounts?|'
+      r'Sources?|Reminders?|Share Links?|Saved Views?|Custom Fields?|'
+      r'Processing Status|Recent Search(es)?|Proxy Headers?|'
+      r'Client Certificates?|Correspondents?|Storage Paths?|Tags?|Trash)\b',
+      multiLine: true,
+    );
+    final name = RegExp(
+      r'\b(Instance|API Key|API Token|Archive Chat|Document Chat|'
+      r'Built-in Archive|Companion Mode|Watched Folder)s?\b',
+      caseSensitive: false,
+    );
+    const names = {
+      'Instance',
+      'API Key',
+      'API Token',
+      'Archive Chat',
+      'Document Chat',
+      'Built-in Archive',
+      'Companion Mode',
+      'Watched Folder',
+    };
+    final wrong = <String>[
+      for (final key in templateKeys)
+        // "Settings, API keys" quotes a label of the web interface.
+        if ((template[key] as String).replaceAll('Settings, API keys', '')
+            case final value
+            when ordinaryWord.hasMatch(value) ||
+                name
+                    .allMatches(value)
+                    .any((match) => !names.contains(match.group(1))))
+          '$key: $value',
+    ];
+    expect(wrong, isEmpty);
+  });
+
   test('every key is used in lib/', () {
     // A key counts as used when it is read as a member (`l10n.someKey`), so a
     // function or variable that shares its name does not keep it alive.

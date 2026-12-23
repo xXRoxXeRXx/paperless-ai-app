@@ -128,7 +128,7 @@ void main() {
     expect(
       find.text(
         'Could not download the selected documents: '
-        'No permission for at least one of the selected Documents.',
+        'No permission for at least one of the selected documents.',
       ),
       findsOneWidget,
     );

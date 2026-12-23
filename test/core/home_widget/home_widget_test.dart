@@ -64,7 +64,7 @@ void main() {
     const content = HomeWidgetContent(
       actions: [
         AppShortcutItem(AppShortcut.scanPaper, 'Scan paper'),
-        AppShortcutItem(AppShortcut.searchDocuments, 'Search Documents'),
+        AppShortcutItem(AppShortcut.searchDocuments, 'Search documents'),
       ],
       openAppTitle: 'Open app',
     );
@@ -78,7 +78,7 @@ void main() {
         },
         {
           'id': 'searchDocuments',
-          'title': 'Search Documents',
+          'title': 'Search documents',
           'link': '$_scheme://open/searchDocuments',
         },
       ],

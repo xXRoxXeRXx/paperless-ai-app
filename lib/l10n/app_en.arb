@@ -577,11 +577,11 @@
   "@errorForbidden": {
     "description": "Error: other HTTP 403."
   },
-  "errorNoDocumentPermission": "No permission for this Document.",
+  "errorNoDocumentPermission": "No permission for this document.",
   "@errorNoDocumentPermission": {
     "description": "Error: Paperless-ngx refused to change or delete this one Document (its own permissions)."
   },
-  "errorNoSelectedDocumentPermission": "No permission for at least one of the selected Documents.",
+  "errorNoSelectedDocumentPermission": "No permission for at least one of the selected documents.",
   "@errorNoSelectedDocumentPermission": {
     "description": "Error: Paperless-ngx refused a bulk edit because the user may not change at least one selected Document; none was changed."
   },
@@ -844,7 +844,7 @@
   "@calendarPastEmptyTitle": {
     "description": "Calendar empty state when no date lies in the past."
   },
-  "calendarFailed": "Could not load the calendar",
+  "calendarFailed": "Could not load the Calendar",
   "@calendarFailed": {
     "description": "Title of the Calendar error state."
   },
@@ -926,7 +926,7 @@
   "@accessUploadMissingPermission": {
     "description": "Upload is unavailable because the key lacks the upload scope."
   },
-  "accessUploadNoLibrary": "You may not add documents to any Library.",
+  "accessUploadNoLibrary": "You may not add documents to any library.",
   "@accessUploadNoLibrary": {
     "description": "Upload is unavailable because the user is no editor of any Library."
   },
@@ -1080,7 +1080,7 @@
   "@detailTags": {
     "description": "Document detail: label of the tags."
   },
-  "detailShowTaggedDocuments": "Show Documents with this tag",
+  "detailShowTaggedDocuments": "Show documents with this tag",
   "@detailShowTaggedDocuments": {
     "description": "Document detail: what tapping a tag chip does (tooltip)."
   },
@@ -1100,7 +1100,7 @@
   "@detailPages": {
     "description": "Document detail: label of the page count."
   },
-  "detailProcessingStatus": "Processing Status",
+  "detailProcessingStatus": "Processing status",
   "@detailProcessingStatus": {
     "description": "Document detail: label of the Processing Status."
   },
@@ -1219,7 +1219,7 @@
   "@detailDeleteConfirmTitle": {
     "description": "Document detail: confirmation dialog title before deleting a Document."
   },
-  "detailDeleteToTrashConfirmBody": "“{title}” moves to the Trash on your Instance. You can restore it from there until it is removed for good.",
+  "detailDeleteToTrashConfirmBody": "“{title}” moves to the trash on your Instance. You can restore it from there until it is removed for good.",
   "@detailDeleteToTrashConfirmBody": {
     "description": "Confirm dialog body before deleting one Document on an Instance with a Trash (Built-in Archive, Paperless-ngx).",
     "placeholders": {
@@ -1450,7 +1450,7 @@
   "@savedViewDeleteTitle": {
     "description": "Title of the dialog confirming that a Saved View is deleted."
   },
-  "savedViewDeleteBody": "“{name}” is deleted on the Instance, in the web interface too. Its Documents stay.",
+  "savedViewDeleteBody": "“{name}” is deleted on the Instance, in the web interface too. Its documents stay.",
   "@savedViewDeleteBody": {
     "description": "Body of the dialog confirming that a Saved View is deleted.",
     "placeholders": {
@@ -1654,7 +1654,7 @@
   "@chatStop": {
     "description": "Chat: tooltip of the button that stops the arriving answer."
   },
-  "chatAiDisclaimer": "AI-generated and may contain mistakes. Check important details in the Sources.",
+  "chatAiDisclaimer": "AI-generated and may contain mistakes. Check important details in the sources.",
   "@chatAiDisclaimer": {
     "description": "Chat: quiet note under the latest answer that it was written by an AI and may be wrong."
   },
@@ -2177,7 +2177,7 @@
   "@startHighlightSearch": {
     "description": "Start screen highlight item: the app can search documents by meaning."
   },
-  "startHighlightChat": "Document chat",
+  "startHighlightChat": "Document Chat",
   "@startHighlightChat": {
     "description": "Start screen highlight item: the app can chat with documents."
   },
@@ -2262,7 +2262,7 @@
   "@logsEmptyTitle": {
     "description": "Empty state title on the App logs screen."
   },
-  "logsEmptyBody": "Errors and key app events are recorded locally here — without credentials or Document contents.",
+  "logsEmptyBody": "Errors and key app events are recorded locally here — without credentials or document contents.",
   "@logsEmptyBody": {
     "description": "Empty state explanation on the App logs screen."
   },
@@ -2358,7 +2358,7 @@
       }
     }
   },
-  "documentsDeleteManyToTrashConfirmBody": "These {count} documents move to the Trash on your Instance. You can restore them from there until they are removed for good.",
+  "documentsDeleteManyToTrashConfirmBody": "These {count} documents move to the trash on your Instance. You can restore them from there until they are removed for good.",
   "@documentsDeleteManyToTrashConfirmBody": {
     "description": "Confirm dialog body before deleting several Documents on an Instance with a Trash (Built-in Archive, Paperless-ngx).",
     "placeholders": {
@@ -2519,11 +2519,11 @@
   "@trashEmptyBody": {
     "description": "Empty-state explanation on the Trash screen."
   },
-  "trashLoadFailedTitle": "Could not load trash",
+  "trashLoadFailedTitle": "Could not load the trash",
   "@trashLoadFailedTitle": {
     "description": "Error-state headline when loading Trash fails."
   },
-  "trashRefreshFailed": "Could not refresh trash: {reason}",
+  "trashRefreshFailed": "Could not refresh the trash: {reason}",
   "@trashRefreshFailed": {
     "description": "Snackbar shown when pull-to-refresh on Trash fails.",
     "placeholders": {
@@ -2536,7 +2536,7 @@
   "@trashUnavailable": {
     "description": "State message when the Instance does not support native Trash."
   },
-  "trashMissingPermission": "Your API Key does not have permission to view Trash.",
+  "trashMissingPermission": "Your API Key does not have permission to view the trash.",
   "@trashMissingPermission": {
     "description": "State message when the API Key lacks the read scope required for Trash."
   },
@@ -2564,7 +2564,7 @@
   "@trashEmptyConfirmTitle": {
     "description": "Confirmation dialog headline before emptying Trash."
   },
-  "trashEmptyConfirmBody": "All {count, plural, =1{1 document} other{{count} documents}} in Trash will be permanently deleted from your Instance. This cannot be undone.",
+  "trashEmptyConfirmBody": "All {count, plural, =1{1 document} other{{count} documents}} in the trash will be permanently deleted from your Instance. This cannot be undone.",
   "@trashEmptyConfirmBody": {
     "description": "Confirmation dialog body before emptying Trash.",
     "placeholders": {
@@ -3180,7 +3180,7 @@
   "@editNone": {
     "description": "Metadata pickers: the choice (and the shown value) for no correspondent, no document type or no tags."
   },
-  "editLibraryTooltip": "Choose Library",
+  "editLibraryTooltip": "Choose library",
   "@editLibraryTooltip": {
     "description": "Edit details sheet: tooltip of the menu button choosing the Library the Document belongs to."
   },
@@ -3249,7 +3249,7 @@
   "@shortcutScanPaper": {
     "description": "Shortcut on the app icon (long-press) that opens the document scanner. Keep it short."
   },
-  "shortcutSearchDocuments": "Search Documents",
+  "shortcutSearchDocuments": "Search documents",
   "@shortcutSearchDocuments": {
     "description": "Shortcut on the app icon (long-press) that opens the Documents with the search field focused. Keep it short."
   },
@@ -3356,11 +3356,11 @@
   "@reminderLeadLabel": {
     "description": "Settings: row choosing how many days before a Calendar date the Reminder comes."
   },
-  "reminderLeadChange": "Change when Reminders come",
+  "reminderLeadChange": "Change when reminders come",
   "@reminderLeadChange": {
     "description": "Settings: tooltip of the button choosing the Reminder lead time."
   },
-  "reminderPermissionDenied": "Notifications are turned off for Paperless-AI. Allow them in the system settings to get Reminders.",
+  "reminderPermissionDenied": "Notifications are turned off for Paperless-AI. Allow them in the system settings to get reminders.",
   "@reminderPermissionDenied": {
     "description": "Settings: snackbar when the user did not allow notifications for Reminders."
   },
@@ -3393,7 +3393,7 @@
       }
     }
   },
-  "calendarIcsDescription": "From the Document: {document}",
+  "calendarIcsDescription": "From the document: {document}",
   "@calendarIcsDescription": {
     "description": "Description of an event handed to the device's calendar app, naming the Document the date comes from.",
     "placeholders": {
@@ -3462,7 +3462,7 @@
   "@editCustomFieldRejected": {"description": "Edit details sheet: snackbar when Paperless-ngx refused a Custom Field value and with it the whole change.", "placeholders": {"name": {"type": "String"}}},
   "editSavedWithNotes": "Saved, but not everything was taken: {notes}",
   "@editSavedWithNotes": {"description": "Edit details sheet: snackbar after saving when the Instance left values out; notes is the Instance's own explanation, in English.", "placeholders": {"notes": {"type": "String"}}},
-  "errorCustomFieldRejected": "The Instance did not accept a Custom Field value. Nothing was saved.",
+  "errorCustomFieldRejected": "The Instance did not accept a custom field value. Nothing was saved.",
   "@errorCustomFieldRejected": {"description": "Error: Paperless-ngx refused a Custom Field value, so nothing of the change was saved."},
   "watchedFolderAdd": "Add Watched Folder",
   "@watchedFolderAdd": {"description": "Settings: row that adds a Watched Folder (a folder on this device whose new files the app uploads)."},
@@ -3476,7 +3476,7 @@
   "@watchedFolderRemove": {"description": "Settings: Watched Folder action that stops watching the folder."},
   "watchedFolderRemoveTitle": "Remove “{name}”?",
   "@watchedFolderRemoveTitle": {"description": "Dialog title before removing a Watched Folder; name is the folder's name.", "placeholders": {"name": {"type": "String"}}},
-  "watchedFolderRemoveBody": "The app stops uploading new files from this folder. The files in it and the Documents already uploaded stay as they are.",
+  "watchedFolderRemoveBody": "The app stops uploading new files from this folder. The files in it and the documents already uploaded stay as they are.",
   "@watchedFolderRemoveBody": {"description": "Dialog text before removing a Watched Folder."},
   "watchedFolderExistingTitle": "Upload the files already in “{name}”?",
   "@watchedFolderExistingTitle": {"description": "Dialog title when adding a Watched Folder that already holds files; name is the folder's name.", "placeholders": {"name": {"type": "String"}}},
@@ -3496,9 +3496,9 @@
   "@watchedFolderNotReachable": {"description": "Snackbar when a Watched Folder, or a folder just picked, cannot be read."},
   "uploadFromWatchedFolder": "From {name}",
   "@uploadFromWatchedFolder": {"description": "Uploads: line above the file name of an upload from a Watched Folder; name is the folder's name.", "placeholders": {"name": {"type": "String"}}},
-  "uploadLibrarySetting": "Upload Library",
+  "uploadLibrarySetting": "Upload library",
   "@uploadLibrarySetting": {"description": "Settings: title of the row choosing the Library every upload from this device goes to (Built-in Archive with several writable Libraries)."},
-  "uploadLibrarySettingTooltip": "Choose the Library uploads go to",
+  "uploadLibrarySettingTooltip": "Choose the library uploads go to",
   "@uploadLibrarySettingTooltip": {"description": "Settings and Uploads: tooltip and screen-reader hint of the upload Library menu."},
   "uploadLibraryInstanceDefault": "Instance default",
   "@uploadLibraryInstanceDefault": {"description": "Settings and Uploads: the upload Library choice that leaves the Library to the Instance (its default Library)."},
@@ -3506,7 +3506,7 @@
   "@uploadLibraryUnavailable": {"description": "Settings and Uploads: the chosen upload Library when it was deleted or the user lost write access to it; name is the Library's name.", "placeholders": {"name": {"type": "String"}}},
   "uploadItemLibrary": "Library: {library}",
   "@uploadItemLibrary": {"description": "Uploads: line above the file name naming the Library the file goes or went to; library is a Library name or \"Instance default\".", "placeholders": {"library": {"type": "String"}}},
-  "uploadItemDefaultLibraryFallback": "Instance default Library ({name} not available)",
+  "uploadItemDefaultLibraryFallback": "Instance default library ({name} not available)",
   "@uploadItemDefaultLibraryFallback": {"description": "Uploads: line above the file name when the chosen Library was no longer available and the file was uploaded to the Instance default Library instead; name is the chosen Library's name.", "placeholders": {"name": {"type": "String"}}},
   "uploadLibraryTarget": "Target: {library}",
   "@uploadLibraryTarget": {"description": "Uploads: line above the list naming where new uploads go, tapping it opens the choice; library is a Library name or \"Instance default\".", "placeholders": {"library": {"type": "String"}}},
@@ -3542,9 +3542,9 @@
   "@watchedFolderNotReachableBodyLocked": {"description": "Notification body when a Watched Folder can no longer be read, while the app lock is on: names no folder."},
   "watchedFolderPausedTitle": "Watched Folders paused",
   "@watchedFolderPausedTitle": {"description": "Notification title when the app paused an Account's Watched Folders."},
-  "watchedFolderPausedUploadBody": "An Account may no longer upload. Resume its Watched Folders in Settings once that is fixed.",
+  "watchedFolderPausedUploadBody": "An account may no longer upload. Resume its Watched Folders in Settings once that is fixed.",
   "@watchedFolderPausedUploadBody": {"description": "Notification body when the Capabilities no longer allow uploads; names no file or folder."},
-  "watchedFolderPausedCredentialBody": "The Instance rejected an Account's sign-in. Sign in again, then resume its Watched Folders in Settings.",
+  "watchedFolderPausedCredentialBody": "The Instance rejected an account's sign-in. Sign in again, then resume its Watched Folders in Settings.",
   "@watchedFolderPausedCredentialBody": {"description": "Notification body when the API Key or API Token was rejected; names no file or folder."},
   "watchedFolderStateWatching": "Watched Folder",
   "@watchedFolderStateWatching": {"description": "Settings: state part of a Watched Folder row while it syncs."},
@@ -3566,7 +3566,7 @@
   "@watchedFolderDeviceTagMenu": {"description": "Watched Folder action menu entry that opens the device tag sheet."},
   "watchedFolderDeviceTagSwitch": "Tag uploads with the device name",
   "@watchedFolderDeviceTagSwitch": {"description": "Switch: every upload from the Watched Folder carries a tag named after this device."},
-  "watchedFolderDeviceTagSwitchSubtitle": "Every Document from this folder gets this tag",
+  "watchedFolderDeviceTagSwitchSubtitle": "Every document from this folder gets this tag",
   "@watchedFolderDeviceTagSwitchSubtitle": {"description": "Supporting text of the device tag switch."},
   "watchedFolderDeviceTagName": "Tag name",
   "@watchedFolderDeviceTagName": {"description": "Label of the device tag's name field."},
@@ -3616,21 +3616,21 @@
   "@watchedFolderLibraryMenu": {"description": "Watched Folder action menu entry that opens the choice of the folder's own Library (Built-in Archive with several writable Libraries)."},
   "watchedFolderLibraryTitle": "Library of “{folder}”",
   "@watchedFolderLibraryTitle": {"description": "Title of the sheet choosing a Watched Folder's own Library; folder is the folder's name.", "placeholders": {"folder": {"type": "String"}}},
-  "watchedFolderLibrarySearch": "Search Libraries",
+  "watchedFolderLibrarySearch": "Search libraries",
   "@watchedFolderLibrarySearch": {"description": "Search field hint in the sheet choosing a Watched Folder's Library."},
-  "watchedFolderLibraryAccount": "As in the Account ({library})",
+  "watchedFolderLibraryAccount": "As in the account ({library})",
   "@watchedFolderLibraryAccount": {"description": "Choice in the Watched Folder Library sheet: the folder follows the Account's upload Library; library is that Library's name or \"Instance default\".", "placeholders": {"library": {"type": "String"}}},
   "watchedFolderLibrary": "Library: {library}",
   "@watchedFolderLibrary": {"description": "Settings: part of a Watched Folder row naming the Library its files go to; library is a Library name or \"Instance default\".", "placeholders": {"library": {"type": "String"}}},
   "watchedFolderLibrarySet": "Uploads from “{folder}” go to {library}",
   "@watchedFolderLibrarySet": {"description": "Snackbar after a Watched Folder got its own Library.", "placeholders": {"folder": {"type": "String"}, "library": {"type": "String"}}},
-  "watchedFolderLibraryFollowsAccount": "Uploads from “{folder}” follow the Account's upload Library",
+  "watchedFolderLibraryFollowsAccount": "Uploads from “{folder}” follow the account's upload library",
   "@watchedFolderLibraryFollowsAccount": {"description": "Snackbar after a Watched Folder was set back to follow the Account's upload Library.", "placeholders": {"folder": {"type": "String"}}},
   "watchedFolderLibraryUnavailableTitle": "Library no longer available",
   "@watchedFolderLibraryUnavailableTitle": {"description": "Notification title when a Watched Folder's own Library was deleted or the user lost write access to it."},
-  "watchedFolderLibraryUnavailableBody": "Files from “{folder}” now go to the Instance's default Library: {library} is no longer available. Choose another Library in Settings.",
+  "watchedFolderLibraryUnavailableBody": "Files from “{folder}” now go to the Instance's default library: {library} is no longer available. Choose another library in Settings.",
   "@watchedFolderLibraryUnavailableBody": {"description": "Notification body when a Watched Folder's own Library is no longer available; folder is the folder's name, library the Library's name.", "placeholders": {"folder": {"type": "String"}, "library": {"type": "String"}}},
-  "watchedFolderLibraryUnavailableBodyLocked": "Files from a Watched Folder now go to the Instance's default Library: its Library is no longer available. Choose another Library in Settings.",
+  "watchedFolderLibraryUnavailableBodyLocked": "Files from a Watched Folder now go to the Instance's default library: its library is no longer available. Choose another library in Settings.",
   "@watchedFolderLibraryUnavailableBodyLocked": {"description": "Notification body when a Watched Folder's own Library is no longer available, while the app lock is on: names no folder and no Library."},
   "watchedFolderLibraryNumbered": "{name} ({number})",
   "@watchedFolderLibraryNumbered": {"description": "Watched Folder Library sheet: a Library whose name another Library shares, told apart by its place among them; name is the Library's name, number counts from 2.", "placeholders": {"name": {"type": "String"}, "number": {"type": "int"}}},
@@ -3656,7 +3656,7 @@
   "@editPagesPageActions": {"description": "Edit pages: tooltip of the menu button of one page."},
   "editPagesLoadFailed": "Edit pages cannot be opened",
   "@editPagesLoadFailed": {"description": "Edit pages: title of the error shown when the Document's current file cannot be read from the Instance, for example without a connection. The reason follows below."},
-  "editPagesUnreadable": "The pages of this Document cannot be shown",
+  "editPagesUnreadable": "The pages of this document cannot be shown",
   "@editPagesUnreadable": {"description": "Edit pages: shown when the Document's PDF cannot be opened on the device."},
   "editPagesDiscardTitle": "Discard changes?",
   "@editPagesDiscardTitle": {"description": "Edit pages: title of the dialog asking before leaving with unsaved changes."},
@@ -3678,7 +3678,7 @@
   "@editPagesUndone": {"description": "Snackbar once the edited pages were undone."},
   "editPagesUndoFailed": "Could not undo the change",
   "@editPagesUndoFailed": {"description": "Snackbar when undoing the edited pages failed."},
-  "editPagesProcessing": "Being processed: the Document shows the edited pages once the Instance is done",
+  "editPagesProcessing": "Being processed: the document shows the edited pages once the Instance is done",
   "@editPagesProcessing": {"description": "Snackbar after saving on Paperless-ngx, while the Instance processes the edited pages."},
   "editPagesProcessingFailed": "The Instance could not edit the pages",
   "@editPagesProcessingFailed": {"description": "Snackbar when Paperless-ngx's task for the edited pages failed without a reason."},
@@ -3686,15 +3686,15 @@
   "@editPagesProcessingFailedWithReason": {"description": "Snackbar when Paperless-ngx's task for the edited pages failed; reason is the task's error as the Instance wrote it (usually English).", "placeholders": {"reason": {"type": "String"}}},
   "editPagesStillProcessing": "The Instance is still processing the pages. They show once it is done.",
   "@editPagesStillProcessing": {"description": "Snackbar when the app stopped waiting for the Instance to process the edited pages."},
-  "editPagesOutcomeUnknown": "No answer from the Instance. The pages may still have changed: check the Document before trying again.",
+  "editPagesOutcomeUnknown": "No answer from the Instance. The pages may still have changed: check the document before trying again.",
   "@editPagesOutcomeUnknown": {"description": "Snackbar when the Instance did not answer (timeout or lost connection) after saving or undoing edited pages, so it is unknown whether they changed."},
   "editPagesInvalidPdf": "The PDF is encrypted or cannot be read, so its pages cannot be edited",
   "@editPagesInvalidPdf": {"description": "Edit pages: the Instance refused an encrypted or unreadable PDF."},
-  "editPagesChangedMeanwhile": "The Document changed in the meantime. Open Edit pages again.",
+  "editPagesChangedMeanwhile": "The document changed in the meantime. Open Edit pages again.",
   "@editPagesChangedMeanwhile": {"description": "Edit pages: the pages were not saved, because the Document changed since the editor opened."},
   "editPagesNothingChanged": "Nothing changed",
   "@editPagesNothingChanged": {"description": "Edit pages: the Instance found nothing to change."},
-  "editPagesOwnerOnly": "Only the owner of the Document may edit its pages",
+  "editPagesOwnerOnly": "Only the owner of the document may edit its pages",
   "@editPagesOwnerOnly": {"description": "Edit pages on Paperless-ngx: the Instance refused because only the Document's owner may edit its pages."},
   "editPagesSplitBefore": "Split before this page",
   "@editPagesSplitBefore": {"description": "Edit pages: page menu action placing a split mark before the page, so a new Document starts there."},
@@ -3702,59 +3702,59 @@
   "@editPagesRemoveSplit": {"description": "Edit pages: page menu action removing the split mark before the page."},
   "editPagesPartLabel": "Document {part}",
   "@editPagesPartLabel": {"description": "Edit pages: label above the first page of a part once there are split marks; part counts the new Documents from 1.", "placeholders": {"part": {"type": "int"}}},
-  "editPagesPageInPartSemantics": "Page {page}, position {position} of {count}, new Document {part}",
+  "editPagesPageInPartSemantics": "Page {page}, position {position} of {count}, new document {part}",
   "@editPagesPageInPartSemantics": {"description": "Edit pages with split marks: what screen readers read for a page; part is the new Document it goes to.", "placeholders": {"page": {"type": "int"}, "position": {"type": "int"}, "count": {"type": "int"}, "part": {"type": "int"}}},
   "editPagesSplitAction": "Split",
   "@editPagesSplitAction": {"description": "Edit pages: the main button once there are split marks, and the button of the split sheet."},
-  "editPagesSplitTitle": "{count, plural, one{Split into {count} Document?} other{Split into {count} Documents?}}",
+  "editPagesSplitTitle": "{count, plural, one{Split into {count} document?} other{Split into {count} documents?}}",
   "@editPagesSplitTitle": {"description": "Split sheet title; count is the number of new Documents (at least 2).", "placeholders": {"count": {"type": "int"}}},
-  "editPagesSplitBody": "Each part becomes a new Document with the details of this one.",
+  "editPagesSplitBody": "Each part becomes a new document with the details of this one.",
   "@editPagesSplitBody": {"description": "Split sheet: what splitting does."},
-  "editPagesSplitTrash": "Move the original to the Trash",
+  "editPagesSplitTrash": "Move the original to the trash",
   "@editPagesSplitTrash": {"description": "Split sheet: switch moving the original Document to the Trash after splitting."},
-  "editPagesSplitDone": "{count, plural, one{Split into {count} Document} other{Split into {count} Documents}}",
+  "editPagesSplitDone": "{count, plural, one{Split into {count} document} other{Split into {count} documents}}",
   "@editPagesSplitDone": {"description": "Snackbar once a Document was split; count is the number of new Documents.", "placeholders": {"count": {"type": "int"}}},
   "editPagesSplitOpen": "Open",
   "@editPagesSplitOpen": {"description": "Snackbar action opening the first new Document after a split."},
-  "editPagesSplitProcessing": "Being split: the new Documents appear in the list once the Instance is done",
+  "editPagesSplitProcessing": "Being split: the new documents appear in the list once the Instance is done",
   "@editPagesSplitProcessing": {"description": "Snackbar after splitting on Paperless-ngx, while the Instance makes the new Documents."},
-  "editPagesSplitFailed": "The Instance could not split the Document",
+  "editPagesSplitFailed": "The Instance could not split the document",
   "@editPagesSplitFailed": {"description": "Snackbar when Paperless-ngx's task for a split failed without a reason."},
-  "editPagesSplitFailedWithReason": "The Instance could not split the Document: {reason}",
+  "editPagesSplitFailedWithReason": "The Instance could not split the document: {reason}",
   "@editPagesSplitFailedWithReason": {"description": "Snackbar when Paperless-ngx's task for a split failed; reason is the task's error as the Instance wrote it.", "placeholders": {"reason": {"type": "String"}}},
-  "editPagesSplitOutcomeUnknown": "No answer from the Instance. It may still split the Document: check the Document list before trying again.",
+  "editPagesSplitOutcomeUnknown": "No answer from the Instance. It may still split the document: check the document list before trying again.",
   "@editPagesSplitOutcomeUnknown": {"description": "Snackbar when the Instance did not answer (timeout or lost connection) after splitting a Document, so it is unknown whether it was split."},
-  "editPagesSplitOriginalOutcomeUnknown": "No answer from the Instance. It may still split the Document, and the pages of the original may have changed: check the original and the Document list before trying again.",
+  "editPagesSplitOriginalOutcomeUnknown": "No answer from the Instance. It may still split the document, and the pages of the original may have changed: check the original and the document list before trying again.",
   "@editPagesSplitOriginalOutcomeUnknown": {"description": "Snackbar when the Instance did not answer after splitting a Document whose pages it had edited first: it is unknown whether it was split and whether the original kept the edited pages."},
-  "editPagesSplitOwnerOnly": "Only the owner of the Document may move it to the Trash",
+  "editPagesSplitOwnerOnly": "Only the owner of the document may move it to the trash",
   "@editPagesSplitOwnerOnly": {"description": "Split on Paperless-ngx: the Instance refused moving the original to the Trash, which only its owner may."},
   "mergeSelected": "Merge selected",
   "@mergeSelected": {"description": "Document list multiselect: tooltip of the button that merges the selected Documents into one."},
-  "mergeTooFew": "Select at least two Documents to merge",
+  "mergeTooFew": "Select at least two documents to merge",
   "@mergeTooFew": {"description": "Snackbar: Merge needs at least two selected Documents."},
   "mergeNotPdf": "Only PDFs can be merged",
   "@mergeNotPdf": {"description": "Snackbar: some selected Document is not a PDF, so Merge is unavailable."},
-  "mergeMixedLibraries": "Documents from different Libraries cannot be merged",
+  "mergeMixedLibraries": "Documents from different libraries cannot be merged",
   "@mergeMixedLibraries": {"description": "Snackbar (Paperless-AI): the selected Documents are in different Libraries, so Merge is unavailable."},
-  "mergeNotAllowed": "You may not merge these Documents",
+  "mergeNotAllowed": "You may not merge these documents",
   "@mergeNotAllowed": {"description": "Snackbar: the user may not merge the selected Documents."},
-  "mergeForbidden": "The Instance refused: merging needs the right to add Documents, and moving the originals to the Trash needs to own all of them",
+  "mergeForbidden": "The Instance refused: merging needs the right to add documents, and moving the originals to the trash needs to own all of them",
   "@mergeForbidden": {"description": "Snackbar: the Instance refused the merge for missing rights."},
-  "mergeFailed": "The Instance could not merge the Documents",
+  "mergeFailed": "The Instance could not merge the documents",
   "@mergeFailed": {"description": "Snackbar when the Instance's merge task failed without a reason."},
-  "mergeFailedWithReason": "The Instance could not merge the Documents: {reason}",
+  "mergeFailedWithReason": "The Instance could not merge the documents: {reason}",
   "@mergeFailedWithReason": {"description": "Snackbar when merging failed; reason says why.", "placeholders": {"reason": {"type": "String"}}},
-  "mergeOutcomeUnknown": "No answer from the Instance. It may still merge the Documents: check the Document list before trying again.",
+  "mergeOutcomeUnknown": "No answer from the Instance. It may still merge the documents: check the document list before trying again.",
   "@mergeOutcomeUnknown": {"description": "Snackbar when the Instance did not answer (timeout or lost connection) after merging Documents, so it is unknown whether they were merged."},
   "mergeDone": "Documents merged",
   "@mergeDone": {"description": "Snackbar once the selected Documents were merged into one."},
   "mergeOpen": "Open",
   "@mergeOpen": {"description": "Snackbar action opening the merged Document, when the user went elsewhere while the Instance merged."},
-  "mergeProcessing": "Being merged: the new Document appears in the list once the Instance is done",
+  "mergeProcessing": "Being merged: the new document appears in the list once the Instance is done",
   "@mergeProcessing": {"description": "Snackbar: Paperless-ngx merges in its task queue; the new Document shows later."},
-  "mergeTitle": "{count, plural, one{Merge {count} Document?} other{Merge {count} Documents?}}",
+  "mergeTitle": "{count, plural, one{Merge {count} document?} other{Merge {count} documents?}}",
   "@mergeTitle": {"description": "Merge sheet title; count is the number of Documents to merge (at least 2).", "placeholders": {"count": {"type": "int"}}},
-  "mergeBody": "The new Document takes the details of the first one. Drag to change the order.",
+  "mergeBody": "The new document takes the details of the first one. Drag to change the order.",
   "@mergeBody": {"description": "Merge sheet: what merging does and how to reorder."},
   "mergePosition": "Position {position}",
   "@mergePosition": {"description": "Merge sheet: overline of each Document with its position in the merged Document.", "placeholders": {"position": {"type": "int"}}},
@@ -3762,12 +3762,12 @@
   "@mergeDragHandle": {"description": "Merge sheet: tooltip of the drag handle that reorders a Document."},
   "mergeTitleField": "Title",
   "@mergeTitleField": {"description": "Merge sheet (Paperless-AI): label of the title field of the merged Document."},
-  "mergeTitleHelper": "Leave empty to keep the title of the first Document",
+  "mergeTitleHelper": "Leave empty to keep the title of the first document",
   "@mergeTitleHelper": {"description": "Merge sheet: helper below the title field."},
-  "mergeTrashOriginals": "Move the originals to the Trash",
+  "mergeTrashOriginals": "Move the originals to the trash",
   "@mergeTrashOriginals": {"description": "Merge sheet: switch moving the merged Documents to the Trash afterwards."},
   "mergeAction": "Merge",
   "@mergeAction": {"description": "Merge sheet: button that merges."},
-  "mergeSelectionNotLoaded": "Some selected Documents are no longer in the list. Select them again to merge.",
+  "mergeSelectionNotLoaded": "Some selected documents are no longer in the list. Select them again to merge.",
   "@mergeSelectionNotLoaded": {"description": "Snackbar: some selected Documents are no longer loaded in the list (it refreshed or its filter changed), so Merge would leave them out."}
 }

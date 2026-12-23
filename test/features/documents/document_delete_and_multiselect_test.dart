@@ -76,7 +76,7 @@ void main() {
       // The Built-in Archive keeps it in its Trash, so it is not lost.
       expect(
         find.text(
-          '“Contract” moves to the Trash on your Instance. You can restore '
+          '“Contract” moves to the trash on your Instance. You can restore '
           'it from there until it is removed for good.',
         ),
         findsOneWidget,
@@ -153,7 +153,7 @@ void main() {
       await tester.drag(find.text('Contract'), const Offset(-400, 0));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('moves to the Trash'), findsOneWidget);
+      expect(find.textContaining('moves to the trash'), findsOneWidget);
     });
 
     testWidgets('a failed swipe delete keeps the row and reports the error', (
@@ -336,7 +336,7 @@ void main() {
       expect(find.text('Delete 2 documents?'), findsOneWidget);
       expect(
         find.text(
-          'These 2 documents move to the Trash on your Instance. You can '
+          'These 2 documents move to the trash on your Instance. You can '
           'restore them from there until they are removed for good.',
         ),
         findsOneWidget,

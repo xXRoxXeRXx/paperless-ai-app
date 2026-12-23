@@ -63,10 +63,10 @@ void main() {
       );
       await openSettings(tester);
 
-      expect(find.text('Upload Library'), findsOneWidget);
+      expect(find.text('Upload library'), findsOneWidget);
       expect(find.text('Instance default'), findsOneWidget);
 
-      await _choose(tester, find.text('Upload Library'), 'Company');
+      await _choose(tester, find.text('Upload library'), 'Company');
 
       expect(find.text('Company'), findsOneWidget);
       expect(
@@ -74,7 +74,7 @@ void main() {
         const UploadLibrary(id: 2, name: 'Company'),
       );
 
-      await _choose(tester, find.text('Upload Library'), 'Instance default');
+      await _choose(tester, find.text('Upload library'), 'Instance default');
       expect(await UploadLibraryStore(preferences).read(), isNull);
     });
 
@@ -84,7 +84,7 @@ void main() {
       await _start(tester, instance: FakeInstance());
       await openSettings(tester);
 
-      expect(find.text('Upload Library'), findsNothing);
+      expect(find.text('Upload library'), findsNothing);
     });
 
     testWidgets('is hidden in Companion Mode', (tester) async {
@@ -96,7 +96,7 @@ void main() {
       );
       await openSettings(tester);
 
-      expect(find.text('Upload Library'), findsNothing);
+      expect(find.text('Upload library'), findsNothing);
     });
 
     testWidgets('marks a chosen Library that is no longer available, also '
@@ -112,7 +112,7 @@ void main() {
 
       expect(find.text('Old (no longer available)'), findsOneWidget);
 
-      await _choose(tester, find.text('Upload Library'), 'Instance default');
+      await _choose(tester, find.text('Upload library'), 'Instance default');
       expect(await UploadLibraryStore(preferences).read(), isNull);
     });
   });
@@ -194,7 +194,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('Instance default Library (Old not available)'),
+        find.text('Instance default library (Old not available)'),
         findsOneWidget,
       );
       expect(find.text('Target: Old (no longer available)'), findsOneWidget);

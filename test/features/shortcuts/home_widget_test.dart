@@ -37,13 +37,13 @@ void main() {
       expect(widget.titles, [
         'Scan paper',
         'Upload file',
-        'Search Documents',
+        'Search documents',
         'Archive Chat',
       ]);
       expect(widget.content!.openAppTitle, 'Open app');
       expect(shortcuts.titles, [
         'Scan paper',
-        'Search Documents',
+        'Search documents',
         'Archive Chat',
       ]);
     });
@@ -84,7 +84,7 @@ void main() {
         homeWidget: widget,
       );
 
-      expect(widget.titles, ['Search Documents']);
+      expect(widget.titles, ['Search documents']);
     });
 
     testWidgets('signed out, the Widget offers only Open app', (tester) async {
@@ -135,7 +135,7 @@ void main() {
       await tester.tap(find.text('bob'));
       await tester.pumpAndSettle();
 
-      expect(widget.titles, ['Search Documents', 'Archive Chat']);
+      expect(widget.titles, ['Search documents', 'Archive Chat']);
     });
 
     testWidgets('the Widget is written again only when its content changes', (

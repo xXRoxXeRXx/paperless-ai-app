@@ -241,7 +241,7 @@ void main() {
       expect((phase as SendFailedPhase).afterServerError, isTrue);
     });
 
-    group('Processing Status', () {
+    group('Processing status', () {
       Future<(ProviderContainer, String)> uploaded() async {
         final container = await connected();
         await container.read(uploadControllerProvider.notifier).enqueue([

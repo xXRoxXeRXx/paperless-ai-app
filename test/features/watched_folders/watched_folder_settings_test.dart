@@ -577,7 +577,7 @@ void main() {
       await tester.tap(find.text('Library'));
       await tester.pumpAndSettle();
       expect(find.text('Library of “Scans”'), findsOneWidget);
-      expect(find.text('As in the Account (Instance default)'), findsOneWidget);
+      expect(find.text('As in the account (Instance default)'), findsOneWidget);
       await tester.tap(find.text('Company'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Done'));
@@ -590,14 +590,14 @@ void main() {
       await openActions(tester);
       await tester.tap(find.text('Library'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('As in the Account (Instance default)'));
+      await tester.tap(find.text('As in the account (Instance default)'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
 
       expect(store.state.folders.single.library, isNull);
       expect(
-        find.text('Uploads from “Scans” follow the Account\'s upload Library'),
+        find.text('Uploads from “Scans” follow the account\'s upload library'),
         findsOneWidget,
       );
     });

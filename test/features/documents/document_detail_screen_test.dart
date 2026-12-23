@@ -126,7 +126,7 @@ void main() {
   });
 
   testWidgets('shows title, dates, correspondent, type, tags, pages and '
-      'Processing Status', (tester) async {
+      'Processing status', (tester) async {
     final instance = FakeInstance()
       ..documents = const [
         FakeDocument(
@@ -195,7 +195,7 @@ void main() {
     expectRow('Created', 'Oct 3, 2026');
     expectRow('Added', 'Oct 4, 2026');
     expectRow('Pages', '4');
-    expectRow('Processing Status', 'Processed');
+    expectRow('Processing status', 'Processed');
     for (final label in ['Title', 'Correspondent', 'Created', 'Tags']) {
       expect(
         find.descendant(
@@ -230,7 +230,7 @@ void main() {
     expectRow('Tags', '–');
     final status = tester.widget<AppTonalIcon>(
       find.descendant(
-        of: detailRow('Processing Status'),
+        of: detailRow('Processing status'),
         matching: find.byType(AppTonalIcon),
       ),
     );

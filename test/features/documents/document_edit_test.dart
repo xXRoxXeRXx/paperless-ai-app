@@ -210,7 +210,7 @@ void main() {
     await _openDocument(tester, instance);
     await _openEditSheet(tester);
 
-    await tester.tap(find.byTooltip('Choose Library'));
+    await tester.tap(find.byTooltip('Choose library'));
     await tester.pumpAndSettle();
     expect(find.text('Family'), findsNothing);
     await tester.tap(find.text('Work').last);

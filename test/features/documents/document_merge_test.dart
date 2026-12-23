@@ -140,7 +140,7 @@ void main() {
     });
 
     testWidgets('merges the selected PDFs in the chosen order and opens the '
-        'new Document', (tester) async {
+        'new document', (tester) async {
       final semantics = tester.ensureSemantics();
       final instance = _paperlessAi();
       await _select(tester, [
@@ -150,7 +150,7 @@ void main() {
       ], instance: instance);
       await _openSheet(tester);
 
-      expect(find.text('Merge 3 Documents?'), findsOneWidget);
+      expect(find.text('Merge 3 documents?'), findsOneWidget);
       // Screen readers move a Document with the list's own actions.
       tester.semantics.customAction(
         find.semantics.byLabel(RegExp('Cover')),
@@ -181,7 +181,7 @@ void main() {
       await _select(tester, ['Letter', 'Appendix'], instance: instance);
       await _openSheet(tester);
 
-      await tester.tap(find.text('Move the originals to the Trash'));
+      await tester.tap(find.text('Move the originals to the trash'));
       await tester.pump();
       await tester.tap(find.widgetWithText(FilledButton, 'Merge'));
       await tester.pumpAndSettle();
@@ -202,13 +202,13 @@ void main() {
         find.widgetWithText(TextField, 'Title'),
         'Contract',
       );
-      await tester.tap(find.text('Move the originals to the Trash'));
+      await tester.tap(find.text('Move the originals to the trash'));
       await tester.pump();
       await tester.tap(find.widgetWithText(FilledButton, 'Merge'));
       await tester.pumpAndSettle();
 
       expect(
-        find.textContaining('It may still merge the Documents'),
+        find.textContaining('It may still merge the documents'),
         findsOneWidget,
       );
       // It did merge: the list shows it, and nothing is selected to merge
@@ -301,7 +301,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.textContaining('The Instance could not merge the Documents'),
+        find.textContaining('The Instance could not merge the documents'),
         findsOneWidget,
       );
       expect(find.text('2 selected'), findsOneWidget);
@@ -314,8 +314,8 @@ void main() {
       await _select(tester, ['Letter', 'Appendix'], instance: instance);
       await _openSheet(tester);
 
-      expect(find.text('Merge 2 Documents?'), findsOneWidget);
-      expect(find.text('Move the originals to the Trash'), findsNothing);
+      expect(find.text('Merge 2 documents?'), findsOneWidget);
+      expect(find.text('Move the originals to the trash'), findsNothing);
     });
 
     testWidgets('dismissing the sheet merges nothing', (tester) async {
@@ -350,7 +350,7 @@ void main() {
       await _openSheet(tester);
 
       expect(find.text('Only PDFs can be merged'), findsOneWidget);
-      expect(find.text('Merge 2 Documents?'), findsNothing);
+      expect(find.text('Merge 2 documents?'), findsNothing);
     });
 
     testWidgets('Documents of different Libraries are told', (tester) async {
@@ -364,7 +364,7 @@ void main() {
       await _openSheet(tester);
 
       expect(
-        find.text('Documents from different Libraries cannot be merged'),
+        find.text('Documents from different libraries cannot be merged'),
         findsOneWidget,
       );
       expect(instance.mergeRequests, isEmpty);
@@ -395,12 +395,12 @@ void main() {
 
       expect(
         find.text(
-          'Some selected Documents are no longer in the list. Select them '
+          'Some selected documents are no longer in the list. Select them '
           'again to merge.',
         ),
         findsOneWidget,
       );
-      expect(find.text('Merge 2 Documents?'), findsNothing);
+      expect(find.text('Merge 2 documents?'), findsNothing);
       expect(instance.mergeRequests, isEmpty);
     });
 
@@ -454,7 +454,7 @@ void main() {
       expect(merge.archiveFallback, isTrue);
       expect(
         find.text(
-          'Being merged: the new Document appears in the list once the '
+          'Being merged: the new document appears in the list once the '
           'Instance is done',
         ),
         findsOneWidget,
@@ -484,14 +484,14 @@ void main() {
       await _select(tester, ['Letter', 'Not mine'], ngx: ngx);
       await _openSheet(tester);
 
-      await tester.tap(find.text('Move the originals to the Trash'));
+      await tester.tap(find.text('Move the originals to the trash'));
       await tester.pump();
       await tester.tap(find.widgetWithText(FilledButton, 'Merge'));
       await _pumpFor(tester, const Duration(seconds: 1));
 
       expect(ngx.merges, isEmpty);
       expect(
-        find.textContaining('moving the originals to the Trash needs to own'),
+        find.textContaining('moving the originals to the trash needs to own'),
         findsOneWidget,
       );
       // The selection stays for another try.

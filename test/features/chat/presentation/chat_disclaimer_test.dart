@@ -10,7 +10,7 @@ import '../../../support/fake_instance.dart';
 
 const _disclaimer =
     'AI-generated and may contain mistakes. Check important details in the '
-    'Sources.';
+    'sources.';
 
 void main() {
   group('chatDisclaimerPosition', () {
