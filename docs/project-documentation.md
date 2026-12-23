@@ -64,7 +64,7 @@ The app is an unofficial community client for [Paperless-AI](https://github.com/
 | UI widgets | `material_ui`, `cupertino_ui` | The unbundled Material/Cupertino packages, not the SDK-internal ones |
 | State management | `flutter_riverpod` 3 | `Provider`, `Notifier`, `AsyncNotifier`; no code generation |
 | Routing | `go_router` 18 | One router, `StatefulShellRoute` for tabs |
-| HTTP | `dio` 5 | Wrapped exclusively by `InstanceClient` |
+| HTTP | `dio` 5 | Used only in `lib/core/instance/`, under `InstanceTransport` |
 | Secure storage | `flutter_secure_storage` | Keychain (iOS) / Keystore-backed (Android) |
 | Preferences | `shared_preferences` (`SharedPreferencesAsync`) | Settings, install marker, pending uploads |
 | PDF rendering | `pdfrx` | In-app PDF viewer |
@@ -89,7 +89,7 @@ lib/
 ├── main.dart                  Entry point: error hooks → log file, ProviderScope
 ├── app/                       Root widget, router, messenger, bundled licences
 ├── core/                      Cross-feature building blocks (no screens)
-│   ├── instance/              THE network layer: InstanceClient, sign-in, errors, URL, paging, session
+│   ├── instance/              THE network layer: InstanceTransport, the two Instance clients, sign-in, errors, URL, paging, session
 │   ├── connection/            ConnectionController, instanceClientProvider, instanceSignInProvider
 │   ├── capabilities/          Capability detection and derivation
 │   ├── credentials/           Credentials model + secure store
@@ -106,7 +106,7 @@ lib/
 ├── features/<feature>/
 │   ├── data/                  Repositories and models (talk to InstanceClient)
 │   └── presentation/          Screens, widgets, controllers (Riverpod notifiers)
-└── l10n/                      app_en.arb, app_de.arb (+ generated/, git-ignored)
+└── l10n/                      ARB files of the ten languages (+ generated/, git-ignored)
 
 test/                          Mirrors lib/; test/support/ holds fakes and helpers
 android/, ios/                 Platform projects (method channels, manifest, Share Extension)
@@ -115,7 +115,7 @@ docs/                          This documentation, ADRs, design rules
 .github/                       CI and release workflows, issue templates
 ```
 
-Features: `app_lock`, `calendar`, `chat`, `connect`, `connection` (Instance info screen), `documents`, `home` (Overview), `scan`, `settings`, `shell` (tab scaffold), `start`, `upload`.
+Features: `accounts`, `app_lock`, `calendar`, `chat`, `connect`, `connection` (Instance info screen), `documents`, `home` (Overview), `metadata` (tags, correspondents, document types), `scan`, `settings`, `shell` (tab scaffold), `shortcuts` (Shortcuts and the Widget), `start`, `trash`, `upload`, `watched_folders` (Android; also has a `background/` folder for the background run).
 
 ---
 
@@ -157,7 +157,7 @@ Rules that hold across the codebase:
 
 | Seam (interface) | Real implementation | Provider |
 |---|---|---|
-| HTTP adapter | dio's IO adapter (`null`) | `instanceHttpAdapterProvider` |
+| HTTP adapter (`InstanceHttpAdapterFactory`, one adapter per client) | `instanceHttpAdapters` | `instanceHttpAdapterFactoryProvider` |
 | `CredentialStore` | `SecureCredentialStore` | `credentialStoreProvider` |
 | `AppCache` | `DiskAppCache` | `appCacheProvider` |
 | `ChatHistoryStore` | `FileChatHistoryStore` | `chatHistoryStoreProvider` |
@@ -200,14 +200,20 @@ Defined once in `AppRoutes` (`lib/app/router.dart`); features never hard-code pa
 | `/settings`, `/settings/logs` | `SettingsScreen`, `AppLogsScreen` | Always |
 | `/home` | `HomeScreen` (Overview) — tab 1 | Connected |
 | `/home/instance` | `InstanceScreen` | Connected |
+| `/home/accounts`, `/home/accounts/add` | `AccountsScreen`, `ConnectScreen` (adding an Account) | Connected |
 | `/home/chats` | `ChatHistoryScreen` | Connected |
+| `/home/saved-archive-chat` | `ArchiveChatScreen` (a saved chat where there is no Chat tab) | Connected |
 | `/home/upload` | `UploadScreen` (open via `uploadEntryProvider`) | Connected |
 | `/home/documents` | `DocumentsScreen` — tab 2 | Connected |
 | `/home/documents/:id` | `DocumentDetailScreen` | Connected; malformed id → list |
 | `/home/documents/:id/chat` | `DocumentChatScreen` | Connected |
 | `/home/documents/:id/pages` | `DocumentPagesEditorScreen` (Edit pages) | Connected |
-| `/home/chat` | `ArchiveChatScreen` — tab 3 | Connected |
-| `/home/calendar` | `CalendarScreen` — tab 4 | Connected |
+| `/home/chat` | `ArchiveChatScreen` — tab 3 (on Paperless-ngx only with AI on) | Connected |
+| `/home/share-links-tab` | `ShareLinksOverviewScreen` — last tab | Connected |
+| `/home/share-links` | `ShareLinksOverviewScreen` on a page of its own | Connected |
+| `/home/calendar` | `CalendarScreen` (navigation menu and Overview; Paperless-AI) | Connected |
+| `/home/metadata` | `MetadataScreen` (navigation menu) | Connected |
+| `/home/trash` | `TrashScreen` (navigation menu) | Connected |
 
 The tabs (Overview, Documents, Chat, Share links) are branches of a `StatefulShellRoute.indexedStack` rendered by `AppShell` with a bottom `AppNavigationBar`; each tab keeps its own stack and scroll position, and tapping the active tab returns to its root. Detail pages use `parentNavigatorKey: rootKey`, so they cover the whole shell.
 
@@ -250,7 +256,7 @@ Signing in is the job of `InstanceSignIn` (`lib/core/instance/instance_sign_in.d
 
 A two-step flow in `ConnectScreen`:
 
-1. **Instance URL.** `InstanceUrl.parse` normalizes input (adds `https://` if no scheme, trims trailing slashes) and rejects `http://` (`InsecureUrlError`), whitespace, query, fragment or user-info (`InvalidUrlError`). `ConnectionController.checkInstance` then calls `GET /api/session` without authentication and verifies: it is Paperless-AI, version ≥ 4.8.0, setup complete.
+1. **Instance URL.** `InstanceUrl.parse` normalizes input (adds `https://` if no scheme, trims trailing slashes) and rejects `http://` unless **Allow local HTTP** is on (`LocalHttpNotAllowedError`), whitespace, query, fragment or user-info (`InvalidUrlError`). `ConnectionController.checkInstance` then calls `GET /api/session` without authentication and verifies: it is Paperless-AI, version ≥ 4.8.0, setup complete.
 2. **Sign-in.** Username and password are sent to `POST /api/auth/token` together with the device name (`deviceNameProvider`), without `scopes`, so the Instance grants its default app scopes and issues a personal **API Key**.
    - If the Instance answers `twoFactor: true`, the screen shows an inline code prompt. The transient `ticket` is kept only in the flow's state; `verifyTwoFactor` exchanges ticket + code for the API Key.
    - Password and ticket are never persisted.
@@ -311,13 +317,13 @@ sequenceDiagram
 
 ## 7. The Instance client
 
-`lib/core/instance/instance_client.dart` is the only code that performs network I/O.
+Requests to an Instance go through `InstanceTransport` (`lib/core/instance/instance_transport.dart`). Only the network layer uses it: `InstanceClient` speaks the Paperless-AI API on it, `PaperlessNgxClient` the Paperless-ngx API, and the single sign-on of Paperless-ngx its headless sign-in API. The one request that goes elsewhere is `IdentityProviderClient`'s, to the identity provider during that sign-in ([ADR 0006](adr/0006-sign-in-at-the-identity-provider-of-a-paperless-ngx-instance.md)).
 
 ### 7.1 Guarantees
 
-- **HTTPS only.** It accepts an `InstanceUrl`, which cannot hold `http://`.
+- **HTTPS, or plain HTTP the user allowed.** The transport accepts an `InstanceUrl`, which holds `http://` only with **Allow local HTTP** turned on ([ADR 0004](adr/0004-local-http-on-request.md)). Plain HTTP connects only to an address in the home network or a VPN, checked on the resolved address by `localNetworkHttpAdapter` ([ADR 0009](adr/0009-plain-http-only-to-local-addresses.md)).
 - **No redirects** (`followRedirects: false`): a 3xx is treated as `NotPaperlessAiError`, preventing silent downgrades or login-page captures.
-- **API Key only in the `x-api-key` header**, never in URLs (thumbnails and files are fetched as bytes, not image URLs). No logging interceptor is installed.
+- **The secret only in a header**: the API Key in `x-api-key`, the API Token in `Authorization`, never in URLs (thumbnails and files are fetched as bytes, not image URLs). No logging interceptor is installed.
 - **15 s** connect/send/receive timeout; chat streams allow **60 s** of silence (the Instance sends a keep-alive every 15 s).
 - **Every failure becomes an `InstanceError`**; the rest of the app never sees dio or socket exceptions.
 
@@ -325,7 +331,9 @@ sequenceDiagram
 
 | Error | Cause |
 |---|---|
-| `InvalidUrlError`, `InsecureUrlError` | URL input rejected |
+| `InvalidUrlError` | URL input rejected |
+| `LocalHttpNotAllowedError` | `http://` typed without **Allow local HTTP** |
+| `InsecureUrlError` | Plain HTTP to a host outside the home network or a VPN, or an identity provider without HTTPS |
 | `UnreachableError` | DNS/TCP failure, broken stream |
 | `CertificateError` | TLS handshake failed |
 | `TimeoutError` | No answer in time |
@@ -392,8 +400,8 @@ Each function gets an `Access` value: `available`, `missingPermission`, `disable
 | `aiSuggestions` | Paperless-ngx only: `settings.ai_enabled` **and** `change_document`. No entry point yet |
 | `upload` | `upload` scope; with Libraries at least one writable Library |
 | `calendar` | `read` scope **and** `features.calendar` |
-| `shareLinksAvailable` / `canShareLinks(libraryId)` | Built-in Archive, `archive.shareLinks` (Paperless-AI 4.8.1+, switched on), `read` **and** `write` scopes; with Libraries also write access (editor/owner/admin) to that Library |
-| `shareLinksOverview` | `canShareLinks()` (at least one writable Library when Libraries are enabled) **and** `archive.shareLinkList` (Paperless-AI 4.9.0+) |
+| `shareLinksAvailable` / `canShareLinks(libraryId, userCanChange)` | Paperless-ngx: `view_sharelink` **and** `add_sharelink`, and the user may change the Document. Paperless-AI: Built-in Archive, `archive.shareLinks` (Paperless-AI 4.8.1+, switched on), `read` **and** `write` scopes; with Libraries also write access (editor/owner/admin) to that Library |
+| `shareLinksOverview` | `canShareLinks()` (at least one writable Library when Libraries are enabled) **and** `archive.shareLinkList` (Paperless-AI 4.9.0+); on Paperless-ngx only `view_sharelink` |
 | `canReadNotes` / `canAddNote(libraryId)` / `canDeleteNote` | Built-in Archive on Paperless-AI 4.8.1+ with `read` scope; adding also requires `write` scope and Library write access (editor/owner/admin); deleting requires `write` scope and Instance-reported `note.canDelete` |
 | `canEditPages(libraryId, userCanChange, mimeType, hasArchive)` | `canEditDocument` **and** on Paperless-AI the Built-in Archive of 4.8.2+ with a PDF (or an archived PDF of an Office document or e-mail); on Paperless-ngx 2.18+ with a PDF original. `pageEditReplacesOriginal`: Paperless-ngx 2.x |
 | `canSplitDocument(…)` / `canTrashSplitOriginal(libraryId)` | `canEditPages` and on Paperless-ngx `add_document`; moving the original to the Trash needs `canDeleteDocument` (on Paperless-ngx also ownership, told by a 403) |
@@ -461,7 +469,7 @@ The first tab. A floating search app bar (a full-width `OverviewSearch` with the
 - **Detail.** Metadata, tags (tapping filters the list), Custom Fields, edited in Edit details (`custom_fields` of `GET /api/documents/:id` resolved against the `/api/metadata` definitions of the Document's Library and formatted by `formatCustomFieldValue`; unknown types and missing definitions fall back to plain text), PDF viewer (`pdfrx`) or image, share / open in another app, Document Chat entry, delete (with confirmation, only if `canDeleteDocument`).
 - **Edit pages.** Only if `canEditPages`: the detail screen's menu opens `DocumentPagesEditorScreen`, a grid of the PDF's pages drawn on the device by `pdfrx` (`pdfPagesLoaderProvider`; Paperless-AI's page image endpoint is not used). Each page turns by 90° (Turn right button, Turn left in its menu), is removed (at least one remains) or moves by long-press drag, its menu (Move earlier/later) or the same screen-reader actions. Save is enabled only after a change; leaving with changes asks first. The editor never uses the cached or offline file: `editableDocumentFileProvider` reads it from the Instance (`DocumentPagesRepository.loadFile`) with its revision (`current_version` on Paperless-AI, `original_checksum` and `archive_checksum` of the metadata on Paperless-ngx). Saving and splitting read the revision again first and send nothing when it changed (`DocumentFileChangedError`). `DocumentPagesRepository` sends the result: Paperless-AI `POST /api/documents/:id/pages` stores a new version at once and the snackbar offers Undo (activating the version before). Paperless-ngx edits the original in its task queue with `update_document: true`: API v10 (3.x) `POST /api/documents/edit_pdf/`, answered with a `task_id` followed through `GET /api/tasks/`; API v9 (2.18–2.20) `POST /api/documents/bulk_edit/` with `method: edit_pdf`, which replaces the original at once (confirmed first in a dialog) and answers without a task, so the app waits until `archive_checksum` of `GET /api/documents/:id/metadata/` changes. `DocumentPageEditController` checks every 2 s (for about five minutes at most) with a progress bar under the detail's app bar, then reads the file and thumbnail again (`refreshFiles`), refreshes every view (`DocumentInvalidation.documentFileChanged`) and replaces a pinned Document's offline copy with the file just read; when it could not be read, the offline copy is dropped (`dropOfflineCopy`, the pin stays) so the old pages are not shown or edited again. A 403 on Paperless-ngx says that only the Document's owner may edit its pages.
 - **Split.** Where `canSplitDocument` holds, a page's menu places a split mark before it (not before the first page); marks stay in place while pages move, and removing the only page of a part drops its mark, so every part keeps a page. With marks, Save becomes Split and opens a compact sheet: how many new Documents and, when `canTrashSplitOriginal`, Move the original to the Trash (off). Paperless-AI: `POST /api/documents/:id/split` with the parts; `/split` does not turn pages, so when a part turns one the pages are first saved as a new version with `/pages`, the parts sent as runs of its pages, and the version before made current again (unless the original went to the Trash), also when the split fails. Only when that fails too does the app read the original's file again. A Paperless-ngx 2.x split without a task refreshes the Document list at once. The snackbar offers Open for the first new Document; there is no Undo. Paperless-ngx: `edit_pdf` as for Edit pages with each page's part as `doc`, `update_document: false`, `include_metadata: true` and `delete_original`; a returned task is followed and then the Document list refreshed. With the original trashed, the app returns to the Document list.
-- **Share Links.** Only if `canShareLinks` for the Document's Library: a sheet (`ShareLinksSheet`, `shareLinksProvider`) creates links (1 day, 7 days by default, 30 days, 1 year or until revoked; archived PDF or original file when `has_archive`), lists them with status, downloads, last access and creator, and copies, shares (`ShareService.shareText`, not for expired links) or revokes them after confirmation. Links without an `http(s)` URL are dropped. On Paperless-AI 4.9.0+ (`Capabilities.shareLinksOverview`), a **Share links** destination in the modal navigation rail opens the app-wide overview (`ShareLinksOverviewScreen`, `shareLinksOverviewProvider`) with Active/Expired filter, cursor paging, pull-to-refresh, row tap to open the Document, copy/share/revoke actions and two-way invalidation with `shareLinksProvider(documentId)`.
+- **Share Links.** Only if `canShareLinks` for the Document's Library: a sheet (`ShareLinksSheet`, `shareLinksProvider`) creates links (1 day, 7 days by default, 30 days, 1 year or until revoked; archived PDF or original file when `has_archive`), lists them with status, downloads, last access and creator, and copies, shares (`ShareService.shareText`, not for expired links) or revokes them after confirmation. Links without an `http(s)` URL are dropped. The **Share links** tab is the app-wide overview where `Capabilities.shareLinksOverview` holds (Paperless-AI 4.9.0+, Paperless-ngx) (`ShareLinksOverviewScreen`, `shareLinksOverviewProvider`) with Active/Expired filter, cursor paging, pull-to-refresh, row tap to open the Document, copy/share/revoke actions and two-way invalidation with `shareLinksProvider(documentId)`.
 - **Document Notes.** Built-in Archive on Paperless-AI 4.8.1+ (`canReadNotes`): an app bar action with a `Badge.count` from `note_count` opens `DocumentNotesSheet` (`documentNotesProvider`) to read notes newest first with selectable text, add notes when `canAddNote` holds for the Document's Library, and delete notes with confirmation when `canDeleteNote` holds, keeping `documentDetailProvider` in sync.
 - **Swipe to delete.** In the list, swiping a Document row towards the end (or the screen-reader action "Delete") asks for confirmation and then deletes it, only if `canDeleteDocument` for its Library; it is off while selecting several (`document_list_view.dart`).
 - **Multi-select.** Long-press starts selecting several Documents to delete them together (`document_multiselect.dart`); the selection resets when the connection or query changes.
@@ -587,10 +595,10 @@ See [SECURITY.md](../SECURITY.md) for reporting vulnerabilities and [PRIVACY.md]
 
 ## 13. Localization
 
-- ARB files: `lib/l10n/app_en.arb` (template) and `app_de.arb`. Config in `l10n.yaml`; output in `lib/l10n/generated/` (generated by `flutter pub get`, excluded from analysis).
-- The app follows the device language and falls back to English (`resolveLocale` in `app.dart`); tests can force a locale via `PaperlessAiApp(locale:)`.
+- ARB files: ten languages in `lib/l10n/`, with `app_en.arb` as the template; [translations.md](translations.md) lists them with their terminology and rules. Config in `l10n.yaml`; output in `lib/l10n/generated/` (generated by `flutter pub get`, excluded from analysis).
+- The app follows the device language and falls back to English (`resolveLocale` in `core/l10n/resolve_locale.dart`); tests can force a locale via `PaperlessAiApp(locale:)`.
 - Delegates are listed explicitly because `material_ui`/`cupertino_ui` widgets need their own localization delegates, not the SDK ones.
-- To add a string: add the key to **both** ARB files, run `flutter pub get`, use `AppLocalizations.of(context).<key>`.
+- To add a string: add the key to **all ten** language ARB files, run `flutter pub get`, use `AppLocalizations.of(context).<key>`.
 - Messages the Instance sends (chat status texts, stream errors) are English and shown as they are.
 
 ---
@@ -692,7 +700,7 @@ Without `android/key.properties`, local release builds fall back to the debug ke
 2. Create `lib/features/<name>/data/` with a repository that takes `InstanceClient` and a provider returning `null` while disconnected.
 3. If the function depends on a scope or Instance switch, add it to `Capabilities.derive` and gate the UI on it.
 4. Add screens and controllers under `presentation/`; register routes in `AppRoutes` and the router.
-5. Build the UI from `core/widgets/` wrappers following [design.md](design.md); add strings to both ARB files.
+5. Build the UI from `core/widgets/` wrappers following [design.md](design.md); add strings to the ARB files of all ten languages.
 6. If a new device API is needed, add a seam (interface + provider) in `core/` and a fake in `test/support/`.
 7. Extend `FakeInstance` for new endpoints and write tests through the controllers/screens.
 8. Run `flutter analyze` and `flutter test`; add a CHANGELOG entry for user-facing changes.

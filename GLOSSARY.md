@@ -58,7 +58,7 @@ A notification on this device that comes a chosen number of days before a date i
 _Avoid_: Alert, push notification, deadline notification
 
 **Share Link**:
-A secret, public URL through which people without an account may open one Document of the Built-in Archive, until it expires or is revoked.
+A secret, public URL through which people without an account may open one Document, until it expires or is revoked. Available in the Built-in Archive and on a Paperless-ngx Instance, not in Companion Mode.
 _Avoid_: Public link, share URL
 
 **Saved View**:

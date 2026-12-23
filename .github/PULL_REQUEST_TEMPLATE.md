@@ -6,5 +6,5 @@
 
 - [ ] `flutter analyze` passes without warnings or errors
 - [ ] `flutter test` passes
-- [ ] User-visible strings are localized in both `lib/l10n/app_en.arb` and `lib/l10n/app_de.arb` (if applicable)
+- [ ] User-visible strings are localized in all ten languages in `lib/l10n/`, following `docs/translations.md` (if applicable)
 - [ ] Documentation / `CHANGELOG.md` updated (if applicable)
