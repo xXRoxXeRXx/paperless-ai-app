@@ -7,7 +7,6 @@ import '../../../core/clock/now.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/capabilities/capabilities_text.dart';
 import '../../../core/connection/connection_controller.dart';
-import '../../../core/credentials/credentials.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/instance/session_info.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -257,10 +256,7 @@ class _SignOutRow extends StatelessWidget {
     final container = ProviderScope.containerOf(context, listen: false);
     final credentials = container.read(connectedCredentialsProvider);
     // A pasted Paperless-AI API Key is not revoked: say where to do that.
-    final keepsPastedKey =
-        credentials != null &&
-        credentials.instanceType == InstanceType.paperlessAi &&
-        credentials.keyOrigin == KeyOrigin.pasted;
+    final keepsPastedKey = credentials?.keepsPastedKey ?? false;
     final confirmed = await showAppConfirmDialog(
       context,
       title: l10n.disconnectConfirmTitle,

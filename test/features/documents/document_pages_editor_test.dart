@@ -9,10 +9,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/pinned_documents/pinned_documents_store.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
+import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/widgets/app_card.dart';
 import 'package:paperless_ai/features/documents/presentation/document_page_edit_controller.dart';
 import 'package:paperless_ai/features/documents/presentation/document_pages_editor_screen.dart';
+import 'package:paperless_ai/l10n/generated/app_localizations.dart';
 
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
@@ -555,6 +557,19 @@ void main() {
         findsOneWidget,
       );
     });
+  });
+
+  test('only a refusal for not owning the Document names the owner', () {
+    final l10n = lookupAppLocalizations(const Locale('en'));
+
+    expect(
+      pageEditErrorText(l10n, const DocumentOwnerOnlyError()),
+      l10n.editPagesOwnerOnly,
+    );
+    expect(
+      pageEditErrorText(l10n, const ForbiddenError()),
+      l10n.errorForbidden,
+    );
   });
 
   group('the current file', () {

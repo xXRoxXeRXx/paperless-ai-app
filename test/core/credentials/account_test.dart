@@ -214,5 +214,19 @@ void main() {
 
       expect(credentials.revocable, isFalse);
     });
+
+    test('only a pasted Paperless-AI API Key is kept as pasted', () {
+      bool keeps(InstanceType type, KeyOrigin origin) => Credentials(
+        url: InstanceUrl.parse('https://paperless.example'),
+        apiKey: 'secret',
+        instanceType: type,
+        keyOrigin: origin,
+      ).keepsPastedKey;
+
+      expect(keeps(InstanceType.paperlessAi, KeyOrigin.pasted), isTrue);
+      expect(keeps(InstanceType.paperlessAi, KeyOrigin.issued), isFalse);
+      expect(keeps(InstanceType.paperlessNgx, KeyOrigin.pasted), isFalse);
+      expect(keeps(InstanceType.paperlessNgx, KeyOrigin.issued), isFalse);
+    });
   });
 }

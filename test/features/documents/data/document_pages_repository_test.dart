@@ -49,6 +49,22 @@ void main() {
         ..currentVersions = {1: 2};
     });
 
+    test('a 403 stays a general refusal', () async {
+      instance.failRequest = (request) => request.method == 'GET' ? null : 403;
+
+      await expectLater(
+        repository().editPages(1, const [PageEdit(1, rotate: 90)]),
+        throwsA(isA<ForbiddenError>()),
+      );
+      await expectLater(
+        repository().splitPages(1, const [
+          [PageEdit(1)],
+          [PageEdit(2)],
+        ], deleteOriginal: true),
+        throwsA(isA<ForbiddenError>()),
+      );
+    });
+
     test('sends the pages in their new order, turned and removed', () async {
       final result = await repository().editPages(1, const [
         PageEdit(3),
@@ -675,15 +691,33 @@ void main() {
       expect((result as PageSplitQueued).queued.taskId, isNull);
     });
 
-    test('only the owner may edit the pages', () async {
-      connect(version: '2.20.0');
-      ngx.documents.single.owner = 99;
+    for (final version in ['3.0.0', '2.20.0']) {
+      test('$version: only the owner may edit or split the pages, and a '
+          'refusal is announced', () async {
+        connect(version: version);
+        ngx.documents.single.owner = 99;
+        await client.getJson('/api/documents/1/');
+        final announced = <InstanceError>[];
+        client.permissionErrors.listen(announced.add);
 
-      await expectLater(
-        repository().editPages(1, const [PageEdit(1, rotate: 90)]),
-        throwsA(isA<ForbiddenError>()),
-      );
-    });
+        await expectLater(
+          repository().editPages(1, const [PageEdit(1, rotate: 90)]),
+          throwsA(isA<DocumentOwnerOnlyError>()),
+        );
+        await pumpEventQueue();
+        expect(announced, [isA<ForbiddenError>()]);
+
+        await expectLater(
+          repository().splitPages(1, const [
+            [PageEdit(1)],
+            [PageEdit(2)],
+          ], deleteOriginal: true),
+          throwsA(isA<DocumentOwnerOnlyError>()),
+        );
+        await pumpEventQueue();
+        expect(announced, [isA<ForbiddenError>(), isA<ForbiddenError>()]);
+      });
+    }
 
     test('3.x: merges with the merge endpoint, followed by its task', () async {
       connect(version: '3.0.0');

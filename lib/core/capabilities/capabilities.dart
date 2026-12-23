@@ -645,6 +645,10 @@ class Capabilities {
   bool canTrashMergedOriginals({int? libraryId}) =>
       canDeleteDocument(libraryId: libraryId);
 
+  /// Whether merging takes a title for the new Document: Paperless-AI.
+  /// Paperless-ngx names it itself.
+  bool get mergeTakesTitle => _isPaperlessAi;
+
   /// Whether saving edited pages replaces the original file for good:
   /// Paperless-ngx 2.x. Paperless-AI and Paperless-ngx 3.x keep the
   /// version before.
@@ -736,6 +740,10 @@ class Capabilities {
   /// The Trash: needs native Trash (Built-in Archive) and the `read` scope;
   /// on Paperless-ngx `delete_document`.
   final Access trash;
+
+  /// Whether the Trash lists only Documents the user owns or that have no
+  /// owner: Paperless-ngx.
+  bool get trashListsOwnedOrUnownedOnly => !_isPaperlessAi;
 
   /// Whether deleting a Document moves it to a Trash, where it can be
   /// restored for a while, rather than deleting it for good: the Built-in

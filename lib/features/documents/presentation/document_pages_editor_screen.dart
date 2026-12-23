@@ -304,10 +304,7 @@ class _DocumentPagesEditorScreenState
         _leaveSaved();
         messenger.show((l10n) => l10n.editPagesOutcomeUnknown);
       case PageEditSaveFailed(:final error):
-        showAppSnackBar(
-          localMessenger,
-          pageEditErrorText(l10n, error, instanceType: caps?.instanceType),
-        );
+        showAppSnackBar(localMessenger, pageEditErrorText(l10n, error));
     }
   }
 
@@ -384,15 +381,9 @@ class _DocumentPagesEditorScreenState
       case PageSplitFailed(:final error):
         showAppSnackBar(
           localMessenger,
-          error is ForbiddenError &&
-                  deleteOriginal &&
-                  caps?.instanceType == InstanceType.paperlessNgx
+          error is DocumentOwnerOnlyError && deleteOriginal
               ? l10n.editPagesSplitOwnerOnly
-              : pageEditErrorText(
-                  l10n,
-                  error,
-                  instanceType: caps?.instanceType,
-                ),
+              : pageEditErrorText(l10n, error),
         );
     }
   }
@@ -524,22 +515,18 @@ class _DocumentPagesEditorScreenState
 /// PDF, pages that no longer match (the Document changed meanwhile),
 /// nothing to change, or on Paperless-ngx a user who does not own the
 /// Document.
-String pageEditErrorText(
-  AppLocalizations l10n,
-  Object error, {
-  InstanceType? instanceType,
-}) => switch (error) {
-  DocumentFileChangedError() => l10n.editPagesChangedMeanwhile,
-  BadRequestError(code: 'invalid_pdf') => l10n.editPagesInvalidPdf,
-  BadRequestError(code: 'invalid_page' || 'no_pages') =>
-    l10n.editPagesChangedMeanwhile,
-  BadRequestError(:final message?)
-      when message.toLowerCase().contains('nothing to change') =>
-    l10n.editPagesNothingChanged,
-  ForbiddenError() when instanceType == InstanceType.paperlessNgx =>
-    l10n.editPagesOwnerOnly,
-  _ => errorText(l10n, error),
-};
+String pageEditErrorText(AppLocalizations l10n, Object error) =>
+    switch (error) {
+      DocumentFileChangedError() => l10n.editPagesChangedMeanwhile,
+      BadRequestError(code: 'invalid_pdf') => l10n.editPagesInvalidPdf,
+      BadRequestError(code: 'invalid_page' || 'no_pages') =>
+        l10n.editPagesChangedMeanwhile,
+      BadRequestError(:final message?)
+          when message.toLowerCase().contains('nothing to change') =>
+        l10n.editPagesNothingChanged,
+      DocumentOwnerOnlyError() => l10n.editPagesOwnerOnly,
+      _ => errorText(l10n, error),
+    };
 
 /// The pages as a grid of cards, in their new order.
 class _PageGrid extends StatelessWidget {

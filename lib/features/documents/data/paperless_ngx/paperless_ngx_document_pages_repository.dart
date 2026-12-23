@@ -11,7 +11,7 @@ import '../document_pages_repository.dart';
 /// [PaperlessNgxClient]. The Instance edits the PDF original in its task
 /// queue: on 3.x as a new version of the Document, on 2.x in place of the
 /// original. Only the Document's owner may; the Instance refuses anyone
-/// else with 403.
+/// else with 403, thrown as [DocumentOwnerOnlyError].
 class PaperlessNgxDocumentPagesRepository implements DocumentPagesRepository {
   PaperlessNgxDocumentPagesRepository({
     required this._client,
@@ -25,6 +25,17 @@ class PaperlessNgxDocumentPagesRepository implements DocumentPagesRepository {
   Future<Object?> _post(String path, Object? body) => sendPageRequest(
     () => _client.postJson(path, body, receiveTimeout: pageRequestTimeout),
   );
+
+  /// Runs [edit], which edits or splits one Document: a 403 means that the
+  /// user does not own it. The client has announced the [ForbiddenError]
+  /// by then, so the Capabilities are detected again all the same.
+  static Future<T> _asOwner<T>(Future<T> Function() edit) async {
+    try {
+      return await edit();
+    } on ForbiddenError {
+      throw const DocumentOwnerOnlyError();
+    }
+  }
 
   /// `GET /api/documents/<id>/download/`; the revision is made of the
   /// checksums of `GET /api/documents/<id>/metadata/`, read first: a
@@ -75,7 +86,7 @@ class PaperlessNgxDocumentPagesRepository implements DocumentPagesRepository {
     int documentId,
     List<PageEdit> pages, {
     String? revision,
-  }) async {
+  }) => _asOwner(() async {
     final operations = [
       for (final p in pages)
         {'page': p.page, if (p.rotate % 360 != 0) 'rotate': p.rotate % 360},
@@ -102,7 +113,7 @@ class PaperlessNgxDocumentPagesRepository implements DocumentPagesRepository {
     return taskId != null
         ? PageEditQueued(taskId: taskId)
         : PageEditQueued(archiveChecksum: checksums.archive);
-  }
+  });
 
   /// `edit_pdf` as [editPages] does, with each page's part as `doc`,
   /// `update_document: false`, `include_metadata: true` and
@@ -115,7 +126,7 @@ class PaperlessNgxDocumentPagesRepository implements DocumentPagesRepository {
     List<List<PageEdit>> parts, {
     required bool deleteOriginal,
     String? revision,
-  }) async {
+  }) => _asOwner(() async {
     if (revision != null) {
       _checkRevision(revision, await _checksums(documentId));
     }
@@ -148,7 +159,7 @@ class PaperlessNgxDocumentPagesRepository implements DocumentPagesRepository {
       });
     }
     return PageSplitQueued(PageEditQueued(taskId: _taskId(json)));
-  }
+  });
 
   /// API v10: `POST /api/documents/merge/` with `documents` (in order),
   /// `metadata_document_id` (the first), `delete_originals` and

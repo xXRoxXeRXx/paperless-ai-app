@@ -71,7 +71,7 @@ class DocumentMergeButton extends ConsumerWidget {
       builder: (context, scroll) => DocumentMergeSheet(
         documents: rows,
         scroll: scroll,
-        takesTitle: caps.instanceType == InstanceType.paperlessAi,
+        takesTitle: caps.mergeTakesTitle,
         canTrash: caps.canTrashMergedOriginals(libraryId: rows.first.libraryId),
       ),
     );

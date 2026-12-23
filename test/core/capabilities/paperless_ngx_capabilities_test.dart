@@ -347,6 +347,11 @@ void main() {
       );
     });
 
+    test('the Trash lists only owned or unowned Documents', () {
+      final caps = withPermissions({'delete_document'});
+      expect(caps.trashListsOwnedOrUnownedOnly, isTrue);
+    });
+
     test('every tag has a colour', () {
       final caps = withPermissions({'add_tag'});
       expect(caps.tagColorOptional, isFalse);

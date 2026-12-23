@@ -502,6 +502,12 @@ void main() {
       },
     );
 
+    test('the Trash is not limited to owned Documents', () async {
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.trashListsOwnedOrUnownedOnly, isFalse);
+    });
+
     test('a tag may have no colour on the Built-in Archive', () async {
       final caps = await capabilitiesOnStart(makeContainer());
 

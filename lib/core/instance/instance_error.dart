@@ -269,6 +269,15 @@ final class NoSelectedDocumentPermissionError extends InstanceError {
   String toString() => 'NoSelectedDocumentPermissionError';
 }
 
+/// Paperless-ngx refused to edit or split the pages of a Document (403):
+/// only its owner may.
+final class DocumentOwnerOnlyError extends InstanceError {
+  const DocumentOwnerOnlyError();
+
+  @override
+  String toString() => 'DocumentOwnerOnlyError';
+}
+
 /// Paperless-ngx refused the value of Custom Field [fieldId] (400), and
 /// with it the whole change: nothing was saved.
 final class CustomFieldRejectedError extends InstanceError {

@@ -242,10 +242,10 @@ class _AppShellState extends ConsumerState<AppShell> {
     // detection still running or failed, or a function switched off.
     final showCalendar =
         (ref.watch(
-              connectedCredentialsProvider.select((c) => c?.instanceType),
-            ) ??
-            InstanceType.paperlessAi) ==
-        InstanceType.paperlessAi;
+                  connectedCredentialsProvider.select((c) => c?.instanceType),
+                ) ??
+                InstanceType.paperlessAi)
+            .hasCalendar;
     final showMetadata = ref.watch(
       capabilitiesProvider.select((c) => c.current?.canRead ?? false),
     );

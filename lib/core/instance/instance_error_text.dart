@@ -49,7 +49,7 @@ String instanceErrorText(
   MissingScopeError(scope: ApiKeyScope.read) => l10n.errorMissingReadPermission,
   MissingScopeError(:final scope?) => l10n.errorMissingScope(scope.name),
   MissingScopeError(scope: null) => l10n.errorMissingUnknownScope,
-  ForbiddenError() => l10n.errorForbidden,
+  ForbiddenError() || DocumentOwnerOnlyError() => l10n.errorForbidden,
   NoDocumentPermissionError() => l10n.errorNoDocumentPermission,
   NoSelectedDocumentPermissionError() => l10n.errorNoSelectedDocumentPermission,
   CustomFieldRejectedError() => l10n.errorCustomFieldRejected,

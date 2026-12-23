@@ -159,6 +159,11 @@ void main() {
   });
 
   group('merging', () {
+    test('takes a title on Paperless-AI only', () {
+      expect(_paperlessAi().mergeTakesTitle, isTrue);
+      expect(_ngx().mergeTakesTitle, isFalse);
+    });
+
     const pdf = (libraryId: null, mimeType: _pdf);
 
     test('Paperless-AI offers Merge in the Built-in Archive of 4.8.2+', () {

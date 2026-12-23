@@ -82,6 +82,12 @@ class Credentials {
   bool get revocable =>
       instanceType == InstanceType.paperlessAi && keyOrigin == KeyOrigin.issued;
 
+  /// Whether signing out leaves a pasted Paperless-AI API Key valid on the
+  /// Instance, where the user can revoke it. False for every Paperless-ngx
+  /// API Token, although the app never revokes those either.
+  bool get keepsPastedKey =>
+      instanceType == InstanceType.paperlessAi && keyOrigin == KeyOrigin.pasted;
+
   /// Never prints the API Key, a Proxy Header's value or the Client
   /// Certificate's file or password.
   @override
