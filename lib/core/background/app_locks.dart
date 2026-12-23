@@ -36,7 +36,8 @@ abstract interface class AppLocks {
 /// Each lock file holds its holder's token, so a holder only ever touches
 /// its own lock. A stale lock is taken over while holding a second,
 /// short-lived lock file (the takeover guard), so two isolates that both
-/// found it stale never both take it.
+/// found it stale never both take it. Only a stale file is deleted to take
+/// it over: a missing one may be back, and held, a moment later.
 class FileAppLocks implements AppLocks {
   FileAppLocks({
     Future<Directory> Function()? directory,
@@ -89,22 +90,35 @@ class FileAppLocks implements AppLocks {
   Future<AppLockLease?> tryHold(String name) async {
     final file = await _file(name);
     if (await _create(file) case final lease?) return lease;
-    if (!await _isStale(file)) return null;
+    switch (await _stateOf(file)) {
+      case _LockFileState.missing:
+        return _create(file);
+      case _LockFileState.held:
+        return null;
+      case _LockFileState.stale:
+        break;
+    }
     // Only one isolate at a time takes over a stale lock, and it looks
     // again once it holds the guard: another may have taken it meanwhile.
     final guard = File('${file.path}.takeover');
-    if (await _create(guard) == null) {
-      if (!await _isStale(guard)) return null;
+    final guardLease = await _create(guard);
+    if (guardLease == null) {
       // A taker was killed while taking over.
-      await _delete(guard);
+      if (await _stateOf(guard) == _LockFileState.stale) await _delete(guard);
       return null;
     }
     try {
-      if (!await _isStale(file)) return null;
-      await _delete(file);
+      switch (await _stateOf(file)) {
+        case _LockFileState.missing:
+          break;
+        case _LockFileState.held:
+          return null;
+        case _LockFileState.stale:
+          await _delete(file);
+      }
       return await _create(file);
     } finally {
-      await _delete(guard);
+      await guardLease.release();
     }
   }
 
@@ -125,13 +139,15 @@ class FileAppLocks implements AppLocks {
     return _FileLease(file, token, keepAliveEvery: staleAfter ~/ 4);
   }
 
-  Future<bool> _isStale(File file) async {
+  Future<_LockFileState> _stateOf(File file) async {
     try {
       final modified = await file.lastModified();
-      return DateTime.now().difference(modified) > staleAfter;
+      return DateTime.now().difference(modified) > staleAfter
+          ? _LockFileState.stale
+          : _LockFileState.held;
     } on FileSystemException {
-      // Released meanwhile: free.
-      return true;
+      // Released meanwhile.
+      return _LockFileState.missing;
     }
   }
 
@@ -142,6 +158,18 @@ class FileAppLocks implements AppLocks {
       // Already gone.
     }
   }
+}
+
+/// What a lock file says about its lock.
+enum _LockFileState {
+  /// No file: free, but anyone may create it at any moment.
+  missing,
+
+  /// Kept alive by its holder.
+  held,
+
+  /// Not kept alive for the stale time: its holder was killed.
+  stale,
 }
 
 class _FileLease implements AppLockLease {

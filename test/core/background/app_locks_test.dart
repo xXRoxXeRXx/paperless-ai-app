@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -71,6 +72,62 @@ void main() {
       expect(leases.nonNulls, hasLength(1));
     });
 
+    /// Tries to hold 'upload-send'. When the age of the lock file [fileName]
+    /// is read for the [nth] time, the file is gone, and [recreate] runs
+    /// before the caller learns so.
+    Future<AppLockLease?> tryHoldWhileRecreated(
+      String fileName, {
+      required int nth,
+      required Future<void> Function() recreate,
+    }) {
+      final outside = Zone.current;
+      var reads = 0;
+      return IOOverrides.runWithIOOverrides(
+        () => locks().tryHold('upload-send'),
+        _LastModifiedHook((file) async {
+          if (!file.path.endsWith('${Platform.pathSeparator}$fileName')) return;
+          if (++reads != nth) return;
+          await file.delete();
+          await outside.run(recreate);
+          throw PathNotFoundException(file.path, const OSError());
+        }),
+      );
+    }
+
+    test('a lock released and taken again during the takeover stays with '
+        'its new holder', () async {
+      abandon('upload-send', ago: const Duration(minutes: 3));
+      AppLockLease? other;
+
+      final mine = await tryHoldWhileRecreated(
+        'upload-send.lock',
+        nth: 2,
+        recreate: () async => other = await locks().tryHold('upload-send'),
+      );
+
+      expect(other, isNotNull);
+      expect(mine, isNull);
+      expect(await locks().tryHold('upload-send'), isNull);
+      await other!.release();
+      expect(await locks().tryHold('upload-send'), isNotNull);
+    });
+
+    test('a takeover guard released and taken again is left alone', () async {
+      abandon('upload-send', ago: const Duration(minutes: 3));
+      final guard = File(
+        '${dir.path}${Platform.pathSeparator}upload-send.lock.takeover',
+      )..writeAsStringSync('first-taker');
+
+      final mine = await tryHoldWhileRecreated(
+        'upload-send.lock.takeover',
+        nth: 1,
+        recreate: () async => guard.writeAsStringSync('second-taker'),
+      );
+
+      expect(mine, isNull);
+      expect(guard.readAsStringSync(), 'second-taker');
+    });
+
     test('a holder whose lock was taken over leaves the new holder\'s '
         'lock alone', () async {
       const staleAfter = Duration(milliseconds: 1200);
@@ -140,4 +197,59 @@ void main() {
       expect(locks.held, isEmpty);
     });
   });
+}
+
+/// Runs [before] whenever the age of a file is read.
+final class _LastModifiedHook extends IOOverrides {
+  _LastModifiedHook(this.before);
+
+  final Future<void> Function(File file) before;
+
+  @override
+  File createFile(String path) => _HookedFile(super.createFile(path), before);
+}
+
+/// The parts of [File] that lock files use.
+class _HookedFile implements File {
+  _HookedFile(this._file, this._before);
+
+  final File _file;
+  final Future<void> Function(File file) _before;
+
+  @override
+  String get path => _file.path;
+
+  @override
+  Future<DateTime> lastModified() async {
+    await _before(_file);
+    return _file.lastModified();
+  }
+
+  @override
+  Future<File> create({bool recursive = false, bool exclusive = false}) =>
+      _file.create(recursive: recursive, exclusive: exclusive);
+
+  @override
+  Future<File> writeAsString(
+    String contents, {
+    FileMode mode = FileMode.write,
+    Encoding encoding = utf8,
+    bool flush = false,
+  }) => _file.writeAsString(
+    contents,
+    mode: mode,
+    encoding: encoding,
+    flush: flush,
+  );
+
+  @override
+  Future<String> readAsString({Encoding encoding = utf8}) =>
+      _file.readAsString(encoding: encoding);
+
+  @override
+  Future<FileSystemEntity> delete({bool recursive = false}) =>
+      _file.delete(recursive: recursive);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

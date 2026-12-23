@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- The app and its background sync can no longer both send an Account's upload queue at the same time in a rare case where one took over a lock that the other had just been given (#301).
 - Merging, splitting or editing the pages of large Documents gets up to two minutes instead of 15 seconds. If the Instance still does not answer, or the connection is lost on the way, the app no longer claims a failure: it says that the result is unknown, refreshes the Documents and asks you to check them before trying again, so nothing is merged or split twice. Edited pages that the Instance stores only after that still show up by themselves. A merged Document no longer opens over another screen you went to in the meantime; the message offers to open it instead (#300).
 - The app logs now mask the values of your Proxy Headers whatever the headers are called, for example `X-Proxy-Auth`. Before, only some names were recognised. Very short values and single ordinary words are masked only right after their header name. No log entry that contained such a value is known (#305).
 - On iOS, the copy of a file shared into the app is deleted once the file is queued for upload or dropped, and copies left over from earlier are removed the next time the app starts. Signing out drops shared files that are still waiting, on Android too, instead of uploading them to the next Account (#304).
