@@ -39,7 +39,7 @@ dependencies:
   path_provider_foundation: ^2.6.1
   pdf: ^3.14.0
   pdfrx: ^3.6.0
-  printing: ^5.15.1
+  printing: ^6.0.0
   quick_actions: ^1.1.1
   receive_sharing_intent: 1.9.0
   share_plus: 13.3.1
