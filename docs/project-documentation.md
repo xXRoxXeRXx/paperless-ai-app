@@ -535,38 +535,53 @@ Groups: connection (Instance page with address, archive mode, version, user; dis
 
 ## 11. Data kept on the device
 
+Everything marked *per Account* belongs to one Account: its key or directory name ends in `-<accountId>` (`accountScoped`), except for the Account of the former single-account versions, which keeps the plain name. "Sign-out" means signing out of that Account.
+
 | Data | Where | Lifetime |
 |---|---|---|
-| Instance URL + API Key | Keychain (`first_unlock_this_device`) / Android encrypted storage | Until disconnect; wiped on first launch after reinstall |
-| Thumbnails, Document files | `<cache dir>/instance_cache/` | Until cleared by OS or disconnect |
-| Handed-over shared file (at most one) | `<cache dir>/shared/` | Replaced on next hand-over; deleted on disconnect |
+| Accounts: URL, Instance Type, user, API Key or API Token, Proxy Headers, Client Certificate (PKCS#12 file and password) | One JSON record `accounts` in the Keychain (`first_unlock_this_device`) / Android encrypted storage | Until sign-out; wiped on first launch after reinstall |
+| Thumbnails, Document files, avatar (per Account) | `<cache dir>/instance_cache/` | Until cleared by OS or sign-out |
+| Pinned Documents: details, file, thumbnail (per Account) | `<support dir>/pinned_documents/` | Until unpinned or sign-out |
+| Handed-over shared file (at most one) | `<cache dir>/shared/` | Replaced on next hand-over; deleted when switching Accounts or signing out |
 | Copies of files shared into the app | Android `<cache dir>/shared_intake/`, iOS App Group container (`shared_intake/` once taken) | Until queued or dropped (also on sign-out); leftovers deleted on app start |
-| Chat history | `<support dir>/chat_history/<id>.json`, atomic write (tmp + rename), excluded from iCloud backup | Until deleted or disconnect |
-| Recent Searches (keyword, semantic; max 10 each) | Shared preferences `search_history_keyword` / `search_history_semantic` (suffixed with the Account id) | Until removed, cleared or disconnect |
-| Pending uploads (id + file name) | Shared preferences `pending_uploads` | Until processed or disconnect |
-| Upload Library (Library id + name) | Shared preferences `upload_library` (suffixed with the Account id) | Until changed or disconnect |
-| Settings (theme, accent, view mode, app lock) | Shared preferences | Until uninstall |
+| Chat history (per Account) | `<support dir>/chat_history/<id>.json`, atomic write (tmp + rename) | Until deleted or sign-out |
+| Recent Searches (keyword, semantic; max 10 each; per Account) | Shared preferences `search_history_keyword` / `search_history_semantic` | Until removed, cleared or sign-out |
+| Upload queue (per Account) | Shared preferences `upload_queue` (replaces `pending_uploads` of older versions) | Until processed, removed or sign-out |
+| Copies of the files waiting in the upload queue (per Account) | `<support dir>/upload_staging/` | Until uploaded, cancelled or sign-out |
+| Upload Library (Library id + name; per Account) | Shared preferences `upload_library` | Until changed or sign-out |
+| Page edits the Instance still processes (per Account) | Shared preferences `pending_page_edits` | Until processed or sign-out |
+| Watched Folders and their settings, path cache (path, size, modified time, SHA-256 of each file), upload record (SHA-256 of files already handled); Android, per Account | `<support dir>/watched_folders/watched_folders.json` | Folder and path cache: until the folder is removed; upload record: until sign-out |
+| Locks shared by the app and the background run (names only) | `<support dir>/locks/` | While held; an abandoned one counts as free after two minutes |
+| Settings: theme, accent, Document view mode and sort order, app lock, Reminders | Shared preferences `theme_mode`, `accent`, `documents_view_mode`, `documents_sort`, `app_lock_*`, `calendar_reminders_*` | Until uninstall |
 | Install marker | Shared preferences `has_launched` | Until uninstall |
-| Diagnostic log | `<support dir>/app_logs.jsonl`, max 500 entries, messages ≤ 300 / details ≤ 1200 chars | Until cleared or disconnect |
+| Diagnostic log | `<support dir>/logs/app_logs.jsonl`, max 500 entries, messages ≤ 300 / details ≤ 1200 chars | Until cleared or signed out of the last Account |
 
-Android sets `android:allowBackup="false"`; iOS excludes the chat-history directory from backups via the `paperless_ai/backup` channel.
+**Backups:** Android sets `android:allowBackup="false"`. On iOS, the directories written through `PrivateFileDirectory` (chat history, pinned Documents, staged uploads, Watched Folders, logs) are excluded via the `paperless_ai/backup` channel, and the OS never backs up the cache directory. Shared preferences are not excluded, so an iOS backup can hold settings, Recent Searches and the upload queue's entries. The Keychain record stays on the device.
+
+A change to this table usually needs the same change in [PRIVACY.md](../PRIVACY.md), in both languages.
 
 ---
 
 ## 12. Security and privacy
 
-- **Transport:** HTTPS enforced at the type level (`InstanceUrl`), no redirects followed, TLS errors reported as `CertificateError` (no user override).
-- **Credentials:** only URL and the issued API Key are stored, in secure storage. Passwords and 2FA tickets live only in memory. `Credentials.toString()`, `SignInSuccess.toString()` and similar redact secrets.
-- **Key in headers only:** never in URLs, cache keys or logs; images are fetched as bytes.
+- **Who the app talks to:** only the Instance of each Account ([ADR 0003](adr/0003-talk-to-paperless-ai-or-paperless-ngx-api.md)). The one exception is the identity provider a Paperless-ngx Instance names, and only during sign-in ([ADR 0006](adr/0006-sign-in-at-the-identity-provider-of-a-paperless-ngx-instance.md)). The background run contacts the Instances of all Accounts with Watched Folders, not just the active one ([ADR 0008](adr/0008-watched-folders-in-the-background.md)). On Android, Google's ML Kit document scanner sends technical usage data to Google, not the scanned pages.
+- **Transport:** HTTPS by default, no redirects followed, TLS errors reported as `CertificateError` (no user override). User-installed CAs are trusted in addition to the system's.
+- **Local HTTP:** `InstanceUrl.parse` accepts `http://` only with **Allow local HTTP** turned on, and `localNetworkHttpAdapter` connects only to addresses in the home network or a VPN, checked on the resolved address ([ADR 0004](adr/0004-local-http-on-request.md), [ADR 0009](adr/0009-plain-http-only-to-local-addresses.md)). The Instance page marks such an Account as **Unencrypted (HTTP)**.
+- **Credentials:** the API Key or API Token, Proxy Headers and Client Certificate are stored only in secure storage. Account passwords, 2FA tickets and an identity provider's tokens live only in memory. `Credentials.toString()`, `SignInSuccess.toString()` and similar redact secrets.
+- **Secrets in headers only:** the API Key (`x-api-key`) or API Token (`Authorization`) is never in URLs, cache keys or logs; images are fetched as bytes.
+- **Proxy Headers and Client Certificate:** go only to the Instance they belong to, never to an identity provider ([ADR 0005](adr/0005-proxy-headers.md), [ADR 0007](adr/0007-client-certificate.md)).
+- **Single sign-on:** runs in the system browser with PKCE, never in a WebView.
 - **Least privilege:** the app asks for default app scopes and hides what the key cannot do; it re-checks Capabilities whenever the Instance refuses a request.
-- **Revocation:** disconnect revokes the API Key on the Instance and wipes all local data.
+- **Sign-out:** deletes the Account's credentials and local data and releases the access to its Watched Folders. An API Key the app was issued is revoked on the Instance, best effort. A pasted API Key and a Paperless-ngx API Token stay valid there.
 - **Reinstall safety:** the install marker prevents reuse of Keychain leftovers.
-- **Logs:** the logger records method, path and error type, never headers, bodies, keys or Document content; entries are truncated.
+- **Logs:** Instance errors are logged with method, path and error type, never headers, bodies, keys or Document content. Uncaught errors are logged with their stack trace. Every entry goes through `redactLogText`, which also masks Proxy Header values, and is then truncated. Logs leave the device only when the user copies or shares them.
 - **Rendering:** snippets and chat content are treated as text/Markdown; HTML from the Instance is never rendered.
 - **App switcher:** content hidden when the lock is on.
-- **Android permissions:** only `INTERNET`; storage/media read permissions pulled in by plugins are removed in the manifest.
+- **Notifications:** local only, no push service. With the app lock on, Reminders and Watched Folder alerts name no Document, file, folder or Library; the upload progress never does.
+- **File access:** files the user picks, shares or opens with the app, and on Android the Watched Folders the user selected, read through the system's folder access (`content://` tree URIs).
+- **Android permissions:** the app and its plugins declare `INTERNET`, `ACCESS_NETWORK_STATE` (metered network), `RECEIVE_BOOT_COMPLETED`, `POST_NOTIFICATIONS`, `VIBRATE`, `USE_BIOMETRIC` / `USE_FINGERPRINT`, and `WAKE_LOCK` / `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SHORT_SERVICE` (background work). Storage and media read permissions pulled in by plugins are removed in the manifest.
 
-See [SECURITY.md](../SECURITY.md) for reporting vulnerabilities.
+See [SECURITY.md](../SECURITY.md) for reporting vulnerabilities and [PRIVACY.md](../PRIVACY.md) for the privacy policy.
 
 ---
 
