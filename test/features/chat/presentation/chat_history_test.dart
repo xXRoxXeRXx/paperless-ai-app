@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,10 +7,12 @@ import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/logging/app_log.dart';
 import 'package:paperless_ai/features/chat/presentation/chat_controller.dart';
 import 'package:paperless_ai/features/chat/presentation/chat_history_controller.dart';
 
 import '../../../support/fake_account_stores.dart';
+import '../../../support/fake_app_log_store.dart';
 import '../../../support/fake_app_lock.dart';
 import '../../../support/fake_chat_history_store.dart';
 import '../../../support/fake_credential_store.dart';
@@ -22,7 +25,10 @@ void main() {
 
   /// A connected app start on the same device: every call shares the
   /// [history] store, so a second call stands for a restart.
-  Future<ProviderContainer> start({FakeClock? clock}) async {
+  Future<ProviderContainer> start({
+    FakeClock? clock,
+    FakeAppLogStore? logs,
+  }) async {
     final container = testContainer(
       instance: instance,
       store: FakeCredentialStore(
@@ -33,6 +39,7 @@ void main() {
       ),
       history: history,
       clock: clock,
+      logs: logs,
     );
     await container.read(connectionControllerProvider.future);
     container.listen(archiveChatProvider, (_, _) {});
@@ -387,6 +394,39 @@ void main() {
     },
   );
 
+  test('a chat that cannot be stored is logged without its content, and the '
+      'conversation goes on', () async {
+    final store = _FailingWriteChatHistoryStore();
+    history = store;
+    final logs = FakeAppLogStore();
+    final container = await start(logs: logs);
+    final chat = container.read(archiveChatProvider.notifier);
+
+    answerWith('Secret answer');
+    await chat.ask('Secret question');
+    await pumpEventQueue();
+
+    final entry = logs.entries.singleWhere((e) => e.tag == 'chat');
+    expect(entry.level, AppLogLevel.warning);
+    expect(entry.message, 'Could not keep the chat on the device');
+    expect(entry.detail, 'FileSystemException (OS error 28)');
+    expect(history.records, isEmpty);
+
+    store.fails = false;
+    answerWith('Second answer');
+    await chat.ask('Second question');
+
+    expect(texts(container.read(archiveChatProvider)), [
+      'Secret question',
+      'Secret answer',
+      'Second question',
+      'Second answer',
+    ]);
+    // The next save that works keeps the whole conversation.
+    expect((await pastChats(container)).single.messages, hasLength(4));
+    expect(history.records, hasLength(1));
+  });
+
   group('switching Accounts', () {
     late FakeAccountStores accountStores;
 
@@ -494,6 +534,24 @@ class _BlockingAccountStores extends FakeAccountStores {
         ? FakeChatHistoryStore()
         : _BlockingWriteChatHistoryStore(writeGate),
   );
+}
+
+/// Fails every write like a full disk, naming a path and the record, while
+/// [fails].
+class _FailingWriteChatHistoryStore extends FakeChatHistoryStore {
+  bool fails = true;
+
+  @override
+  Future<void> write(String id, String record) async {
+    if (fails) {
+      throw FileSystemException(
+        'Cannot write $record',
+        '/data/chat_history/$id.json',
+        const OSError('No space left on device', 28),
+      );
+    }
+    await super.write(id, record);
+  }
 }
 
 class _BlockingWriteChatHistoryStore extends FakeChatHistoryStore {

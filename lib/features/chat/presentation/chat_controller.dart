@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/clock/now.dart';
 import '../../../core/instance/instance_error.dart';
+import '../../../core/logging/app_log.dart';
+import '../../../core/logging/log_redaction.dart';
 import '../data/chat_event.dart';
 import '../data/chat_message.dart';
 import '../data/chat_repository.dart';
@@ -240,6 +242,8 @@ abstract class ChatController extends Notifier<ChatConversation> {
   /// started or restored since then does not take it over.
   Future<void> _keep(_Conversation conversation, List<ChatMessage> kept) async {
     if (!ref.mounted || kept.isEmpty) return;
+    // Read up front: the save may fail after this controller is disposed.
+    final logger = ref.read(appLoggerProvider);
     try {
       if (conversation.key == null) {
         // A new key avoids those of the chats kept already.
@@ -258,7 +262,13 @@ abstract class ChatController extends Notifier<ChatConversation> {
           );
     } catch (error) {
       // Not being able to keep it must not break the conversation.
-      debugPrint('Could not keep the chat: ${error.runtimeType}');
+      unawaited(
+        logger.warning(
+          'chat',
+          'Could not keep the chat on the device',
+          detail: describeErrorForLog(error),
+        ),
+      );
     }
   }
 
