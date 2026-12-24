@@ -10,6 +10,7 @@ import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
+import 'package:paperless_ai/core/upload/folder_access.dart';
 import 'package:paperless_ai/core/upload/upload_library_store.dart';
 import 'package:paperless_ai/core/upload/upload_queue_store.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_controller.dart';
@@ -171,6 +172,121 @@ void main() {
 
       expect(result.queued, 1);
       expect(instance.uploads.single.fileName, 'Receipt.pdf');
+    });
+
+    test('files declined while adding are not uploaded when the app is '
+        'killed before it read them', () async {
+      final uri = device.addFolder('Scans', {
+        'Letter.pdf': _letter,
+        'sub/Invoice.pdf': _invoice,
+      });
+      device.holdRead = Completer<void>();
+      unawaited(add(await connect(), uri, uploadExisting: false));
+      await device.readHeld.future;
+
+      // The app starts again with what the device kept.
+      store = FakeWatchedFolderStore()..raw = store.raw;
+      device.holdRead = null;
+      final instance = FakeInstance();
+      final c = await connect(instance: instance);
+      expect(store.state.uploaded, isEmpty);
+      // Moved before it was ever read.
+      device.move(uri, 'sub/Invoice.pdf', 'Archive/Invoice 1.pdf');
+      device.write(uri, 'Receipt.pdf', _receipt);
+      final result = await sync(c).sync();
+      await settle(c, 1);
+
+      expect(result.queued, 1);
+      expect(instance.uploads.single.fileName, 'Receipt.pdf');
+      expect(store.state.uploaded, {
+        _sha(_letter),
+        _sha(_invoice),
+        _sha(_receipt),
+      });
+      expect(store.state.declined, isEmpty);
+    });
+
+    test('a declined file that could not be read while adding is not '
+        'uploaded once it can be', () async {
+      final instance = FakeInstance();
+      final c = await connect(instance: instance);
+      final uri = device.addFolder('Scans', {
+        'Letter.pdf': _letter,
+        'Invoice.pdf': _invoice,
+      });
+      device.unreadable.add('$uri/document/Invoice.pdf');
+      final folder = await add(c, uri, uploadExisting: false);
+      expect(store.state.uploaded, {_sha(_letter)});
+      // Still not readable: it stays declined.
+      await sync(c).sync(folderId: folder.id);
+
+      device.unreadable.clear();
+      final result = await sync(c).sync(folderId: folder.id);
+
+      expect(result.queued, 0);
+      expect(instance.uploads, isEmpty);
+      expect(store.state.uploaded, {_sha(_letter), _sha(_invoice)});
+    });
+
+    test('a declined file whose content changed before it could be read is '
+        'uploaded', () async {
+      final instance = FakeInstance();
+      final c = await connect(instance: instance);
+      final uri = device.addFolder('Scans', {'Letter.pdf': _letter});
+      device.unreadable.add('$uri/document/Letter.pdf');
+      final folder = await add(c, uri, uploadExisting: false);
+
+      device.unreadable.clear();
+      device.write(uri, 'Letter.pdf', '$_letter, signed');
+      final result = await sync(c).sync(folderId: folder.id);
+      await settle(c, 1);
+
+      expect(result.queued, 1);
+      expect(instance.uploads, hasLength(1));
+    });
+
+    test('removing a folder forgets its declined files', () async {
+      final c = await connect();
+      final uri = device.addFolder('Scans', {'Letter.pdf': _letter});
+      device.unreadable.add('$uri/document/Letter.pdf');
+      final folder = await add(c, uri, uploadExisting: false);
+      expect(store.state.declined.keys, [folder.id]);
+
+      await sync(c).remove(folder.id);
+
+      expect(store.state.declined, isEmpty);
+    });
+
+    for (final uploadExisting in [true, false]) {
+      test('a folder that cannot be listed is not added and its access is '
+          'given up (uploadExisting: $uploadExisting)', () async {
+        final c = await connect();
+        final uri = device.addFolder('Scans', {'Letter.pdf': _letter});
+        device.nextPick = uri;
+        final picked = (await device.pick())!;
+        device.revoke(uri);
+
+        await expectLater(
+          sync(c).add(picked, uploadExisting: uploadExisting),
+          throwsA(isA<FolderNotReachable>()),
+        );
+
+        expect(store.state.folders, isEmpty);
+        expect(device.released, [uri]);
+      });
+    }
+
+    test('a record of an earlier version, without declined files, stays '
+        'readable', () {
+      store.raw =
+          '{"folders":[{"id":"abc","uri":"content://tree/Scans",'
+          '"name":"Scans"}],"uploaded":["hash"],'
+          '"pathCache":{"abc":{"Letter.pdf":[5,1,"hash"]}}}';
+
+      expect(store.state.folders.single.name, 'Scans');
+      expect(store.state.uploaded, {'hash'});
+      expect(store.state.pathCache['abc']!.keys, ['Letter.pdf']);
+      expect(store.state.declined, isEmpty);
     });
 
     test('a folder watched already is not added twice', () async {

@@ -558,7 +558,7 @@ Everything marked *per Account* belongs to one Account: its key or directory nam
 | Copies of the files waiting in the upload queue (per Account) | `<support dir>/upload_staging/` | Until uploaded, cancelled or sign-out |
 | Upload Library (Library id + name; per Account) | Shared preferences `upload_library` | Until changed or sign-out |
 | Page edits the Instance still processes (per Account) | Shared preferences `pending_page_edits` | Until processed or sign-out |
-| Watched Folders and their settings, path cache (path, size, modified time, SHA-256 of each file), upload record (SHA-256 of files already handled); Android, per Account | `<support dir>/watched_folders/watched_folders.json` | Folder and path cache: until the folder is removed; upload record: until sign-out |
+| Watched Folders and their settings, path cache (path, size, modified time, SHA-256 of each file), upload record (SHA-256 of files already handled), declined files not in the record yet (path, size, modified time); Android, per Account | `<support dir>/watched_folders/watched_folders.json` | Folder, path cache and declined files: until the folder is removed; upload record: until sign-out |
 | Locks shared by the app and the background run (names only) | `<support dir>/locks/` | While held; an abandoned one counts as free after two minutes |
 | Settings: theme, accent, Document view mode and sort order, app lock, Reminders | Shared preferences `theme_mode`, `accent`, `documents_view_mode`, `documents_sort`, `app_lock_*`, `calendar_reminders_*` | Until uninstall |
 | Install marker | Shared preferences `has_launched` | Until uninstall |

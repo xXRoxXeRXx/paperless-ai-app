@@ -123,9 +123,14 @@ class WatchedFolderSync {
       _uploadable(await _folders.list(folder.uri)).length;
 
   /// Watches [folder] for the Account. With [uploadExisting], the files
-  /// already in it are queued at once; without, they are set aside for good
-  /// (their hashes enter the upload record). Its uploads carry [deviceTag]
-  /// when given. A folder already watched is returned as it is.
+  /// already in it are queued at once; without, they are set aside for good:
+  /// they are kept as declined together with the folder, until their hashes
+  /// are in the upload record. Its uploads carry [deviceTag] when given. A
+  /// folder already watched is returned as it is.
+  ///
+  /// Throws [FolderNotReachable] when the folder cannot be read: it is not
+  /// watched then, as the files already in it could not be told from new
+  /// ones later, and the access to it is given up.
   Future<WatchedFolder> add(
     PickedFolder folder, {
     required bool uploadExisting,
@@ -135,6 +140,13 @@ class WatchedFolderSync {
     final existing = state.folders.where((f) => f.uri == folder.uri);
     if (existing.isNotEmpty) return existing.first;
 
+    final List<FolderEntry> entries;
+    try {
+      entries = _uploadable(await _folders.list(folder.uri));
+    } on FolderNotReachable {
+      await _releaseFolder(folder.uri);
+      rethrow;
+    }
     final added = WatchedFolder(
       id: _newId(state),
       uri: folder.uri,
@@ -142,12 +154,20 @@ class WatchedFolderSync {
       deviceTag: deviceTag,
     );
     await _store.update(
-      (state) => state.copyWith(folders: [...state.folders, added]),
+      (state) => state.copyWith(
+        folders: [...state.folders, added],
+        declined: uploadExisting || entries.isEmpty
+            ? null
+            : {
+                ...state.declined,
+                added.id: {for (final e in entries) e.path: _stampOf(e)},
+              },
+      ),
     );
     if (uploadExisting) {
       await _sync(added.id);
     } else {
-      await _setAside(added);
+      await _setAside(added, entries);
     }
     return (await _store.read()).byId(added.id) ?? added;
   });
@@ -294,6 +314,7 @@ class WatchedFolderSync {
       } else {
         complete = false;
       }
+      known.addAll(hashed.declined);
       for (final (entry, sha256) in hashed.files) {
         if (!known.add(sha256)) continue;
         files.add((
@@ -408,16 +429,45 @@ class WatchedFolderSync {
     );
   }
 
-  /// Records every file now in [folder] as uploaded, without uploading it.
-  Future<void> _setAside(WatchedFolder folder) async {
-    final hashed = await _hashFolder(folder, await _store.read());
-    if (hashed == null) return;
-    await _store.update(
-      (state) => state.copyWith(
-        uploaded: {...state.uploaded, for (final (_, h) in hashed.files) h},
-      ),
-    );
-    if (hashed.complete) await _markSynced({folder.id});
+  /// Puts the hashes of [entries], the files the user declined when adding
+  /// [folder], in the upload record. Later syncs do so for those that cannot
+  /// be read now.
+  Future<void> _setAside(
+    WatchedFolder folder,
+    List<FolderEntry> entries,
+  ) async {
+    await _hashFolder(folder, await _store.read(), listed: entries);
+    await _markSynced({folder.id});
+  }
+
+  static FileStamp _stampOf(FolderEntry entry) =>
+      FileStamp(size: entry.size, lastModified: entry.lastModified);
+
+  /// Which of [entries] are files of [declined]: the path each has now, with
+  /// the path it was declined at. A file moved or renamed since is known by
+  /// its size and last modified time; one whose size or time changed at its
+  /// place has new content and is no longer declined.
+  static Map<String, String> _stillDeclined(
+    List<FolderEntry> entries,
+    Map<String, FileStamp> declined,
+  ) {
+    if (declined.isEmpty) return const {};
+    final found = {
+      for (final e in entries)
+        if (declined[e.path] == _stampOf(e)) e.path: e.path,
+    };
+    final moved = <FileStamp, List<String>>{};
+    for (final MapEntry(key: path, value: stamp) in declined.entries) {
+      // Without a time, the size alone does not tell a moved file.
+      if (found.containsKey(path) || stamp.lastModified == 0) continue;
+      (moved[stamp] ??= []).add(path);
+    }
+    for (final e in entries) {
+      if (found.containsKey(e.path)) continue;
+      final from = moved[_stampOf(e)];
+      if (from != null && from.isNotEmpty) found[e.path] = from.removeLast();
+    }
+    return found;
   }
 
   /// The hash of each uploadable file in [folder], read only where the
@@ -425,20 +475,34 @@ class WatchedFolderSync {
   /// cannot be read. Keeps the path cache of the files seen; once every
   /// file was seen, it drops the files gone from the folder.
   ///
+  /// The files among them the user declined when adding the folder enter
+  /// the upload record; their hashes are `declined` in the result.
+  ///
   /// Past [deadline] it reads no further file, and the result is not
-  /// complete.
-  Future<({List<(FolderEntry, String)> files, bool complete})?> _hashFolder(
+  /// complete. [listed] are the folder's uploadable files when it was just
+  /// listed.
+  Future<
+    ({List<(FolderEntry, String)> files, Set<String> declined, bool complete})?
+  >
+  _hashFolder(
     WatchedFolder folder,
     WatchedFolderState state, {
     DateTime? deadline,
+    List<FolderEntry>? listed,
   }) async {
     final List<FolderEntry> entries;
     try {
-      entries = _uploadable(await _folders.list(folder.uri));
+      entries = listed ?? _uploadable(await _folders.list(folder.uri));
     } on FolderNotReachable {
       return null;
     }
     final cached = state.pathCache[folder.id] ?? const {};
+    final stillDeclined = _stillDeclined(
+      entries,
+      state.declined[folder.id] ?? const {},
+    );
+    final declinedHashes = <String>{};
+    final recorded = <String>{};
     final cache = <String, CachedHash>{};
     final hashed = <(FolderEntry, String)>[];
     var complete = true;
@@ -464,10 +528,24 @@ class WatchedFolderSync {
         sha256: hash,
       );
       hashed.add((entry, hash));
+      if (stillDeclined[entry.path] case final declinedAt?) {
+        declinedHashes.add(hash);
+        recorded.add(declinedAt);
+      }
     }
     await _store.update((state) {
       if (state.byId(folder.id) == null) return state;
+      final left = {
+        for (final MapEntry(:key, :value)
+            in (state.declined[folder.id] ?? const <String, FileStamp>{})
+                .entries)
+          if (!recorded.contains(key)) key: value,
+      };
       return state.copyWith(
+        uploaded: {...state.uploaded, ...declinedHashes},
+        declined: left.isEmpty
+            ? ({...state.declined}..remove(folder.id))
+            : {...state.declined, folder.id: left},
         pathCache: {
           ...state.pathCache,
           // The files not read yet keep what the cache knew of them.
@@ -475,7 +553,7 @@ class WatchedFolderSync {
         },
       );
     });
-    return (files: hashed, complete: complete);
+    return (files: hashed, declined: declinedHashes, complete: complete);
   }
 
   UploadFile _uploadFile(FolderEntry entry) => UploadFile(

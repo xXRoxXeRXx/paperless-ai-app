@@ -234,6 +234,36 @@ class CachedHash {
   };
 }
 
+/// The size and last modified time a file had when its folder was added:
+/// they tell a file the user declined from one that came later.
+class FileStamp {
+  const FileStamp({required this.size, required this.lastModified});
+
+  final int size;
+
+  /// In milliseconds since the epoch; 0 when unknown.
+  final int lastModified;
+
+  List<Object> toJson() => [size, lastModified];
+
+  static FileStamp? tryParse(Object? json) => switch (json) {
+    [final int size, final int lastModified] => FileStamp(
+      size: size,
+      lastModified: lastModified,
+    ),
+    _ => null,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is FileStamp &&
+      other.size == size &&
+      other.lastModified == lastModified;
+
+  @override
+  int get hashCode => Object.hash(size, lastModified);
+}
+
 /// What is kept of a Watched Folder the user removed, for its files still
 /// in the upload queue.
 class RemovedWatchedFolder {
@@ -271,6 +301,7 @@ class WatchedFolderState {
     this.folders = const [],
     this.uploaded = const {},
     this.pathCache = const {},
+    this.declined = const {},
     this.removed = const [],
   });
 
@@ -281,13 +312,21 @@ class WatchedFolderState {
 
   /// The upload record: the SHA-256 of every file the app uploaded from a
   /// Watched Folder of this Account, that the Instance rejected, or that
-  /// was set aside when the folder was added. A file with one of these hashes is never uploaded again, even
-  /// when its Document was deleted on the Instance.
+  /// the user declined when the folder was added. A file with one of these
+  /// hashes is never uploaded again, even when its Document was deleted on
+  /// the Instance.
   final Set<String> uploaded;
 
   /// Per Watched Folder id, the hash of each file by its path below the
   /// folder, so that unchanged files are not read again.
   final Map<String, Map<String, CachedHash>> pathCache;
+
+  /// Per Watched Folder id, the files the user declined to upload when
+  /// adding the folder and whose hash is not in [uploaded] yet, by their
+  /// path below the folder. Kept with the folder from the start, so that
+  /// they are never taken for new ones, also when the app is killed before
+  /// it read them or a file cannot be read.
+  final Map<String, Map<String, FileStamp>> declined;
 
   /// The folders the user removed: their queued files still follow the
   /// network setting (see [idsAllowingMetered]).
@@ -313,6 +352,7 @@ class WatchedFolderState {
         if (f.id != id) f,
     ],
     pathCache: {...pathCache}..remove(id),
+    declined: {...declined}..remove(id),
     removed: [
       ...removed,
       for (final f in folders)
@@ -338,11 +378,13 @@ class WatchedFolderState {
     List<WatchedFolder>? folders,
     Set<String>? uploaded,
     Map<String, Map<String, CachedHash>>? pathCache,
+    Map<String, Map<String, FileStamp>>? declined,
     List<RemovedWatchedFolder>? removed,
   }) => WatchedFolderState(
     folders: folders ?? this.folders,
     uploaded: uploaded ?? this.uploaded,
     pathCache: pathCache ?? this.pathCache,
+    declined: declined ?? this.declined,
     removed: removed ?? this.removed,
   );
 
@@ -356,6 +398,14 @@ class WatchedFolderState {
             path: hash.toJson(),
         },
     },
+    if (declined.isNotEmpty)
+      'declined': {
+        for (final MapEntry(key: folderId, value: paths) in declined.entries)
+          folderId: {
+            for (final MapEntry(key: path, value: stamp) in paths.entries)
+              path: stamp.toJson(),
+          },
+      },
     if (removed.isNotEmpty) 'removed': [for (final r in removed) r.toJson()],
   };
 
@@ -387,6 +437,15 @@ class WatchedFolderState {
               key: {
                 for (final MapEntry(key: path, value: hash) in value.entries)
                   if (path is String) path: ?CachedHash.tryParse(hash),
+              },
+      },
+      declined: {
+        if (json['declined'] case final Map declined)
+          for (final MapEntry(:key, :value) in declined.entries)
+            if (key is String && value is Map)
+              key: {
+                for (final MapEntry(key: path, value: stamp) in value.entries)
+                  if (path is String) path: ?FileStamp.tryParse(stamp),
               },
       },
       removed: [

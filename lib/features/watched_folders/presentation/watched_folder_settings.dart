@@ -322,11 +322,17 @@ class WatchedFolderSettings extends ConsumerWidget {
       await controller.discard(picked);
       return;
     }
-    final added = await controller.add(
-      picked,
-      uploadExisting: uploadExisting,
-      deviceTag: setup.tag,
-    );
+    final WatchedFolder added;
+    try {
+      added = await controller.add(
+        picked,
+        uploadExisting: uploadExisting,
+        deviceTag: setup.tag,
+      );
+    } on FolderNotReachable {
+      showAppSnackBar(messenger, l10n.watchedFolderNotReachable);
+      return;
+    }
     showAppSnackBar(messenger, l10n.watchedFolderAdded(added.name));
     // The upload progress shows as a notification.
     await ref.read(localNotificationsProvider).requestPermission();

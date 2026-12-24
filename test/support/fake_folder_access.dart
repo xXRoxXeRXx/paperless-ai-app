@@ -44,6 +44,9 @@ class FakeFolderAccess implements FolderAccess {
   Completer<void>? holdRead;
   Completer<void> readHeld = Completer<void>();
 
+  /// The entry URIs of files that are listed but cannot be read.
+  final Set<String> unreadable = {};
+
   /// How often each file was read, by its entry URI.
   final Map<String, int> reads = {};
 
@@ -118,7 +121,9 @@ class FakeFolderAccess implements FolderAccess {
     final (uri, path) = _split(entry.uri);
     final files = granted.contains(uri) ? trees[uri] : null;
     final file = files == null ? null : files[path];
-    if (file == null) throw const FolderNotReachable();
+    if (file == null || unreadable.contains(entry.uri)) {
+      throw const FolderNotReachable();
+    }
     if (holdRead case final hold?) {
       if (!readHeld.isCompleted) readHeld.complete();
       await hold.future;

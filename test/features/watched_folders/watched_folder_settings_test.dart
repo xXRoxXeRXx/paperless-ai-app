@@ -140,6 +140,25 @@ void main() {
     expect(store.state.uploaded, hasLength(1));
   });
 
+  testWidgets('a folder that can no longer be read when it is added is not '
+      'added, and the user is told', (tester) async {
+    final uri = device.nextPick = device.addFolder('Scans', {
+      'Letter.pdf': 'x',
+    });
+    await start(tester);
+
+    await tapAdd(tester);
+    device.revoke(uri);
+    await tester.tap(find.text('Only new files'));
+    await tester.pumpAndSettle();
+    await finishSetup(tester);
+
+    expect(find.textContaining("The folder can't be read"), findsOneWidget);
+    expect(find.text('Watching “Scans”'), findsNothing);
+    expect(store.state.folders, isEmpty);
+    expect(device.released, [uri]);
+  });
+
   testWidgets('cancelling the question adds nothing and gives up the access', (
     tester,
   ) async {
