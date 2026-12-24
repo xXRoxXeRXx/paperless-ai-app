@@ -63,7 +63,8 @@ PersistedUploadItem persistUploadItem(UploadItem item) {
 /// The [UploadItem] the upload queue stored as [persisted].
 ///
 /// A file still to send gets a request to send it again only when its
-/// staged copy [stagedExists]; without one it has failed for good. A file
+/// staged copy [stagedExists]; without one it has failed, and only a sync of
+/// its Watched Folder can stage it again. A file
 /// interrupted while sending waits to be sent again, knowing the answer
 /// may have been lost.
 UploadItem restoreUploadItem(
@@ -107,7 +108,12 @@ UploadItem restoreUploadItem(
             persisted.afterLostAnswer,
         afterServerError: persisted.afterServerError,
       ),
-      null => const SendFailedPhase(),
+      null => SendFailedPhase(
+        afterLostAnswer:
+            persisted.kind == PersistedUploadKind.sending ||
+            persisted.afterLostAnswer,
+        afterServerError: persisted.afterServerError,
+      ),
     },
     PersistedUploadKind.failed => SendFailedPhase(
       request: request(),

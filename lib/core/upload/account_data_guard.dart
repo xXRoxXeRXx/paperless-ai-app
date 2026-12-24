@@ -73,8 +73,9 @@ Future<List<PersistedUploadItem>> guardedMerge(
   AccountDataGuard? guard, {
   Iterable<PersistedUploadItem> changed = const [],
   bool onlyStored = false,
+  Map<String, PersistedUploadItem> basedOn = const {},
 }) {
   Future<List<PersistedUploadItem>> merge() =>
-      queue.merge(changed: changed, onlyStored: onlyStored);
+      queue.merge(changed: changed, onlyStored: onlyStored, basedOn: basedOn);
   return guard == null ? merge() : guard.write(merge);
 }

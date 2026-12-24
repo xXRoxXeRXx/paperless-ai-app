@@ -142,6 +142,57 @@ void main() {
     );
   });
 
+  test('a file that could not be staged is sent by the next run', () async {
+    await watch({'Letter.pdf': '%PDF letter'});
+    stores.uploadStagingOf(anna.id).failNextStage = StateError('No space');
+
+    await run();
+    expect(instance.uploads, isEmpty);
+    expect(uploadRecord(), isEmpty);
+
+    expect((await run()).sent, 1);
+    expect(uploadRecord(), {_sha('%PDF letter')});
+  });
+
+  // One left sending may still be sent by the app: the first run only finds
+  // out that its copy is gone.
+  for (final (kind, path, runs) in [
+    (PersistedUploadKind.failed, null, 1),
+    (PersistedUploadKind.failed, 'staged/gone', 1),
+    (PersistedUploadKind.waiting, 'staged/gone', 1),
+    (PersistedUploadKind.sending, 'staged/gone', 2),
+  ]) {
+    test('a file kept as ${kind.name} (${path ?? 'never staged'}) without a '
+        'staged copy is staged again and sent, in the same row', () async {
+      await watch({'Letter.pdf': '%PDF letter'});
+      await queue().write([
+        PersistedUploadItem(
+          id: 'stuck',
+          fileName: 'Letter.pdf',
+          kind: kind,
+          createdAtMs: 1000,
+          stagedPath: path,
+          idempotencyKey: path == null ? null : 'key',
+          origin: UploadOrigin(
+            folderId: 'scans',
+            folderName: 'Scans',
+            sha256: _sha('%PDF letter'),
+          ),
+        ),
+      ]);
+
+      for (var i = 1; i < runs; i++) {
+        expect((await run()).sent, 0);
+      }
+      expect((await run()).sent, 1);
+
+      expect((await queue().read()).single.id, 'stuck');
+      expect(instance.uploads, hasLength(1));
+      expect(uploadRecord(), {_sha('%PDF letter')});
+      expect(stores.uploadStagingOf(anna.id).files, isEmpty);
+    });
+  }
+
   test('a file the Instance could not store is sent again too', () async {
     await watch({'Letter.pdf': '%PDF letter'});
     instance.uploadOutcome = (_) => FakeUploadOutcome.failed;

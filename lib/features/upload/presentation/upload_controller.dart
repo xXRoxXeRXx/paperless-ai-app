@@ -175,13 +175,33 @@ class UploadController extends Notifier<UploadQueueState> {
   /// whatever became of it, once the queue kept from the last start is
   /// restored: as this controller holds it, and as stored, which also has
   /// what the background run queued and this controller has not taken in
-  /// yet (see [queuedWatchedHashesIn]).
+  /// yet. A failed one without a staged copy is left out, so that the sync
+  /// stages it again (see [queuedWatchedItemsIn]).
   Future<Set<String>> queuedWatchedHashes() async {
+    final staging = _staging;
+    final store = _store;
     await _stored.restored;
-    final stored = await _store.read();
+    final stored = await queuedWatchedItemsIn(store, staging);
+    final hashes = <String>{};
+    final lost = <String>{};
+    for (final item in state.items) {
+      final origin = item.origin;
+      if (origin == null) continue;
+      if (item.stage == UploadStage.failed) {
+        final path = item.request?.stagedPath;
+        if (path == null || !await staging.exists(path)) {
+          lost.add(item.id);
+          continue;
+        }
+      }
+      hashes.add(origin.sha256);
+    }
     return {
-      for (final item in state.items) ?item.origin?.sha256,
-      ...queuedWatchedHashesIn(stored),
+      ...hashes,
+      for (final item in stored)
+        // Left sending when the app was killed, and its copy is gone.
+        if (item.kind != PersistedUploadKind.sending || !lost.contains(item.id))
+          ?item.origin?.sha256,
     };
   }
 
@@ -228,6 +248,16 @@ class UploadController extends Notifier<UploadQueueState> {
     final staging = _staging;
     await _stored.restored;
     if (!_isCurrent(repository)) return false;
+    if (files.any((f) => f.$2 != null)) {
+      await _stored.takeInStored();
+      if (!_isCurrent(repository)) return false;
+    }
+    // The failed items a sync found without a staged copy (see
+    // [queuedWatchedHashes]): each is staged again in its place.
+    final lost = {
+      for (final item in state.items)
+        if (item.stage == UploadStage.failed) ?item.origin?.sha256: item,
+    };
 
     final accountLibrary = await _currentLibrary();
     if (!_isCurrent(repository)) return false;
@@ -251,7 +281,13 @@ class UploadController extends Notifier<UploadQueueState> {
     }
 
     for (final (file, origin) in files) {
-      final id = ids.newItemId();
+      final old = lost[origin?.sha256];
+      final id = old?.id ?? ids.newItemId();
+      final createdAt = old?.createdAt ?? now;
+      final oldPhase = switch (old?.phase) {
+        final SendFailedPhase phase => phase,
+        _ => null,
+      };
       final key = ids.newIdempotencyKey();
       try {
         final staged = await staging.stage(id, file);
@@ -263,15 +299,19 @@ class UploadController extends Notifier<UploadQueueState> {
           UploadItem(
             id: id,
             fileName: file.name,
-            createdAt: now,
+            createdAt: createdAt,
             origin: origin,
+            failedRuns: old?.failedRuns ?? 0,
             library: libraryOf(origin),
             phase: WaitingPhase(
               UploadRequest(
                 file: staging.openStaged(staged),
-                idempotencyKey: key,
+                idempotencyKey: oldPhase?.request?.idempotencyKey ?? key,
                 stagedPath: staged.path,
               ),
+              // An earlier attempt may have stored the file.
+              afterLostAnswer: oldPhase?.afterLostAnswer ?? false,
+              afterServerError: oldPhase?.afterServerError ?? false,
             ),
           ),
         );
@@ -293,10 +333,15 @@ class UploadController extends Notifier<UploadQueueState> {
           UploadItem(
             id: id,
             fileName: file.name,
-            createdAt: now,
+            createdAt: createdAt,
             origin: origin,
+            failedRuns: old?.failedRuns ?? 0,
             library: libraryOf(origin),
-            phase: SendFailedPhase(error: error),
+            phase: SendFailedPhase(
+              error: error,
+              afterLostAnswer: oldPhase?.afterLostAnswer ?? false,
+              afterServerError: oldPhase?.afterServerError ?? false,
+            ),
           ),
         );
       }
@@ -306,7 +351,16 @@ class UploadController extends Notifier<UploadQueueState> {
       abandon();
       return false;
     }
-    state = state.copyWith(items: _trimHistory([...state.items, ...added]));
+    final byId = {for (final item in added) item.id: item};
+    final replaced = {for (final item in lost.values) item.id};
+    final kept = [for (final item in state.items) byId.remove(item.id) ?? item];
+    // What is left is new, or was removed by the user meanwhile.
+    for (final id in replaced) {
+      if (byId.remove(id)?.request?.stagedPath case final path?) {
+        unawaited(_deleteStaged(path, from: staging));
+      }
+    }
+    state = state.copyWith(items: _trimHistory([...kept, ...byId.values]));
     unawaited(_persist());
     unawaited(_sendWaiting());
     return true;

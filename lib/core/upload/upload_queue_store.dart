@@ -7,6 +7,7 @@ import '../connection/connection_controller.dart';
 import '../credentials/account.dart';
 import '../preferences/preference_store.dart';
 import 'upload_library_store.dart';
+import 'upload_staging_store.dart';
 
 /// Persisted lifecycle state of one upload queue item.
 enum PersistedUploadKind {
@@ -393,13 +394,41 @@ class UploadQueueStore {
   }
 }
 
-/// The SHA-256 of every file from a Watched Folder in the stored [queue],
-/// whatever became of it. One that reached the Instance counts too: its
-/// hash enters the upload record only in a later step, which a killed
-/// process may never take, and it must not be queued again meanwhile.
-Set<String> queuedWatchedHashesIn(Iterable<PersistedUploadItem> queue) => {
-  for (final item in queue) ?item.origin?.sha256,
-};
+/// The items of the stored [queue] that hold a file from a Watched Folder,
+/// so that a sync does not queue it again. One that reached the Instance
+/// counts too: its hash enters the upload record only in a later step, which
+/// a killed process may never take, and it must not be queued again
+/// meanwhile.
+///
+/// Left out is a waiting or failed one without a staged copy in [staging]:
+/// it was never staged, or the copy is gone. It can only be sent once a sync
+/// stages the file again. One being sent always counts, as its sender may be
+/// about to store that the Instance took it.
+Future<List<PersistedUploadItem>> queuedWatchedItemsIn(
+  UploadQueueStore queue,
+  UploadStagingStore staging,
+) async {
+  final held = <PersistedUploadItem>[];
+  final lost = <PersistedUploadItem>[];
+  for (final item in await queue.read()) {
+    if (item.origin == null) continue;
+    final needsCopy =
+        item.kind == PersistedUploadKind.waiting ||
+        item.kind == PersistedUploadKind.failed;
+    final path = item.stagedPath;
+    final hasCopy = path != null && await staging.exists(path);
+    (needsCopy && !hasCopy ? lost : held).add(item);
+  }
+  if (lost.isEmpty) return held;
+  // A sender deletes the copy after it stored the outcome: an item that
+  // changed since it was read was just sent.
+  final now = {for (final item in await queue.read()) item.id: item};
+  return [
+    ...held,
+    for (final item in lost)
+      if (now[item.id] != item) item,
+  ];
+}
 
 /// The lock held while sending the queue of the Account [accountId]: by the
 /// app, or by the background run of Watched Folders, never by both.

@@ -128,8 +128,9 @@ final class SendFailedPhase extends UploadPhase {
     this.afterServerError = false,
   });
 
-  /// What sends the file again; null when it cannot be sent again (its
-  /// staged copy is gone).
+  /// What sends the file again; null when it cannot be sent again: it could
+  /// not be staged, or its staged copy is gone. The next sync stages a file
+  /// from a Watched Folder again.
   final UploadRequest? request;
 
   /// Why the attempt failed (an [InstanceError] or other failure); not

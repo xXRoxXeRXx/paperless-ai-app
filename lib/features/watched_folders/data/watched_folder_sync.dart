@@ -18,10 +18,12 @@ export '../../../core/upload/watched_folder_store.dart'
 /// Where the files a sync finds go: the Account's upload queue.
 abstract interface class WatchedUploadQueue {
   /// The SHA-256 of every file from a Watched Folder that is in the
-  /// queue, also one already on the Instance (see `queuedWatchedHashesIn`).
+  /// queue, also one already on the Instance, but not one that has no staged
+  /// copy to send (see `queuedWatchedItemsIn`).
   Future<Set<String>> queuedHashes();
 
-  /// Queues [files] for upload, each with its origin. [libraries] holds
+  /// Queues [files] for upload, each with its origin. One the queue still
+  /// has without a staged copy takes that item's place. [libraries] holds
   /// the own upload Library of each Watched Folder that has one, by the
   /// folder's id: its files go there. The files of the other folders go
   /// to the Account's upload Library.

@@ -38,8 +38,10 @@ class StoreUploadQueue implements WatchedUploadQueue {
   final DateTime Function() _now;
 
   @override
-  Future<Set<String>> queuedHashes() async =>
-      queuedWatchedHashesIn(await _queue.read());
+  Future<Set<String>> queuedHashes() async => {
+    for (final item in await queuedWatchedItemsIn(_queue, _staging))
+      ?item.origin?.sha256,
+  };
 
   @override
   Future<bool> enqueue(
@@ -48,9 +50,18 @@ class StoreUploadQueue implements WatchedUploadQueue {
   }) async {
     final createdAt = _now().millisecondsSinceEpoch;
     final accountLibrary = await _readLibrary();
+    // Items without a staged copy, as [queuedHashes] left them out.
+    final lost = {
+      for (final item in await _queue.read())
+        if (item.kind == PersistedUploadKind.waiting ||
+            item.kind == PersistedUploadKind.failed)
+          ?item.origin?.sha256: item,
+    };
+    final replaced = <String, PersistedUploadItem>{};
     final added = <PersistedUploadItem>[];
     for (final (file, origin) in files) {
-      final id = _ids.newItemId();
+      final old = lost[origin.sha256];
+      final id = old?.id ?? _ids.newItemId();
       final StagedUploadFile staged;
       try {
         staged = await _stage(id, file);
@@ -61,23 +72,44 @@ class StoreUploadQueue implements WatchedUploadQueue {
         // tries it again.
         continue;
       }
+      if (old != null) replaced[id] = old;
       added.add(
         PersistedUploadItem(
           id: id,
           fileName: file.name,
           kind: PersistedUploadKind.waiting,
-          createdAtMs: createdAt,
+          createdAtMs: old?.createdAtMs ?? createdAt,
           stagedPath: staged.path,
           mimeType: staged.mimeType,
           fileLength: staged.length,
-          idempotencyKey: _ids.newIdempotencyKey(),
+          // An earlier attempt may have stored the file.
+          idempotencyKey: old?.idempotencyKey ?? _ids.newIdempotencyKey(),
+          afterLostAnswer: old?.afterLostAnswer ?? false,
+          afterServerError: old?.afterServerError ?? false,
+          failedRuns: old?.failedRuns ?? 0,
           origin: origin,
           library: libraries[origin.folderId] ?? accountLibrary,
         ),
       );
     }
     if (added.isEmpty) return true;
-    await guardedMerge(_queue, _guard, changed: added);
+    final queue = await guardedMerge(
+      _queue,
+      _guard,
+      changed: added,
+      basedOn: replaced,
+    );
+    // The app removed or changed an item meanwhile: that stays.
+    final stagedPaths = {for (final item in queue) item.stagedPath};
+    for (final item in added) {
+      final path = item.stagedPath!;
+      if (stagedPaths.contains(path)) continue;
+      try {
+        await _staging.delete(path);
+      } on Object {
+        // Only takes up space.
+      }
+    }
     _signal.notify(_accountId);
     return true;
   }

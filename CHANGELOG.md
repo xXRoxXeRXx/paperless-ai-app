@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Switching Accounts while selected Documents are being deleted no longer deletes Documents of the Account you switch to: the app deletes nothing more then. Before, it went on with the remaining ones in the new Account, where the same id is another Document.
 - Files already in a folder when you add it as a Watched Folder are no longer uploaded after you chose *Only new files*, also when the app is closed while it still reads them or one of them cannot be read at that moment. A folder that cannot be read while you add it is not added, and the app says so (#326).
+- A file from a Watched Folder that could not be copied for uploading, for example because the device storage was full, is tried again by the next sync and uploaded once that works. Before, it stayed failed in Uploads without *Try again*. The same goes for files already stuck like this (#327).
 
 ## [0.16.1] - 2026-12-23
 

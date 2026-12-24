@@ -23,6 +23,7 @@ import '../../support/fake_folder_access.dart';
 import '../../support/fake_instance.dart';
 import '../../support/fake_ngx_instance.dart';
 import '../../support/fake_preference_store.dart';
+import '../../support/fake_upload_staging_store.dart';
 import '../../support/fake_watched_folder_store.dart';
 import '../../support/test_container.dart';
 
@@ -929,6 +930,140 @@ void main() {
     expect(store.raw, isNull);
     expect(device.released, [uri]);
     expect(scheduler.scheduled, isFalse);
+  });
+
+  group('a file without a staged copy', () {
+    late FakeUploadStagingStore staging;
+
+    Future<ProviderContainer> start(FakeInstance instance) async {
+      final container = testContainer(
+        httpAdapter: instance,
+        store: FakeCredentialStore(fakeInstanceCredentials),
+        folders: device,
+        watchedFolders: store,
+        preferences: preferences,
+        scheduler: scheduler,
+        uploadStaging: staging,
+      );
+      await container.read(connectionControllerProvider.future);
+      await container.read(capabilitiesProvider.future);
+      return container;
+    }
+
+    /// Watches a folder with one file, which the queue holds as [kind].
+    Future<void> stuck(PersistedUploadKind kind, {String? stagedPath}) async {
+      final uri = device.addFolder('Scans', {'Letter.pdf': _letter});
+      device.granted.add(uri);
+      await store.update(
+        (s) => s.copyWith(
+          folders: [WatchedFolder(id: 'scans', uri: uri, name: 'Scans')],
+        ),
+      );
+      await UploadQueueStore(preferences).write([
+        PersistedUploadItem(
+          id: 'stuck',
+          fileName: 'Letter.pdf',
+          kind: kind,
+          createdAtMs: 1000,
+          stagedPath: stagedPath,
+          idempotencyKey: stagedPath == null ? null : 'key',
+          origin: UploadOrigin(
+            folderId: 'scans',
+            folderName: 'Scans',
+            sha256: _sha(_letter),
+          ),
+        ),
+      ]);
+    }
+
+    setUp(() => staging = FakeUploadStagingStore());
+
+    test('that could not be staged is uploaded by the next sync once it can '
+        'be, without piling up', () async {
+      final instance = FakeInstance();
+      final c = await start(instance);
+      staging.failNextStage = StateError('No space left on device');
+      final folder = await add(
+        c,
+        device.addFolder('Scans', {'Letter.pdf': _letter}),
+      );
+      await settle(c, 1);
+      final id = items(c).single.id;
+      expect(items(c).single.canRetry, isFalse);
+
+      staging.failNextStage = StateError('No space left on device');
+      await sync(c).sync(folderId: folder.id);
+      expect(items(c).single.id, id);
+      expect(items(c).single.stage, UploadStage.failed);
+      expect(store.state.uploaded, isEmpty);
+      expect(instance.uploads, isEmpty);
+
+      await sync(c).sync(folderId: folder.id);
+      await _eventually(() => items(c).single.reachedInstance);
+
+      expect(items(c).single.id, id);
+      expect(instance.uploads.single.fileName, 'Letter.pdf');
+      await _eventually(() => store.state.uploaded.isNotEmpty);
+      expect(store.state.uploaded, {_sha(_letter)});
+      expect((await sync(c).sync()).queued, 0);
+    });
+
+    test('is excluded once the user removes its row', () async {
+      final instance = FakeInstance();
+      final c = await start(instance);
+      staging.failNextStage = StateError('No space left on device');
+      await add(c, device.addFolder('Scans', {'Letter.pdf': _letter}));
+      await settle(c, 1);
+
+      await c
+          .read(uploadControllerProvider.notifier)
+          .remove(items(c).single.id);
+
+      expect(store.state.uploaded, {_sha(_letter)});
+      expect((await sync(c).sync()).queued, 0);
+      expect(items(c), isEmpty);
+    });
+
+    test(
+      'removed by the user while it is staged again stays removed',
+      () async {
+        await stuck(PersistedUploadKind.failed);
+        final instance = FakeInstance();
+        final c = await start(instance);
+        final hold = staging.holdStaging = Completer<void>();
+        await c.read(uploadControllerProvider.notifier).queuedWatchedHashes();
+        final syncing = sync(c).sync();
+        await pumpEventQueue();
+        await c.read(uploadControllerProvider.notifier).remove('stuck');
+        hold.complete();
+        await syncing;
+        await pumpEventQueue();
+
+        expect(items(c), isEmpty);
+        expect(staging.files, isEmpty);
+        expect(instance.uploads, isEmpty);
+      },
+    );
+
+    for (final (kind, path) in [
+      (PersistedUploadKind.failed, null),
+      (PersistedUploadKind.failed, 'staged/gone'),
+      (PersistedUploadKind.waiting, 'staged/gone'),
+      (PersistedUploadKind.sending, 'staged/gone'),
+    ]) {
+      test('kept as ${kind.name} (${path ?? 'never staged'}) is uploaded by '
+          'the next sync after a restart', () async {
+        await stuck(kind, stagedPath: path);
+        final instance = FakeInstance();
+        final c = await start(instance);
+
+        expect((await sync(c).sync()).queued, 1);
+        await _eventually(() => items(c).single.reachedInstance);
+
+        expect(items(c).single.id, 'stuck');
+        expect(instance.uploads.single.fileName, 'Letter.pdf');
+      });
+    }
   });
 
   group('in the background run', () {
