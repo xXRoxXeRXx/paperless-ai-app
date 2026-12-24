@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
+import 'package:paperless_ai/core/credentials/account.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/pinned_documents/pinned_documents_store.dart';
 import 'package:paperless_ai/features/chat/data/chat_message.dart';
 import 'package:paperless_ai/features/chat/data/saved_chat.dart';
 import 'package:paperless_ai/features/documents/presentation/document_delete.dart';
@@ -12,6 +14,7 @@ import 'package:paperless_ai/features/documents/presentation/document_list_contr
 import 'package:paperless_ai/features/documents/presentation/document_multiselect.dart';
 import 'package:paperless_ai/features/documents/presentation/document_selection.dart';
 
+import '../../../support/fake_account_stores.dart';
 import '../../../support/fake_chat_history_store.dart';
 import '../../../support/fake_credential_store.dart';
 import '../../../support/fake_instance.dart';
@@ -225,6 +228,122 @@ void main() {
 
       expect(result, isNull);
       expect(deleteRequests(), isEmpty);
+    });
+  });
+
+  group('switching the Account while the first of two deletes runs', () {
+    const otherKey = 'pai_efgh5678_S3cretS3cretS3cretS3cret';
+    late FakeAccountStores stores;
+    late Completer<void> firstDelete;
+
+    /// Documents 1 and 2 are pinned and chatted about in both Accounts.
+    Future<ProviderContainer> twoAccounts() async {
+      instance =
+          FakeInstance(
+              keys: const {
+                FakeInstance.validKey: FakeApiKey(),
+                otherKey: FakeApiKey(),
+              },
+            )
+            ..documents = const [
+              FakeDocument(1, title: 'Contract'),
+              FakeDocument(2, title: 'Receipt'),
+              FakeDocument(3, title: 'Invoice'),
+            ];
+      firstDelete = Completer<void>();
+      instance.holdRequest = (r) =>
+          r.method == 'DELETE' && r.uri.path == '/api/documents/1'
+          ? firstDelete.future
+          : null;
+      stores = FakeAccountStores();
+      for (final account in ['a1', 'b2']) {
+        history = stores.historyOf(account);
+        for (final id in [1, 2]) {
+          keepDocumentChat(id);
+          stores.pinnedDocumentsOf(account).entries[id] = PinnedDocument(
+            documentId: id,
+            title: 'Pinned in $account',
+            pinnedAt: DateTime.utc(2026, 12),
+          );
+        }
+      }
+      Account account(String id, String key) => Account(
+        id: id,
+        credentials: Credentials(
+          url: InstanceUrl.parse(FakeInstance.baseUrl),
+          apiKey: key,
+        ),
+        username: id,
+      );
+      final container = testContainer(
+        instance: instance,
+        accountStores: stores,
+        store: FakeCredentialStore()
+          ..accounts = AccountList(
+            accounts: [
+              account('a1', FakeInstance.validKey),
+              account('b2', otherKey),
+            ],
+            activeId: 'a1',
+          ),
+      );
+      await container.read(connectionControllerProvider.future);
+      container.listen(documentListProvider, (_, _) {});
+      container.listen(documentMultiselectProvider, (_, _) {});
+      await container.read(documentListProvider.future);
+      return container;
+    }
+
+    /// Without the app's check whether the API Key may delete at all.
+    List<String> documentDeletes() => [
+      for (final path in deleteRequests())
+        if (path != '/api/documents/-1') path,
+    ];
+
+    Future<void> switchThenAnswer(ProviderContainer container) async {
+      await pumpEventQueue();
+      expect(documentDeletes(), ['/api/documents/1']);
+      await container
+          .read(connectionControllerProvider.notifier)
+          .switchAccount('b2');
+      container.read(documentSelectionProvider.notifier).open(1);
+      firstDelete.complete();
+    }
+
+    test(
+      'deletes nothing more and leaves the other Account as it is',
+      () async {
+        final container = await twoAccounts();
+        container.listen(documentSelectionProvider, (_, _) {});
+
+        final pending = container.read(documentDeleterProvider).deleteAll([
+          1,
+          2,
+        ]);
+        await switchThenAnswer(container);
+        final result = await pending;
+
+        expect(documentDeletes(), ['/api/documents/1']);
+        expect(result.failed, contains(2));
+        expect(container.read(documentSelectionProvider), 1);
+        expect(stores.pinnedDocumentsOf('b2').entries.keys, [1, 2]);
+        expect(stores.historyOf('b2').records.keys, [
+          'document-1',
+          'document-2',
+        ]);
+      },
+    );
+
+    test('selects no Document in the other Account', () async {
+      final container = await twoAccounts();
+      final multiselect = container.read(documentMultiselectProvider.notifier)
+        ..selectAll([1, 2]);
+
+      final pending = multiselect.deleteSelected();
+      await switchThenAnswer(container);
+
+      expect(await pending, isNull);
+      expect(container.read(documentMultiselectProvider).isActive, isFalse);
     });
   });
 }

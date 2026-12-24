@@ -206,9 +206,11 @@ class DocumentMultiselectController extends Notifier<DocumentMultiselectState> {
   /// Permanently deletes the selected Documents best-effort. Selection
   /// changes are ignored meanwhile; afterwards only the Documents that
   /// failed stay selected, so multiselect ends when all succeed. Null when
-  /// nothing is selected or another bulk action is running.
+  /// nothing is selected, another bulk action is running, or the Account was
+  /// switched meanwhile: the ids are other Documents there.
   Future<BatchDeleteResult?> deleteSelected() async {
     if (!state.isActive || state.isBusy) return null;
+    final account = ref.read(activeAccountIdProvider);
     final ids = state.selectedIds.toList();
     state = DocumentMultiselectState(
       selectedIds: state.selectedIds,
@@ -216,6 +218,7 @@ class DocumentMultiselectController extends Notifier<DocumentMultiselectState> {
     );
     final result = await ref.read(documentDeleterProvider).deleteAll(ids);
     if (ref.mounted) {
+      if (ref.read(activeAccountIdProvider) != account) return null;
       state = DocumentMultiselectState(selectedIds: Set<int>.of(result.failed));
     }
     return result;

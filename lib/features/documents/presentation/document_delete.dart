@@ -42,6 +42,10 @@ final class DocumentDeleteFailed extends DocumentDeleteOutcome {
 /// Permanently deletes Documents on the Instance and cleans up every piece
 /// of local state derived from them: every view showing them (through
 /// [DocumentInvalidation]), their Document Chat and their pin.
+///
+/// A delete belongs to the Account it was asked for in: after an Account
+/// switch nothing more is deleted and no local state is touched, as the same
+/// id is another Document there.
 class DocumentDeleter {
   DocumentDeleter(this._ref);
 
@@ -49,23 +53,25 @@ class DocumentDeleter {
 
   /// Deletes Document [id]; a failure is returned, never thrown.
   Future<DocumentDeleteOutcome> delete(int id) async {
+    final repository = _ref.read(documentsRepositoryProvider);
     final batch = _invalidation.removalBatch();
-    final outcome = await _deleteOne(id, batch);
-    if (_ref.mounted) batch.finish();
+    final outcome = await _deleteOne(id, repository, batch);
+    if (_isCurrent(repository)) batch.finish();
     return outcome;
   }
 
   /// Deletes each Document in [ids] best-effort: every Document that
   /// succeeds is removed locally right away, failures do not stop the
   /// remaining deletions, and the aggregate views are invalidated once at
-  /// the end.
+  /// the end. After an Account switch the remaining ones count as failed.
   Future<BatchDeleteResult> deleteAll(List<int> ids) async {
     final deleted = <int>[];
     final failed = <int>[];
     Object? lastError;
+    final repository = _ref.read(documentsRepositoryProvider);
     final batch = _invalidation.removalBatch();
     for (final id in ids) {
-      switch (await _deleteOne(id, batch)) {
+      switch (await _deleteOne(id, repository, batch)) {
         case DocumentDeleted():
           deleted.add(id);
         case DocumentDeleteFailed(:final error):
@@ -73,7 +79,7 @@ class DocumentDeleter {
           lastError = error;
       }
     }
-    if (_ref.mounted) batch.finish();
+    if (_isCurrent(repository)) batch.finish();
     return BatchDeleteResult(
       deleted: deleted,
       failed: failed,
@@ -81,14 +87,14 @@ class DocumentDeleter {
     );
   }
 
-  /// Deletes Document [id] on the Instance and removes it locally as part
-  /// of [batch].
+  /// Deletes Document [id] through [repository] and removes it locally as
+  /// part of [batch].
   Future<DocumentDeleteOutcome> _deleteOne(
     int id,
+    DocumentsRepository? repository,
     DocumentRemovalBatch batch,
   ) async {
-    final repository = _ref.read(documentsRepositoryProvider);
-    if (repository == null) {
+    if (repository == null || !_isCurrent(repository)) {
       return DocumentDeleteFailed(StateError('Not connected'));
     }
     try {
@@ -96,7 +102,7 @@ class DocumentDeleter {
     } catch (error) {
       return DocumentDeleteFailed(error);
     }
-    if (_ref.mounted) {
+    if (_isCurrent(repository)) {
       batch.removed(id);
       try {
         await _ref
@@ -106,6 +112,9 @@ class DocumentDeleter {
         // The Document is gone either way; a Document Chat left on the
         // device is harmless and must not report the delete as failed.
       }
+    }
+    // Forgetting the Document Chat takes a moment, too.
+    if (_isCurrent(repository)) {
       try {
         await _ref.read(pinnedDocumentsProvider.notifier).unpin(id);
       } catch (_) {
@@ -114,6 +123,11 @@ class DocumentDeleter {
     }
     return const DocumentDeleted();
   }
+
+  /// Whether [repository] still is that of the active Account's connection.
+  bool _isCurrent(DocumentsRepository? repository) =>
+      _ref.mounted &&
+      identical(_ref.read(documentsRepositoryProvider), repository);
 
   DocumentInvalidation get _invalidation =>
       _ref.read(documentInvalidationProvider);

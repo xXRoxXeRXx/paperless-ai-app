@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Switching Accounts while selected Documents are being deleted no longer deletes Documents of the Account you switch to: the app deletes nothing more then. Before, it went on with the remaining ones in the new Account, where the same id is another Document.
+
 ## [0.16.1] - 2026-12-23
 
 ### Changed
