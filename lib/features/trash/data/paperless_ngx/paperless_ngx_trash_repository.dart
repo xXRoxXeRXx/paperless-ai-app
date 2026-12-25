@@ -3,9 +3,9 @@ import '../../../../core/instance/instance_error.dart';
 import '../../../../core/instance/paperless_ngx_auth.dart';
 import '../../../../core/instance/paperless_ngx_client.dart';
 import '../../../documents/data/document_binary_cache.dart';
-import '../../../documents/data/paperless_ngx/paperless_ngx_documents_json.dart';
 import '../trash_repository.dart';
 import '../trashed_document.dart';
+import 'paperless_ngx_trash_json.dart';
 
 /// [TrashRepository] of a Paperless-ngx Instance, through
 /// [PaperlessNgxClient].
@@ -102,24 +102,4 @@ class PaperlessNgxTrashRepository implements TrashRepository {
     }
     return TrashActionResult(succeeded: ids, failed: const []);
   }
-}
-
-/// One entry of `GET /api/trash/`: a full Document with `deleted_at`; null
-/// without a Document id. It leaves the trash [trashDelayDays] after it
-/// was deleted.
-TrashedDocument? parsePaperlessNgxTrashedDocument(
-  Object? json, {
-  required int trashDelayDays,
-}) {
-  final document = parsePaperlessNgxDocumentRow(json);
-  if (document == null) return null;
-  final deleted = (json as Map)['deleted_at'];
-  final deletedAt = deleted is String
-      ? DateTime.tryParse(deleted)?.toLocal()
-      : null;
-  return TrashedDocument(
-    document: document,
-    deletedAt: deletedAt,
-    purgeAt: deletedAt?.add(Duration(days: trashDelayDays)),
-  );
 }

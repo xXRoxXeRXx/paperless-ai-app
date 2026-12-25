@@ -1,9 +1,9 @@
 import '../../../../core/cache/app_cache.dart';
 import '../../../../core/instance/instance_client.dart';
 import '../../../documents/data/document_binary_cache.dart';
-import '../../../documents/data/paperless_ai/paperless_ai_documents_json.dart';
 import '../trash_repository.dart';
 import '../trashed_document.dart';
+import 'paperless_ai_trash_json.dart';
 
 /// [TrashRepository] of a Paperless-AI Instance (Built-in Archive), through
 /// [InstanceClient].
@@ -83,30 +83,4 @@ class PaperlessAiTrashRepository implements TrashRepository {
     if (id is! int) return null;
     return TrashActionFailure(id: id, error: error is String ? error : '');
   }
-}
-
-/// One row of `GET /api/trash`; null when it has no valid Document id.
-TrashedDocument? parsePaperlessAiTrashedDocument(Object? json) {
-  if (json is! Map) return null;
-  final document = parsePaperlessAiDocumentRow(json);
-  if (document == null) return null;
-  final deletedBy = json['deletedBy'];
-  return TrashedDocument(
-    document: document,
-    deletedAt: _parseTimestamp(json['deletedAt']),
-    deletedBy: deletedBy is String && deletedBy.trim().isNotEmpty
-        ? deletedBy.trim()
-        : null,
-    purgeAt: _parseTimestamp(json['purgeAt']),
-  );
-}
-
-DateTime? _parseTimestamp(Object? value) {
-  if (value is int) {
-    return DateTime.fromMillisecondsSinceEpoch(value, isUtc: true).toLocal();
-  }
-  if (value is String && value.isNotEmpty) {
-    return DateTime.tryParse(value)?.toLocal();
-  }
-  return null;
 }

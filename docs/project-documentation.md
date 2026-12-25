@@ -708,7 +708,7 @@ Without `android/key.properties`, local release builds fall back to the debug ke
 ### 18.2 Adding an API call
 
 - Add a method to the feature repository that calls `getJson` / `postJson` / `getPage` / `getBinary` / `postMultipart` / `postEventStream`.
-- Keep wire JSON out of the models ([ADR 0003](adr/0003-talk-to-paperless-ai-or-paperless-ngx-api.md)): read answers and write request bodies in functions of a `paperless_ai_*_json.dart` or `paperless_ngx_*_json.dart` file next to the repository (or in its stream parser), such as `parsePaperlessAiDocumentRow`. Models have no `tryParse` or `toJson` for the Instance's format.
+- Keep wire JSON out of the models ([ADR 0003](adr/0003-talk-to-paperless-ai-or-paperless-ngx-api.md)): read answers and write request bodies in functions of a `paperless_ai_*_json.dart` or `paperless_ngx_*_json.dart` file next to the repository (or in its stream parser), such as `parsePaperlessAiDocumentRow`. Models have no `tryParse` or `toJson` for the Instance's format. Small flat request bodies and unwrapping an envelope (`results`, `count`) may stay in the repository.
 - Parse defensively: return `null` for an entry of an unexpected shape and throw `NotPaperlessAiError` when the whole answer is unusable.
 - What the app stores on the device has a format of its own, defined where it is stored (such as `SavedChat.encode` / `decode`) and never shared with the parsing of answers. Files of earlier versions must stay readable; pin that with a test on a literal record.
 - Map endpoint-specific error codes to specific `InstanceError`s inside the client only when the UI must react differently.

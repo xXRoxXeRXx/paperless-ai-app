@@ -2,6 +2,7 @@ import '../../../../core/instance/instance_client.dart';
 import '../../../../core/instance/instance_error.dart';
 import '../../../documents/data/paperless_ai/paperless_ai_documents_json.dart';
 import '../upload_repository.dart';
+import 'paperless_ai_upload_json.dart';
 
 /// [UploadRepository] of a Paperless-AI Instance, through [InstanceClient].
 class PaperlessAiUploadRepository implements UploadRepository {
@@ -110,25 +111,3 @@ class PaperlessAiUploadRepository implements UploadRepository {
 /// field: each comma becomes a space, and spaces in a row one.
 String paperlessAiTagName(String name) =>
     name.replaceAll(',', ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
-
-/// One entry of the upload answer's `results`; null when it is none of the
-/// known results.
-UploadResult? parsePaperlessAiUploadResult(Object? json) {
-  if (json is! Map) return null;
-  final id = switch (json['documentId'] ?? json['document_id']) {
-    final int id => id,
-    _ => null,
-  };
-  final message = switch (json['error'] ?? json['reason']) {
-    final String m when m.isNotEmpty => m,
-    _ => null,
-  };
-  return switch (json['status']) {
-    'stored' when id != null => UploadStored(id),
-    'duplicate' => UploadDuplicate(id),
-    'rejected' => UploadRejected(message),
-    'failed' => UploadFailed(message),
-    'forwarded' => const UploadForwarded(),
-    _ => null,
-  };
-}

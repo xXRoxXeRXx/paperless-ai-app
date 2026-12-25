@@ -6,6 +6,7 @@ import '../../../../core/instance/paperless_ngx_client.dart';
 import '../document_binary_cache.dart';
 import '../document_file.dart';
 import '../document_pages_repository.dart';
+import 'paperless_ngx_document_pages_json.dart';
 
 /// [DocumentPagesRepository] of a Paperless-ngx Instance (2.18+), through
 /// [PaperlessNgxClient]. The Instance edits the PDF original in its task
@@ -279,21 +280,3 @@ class PaperlessNgxDocumentPagesRepository implements DocumentPagesRepository {
 }
 
 typedef _Checksums = ({String? original, String? archive});
-
-/// How the Paperless-ngx task of an edit stands: `SUCCESS` is done,
-/// `FAILURE` and `REVOKED` failed (with the task's `result` in API v9, or
-/// `result_message` in v10), anything else is still running. v10 writes
-/// the status in lower case.
-PageEditProgress parsePaperlessNgxPageEditTask(Object? json) {
-  if (json is! Map) return const PageEditRunning();
-  final status = json['status'];
-  final message = switch (json['result'] ?? json['result_message']) {
-    final String text when text.trim().isNotEmpty => text.trim(),
-    _ => null,
-  };
-  return switch (status is String ? status.toUpperCase() : null) {
-    'SUCCESS' => const PageEditDone(),
-    'FAILURE' || 'REVOKED' => PageEditFailed(message),
-    _ => const PageEditRunning(),
-  };
-}

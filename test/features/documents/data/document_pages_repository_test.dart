@@ -849,36 +849,4 @@ void main() {
       );
     });
   });
-
-  group('the task of an edit', () {
-    test('reads v9 and v10 statuses and the failure text', () {
-      expect(
-        parsePaperlessNgxPageEditTask({'status': 'PENDING'}),
-        isA<PageEditRunning>(),
-      );
-      expect(
-        parsePaperlessNgxPageEditTask({'status': 'success'}),
-        isA<PageEditDone>(),
-      );
-      expect(
-        parsePaperlessNgxPageEditTask({
-          'status': 'FAILURE',
-          'result': 'Error performing PDF edit',
-        }),
-        isA<PageEditFailed>().having(
-          (f) => f.message,
-          'message',
-          'Error performing PDF edit',
-        ),
-      );
-      expect(
-        parsePaperlessNgxPageEditTask({
-          'status': 'failure',
-          'result_message': 'Broken',
-        }),
-        isA<PageEditFailed>().having((f) => f.message, 'message', 'Broken'),
-      );
-      expect(parsePaperlessNgxPageEditTask(null), isA<PageEditRunning>());
-    });
-  });
 }
