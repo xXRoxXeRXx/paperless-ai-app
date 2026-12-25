@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/background/app_locks.dart';
+import 'package:paperless_ai/core/clock/now.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/preferences/preference_store.dart';
@@ -57,6 +58,8 @@ void main() {
   late FakeCredentialStore credentials;
   late FakeBackgroundScheduler scheduler;
   late ProviderContainer container;
+  late List<Duration> waits;
+  late void Function() onWait;
 
   setUp(() {
     device = FakeFolderAccess();
@@ -75,6 +78,8 @@ void main() {
     credentials = FakeCredentialStore()
       ..accounts = AccountList(accounts: [anna, ben], activeId: anna.id);
     scheduler = FakeBackgroundScheduler()..scheduled = true;
+    waits = [];
+    onWait = () {};
     container = testContainer(
       clock: clock,
       instance: instance,
@@ -86,6 +91,13 @@ void main() {
       device: deviceState,
       queueChanges: signal,
       locks: locks,
+      overrides: [
+        waitProvider.overrideWithValue((duration) async {
+          waits.add(duration);
+          clock.advance(duration);
+          onWait();
+        }),
+      ],
     );
   });
 
@@ -495,6 +507,8 @@ void main() {
       expect(held.map((i) => i.origin?.folderId), ['scans', 'scans']);
       expect(held.map((i) => i.failedRuns), everyElement(0));
       expect(held.map((i) => i.stagedPath), everyElement(isNotNull));
+      // It gave Wi-Fi a moment to come back.
+      expect(waits, hasLength(UploadQueueSender.networkChecksWhenHeld));
       // The files left out do not count as sent in the notification.
       expect(notifications.uploadProgressShown.last.body, '2 of 2 files');
       // The next Account's folder waits as well.
@@ -518,6 +532,57 @@ void main() {
       });
     },
   );
+
+  test('a short loss of Wi-Fi does not end the run', () async {
+    await watch(anna, 'Scans', {
+      'One.pdf': '%PDF 1',
+      'Two.pdf': '%PDF 2',
+      'Three.pdf': '%PDF 3',
+    });
+    // Wi-Fi drops while each file is sent and is back a moment later.
+    instance.uploadOutcome = (_) {
+      deviceState.metered = true;
+      return FakeUploadOutcome.stored;
+    };
+    onWait = () => deviceState.metered = false;
+
+    final result = await run();
+
+    expect(result.sent, 3);
+    expect(result.complete, isTrue);
+    expect(waits, hasLength(2));
+    expect(notifications.uploadProgressShown.last.body, '3 of 3 files');
+  });
+
+  test('files held back are sent in the same run when Wi-Fi returns while a '
+      'file that may use mobile data is sent', () async {
+    await watch(anna, 'Scans', {'One.pdf': '%PDF 1', 'Two.pdf': '%PDF 2'});
+    await watch(anna, 'Phone', {'Photo.jpg': 'jpg mobile'}, allowMetered: true);
+    instance.uploadOutcome = (name) {
+      deviceState.metered = name != 'Photo.jpg';
+      return FakeUploadOutcome.stored;
+    };
+
+    final result = await run();
+
+    expect(result.sent, 3);
+    expect(instance.uploads[1].fileName, 'Photo.jpg');
+    expect(waits, isEmpty);
+  });
+
+  test('does not wait for Wi-Fi past the time budget', () async {
+    await watch(anna, 'Scans', {'One.pdf': '%PDF 1', 'Two.pdf': '%PDF 2'});
+    instance.uploadOutcome = (_) {
+      deviceState.metered = true;
+      clock.advance(WatchedFolderRun.budget - const Duration(seconds: 7));
+      return FakeUploadOutcome.stored;
+    };
+
+    final result = await run();
+
+    expect(result.sent, 1);
+    expect(waits, hasLength(1));
+  });
 
   test('sends nothing while the app sends the Account\'s queue; the files '
       'wait for the app', () async {
@@ -621,6 +686,7 @@ void main() {
       signal: signal,
       now: clock.call,
       isMetered: deviceState.isMeteredNetwork,
+      wait: container.read(waitProvider),
     ).send(canTrack: true, deadline: clock.now);
 
     expect(result.left, 2);

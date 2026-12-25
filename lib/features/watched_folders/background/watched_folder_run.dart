@@ -221,6 +221,7 @@ class WatchedFolderRun {
         signal: signal,
         now: now,
         isMetered: _read(deviceStateProvider).isMeteredNetwork,
+        wait: _read(waitProvider),
         guard: guard,
       );
       // Out of time: no further request to the Instance.

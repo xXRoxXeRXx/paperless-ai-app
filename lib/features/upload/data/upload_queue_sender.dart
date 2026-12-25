@@ -102,6 +102,7 @@ class UploadQueueSender {
     required this._signal,
     required this._now,
     required this._isMetered,
+    required this._wait,
     this._guard,
   });
 
@@ -122,25 +123,43 @@ class UploadQueueSender {
   /// before each file: the device may leave Wi-Fi during a run.
   final Future<bool> Function() _isMetered;
 
+  /// Waits before the network is checked again.
+  final Future<void> Function(Duration duration) _wait;
+
+  /// How often, and how many times in a row, [send] checks the network
+  /// again once only files held for an unmetered one are left. Wi-Fi may
+  /// be gone for a moment only, such as between two access points.
+  static const networkCheckEvery = Duration(seconds: 5);
+  static const networkChecksWhenHeld = 3;
+
   /// The ids of the files waiting to be sent, left sending by a run that
   /// ended early, or from a Watched Folder and failed. While the network is
   /// metered, files from a Watched Folder that waits for an unmetered one
   /// are left out ([UploadNetworkRule]).
-  Future<List<String>> waiting() async {
+  Future<List<String>> waiting() async => (await _pending()).allowed;
+
+  /// The ids of the files to be sent: those [allowed] on the network the
+  /// device is on now, and those [held] for an unmetered one.
+  Future<({List<String> allowed, List<String> held})> _pending() async {
     final rule = await UploadNetworkRule.read(
       _watchedFolders,
       metered: await _isMetered(),
     );
-    return [
-      for (final item in await _queue.read())
-        if (_sendable(item) && rule.allows(item.origin)) item.id,
-    ];
+    final allowed = <String>[];
+    final held = <String>[];
+    for (final item in await _queue.read()) {
+      if (!_sendable(item)) continue;
+      (rule.allows(item.origin) ? allowed : held).add(item.id);
+    }
+    return (allowed: allowed, held: held);
   }
 
   /// Sends the files [waiting] gives, one after another, until none is
   /// left or [deadline] passed; a file started is sent to its end. A file
-  /// that [waiting] no longer gives when its turn comes, such as after the
-  /// network turned metered, stays in the queue as it is.
+  /// held back because the network turned metered on the way is sent once it
+  /// is unmetered again; when that takes longer than a few checks
+  /// ([networkChecksWhenHeld]) with nothing else to send, it stays in the
+  /// queue as it is.
   /// [canTrack] says whether the Processing Status of a stored file can be
   /// followed (see `Capabilities.canTrackProcessing`). Each file goes to
   /// the upload Library kept on it, checked against [capabilities] (see
@@ -154,35 +173,52 @@ class UploadQueueSender {
     final lease = await _locks.tryHold(uploadSendLock(_accountId));
     if (lease == null) return const UploadSendResult(busy: true);
     try {
-      final ids = await waiting();
-      // The files this call sends: those left out on the way are taken off.
-      var total = ids.length;
+      // The files still to be sent, in the order of the queue.
+      final left = (await waiting()).toSet();
       var done = 0;
       var sent = 0;
       var failed = 0;
+      var networkChecks = 0;
       final failing = <FailingUpload>[];
       final unavailable = <UnavailableFolderLibrary>[];
-      for (final (index, id) in ids.indexed) {
+      while (left.isNotEmpty) {
+        // Asked before each file: the network may have changed.
+        final (:allowed, :held) = await _pending();
+        final sendable = left.intersection(allowed.toSet());
+        final waitingForNetwork = left.intersection(held.toSet());
+        if (sendable.isEmpty) {
+          if (waitingForNetwork.isEmpty ||
+              networkChecks == networkChecksWhenHeld ||
+              (deadline != null &&
+                  !_now().add(networkCheckEvery).isBefore(deadline))) {
+            break;
+          }
+          networkChecks++;
+          await _wait(networkCheckEvery);
+          continue;
+        }
+        networkChecks = 0;
         if (deadline != null && !_now().isBefore(deadline)) {
           return UploadSendResult(
             sent: sent,
             failed: failed,
-            left: ids.length - index,
+            left: sendable.length + waitingForNetwork.length,
             failing: failing,
             unavailableLibraries: unavailable,
           );
         }
-        if (!(await waiting()).contains(id)) {
-          total--;
-          continue;
-        }
-        onProgress?.call(UploadSendProgress(sent: done, total: total));
+        final id = sendable.first;
+        left.remove(id);
+        // Files held back now are not counted.
+        final before = done;
+        final total = done + sendable.length;
+        onProgress?.call(UploadSendProgress(sent: before, total: total));
         final outcome = await _sendOne(
           id,
           canTrack: canTrack,
           capabilities: capabilities,
           onProgress: (share) => onProgress?.call(
-            UploadSendProgress(sent: done, total: total, current: share),
+            UploadSendProgress(sent: before, total: total, current: share),
           ),
           onFailing: failing.add,
           onLibraryUnavailable: unavailable.add,
@@ -197,7 +233,7 @@ class UploadQueueSender {
         done++;
       }
       if (done > 0) {
-        onProgress?.call(UploadSendProgress(sent: done, total: total));
+        onProgress?.call(UploadSendProgress(sent: done, total: done));
       }
       return UploadSendResult(
         sent: sent,
