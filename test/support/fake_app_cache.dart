@@ -8,6 +8,9 @@ class FakeAppCache implements AppCache {
   /// What is cached, by key (for example `thumb/42`).
   final Map<String, Uint8List> entries = {};
 
+  /// Thrown by [remove] while set, as when the storage cannot be written.
+  Object? removeError;
+
   int clears = 0;
   int reads = 0;
   int writes = 0;
@@ -26,6 +29,7 @@ class FakeAppCache implements AppCache {
 
   @override
   Future<void> remove(String key) async {
+    if (removeError case final error?) throw error;
     entries.remove(key);
   }
 

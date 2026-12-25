@@ -8,6 +8,13 @@ class FakePinnedDocumentsStore implements PinnedDocumentsStore {
   final Map<int, Uint8List> files = {};
   final Map<int, Uint8List> thumbnails = {};
 
+  /// Thrown by every change while set, as when the storage cannot be written.
+  Object? writeError;
+
+  void _checkWritable() {
+    if (writeError case final error?) throw error;
+  }
+
   @override
   Future<List<PinnedDocument>> readAll() async =>
       entries.values.toList()..sort(comparePinnedDocuments);
@@ -25,6 +32,7 @@ class FakePinnedDocumentsStore implements PinnedDocumentsStore {
     Uint8List? fileBytes,
     Uint8List? thumbnailBytes,
   }) async {
+    _checkWritable();
     entries[entry.documentId] = entry;
     if (fileBytes != null) files[entry.documentId] = fileBytes;
     if (thumbnailBytes != null) thumbnails[entry.documentId] = thumbnailBytes;
@@ -32,6 +40,7 @@ class FakePinnedDocumentsStore implements PinnedDocumentsStore {
 
   @override
   Future<void> remove(int documentId) async {
+    _checkWritable();
     entries.remove(documentId);
     files.remove(documentId);
     thumbnails.remove(documentId);
@@ -39,6 +48,7 @@ class FakePinnedDocumentsStore implements PinnedDocumentsStore {
 
   @override
   Future<void> clear() async {
+    _checkWritable();
     entries.clear();
     files.clear();
     thumbnails.clear();

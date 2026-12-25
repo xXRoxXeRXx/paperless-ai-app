@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui';
 
@@ -20,6 +21,7 @@ import 'package:paperless_ai/l10n/generated/app_localizations.dart';
 
 import '../../support/fake_account_stores.dart';
 import '../../support/fake_app_lock.dart';
+import '../../support/fake_app_log_store.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_ngx_instance.dart';
 import '../../support/fake_preference_store.dart';
@@ -59,6 +61,7 @@ void main() {
   late FakeCredentialStore credentials;
   late DateTime now;
   late _RecordingMessenger messenger;
+  late FakeAppLogStore logs;
 
   /// Starts the app on what the device kept.
   Future<ProviderContainer> start() async {
@@ -67,6 +70,7 @@ void main() {
       store: credentials,
       accountStores: stores,
       preferences: preferences,
+      logs: logs,
       clock: FakeClock()..now = now,
       overrides: [
         appMessengerProvider.overrideWithValue(messenger),
@@ -92,6 +96,7 @@ void main() {
           ..files[1] = _oldFile;
     now = DateTime(2026, 12, 25, 10);
     messenger = _RecordingMessenger();
+    logs = FakeAppLogStore();
     preferences = FakePreferenceStore();
     stores = FakeAccountStores();
     stores.pinnedDocumentsOf('a1')
@@ -570,6 +575,104 @@ void main() {
       await start();
       await untilNothingPending();
     });
+  });
+
+  group('when the edited file cannot be shown on the device', () {
+    const error = FileSystemException('No space left on device');
+
+    void failPins(Object? error) =>
+        stores.pinnedDocumentsOf('a1').writeError = error;
+
+    for (final (name, fail, unreadable, logged)
+        in <(String, void Function(Object?), bool, String)>[
+          (
+            'the offline copy cannot be replaced',
+            failPins,
+            false,
+            'Failed to refresh the offline copy',
+          ),
+          (
+            'the offline copy cannot be dropped',
+            failPins,
+            true,
+            'Failed to refresh the offline copy',
+          ),
+          (
+            'the cached file cannot be removed',
+            (error) => stores.cacheOf('a1').removeError = error,
+            false,
+            'Failed to show the edited pages',
+          ),
+        ]) {
+      for (final restarted in [false, true]) {
+        test('as $name, the Document can be edited again and the next start '
+            'follows the edit again, '
+            '${restarted ? 'after a restart' : 'after saving'}', () async {
+          prepare(v3: true);
+          if (restarted) await editAndClose();
+          final container = await start();
+          final provider = documentPageEditProvider(_document);
+          final shown = container.listen(provider, (_, _) {});
+          if (!restarted) {
+            await container.read(provider.notifier).save(const [
+              PageEdit(1, rotate: 90),
+            ]);
+          }
+          for (var i = 0; shown.read() != PageEditPhase.processing; i++) {
+            if (i == 1000) throw TestFailure('Not followed');
+            await Future<void>.delayed(const Duration(milliseconds: 1));
+          }
+
+          fail(error);
+          instance
+            ..files[1] = _newFile
+            ..failRequest = unreadable
+                ? (request) =>
+                      request.uri.path.endsWith('/download/') ? 500 : null
+                : null
+            ..finishTask('edit-1');
+          for (var i = 0; shown.read() != PageEditPhase.idle; i++) {
+            if (i == 400) throw TestFailure('Still processing');
+            await Future<void>.delayed(const Duration(milliseconds: 5));
+          }
+
+          expect(logs.entries.map((entry) => entry.message), contains(logged));
+          expect(await pending(), hasLength(1));
+          // The Instance did save the pages.
+          expect(messenger.messages, [_l10n.editPagesSaved]);
+          // Nothing keeps it once the Document is closed.
+          shown.close();
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          expect(container.read(provider.exists), isFalse);
+          container.dispose();
+
+          fail(null);
+          instance.failRequest = null;
+          final next = await start();
+          await untilNothingPending();
+          await expectNewFile(next);
+        });
+      }
+
+      for (final done in [true, false]) {
+        test(
+          'as $name, an edit ${done ? 'the Instance is done with' : 'whose '
+                    'task never ends'} is given up after a week',
+          () async {
+            prepare(v3: true);
+            await editAndClose();
+            instance.files[1] = _newFile;
+            if (done) instance.finishTask('edit-1');
+            fail(error);
+
+            now = now.add(pageEditGiveUpAfter);
+            await startUntilChecksEnd();
+            expect(await pending(), isEmpty);
+            expect(messenger.messages, [if (done) _l10n.editPagesSaved]);
+          },
+        );
+      }
+    }
   });
 
   test(
