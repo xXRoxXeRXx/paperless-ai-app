@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/connection/account_work.dart';
 import '../../../core/instance/cursor_page.dart';
 import '../../../core/paging/cursor_list_controller.dart';
 import '../data/documents_repository.dart';
@@ -48,12 +49,20 @@ class ShareLinksOverviewController extends CursorListController<ShareLink> {
 
   /// Revokes [link], removes it from this list in place, and invalidates the
   /// per-Document [shareLinksProvider] so both views stay in sync.
+  /// Once the user left the Account ([AccountWork]), both stay as they are and
+  /// a failure is an [AccountChanged].
   Future<void> revoke(ShareLink link) async {
-    final repository = ref.read(shareLinksRepositoryProvider);
+    final work = AccountWork.start(ref);
+    final repository = work.read(shareLinksRepositoryProvider);
     if (repository == null) throw StateError('Not connected');
-    await repository.revokeShareLink(link.id);
-    if (!ref.mounted) return;
-    removeWhere((item) => item.id == link.id);
+    await work.send(() => repository.revokeShareLink(link.id));
+    if (!ref.mounted || !work.isActive) return;
+    if (state.isReloading) {
+      // Still showing the links from before an Account switch.
+      ref.invalidateSelf();
+    } else {
+      removeWhere((item) => item.id == link.id);
+    }
     ref.invalidate(shareLinksProvider(link.documentId));
   }
 }

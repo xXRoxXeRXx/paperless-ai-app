@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
+import '../../../core/connection/account_work.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_button_group.dart';
@@ -54,6 +55,8 @@ class _ShareLinksOverviewScreenState
               .read(shareLinksOverviewProvider(_filter).notifier)
               .revoke(link);
           showAppSnackBar(messenger, l10n.shareLinksRevoked);
+        } on AccountChanged {
+          // Nothing to tell: the user left the Account.
         } catch (error) {
           showAppSnackBar(
             messenger,
