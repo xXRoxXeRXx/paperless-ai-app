@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +12,7 @@ import 'package:paperless_ai/features/documents/presentation/document_page_edit_
 import 'package:paperless_ai/features/documents/presentation/pinned_documents_controller.dart';
 
 import '../../support/fake_account_stores.dart';
+import '../../support/fake_app_log_store.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/fake_pinned_documents_store.dart';
@@ -32,6 +34,7 @@ void main() {
   late FakeInstance instance;
   late FakeAccountStores stores;
   late ProviderContainer container;
+  late FakeAppLogStore logs;
 
   FakePinnedDocumentsStore pinned(String account) =>
       stores.pinnedDocumentsOf(account);
@@ -53,6 +56,7 @@ void main() {
           ..currentVersions = {1: 4};
     instance.files[1] = _oldFile;
     stores = FakeAccountStores();
+    logs = FakeAppLogStore();
     _pin(pinned('a1'));
     _pin(pinned('b2'));
     stores.cacheOf('a1').entries[DocumentBinaryCache.fileKey(1)] = _oldFile;
@@ -60,6 +64,7 @@ void main() {
       httpAdapter: instance,
       store: twoAccountsStore(),
       accountStores: stores,
+      logs: logs,
       overrides: [
         pageEditLostCheckIntervalProvider.overrideWithValue(
           const Duration(milliseconds: 5),
@@ -251,6 +256,110 @@ void main() {
           isFalse,
         ),
       );
+      await letChecksRun();
+    });
+  });
+
+  group('when the device cannot remove the cached file', () {
+    final provider = documentPageEditProvider((account: 'a1', id: 1));
+
+    setUp(() {
+      stores.cacheOf('a1').removeError = const FileSystemException(
+        'Read-only file system',
+      );
+    });
+
+    /// The failure is logged, the Document can be edited again and nothing
+    /// keeps the controller.
+    Future<void> expectReleased() async {
+      expect(container.read(provider), PageEditPhase.idle);
+      await pumpEventQueue();
+      expect(
+        logs.entries.map((entry) => entry.message),
+        contains('Failed to show the edited pages'),
+      );
+      expect(container.read(provider.exists), isFalse);
+    }
+
+    Future<PageSplitOutcome> split() => controller().split(const [
+      [PageEdit(1, rotate: 90)],
+      [PageEdit(2)],
+    ], deleteOriginal: false);
+
+    test('save tells that the pages are stored, and the offline copy holds '
+        'them', () async {
+      instance.files[1] = _newFile;
+      expect(await save(), isA<PageEditSaveStored>());
+      expect(pinned('a1').files[1], _newFile);
+      expect(pinned('b2').files[1], _oldFile);
+      await expectReleased();
+    });
+
+    test('the offline copy is dropped when the file cannot be read', () async {
+      instance.failRequest = (request) =>
+          request.path.endsWith('/file') ? 500 : null;
+      expect(await save(), isA<PageEditSaveStored>());
+      expect(pinned('a1').files[1], isNull);
+      expect(pinned('a1').entries, isNotEmpty);
+      await expectReleased();
+    });
+
+    test('split tells that the Document is split', () async {
+      // The original keeps the turned pages.
+      instance.failRequest = (request) =>
+          request.path.endsWith('/activate') ? 500 : null;
+
+      instance.files[1] = _newFile;
+      expect(await split(), isA<PageSplitDone>());
+      expect(pinned('a1').files[1], _newFile);
+      await expectReleased();
+    });
+
+    test('a failed split tells the failure of the Instance', () async {
+      instance.failRequest = (request) =>
+          request.path.endsWith('/split') || request.path.endsWith('/activate')
+          ? 500
+          : null;
+
+      expect(
+        await split(),
+        isA<PageSplitFailed>().having(
+          (outcome) => outcome.error,
+          'error',
+          isNot(isA<FileSystemException>()),
+        ),
+      );
+      await expectReleased();
+    });
+
+    test('Undo tells that the edit is undone', () async {
+      instance.files[1] = _newFile;
+      expect(
+        await controller().undo(const PageEditStored(previousVersion: 3)),
+        PageEditUndoOutcome.undone,
+      );
+      expect(pinned('a1').files[1], _newFile);
+      await expectReleased();
+    });
+
+    test('watching after a lost answer goes on', () async {
+      instance.loseAnswer = (request) =>
+          request.path.endsWith('/pages') ? FakeLostAnswer.timeout : null;
+
+      expect(await save(), isA<PageEditSaveUnknown>());
+      await letChecksRun();
+      expect(
+        logs.entries.map((entry) => entry.message),
+        contains('Failed to show the edited pages'),
+      );
+
+      // The next version shows once the storage works again.
+      stores.cacheOf('a1').removeError = null;
+      instance
+        ..files[1] = _newFile
+        ..currentVersions[1] = 9;
+      await letChecksRun();
+      expect(pinned('a1').files[1], _newFile);
     });
   });
 }

@@ -710,12 +710,7 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
     while (await untilAccountActive(ref, account)) {
       final repository = ref.read(documentPagesRepositoryProvider);
       if (repository == null) return _Shown.no;
-      var refreshed = false;
-      try {
-        refreshed = await _showEdited(repository);
-      } on Object catch (error) {
-        if (ref.mounted) _log('Failed to show the edited pages', error);
-      }
+      final refreshed = await _showEdited(repository);
       if (!_isActive) continue;
       _reloadEditor();
       return refreshed ? _Shown.yes : _Shown.notStored;
@@ -864,10 +859,34 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
   /// pinned Document's offline copy included: replaced by the file just
   /// read, or dropped when it could not be read, so the old pages are not
   /// shown (or edited) again. Leaves the views and offline copies alone
-  /// once [account] is no longer the active one. False when the offline copy
-  /// may still hold the old pages.
-  Future<bool> _showEdited(DocumentPagesRepository repository) async =>
-      _showFile(await repository.refreshFiles(documentId));
+  /// once [account] is no longer the active one.
+  ///
+  /// Never fails, as the Instance did change the Document: a failure on the
+  /// device, such as a storage that cannot be written, is only logged. False
+  /// when the cache or the offline copy may still hold the old pages.
+  Future<bool> _showEdited(DocumentPagesRepository repository) async {
+    final Uint8List? file;
+    try {
+      file = await repository.refreshFiles(documentId);
+    } on Object catch (error) {
+      if (ref.mounted) _log('Failed to show the edited pages', error);
+      // The offline copy is stored elsewhere and may still be refreshed.
+      await _showFile(await _readFile(repository));
+      return false;
+    }
+    return _showFile(file);
+  }
+
+  /// The file the Instance serves now; null when it cannot be read or
+  /// [account] is no longer the active one.
+  Future<Uint8List?> _readFile(DocumentPagesRepository repository) async {
+    if (!_isActive) return null;
+    try {
+      return (await repository.loadFile(documentId)).file.bytes;
+    } on Object {
+      return null;
+    }
+  }
 
   /// Refreshes every view of the Document and the offline copy to [file],
   /// just read from the Instance; see [_showEdited]. The offline copy comes

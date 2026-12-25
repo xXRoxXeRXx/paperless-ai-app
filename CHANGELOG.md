@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Edited pages show even when Paperless-ngx takes longer than about five minutes to process them: the app goes on following the edit after the next start or Account switch. Before, it stopped and kept showing the old pages, also in the offline copy of a pinned Document (#328).
 - Files of a Watched Folder set to Wi-Fi only are no longer sent over mobile data when the device leaves Wi-Fi during a background sync. They wait in Uploads and go out once you are on Wi-Fi again; folders that may use mobile data go on uploading (#329).
 - Signing out no longer hangs when the device storage is full. The app also no longer waits without end to save the upload queue or Watched Folders then: it tries again until there is space, and says so when a change to a Watched Folder did not work (#349).
+- When the device cannot replace its copy of a Document after you edited, split or undid pages, for example because its storage cannot be written, the pages can be edited again. Before, the Document could stay in saving until the app was restarted, or *Undo* was reported as failed although your Instance had undone the edit (#350).
 
 ## [0.16.1] - 2026-12-23
 
