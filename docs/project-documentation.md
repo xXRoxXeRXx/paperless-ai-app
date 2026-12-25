@@ -529,7 +529,7 @@ The first tab. A floating search app bar (a full-width `OverviewSearch` with the
 
 ### 10.7 Settings (`features/settings`)
 
-Groups: connection (Instance page with address, archive mode, version, user; disconnect), appearance (theme mode System/Light/Dark, accent System/iris/ocean/emerald/amber/rose — preferences `theme_mode`, `accent`), app lock, about (a **Report Issue** row that opens a GitHub issue prefilled with the app version, platform and Instance version — no logs or personal data; source repository; licences), and **local logs** (`AppLogsScreen`: view, copy/share with a diagnostic header, clear).
+Groups: connection (Instance page with address, archive mode, version, user; disconnect), appearance (theme mode System/Light/Dark, accent System/indigo/iris/ocean/emerald/amber/rose — preferences `theme_mode`, `accent`), app lock, about (a **Report Issue** row that opens a GitHub issue prefilled with the app version, platform and Instance version — no logs or personal data; source repository; licences), and **local logs** (`AppLogsScreen`: view, copy/share with a diagnostic header, clear).
 
 ### 10.8 App lock (`features/app_lock`, `core/lock`)
 
@@ -609,7 +609,7 @@ The UI follows native Material 3 ([ADR 0002](adr/0002-native-material-3.md)); th
 
 - `core/theme/app_tokens.dart` — spacing, shapes, sizes and component tokens, each documented with the Jetpack Compose token it comes from.
 - `core/theme/accent_tokens.dart`, `accent_controller.dart` — accent presets and the System (dynamic colour) option.
-- `core/theme/app_theme.dart` — builds light and dark `ThemeData` once from the seed (`DynamicSchemeVariant.tonalSpot`).
+- `core/theme/app_theme.dart` — builds light and dark `ThemeData` once from the seed (`DynamicSchemeVariant.tonalSpot`; `vibrant` for the Indigo accent).
 - `core/widgets/` — the `App*` wrappers every screen must use.
 
 ---

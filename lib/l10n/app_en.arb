@@ -106,6 +106,10 @@
   "@accentSystem": {
     "description": "Accent colour option that follows the device's dynamic colour (the default)."
   },
+  "accentIndigo": "Indigo",
+  "@accentIndigo": {
+    "description": "Name of the accent colour preset in the indigo of the app's logo."
+  },
   "accentIris": "Iris",
   "@accentIris": {
     "description": "Name of the violet accent colour preset."

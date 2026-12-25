@@ -59,7 +59,7 @@ abstract final class AppTheme {
   ]) => build(Brightness.dark, accent, systemSeed: systemSeed);
 
   /// Generates the Material 3 tonal [ColorScheme] for [brightness] and
-  /// [accent] using `DynamicSchemeVariant.tonalSpot`.
+  /// [accent], in the accent's [AppAccent.variant].
   static ColorScheme colorScheme(
     Brightness brightness,
     AppAccent accent, {
@@ -67,7 +67,10 @@ abstract final class AppTheme {
   }) => ColorScheme.fromSeed(
     seedColor: accent.resolveSeed(systemSeed),
     brightness: brightness,
-    dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot,
+    dynamicSchemeVariant: accent.variant,
+    primary: brightness == Brightness.light
+        ? accent.lightPrimary
+        : accent.darkPrimary,
   );
 
   static ThemeData build(

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- New accent colour *Indigo*, the colour of the app's logo. You find it in the settings under *Appearance*, right after *System*.
+
 ## [0.16.2] - 2026-12-25
 
 ### Changed

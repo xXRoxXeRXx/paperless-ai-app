@@ -238,7 +238,7 @@ void main() {
     });
 
     testWidgets('the Appearance row opens the sheet with theme mode and all '
-        'six accents, no theme preview, and its summary follows the '
+        'seven accents, no theme preview, and its summary follows the '
         'choice', (tester) async {
       await pumpTestApp(
         tester,
@@ -251,6 +251,7 @@ void main() {
       expect(find.byType(BottomSheet), findsOneWidget);
       for (final name in [
         'System',
+        'Indigo',
         'Iris',
         'Ocean',
         'Emerald',

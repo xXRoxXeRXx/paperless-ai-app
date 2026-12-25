@@ -6,7 +6,7 @@ import '../../../core/theme/theme_mode_selector.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
-/// Shows theme mode and the five accent swatches in a compact bottom sheet.
+/// Shows theme mode and the accent swatches in a compact bottom sheet.
 /// Choices apply and persist at once.
 Future<void> showAppearanceSheet(BuildContext context) {
   return showCompactAppBottomSheet(

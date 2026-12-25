@@ -9,6 +9,7 @@ import 'app_tokens.dart';
 /// The localised name of an accent choice.
 String accentName(AppLocalizations l10n, AppAccent accent) => switch (accent) {
   AppAccent.system => l10n.accentSystem,
+  AppAccent.indigo => l10n.accentIndigo,
   AppAccent.iris => l10n.accentIris,
   AppAccent.ocean => l10n.accentOcean,
   AppAccent.emerald => l10n.accentEmerald,
@@ -16,7 +17,7 @@ String accentName(AppLocalizations l10n, AppAccent accent) => switch (accent) {
   AppAccent.rose => l10n.accentRose,
 };
 
-/// Lets the user pick System (dynamic colour) or one of the five fixed seed
+/// Lets the user pick System (dynamic colour) or one of the six fixed seed
 /// presets, as a row of colour swatches under an "Accent colour" label. Each
 /// swatch is announced by the choice's name, so tests and screen readers find
 /// it with `find.bySemanticsLabel('Ocean')`.

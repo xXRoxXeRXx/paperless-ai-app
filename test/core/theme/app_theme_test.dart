@@ -151,6 +151,18 @@ void main() {
     );
   });
 
+  test('Indigo comes right after System and shows the colours of the logo', () {
+    expect(AppAccent.values.take(2), [AppAccent.system, AppAccent.indigo]);
+    expect(
+      AppTheme.light(AppAccent.indigo).colorScheme.primary,
+      const Color(0xFF5B3FF3),
+    );
+    expect(
+      AppTheme.dark(AppAccent.indigo).colorScheme.primary,
+      const Color(0xFFA69BFF),
+    );
+  });
+
   test('System accent uses the OS dynamic seed and falls back to Iris when '
       'unavailable', () {
     const dynamicSeed = Color(0xFF007A5E);
