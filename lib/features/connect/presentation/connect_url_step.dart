@@ -72,6 +72,7 @@ class ConnectUrlStep extends StatelessWidget {
     required this.flow,
     required this.urlController,
     required this.onSubmit,
+    required this.now,
     this.onEdited,
     this.allowLocalHttp = false,
     this.onAllowLocalHttpChanged,
@@ -79,7 +80,6 @@ class ConnectUrlStep extends StatelessWidget {
     this.onAddProxyHeader,
     this.onRemoveProxyHeader,
     this.clientCertificate,
-    this.now,
   });
 
   final UrlStep flow;
@@ -110,7 +110,7 @@ class ConnectUrlStep extends StatelessWidget {
   final ClientCertificateFields? clientCertificate;
 
   /// The time a Client Certificate's expiry is shown against.
-  final DateTime? now;
+  final DateTime now;
 
   @override
   Widget build(BuildContext context) {
@@ -160,7 +160,7 @@ class ConnectUrlStep extends StatelessWidget {
                 null => null,
                 final e => instanceErrorText(l10n, e),
               },
-              now: now ?? DateTime.now(),
+              now: now,
             ),
           ],
           const SizedBox(height: AppSpacingTokens.lg),

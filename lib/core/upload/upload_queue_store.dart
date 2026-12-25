@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../background/app_locks.dart';
+import '../clock/now.dart';
 import '../connection/connection_controller.dart';
 import '../credentials/account.dart';
 import '../preferences/preference_store.dart';
@@ -271,6 +272,7 @@ class UploadQueueStore {
     this._prefs, {
     String accountId = Account.legacyId,
     AppLocks? locks,
+    this._now = DateTime.now,
   }) : key = accountScoped('upload_queue', accountId),
        _locks = locks ?? InProcessAppLocks(),
        _migratesLegacy = accountId == Account.legacyId;
@@ -285,6 +287,9 @@ class UploadQueueStore {
   final PreferenceStore _prefs;
   final AppLocks _locks;
   final bool _migratesLegacy;
+
+  /// Dates migrated legacy entries, which were stored without a time.
+  final DateTime Function() _now;
 
   /// Reads persisted items; transparently migrates legacy `pending_uploads`
   /// entries from older app versions if present.
@@ -374,7 +379,7 @@ class UploadQueueStore {
       return const [];
     }
     if (json is! List) return const [];
-    final now = DateTime.now().millisecondsSinceEpoch;
+    final now = _now().millisecondsSinceEpoch;
     final items = <PersistedUploadItem>[];
     for (var i = 0; i < json.length; i++) {
       final entry = json[i];
@@ -459,6 +464,7 @@ final uploadQueueStoreForAccountProvider =
         ref.watch(preferenceStoreProvider),
         accountId: accountId,
         locks: ref.watch(appLocksProvider),
+        now: ref.watch(nowProvider),
       ),
     );
 

@@ -1,6 +1,10 @@
 import 'dart:convert';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/clock/now.dart';
+import 'package:paperless_ai/core/credentials/account.dart';
+import 'package:paperless_ai/core/preferences/preference_store.dart';
 import 'package:paperless_ai/core/upload/upload_queue_store.dart';
 
 import '../../support/fake_preference_store.dart';
@@ -63,6 +67,34 @@ void main() {
       isFalse,
     );
     expect(prefs.values.containsKey('upload_queue'), isTrue);
+  });
+
+  test('dates legacy entries by nowProvider, in their stored order', () async {
+    final prefs = FakePreferenceStore();
+    await prefs.setString(
+      UploadQueueStore.legacyPendingKey,
+      jsonEncode([
+        {'id': 99, 'name': 'First.pdf'},
+        {'id': 100, 'name': 'Second.pdf'},
+      ]),
+    );
+    final now = DateTime.utc(2026, 3, 4, 5, 6);
+    final container = ProviderContainer(
+      overrides: [
+        preferenceStoreProvider.overrideWithValue(prefs),
+        nowProvider.overrideWithValue(() => now),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final items = await container
+        .read(uploadQueueStoreForAccountProvider(Account.legacyId))
+        .read();
+
+    expect(
+      [for (final item in items) item.createdAtMs],
+      [now.millisecondsSinceEpoch, now.millisecondsSinceEpoch - 1],
+    );
   });
 
   test('ignores malformed JSON safely', () async {
