@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/clock/now.dart';
+import '../../../core/connection/account_work.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -308,6 +309,9 @@ class _DocumentEditFormState extends ConsumerState<_DocumentEditForm> {
           showCloseIcon: true,
         );
       }
+    } on AccountChanged {
+      // The user left the Account.
+      if (mounted) setState(() => _saving = false);
     } catch (error) {
       if (mounted) setState(() => _saving = false);
       final rejected = switch (error) {

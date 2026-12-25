@@ -230,15 +230,18 @@ class DocumentMultiselectController extends Notifier<DocumentMultiselectState> {
   /// changes are ignored meanwhile; afterwards only the Documents that
   /// failed stay selected, so multiselect ends when all succeed. A failed
   /// request keeps the selection and is thrown. Null when nothing is
-  /// selected or another bulk action is running.
+  /// selected, another bulk action is running, or the Account was switched
+  /// meanwhile: the ids are other Documents there.
   Future<DocumentBulkEditResult?> editSelected(DocumentBulkEdit edit) async {
     if (!state.isActive || state.isBusy) return null;
+    final work = AccountWork.start(ref);
     final selected = state.selectedIds;
     state = DocumentMultiselectState(selectedIds: selected, isEditing: true);
     try {
       final result = await ref
           .read(documentEditorProvider)
           .bulkEdit(selected.toList(), edit);
+      if (work.isCutOff) return null;
       if (ref.mounted) {
         state = DocumentMultiselectState(
           selectedIds: Set<int>.of(result.failed),
@@ -246,6 +249,7 @@ class DocumentMultiselectController extends Notifier<DocumentMultiselectState> {
       }
       return result;
     } catch (_) {
+      if (work.isCutOff) return null;
       if (ref.mounted) {
         state = DocumentMultiselectState(selectedIds: selected);
       }
