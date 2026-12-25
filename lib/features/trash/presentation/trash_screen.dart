@@ -41,6 +41,10 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
       caps.canRestoreDocument(libraryId: item.libraryId) ||
       caps.canPurgeDocument(libraryId: item.libraryId);
 
+  void _tell(ScaffoldMessengerState messenger, String? message) {
+    if (message != null) showAppSnackBar(messenger, message);
+  }
+
   Future<void> _refresh() async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -61,7 +65,7 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
     setState(() => _actionBusy = true);
     try {
       final outcome = await ref.read(trashProvider.notifier).restore([item.id]);
-      showAppSnackBar(messenger, trashRestoreMessage(l10n, outcome));
+      _tell(messenger, trashRestoreMessage(l10n, outcome));
     } finally {
       if (mounted) setState(() => _actionBusy = false);
     }
@@ -80,7 +84,7 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
     setState(() => _actionBusy = true);
     try {
       final outcome = await ref.read(trashProvider.notifier).purge([item.id]);
-      showAppSnackBar(messenger, trashPurgeMessage(l10n, outcome));
+      _tell(messenger, trashPurgeMessage(l10n, outcome));
     } finally {
       if (mounted) setState(() => _actionBusy = false);
     }
@@ -94,7 +98,7 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
         .read(trashMultiselectProvider.notifier)
         .restoreSelected(ids: ids);
     if (outcome != null) {
-      showAppSnackBar(messenger, trashRestoreMessage(l10n, outcome));
+      _tell(messenger, trashRestoreMessage(l10n, outcome));
     }
   }
 
@@ -108,7 +112,7 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
         .read(trashMultiselectProvider.notifier)
         .purgeSelected(ids: ids);
     if (outcome != null) {
-      showAppSnackBar(messenger, trashPurgeMessage(l10n, outcome));
+      _tell(messenger, trashPurgeMessage(l10n, outcome));
     }
   }
 
@@ -125,7 +129,7 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
       final outcome = await ref
           .read(trashProvider.notifier)
           .emptyTrash(purgeableIds);
-      showAppSnackBar(messenger, trashPurgeMessage(l10n, outcome));
+      _tell(messenger, trashPurgeMessage(l10n, outcome));
     } finally {
       if (mounted) setState(() => _actionBusy = false);
     }

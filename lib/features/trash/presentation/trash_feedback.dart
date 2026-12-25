@@ -41,18 +41,20 @@ Future<bool> confirmEmptyTrash(BuildContext context, {required int count}) {
 }
 
 /// Snackbar message after restoring one or more trashed Documents.
-String trashRestoreMessage(AppLocalizations l10n, TrashActionOutcome outcome) =>
-    _trashActionMessage(
-      l10n,
-      outcome,
-      allSucceeded: l10n.trashRestoredMany,
-      allFailed: () => l10n.trashRestoreAllFailed,
-      singleFailed: l10n.trashRestoreFailed,
-      partialFailure: l10n.trashRestorePartialFailure,
-    );
+String? trashRestoreMessage(
+  AppLocalizations l10n,
+  TrashActionOutcome outcome,
+) => _trashActionMessage(
+  l10n,
+  outcome,
+  allSucceeded: l10n.trashRestoredMany,
+  allFailed: () => l10n.trashRestoreAllFailed,
+  singleFailed: l10n.trashRestoreFailed,
+  partialFailure: l10n.trashRestorePartialFailure,
+);
 
 /// Snackbar message after permanently deleting one or more trashed Documents.
-String trashPurgeMessage(AppLocalizations l10n, TrashActionOutcome outcome) =>
+String? trashPurgeMessage(AppLocalizations l10n, TrashActionOutcome outcome) =>
     _trashActionMessage(
       l10n,
       outcome,
@@ -62,7 +64,8 @@ String trashPurgeMessage(AppLocalizations l10n, TrashActionOutcome outcome) =>
       partialFailure: l10n.trashPurgePartialFailure,
     );
 
-String _trashActionMessage(
+/// Null when there is nothing to tell.
+String? _trashActionMessage(
   AppLocalizations l10n,
   TrashActionOutcome outcome, {
   required String Function(int count) allSucceeded,
@@ -71,6 +74,8 @@ String _trashActionMessage(
   required String Function(int succeeded, int total, int failed) partialFailure,
 }) {
   switch (outcome) {
+    case TrashActionCutOff():
+      return null;
     case TrashActionFailed(:final error):
       return singleFailed(errorText(l10n, error));
     case TrashActionCompleted(:final result):

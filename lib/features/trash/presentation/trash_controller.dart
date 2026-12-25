@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/connection/account_work.dart';
 import '../../../core/connection/connection_controller.dart';
+import '../../../core/connection/connection_value.dart';
 import '../../chat/presentation/chat_history_controller.dart';
 import '../../documents/presentation/document_invalidation.dart';
 import '../data/trash_repository.dart';
@@ -27,6 +31,12 @@ final class TrashActionFailed extends TrashActionOutcome {
   final Object error;
 }
 
+/// The user left the Account while the request ran. The Trash and the views
+/// of the Account active now are untouched, and there is nothing to tell.
+final class TrashActionCutOff extends TrashActionOutcome {
+  const TrashActionCutOff();
+}
+
 /// Loads the Instance's Trash and coordinates restore and permanent-delete
 /// actions with the rest of the app's cached state.
 class TrashController extends AsyncNotifier<TrashPage> {
@@ -38,21 +48,25 @@ class TrashController extends AsyncNotifier<TrashPage> {
   }
 
   /// Reloads the Trash from the Instance. Throws on failure so pull-to-refresh
-  /// can report it while keeping the currently shown list.
+  /// can report it while keeping the currently shown list; stays silent once
+  /// the user left the Account.
   Future<void> refresh() async {
-    final repository = ref.read(trashRepositoryProvider);
+    final work = AccountWork.start(ref);
+    final repository = work.read(trashRepositoryProvider);
     if (repository == null) return;
-    final page = await repository.fetchTrash();
-    if (ref.mounted) state = AsyncData(page);
+    try {
+      final page = await work.send(repository.fetchTrash);
+      if (ref.mounted && !work.isCutOff) state = AsyncData(page);
+    } on AccountChanged {
+      // The Trash of the Account active now loads by itself.
+    }
   }
 
   /// Restores [ids] from Trash back into their Libraries and invalidates
   /// Document lists and aggregate views.
   Future<TrashActionOutcome> restore(List<int> ids) => _runAction(
     (repo) => repo.restore(ids),
-    onSucceeded: (succeeded) async {
-      ref.read(documentInvalidationProvider).documentsRestored(succeeded);
-    },
+    onSucceeded: (invalidation, ids) => invalidation.documentsRestored(ids),
   );
 
   /// Permanently deletes [ids] from Trash and invalidates their cached
@@ -69,48 +83,73 @@ class TrashController extends AsyncNotifier<TrashPage> {
 
   Future<TrashActionOutcome> _runPurge(
     Future<TrashActionResult> Function(TrashRepository repo) call,
-  ) => _runAction(
-    call,
-    onSucceeded: (succeeded) async {
-      ref.read(documentInvalidationProvider).documentsPurged(succeeded);
-      for (final id in succeeded) {
-        try {
-          await ref
-              .read(chatHistoryProvider.notifier)
-              .delete(DocumentChatKey(id));
-        } catch (_) {
-          // A Document Chat left on the device is harmless and must not
-          // report a completed purge as failed.
-        }
-      }
-    },
-  );
+  ) {
+    // Read now: this controller may be gone once the Instance answers.
+    final chats = ref.read(chatHistoryProvider.notifier);
+    return _runAction(
+      call,
+      onSucceeded: (invalidation, ids) => invalidation.documentsPurged(ids),
+      // In the background, as it can wait for a background run.
+      onConfirmed: (ids, work) => unawaited(_forgetChats(chats, ids, work)),
+    );
+  }
 
+  /// Deletes the Document Chats of the purged Documents [ids] in the Account
+  /// of [work].
+  static Future<void> _forgetChats(
+    ChatHistoryController chats,
+    List<int> ids,
+    AccountWork work,
+  ) async {
+    for (final id in ids) {
+      try {
+        await chats.delete(DocumentChatKey(id), work: work);
+      } catch (_) {
+        // A Document Chat left on the device is harmless.
+      }
+    }
+  }
+
+  /// Runs [call]. Whatever succeeded goes to [onConfirmed], also when the
+  /// user left the Account meanwhile, and to [onSucceeded] only while the
+  /// Account is active, to refresh its views.
   Future<TrashActionOutcome> _runAction(
     Future<TrashActionResult> Function(TrashRepository repo) call, {
-    required Future<void> Function(List<int> succeeded) onSucceeded,
+    required void Function(DocumentInvalidation invalidation, List<int> ids)
+    onSucceeded,
+    void Function(List<int> ids, AccountWork work)? onConfirmed,
   }) async {
-    final repository = ref.read(trashRepositoryProvider);
+    final work = AccountWork.start(ref);
+    final repository = work.read(trashRepositoryProvider);
     if (repository == null) {
       return TrashActionFailed(StateError('Not connected'));
     }
     final TrashActionResult result;
     try {
-      result = await call(repository);
+      result = await work.send(() => call(repository));
+    } on AccountChanged {
+      return const TrashActionCutOff();
     } catch (error) {
       return TrashActionFailed(error);
     }
-    if (result.succeeded.isNotEmpty && ref.mounted) {
-      _removeLocally(result.succeeded);
-      await onSucceeded(result.succeeded);
+    if (result.succeeded.isNotEmpty) {
+      onConfirmed?.call(result.succeeded, work);
+      if (ref.mounted && work.isActive) {
+        _removeLocally(result.succeeded);
+        onSucceeded(ref.read(documentInvalidationProvider), result.succeeded);
+      }
     }
-    return TrashActionCompleted(result);
+    return work.isCutOff
+        ? const TrashActionCutOff()
+        : TrashActionCompleted(result);
   }
 
   /// Drops [ids] from the list and from the total; ids beyond the listed
   /// page count too, as they left the Trash all the same.
   void _removeLocally(List<int> ids) {
-    final current = state.value;
+    // Not [AsyncValue.value]: just after an Account switch that may still
+    // be the Trash of the Account left.
+    final current = state.currentValue;
     if (current == null) return;
     final removed = ids.toSet();
     final items = [
@@ -180,14 +219,16 @@ class TrashMultiselectController extends Notifier<TrashMultiselectState> {
   }
 
   /// Restores the selected Documents (optionally limited to [ids]). Keeps
-  /// failed Documents selected afterwards.
+  /// failed Documents selected afterwards. Null when nothing ran or the user
+  /// left the Account meanwhile.
   Future<TrashActionOutcome?> restoreSelected({List<int>? ids}) => _run(
     ids ?? state.selectedIds.toList(),
     (target) => ref.read(trashProvider.notifier).restore(target),
   );
 
   /// Permanently deletes the selected Documents (optionally limited to [ids]).
-  /// Keeps failed Documents selected afterwards.
+  /// Keeps failed Documents selected afterwards. Null as for
+  /// [restoreSelected].
   Future<TrashActionOutcome?> purgeSelected({List<int>? ids}) => _run(
     ids ?? state.selectedIds.toList(),
     (target) => ref.read(trashProvider.notifier).purge(target),
@@ -200,12 +241,14 @@ class TrashMultiselectController extends Notifier<TrashMultiselectState> {
     if (targetIds.isEmpty || state.isBusy) return null;
     state = TrashMultiselectState(selectedIds: state.selectedIds, isBusy: true);
     final outcome = await action(targetIds);
+    // The selection now belongs to the Account switched to.
+    if (outcome is TrashActionCutOff) return null;
     if (ref.mounted) {
       final next = switch (outcome) {
         TrashActionCompleted(:final result) => Set<int>.of(
           state.selectedIds,
         )..removeAll(result.succeeded),
-        TrashActionFailed() => state.selectedIds,
+        TrashActionFailed() || TrashActionCutOff() => state.selectedIds,
       };
       state = TrashMultiselectState(selectedIds: next);
     }
