@@ -122,6 +122,7 @@ final class SendingPhase extends UploadPhase {
 final class SendFailedPhase extends UploadPhase {
   const SendFailedPhase({
     this.request,
+    this._keptKey,
     this.error,
     this.reason,
     this.afterLostAnswer = false,
@@ -132,6 +133,14 @@ final class SendFailedPhase extends UploadPhase {
   /// not be staged, or its staged copy is gone. The next sync stages a file
   /// from a Watched Folder again.
   final UploadRequest? request;
+
+  final String? _keptKey;
+
+  /// The idempotency key of the earlier attempts, also when there is no
+  /// [request] any more: a file staged again is sent with it, so the
+  /// Instance knows it from an attempt that may have stored it. Null when
+  /// the file was never staged.
+  String? get idempotencyKey => request?.idempotencyKey ?? _keptKey;
 
   /// Why the attempt failed (an [InstanceError] or other failure); not
   /// kept across restarts.

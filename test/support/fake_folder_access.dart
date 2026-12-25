@@ -47,6 +47,9 @@ class FakeFolderAccess implements FolderAccess {
   /// The entry URIs of files that are listed but cannot be read.
   final Set<String> unreadable = {};
 
+  /// When set, [list] throws it, as a documents provider that fails does.
+  Object? listError;
+
   /// How often each file was read, by its entry URI.
   final Map<String, int> reads = {};
 
@@ -104,6 +107,7 @@ class FakeFolderAccess implements FolderAccess {
 
   @override
   Future<List<FolderEntry>> list(String uri) async {
+    if (listError case final error?) throw error;
     if (!await isAccessible(uri)) throw const FolderNotReachable();
     return [
       for (final MapEntry(key: path, value: file) in trees[uri]!.entries)

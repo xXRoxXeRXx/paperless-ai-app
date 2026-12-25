@@ -4,7 +4,8 @@ import 'upload_item.dart';
 import 'upload_repository.dart';
 
 /// [item] as the upload queue stores it across restarts. The staged file
-/// is named only while the file may still be sent.
+/// is named only while the file may still be sent; the idempotency key of a
+/// failed file is kept without one too.
 PersistedUploadItem persistUploadItem(UploadItem item) {
   final (
     stagedRequest,
@@ -41,7 +42,10 @@ PersistedUploadItem persistUploadItem(UploadItem item) {
     stagedPath: request?.stagedPath,
     mimeType: request?.file.mimeType,
     fileLength: request?.file.length,
-    idempotencyKey: request?.idempotencyKey,
+    idempotencyKey: switch (item.phase) {
+      SendFailedPhase(:final idempotencyKey) => idempotencyKey,
+      _ => request?.idempotencyKey,
+    },
     documentId: switch (item.phase) {
       DuplicatePhase(:final documentId) => documentId,
       _ => item.storedDocumentId,
@@ -109,6 +113,7 @@ UploadItem restoreUploadItem(
         afterServerError: persisted.afterServerError,
       ),
       null => SendFailedPhase(
+        keptKey: persisted.idempotencyKey,
         afterLostAnswer:
             persisted.kind == PersistedUploadKind.sending ||
             persisted.afterLostAnswer,
@@ -117,6 +122,7 @@ UploadItem restoreUploadItem(
     },
     PersistedUploadKind.failed => SendFailedPhase(
       request: request(),
+      keptKey: persisted.idempotencyKey,
       reason: persisted.errorMessage,
       afterLostAnswer: persisted.afterLostAnswer,
       afterServerError: persisted.afterServerError,

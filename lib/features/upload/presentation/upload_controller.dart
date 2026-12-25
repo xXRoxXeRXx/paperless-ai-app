@@ -70,6 +70,11 @@ class UploadController extends Notifier<UploadQueueState> {
   bool _sendAgain = false;
   UploadRepository? _repository;
 
+  /// The hashes of the files from a Watched Folder the user took out of the
+  /// queue. The upload record gets them a moment after the row is gone; a
+  /// sync about to queue one meanwhile sees it here.
+  final Set<String> _takenOut = {};
+
   /// Whether the build that was current when [repository] was taken still
   /// is: false once the connection changed, such as on an Account switch,
   /// even before the controller rebuilt (`ref.mounted` only turns false
@@ -87,6 +92,8 @@ class UploadController extends Notifier<UploadQueueState> {
     _sending = false;
     _sendAgain = false;
     _cancelTokens.clear();
+    // Another Account may still want these files.
+    _takenOut.clear();
     final schedule = _schedule = ref.read(pollScheduleProvider)(
       onResume: () {
         unawaited(_poll());
@@ -182,27 +189,76 @@ class UploadController extends Notifier<UploadQueueState> {
     final store = _store;
     await _stored.restored;
     final stored = await queuedWatchedItemsIn(store, staging);
-    final hashes = <String>{};
-    final lost = <String>{};
-    for (final item in state.items) {
-      final origin = item.origin;
-      if (origin == null) continue;
-      if (item.stage == UploadStage.failed) {
-        final path = item.request?.stagedPath;
-        if (path == null || !await staging.exists(path)) {
-          lost.add(item.id);
-          continue;
-        }
-      }
-      hashes.add(origin.sha256);
+    final items = state.items;
+    final lost = {for (final item in await _lostIn(items, staging)) item.id};
+    // Left sending when the app was killed, and its copy is gone; or just
+    // sent by the background run, which stores the outcome before it deletes
+    // the copy, so the store then no longer says sending.
+    final interrupted = {
+      for (final item in stored)
+        if (item.kind == PersistedUploadKind.sending && lost.contains(item.id))
+          item.id,
+    };
+    if (interrupted.isNotEmpty) {
+      final sending = {
+        for (final item in await store.read())
+          if (item.kind == PersistedUploadKind.sending) item.id,
+      };
+      interrupted.retainAll(sending);
     }
     return {
-      ...hashes,
+      for (final item in items)
+        if (!lost.contains(item.id)) ?item.origin?.sha256,
       for (final item in stored)
-        // Left sending when the app was killed, and its copy is gone.
-        if (item.kind != PersistedUploadKind.sending || !lost.contains(item.id))
-          ?item.origin?.sha256,
+        if (!interrupted.contains(item.id)) ?item.origin?.sha256,
     };
+  }
+
+  /// The failed ones of [items] from a Watched Folder that have no staged
+  /// copy in [staging]: only a sync can stage them again.
+  static Future<List<UploadItem>> _lostIn(
+    List<UploadItem> items,
+    UploadStagingStore staging,
+  ) async {
+    final lost = <UploadItem>[];
+    for (final item in items) {
+      if (item.origin == null || item.stage != UploadStage.failed) continue;
+      final path = item.request?.stagedPath;
+      if (path == null || !await staging.exists(path)) lost.add(item);
+    }
+    return lost;
+  }
+
+  /// Takes the failed items without a staged copy whose file is one of
+  /// [sha256s] out of the queue: the upload record of the Account
+  /// [accountId] has these files, so no sync stages them again. Nothing
+  /// once that Account is no longer the active one.
+  Future<void> removeLostWatched(
+    Set<String> sha256s, {
+    required String accountId,
+  }) async {
+    if (!ref.mounted || ref.read(activeAccountIdProvider) != accountId) return;
+    final repository = ref.read(uploadRepositoryProvider);
+    // Signed out: the active Account id then says nothing.
+    if (repository == null) return;
+    final staging = _staging;
+    await _stored.restored;
+    if (!_isCurrent(repository)) return;
+    await _stored.takeInStored();
+    if (!_isCurrent(repository)) return;
+    final lost = await _lostIn([
+      for (final item in state.items)
+        if (sha256s.contains(item.origin?.sha256)) item,
+    ], staging);
+    if (lost.isEmpty || !_isCurrent(repository)) return;
+    state = state.copyWith(
+      items: [
+        for (final item in state.items)
+          // One the user retried meanwhile stays.
+          if (!lost.any((l) => identical(l, item))) item,
+      ],
+    );
+    await _persist(repository);
   }
 
   /// Stages [files] into app-owned storage, appends them to the queue, and
@@ -282,6 +338,12 @@ class UploadController extends Notifier<UploadQueueState> {
 
     for (final (file, origin) in files) {
       final old = lost[origin?.sha256];
+      // The user took it out, or sends it again, since the sync looked.
+      if (old == null
+          ? _takenOut.contains(origin?.sha256)
+          : !identical(_item(old.id), old)) {
+        continue;
+      }
       final id = old?.id ?? ids.newItemId();
       final createdAt = old?.createdAt ?? now;
       final oldPhase = switch (old?.phase) {
@@ -302,11 +364,11 @@ class UploadController extends Notifier<UploadQueueState> {
             createdAt: createdAt,
             origin: origin,
             failedRuns: old?.failedRuns ?? 0,
-            library: libraryOf(origin),
+            library: old == null ? libraryOf(origin) : old.library,
             phase: WaitingPhase(
               UploadRequest(
                 file: staging.openStaged(staged),
-                idempotencyKey: oldPhase?.request?.idempotencyKey ?? key,
+                idempotencyKey: oldPhase?.idempotencyKey ?? key,
                 stagedPath: staged.path,
               ),
               // An earlier attempt may have stored the file.
@@ -336,8 +398,9 @@ class UploadController extends Notifier<UploadQueueState> {
             createdAt: createdAt,
             origin: origin,
             failedRuns: old?.failedRuns ?? 0,
-            library: libraryOf(origin),
+            library: old == null ? libraryOf(origin) : old.library,
             phase: SendFailedPhase(
+              keptKey: oldPhase?.idempotencyKey,
               error: error,
               afterLostAnswer: oldPhase?.afterLostAnswer ?? false,
               afterServerError: oldPhase?.afterServerError ?? false,
@@ -351,16 +414,33 @@ class UploadController extends Notifier<UploadQueueState> {
       abandon();
       return false;
     }
-    final byId = {for (final item in added) item.id: item};
-    final replaced = {for (final item in lost.values) item.id};
-    final kept = [for (final item in state.items) byId.remove(item.id) ?? item];
-    // What is left is new, or was removed by the user meanwhile.
-    for (final id in replaced) {
-      if (byId.remove(id)?.request?.stagedPath case final path?) {
+    final lostById = {for (final item in lost.values) item.id: item};
+    final replacing = <String, UploadItem>{};
+    final appended = <UploadItem>[];
+    for (final item in added) {
+      final old = lostById[item.id];
+      if (old == null) {
+        appended.add(item);
+        continue;
+      }
+      final current = _item(item.id);
+      if (identical(current, old)) {
+        replacing[item.id] = item;
+        continue;
+      }
+      // Removed, or sent again by the user, while it was staged: that stays.
+      // The copy goes too, unless the item is sent from it.
+      final path = item.request?.stagedPath;
+      if (path != null && current?.request?.stagedPath != path) {
         unawaited(_deleteStaged(path, from: staging));
       }
     }
-    state = state.copyWith(items: _trimHistory([...kept, ...byId.values]));
+    state = state.copyWith(
+      items: _trimHistory([
+        for (final item in state.items) replacing[item.id] ?? item,
+        ...appended,
+      ]),
+    );
     unawaited(_persist());
     unawaited(_sendWaiting());
     return true;
@@ -390,6 +470,7 @@ class UploadController extends Notifier<UploadQueueState> {
   /// would find it in neither, does not queue it again.
   Future<void> _dropFromQueue(UploadItem item) async {
     final stagedPath = item.request?.stagedPath;
+    if (item.origin case final origin?) _takenOut.add(origin.sha256);
     _removeFromState(item.id);
     if (stagedPath != null) {
       unawaited(_deleteStaged(stagedPath));

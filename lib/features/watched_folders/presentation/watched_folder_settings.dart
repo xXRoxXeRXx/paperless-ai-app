@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/background/device_state.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/connection/connection_controller.dart';
+import '../../../core/logging/app_log.dart';
+import '../../../core/logging/log_redaction.dart';
 import '../../../core/notifications/local_notifications.dart';
 import '../../../core/upload/folder_access.dart';
 import '../../../core/upload/upload_library_store.dart';
@@ -275,18 +277,32 @@ class WatchedFolderSettings extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final controller = ref.read(watchedFoldersProvider.notifier);
+    final logger = ref.read(appLoggerProvider);
     final picked = await controller.pick();
     if (picked == null) return;
     if (await controller.isWatched(picked)) {
       showAppSnackBar(messenger, l10n.watchedFolderAlreadyWatched(picked.name));
       return;
     }
+    void notReachable(FolderNotReachable error) {
+      if (error.cause case final cause?) {
+        unawaited(
+          logger.warning(
+            'watched_folders',
+            'Failed to list a picked folder',
+            detail: describeErrorForLog(cause),
+          ),
+        );
+      }
+      showAppSnackBar(messenger, l10n.watchedFolderNotReachable);
+    }
+
     final int count;
     try {
       count = await controller.countFiles(picked);
-    } on FolderNotReachable {
+    } on FolderNotReachable catch (error) {
       await controller.discard(picked);
-      showAppSnackBar(messenger, l10n.watchedFolderNotReachable);
+      notReachable(error);
       return;
     }
     var uploadExisting = true;
@@ -329,8 +345,8 @@ class WatchedFolderSettings extends ConsumerWidget {
         uploadExisting: uploadExisting,
         deviceTag: setup.tag,
       );
-    } on FolderNotReachable {
-      showAppSnackBar(messenger, l10n.watchedFolderNotReachable);
+    } on FolderNotReachable catch (error) {
+      notReachable(error);
       return;
     }
     showAppSnackBar(messenger, l10n.watchedFolderAdded(added.name));

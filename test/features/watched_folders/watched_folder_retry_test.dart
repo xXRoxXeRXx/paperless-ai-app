@@ -8,6 +8,7 @@ import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/upload/upload_file.dart';
+import 'package:paperless_ai/core/upload/upload_library_store.dart';
 import 'package:paperless_ai/core/upload/upload_queue_store.dart';
 import 'package:paperless_ai/core/upload/watched_folder_store.dart';
 import 'package:paperless_ai/features/watched_folders/background/watched_folder_run.dart';
@@ -192,6 +193,69 @@ void main() {
       expect(stores.uploadStagingOf(anna.id).files, isEmpty);
     });
   }
+
+  test('a file staged again keeps the Library and the idempotency key it was '
+      'queued with', () async {
+    await watch({'Letter.pdf': '%PDF letter'});
+    await queue().write([
+      PersistedUploadItem(
+        id: 'stuck',
+        fileName: 'Letter.pdf',
+        kind: PersistedUploadKind.sending,
+        createdAtMs: 1000,
+        stagedPath: 'staged/gone',
+        idempotencyKey: 'key',
+        library: const UploadLibrary(id: 1, name: 'Old'),
+        origin: UploadOrigin(
+          folderId: 'scans',
+          folderName: 'Scans',
+          sha256: _sha('%PDF letter'),
+        ),
+      ),
+    ]);
+    await stores
+        .watchedFoldersOf(anna.id)
+        .update(
+          (s) => s.updateFolder(
+            'scans',
+            (f) => f.copyWith(library: const UploadLibrary(id: 2, name: 'New')),
+          ),
+        );
+
+    // The first run only finds out that the copy is gone.
+    await run();
+    expect((await queue().read()).single.idempotencyKey, 'key');
+    await run();
+
+    expect(instance.uploads.single.idempotencyKey, 'key');
+    expect((await queue().read()).single.library?.id, 1);
+  });
+
+  test('a failed file without a staged copy leaves the queue once the upload '
+      'record has it', () async {
+    await watch({'Letter.pdf': '%PDF letter'});
+    await stores
+        .watchedFoldersOf(anna.id)
+        .update((s) => s.copyWith(uploaded: {_sha('%PDF letter')}));
+    await queue().write([
+      PersistedUploadItem(
+        id: 'stuck',
+        fileName: 'Letter.pdf',
+        kind: PersistedUploadKind.failed,
+        createdAtMs: 1000,
+        origin: UploadOrigin(
+          folderId: 'scans',
+          folderName: 'Scans',
+          sha256: _sha('%PDF letter'),
+        ),
+      ),
+    ]);
+
+    await run();
+
+    expect(await queue().read(), isEmpty);
+    expect(instance.uploads, isEmpty);
+  });
 
   test('a file the Instance could not store is sent again too', () async {
     await watch({'Letter.pdf': '%PDF letter'});

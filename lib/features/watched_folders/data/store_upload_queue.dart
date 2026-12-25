@@ -44,6 +44,17 @@ class StoreUploadQueue implements WatchedUploadQueue {
   };
 
   @override
+  Future<void> removeLost(Set<String> sha256s) async {
+    final removed = {
+      for (final item in await lostWatchedItemsIn(_queue, _staging))
+        if (sha256s.contains(item.origin?.sha256)) item.id,
+    };
+    if (removed.isEmpty) return;
+    await guardedMerge(_queue, _guard, removed: removed);
+    _signal.notify(_accountId);
+  }
+
+  @override
   Future<bool> enqueue(
     List<(UploadFile, UploadOrigin)> files, {
     Map<String, UploadLibrary> libraries = const {},
@@ -88,7 +99,9 @@ class StoreUploadQueue implements WatchedUploadQueue {
           afterServerError: old?.afterServerError ?? false,
           failedRuns: old?.failedRuns ?? 0,
           origin: origin,
-          library: libraries[origin.folderId] ?? accountLibrary,
+          library: old == null
+              ? libraries[origin.folderId] ?? accountLibrary
+              : old.library,
         ),
       );
     }

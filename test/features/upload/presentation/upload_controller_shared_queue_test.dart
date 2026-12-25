@@ -295,6 +295,37 @@ void main() {
     expect(await controller().queuedWatchedHashes(), {'abc'});
   });
 
+  test('counts a file the background run sends just while the app looks as '
+      'queued', () async {
+    final lease = await locks.tryHold(uploadSendLock(Account.legacyId));
+    controller();
+    await queueInBackground(
+      'bg',
+      'Background.pdf',
+      kind: PersistedUploadKind.failed,
+    );
+    signal.notify(Account.legacyId);
+    await _eventually(() async => items().singleOrNull?.canRetry ?? false);
+    // The background run is sending it; the app was not told.
+    await queueInBackground(
+      'bg',
+      'Background.pdf',
+      kind: PersistedUploadKind.sending,
+    );
+    // It ends after the app read the queue, before the app looks for the copy.
+    var asked = 0;
+    staging.beforeExists = (path) async {
+      if (++asked < 2) return;
+      staging.beforeExists = null;
+      await sentInBackground('bg');
+      await staging.delete(path);
+    };
+
+    expect(await controller().queuedWatchedHashes(), {'abc'});
+    expect(asked, 2);
+    await lease!.release();
+  });
+
   for (final (action, failedFirst) in [('cancel', false), ('remove', true)]) {
     test('a file from a Watched Folder the user took out with $action is not '
         'uploaded from one again', () async {

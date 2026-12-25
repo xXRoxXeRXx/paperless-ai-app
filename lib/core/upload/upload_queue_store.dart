@@ -407,7 +407,17 @@ class UploadQueueStore {
 Future<List<PersistedUploadItem>> queuedWatchedItemsIn(
   UploadQueueStore queue,
   UploadStagingStore staging,
-) async {
+) async => (await _watchedItemsIn(queue, staging)).held;
+
+/// The items of the stored [queue] that [queuedWatchedItemsIn] leaves out:
+/// waiting or failed ones from a Watched Folder without a staged copy.
+Future<List<PersistedUploadItem>> lostWatchedItemsIn(
+  UploadQueueStore queue,
+  UploadStagingStore staging,
+) async => (await _watchedItemsIn(queue, staging)).lost;
+
+Future<({List<PersistedUploadItem> held, List<PersistedUploadItem> lost})>
+_watchedItemsIn(UploadQueueStore queue, UploadStagingStore staging) async {
   final held = <PersistedUploadItem>[];
   final lost = <PersistedUploadItem>[];
   for (final item in await queue.read()) {
@@ -419,15 +429,21 @@ Future<List<PersistedUploadItem>> queuedWatchedItemsIn(
     final hasCopy = path != null && await staging.exists(path);
     (needsCopy && !hasCopy ? lost : held).add(item);
   }
-  if (lost.isEmpty) return held;
+  if (lost.isEmpty) return (held: held, lost: lost);
   // A sender deletes the copy after it stored the outcome: an item that
   // changed since it was read was just sent.
   final now = {for (final item in await queue.read()) item.id: item};
-  return [
-    ...held,
-    for (final item in lost)
-      if (now[item.id] != item) item,
-  ];
+  return (
+    held: [
+      ...held,
+      for (final item in lost)
+        if (now[item.id] != item) item,
+    ],
+    lost: [
+      for (final item in lost)
+        if (now[item.id] == item) item,
+    ],
+  );
 }
 
 /// The lock held while sending the queue of the Account [accountId]: by the

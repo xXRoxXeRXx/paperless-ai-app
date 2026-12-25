@@ -49,7 +49,11 @@ class FolderEntry {
 /// Thrown when a folder the app was granted can no longer be read: the
 /// permission was revoked, the folder deleted or its storage removed.
 class FolderNotReachable implements Exception {
-  const FolderNotReachable();
+  const FolderNotReachable([this.cause]);
+
+  /// The unexpected failure behind it, for the app's log; null when the
+  /// folder is simply gone or no longer granted.
+  final Object? cause;
 }
 
 /// Lets the user pick a folder on the device, keeps the app's access to

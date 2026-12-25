@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'dart:async';
@@ -158,6 +159,30 @@ void main() {
     expect(store.state.folders, isEmpty);
     expect(device.released, [uri]);
   });
+
+  for (final whileCounting in [true, false]) {
+    testWidgets('a folder whose listing fails unexpectedly is not added, and '
+        'the user is told (while counting: $whileCounting)', (tester) async {
+      final uri = device.nextPick = device.addFolder('Scans', {
+        'Letter.pdf': 'x',
+      });
+      final error = PlatformException(code: 'FOLDER_ACCESS_FAILED');
+      await start(tester);
+
+      if (whileCounting) device.listError = error;
+      await tapAdd(tester);
+      if (!whileCounting) {
+        device.listError = error;
+        await tester.tap(find.text('Only new files'));
+        await tester.pumpAndSettle();
+        await finishSetup(tester);
+      }
+
+      expect(find.textContaining("The folder can't be read"), findsOneWidget);
+      expect(store.state.folders, isEmpty);
+      expect(device.released, [uri]);
+    });
+  }
 
   testWidgets('cancelling the question adds nothing and gives up the access', (
     tester,

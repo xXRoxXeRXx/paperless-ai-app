@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -244,6 +245,25 @@ void main() {
 
       expect(result.queued, 1);
       expect(instance.uploads, hasLength(1));
+    });
+
+    test('a copy of a declined file in a folder added earlier is not '
+        'uploaded', () async {
+      final instance = FakeInstance();
+      final c = await connect(instance: instance);
+      final first = device.addFolder('Inbox');
+      await add(c, first);
+      final uri = device.addFolder('Scans', {'Letter.pdf': _letter});
+      device.unreadable.add('$uri/document/Letter.pdf');
+      await add(c, uri, uploadExisting: false);
+
+      device.unreadable.clear();
+      device.write(first, 'Copy.pdf', _letter);
+      final result = await sync(c).sync();
+
+      expect(result.queued, 0);
+      expect(instance.uploads, isEmpty);
+      expect(store.state.uploaded, {_sha(_letter)});
     });
 
     test('removing a folder forgets its declined files', () async {
@@ -951,7 +971,11 @@ void main() {
     }
 
     /// Watches a folder with one file, which the queue holds as [kind].
-    Future<void> stuck(PersistedUploadKind kind, {String? stagedPath}) async {
+    Future<void> stuck(
+      PersistedUploadKind kind, {
+      String? stagedPath,
+      UploadLibrary? library,
+    }) async {
       final uri = device.addFolder('Scans', {'Letter.pdf': _letter});
       device.granted.add(uri);
       await store.update(
@@ -967,6 +991,7 @@ void main() {
           createdAtMs: 1000,
           stagedPath: stagedPath,
           idempotencyKey: stagedPath == null ? null : 'key',
+          library: library,
           origin: UploadOrigin(
             folderId: 'scans',
             folderName: 'Scans',
@@ -1006,6 +1031,95 @@ void main() {
       await _eventually(() => store.state.uploaded.isNotEmpty);
       expect(store.state.uploaded, {_sha(_letter)});
       expect((await sync(c).sync()).queued, 0);
+    });
+
+    test('the Instance holds by now leaves the queue', () async {
+      await stuck(PersistedUploadKind.failed);
+      final instance = FakeInstance(version: '4.9.1');
+      instance.filesHeld[_sha(_letter)] = 7;
+      final c = await start(instance);
+
+      expect((await sync(c).sync()).queued, 0);
+
+      expect(items(c), isEmpty);
+      expect(await UploadQueueStore(preferences).read(), isEmpty);
+      expect(store.state.uploaded, {_sha(_letter)});
+      expect(instance.uploads, isEmpty);
+    });
+
+    test('keeps the Library and idempotency key it was queued with', () async {
+      await stuck(
+        PersistedUploadKind.sending,
+        stagedPath: 'staged/gone',
+        library: const UploadLibrary(id: 1, name: 'Old'),
+      );
+      await store.update(
+        (s) => s.updateFolder(
+          'scans',
+          (f) => f.copyWith(library: const UploadLibrary(id: 2, name: 'New')),
+        ),
+      );
+      final instance = FakeInstance();
+      final c = await start(instance);
+
+      await sync(c).sync();
+      await _eventually(() => items(c).single.reachedInstance);
+
+      expect(items(c).single.library?.id, 1);
+      expect(instance.uploads.single.idempotencyKey, 'key');
+    });
+
+    test('removed by the user while the sync still reads is not '
+        'uploaded', () async {
+      await stuck(PersistedUploadKind.failed);
+      final instance = FakeInstance();
+      final c = await start(instance);
+      await c.read(uploadControllerProvider.notifier).queuedWatchedHashes();
+      final hold = device.holdRead = Completer<void>();
+      final syncing = sync(c).sync();
+      await device.readHeld.future;
+      await c.read(uploadControllerProvider.notifier).remove('stuck');
+      hold.complete();
+
+      expect((await syncing).queued, 0);
+      expect(items(c), isEmpty);
+      expect(instance.uploads, isEmpty);
+    });
+
+    test('sent again by the user while others are staged is not sent '
+        'twice', () async {
+      await stuck(PersistedUploadKind.failed, stagedPath: 'staged/stuck');
+      staging.files['staged/stuck'] = Uint8List.fromList(utf8.encode(_letter));
+      final instance = FakeInstance();
+      final c = await start(instance);
+      final controller = c.read(uploadControllerProvider.notifier);
+      await controller.queuedWatchedHashes();
+      expect(items(c).single.canRetry, isTrue);
+      // The copy vanishes while the app runs.
+      staging.files.clear();
+      device.write('content://tree/Scans', 'Receipt.pdf', _receipt);
+
+      final hold = Completer<void>();
+      staging.onStaged = (path) {
+        // The first file is staged again; the next one takes a while.
+        staging.onStaged = null;
+        staging.holdStaging = hold;
+      };
+      final syncing = sync(c).sync();
+      await _eventually(() => staging.files.containsKey('staged/stuck'));
+      await pumpEventQueue();
+      await controller.retry('stuck');
+      await _eventually(() => items(c).single.reachedInstance);
+      hold.complete();
+      await syncing;
+      await _eventually(() => instance.uploads.length > 1);
+      await settle(c, 2);
+
+      expect(instance.uploads.map((u) => u.fileName), [
+        'Letter.pdf',
+        'Receipt.pdf',
+      ]);
+      expect(items(c).every((i) => i.reachedInstance), isTrue);
     });
 
     test('is excluded once the user removes its row', () async {

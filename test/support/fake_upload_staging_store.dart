@@ -14,6 +14,12 @@ class FakeUploadStagingStore implements UploadStagingStore {
   /// a file is being staged.
   Completer<void>? holdStaging;
 
+  /// Called with the path of each file once it is staged.
+  void Function(String path)? onStaged;
+
+  /// Called with each path [exists] is asked about, before it answers.
+  Future<void> Function(String path)? beforeExists;
+
   @override
   Future<StagedUploadFile> stage(String id, UploadFile file) async {
     await holdStaging?.future;
@@ -29,6 +35,7 @@ class FakeUploadStagingStore implements UploadStagingStore {
     final bytes = Uint8List.fromList(chunks);
     final path = 'staged/$id';
     files[path] = bytes;
+    onStaged?.call(path);
     return StagedUploadFile(
       path: path,
       name: file.name,
@@ -49,7 +56,10 @@ class FakeUploadStagingStore implements UploadStagingStore {
   }
 
   @override
-  Future<bool> exists(String path) async => files.containsKey(path);
+  Future<bool> exists(String path) async {
+    await beforeExists?.call(path);
+    return files.containsKey(path);
+  }
 
   @override
   Future<void> delete(String path) async {

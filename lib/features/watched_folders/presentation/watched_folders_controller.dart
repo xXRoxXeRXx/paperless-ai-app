@@ -38,6 +38,10 @@ class _UploadControllerQueue implements WatchedUploadQueue {
   Future<Set<String>> queuedHashes() => _controller.queuedWatchedHashes();
 
   @override
+  Future<void> removeLost(Set<String> sha256s) =>
+      _controller.removeLostWatched(sha256s, accountId: _accountId);
+
+  @override
   Future<bool> enqueue(
     List<(UploadFile, UploadOrigin)> files, {
     Map<String, UploadLibrary> libraries = const {},

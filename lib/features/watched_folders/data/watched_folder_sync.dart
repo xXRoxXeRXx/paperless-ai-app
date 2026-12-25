@@ -22,11 +22,16 @@ abstract interface class WatchedUploadQueue {
   /// copy to send (see `queuedWatchedItemsIn`).
   Future<Set<String>> queuedHashes();
 
+  /// Takes the items without a staged copy that [queuedHashes] leaves out
+  /// and whose file is one of [sha256s] out of the queue: these files are
+  /// done with, so no sync stages them again.
+  Future<void> removeLost(Set<String> sha256s);
+
   /// Queues [files] for upload, each with its origin. One the queue still
-  /// has without a staged copy takes that item's place. [libraries] holds
-  /// the own upload Library of each Watched Folder that has one, by the
-  /// folder's id: its files go there. The files of the other folders go
-  /// to the Account's upload Library.
+  /// has without a staged copy takes that item's place and keeps its upload
+  /// Library. [libraries] holds the own upload Library of each Watched
+  /// Folder that has one, by the folder's id: its files go there. The files
+  /// of the other folders go to the Account's upload Library.
   ///
   /// False when the queue no longer takes files for the Account the sync
   /// started for, such as after an Account switch: none was queued, and
@@ -122,7 +127,20 @@ class WatchedFolderSync {
   /// those of types the app uploads, hidden ones left out. Throws
   /// [FolderNotReachable] when the folder cannot be read.
   Future<int> countFiles(PickedFolder folder) async =>
-      _uploadable(await _folders.list(folder.uri)).length;
+      (await _listPicked(folder)).length;
+
+  /// The files of [folder] a sync would look at, while the user adds it.
+  /// Any failure means that it cannot be added: it is thrown as a
+  /// [FolderNotReachable] with its cause.
+  Future<List<FolderEntry>> _listPicked(PickedFolder folder) async {
+    try {
+      return _uploadable(await _folders.list(folder.uri));
+    } on FolderNotReachable {
+      rethrow;
+    } on Object catch (error, stackTrace) {
+      Error.throwWithStackTrace(FolderNotReachable(error), stackTrace);
+    }
+  }
 
   /// Watches [folder] for the Account. With [uploadExisting], the files
   /// already in it are queued at once; without, they are set aside for good:
@@ -144,7 +162,7 @@ class WatchedFolderSync {
 
     final List<FolderEntry> entries;
     try {
-      entries = _uploadable(await _folders.list(folder.uri));
+      entries = await _listPicked(folder);
     } on FolderNotReachable {
       await _releaseFolder(folder.uri);
       rethrow;
@@ -295,9 +313,17 @@ class WatchedFolderSync {
     final unreachable = <String>{};
     final waiting = <String>{};
     final lookedThrough = <String>{};
+    final declined = <String>{};
     var complete = true;
 
-    for (final folder in state.folders) {
+    // Folders with declined files not in the upload record yet come first,
+    // so a copy of one elsewhere is known before the time runs out.
+    bool hasDeclined(WatchedFolder f) =>
+        state.declined[f.id]?.isNotEmpty ?? false;
+    for (final folder in [
+      ...state.folders.where(hasDeclined),
+      ...state.folders.where((f) => !hasDeclined(f)),
+    ]) {
       if (only != null && folder.id != only) continue;
       if (!folder.active) continue;
       if (metered && !folder.allowMetered) {
@@ -316,7 +342,7 @@ class WatchedFolderSync {
       } else {
         complete = false;
       }
-      known.addAll(hashed.declined);
+      declined.addAll(hashed.declined);
       for (final (entry, sha256) in hashed.files) {
         if (!known.add(sha256)) continue;
         files.add((
@@ -330,16 +356,20 @@ class WatchedFolderSync {
       }
     }
 
+    // Only now: a copy may lie in a folder looked through before.
+    files.removeWhere((f) => declined.contains(f.$2.sha256));
     final notAsked = await _leaveOutHeld(files, deadline: deadline);
     if (notAsked.isNotEmpty) complete = false;
+    // Read again: meanwhile the user may have taken a file out of the queue
+    // or changed a folder's Library, and the background run may have sent
+    // a file.
+    final now = await _store.read();
+    files.removeWhere((f) => now.uploaded.contains(f.$2.sha256));
+    await _queue.removeLost(now.uploaded);
     if (files.isNotEmpty) {
       final queued = await _queue.enqueue(
         files,
-        // Read again: the user may have changed a folder's Library while
-        // the files were read.
-        libraries: {
-          for (final f in (await _store.read()).folders) f.id: ?f.library,
-        },
+        libraries: {for (final f in now.folders) f.id: ?f.library},
       );
       if (!queued) {
         return WatchedFolderSyncResult(
@@ -477,8 +507,9 @@ class WatchedFolderSync {
   /// cannot be read. Keeps the path cache of the files seen; once every
   /// file was seen, it drops the files gone from the folder.
   ///
-  /// The files among them the user declined when adding the folder enter
-  /// the upload record; their hashes are `declined` in the result.
+  /// The files among them the user declined when adding the folder are read
+  /// first and enter the upload record; their hashes are `declined` in the
+  /// result.
   ///
   /// Past [deadline] it reads no further file, and the result is not
   /// complete. [listed] are the folder's uploadable files when it was just
@@ -508,7 +539,11 @@ class WatchedFolderSync {
     final cache = <String, CachedHash>{};
     final hashed = <(FolderEntry, String)>[];
     var complete = true;
-    for (final entry in entries) {
+    bool isDeclined(FolderEntry e) => stillDeclined.containsKey(e.path);
+    for (final entry in [
+      ...entries.where(isDeclined),
+      ...entries.where((e) => !isDeclined(e)),
+    ]) {
       final known = cached[entry.path];
       String hash;
       if (known != null && known.matches(entry.size, entry.lastModified)) {
