@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_tokens.dart';
 
-/// The Paperless-AI logo mark (bundled `assets/brand/logo.png`, from
-/// `clusterzx/paperless-ai`, MIT). Decorative: screen readers skip it, the
-/// text next to it names the app.
+/// The app's own logo mark (bundled `assets/brand/logo.png`, rendered from
+/// `docs/assets/logo.svg`). Decorative: screen readers skip it, the text next
+/// to it names the app.
 class AppBrandMark extends StatelessWidget {
   const AppBrandMark({super.key, this.size = 32});
 

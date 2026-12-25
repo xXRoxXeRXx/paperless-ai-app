@@ -168,5 +168,4 @@ The Widget is a second extension target, `QuickActionsWidget` (bundle id `io.git
 [MIT](LICENSE). Written from scratch; no code is copied from GPL-licensed projects.
 
 Bundled third-party assets carry their own licenses in the repository and in-app license screen:
-- Paperless-AI logo (`assets/brand/logo.png`, `docs/assets/logo.svg`): MIT License ([assets/brand/LICENSE](assets/brand/LICENSE))
 - Roboto & Roboto Mono fonts (`assets/fonts/`): SIL Open Font License 1.1 ([assets/fonts/OFL.txt](assets/fonts/OFL.txt))

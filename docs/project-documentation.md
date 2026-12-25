@@ -78,7 +78,7 @@ The app is an unofficial community client for [Paperless-AI](https://github.com/
 | Misc | `device_info_plus`, `package_info_plus`, `path_provider`, `url_launcher`, `intl` | |
 | Lints | `flutter_lints` 6 | `analysis_options.yaml` |
 
-Fonts (Roboto, Roboto Mono) and the brand logo are bundled under `assets/` with their licences; they are registered with Flutter's licence registry in `lib/app/bundled_licences.dart`.
+Fonts (Roboto, Roboto Mono) and the app's own logo (source: `docs/assets/logo.svg`) are bundled under `assets/`; the font licences are registered with Flutter's licence registry in `lib/app/bundled_licences.dart`.
 
 ---
 
@@ -110,7 +110,7 @@ lib/
 
 test/                          Mirrors lib/; test/support/ holds fakes and helpers
 android/, ios/                 Platform projects (method channels, manifest, Share Extension)
-assets/brand, assets/fonts     Bundled logo and fonts with licences
+assets/brand, assets/fonts     Bundled logo, and fonts with their licence
 docs/                          This documentation, ADRs, design rules
 .github/                       CI and release workflows, issue templates
 ```
