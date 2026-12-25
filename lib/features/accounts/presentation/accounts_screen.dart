@@ -105,13 +105,29 @@ class _AccountRow extends ConsumerWidget {
   Future<void> _switch(BuildContext context, WidgetRef ref) async {
     final router = GoRouter.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    await ref
-        .read(connectionControllerProvider.notifier)
-        .switchAccount(account.id);
-    // A message shown until now is about the Account left.
-    clearAppSnackBars(messenger);
+    // A message shown until now is about the Account left. Cleared the
+    // moment the Account changes, not afterwards: work cut off by the switch
+    // may show its message right then.
+    final subscription = ref.listenManual(connectionControllerProvider, (
+      previous,
+      next,
+    ) {
+      if (_activeId(previous?.value) != _activeId(next.value)) {
+        clearAppSnackBars(messenger);
+      }
+    });
+    try {
+      await ref
+          .read(connectionControllerProvider.notifier)
+          .switchAccount(account.id);
+    } finally {
+      subscription.close();
+    }
     router.go(AppRoutes.home);
   }
+
+  static String? _activeId(ConnectionStatus? status) =>
+      status is Connected ? status.account.id : null;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

@@ -6,6 +6,20 @@
 sealed class InstanceError implements Exception {
   const InstanceError();
 
+  /// Whether the request may have reached the Instance without its answer
+  /// coming back (a timeout, a lost connection or a gateway that gave up
+  /// waiting): what it asked for may have happened, or still happen.
+  bool get answerLost => switch (this) {
+    TimeoutError(:final requestSent) ||
+    UnreachableError(:final requestSent) => requestSent,
+    // A reverse proxy lost the Instance or gave up waiting for it.
+    // Cloudflare's: 520 (the Instance's answer broke off), 522 (it
+    // stopped responding) and 524 (no answer in time). Its 521, 523, 525
+    // and 526 mean that it never reached the Instance.
+    InternalError(statusCode: 502 || 504 || 520 || 522 || 524) => true,
+    _ => false,
+  };
+
   @override
   String toString() => runtimeType.toString();
 }

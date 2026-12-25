@@ -3,9 +3,9 @@ import '../credentials/account.dart';
 import 'upload_queue_store.dart';
 import 'watched_folder_store.dart';
 
-/// The lock held while one Account's upload queue, staged files and
-/// Watched Folders are written by the background run, or deleted on
-/// sign-out (see [AccountDataGuard]).
+/// The lock held while one Account's data on the device is written by the
+/// background run or an `AccountWork`, or deleted on sign-out (see
+/// [AccountDataGuard]).
 String accountDataLock(String accountId) =>
     accountScoped('account-data', accountId);
 
@@ -18,13 +18,14 @@ class AccountSignedOut implements Exception {
   String toString() => 'AccountSignedOut';
 }
 
-/// Keeps the background run from writing an Account's data back once the
-/// user signed out of it.
+/// Keeps the background run, and work of the app that outlasts its Account
+/// (`AccountWork`), from writing an Account's data back once the user signed
+/// out of it.
 ///
 /// The run reads the Account's data and credentials once, at its start,
 /// and may still be at work when the user signs out. Sign-out first takes
 /// the Account off the device's Accounts, then deletes its data while
-/// holding [accountDataLock]. Each write the run makes holds that lock
+/// holding [accountDataLock]. Each guarded write holds that lock
 /// too, and first checks that the Account is still signed in: a write
 /// after sign-out throws [AccountSignedOut] instead of writing.
 class AccountDataGuard {

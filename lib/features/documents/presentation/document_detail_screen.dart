@@ -8,6 +8,7 @@ import '../../../core/capabilities/capabilities.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/connection/connection_value.dart';
 import '../../../core/instance/instance_error.dart';
+import '../../../core/instance/instance_error_text.dart';
 import '../../../core/print/printable_pdf.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
@@ -178,14 +179,16 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
         if (!result.wasSelected && context.mounted && context.canPop()) {
           context.pop();
         }
-        messenger.show((l10n) => documentDeleteMessage(l10n, result.outcome));
-      case DocumentDeleteFailed():
+        messenger.show((l10n) => l10n.detailDeleted);
+      case DocumentDeleteFailed(:final error):
         if (localMessenger.mounted) {
           showAppSnackBar(
             localMessenger,
-            documentDeleteMessage(l10n, result.outcome),
+            l10n.detailDeleteFailed(errorText(l10n, error)),
           );
         }
+      case DocumentDeleteCutOff():
+        break;
     }
   }
 

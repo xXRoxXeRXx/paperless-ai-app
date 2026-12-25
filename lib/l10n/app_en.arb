@@ -1250,6 +1250,15 @@
       }
     }
   },
+  "detailDeleteCutOff": "The document in {account} may not have been deleted; check it there.",
+  "@detailDeleteCutOff": {
+    "description": "Snackbar after an Account switch cut off deleting one Document in the Account left ({account}: its user).",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
   "detailNoAppToOpen": "No app on this device can open this file.",
   "@detailNoAppToOpen": {
     "description": "Document detail: no installed app can open the file."
@@ -2403,6 +2412,36 @@
   "documentsDeleteAllFailed": "Could not delete the selected documents.",
   "@documentsDeleteAllFailed": {
     "description": "Document list multiselect: snackbar shown when deleting every selected Document failed."
+  },
+  "documentsDeleteCutOff": "Deleting in {account} stopped: {deleted} of {total} documents deleted.",
+  "@documentsDeleteCutOff": {
+    "description": "Snackbar after an Account switch stopped deleting several Documents in the Account left ({account}: its user); the Instance answered every request sent.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      },
+      "deleted": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "documentsDeleteCutOffUnknown": "Deleting in {account} stopped. At least {deleted} of {total} documents were deleted; check the rest there.",
+  "@documentsDeleteCutOffUnknown": {
+    "description": "Snackbar after an Account switch stopped deleting several Documents in the Account left ({account}: its user) while a request was still running.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      },
+      "deleted": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
   },
   "documentsDownloadSelected": "Download selected",
   "@documentsDownloadSelected": {

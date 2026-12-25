@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 
+import '../../../core/connection/account_work.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/instance/instance_client.dart';
 import '../../../core/share/share_service.dart';
@@ -207,18 +208,19 @@ class DocumentMultiselectController extends Notifier<DocumentMultiselectState> {
   /// changes are ignored meanwhile; afterwards only the Documents that
   /// failed stay selected, so multiselect ends when all succeed. Null when
   /// nothing is selected, another bulk action is running, or the Account was
-  /// switched meanwhile: the ids are other Documents there.
+  /// switched meanwhile: the ids are other Documents there, and
+  /// [DocumentDeleter] tells how far it got.
   Future<BatchDeleteResult?> deleteSelected() async {
     if (!state.isActive || state.isBusy) return null;
-    final account = ref.read(activeAccountIdProvider);
+    final work = AccountWork.start(ref);
     final ids = state.selectedIds.toList();
     state = DocumentMultiselectState(
       selectedIds: state.selectedIds,
       isDeleting: true,
     );
     final result = await ref.read(documentDeleterProvider).deleteAll(ids);
+    if (work.isCutOff) return null;
     if (ref.mounted) {
-      if (ref.read(activeAccountIdProvider) != account) return null;
       state = DocumentMultiselectState(selectedIds: Set<int>.of(result.failed));
     }
     return result;

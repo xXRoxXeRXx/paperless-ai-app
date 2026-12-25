@@ -87,18 +87,20 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   /// start, and its Watched Folders
   /// with their upload record and path cache.
   ///
-  /// The Account must no longer be among the stored Accounts: a background
-  /// run still at work on it then writes nothing back once its upload
-  /// queue, staged files and Watched Folders are deleted (see
+  /// The Account must no longer be among the stored Accounts, nor among
+  /// those of [state]: a background run or an `AccountWork` still at work on
+  /// it then writes nothing back once its data is deleted (see
   /// [AccountDataGuard]).
   Future<void> _clearAccountData(String accountId) async {
-    await ref.read(appCacheForAccountProvider(accountId)).clear();
-    await ref.read(chatHistoryStoreForAccountProvider(accountId)).clear();
-    await ref.read(pinnedDocumentsStoreForAccountProvider(accountId)).clear();
-    await ref.read(searchHistoryStoreForAccountProvider(accountId)).clear();
-    await ref.read(uploadLibraryStoreForAccountProvider(accountId)).clear();
-    await ref.read(pendingPageEditsStoreForAccountProvider(accountId)).clear();
     await ref.read(appLocksProvider).hold(accountDataLock(accountId), () async {
+      await ref.read(appCacheForAccountProvider(accountId)).clear();
+      await ref.read(chatHistoryStoreForAccountProvider(accountId)).clear();
+      await ref.read(pinnedDocumentsStoreForAccountProvider(accountId)).clear();
+      await ref.read(searchHistoryStoreForAccountProvider(accountId)).clear();
+      await ref.read(uploadLibraryStoreForAccountProvider(accountId)).clear();
+      await ref
+          .read(pendingPageEditsStoreForAccountProvider(accountId))
+          .clear();
       await ref.read(uploadQueueStoreForAccountProvider(accountId)).clear();
       await ref.read(uploadStagingStoreForAccountProvider(accountId)).clear();
       await _clearWatchedFolders(accountId);

@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart' show DioException, RequestOptions;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,10 +9,14 @@ import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/instance/session_info.dart';
+import 'package:paperless_ai/core/logging/app_log.dart';
 import 'package:paperless_ai/core/widgets/app_list_item.dart';
+import 'package:paperless_ai/core/widgets/app_snack_bar.dart';
 import 'package:paperless_ai/features/accounts/presentation/accounts_screen.dart';
+import 'package:paperless_ai/features/documents/presentation/document_delete.dart';
 
 import '../../support/fake_account_stores.dart';
+import '../../support/fake_app_log_store.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
 import '../../support/test_app.dart';
@@ -57,6 +64,17 @@ bool _isSelected(WidgetTester tester, String title) =>
 Future<void> _openAccounts(WidgetTester tester) async {
   await tester.tap(find.byTooltip('Accounts'));
   await tester.pumpAndSettle();
+}
+
+/// A log whose writes wait for [gate] once it is set.
+class _SlowLogStore extends FakeAppLogStore {
+  Completer<void>? gate;
+
+  @override
+  Future<void> append(AppLogEntry entry) async {
+    await gate?.future;
+    await super.append(entry);
+  }
 }
 
 void main() {
@@ -122,6 +140,64 @@ void main() {
     await _openAccounts(tester);
     expect(_isSelected(tester, 'bob'), isTrue);
     expect(_isSelected(tester, 'Anna Schmidt'), isFalse);
+  });
+
+  testWidgets('a delete cut off by the switch is told after it, naming the '
+      'Account left', (tester) async {
+    final running = Completer<void>();
+    final instance = _instance()
+      ..documents = const [FakeDocument(7, title: 'Contract')]
+      ..holdRequest = (r) =>
+          r.method == 'DELETE' && r.uri.path == '/api/documents/7'
+          ? running.future
+          : null;
+    // As on the device, the request ends the moment the connection closes,
+    // while the app still writes the switch to its log.
+    final logs = _SlowLogStore();
+    await pumpTestApp(
+      tester,
+      instance: instance,
+      store: _twoAccounts(),
+      logs: logs,
+    );
+    await _openAccounts(tester);
+    final messenger = ScaffoldMessenger.of(tester.element(find.text('bob')));
+    showAppSnackBar(messenger, 'About Anna', duration: const Duration(days: 1));
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(AccountsScreen)),
+    );
+    final deleting = container.read(documentDeleterProvider).delete(7);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      instance.requests.where((r) => r.uri.path == '/api/documents/7'),
+      hasLength(1),
+    );
+    logs.gate = Completer<void>();
+
+    await tester.tap(find.text('bob'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(container.read(activeAccountIdProvider), 'b2');
+    running.completeError(
+      DioException.connectionError(
+        requestOptions: RequestOptions(),
+        reason: 'Connection closed',
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(await deleting, isA<DocumentDeleteCutOff>());
+    logs.gate!.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AccountsScreen), findsNothing);
+    expect(find.text('About Anna'), findsNothing);
+    expect(
+      find.text(
+        'The document in Anna Schmidt may not have been deleted; '
+        'check it there.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('adding an Account signs in to an Instance and returns to the '

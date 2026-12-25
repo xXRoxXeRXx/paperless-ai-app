@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/capabilities/capabilities.dart';
+import '../../../core/credentials/account.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -39,8 +40,9 @@ Future<bool> confirmDocumentDelete(
   );
 }
 
-/// What to tell the user after deleting one Document.
-String documentDeleteMessage(
+/// What to tell the user after deleting one Document; null when there is
+/// nothing to tell here.
+String? documentDeleteMessage(
   AppLocalizations l10n,
   DocumentDeleteOutcome outcome,
 ) => switch (outcome) {
@@ -48,7 +50,24 @@ String documentDeleteMessage(
   DocumentDeleteFailed(:final error) => l10n.detailDeleteFailed(
     errorText(l10n, error),
   ),
+  DocumentDeleteCutOff() => null,
 };
+
+/// What to tell the user about a delete in [account] that was cut off,
+/// before every Document was deleted, by leaving that Account.
+String cutOffDeleteMessage(
+  AppLocalizations l10n,
+  BatchDeleteResult result,
+  Account account,
+) {
+  // As on the Accounts screen.
+  final name = account.userName ?? l10n.connectionInstance;
+  if (result.total == 1) return l10n.detailDeleteCutOff(name);
+  final deleted = result.deleted.length;
+  return result.unknown.isEmpty
+      ? l10n.documentsDeleteCutOff(name, deleted, result.total)
+      : l10n.documentsDeleteCutOffUnknown(name, deleted, result.total);
+}
 
 /// What to tell the user after deleting several Documents at once.
 String batchDeleteMessage(AppLocalizations l10n, BatchDeleteResult result) {

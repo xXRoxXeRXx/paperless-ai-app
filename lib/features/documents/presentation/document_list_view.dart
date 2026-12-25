@@ -170,9 +170,8 @@ class _DocumentListRowItem extends ConsumerWidget {
     );
     if (!confirmed || !context.mounted) return false;
     final outcome = await deleter.delete(row.id);
-    if (messenger.mounted) {
-      showAppSnackBar(messenger, documentDeleteMessage(l10n, outcome));
-    }
+    final message = documentDeleteMessage(l10n, outcome);
+    if (message != null) showAppSnackBar(messenger, message);
     return outcome is DocumentDeleted;
   }
 

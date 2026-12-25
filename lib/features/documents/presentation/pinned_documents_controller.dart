@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/clock/now.dart';
+import '../../../core/connection/account_work.dart';
+import '../../../core/connection/connection_value.dart';
 import '../../../core/pinned_documents/pinned_documents_store.dart';
 import '../data/documents_repository.dart';
 
@@ -98,19 +100,23 @@ class PinnedDocumentsController extends AsyncNotifier<List<PinnedDocument>> {
     if (_isActive(store)) state = AsyncData(entries);
   }
 
-  /// Unpins Document [documentId] and deletes its offline file and thumbnail.
-  Future<void> unpin(int documentId) async {
-    final store = ref.read(pinnedDocumentsStoreProvider);
-    await store.remove(documentId);
-    if (_isActive(store)) {
-      final current = state.value;
-      if (current != null) {
-        state = AsyncData([
-          for (final existing in current)
-            if (existing.documentId != documentId) existing,
-        ]);
-      }
-    }
+  /// Unpins Document [documentId] and deletes its offline file and
+  /// thumbnail, in the Account of [work], by default the active one.
+  Future<void> unpin(int documentId, {AccountWork? work}) async {
+    final started = work ?? AccountWork.start(ref);
+    final accountId = started.accountId;
+    if (accountId == null) return;
+    final store = ref.read(pinnedDocumentsStoreForAccountProvider(accountId));
+    await started.writeLocal(() => store.remove(documentId));
+    if (!ref.mounted || !started.isActive) return;
+    // Not [AsyncValue.value]: just after an Account switch that may still
+    // be the list of the Account left.
+    final current = state.currentValue;
+    if (current == null) return _showEntriesOf(store);
+    state = AsyncData([
+      for (final existing in current)
+        if (existing.documentId != documentId) existing,
+    ]);
   }
 }
 

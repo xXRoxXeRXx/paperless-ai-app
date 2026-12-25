@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/chat_history/chat_history_store.dart';
+import '../../../core/connection/account_work.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../data/saved_chat.dart';
 
@@ -43,14 +44,27 @@ class ChatHistoryController extends AsyncNotifier<List<SavedChat>> {
     );
   };
 
-  /// Deletes the conversation with [key] from the device. Runs inside
-  /// [_serially] so an in-flight [save] cannot briefly restore a deleted chat.
-  Future<void> delete(ChatKey key) => _serially((store, current) async {
-    final chats = await future;
-    if (!current()) return;
-    state = AsyncData([...chats.where((c) => c.key != key)]);
-    await store.delete(key.id);
-  });
+  /// Deletes the conversation with [key] from the device, in the Account of
+  /// [work], by default the active one. Unlike the other changes it is not
+  /// dropped after an Account switch: that Account loses the chat all the
+  /// same, only the list shown stays. Runs after the earlier changes, so an
+  /// in-flight [save] cannot briefly restore a deleted chat.
+  Future<void> delete(ChatKey key, {AccountWork? work}) {
+    final started = work ?? AccountWork.start(ref);
+    final accountId = started.accountId;
+    if (accountId == null) return Future.value();
+    final store = ref.read(chatHistoryStoreForAccountProvider(accountId));
+    bool current() => ref.mounted && started.isActive;
+    return _after(() async {
+      if (current()) {
+        final chats = await future;
+        if (current()) {
+          state = AsyncData([...chats.where((c) => c.key != key)]);
+        }
+      }
+      await started.writeLocal(() => store.delete(key.id));
+    });
+  }
 
   /// Deletes every conversation from the device.
   Future<void> deleteAll() => _serially((store, current) async {
@@ -66,6 +80,13 @@ class ChatHistoryController extends AsyncNotifier<List<SavedChat>> {
 
   /// Runs [change] after the earlier ones, so each one reads the list the
   /// one before left and none is lost.
+  Future<void> _after(Future<void> Function() change) {
+    final next = _changes.then((_) => change());
+    _changes = next.then<void>((_) {}, onError: (_) {});
+    return next;
+  }
+
+  /// Runs [change] through [_after].
   ///
   /// The change gets the store of [target], by default the Account connected
   /// when it was asked for, and is dropped once that Account is no longer
@@ -76,11 +97,9 @@ class ChatHistoryController extends AsyncNotifier<List<SavedChat>> {
     final bound = target ?? _target();
     if (bound == null) return Future.value();
     bool current() => ref.mounted && _connectedAccountId() == bound.accountId;
-    final next = _changes.then((_) async {
+    return _after(() async {
       if (current()) await change(bound.store, current);
     });
-    _changes = next.then<void>((_) {}, onError: (_) {});
-    return next;
   }
 
   /// The connected Account and its store, or null while disconnected.

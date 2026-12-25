@@ -95,17 +95,7 @@ Future<T> sendPageRequest<T>(Future<T> Function() send) async {
       _ => error,
     };
   } on InstanceError catch (error) {
-    final lost = switch (error) {
-      TimeoutError(:final requestSent) ||
-      UnreachableError(:final requestSent) => requestSent,
-      // A reverse proxy lost the Instance or gave up waiting for it.
-      // Cloudflare's: 520 (the Instance's answer broke off), 522 (it
-      // stopped responding) and 524 (no answer in time). Its 521, 523, 525
-      // and 526 mean that it never reached the Instance.
-      InternalError(statusCode: 502 || 504 || 520 || 522 || 524) => true,
-      _ => false,
-    };
-    if (lost) throw PageAnswerLost(error);
+    if (error.answerLost) throw PageAnswerLost(error);
     rethrow;
   }
 }
