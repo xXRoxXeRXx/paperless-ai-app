@@ -195,7 +195,10 @@ class PaperlessNgxDocumentPagesRepository implements DocumentPagesRepository {
   }
 
   /// `GET /api/tasks/?task_id=<uuid>` for a task, else
-  /// `GET /api/documents/<id>/metadata/` until the archived PDF changed.
+  /// `GET /api/documents/<id>/metadata/` until the archived PDF changed or
+  /// is gone: without one the download serves the edited original. A changed
+  /// original alone is not enough, as the download still serves the old
+  /// archived PDF then.
   @override
   Future<PageEditProgress> checkProgress(
     int documentId,
@@ -215,8 +218,12 @@ class PaperlessNgxDocumentPagesRepository implements DocumentPagesRepository {
       return parsePaperlessNgxPageEditTask(tasks.first);
     }
     if (queued.archiveChecksum case final before?) {
-      final now = (await _checksums(documentId)).archive;
-      return now != null && now != before
+      final now = await _checksums(documentId);
+      // An answer without any checksum tells nothing about the archived PDF.
+      if (now.original == null && now.archive == null) {
+        return const PageEditRunning();
+      }
+      return now.archive != before
           ? const PageEditDone()
           : const PageEditRunning();
     }

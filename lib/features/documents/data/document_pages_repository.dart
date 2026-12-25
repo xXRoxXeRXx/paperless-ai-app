@@ -123,7 +123,7 @@ final class PageEditStored extends PageEditResult {
 /// Without one (2.x) the original file is already replaced and the
 /// Instance makes its archived PDF again: the edit is done once the
 /// archived PDF's checksum is no longer [archiveChecksum] (null: there
-/// is no archived PDF to wait for).
+/// is no archived PDF to wait for), or there is no archived PDF any more.
 final class PageEditQueued extends PageEditResult {
   const PageEditQueued({this.taskId, this.archiveChecksum});
 

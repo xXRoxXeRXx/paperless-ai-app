@@ -1122,9 +1122,11 @@ class FakeNgxInstance implements HttpClientAdapter {
       (f, o, m, u) => f._document(
         m,
         (d) => _json(200, {
-          'original_checksum': d.checksum ?? 'original-${d.id}',
+          if (!f.withoutChecksums) ...{
+            'original_checksum': d.checksum ?? 'original-${d.id}',
+            'archive_checksum': d.hasArchive ? d.archiveChecksum : null,
+          },
           'original_mime_type': d.mimeType,
-          'archive_checksum': d.hasArchive ? d.archiveChecksum : null,
           'has_archive_version': d.hasArchive,
         }),
       ),
@@ -2384,6 +2386,9 @@ class FakeNgxInstance implements HttpClientAdapter {
   /// Whether 3.x leaves the task out of its answer to an edit, split or
   /// merge, which it still only queues.
   bool withoutTaskId = false;
+
+  /// Whether the metadata of Documents tells no checksums.
+  bool withoutChecksums = false;
 
   /// Each merge (by either endpoint), in order: the Documents in order,
   /// the one whose metadata the result takes, and the flags.

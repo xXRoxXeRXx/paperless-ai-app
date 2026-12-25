@@ -195,6 +195,90 @@ void main() {
     await expectNewFile(container);
   });
 
+  for (final pinned in [true, false]) {
+    test('2.x: an edit whose Document has no archived PDF any more shows, '
+        '${pinned ? 'pinned' : 'not pinned'}', () async {
+      prepare(v3: false);
+      if (!pinned) {
+        stores.pinnedDocumentsOf('a1')
+          ..entries.clear()
+          ..files.clear();
+      }
+      await editAndClose();
+      instance.documents.single.hasArchive = false;
+      // The download serves the edited original then.
+      final original = FakeNgxInstance.originalBytes(instance.documents.single);
+
+      final container = await startUntilChecksEnd();
+      expect(await pending(), isEmpty);
+      expect(messenger.messages, [_l10n.editPagesSaved]);
+      expect(
+        stores.pinnedDocumentsOf('a1').files[1],
+        pinned ? original : isNull,
+      );
+      container.listen(documentFileProvider(1), (_, _) {});
+      expect(
+        (await container.read(documentFileProvider(1).future)).bytes,
+        original,
+      );
+    });
+  }
+
+  test('2.x: with the same archive checksum after the last check, the file '
+      'the Instance serves shows and the edit is followed again', () async {
+    prepare(v3: false);
+    await editAndClose();
+    instance.files[1] = _newFile;
+
+    final container = await startUntilChecksEnd();
+    await expectNewFile(container);
+    expect(await pending(), hasLength(1));
+    expect(messenger.messages, [_l10n.editPagesStillProcessing]);
+    container.dispose();
+
+    instance.documents.single.archiveChecksum = 'made-again';
+    await start();
+    await untilNothingPending();
+  });
+
+  test('2.x: when the file cannot be read after the last check, the one on '
+      'the device and the offline copy stay', () async {
+    prepare(v3: false);
+    await editAndClose();
+    instance
+      ..files[1] = _newFile
+      ..failRequest = (request) =>
+          request.uri.path.endsWith('/download/') ? 500 : null;
+
+    final container = await startUntilChecksEnd();
+    expect(
+      instance.requests.where((r) => r.uri.path.endsWith('/download/')),
+      isNotEmpty,
+    );
+    expect(await pending(), hasLength(1));
+    expect(stores.pinnedDocumentsOf('a1').files[1], _oldFile);
+    container.listen(documentFileProvider(1), (_, _) {});
+    expect(
+      (await container.read(documentFileProvider(1).future)).bytes,
+      _oldFile,
+    );
+  });
+
+  test('3.x: an edit whose task still runs after the last check keeps the '
+      'file on the device', () async {
+    prepare(v3: true);
+    await editAndClose();
+    instance.files[1] = _newFile;
+
+    await startUntilChecksEnd();
+    expect(await pending(), hasLength(1));
+    expect(stores.pinnedDocumentsOf('a1').files[1], _oldFile);
+    expect(
+      stores.cacheOf('a1').entries[DocumentBinaryCache.fileKey(1)],
+      _oldFile,
+    );
+  });
+
   test('without a connection the offline copy stays, and the next start '
       'follows the edit again', () async {
     prepare(v3: true);

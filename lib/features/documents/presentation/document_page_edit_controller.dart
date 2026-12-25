@@ -548,7 +548,9 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
   ///
   /// When the checks end first, the file on the device stays, and the edit
   /// is followed again on the next start or Account switch, until it is
-  /// given up ([pageEditGiveUpAfter], [pageEditGiveUpUnlistedAfter]). One
+  /// given up ([pageEditGiveUpAfter], [pageEditGiveUpUnlistedAfter]). For an
+  /// edit without a task the file is read once then: the Instance may have
+  /// made an archived PDF with the same checksum, which looks unfinished. One
   /// whose checks kept failing is given up after [pageEditGiveUpAfter] too,
   /// provided the Document can be read. Without any answer the user is told
   /// nothing: how far the Instance got is unknown then.
@@ -583,15 +585,19 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
         );
       case PageEditRunning() when givenUp || isPast(pageEditGiveUpAfter):
         _log('Gave up following edited pages', null);
-        final shown = await _showGivenUp();
+        final shown = await _showServed();
         if (!ref.mounted) return;
         if (!shown) {
           state = PageEditPhase.idle;
           return;
         }
       case PageEditRunning():
+        if (answered && queued.taskId == null) {
+          await _showServed();
+          if (!ref.mounted) return;
+        }
         state = PageEditPhase.idle;
-        if (answered) {
+        if (answered && _isActive) {
           messenger.show(
             (l10n) => l10n.editPagesStillProcessing,
             waitForCurrent: true,
@@ -604,11 +610,11 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
     state = PageEditPhase.idle;
   }
 
-  /// Shows the file the Instance holds now, after giving up on an edit: its
-  /// task may have ended unnoticed. Unlike [_showEdited], keeps the file and
-  /// offline copy on the device when it cannot be read. False when that may
-  /// work another time, so the edit is to be followed again.
-  Future<bool> _showGivenUp() async {
+  /// Shows the file the Instance serves now, for an edit not known to be
+  /// done: it may have ended unnoticed. Unlike [_showEdited], keeps the file
+  /// and offline copy on the device when it cannot be read. False when that
+  /// may work another time.
+  Future<bool> _showServed() async {
     final repository = ref.read(documentPagesRepositoryProvider);
     if (repository == null) return false;
     final Uint8List file;

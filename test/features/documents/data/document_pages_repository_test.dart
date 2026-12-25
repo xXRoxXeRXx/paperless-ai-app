@@ -653,6 +653,24 @@ void main() {
       expect(await repository().checkProgress(1, queued), isA<PageEditDone>());
     });
 
+    test('2.x: an edit is done once there is no archived PDF any more, but '
+        'not when the Instance tells no checksum', () async {
+      connect(version: '2.18.0');
+      final queued = await repository().editPages(1, const [
+        PageEdit(2),
+      ]) as PageEditQueued;
+      expect(queued.archiveChecksum, 'archive-1');
+
+      ngx.documents.single.hasArchive = false;
+      expect(await repository().checkProgress(1, queued), isA<PageEditDone>());
+
+      ngx.withoutChecksums = true;
+      expect(
+        await repository().checkProgress(1, queued),
+        isA<PageEditRunning>(),
+      );
+    });
+
     test('2.x: without an archived PDF the edit is done at once', () async {
       connect(version: '2.18.0');
       ngx.documents.single.hasArchive = false;
