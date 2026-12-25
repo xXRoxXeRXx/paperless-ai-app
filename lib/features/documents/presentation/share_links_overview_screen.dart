@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
 import '../../../core/capabilities/capabilities.dart';
+import '../../../core/capabilities/capabilities_gate.dart';
 import '../../../core/connection/account_work.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -72,45 +73,26 @@ class _ShareLinksOverviewScreenState
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final capsAsync = ref.watch(capabilitiesProvider);
-    final caps = capsAsync.current;
-    if (caps == null || !caps.shareLinksOverview) {
-      return Scaffold(
-        appBar: _appBar(l10n),
-        body: _buildCapabilityState(l10n, capsAsync),
-      );
-    }
-    return _buildOverview(context, l10n);
-  }
-
-  PreferredSizeWidget _appBar(AppLocalizations l10n) => AppBar(
-    leading: widget.asTab ? const AppShellMenuButton() : null,
-    title: Text(l10n.shareLinks),
-  );
-
-  /// The loading, error or unavailable view while the Capabilities do not
-  /// allow the overview, so the screen never asks for Share Links then.
-  Widget _buildCapabilityState(
-    AppLocalizations l10n,
-    AsyncValue<Capabilities?> capsAsync,
-  ) {
-    if (capsAsync.detectionFailed) {
-      return AppStateView.error(
-        title: l10n.capabilitiesCheckFailed,
-        message: errorText(l10n, capsAsync.error),
-        actionLabel: l10n.capabilitiesCheckAgain,
-        onAction: () => ref.read(capabilitiesProvider.notifier).recheck(),
-      );
-    }
-    if (capsAsync.current == null) return const AppStateView.loading();
-    return AppStateView(
-      icon: Icons.link_off,
-      title: l10n.shareLinks,
-      message: l10n.shareLinksOverviewUnavailable,
+    return Scaffold(
+      appBar: AppBar(
+        leading: widget.asTab ? const AppShellMenuButton() : null,
+        title: Text(l10n.shareLinks),
+      ),
+      body: CapabilitiesGate(
+        function: GatedFunction.shareLinksOverview,
+        builder: _buildOverview,
+      ),
     );
   }
 
-  Widget _buildOverview(BuildContext context, AppLocalizations l10n) {
+  /// The overview, with the [ref] of the gate, so the screen never asks for
+  /// Share Links while the Capabilities do not allow it.
+  Widget _buildOverview(
+    BuildContext context,
+    WidgetRef ref,
+    Capabilities caps,
+  ) {
+    final l10n = AppLocalizations.of(context);
     final provider = shareLinksOverviewProvider(_filter);
     final state = ref.watch(provider);
     final controller = ref.read(provider.notifier);
@@ -124,45 +106,42 @@ class _ShareLinksOverviewScreenState
       );
     });
 
-    return Scaffold(
-      appBar: _appBar(l10n),
-      body: AppRefresh(
-        onRefresh: controller.refresh,
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacingTokens.md,
-                  vertical: AppSpacingTokens.sm,
-                ),
-                child: AppButtonGroup<ShareLinksFilter>(
-                  options: [
-                    AppButtonGroupOption(
-                      value: ShareLinksFilter.active,
-                      label: l10n.shareLinksFilterActive,
-                    ),
-                    AppButtonGroupOption(
-                      value: ShareLinksFilter.expired,
-                      label: l10n.shareLinksFilterExpired,
-                    ),
-                  ],
-                  selected: _filter,
-                  onChanged: (next) => setState(() => _filter = next),
-                ),
+    return AppRefresh(
+      onRefresh: controller.refresh,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacingTokens.md,
+                vertical: AppSpacingTokens.sm,
+              ),
+              child: AppButtonGroup<ShareLinksFilter>(
+                options: [
+                  AppButtonGroupOption(
+                    value: ShareLinksFilter.active,
+                    label: l10n.shareLinksFilterActive,
+                  ),
+                  AppButtonGroupOption(
+                    value: ShareLinksFilter.expired,
+                    label: l10n.shareLinksFilterExpired,
+                  ),
+                ],
+                selected: _filter,
+                onChanged: (next) => setState(() => _filter = next),
               ),
             ),
-            _buildListSliver(context, l10n, state, controller),
-          ],
-        ),
+          ),
+          _buildListSliver(l10n, caps, state, controller),
+        ],
       ),
     );
   }
 
   Widget _buildListSliver(
-    BuildContext context,
     AppLocalizations l10n,
+    Capabilities caps,
     AsyncValue<ShareLinksOverviewState> state,
     ShareLinksOverviewController controller,
   ) {
@@ -214,12 +193,7 @@ class _ShareLinksOverviewScreenState
                 link: link,
                 enabled: !_busy,
                 showDocumentTitle: true,
-                canRevoke:
-                    ref
-                        .watch(capabilitiesProvider)
-                        .current
-                        ?.canRevokeShareLinks ??
-                    false,
+                canRevoke: caps.canRevokeShareLinks,
                 onTap: () =>
                     context.push(AppRoutes.documentDetail(link.documentId)),
                 onAction: (action) => _onLinkAction(link, action),

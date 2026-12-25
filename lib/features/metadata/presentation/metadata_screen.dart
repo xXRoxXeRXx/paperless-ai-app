@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/capabilities/capabilities.dart';
+import '../../../core/capabilities/capabilities_gate.dart';
 import '../../../core/connection/account_work.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -161,10 +162,7 @@ class _MetadataScreenState extends ConsumerState<MetadataScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final capsAsync = ref.watch(capabilitiesProvider);
-    final caps = capsAsync.current;
-    final canRead = caps?.canRead ?? false;
-    final itemsAsync = canRead ? ref.watch(metadataItemsProvider(_kind)) : null;
+    final caps = ref.watch(capabilitiesProvider).current;
     final activeLibraryId =
         caps != null &&
             caps.hasLibraries &&
@@ -187,42 +185,27 @@ class _MetadataScreenState extends ConsumerState<MetadataScreen> {
               tooltip: _kind.ui(l10n).addLabel,
             )
           : null,
-      body: _buildBody(
-        context,
-        capsAsync: capsAsync,
-        itemsAsync: itemsAsync,
-        activeLibraryId: activeLibraryId,
-        hasFab: canCreate,
+      body: CapabilitiesGate(
+        function: GatedFunction.metadata,
+        builder: (context, ref, caps) => _buildBody(
+          context,
+          caps: caps,
+          itemsAsync: ref.watch(metadataItemsProvider(_kind)),
+          activeLibraryId: activeLibraryId,
+          hasFab: canCreate,
+        ),
       ),
     );
   }
 
   Widget _buildBody(
     BuildContext context, {
-    required AsyncValue<Capabilities?> capsAsync,
-    required AsyncValue<List<MetadataItem>>? itemsAsync,
+    required Capabilities caps,
+    required AsyncValue<List<MetadataItem>> itemsAsync,
     required int? activeLibraryId,
     required bool hasFab,
   }) {
     final l10n = AppLocalizations.of(context);
-    if (capsAsync.detectionFailed) {
-      return AppStateView.error(
-        title: l10n.capabilitiesCheckFailed,
-        message: errorText(l10n, capsAsync.error),
-        actionLabel: l10n.capabilitiesCheckAgain,
-        onAction: () => ref.read(capabilitiesProvider.notifier).recheck(),
-      );
-    }
-    final caps = capsAsync.current;
-    if (caps == null) return const AppStateView.loading();
-    if (!caps.canRead) {
-      return AppStateView(
-        icon: Icons.label_outline,
-        title: l10n.metadataTitle,
-        message: l10n.metadataMissingPermission,
-      );
-    }
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -275,7 +258,7 @@ class _MetadataScreenState extends ConsumerState<MetadataScreen> {
           child: _buildListArea(
             context,
             caps: caps,
-            itemsAsync: itemsAsync!,
+            itemsAsync: itemsAsync,
             activeLibraryId: activeLibraryId,
             hasFab: hasFab,
           ),

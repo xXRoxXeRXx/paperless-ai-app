@@ -2,8 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/capabilities/capabilities.dart';
-import '../../../core/capabilities/capabilities_text.dart';
+import '../../../core/capabilities/capabilities_gate.dart';
 import '../../../core/clock/now.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -43,70 +42,33 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final capabilities = ref.watch(capabilitiesProvider);
-    final caps = capabilities.current;
-    final access = caps?.calendar;
-    final unavailable = access == null
-        ? null
-        : unavailableReasonText(
-            l10n,
-            access,
-            missingPermission: l10n.accessCalendarMissingPermission,
-            disabledOnInstance: l10n.accessCalendarDisabled,
-          );
-
-    final appBar = AppBar(title: Text(l10n.calendarTitle));
-
-    if (capabilities.detectionFailed) {
-      return Scaffold(
-        appBar: appBar,
-        body: AppStateView.error(
-          title: l10n.capabilitiesCheckFailed,
-          message: errorText(l10n, capabilities.error),
-          actionLabel: l10n.capabilitiesCheckAgain,
-          onAction: () => ref.read(capabilitiesProvider.notifier).recheck(),
-        ),
-      );
-    }
-
-    if (caps == null) {
-      return Scaffold(appBar: appBar, body: const AppStateView.loading());
-    }
-
-    if (unavailable != null) {
-      return Scaffold(
-        appBar: appBar,
-        body: AppStateView(
-          icon: Icons.calendar_month_outlined,
-          title: l10n.calendarTitle,
-          badge: l10n.chatUnavailableBadge,
-          message: unavailable,
-        ),
-      );
-    }
-
-    final events = ref.watch(calendarEventsProvider);
-    final today = ref.watch(nowProvider)();
 
     return Scaffold(
-      appBar: appBar,
-      body: switch (events) {
-        AsyncValue(value: final all?) => AppRefresh(
-          onRefresh: _refresh,
-          child: _CalendarList(
-            range: _range,
-            onRangeChanged: (range) => setState(() => _range = range),
-            months: calendarMonthGroups(all, range: _range, today: today),
-          ),
-        ),
-        AsyncValue(:final error?) => AppStateView.error(
-          title: l10n.calendarFailed,
-          message: errorText(l10n, error),
-          actionLabel: l10n.tryAgain,
-          onAction: () => ref.invalidate(calendarEventsProvider),
-        ),
-        _ => const AppStateView.loading(),
-      },
+      appBar: AppBar(title: Text(l10n.calendarTitle)),
+      body: CapabilitiesGate(
+        function: GatedFunction.calendar,
+        builder: (context, ref, _) {
+          final events = ref.watch(calendarEventsProvider);
+          final today = ref.watch(nowProvider)();
+          return switch (events) {
+            AsyncValue(value: final all?) => AppRefresh(
+              onRefresh: _refresh,
+              child: _CalendarList(
+                range: _range,
+                onRangeChanged: (range) => setState(() => _range = range),
+                months: calendarMonthGroups(all, range: _range, today: today),
+              ),
+            ),
+            AsyncValue(:final error?) => AppStateView.error(
+              title: l10n.calendarFailed,
+              message: errorText(l10n, error),
+              actionLabel: l10n.tryAgain,
+              onAction: () => ref.invalidate(calendarEventsProvider),
+            ),
+            _ => const AppStateView.loading(),
+          };
+        },
+      ),
     );
   }
 }

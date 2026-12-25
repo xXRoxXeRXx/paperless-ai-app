@@ -3,7 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/capabilities/capabilities.dart';
-import '../../../core/capabilities/capabilities_text.dart';
+import '../../../core/capabilities/capabilities_gate.dart';
 import '../../../core/connection/connection_value.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -138,12 +138,10 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final capsAsync = ref.watch(capabilitiesProvider);
-    final caps = capsAsync.current;
-    final trashAsync = caps != null && caps.trash.isAvailable
-        ? ref.watch(trashProvider)
+    final caps = ref.watch(capabilitiesProvider).current;
+    final trash = caps != null && caps.trash.isAvailable
+        ? ref.watch(trashProvider).value
         : null;
-    final trash = trashAsync?.value;
     final items = trash?.items ?? const <TrashedDocument>[];
     final multiselect = ref.watch(trashMultiselectProvider);
     final busy = _actionBusy || multiselect.isBusy;
@@ -253,12 +251,15 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
                     ),
                 ],
               ),
-        body: _buildBody(
-          context,
-          capsAsync: capsAsync,
-          trashAsync: trashAsync,
-          multiselect: multiselect,
-          busy: busy,
+        body: CapabilitiesGate(
+          function: GatedFunction.trash,
+          builder: (context, ref, caps) => _buildBody(
+            context,
+            caps: caps,
+            state: ref.watch(trashProvider),
+            multiselect: multiselect,
+            busy: busy,
+          ),
         ),
       ),
     );
@@ -266,36 +267,12 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
 
   Widget _buildBody(
     BuildContext context, {
-    required AsyncValue<Capabilities?> capsAsync,
-    required AsyncValue<TrashPage>? trashAsync,
+    required Capabilities caps,
+    required AsyncValue<TrashPage> state,
     required TrashMultiselectState multiselect,
     required bool busy,
   }) {
     final l10n = AppLocalizations.of(context);
-    if (capsAsync.detectionFailed) {
-      return AppStateView.error(
-        title: l10n.capabilitiesCheckFailed,
-        message: errorText(l10n, capsAsync.error),
-        actionLabel: l10n.capabilitiesCheckAgain,
-        onAction: () => ref.read(capabilitiesProvider.notifier).recheck(),
-      );
-    }
-    final caps = capsAsync.current;
-    if (caps == null) return const AppStateView.loading();
-    if (!caps.trash.isAvailable) {
-      return AppStateView(
-        icon: Icons.delete_outline,
-        title: l10n.trashTitle,
-        message: unavailableReasonText(
-          l10n,
-          caps.trash,
-          missingPermission: l10n.trashMissingPermission,
-          disabledOnInstance: l10n.trashUnavailable,
-        ),
-      );
-    }
-
-    final state = trashAsync!;
     if (state.isLoading && !state.hasValue) {
       return const AppStateView.loading();
     }

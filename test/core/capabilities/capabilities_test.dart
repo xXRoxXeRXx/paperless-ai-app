@@ -844,6 +844,42 @@ void main() {
     });
   });
 
+  group('selecting a Document', () {
+    // Before 4.8.1 there is no ZIP download, which takes every Document.
+    test('needs an action that may take it', () async {
+      instance.version = '4.8.0';
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canSelectDocument(libraryId: 1), isTrue); // editor
+      expect(caps.canSelectDocument(libraryId: 3), isFalse); // viewer
+    });
+
+    test('is allowed by deleting or editing alone', () async {
+      instance.version = '4.8.0';
+      for (final (scope, allowed) in [
+        ('delete', true),
+        ('write', true),
+        ('chat', false),
+      ]) {
+        useKey(FakeApiKey(scopes: {'read', scope}));
+
+        final caps = await capabilitiesOnStart(makeContainer());
+
+        expect(caps!.canSelectDocument(libraryId: 1), allowed, reason: scope);
+      }
+    });
+
+    test('is allowed by the ZIP download in every Library', () async {
+      instance.version = '4.8.1';
+      useKey(const FakeApiKey(scopes: {'read'}));
+
+      final caps = await capabilitiesOnStart(makeContainer());
+
+      expect(caps!.canSelectDocument(libraryId: 3), isTrue);
+    });
+  });
+
   group('Document Notes', () {
     setUp(() => instance.version = '4.8.1');
 

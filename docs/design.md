@@ -133,7 +133,7 @@ Questions are `primaryContainer` bubbles; answers are plain full-width text unde
 
 ### Whole-area states
 
-Empty, not available, failed and first-load states that fill a screen or pane are an `AppStateView`: a plain 48dp icon (`AppSizeTokens.stateIcon`) in `onSurfaceVariant` (`error` for `AppStateView.error`), the title in `headlineSmall`, an optional short label such as "Not available" in `labelLarge`, the message in `bodyMedium` `onSurfaceVariant`, and the action as a tonal button. No frame, no pill. `AppStateView.loading` is a centred progress indicator.
+Empty, not available, failed and first-load states that fill a screen or pane are an `AppStateView`: a plain 48dp icon (`AppSizeTokens.stateIcon`) in `onSurfaceVariant` (`error` for `AppStateView.error`), the title in `headlineSmall`, an optional short label such as "Not available" in `labelLarge`, the message in `bodyMedium` `onSurfaceVariant`, and the action as a tonal button. No frame, no pill. `AppStateView.loading` is a centred progress indicator. A screen that needs a function the Capabilities may not allow (Calendar, Trash, Metadata, Share links) puts its body in a `CapabilitiesGate`, which shows these states for the detection and the reason the function is not available.
 
 States inside a page of other content are rows instead, as on the Instance page: `CapabilitiesStateView` shows a "checking" row, or the failure as an `error`-toned row followed by a "Check again" row, in an `AppSegmentedList`.
 

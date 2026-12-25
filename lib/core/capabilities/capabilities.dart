@@ -704,6 +704,14 @@ class Capabilities {
   bool canDeleteDocument({int? libraryId}) =>
       canDelete && _hasLibraryAccess(uploadLibraries, libraryId);
 
+  /// Whether the Document belonging to [libraryId] can be selected in the
+  /// Document list: at least one action on several Documents may take it,
+  /// see [canDownloadZip], [canDeleteDocument] and [canBulkEditDocument].
+  bool canSelectDocument({int? libraryId, bool? userCanChange}) =>
+      canDownloadZip ||
+      canDeleteDocument(libraryId: libraryId) ||
+      canBulkEditDocument(libraryId: libraryId, userCanChange: userCanChange);
+
   /// Whether the user may restore a trashed Document belonging to [libraryId].
   /// Needs native Trash, the `write` scope, and (with Libraries) write access
   /// (`editor`, `owner`, or admin) to that Library. On Paperless-ngx it
