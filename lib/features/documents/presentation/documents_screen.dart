@@ -94,7 +94,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SizedBox(width: AppBreakpoints.listPaneWidth, child: list),
-              const VerticalDivider(width: 1),
+              const VerticalDivider(width: AppSizeTokens.hairline),
               Expanded(child: detail ?? const _NoneOpen()),
             ],
           );

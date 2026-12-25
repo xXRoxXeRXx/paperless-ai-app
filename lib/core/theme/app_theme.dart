@@ -239,10 +239,10 @@ abstract final class AppTheme {
     final color = base(states);
     if (states.contains(WidgetState.pressed) ||
         states.contains(WidgetState.focused)) {
-      return color.withValues(alpha: 0.1);
+      return color.withValues(alpha: AppOpacityTokens.stateLayerPressed);
     }
     if (states.contains(WidgetState.hovered)) {
-      return color.withValues(alpha: 0.08);
+      return color.withValues(alpha: AppOpacityTokens.stateLayerHovered);
     }
     return Colors.transparent;
   });
@@ -254,7 +254,7 @@ abstract final class AppTheme {
     bool selected(Set<WidgetState> s) => s.contains(WidgetState.selected);
     bool disabled(Set<WidgetState> s) => s.contains(WidgetState.disabled);
     Color dim(Color c, Set<WidgetState> s) =>
-        disabled(s) ? c.withValues(alpha: 0.38) : c;
+        disabled(s) ? c.withValues(alpha: AppOpacityTokens.disabledContent) : c;
     RoundedRectangleBorder corners(double radius) => RoundedRectangleBorder(
       borderRadius: BorderRadius.all(Radius.circular(radius)),
     );

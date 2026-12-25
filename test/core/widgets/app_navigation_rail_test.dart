@@ -73,6 +73,16 @@ void main() {
     final unselectedText = tester.widget<Text>(find.text('Settings'));
     expect(unselectedText.style?.color, colors.onSurfaceVariant);
 
+    // The Material 3 state layer: 8% hovered, 10% focused or pressed.
+    final ink = tester.widget<InkWell>(
+      find.ancestor(of: find.text('Settings'), matching: find.byType(InkWell)),
+    );
+    final stateLayer = colors.onSecondaryContainer;
+    expect(ink.hoverColor, stateLayer.withValues(alpha: 0.08));
+    expect(ink.focusColor, stateLayer.withValues(alpha: 0.1));
+    expect(ink.splashColor, stateLayer.withValues(alpha: 0.1));
+    expect(ink.highlightColor, stateLayer.withValues(alpha: 0.1));
+
     await tester.tap(find.text('Settings'));
     expect(tapped, 'settings');
 

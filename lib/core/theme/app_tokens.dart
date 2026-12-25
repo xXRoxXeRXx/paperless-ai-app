@@ -143,6 +143,14 @@ abstract final class AppOpacityTokens {
   /// Material 3 disabled content opacity (38%).
   static const disabledContent = 0.38;
 
+  /// State layer over a hovered surface (Compose
+  /// `StateTokens.HoverStateLayerOpacity`).
+  static const stateLayerHovered = 0.08;
+
+  /// State layer over a pressed or focused surface (Compose
+  /// `StateTokens.PressedStateLayerOpacity` and `FocusStateLayerOpacity`).
+  static const stateLayerPressed = 0.10;
+
   /// Translucent fill for non-active text search matches painted over a PDF page.
   static const pdfSearchMatch = 0.32;
 

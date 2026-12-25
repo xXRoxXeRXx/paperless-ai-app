@@ -185,6 +185,9 @@ class _RailItem extends StatelessWidget {
         : colors.onSurfaceVariant;
     final labelColor = selected ? colors.secondary : colors.onSurfaceVariant;
     final stateLayer = colors.onSecondaryContainer;
+    final pressedLayer = stateLayer.withValues(
+      alpha: AppOpacityTokens.stateLayerPressed,
+    );
     const shape = StadiumBorder();
 
     return Semantics(
@@ -196,10 +199,12 @@ class _RailItem extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           customBorder: shape,
-          hoverColor: stateLayer.withValues(alpha: 0.08),
-          focusColor: stateLayer.withValues(alpha: 0.10),
-          splashColor: stateLayer.withValues(alpha: 0.10),
-          highlightColor: stateLayer.withValues(alpha: 0.10),
+          hoverColor: stateLayer.withValues(
+            alpha: AppOpacityTokens.stateLayerHovered,
+          ),
+          focusColor: pressedLayer,
+          splashColor: pressedLayer,
+          highlightColor: pressedLayer,
           onTap: destination.onSelected,
           child: ConstrainedBox(
             constraints: const BoxConstraints(
