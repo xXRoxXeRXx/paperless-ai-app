@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.2] - 2026-12-25
+
 ### Changed
 - The app has a new icon, the same as Paperless-AI Desktop: two leaves in indigo with a sparkle. It replaces the Paperless-AI logo on the home screen, in the Widget and inside the app.
 
