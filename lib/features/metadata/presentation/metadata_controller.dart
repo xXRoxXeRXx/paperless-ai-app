@@ -1,10 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/connection/account_work.dart';
 import '../../documents/presentation/document_invalidation.dart';
 import '../data/metadata_repository.dart';
 
 /// Loads and mutates one [MetadataKind] collection from the Instance and keeps
-/// Document metadata and list views in sync after writes.
+/// Document metadata and list views in sync after writes. Once the user left
+/// the Account ([AccountWork]), nothing is refreshed and a failed change is an
+/// [AccountChanged].
 class MetadataListController extends AsyncNotifier<List<MetadataItem>> {
   MetadataListController(this.kind);
 
@@ -18,12 +21,18 @@ class MetadataListController extends AsyncNotifier<List<MetadataItem>> {
   }
 
   /// Reloads this collection from the Instance. Throws on failure so
-  /// pull-to-refresh can report it while keeping the currently shown list.
+  /// pull-to-refresh can report it while keeping the currently shown list;
+  /// stays silent once the user left the Account.
   Future<void> refresh() async {
-    final repository = ref.read(metadataRepositoryProvider);
+    final work = AccountWork.start(ref);
+    final repository = work.read(metadataRepositoryProvider);
     if (repository == null) return;
-    final items = await repository.fetch(kind);
-    if (ref.mounted) state = AsyncData(items);
+    try {
+      final items = await work.send(() => repository.fetch(kind));
+      if (ref.mounted && !work.isCutOff) state = AsyncData(items);
+    } on AccountChanged {
+      // The list of the Account active now loads by itself.
+    }
   }
 
   /// Creates an entry, reloads the list and invalidates Document metadata.
@@ -32,14 +41,18 @@ class MetadataListController extends AsyncNotifier<List<MetadataItem>> {
     int? libraryId,
     String? colorHex,
   }) async {
-    final repository = _requireRepository();
-    final created = await repository.create(
-      kind,
-      name: name,
-      libraryId: libraryId,
-      colorHex: colorHex,
+    final work = AccountWork.start(ref);
+    final repository = _repositoryOf(work);
+    final created = await work.send(
+      () => repository.create(
+        kind,
+        name: name,
+        libraryId: libraryId,
+        colorHex: colorHex,
+      ),
     );
     await _afterMutation(
+      work,
       repository,
       (invalidation) => invalidation.metadataCreated(),
     );
@@ -54,15 +67,19 @@ class MetadataListController extends AsyncNotifier<List<MetadataItem>> {
     String? colorHex,
     bool clearColor = false,
   }) async {
-    final repository = _requireRepository();
-    await repository.update(
-      kind,
-      id,
-      name: name,
-      colorHex: colorHex,
-      clearColor: clearColor,
+    final work = AccountWork.start(ref);
+    final repository = _repositoryOf(work);
+    await work.send(
+      () => repository.update(
+        kind,
+        id,
+        name: name,
+        colorHex: colorHex,
+        clearColor: clearColor,
+      ),
     );
     await _afterMutation(
+      work,
       repository,
       (invalidation) => invalidation.metadataChanged(),
     );
@@ -71,32 +88,35 @@ class MetadataListController extends AsyncNotifier<List<MetadataItem>> {
   /// Deletes an entry, reloads the list and invalidates Document metadata and
   /// list views.
   Future<void> deleteItem(int id) async {
-    final repository = _requireRepository();
-    await repository.delete(kind, id);
+    final work = AccountWork.start(ref);
+    final repository = _repositoryOf(work);
+    await work.send(() => repository.delete(kind, id));
     await _afterMutation(
+      work,
       repository,
       (invalidation) => invalidation.metadataChanged(),
     );
   }
 
-  MetadataRepository _requireRepository() {
-    final repository = ref.read(metadataRepositoryProvider);
+  MetadataRepository _repositoryOf(AccountWork work) {
+    final repository = work.read(metadataRepositoryProvider);
     if (repository == null) throw StateError('Not connected');
     return repository;
   }
 
   /// Tells [DocumentInvalidation] what [happened], then reloads the list.
   Future<void> _afterMutation(
+    AccountWork work,
     MetadataRepository repository,
     void Function(DocumentInvalidation invalidation) happened,
   ) async {
-    if (!ref.mounted) return;
+    if (!ref.mounted || !work.isActive) return;
     happened(ref.read(documentInvalidationProvider));
     try {
-      final items = await repository.fetch(kind);
-      if (ref.mounted) state = AsyncData(items);
+      final items = await work.send(() => repository.fetch(kind));
+      if (ref.mounted && !work.isCutOff) state = AsyncData(items);
     } catch (_) {
-      if (ref.mounted) ref.invalidateSelf();
+      if (ref.mounted && work.isActive) ref.invalidateSelf();
     }
   }
 }

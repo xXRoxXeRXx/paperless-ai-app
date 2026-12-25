@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/capabilities/capabilities.dart';
+import '../../../core/connection/account_work.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_button_group.dart';
@@ -145,6 +146,8 @@ class _MetadataScreenState extends ConsumerState<MetadataScreen> {
     try {
       await ref.read(metadataItemsProvider(_kind).notifier).deleteItem(item.id);
       showAppSnackBar(messenger, l10n.metadataDeleted(item.name));
+    } on AccountChanged {
+      // Nothing to tell: the user left the Account.
     } catch (error) {
       showAppSnackBar(
         messenger,
