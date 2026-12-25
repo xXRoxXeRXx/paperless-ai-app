@@ -9,7 +9,9 @@ import '../../../core/pinned_documents/pinned_documents_store.dart';
 import '../data/documents_repository.dart';
 
 /// Result of pinning a Document for quick access and offline reading.
-enum PinOutcome { pinned, failed }
+/// [cutOff]: the user left the Account before the file was there, so nothing
+/// was pinned; not a failure to report.
+enum PinOutcome { pinned, failed, cutOff }
 
 /// Owns the active Account's pinned Documents: loads them from
 /// [PinnedDocumentsStore], pins a Document together with its offline file and
@@ -25,33 +27,37 @@ class PinnedDocumentsController extends AsyncNotifier<List<PinnedDocument>> {
   /// reading. Uses [fileBytes] when already loaded; otherwise downloads them
   /// through [DocumentsRepository]. Returns [PinOutcome.failed] when the file
   /// cannot be obtained.
+  ///
+  /// The pin belongs to the Account it was asked for in, also when another
+  /// one is active by the time the file is here. Nothing is saved once that
+  /// Account is signed out.
   Future<PinOutcome> pin(
     int documentId, {
     required String title,
     String? correspondent,
     Uint8List? fileBytes,
   }) async {
-    final store = ref.read(pinnedDocumentsStoreProvider);
-    final repository = ref.read(documentsRepositoryProvider);
+    final work = AccountWork.start(ref);
+    final store = work.read(pinnedDocumentsStoreProvider);
+    final repository = work.read(documentsRepositoryProvider);
+    if (repository == null) return PinOutcome.failed;
 
-    var resolvedFileBytes = fileBytes;
-    if (resolvedFileBytes == null) {
-      if (repository == null) return PinOutcome.failed;
-      try {
-        final file = await repository.file(documentId);
-        resolvedFileBytes = file.bytes;
-      } on Object {
-        return PinOutcome.failed;
-      }
+    final Uint8List file;
+    try {
+      file =
+          fileBytes ??
+          (await work.send(() => repository.file(documentId))).bytes;
+    } on AccountChanged {
+      return PinOutcome.cutOff;
+    } on Object {
+      return PinOutcome.failed;
     }
 
     Uint8List? thumbBytes;
-    if (repository != null) {
-      try {
-        thumbBytes = await repository.thumbnail(documentId);
-      } on Object {
-        // Thumbnails are optional; the Document file is still available offline.
-      }
+    try {
+      thumbBytes = await work.send(() => repository.thumbnail(documentId));
+    } on Object {
+      // Thumbnails are optional; the Document file is still available offline.
     }
 
     final entry = PinnedDocument(
@@ -62,16 +68,15 @@ class PinnedDocumentsController extends AsyncNotifier<List<PinnedDocument>> {
     );
 
     try {
-      await store.save(
-        entry,
-        fileBytes: resolvedFileBytes,
-        thumbnailBytes: thumbBytes,
+      final saved = await work.writeLocal(
+        () => store.save(entry, fileBytes: file, thumbnailBytes: thumbBytes),
       );
+      if (!saved) return PinOutcome.cutOff;
     } on Object {
       return PinOutcome.failed;
     }
 
-    await _showEntriesOf(store);
+    await _showEntriesOf(store, work);
     return PinOutcome.pinned;
   }
 
@@ -79,25 +84,28 @@ class PinnedDocumentsController extends AsyncNotifier<List<PinnedDocument>> {
   /// thumbnail, which no longer match the Document; they are read from the
   /// Instance until it is pinned again.
   Future<void> dropOfflineCopy(int documentId) async {
-    final store = ref.read(pinnedDocumentsStoreProvider);
-    final entry = (await store.readAll())
-        .where((p) => p.documentId == documentId)
-        .firstOrNull;
-    if (entry == null) return;
-    await store.remove(documentId);
-    await store.save(entry);
-    await _showEntriesOf(store);
+    final work = AccountWork.start(ref);
+    final store = work.read(pinnedDocumentsStoreProvider);
+    await work.writeLocal(() async {
+      final entry = (await store.readAll())
+          .where((p) => p.documentId == documentId)
+          .firstOrNull;
+      if (entry == null) return;
+      await store.remove(documentId);
+      await store.save(entry);
+    });
+    await _showEntriesOf(store, work);
   }
 
-  /// Whether [store] is still that of the active Account.
-  bool _isActive(PinnedDocumentsStore store) =>
-      ref.mounted && identical(ref.read(pinnedDocumentsStoreProvider), store);
-
-  /// Shows what [store] holds now, unless the Account was switched since.
-  Future<void> _showEntriesOf(PinnedDocumentsStore store) async {
-    if (!_isActive(store)) return;
+  /// Shows what [store], that of the Account of [work], holds now, unless
+  /// another Account is active.
+  Future<void> _showEntriesOf(
+    PinnedDocumentsStore store,
+    AccountWork work,
+  ) async {
+    if (!ref.mounted || !work.isActive) return;
     final entries = await store.readAll();
-    if (_isActive(store)) state = AsyncData(entries);
+    if (ref.mounted && work.isActive) state = AsyncData(entries);
   }
 
   /// Unpins Document [documentId] and deletes its offline file and
@@ -112,7 +120,7 @@ class PinnedDocumentsController extends AsyncNotifier<List<PinnedDocument>> {
     // Not [AsyncValue.value]: just after an Account switch that may still
     // be the list of the Account left.
     final current = state.currentValue;
-    if (current == null) return _showEntriesOf(store);
+    if (current == null) return _showEntriesOf(store, started);
     state = AsyncData([
       for (final existing in current)
         if (existing.documentId != documentId) existing,

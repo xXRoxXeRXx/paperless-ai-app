@@ -228,8 +228,9 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
     final message = switch (outcome) {
       PinOutcome.pinned => l10n.detailPinned,
       PinOutcome.failed => l10n.detailPinFailed,
+      PinOutcome.cutOff => null,
     };
-    showAppSnackBar(messenger, message);
+    if (message != null) showAppSnackBar(messenger, message);
   }
 
   void _onMenuAction(BuildContext context, _MenuAction action) =>

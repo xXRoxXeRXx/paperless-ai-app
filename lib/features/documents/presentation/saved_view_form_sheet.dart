@@ -94,7 +94,8 @@ class _SavedViewFormState extends ConsumerState<_SavedViewForm> {
         );
         message = l10n.savedViewSaved(saved.name);
       }
-      navigator.pop();
+      // Gone already when the user left the Account meanwhile.
+      if (mounted) navigator.pop();
       showAppSnackBar(messenger, message);
     } catch (error) {
       if (!mounted) return;

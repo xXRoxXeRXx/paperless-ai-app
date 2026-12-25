@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/capabilities/capabilities.dart';
+import '../../../core/connection/account_work.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../data/documents_repository.dart';
 import '../data/saved_view.dart';
@@ -59,41 +60,55 @@ final openSavedViewProvider = NotifierProvider<OpenSavedView, SavedView?>(
 );
 
 /// Saves, renames and deletes Saved Views on the Instance, then reads the
-/// views again, so the sheet and an open view follow.
+/// views again, so the sheet and an open view follow. Once the user left
+/// the Account ([AccountWork]), nothing is read or opened, and a failure is
+/// an [AccountChanged].
 class SavedViewActions {
   SavedViewActions(this._ref);
 
   final Ref _ref;
 
-  DocumentsRepository get _repository =>
-      _ref.read(documentsRepositoryProvider) ??
+  DocumentsRepository _repositoryOf(AccountWork work) =>
+      work.read(documentsRepositoryProvider) ??
       (throw StateError('Not connected'));
 
   /// Saves [draft] and opens the new view, as if picked in the sheet.
   Future<SavedView> save(SavedViewDraft draft) async {
-    final view = await _repository.createSavedView(draft);
-    await _reload();
-    _ref.read(openSavedViewProvider.notifier).open(view);
+    final work = AccountWork.start(_ref);
+    final repository = _repositoryOf(work);
+    final view = await work.send(() => repository.createSavedView(draft));
+    await _reload(work);
+    if (!work.isCutOff) _ref.read(openSavedViewProvider.notifier).open(view);
     return view;
   }
 
   /// Renames [view]; an open one keeps showing under its new name.
   Future<void> rename(SavedView view, String name) async {
-    await _repository.renameSavedView(view.id, name);
-    await _reload();
+    final work = AccountWork.start(_ref);
+    final repository = _repositoryOf(work);
+    await work.send(() => repository.renameSavedView(view.id, name));
+    await _reload(work);
   }
 
   /// Deletes [view]; an open one closes.
   Future<void> delete(SavedView view) async {
-    await _repository.deleteSavedView(view.id);
-    await _reload();
+    final work = AccountWork.start(_ref);
+    final repository = _repositoryOf(work);
+    await work.send(() => repository.deleteSavedView(view.id));
+    await _reload(work);
   }
 
   /// The change is made on the Instance: a list that fails to load now
   /// does not fail it, and the next pull to refresh reads it again.
-  Future<void> _reload() => _ref
-      .refresh(savedViewsProvider.future)
-      .then<void>((_) {}, onError: (_) {});
+  Future<void> _reload(AccountWork work) async {
+    if (!work.isActive) return;
+    try {
+      _ref.invalidate(savedViewsProvider);
+      await _ref.read(savedViewsProvider.future);
+    } catch (_) {
+      // See above.
+    }
+  }
 }
 
 final savedViewActionsProvider = Provider<SavedViewActions>(

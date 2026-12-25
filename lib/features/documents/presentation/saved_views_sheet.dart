@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/capabilities/capabilities.dart';
+import '../../../core/connection/account_work.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
@@ -154,6 +155,8 @@ class SavedViewsSheet extends ConsumerWidget {
     try {
       await actions.delete(view);
       message = l10n.savedViewDeleted(view.name);
+    } on AccountChanged {
+      return;
     } catch (error) {
       message = l10n.savedViewDeleteFailed(view.name, errorText(l10n, error));
     }
