@@ -517,6 +517,25 @@ void main() {
       expect(accountStores.historyOf(alex).records.keys, [chat.key.id]);
     });
 
+    test('a save that runs while the user signs out leaves nothing on the '
+        'device', () async {
+      final writeGate = Completer<void>();
+      accountStores = _BlockingAccountStores(writeGate);
+      final container = await withSecondAccount();
+      final alex = activeAccountId(container);
+
+      final saving = container.read(chatHistoryProvider.notifier).save(chat);
+      await pumpEventQueue();
+      final signingOut = container
+          .read(connectionControllerProvider.notifier)
+          .disconnect();
+      await pumpEventQueue();
+      writeGate.complete();
+      await Future.wait([saving, signingOut]);
+
+      expect(accountStores.historyOf(alex).records, isEmpty);
+    });
+
     test('a new chat answered while the history loads does not reach the '
         "other Account's history after a switch", () async {
       final container = await withSecondAccount();

@@ -28,16 +28,15 @@ class ChatHistoryController extends AsyncNotifier<List<SavedChat>> {
   /// back into the history of the Account it was deleted from. The Undo does
   /// nothing once another Account is connected.
   Future<Future<void> Function()> deleteWithUndo(SavedChat chat) async {
-    final target = _target();
-    await delete(chat.key);
-    if (target == null) return () async {};
-    return () => _serially(_save(chat), target: target);
+    final work = AccountWork.start(ref);
+    await delete(chat.key, work: work);
+    return () => _serially(_save(chat), work: work);
   }
 
-  _Change _save(SavedChat chat) => (store, current) async {
+  _Change _save(SavedChat chat) => (store, work, current) async {
     final chats = await future;
     if (!current()) return;
-    await store.write(chat.key.id, chat.encode());
+    await work.writeLocal(() => store.write(chat.key.id, chat.encode()));
     if (!current()) return;
     state = AsyncData(
       _sorted([chat, ...chats.where((c) => c.key != chat.key)]),
@@ -67,10 +66,10 @@ class ChatHistoryController extends AsyncNotifier<List<SavedChat>> {
   }
 
   /// Deletes every conversation from the device.
-  Future<void> deleteAll() => _serially((store, current) async {
+  Future<void> deleteAll() => _serially((store, work, current) async {
     await future;
     if (!current()) return;
-    await store.clear();
+    await work.writeLocal(store.clear);
     if (!current()) return;
     state = const AsyncData([]);
   });
@@ -86,49 +85,36 @@ class ChatHistoryController extends AsyncNotifier<List<SavedChat>> {
     return next;
   }
 
-  /// Runs [change] through [_after].
+  /// Runs [change] through [_after], in the Account of [work], by default
+  /// the active one.
   ///
-  /// The change gets the store of [target], by default the Account connected
-  /// when it was asked for, and is dropped once that Account is no longer
-  /// the connected one: a change asked for just before an Account switch or
-  /// a disconnect never writes into another Account's history or brings
-  /// back a cleared one. [change] checks `current()` again after each await.
-  Future<void> _serially(_Change change, {_Target? target}) {
-    final bound = target ?? _target();
-    if (bound == null) return Future.value();
-    bool current() => ref.mounted && _connectedAccountId() == bound.accountId;
+  /// The change is dropped once that Account is no longer the active one: a
+  /// change asked for just before an Account switch or a disconnect never
+  /// writes into another Account's history or brings back a cleared one.
+  /// [change] checks `current()` again after each await.
+  Future<void> _serially(_Change change, {AccountWork? work}) {
+    if (!ref.mounted) return Future.value();
+    final started = work ?? AccountWork.start(ref);
+    final accountId = started.accountId;
+    if (accountId == null) return Future.value();
+    final store = ref.read(chatHistoryStoreForAccountProvider(accountId));
+    bool current() => ref.mounted && started.isActive;
     return _after(() async {
-      if (current()) await change(bound.store, current);
+      if (current()) await change(store, started, current);
     });
   }
-
-  /// The connected Account and its store, or null while disconnected.
-  _Target? _target() {
-    if (!ref.mounted) return null;
-    final accountId = _connectedAccountId();
-    if (accountId == null) return null;
-    return (accountId: accountId, store: ref.read(chatHistoryStoreProvider));
-  }
-
-  String? _connectedAccountId() =>
-      switch (ref.read(connectionControllerProvider).value) {
-        Connected(:final account) => account.id,
-        _ => null,
-      };
 
   static List<SavedChat> _sorted(List<SavedChat> chats) =>
       chats..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
 }
 
-/// One change to the chat history: given the store it writes to and
-/// whether its Account is still the connected one.
+/// One change to the chat history: given the store it writes to, the work
+/// it writes through and whether its Account is still the active one.
 typedef _Change = Future<void> Function(
   ChatHistoryStore store,
+  AccountWork work,
   bool Function() current,
 );
-
-/// The Account a change belongs to, and that Account's store.
-typedef _Target = ({String accountId, ChatHistoryStore store});
 
 /// The past chats kept on the device, most recent first.
 final chatHistoryProvider =
