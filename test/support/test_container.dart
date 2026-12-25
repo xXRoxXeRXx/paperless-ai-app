@@ -49,7 +49,9 @@ import 'fake_watched_folder_store.dart';
 ///
 /// [cache], [history], [uploadStaging] and [watchedFolders] stand for every
 /// Account's store,
-/// unless [accountStores] gives each Account its own.
+/// unless [accountStores] gives each Account its own. With
+/// [realAccountStores] none is faked: the app's own stores work on the
+/// directories `path_provider` names, which the test has to stand in for.
 ///
 /// [presentedCertificates] collects the Client Certificate (or null) of
 /// every Instance client made, in order.
@@ -70,6 +72,7 @@ ProviderContainer testContainer({
   FakeFolderAccess? folders,
   FakeAppLogStore? logs,
   FakeAccountStores? accountStores,
+  bool realAccountStores = false,
   AppLocks? locks,
   FakeQueueChangeSignal? queueChanges,
   FakeDeviceState? device,
@@ -99,6 +102,7 @@ ProviderContainer testContainer({
       folders: folders,
       logs: logs,
       accountStores: accountStores,
+      realAccountStores: realAccountStores,
       clock: clock,
       locks: locks,
       queueChanges: queueChanges,
@@ -131,6 +135,7 @@ List<Override> testOverrides({
   FakeFolderAccess? folders,
   FakeAppLogStore? logs,
   FakeAccountStores? accountStores,
+  bool realAccountStores = false,
   FakeClock? clock,
   AppLocks? locks,
   FakeQueueChangeSignal? queueChanges,
@@ -144,14 +149,15 @@ List<Override> testOverrides({
     _sameAdapter(httpAdapter ?? FakeInstance(), presentedCertificates),
   ),
   credentialStoreProvider.overrideWithValue(store ?? FakeCredentialStore()),
-  ...accountStoreOverrides(
-    cache: cache,
-    history: history,
-    pinnedDocuments: pinnedDocuments,
-    uploadStaging: uploadStaging,
-    watchedFolders: watchedFolders,
-    accountStores: accountStores,
-  ),
+  if (!realAccountStores)
+    ...accountStoreOverrides(
+      cache: cache,
+      history: history,
+      pinnedDocuments: pinnedDocuments,
+      uploadStaging: uploadStaging,
+      watchedFolders: watchedFolders,
+      accountStores: accountStores,
+    ),
   folderAccessProvider.overrideWithValue(folders ?? FakeFolderAccess()),
   appLocksProvider.overrideWithValue(locks ?? InProcessAppLocks()),
   queueChangeSignalProvider.overrideWithValue(
