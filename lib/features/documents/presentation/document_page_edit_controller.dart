@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/app_messenger.dart';
+import '../../../core/cache/app_cache.dart';
 import '../../../core/clock/now.dart';
 import '../../../core/connection/account_work.dart';
 import '../../../core/connection/connection_controller.dart';
@@ -11,7 +12,9 @@ import '../../../core/instance/instance_error.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/logging/log_redaction.dart';
 import '../../../core/page_edits/pending_page_edits_store.dart';
+import '../../../core/pinned_documents/pinned_documents_store.dart';
 import '../../trash/data/trash_repository.dart';
+import '../data/document_binary_cache.dart';
 import '../data/document_pages_repository.dart';
 import 'document_detail_controller.dart';
 import 'document_invalidation.dart';
@@ -571,6 +574,12 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
       },
     );
     if (progress == null) return;
+    final repository = ref.read(documentPagesRepositoryProvider);
+    // After reading the file: the user left the Account and is back, and
+    // [resume] did nothing as this was still under way.
+    bool missedResume() =>
+        _isActive &&
+        !identical(ref.read(documentPagesRepositoryProvider), repository);
     switch (progress) {
       case PageEditDone():
         if (!await _showFollowed()) return;
@@ -588,6 +597,7 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
         final shown = await _showServed();
         if (!ref.mounted) return;
         if (!shown) {
+          if (missedResume()) return _follow(queued, since: since);
           state = PageEditPhase.idle;
           return;
         }
@@ -595,6 +605,7 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
         if (answered && queued.taskId == null) {
           await _showServed();
           if (!ref.mounted) return;
+          if (missedResume()) return _follow(queued, since: since);
         }
         state = PageEditPhase.idle;
         if (answered && _isActive) {
@@ -612,11 +623,14 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
 
   /// Shows the file the Instance serves now, for an edit not known to be
   /// done: it may have ended unnoticed. Unlike [_showEdited], keeps the file
-  /// and offline copy on the device when it cannot be read. False when that
-  /// may work another time.
+  /// and offline copy on the device when it cannot be read, and changes
+  /// nothing when they are that file already. False when reading it may work
+  /// another time.
   Future<bool> _showServed() async {
     final repository = ref.read(documentPagesRepositoryProvider);
     if (repository == null) return false;
+    final cache = ref.read(appCacheProvider);
+    final cached = await cache.readDocumentFile(documentId);
     final Uint8List file;
     try {
       file = (await repository.loadFile(documentId)).file.bytes;
@@ -625,10 +639,29 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
       if (ref.mounted) _log('Failed to read the Document', error);
       return false;
     }
+    final changed = cached == null || !listEquals(cached, file);
+    // It may show the old first page, also when no file was cached.
+    if (changed) await cache.removeDocumentThumbnail(documentId);
+    if (!_isActive) return false;
+    if (!changed && await _isOfflineCopy(file)) return _isActive;
     if (!_isActive) return false;
     await _showFile(file);
     _reloadEditor();
     return _isActive;
+  }
+
+  /// Whether [file] is what a pin of the Document keeps offline, or there is
+  /// no pin.
+  Future<bool> _isOfflineCopy(Uint8List file) async {
+    final store = ref.read(pinnedDocumentsStoreProvider);
+    try {
+      final pins = await store.readAll();
+      if (!pins.any((pin) => pin.documentId == documentId)) return true;
+      final kept = await store.readFile(documentId);
+      return kept != null && listEquals(kept, file);
+    } on Object {
+      return false;
+    }
   }
 
   /// [_showEdited] for an edit that was followed: done again when the user
@@ -793,10 +826,20 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
   }
 
   /// Refreshes every view of the Document and the offline copy to [file],
-  /// just read from the Instance; see [_showEdited].
+  /// just read from the Instance; see [_showEdited]. The offline copy comes
+  /// first, as the views may read it.
   Future<void> _showFile(Uint8List? file) async {
     if (!_isActive) return;
+    try {
+      await _refreshOfflineCopy(file);
+    } on Object catch (error) {
+      if (ref.mounted) _log('Failed to refresh the offline copy', error);
+    }
+    if (!_isActive) return;
     ref.read(documentInvalidationProvider).documentFileChanged(documentId);
+  }
+
+  Future<void> _refreshOfflineCopy(Uint8List? file) async {
     try {
       // Just after the start or an Account switch they may still load.
       await ref.read(pinnedDocumentsProvider.future);
@@ -804,20 +847,14 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
       return;
     }
     if (!_isActive) return;
-    final pinned = ref.read(pinnedDocumentProvider(documentId));
-    if (pinned == null) return;
+    if (ref.read(pinnedDocumentProvider(documentId)) == null) return;
     final pins = ref.read(pinnedDocumentsProvider.notifier);
     if (file == null) {
       _log('Failed to read the edited file', null);
       await pins.dropOfflineCopy(documentId);
       return;
     }
-    await pins.pin(
-      documentId,
-      title: pinned.title,
-      correspondent: pinned.correspondent,
-      fileBytes: file,
-    );
+    await pins.replaceOfflineCopy(documentId, file);
   }
 
   void _log(String message, Object? error) => unawaited(

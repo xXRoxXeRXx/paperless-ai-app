@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui';
 
@@ -14,6 +15,7 @@ import 'package:paperless_ai/features/documents/data/document_binary_cache.dart'
 import 'package:paperless_ai/features/documents/data/document_pages_repository.dart';
 import 'package:paperless_ai/features/documents/presentation/document_detail_controller.dart';
 import 'package:paperless_ai/features/documents/presentation/document_page_edit_controller.dart';
+import 'package:paperless_ai/features/documents/presentation/document_list_controller.dart';
 import 'package:paperless_ai/l10n/generated/app_localizations.dart';
 
 import '../../support/fake_account_stores.dart';
@@ -27,6 +29,9 @@ const _document = (account: 'a1', id: 1);
 
 final _oldFile = Uint8List.fromList('%PDF-1.4 old'.codeUnits);
 final _newFile = Uint8List.fromList('%PDF-1.4 new'.codeUnits);
+
+final _oldThumbnail = Uint8List.fromList('old page 1'.codeUnits);
+final _newThumbnail = Uint8List.fromList('new page 1'.codeUnits);
 
 final _l10n = lookupAppLocalizations(const Locale('en'));
 
@@ -239,6 +244,96 @@ void main() {
     instance.documents.single.archiveChecksum = 'made-again';
     await start();
     await untilNothingPending();
+  });
+
+  for (final cached in [true, false]) {
+    test('2.x: the file served after the last check comes with its thumbnail, '
+        'and the pin keeps its place, with the old file '
+        '${cached ? 'cached' : 'only pinned'}', () async {
+      prepare(v3: false);
+      final pins = stores.pinnedDocumentsOf('a1')
+        ..thumbnails[1] = _oldThumbnail;
+      final pin = pins.entries[1];
+      final cache = stores.cacheOf('a1').entries;
+      cache[DocumentBinaryCache.thumbnailKey(1)] = _oldThumbnail;
+      if (!cached) cache.remove(DocumentBinaryCache.fileKey(1));
+      await editAndClose();
+      instance
+        ..files[1] = _newFile
+        ..thumbnails[1] = _newThumbnail;
+
+      final container = await startUntilChecksEnd();
+      expect(pins.files[1], _newFile);
+      expect(pins.thumbnails[1], _newThumbnail);
+      expect(pins.entries[1], pin);
+      container.listen(documentThumbnailProvider(1), (_, _) {});
+      expect(
+        await container.read(documentThumbnailProvider(1).future),
+        _newThumbnail,
+      );
+    });
+  }
+
+  test('2.x: when the thumbnail cannot be read, the pin keeps none of the '
+      'old page', () async {
+    prepare(v3: false);
+    final pins = stores.pinnedDocumentsOf('a1')..thumbnails[1] = _oldThumbnail;
+    await editAndClose();
+    instance
+      ..files[1] = _newFile
+      ..failRequest = (request) =>
+          request.uri.path.endsWith('/thumb/') ? 500 : null;
+
+    await startUntilChecksEnd();
+    expect(pins.files[1], _newFile);
+    expect(pins.thumbnails[1], isNull);
+  });
+
+  test('2.x: when the Instance still serves the file on the device, no view '
+      'is refreshed', () async {
+    prepare(v3: false);
+    await editAndClose();
+    final container = await start();
+    var loads = 0;
+    container.listen(documentFileProvider(1), (_, _) => loads++);
+    await container.read(documentFileProvider(1).future);
+    final before = loads;
+    container.listen(documentPageEditProvider(_document), (_, _) {});
+    for (var i = 0; messenger.messages.isEmpty; i++) {
+      if (i == 2000) fail('Still followed');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(loads, before);
+    expect(await pending(), hasLength(1));
+  });
+
+  test('2.x: an edit is followed on after switching the Account and back '
+      'while the file is read', () async {
+    prepare(v3: false);
+    await editAndClose();
+    final reading = Completer<void>();
+    final answer = Completer<void>();
+    instance.holdAnswer = (request) {
+      if (!request.uri.path.endsWith('/download/')) return null;
+      if (!reading.isCompleted) reading.complete();
+      return answer.future;
+    };
+    final container = await start();
+    await reading.future;
+    final connection = container.read(connectionControllerProvider.notifier);
+    await connection.switchAccount('b2');
+    // Until the app took the switch in: the connection of a1 is closed.
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await connection.switchAccount('a1');
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    instance
+      ..files[1] = _newFile
+      ..documents.single.archiveChecksum = 'made-again'
+      ..holdAnswer = null;
+    answer.complete();
+    await untilNothingPending();
+    await expectNewFile(container);
   });
 
   test('2.x: when the file cannot be read after the last check, the one on '

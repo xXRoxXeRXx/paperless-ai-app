@@ -85,16 +85,63 @@ class PinnedDocumentsController extends AsyncNotifier<List<PinnedDocument>> {
   Future<void> dropOfflineCopy(int documentId) async {
     final work = AccountWork.start(ref);
     final store = work.read(pinnedDocumentsStoreProvider);
-    await work.writeLocal(() async {
-      final entry = (await store.readAll())
-          .where((p) => p.documentId == documentId)
-          .firstOrNull;
-      if (entry == null) return;
-      await store.remove(documentId);
-      await store.save(entry);
-    });
+    await _replaceOfflineFile(store, work, documentId, null);
     await _showEntriesOf(store, work);
   }
+
+  /// Makes [file], just read from the Instance, the offline file of the
+  /// pinned Document [documentId], with its new thumbnail or, when that
+  /// cannot be read, none. The pin keeps its place in the list: the user did
+  /// not pin the Document again. Does nothing when it is not pinned.
+  Future<void> replaceOfflineCopy(int documentId, Uint8List file) async {
+    final work = AccountWork.start(ref);
+    final store = work.read(pinnedDocumentsStoreProvider);
+    final repository = work.read(documentsRepositoryProvider);
+    // The old thumbnail goes first: the repository would answer with it.
+    await _replaceOfflineFile(store, work, documentId, file);
+    try {
+      final thumbnail = await work.send(
+        () async => repository?.thumbnail(documentId),
+      );
+      if (thumbnail != null) {
+        await work.writeLocal(() async {
+          // Unpinned meanwhile?
+          final entry = await _entryOf(store, documentId);
+          if (entry != null) {
+            await store.save(entry, thumbnailBytes: thumbnail);
+          }
+        });
+      }
+    } on Object {
+      // Thumbnails are optional.
+    }
+    await _showEntriesOf(store, work);
+  }
+
+  Future<void> _replaceOfflineFile(
+    PinnedDocumentsStore store,
+    AccountWork work,
+    int documentId,
+    Uint8List? file,
+  ) => work.writeLocal(() async {
+    final entry = await _entryOf(store, documentId);
+    if (entry == null) return;
+    await store.remove(documentId);
+    await store.save(entry);
+    if (file == null) return;
+    try {
+      await store.save(entry, fileBytes: file);
+    } on Object {
+      // Still pinned, but without an offline file, as after dropping it.
+    }
+  });
+
+  static Future<PinnedDocument?> _entryOf(
+    PinnedDocumentsStore store,
+    int documentId,
+  ) async => (await store.readAll())
+      .where((p) => p.documentId == documentId)
+      .firstOrNull;
 
   /// Shows what [store], that of the Account of [work], holds now, unless
   /// another Account is active.

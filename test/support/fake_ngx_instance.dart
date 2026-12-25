@@ -461,6 +461,10 @@ class FakeNgxInstance implements HttpClientAdapter {
   /// after auth and permission checks.
   int? Function(RequestOptions request)? failRequest;
 
+  /// Lets a test hold back the answer to [request] until the returned
+  /// future completes; null answers at once.
+  Future<void>? Function(RequestOptions request)? holdAnswer;
+
   /// Lets a test lose the answer to [request], which the Instance handled:
   /// return how, or null to deliver it.
   FakeLostAnswer? Function(RequestOptions request)? loseAnswer;
@@ -582,6 +586,10 @@ class FakeNgxInstance implements HttpClientAdapter {
   /// [fileBytes].
   final Map<int, Uint8List> files = {};
 
+  /// The thumbnail per Document id that `/thumb/` answers instead of
+  /// [thumbnailBytes].
+  final Map<int, Uint8List> thumbnails = {};
+
   /// The file `/download/` answers: a tiny PDF.
   static Uint8List fileBytes(int id) =>
       Uint8List.fromList(utf8.encode('%PDF-1.4\n% Document $id\n%%EOF\n'));
@@ -697,6 +705,7 @@ class FakeNgxInstance implements HttpClientAdapter {
       return _json(status, {'detail': 'Simulated failure'});
     }
     final answer = await handler.handle(this, options, match, user);
+    await holdAnswer?.call(options);
     loseAnswer?.call(options)?.lose(options);
     return _withVersionHeaders(answer);
   }
@@ -1077,8 +1086,10 @@ class FakeNgxInstance implements HttpClientAdapter {
       'GET',
       r'/api/documents/(\d+)/thumb/',
       'view_document',
-      (f, o, m, u) =>
-          f._document(m, (d) => _bytes(thumbnailBytes(d.id), 'image/webp')),
+      (f, o, m, u) => f._document(
+        m,
+        (d) => _bytes(f.thumbnails[d.id] ?? thumbnailBytes(d.id), 'image/webp'),
+      ),
     ),
     _NgxRoute(
       'GET',

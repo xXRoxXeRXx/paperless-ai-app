@@ -60,6 +60,26 @@ extension DocumentBinaryCache on AppCache {
     }
   }
 
+  /// The cached file of Document [id]; null when there is none or it cannot
+  /// be read.
+  Future<Uint8List?> readDocumentFile(int id) async {
+    try {
+      return await read(fileKey(id));
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Removes the cached thumbnail of Document [id], to be read again when
+  /// next shown. Never fails.
+  Future<void> removeDocumentThumbnail(int id) async {
+    try {
+      await remove(thumbnailKey(id));
+    } on Object {
+      // The old thumbnail stays.
+    }
+  }
+
   /// The bytes cached under [key], or kept offline for a pinned Document
   /// ([readPinned]), or else those [fetch] gets from the Instance, which are
   /// then cached. The content type is known only for bytes that came from
