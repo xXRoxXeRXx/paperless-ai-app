@@ -9,6 +9,8 @@ import '../../../core/capabilities/capabilities.dart';
 import '../../../core/clock/now.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/connection/connection_controller.dart';
+import '../../../core/logging/app_log.dart';
+import '../../../core/logging/log_redaction.dart';
 import '../../../core/upload/folder_access.dart';
 import '../../../core/upload/upload_library_store.dart';
 import '../../../core/upload/upload_queue_store.dart';
@@ -125,17 +127,36 @@ class WatchedFoldersController extends AsyncNotifier<List<WatchedFolder>> {
     return setup.setUp(name);
   }
 
-  /// Watches [folder]; see [WatchedFolderSync.add].
+  /// Watches [folder]; see [WatchedFolderSync.add]. When only its first
+  /// sync fails, the folder is watched all the same: the next sync goes on.
   Future<WatchedFolder> add(
     PickedFolder folder, {
     required bool uploadExisting,
     DeviceTag? deviceTag,
   }) async {
-    final added = await _sync.add(
-      folder,
-      uploadExisting: uploadExisting,
-      deviceTag: deviceTag,
-    );
+    final sync = _sync;
+    final logger = ref.read(appLoggerProvider);
+    WatchedFolder added;
+    try {
+      added = await sync.add(
+        folder,
+        uploadExisting: uploadExisting,
+        deviceTag: deviceTag,
+      );
+    } on Object catch (error) {
+      final stored = (await sync.folders())
+          .where((f) => f.uri == folder.uri)
+          .firstOrNull;
+      if (stored == null) rethrow;
+      unawaited(
+        logger.warning(
+          'watched_folders',
+          'The first sync of a Watched Folder failed',
+          detail: describeErrorForLog(error),
+        ),
+      );
+      added = stored;
+    }
     await _reload();
     await _reschedule();
     return added;

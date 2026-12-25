@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +14,7 @@ import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/logging/app_log.dart';
 import 'package:paperless_ai/core/upload/upload_queue_store.dart';
+import 'package:paperless_ai/core/upload/watched_folder_store.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_controller.dart';
 import 'package:paperless_ai/features/upload/data/upload_ids.dart';
 import 'package:paperless_ai/features/documents/presentation/document_selection.dart';
@@ -291,6 +293,60 @@ void main() {
     writing.complete();
     await Future.wait([running, signingOut]);
     expect(accountStores.uploadStagingOf(alex.id).clears, 1);
+  });
+
+  test('signing out finishes and deletes the uploads and Watched Folders '
+      'when their lock cannot be created', () async {
+    // A file where the directory of the locks should be.
+    final temp = Directory.systemTemp.createTempSync('locks');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    final blocked = File('${temp.path}/locks')..writeAsStringSync('');
+    final container = testContainer(
+      instance: instance,
+      store: store,
+      accountStores: accountStores,
+      preferences: preferences,
+      logs: logs,
+      share: share,
+      locks: FileAppLocks(
+        directory: () async => Directory(blocked.path),
+        retryEvery: const Duration(milliseconds: 1),
+        maxFailures: 3,
+      ),
+    );
+    await container.read(connectionControllerProvider.future);
+    final queue = UploadQueueStore(preferences, accountId: Account.legacyId);
+    await queue.write([
+      const PersistedUploadItem(
+        id: 'u1',
+        fileName: 'Letter.pdf',
+        kind: PersistedUploadKind.waiting,
+        createdAtMs: 0,
+      ),
+    ]);
+    await accountStores
+        .watchedFoldersOf(Account.legacyId)
+        .update(
+          (state) => state.copyWith(
+            folders: [
+              const WatchedFolder(
+                id: 'f1',
+                uri: 'content://scans',
+                name: 'Scans',
+              ),
+            ],
+          ),
+        );
+
+    await controllerOf(container).disconnect();
+
+    expect(store.accounts.accounts, isEmpty);
+    expect(await queue.read(), isEmpty);
+    expect(accountStores.uploadStagingOf(Account.legacyId).clears, 1);
+    expect(
+      (await accountStores.watchedFoldersOf(Account.legacyId).read()).folders,
+      isEmpty,
+    );
   });
 
   test(

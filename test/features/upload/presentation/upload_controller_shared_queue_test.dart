@@ -4,7 +4,6 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paperless_ai/core/background/app_locks.dart';
 import 'package:paperless_ai/core/capabilities/capabilities.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/account.dart';
@@ -14,6 +13,7 @@ import 'package:paperless_ai/features/upload/presentation/poll_schedule.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_controller.dart';
 import 'package:paperless_ai/features/watched_folders/presentation/watched_folders_controller.dart';
 
+import '../../../support/fake_app_locks.dart';
 import '../../../support/fake_background.dart';
 import '../../../support/fake_credential_store.dart';
 import '../../../support/fake_instance.dart';
@@ -45,10 +45,11 @@ void main() {
   late FakePreferenceStore preferences;
   late FakeUploadStagingStore staging;
   late FakeQueueChangeSignal signal;
-  late InProcessAppLocks locks;
+  late FakeAppLocks locks;
   late FakeDeviceState device;
   late FakeWatchedFolderStore watchedFolders;
   late FakePollSchedule networkCheck;
+  late FakePollSchedule saveRetry;
   late ProviderContainer container;
 
   setUp(() async {
@@ -56,7 +57,8 @@ void main() {
     preferences = FakePreferenceStore();
     staging = FakeUploadStagingStore();
     signal = FakeQueueChangeSignal();
-    locks = InProcessAppLocks();
+    locks = FakeAppLocks();
+    saveRetry = FakePollSchedule();
     device = FakeDeviceState();
     watchedFolders = FakeWatchedFolderStore();
     networkCheck = FakePollSchedule();
@@ -71,6 +73,7 @@ void main() {
       watchedFolders: watchedFolders,
       overrides: [
         networkCheckScheduleProvider.overrideWithValue(networkCheck.create),
+        saveRetryScheduleProvider.overrideWithValue(saveRetry.create),
       ],
     );
     await container.read(connectionControllerProvider.future);
@@ -354,6 +357,67 @@ void main() {
       await lease!.release();
     });
   }
+
+  group('while the device storage is full', () {
+    setUp(() => locks.full = true);
+
+    void free() {
+      locks.full = false;
+      watchedFolders.updateError = null;
+    }
+
+    for (final onResume in [false, true]) {
+      test('the queue is saved once there is space again '
+          '(on resume: $onResume)', () async {
+        await controller().enqueue([_pdf('Letter.pdf')]);
+        await _eventually(() async => saveRetry.isScheduled);
+        expect(await store().read(), isEmpty);
+
+        free();
+        onResume ? saveRetry.resume() : saveRetry.due();
+        await _eventually(() async => (await store().read()).isNotEmpty);
+
+        expect((await store().read()).single.fileName, 'Letter.pdf');
+      });
+    }
+
+    test('saving is tried again for as long as it fails', () async {
+      await controller().enqueue([_pdf('Letter.pdf')]);
+      await _eventually(() async => saveRetry.isScheduled);
+
+      saveRetry.due();
+      await _eventually(() async => saveRetry.isScheduled);
+
+      expect(saveRetry.isScheduled, isTrue);
+    });
+
+    test('a file from a Watched Folder the user took out is not queued '
+        'again, and enters the upload record once there is space', () async {
+      locks.full = false;
+      final lease = await locks.tryHold(uploadSendLock(Account.legacyId));
+      controller();
+      await queueInBackground('bg', 'Background.pdf');
+      signal.notify(Account.legacyId);
+      await _eventually(() async => items().length == 1);
+      locks.full = true;
+      watchedFolders.updateError = lockUnavailable;
+
+      await controller().cancel('bg');
+
+      expect(watchedFolders.state.uploaded, isEmpty);
+      expect(await controller().queuedWatchedHashes(), {'abc'});
+      expect(saveRetry.isScheduled, isTrue);
+
+      free();
+      saveRetry.due();
+      await _eventually(() async => (await store().read()).isEmpty);
+
+      expect(watchedFolders.state.uploaded, {'abc'});
+      expect(await store().read(), isEmpty);
+      expect(await controller().queuedWatchedHashes(), isEmpty);
+      await lease!.release();
+    });
+  });
 
   group('on a metered network', () {
     setUp(() async {

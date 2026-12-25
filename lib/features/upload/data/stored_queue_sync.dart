@@ -38,8 +38,7 @@ class StoredQueueSync {
   /// before it returns: a save in between would take them for removed.
   final void Function(List<UploadItem> taken) onTaken;
 
-  /// Told why the queue could not be saved; it is saved with the next
-  /// change.
+  /// Told why the queue could not be saved; the next [save] tries it again.
   final void Function(Object error) onSaveFailed;
 
   /// Each item as last written or taken in.
@@ -130,7 +129,7 @@ class StoredQueueSync {
       }..removeWhere((id, _) => removed.contains(id));
       await _takeIn(stored);
     } on Object catch (error) {
-      // Written again with the next change.
+      // Written again with the next save.
       _written = written;
       onSaveFailed(error);
     }

@@ -734,6 +734,7 @@
   "watchedFolderQueued": "{count, plural, =0{Geen nieuwe bestanden} one{1 nieuw bestand wordt geüpload} other{{count} nieuwe bestanden worden geüpload}}",
   "watchedFolderQueuedForUnmetered": "{count, plural, one{1 nieuw bestand wordt via wifi geüpload zodra dat kan} other{{count} nieuwe bestanden worden via wifi geüpload zodra dat kan}}",
   "watchedFolderNotReachable": "De map kan niet worden gelezen. Deze is mogelijk verwijderd, of de toegang van de app is ingetrokken.",
+  "watchedFolderActionFailed": "Dat is niet gelukt. Mogelijk is de opslag van het apparaat vol. Maak ruimte vrij en probeer het opnieuw.",
   "uploadFromWatchedFolder": "Uit {name}",
   "uploadLibrarySetting": "Uploadbibliotheek",
   "uploadLibrarySettingTooltip": "Kies de bibliotheek voor uploads",

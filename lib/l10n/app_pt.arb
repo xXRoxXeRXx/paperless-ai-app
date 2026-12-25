@@ -734,6 +734,7 @@
   "watchedFolderQueued": "{count, plural, =0{Nenhum arquivo novo} one{1 novo arquivo está sendo enviado} other{{count} novos arquivos estão sendo enviados}}",
   "watchedFolderQueuedForUnmetered": "{count, plural, one{{count} novo arquivo será enviado por Wi-Fi} other{{count} novos arquivos serão enviados por Wi-Fi}}",
   "watchedFolderNotReachable": "Não foi possível ler a pasta. Ela pode ter sido excluída ou o acesso do aplicativo a ela foi removido.",
+  "watchedFolderActionFailed": "Não foi possível concluir a ação. O armazenamento do dispositivo pode estar cheio. Libere espaço e tente novamente.",
   "uploadFromWatchedFolder": "De {name}",
   "uploadLibrarySetting": "Biblioteca de envio",
   "uploadLibrarySettingTooltip": "Escolha a biblioteca dos envios",

@@ -180,6 +180,95 @@ void main() {
       );
       expect(await b.tryHold('store'), isNotNull);
     });
+
+    /// Runs [body] while creating a lock file fails as on a full device,
+    /// as long as [fails] says so for the file's path.
+    Future<T> onFullDevice<T>(
+      Future<T> Function() body, {
+      bool Function(String path)? fails,
+    }) => IOOverrides.runWithIOOverrides(
+      body,
+      _CreateHook((file) {
+        if (fails?.call(file.path) ?? true) {
+          throw FileSystemException(
+            'Cannot create file',
+            file.path,
+            const OSError('No space left on device', 28),
+          );
+        }
+      }),
+    );
+
+    FileAppLocks impatient() => FileAppLocks(
+      directory: () async => dir,
+      retryEvery: const Duration(milliseconds: 5),
+      maxFailures: 5,
+    );
+
+    final throwsUnavailable = throwsA(
+      isA<AppLockUnavailable>().having(
+        (e) => e.cause.osError?.errorCode,
+        'OS error',
+        28,
+      ),
+    );
+
+    test('hold ends with an error when the lock file cannot be '
+        'created', () async {
+      var ran = false;
+
+      await onFullDevice(
+        () => expectLater(
+          impatient().hold('store', () async => ran = true),
+          throwsUnavailable,
+        ),
+      );
+
+      expect(ran, isFalse);
+    });
+
+    test('hold ends with an error when a stale lock cannot be taken '
+        'over', () async {
+      abandon('store', ago: const Duration(minutes: 3));
+
+      await onFullDevice(
+        () => expectLater(
+          impatient().hold('store', () async {}),
+          throwsUnavailable,
+        ),
+        fails: (path) => path.endsWith('.takeover'),
+      );
+    });
+
+    test('hold goes on after a failure that does not last', () async {
+      var failures = 0;
+
+      final result = await onFullDevice(
+        () => impatient().hold('store', () async => 'done'),
+        fails: (_) => failures++ < 4,
+      );
+
+      expect(result, 'done');
+    });
+
+    test('hold waits for a held lock for longer than it takes to give up '
+        'on failures', () async {
+      final lease = await locks().tryHold('store');
+      var ran = false;
+
+      final waiting = impatient().hold('store', () async => ran = true);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(ran, isFalse);
+
+      await lease!.release();
+      await waiting;
+      expect(ran, isTrue);
+    });
+
+    test('tryHold gives no lease when the lock file cannot be '
+        'created', () async {
+      expect(await onFullDevice(() => locks().tryHold('store')), isNull);
+    });
   });
 
   group('InProcessAppLocks', () {
@@ -213,12 +302,24 @@ final class _LastModifiedHook extends IOOverrides {
   File createFile(String path) => _HookedFile(super.createFile(path), before);
 }
 
+/// Runs [before] whenever a file is created.
+final class _CreateHook extends IOOverrides {
+  _CreateHook(this.before);
+
+  final void Function(File file) before;
+
+  @override
+  File createFile(String path) =>
+      _HookedFile(super.createFile(path), (_) async {}, beforeCreate: before);
+}
+
 /// The parts of [File] that lock files use.
 class _HookedFile implements File {
-  _HookedFile(this._file, this._before);
+  _HookedFile(this._file, this._before, {this.beforeCreate});
 
   final File _file;
   final Future<void> Function(File file) _before;
+  final void Function(File file)? beforeCreate;
 
   @override
   String get path => _file.path;
@@ -230,8 +331,10 @@ class _HookedFile implements File {
   }
 
   @override
-  Future<File> create({bool recursive = false, bool exclusive = false}) =>
-      _file.create(recursive: recursive, exclusive: exclusive);
+  Future<File> create({bool recursive = false, bool exclusive = false}) async {
+    beforeCreate?.call(_file);
+    return _file.create(recursive: recursive, exclusive: exclusive);
+  }
 
   @override
   Future<File> writeAsString(

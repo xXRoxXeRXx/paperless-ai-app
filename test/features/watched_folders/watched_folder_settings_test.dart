@@ -16,6 +16,7 @@ import 'package:paperless_ai/features/upload/presentation/upload_controller.dart
 
 import '../../support/app_shell.dart';
 import '../../support/fake_account_stores.dart';
+import '../../support/fake_app_locks.dart';
 import '../../support/fake_background.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_folder_access.dart';
@@ -887,6 +888,69 @@ void main() {
 
     expect(store.state.folders.single.paused, isFalse);
     expect(find.textContaining('Watched Folder ·'), findsOneWidget);
+  });
+
+  testWidgets('says so when the switch cannot be saved', (tester) async {
+    await stored(scans);
+    await start(tester);
+    await _scrollTo(tester, find.text('Scans'));
+    store.updateError = lockUnavailable;
+
+    await tester.tap(switchOf('Scans'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining("That didn't work"), findsOneWidget);
+    expect(tester.widget<Switch>(switchOf('Scans')).value, isTrue);
+  });
+
+  for (final action in ['Sync now', 'Upload on mobile data too']) {
+    testWidgets('says so when "$action" fails on the device', (tester) async {
+      device.granted.add(device.addFolder('Scans', {'Letter.pdf': 'x'}));
+      await stored(scans);
+      await start(tester);
+      await _scrollTo(tester, find.text('Scans'));
+      store.updateError = lockUnavailable;
+
+      await openActions(tester);
+      await tester.tap(find.text(action));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining("That didn't work"), findsOneWidget);
+    });
+  }
+
+  testWidgets('a folder that cannot be stored is not added: the user is '
+      'told, and the access is given up', (tester) async {
+    final uri = device.nextPick = device.addFolder('Empty');
+    await start(tester);
+    store.updateError = lockUnavailable;
+
+    await tapAdd(tester);
+
+    expect(find.textContaining("That didn't work"), findsOneWidget);
+    expect(find.text('Watching “Empty”'), findsNothing);
+    expect(device.released, [uri]);
+  });
+
+  testWidgets('a folder whose first sync fails is shown and synced in the '
+      'background', (tester) async {
+    device.nextPick = device.addFolder('Scans', {'Letter.pdf': 'x'});
+    device.holdRead = Completer<void>();
+    await start(tester);
+    await tapAdd(tester);
+    await tester.tap(find.text('Upload 1 file'));
+    await tester.pumpAndSettle();
+    await finishSetup(tester);
+    expect(device.readHeld.isCompleted, isTrue);
+    store.updateError = lockUnavailable;
+    device.holdRead!.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Watching “Scans”'), findsOneWidget);
+    await _scrollTo(tester, find.text('Scans'));
+    expect(switchOf('Scans'), findsOneWidget);
+    expect(device.released, isEmpty);
+    expect(scheduler.scheduled, isTrue);
   });
 
   testWidgets('a folder that is not reachable has no switch and offers '

@@ -1,3 +1,4 @@
+import '../../../core/background/app_locks.dart';
 import '../../../core/background/queue_change_signal.dart';
 import '../../../core/upload/account_data_guard.dart';
 import '../../../core/upload/upload_file.dart';
@@ -78,6 +79,11 @@ class StoreUploadQueue implements WatchedUploadQueue {
         staged = await _stage(id, file);
       } on AccountSignedOut {
         rethrow;
+      } on AppLockUnavailable {
+        // The queue cannot be written either, and trying each file would
+        // only take long.
+        await _deleteStaged(added);
+        rethrow;
       } on Object {
         // Unreadable now: not in the upload record, so the next sync
         // tries it again.
@@ -106,25 +112,39 @@ class StoreUploadQueue implements WatchedUploadQueue {
       );
     }
     if (added.isEmpty) return true;
-    final queue = await guardedMerge(
-      _queue,
-      _guard,
-      changed: added,
-      basedOn: replaced,
-    );
+    final List<PersistedUploadItem> queue;
+    try {
+      queue = await guardedMerge(
+        _queue,
+        _guard,
+        changed: added,
+        basedOn: replaced,
+      );
+    } on Object {
+      // No item names the copies: nothing else would delete them. The next
+      // sync stages the files again.
+      await _deleteStaged(added);
+      rethrow;
+    }
     // The app removed or changed an item meanwhile: that stays.
     final stagedPaths = {for (final item in queue) item.stagedPath};
-    for (final item in added) {
-      final path = item.stagedPath!;
-      if (stagedPaths.contains(path)) continue;
+    await _deleteStaged([
+      for (final item in added)
+        if (!stagedPaths.contains(item.stagedPath)) item,
+    ]);
+    _signal.notify(_accountId);
+    return true;
+  }
+
+  /// Deletes the staged copies of [items].
+  Future<void> _deleteStaged(Iterable<PersistedUploadItem> items) async {
+    for (final item in items) {
       try {
-        await _staging.delete(path);
+        await _staging.delete(item.stagedPath!);
       } on Object {
         // Only takes up space.
       }
     }
-    _signal.notify(_accountId);
-    return true;
   }
 
   /// The Account's upload Library; an unreadable one is the Instance's

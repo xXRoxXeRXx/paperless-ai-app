@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paperless_ai/core/background/app_locks.dart';
 import 'package:paperless_ai/core/clock/now.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
@@ -23,6 +22,7 @@ import 'package:paperless_ai/l10n/generated/app_localizations_en.dart';
 
 import '../../support/fake_account_stores.dart';
 import '../../support/fake_app_lock.dart';
+import '../../support/fake_app_locks.dart';
 import '../../support/fake_background.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_folder_access.dart';
@@ -53,7 +53,7 @@ void main() {
   late FakeLocalNotifications notifications;
   late FakeDeviceState deviceState;
   late FakeQueueChangeSignal signal;
-  late InProcessAppLocks locks;
+  late FakeAppLocks locks;
   late FakeClock clock;
   late FakeCredentialStore credentials;
   late FakeBackgroundScheduler scheduler;
@@ -73,7 +73,7 @@ void main() {
     notifications = FakeLocalNotifications();
     deviceState = FakeDeviceState();
     signal = FakeQueueChangeSignal();
-    locks = InProcessAppLocks();
+    locks = FakeAppLocks();
     clock = FakeClock();
     credentials = FakeCredentialStore()
       ..accounts = AccountList(accounts: [anna, ben], activeId: anna.id);
@@ -151,6 +151,43 @@ void main() {
     expect(annas.single.stagedPath, isNull);
     expect(stores.uploadStagingOf('anna').files, isEmpty);
     expect(signal.notified, containsAll(['anna', 'ben']));
+  });
+
+  test('files staged when the storage ran full are deleted again, as the '
+      'queue cannot name them, and queued by a later run', () async {
+    await watch(anna, 'Scans', {
+      'Letter.pdf': '%PDF 1',
+      'Invoice.pdf': '%PDF 2',
+    });
+    final staging = stores.uploadStagingOf('anna');
+    var staged = 0;
+    staging.onStaged = (_) {
+      staged++;
+      locks.full = true;
+    };
+
+    expect((await run()).complete, isFalse);
+
+    // The second file is not tried: its lock cannot be had either.
+    expect(staged, 1);
+    expect(staging.files, isEmpty);
+    expect(await queueOf(anna), isEmpty);
+
+    staging.onStaged = null;
+    locks.full = false;
+    expect((await run()).sent, 2);
+  });
+
+  test('files whose queue entry cannot be saved leave no staged copy '
+      'behind', () async {
+    await watch(anna, 'Scans', {'Letter.pdf': '%PDF 1'});
+    final staging = stores.uploadStagingOf('anna');
+    staging.onStaged = (_) => locks.full = true;
+
+    expect((await run()).complete, isFalse);
+
+    expect(staging.files, isEmpty);
+    expect(await queueOf(anna), isEmpty);
   });
 
   group('the upload Library', () {

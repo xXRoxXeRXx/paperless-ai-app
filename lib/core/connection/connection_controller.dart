@@ -105,11 +105,23 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
           .read(pendingPageEditsStoreForAccountProvider(accountId))
           .clear();
     });
-    await ref.read(appLocksProvider).hold(lock, () async {
-      await ref.read(uploadQueueStoreForAccountProvider(accountId)).clear();
-      await ref.read(uploadStagingStoreForAccountProvider(accountId)).clear();
-      await _clearWatchedFolders(accountId);
-    });
+    try {
+      await ref
+          .read(appLocksProvider)
+          .hold(lock, () => _clearUploadData(accountId));
+    } on AppLockUnavailable {
+      // The device storage may be full. Nobody holds the lock, and a
+      // background run cannot write without it either.
+      await _clearUploadData(accountId);
+    }
+  }
+
+  /// Deletes what the background run writes too: the Account [accountId]'s
+  /// upload queue, staged files and Watched Folders.
+  Future<void> _clearUploadData(String accountId) async {
+    await ref.read(uploadQueueStoreForAccountProvider(accountId)).clear();
+    await ref.read(uploadStagingStoreForAccountProvider(accountId)).clear();
+    await _clearWatchedFolders(accountId);
   }
 
   /// Deletes the Account [accountId]'s Watched Folders and gives up the

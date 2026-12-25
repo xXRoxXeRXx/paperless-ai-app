@@ -48,11 +48,15 @@ class UploadController extends Notifier<UploadQueueState> {
   /// How often the network is checked while files wait for an unmetered one.
   static const networkCheckInterval = Duration(seconds: 15);
 
+  /// How long after a failed save it is tried again.
+  static const saveRetryInterval = Duration(seconds: 15);
+
   /// Maximum number of completed history entries kept across restarts.
   static const maxCompletedHistory = 50;
 
   late PollSchedule _schedule;
   late PollSchedule _networkCheck;
+  late PollSchedule _saveRetry;
   late UploadQueueStore _store;
   late UploadStagingStore _staging;
   late WatchedFolderStore _watchedFolders;
@@ -74,6 +78,10 @@ class UploadController extends Notifier<UploadQueueState> {
   /// queue. The upload record gets them a moment after the row is gone; a
   /// sync about to queue one meanwhile sees it here.
   final Set<String> _takenOut = {};
+
+  /// By Account id, the hashes not yet in its upload record: being written,
+  /// or to be tried again because that failed. Kept across Account switches.
+  final Map<String, Set<String>> _unrecorded = {};
 
   /// Whether the build that was current when [repository] was taken still
   /// is: false once the connection changed, such as on an Account switch,
@@ -116,6 +124,10 @@ class UploadController extends Notifier<UploadQueueState> {
       onResume: () {},
       onDue: () => unawaited(_sendWaiting()),
     );
+    final saveRetry = _saveRetry = ref.read(saveRetryScheduleProvider)(
+      onResume: () => unawaited(_retrySaving(repository)),
+      onDue: () => unawaited(_retrySaving(repository)),
+    );
     _accountId = ref.read(activeAccountIdProvider);
     final changes = ref
         .read(queueChangeSignalProvider)
@@ -126,6 +138,7 @@ class UploadController extends Notifier<UploadQueueState> {
       unawaited(changes.cancel());
       schedule.dispose();
       networkCheck.dispose();
+      saveRetry.dispose();
       for (final token in _cancelTokens.values) {
         token.cancel();
       }
@@ -141,10 +154,17 @@ class UploadController extends Notifier<UploadQueueState> {
       items: () => state.items,
       isSending: _cancelTokens.containsKey,
       onTaken: _takeIn,
-      onSaveFailed: _logSaveFailure,
+      onSaveFailed: (error) {
+        _logSaveFailure(error);
+        if (_isCurrent(repository)) _saveRetry.schedule(saveRetryInterval);
+      },
     );
     // Resumes interrupted uploads and Processing Status checks too.
-    if (repository != null) unawaited(stored.restore());
+    if (repository != null) {
+      unawaited(stored.restore());
+      // Left from before a switch to another Account and back.
+      unawaited(_saveUnrecorded(_accountId, _watchedFolders));
+    }
     return const UploadQueueState();
   }
 
@@ -187,6 +207,7 @@ class UploadController extends Notifier<UploadQueueState> {
   Future<Set<String>> queuedWatchedHashes() async {
     final staging = _staging;
     final store = _store;
+    final accountId = _accountId;
     await _stored.restored;
     final stored = await queuedWatchedItemsIn(store, staging);
     final items = state.items;
@@ -211,6 +232,8 @@ class UploadController extends Notifier<UploadQueueState> {
         if (!lost.contains(item.id)) ?item.origin?.sha256,
       for (final item in stored)
         if (!interrupted.contains(item.id)) ?item.origin?.sha256,
+      // Belong in the upload record, which the sync cannot see them in yet.
+      ...?_unrecorded[accountId],
     };
   }
 
@@ -476,7 +499,11 @@ class UploadController extends Notifier<UploadQueueState> {
       unawaited(_deleteStaged(stagedPath));
     }
     if (item.origin case final origin?) {
-      await _recordUploaded(origin.sha256);
+      await _recordUploaded(
+        origin.sha256,
+        accountId: _accountId,
+        to: _watchedFolders,
+      );
     }
     await _persist();
   }
@@ -641,27 +668,54 @@ class UploadController extends Notifier<UploadQueueState> {
     }
   }
 
-  /// Adds [sha256] to the upload record of the Account's Watched Folders:
-  /// the file is never uploaded from one again (see [UploadItem.settled]).
-  /// [to] is the store of the current Account unless given.
-  Future<void> _recordUploaded(String sha256, {WatchedFolderStore? to}) async {
+  /// Adds [sha256] to the upload record of the Watched Folders of the
+  /// Account [accountId], kept in [to]: the file is never uploaded from one
+  /// again (see [UploadItem.settled]). Tried again later when that fails.
+  Future<void> _recordUploaded(
+    String sha256, {
+    required String accountId,
+    required WatchedFolderStore to,
+  }) {
+    (_unrecorded[accountId] ??= {}).add(sha256);
+    return _saveUnrecorded(accountId, to);
+  }
+
+  /// Adds the [_unrecorded] hashes of the Account [accountId] to its upload
+  /// record in [store].
+  Future<void> _saveUnrecorded(
+    String accountId,
+    WatchedFolderStore store,
+  ) async {
+    final hashes = {...?_unrecorded[accountId]};
+    if (hashes.isEmpty) return;
     try {
-      await (to ?? _watchedFolders).update(
-        (state) => state.copyWith(uploaded: {...state.uploaded, sha256}),
+      await store.update(
+        (state) => state.copyWith(uploaded: {...state.uploaded, ...hashes}),
       );
+      _unrecorded[accountId]?.removeAll(hashes);
     } on Object catch (error) {
-      if (ref.mounted) {
-        unawaited(
-          ref
-              .read(appLoggerProvider)
-              .warning(
-                'upload',
-                'Failed to record a Watched Folder upload',
-                detail: describeErrorForLog(error),
-              ),
-        );
+      if (!ref.mounted) return;
+      if (ref.read(activeAccountIdProvider) == accountId) {
+        _saveRetry.schedule(saveRetryInterval);
       }
+      unawaited(
+        ref
+            .read(appLoggerProvider)
+            .warning(
+              'upload',
+              'Failed to record a Watched Folder upload',
+              detail: describeErrorForLog(error),
+            ),
+      );
     }
+  }
+
+  /// Saves again what could not be saved, such as while the device storage
+  /// was full. Does nothing when everything is saved.
+  Future<void> _retrySaving(UploadRepository? repository) async {
+    if (repository == null || !_isCurrent(repository)) return;
+    await _saveUnrecorded(_accountId, _watchedFolders);
+    await _persist(repository);
   }
 
   Future<void> _noteLibraryAvailable(
@@ -836,12 +890,14 @@ class _AppFileSend extends QueuedFileSend {
     required super.capabilities,
     required InstanceCancelToken super.cancelToken,
   }) : _staging = _controller._staging,
+       _accountId = _controller._accountId,
        super(folders: _controller._watchedFolders);
 
   final UploadController _controller;
 
   /// The staging of the Account the file belongs to.
   final UploadStagingStore _staging;
+  final String _accountId;
 
   @override
   bool get canTrack => _controller._canTrack();
@@ -915,8 +971,9 @@ class _AppFileSend extends QueuedFileSend {
       unawaited(_controller._deleteStaged(path, from: _staging));
 
   @override
-  void recordUploaded(String sha256) =>
-      unawaited(_controller._recordUploaded(sha256, to: folders));
+  void recordUploaded(String sha256) => unawaited(
+    _controller._recordUploaded(sha256, accountId: _accountId, to: folders),
+  );
 
   /// Only the background run tells of a loss; a file the Library took lets
   /// a later one be told again.

@@ -734,6 +734,7 @@
   "watchedFolderQueued": "{count, plural, =0{No hay archivos nuevos} one{Se está subiendo 1 archivo nuevo} other{Se están subiendo {count} archivos nuevos}}",
   "watchedFolderQueuedForUnmetered": "{count, plural, one{Se subirá 1 archivo nuevo cuando haya Wi-Fi} other{Se subirán {count} archivos nuevos cuando haya Wi-Fi}}",
   "watchedFolderNotReachable": "No se puede leer la carpeta. Puede que se haya eliminado o que se haya revocado el acceso de la app.",
+  "watchedFolderActionFailed": "No se ha podido completar la acción. Puede que el almacenamiento del dispositivo esté lleno. Libera espacio e inténtalo de nuevo.",
   "uploadFromWatchedFolder": "De {name}",
   "uploadLibrarySetting": "Biblioteca de subida",
   "uploadLibrarySettingTooltip": "Elige la biblioteca de las subidas",

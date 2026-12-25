@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/background/device_state.dart';
 import '../../../core/capabilities/capabilities.dart';
 import '../../../core/connection/connection_controller.dart';
+import '../../../core/instance/instance_error.dart';
+import '../../../core/instance/instance_error_text.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/logging/log_redaction.dart';
 import '../../../core/notifications/local_notifications.dart';
@@ -96,9 +98,13 @@ class WatchedFolderSettings extends ConsumerWidget {
                       child: Switch(
                         value: folder.active,
                         onChanged: (on) => unawaited(
-                          ref
-                              .read(watchedFoldersProvider.notifier)
-                              .setPaused(folder.id, paused: !on),
+                          _orTell(
+                            context,
+                            ref,
+                            () => ref
+                                .read(watchedFoldersProvider.notifier)
+                                .setPaused(folder.id, paused: !on),
+                          ),
                         ),
                       ),
                     ),
@@ -115,7 +121,8 @@ class WatchedFolderSettings extends ConsumerWidget {
             ),
             title: l10n.watchedFolderAdd,
             subtitle: l10n.watchedFolderAddSubtitle,
-            onTap: () => unawaited(_add(context, ref)),
+            onTap: () =>
+                unawaited(_orTell(context, ref, () => _add(context, ref))),
           ),
       ],
     );
@@ -172,28 +179,63 @@ class WatchedFolderSettings extends ConsumerWidget {
         icon: Icons.delete_outline,
       ),
     ],
-    onSelected: (action) => unawaited(switch (action) {
-      _FolderAction.syncNow => _syncNow(context, ref, folder),
-      _FolderAction.grantAccess => _grantAccess(context, ref, folder),
-      _FolderAction.allowMetered =>
-        ref
-            .read(watchedFoldersProvider.notifier)
-            .setAllowMetered(folder.id, allow: true),
-      _FolderAction.onlyUnmetered =>
-        ref
-            .read(watchedFoldersProvider.notifier)
-            .setAllowMetered(folder.id, allow: false),
-      _FolderAction.library => _chooseLibrary(
+    onSelected: (action) => unawaited(
+      _orTell(
         context,
         ref,
-        folder,
-        caps!,
-        accountLibrary,
+        () => switch (action) {
+          _FolderAction.syncNow => _syncNow(context, ref, folder),
+          _FolderAction.grantAccess => _grantAccess(context, ref, folder),
+          _FolderAction.allowMetered =>
+            ref
+                .read(watchedFoldersProvider.notifier)
+                .setAllowMetered(folder.id, allow: true),
+          _FolderAction.onlyUnmetered =>
+            ref
+                .read(watchedFoldersProvider.notifier)
+                .setAllowMetered(folder.id, allow: false),
+          _FolderAction.library => _chooseLibrary(
+            context,
+            ref,
+            folder,
+            caps!,
+            accountLibrary,
+          ),
+          _FolderAction.deviceTag => _editDeviceTag(context, ref, folder),
+          _FolderAction.remove => _remove(context, ref, folder),
+        },
       ),
-      _FolderAction.deviceTag => _editDeviceTag(context, ref, folder),
-      _FolderAction.remove => _remove(context, ref, folder),
-    }),
+    ),
   );
+
+  /// Runs [action]; when it fails, such as because the device storage is
+  /// full, tells the user.
+  static Future<void> _orTell(
+    BuildContext context,
+    WidgetRef ref,
+    Future<void> Function() action,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final logger = ref.read(appLoggerProvider);
+    try {
+      await action();
+    } on Object catch (error) {
+      unawaited(
+        logger.warning(
+          'watched_folders',
+          'A Watched Folder action failed',
+          detail: describeErrorForLog(error),
+        ),
+      );
+      showAppSnackBar(
+        messenger,
+        error is InstanceError
+            ? instanceErrorText(l10n, error)
+            : l10n.watchedFolderActionFailed,
+      );
+    }
+  }
 
   /// Files from each Watched Folder on their way to the Instance
   /// ([UploadStage.isUnsent]); a failed one shows in the upload list.

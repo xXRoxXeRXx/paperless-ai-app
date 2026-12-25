@@ -7,6 +7,8 @@ import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/upload/upload_queue_store.dart';
+import 'package:paperless_ai/features/upload/data/device_tag_upload.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_controller.dart';
 import 'package:paperless_ai/features/watched_folders/background/watched_folder_run.dart';
 import 'package:paperless_ai/features/watched_folders/data/device_tag_setup.dart';
@@ -14,6 +16,7 @@ import 'package:paperless_ai/features/watched_folders/presentation/watched_folde
 import 'package:paperless_ai/l10n/generated/app_localizations_en.dart';
 
 import '../../support/fake_account_stores.dart';
+import '../../support/fake_app_locks.dart';
 import '../../support/fake_background.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_folder_access.dart';
@@ -157,6 +160,37 @@ void main() {
       expect(ngx.uploads, hasLength(2));
       expect(ngx.uploads.last.fields['tags'], isNull);
       expect(ngx.created['/api/tags/'], isNull);
+    });
+
+    test('a deleted tag that cannot be marked missing does not keep the '
+        'file from being uploaded', () async {
+      const tag = DeviceTag(name: 'Pixel 8', id: 41);
+      await watch('anna', tag: tag);
+      ngx.tags = const [];
+      stores.watchedFoldersOf('anna').updateError = lockUnavailable;
+      final repository = AccountUploadRepository(
+        _ngxCredentials,
+        c.read(instanceClientFactoryProvider),
+      );
+      addTearDown(repository.close);
+
+      await uploadWithDeviceTag(
+        repository,
+        UploadFile.fromBytes(
+          Uint8List.fromList('%PDF letter'.codeUnits),
+          name: 'Letter.pdf',
+        ),
+        origin: const UploadOrigin(
+          folderId: 'scans',
+          folderName: 'Scans',
+          sha256: 'abc',
+        ),
+        folders: stores.watchedFoldersOf('anna'),
+        idempotencyKey: 'key',
+      );
+
+      expect(ngx.uploads.single.fields['tags'], isNull);
+      expect(folder().deviceTag!.missing, isFalse);
     });
   });
 

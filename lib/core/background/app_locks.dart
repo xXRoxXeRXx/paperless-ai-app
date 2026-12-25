@@ -13,6 +13,21 @@ abstract interface class AppLockLease {
   Future<void> release();
 }
 
+/// A lock could not be taken although nobody was seen holding it: its lock
+/// file could not be created, for example because the device storage is
+/// full.
+class AppLockUnavailable implements Exception {
+  const AppLockUnavailable(this.cause);
+
+  /// Why the last try failed.
+  final FileSystemException cause;
+
+  // Without the path, which names the Account.
+  @override
+  String toString() =>
+      'AppLockUnavailable (OS error ${cause.osError?.errorCode})';
+}
+
 /// Named locks that hold across the app's isolates: the app's own and the
 /// background run's. Both work on one Account's upload queue and Watched
 /// Folders, and must not do so at the same moment (device seam).
@@ -22,10 +37,15 @@ abstract interface class AppLockLease {
 abstract interface class AppLocks {
   /// Runs [action] while holding the lock [name], waiting for it first.
   /// The lock stays held however long [action] runs.
+  ///
+  /// A held lock is waited for however long that takes. Throws
+  /// [AppLockUnavailable], without running [action], when the lock keeps
+  /// failing although nobody holds it.
   Future<T> hold<T>(String name, Future<T> Function() action);
 
-  /// The lock [name] when it is free now; null when someone holds it.
-  /// For long work, such as sending the queue.
+  /// The lock [name] when it is free now; null when someone holds it, or
+  /// when it cannot be taken for another reason: either way the work is
+  /// left for later. For long work, such as sending the queue.
   Future<AppLockLease?> tryHold(String name);
 }
 
@@ -43,6 +63,7 @@ class FileAppLocks implements AppLocks {
     Future<Directory> Function()? directory,
     this.staleAfter = const Duration(minutes: 2),
     this.retryEvery = const Duration(milliseconds: 20),
+    this.maxFailures = 100,
     Random? random,
   }) : _directory = directory ?? _defaultDirectory,
        _random = random ?? Random.secure();
@@ -52,6 +73,17 @@ class FileAppLocks implements AppLocks {
   final Duration staleAfter;
 
   final Duration retryEvery;
+
+  /// How many times [hold] fails to create the lock file before it gives
+  /// up: about two seconds' worth. One failure may be short-lived, such as
+  /// on Windows while the file is just being deleted.
+  final int maxFailures;
+
+  /// After how long without a failure [hold] counts from the start again.
+  /// Merely finding the lock held does not reset the count: on a full
+  /// device, others that wait for the lock create its file for a moment too.
+  static const _failuresForgottenAfter = Duration(seconds: 1);
+
   final Future<Directory> Function() _directory;
   final Random _random;
 
@@ -73,8 +105,17 @@ class FileAppLocks implements AppLocks {
 
   @override
   Future<T> hold<T>(String name, Future<T> Function() action) async {
+    var failures = 0;
+    final sinceFailure = Stopwatch()..start();
     while (true) {
-      final lease = await tryHold(name);
+      AppLockLease? lease;
+      try {
+        lease = await _take(name);
+      } on FileSystemException catch (error) {
+        if (sinceFailure.elapsed > _failuresForgottenAfter) failures = 0;
+        sinceFailure.reset();
+        if (++failures >= maxFailures) throw AppLockUnavailable(error);
+      }
       if (lease != null) {
         try {
           return await action();
@@ -88,8 +129,22 @@ class FileAppLocks implements AppLocks {
 
   @override
   Future<AppLockLease?> tryHold(String name) async {
+    try {
+      return await _take(name);
+    } on FileSystemException {
+      return null;
+    }
+  }
+
+  /// The lock [name]; null when someone holds it. Throws a
+  /// [FileSystemException] when it could not be taken for another reason.
+  Future<AppLockLease?> _take(String name) async {
     final file = await _file(name);
-    if (await _create(file) case final lease?) return lease;
+    try {
+      if (await _create(file) case final lease?) return lease;
+    } on FileSystemException {
+      // Tried once more below, unless someone holds the lock.
+    }
     switch (await _stateOf(file)) {
       case _LockFileState.missing:
         return _create(file);
@@ -122,11 +177,12 @@ class FileAppLocks implements AppLocks {
     }
   }
 
-  /// Creates [file] with a new token: the lease when it did not exist.
+  /// Creates [file] with a new token: the lease, or null when it exists.
+  /// Throws a [FileSystemException] when it cannot be created or written.
   Future<_FileLease?> _create(File file) async {
     try {
       await file.create(exclusive: true);
-    } on FileSystemException {
+    } on PathExistsException {
       return null;
     }
     final token = _newToken();
@@ -134,7 +190,7 @@ class FileAppLocks implements AppLocks {
       await file.writeAsString(token, flush: true);
     } on FileSystemException {
       await _delete(file);
-      return null;
+      rethrow;
     }
     return _FileLease(file, token, keepAliveEvery: staleAfter ~/ 4);
   }

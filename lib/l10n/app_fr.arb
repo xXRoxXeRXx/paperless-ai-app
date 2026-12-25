@@ -734,6 +734,7 @@
   "watchedFolderQueued": "{count, plural, =0{Aucun nouveau fichier} one{1 nouveau fichier en cours d'envoi} other{{count} nouveaux fichiers en cours d'envoi}}",
   "watchedFolderQueuedForUnmetered": "{count, plural, one{{count} nouveau fichier sera envoyé en Wi-Fi} other{{count} nouveaux fichiers seront envoyés en Wi-Fi}}",
   "watchedFolderNotReachable": "Impossible de lire le dossier. Il a peut-être été supprimé ou l'accès de l'application a été retiré.",
+  "watchedFolderActionFailed": "L'opération a échoué. L'espace de stockage de l'appareil est peut-être plein. Libérez de l'espace, puis réessayez.",
   "uploadFromWatchedFolder": "Depuis {name}",
   "uploadLibrarySetting": "Bibliothèque d'envoi",
   "uploadLibrarySettingTooltip": "Choisir la bibliothèque des envois",

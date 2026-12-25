@@ -1,3 +1,4 @@
+import '../../../core/upload/account_data_guard.dart';
 import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/watched_folder_store.dart';
 import 'upload_repository.dart';
@@ -42,14 +43,21 @@ Future<UploadResult> uploadWithDeviceTag(
   try {
     return await send([UploadTag(name: deviceTag.name, id: deviceTag.id)]);
   } on UploadTagNotFoundError {
-    await folders.update(
-      (state) => state.updateFolder(
-        folderId!,
-        (f) => f.deviceTag == deviceTag
-            ? f.copyWith(deviceTag: deviceTag.asMissing())
-            : f,
-      ),
-    );
+    try {
+      await folders.update(
+        (state) => state.updateFolder(
+          folderId!,
+          (f) => f.deviceTag == deviceTag
+              ? f.copyWith(deviceTag: deviceTag.asMissing())
+              : f,
+        ),
+      );
+    } on AccountSignedOut {
+      rethrow;
+    } on Object {
+      // Such as on full device storage: the next upload marks it. That
+      // must not keep this file from being sent.
+    }
     return send(const []);
   }
 }

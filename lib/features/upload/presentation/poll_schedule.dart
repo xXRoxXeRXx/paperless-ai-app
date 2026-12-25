@@ -39,6 +39,12 @@ final networkCheckScheduleProvider = Provider<PollScheduleFactory>(
   (ref) => LifecyclePollSchedule.new,
 );
 
+/// How the upload queue schedules another try at saving what could not be
+/// saved. Tests override it to decide when it is due.
+final saveRetryScheduleProvider = Provider<PollScheduleFactory>(
+  (ref) => LifecyclePollSchedule.new,
+);
+
 /// A [PollSchedule] on a [Timer], following the app's lifecycle.
 class LifecyclePollSchedule implements PollSchedule {
   LifecyclePollSchedule({

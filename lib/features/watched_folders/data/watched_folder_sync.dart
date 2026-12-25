@@ -150,23 +150,35 @@ class WatchedFolderSync {
   ///
   /// Throws [FolderNotReachable] when the folder cannot be read: it is not
   /// watched then, as the files already in it could not be told from new
-  /// ones later, and the access to it is given up.
+  /// ones later. Whenever adding fails, the access to the folder is given up
+  /// unless it was stored before the failure.
   Future<WatchedFolder> add(
     PickedFolder folder, {
     required bool uploadExisting,
     DeviceTag? deviceTag,
-  }) => _exclusive(() async {
+  }) async {
+    try {
+      return await _exclusive(
+        () =>
+            _add(folder, uploadExisting: uploadExisting, deviceTag: deviceTag),
+      );
+    } on Object {
+      // Keeps the access while a Watched Folder uses it.
+      await _releaseFolder(folder.uri);
+      rethrow;
+    }
+  }
+
+  Future<WatchedFolder> _add(
+    PickedFolder folder, {
+    required bool uploadExisting,
+    required DeviceTag? deviceTag,
+  }) async {
     final state = await _store.read();
     final existing = state.folders.where((f) => f.uri == folder.uri);
     if (existing.isNotEmpty) return existing.first;
 
-    final List<FolderEntry> entries;
-    try {
-      entries = await _listPicked(folder);
-    } on FolderNotReachable {
-      await _releaseFolder(folder.uri);
-      rethrow;
-    }
+    final entries = await _listPicked(folder);
     final added = WatchedFolder(
       id: _newId(state),
       uri: folder.uri,
@@ -190,7 +202,7 @@ class WatchedFolderSync {
       await _setAside(added, entries);
     }
     return (await _store.read()).byId(added.id) ?? added;
-  });
+  }
 
   /// Stops watching the folder [folderId] and forgets its path cache. Its
   /// files already in the queue are still sent, on the networks it allowed
