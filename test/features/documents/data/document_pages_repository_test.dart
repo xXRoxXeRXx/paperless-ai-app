@@ -589,6 +589,20 @@ void main() {
       expect(loaded.file.bytes, FakeNgxInstance.fileBytes(1));
     });
 
+    test('reads the file and thumbnail again into the cache', () async {
+      cache.entries[DocumentBinaryCache.fileKey(1)] = FakeInstance.avatarBytes;
+      cache.entries[DocumentBinaryCache.thumbnailKey(1)] =
+          FakeInstance.avatarBytes;
+
+      final file = await repository().refreshFiles(1);
+
+      expect(file, FakeNgxInstance.fileBytes(1));
+      expect(cache.entries, {
+        DocumentBinaryCache.fileKey(1): FakeNgxInstance.fileBytes(1),
+        DocumentBinaryCache.thumbnailKey(1): FakeNgxInstance.thumbnailBytes(1),
+      });
+    });
+
     test('3.x: a failed task is told', () async {
       connect(version: '3.0.0');
       await client.getJson('/api/documents/1/');

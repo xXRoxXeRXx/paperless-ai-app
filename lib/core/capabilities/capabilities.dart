@@ -274,16 +274,19 @@ class Capabilities {
     final tagRights = rights('tag');
     final correspondentRights = rights('correspondent');
     final documentTypeRights = rights('documenttype');
-    // Paperless-ngx 3.x checks the Document permissions for notes, too.
-    final v3 = switch (profile.version) {
-      final version? => isVersionAtLeast(version, '3.0.0'),
+    final notesNeedDocumentPermissions = switch (profile.version) {
+      final version? => isVersionAtLeast(
+        version,
+        paperlessNgxNotesNeedDocumentPermissionsVersion,
+      ),
       null => false,
     };
     final readNotes =
         profile.notesEnabled &&
         may(ngxViewNotePermission) &&
-        (!v3 || may(ngxViewDocumentPermission));
-    final changeForNotes = !v3 || may(ngxChangeDocumentPermission);
+        (!notesNeedDocumentPermissions || may(ngxViewDocumentPermission));
+    final changeForNotes =
+        !notesNeedDocumentPermissions || may(ngxChangeDocumentPermission);
     const unsupported = Access.unsupportedByInstanceType;
     const type = InstanceType.paperlessNgx;
     assert(!type.hasCalendar);
@@ -658,7 +661,8 @@ class Capabilities {
   /// Paperless-ngx 2.x. Paperless-AI and Paperless-ngx 3.x keep the
   /// version before.
   bool get pageEditReplacesOriginal =>
-      !_isPaperlessAi && !_versionAtLeast('3.0.0');
+      !_isPaperlessAi &&
+      !_versionAtLeast(paperlessNgxPageEditKeepsOriginalVersion);
 
   /// Whether several Documents may be edited at once: some Document may
   /// be edited.

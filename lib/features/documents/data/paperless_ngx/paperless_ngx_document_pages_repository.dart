@@ -230,30 +230,14 @@ class PaperlessNgxDocumentPagesRepository implements DocumentPagesRepository {
 
   /// `GET /api/documents/<id>/download/` and `/thumb/` into the cache.
   @override
-  Future<Uint8List?> refreshFiles(int documentId) async {
-    await _cache.removeDocumentBinaries(documentId);
-    final Uint8List file;
-    try {
-      file = (await _client.getBinary('/api/documents/$documentId/download/'))
-          .bytes;
-      await _cache.write(DocumentBinaryCache.fileKey(documentId), file);
-    } on Object {
-      // Read again when next opened.
-      return null;
-    }
-    try {
-      final thumb = await _client.getBinary(
-        '/api/documents/$documentId/thumb/',
+  Future<Uint8List?> refreshFiles(int documentId) =>
+      _cache.refreshDocumentBinaries(
+        documentId,
+        fetchFile: () =>
+            _client.getBinary('/api/documents/$documentId/download/'),
+        fetchThumbnail: () =>
+            _client.getBinary('/api/documents/$documentId/thumb/'),
       );
-      await _cache.write(
-        DocumentBinaryCache.thumbnailKey(documentId),
-        thumb.bytes,
-      );
-    } on Object {
-      // Read again when next shown.
-    }
-    return file;
-  }
 
   /// `original_checksum` and `archive_checksum` of the Document's metadata
   /// (on 3.x of its newest version); no archive one without an archived

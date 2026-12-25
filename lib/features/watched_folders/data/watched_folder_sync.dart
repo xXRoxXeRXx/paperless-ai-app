@@ -208,14 +208,7 @@ class WatchedFolderSync {
   /// Lets the folder [folderId] upload on metered networks, such as
   /// mobile data, or keeps it to unmetered ones.
   Future<void> setAllowMetered(String folderId, {required bool allow}) =>
-      _store.update(
-        (state) => state.copyWith(
-          folders: [
-            for (final f in state.folders)
-              f.id == folderId ? f.copyWith(allowMetered: allow) : f,
-          ],
-        ),
-      );
+      _updateFolder(folderId, (f) => f.copyWith(allowMetered: allow));
 
   /// Sets the tag the uploads from the folder [folderId] carry, or switches
   /// it off with null. Files waiting to be sent carry the tag it has when

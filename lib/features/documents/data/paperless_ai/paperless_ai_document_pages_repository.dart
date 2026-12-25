@@ -198,25 +198,11 @@ class PaperlessAiDocumentPagesRepository implements DocumentPagesRepository {
 
   /// `GET /api/documents/<id>/file` and `/thumb` into the cache.
   @override
-  Future<Uint8List?> refreshFiles(int documentId) async {
-    await _cache.removeDocumentBinaries(documentId);
-    final Uint8List file;
-    try {
-      file = (await _client.getBinary('/api/documents/$documentId/file')).bytes;
-      await _cache.write(DocumentBinaryCache.fileKey(documentId), file);
-    } on Object {
-      // Read again when next opened.
-      return null;
-    }
-    try {
-      final thumb = await _client.getBinary('/api/documents/$documentId/thumb');
-      await _cache.write(
-        DocumentBinaryCache.thumbnailKey(documentId),
-        thumb.bytes,
+  Future<Uint8List?> refreshFiles(int documentId) =>
+      _cache.refreshDocumentBinaries(
+        documentId,
+        fetchFile: () => _client.getBinary('/api/documents/$documentId/file'),
+        fetchThumbnail: () =>
+            _client.getBinary('/api/documents/$documentId/thumb'),
       );
-    } on Object {
-      // Read again when next shown.
-    }
-    return file;
-  }
 }

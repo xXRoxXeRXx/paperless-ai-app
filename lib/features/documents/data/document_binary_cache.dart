@@ -19,6 +19,32 @@ extension DocumentBinaryCache on AppCache {
     await remove(thumbnailKey(id));
   }
 
+  /// Reads the file and thumbnail of Document [id] again from the Instance
+  /// into the cache, in place of the old ones. Returns the file, or null
+  /// when it could not be read or kept; what is missing then is read again
+  /// when next opened or shown. Never fails for a failed fetch.
+  Future<Uint8List?> refreshDocumentBinaries(
+    int id, {
+    required Future<InstanceBinary> Function() fetchFile,
+    required Future<InstanceBinary> Function() fetchThumbnail,
+  }) async {
+    await removeDocumentBinaries(id);
+    final Uint8List file;
+    try {
+      file = (await fetchFile()).bytes;
+      await write(fileKey(id), file);
+    } on Object {
+      // Read again when next opened.
+      return null;
+    }
+    try {
+      await write(thumbnailKey(id), (await fetchThumbnail()).bytes);
+    } on Object {
+      // Read again when next shown.
+    }
+    return file;
+  }
+
   /// Keeps [bytes], just read from the Instance, as the file of Document
   /// [id]. When another file was cached, its thumbnail goes too, to be
   /// read again when next shown. Never fails: a full or broken storage must
