@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderBase;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show VoidCallback;
 import 'package:paperless_ai/app/app_messenger.dart';
@@ -291,6 +292,97 @@ void main() {
       'merge-1',
       () => !container.read(documentMergeProvider('a1')),
     );
+  });
+
+  /// Signs out of a1 after the app waited for it in b2, and expects that
+  /// [following] is not kept any more and nothing is told.
+  Future<void> signOutAfterWaiting(
+    ProviderBase<Object?> following,
+    String task,
+  ) async {
+    await switchAccount();
+    await letChecksRun();
+    expect(container.read(following.exists), isTrue);
+
+    await switchBack();
+    await container.read(connectionControllerProvider.notifier).disconnect();
+    await container.read(pinnedDocumentsProvider.future);
+    instance.finishTask(task);
+    await until(() => !container.read(following.exists));
+    expectOtherAccountUntouched();
+  }
+
+  test('a page edit is no longer followed once its Account is signed '
+      'out', () async {
+    await container.read(documentPageEditProvider(_a1).notifier).save(const [
+      PageEdit(1, rotate: 90),
+    ]);
+    await signOutAfterWaiting(documentPageEditProvider(_a1), 'edit-1');
+  });
+
+  test(
+    'a split is no longer followed once its Account is signed out',
+    () async {
+      await container.read(documentPageEditProvider(_a1).notifier).split(const [
+        [PageEdit(1)],
+        [PageEdit(2)],
+      ], deleteOriginal: true);
+      await signOutAfterWaiting(documentPageEditProvider(_a1), 'edit-1');
+    },
+  );
+
+  test(
+    'a merge is no longer followed once its Account is signed out',
+    () async {
+      await container.read(documentMergeProvider('a1').notifier).merge([
+        1,
+        2,
+      ], deleteOriginals: true);
+      await signOutAfterWaiting(documentMergeProvider('a1'), 'merge-1');
+    },
+  );
+
+  group('untilAccountActive', () {
+    late Ref ref;
+
+    setUp(() {
+      final probe = Provider<Ref>((ref) => ref);
+      ref = container.read(probe);
+    });
+
+    ConnectionController connection() =>
+        container.read(connectionControllerProvider.notifier);
+
+    test('waits while another Account is active', () async {
+      await switchAccount();
+      bool? result;
+      unawaited(untilAccountActive(ref, 'a1').then((r) => result = r));
+      await pumpEventQueue();
+      expect(result, isNull);
+
+      await switchBack();
+      await pumpEventQueue();
+      expect(result, isTrue);
+    });
+
+    test('ends when the Account is signed out meanwhile', () async {
+      await switchAccount();
+      final waiting = untilAccountActive(ref, 'a1');
+      final b2 = account('b2', _otherToken);
+      connection().state = AsyncData(Connected(account: b2, accounts: [b2]));
+      expect(await waiting, isFalse);
+    });
+
+    test('ends at once when the Account is signed out already', () async {
+      await connection().disconnect();
+      expect(await untilAccountActive(ref, 'a1'), isFalse);
+    });
+
+    test('ends when the last Account is signed out, also one from before '
+        'there were several', () async {
+      connection().state = const AsyncData(Disconnected());
+      expect(await untilAccountActive(ref, Account.legacyId), isFalse);
+    });
   });
 
   test('without an Account switch the end of a page edit is told and '

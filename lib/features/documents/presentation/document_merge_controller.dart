@@ -45,7 +45,8 @@ final class MergeFailed extends MergeOutcome {
 /// Merges selected Documents into one and follows the Instance until it is
 /// done. The state says whether a merge is under way; kept while it
 /// follows one, so the outcome is told wherever the user is; while another
-/// Account is active, once the user returns.
+/// Account is active, once the user returns. Signing out of the Account
+/// ends it.
 class DocumentMergeController extends Notifier<bool> {
   DocumentMergeController(this.account);
 

@@ -158,33 +158,49 @@ final pageEditLostCheckIntervalProvider = Provider<Duration>(
 const pageEditLostMaxChecks = 30;
 
 /// Completes with true once [account] is the active one, at once when it
-/// is already; with false once [ref] is gone. Until then the ids and the
-/// repository of a task started in [account] mean nothing here.
+/// is already; with false once it is signed out, as it never becomes active
+/// again then, or [ref] is gone. Until then the ids and the repository of a
+/// task started in [account] mean nothing here.
 Future<bool> untilAccountActive(Ref ref, String account) async {
   if (!ref.mounted) return false;
-  if (ref.read(activeAccountIdProvider) == account) return true;
-  final active = Completer<bool>();
+  // Not [activeAccountIdProvider]: while disconnected that is the legacy
+  // id, which [account] may have had.
+  bool? resultFor(ConnectionStatus? status) => switch (status) {
+    Connected(account: final active) when active.id == account => true,
+    Connected(:final accounts) when accounts.any((a) => a.id == account) =>
+      null,
+    Connected() || Disconnected() => false,
+    // Still loading.
+    null => null,
+  };
+  final now = resultFor(ref.read(connectionControllerProvider).value);
+  if (now != null) return now;
+  final ended = Completer<bool>();
   void complete(bool value) {
-    if (!active.isCompleted) active.complete(value);
+    if (!ended.isCompleted) ended.complete(value);
   }
 
   // Not [Ref.listen]: that pauses while nobody shows the provider of [ref].
-  final subscription = ref.container.listen(activeAccountIdProvider, (_, now) {
-    if (now == account) complete(true);
+  final subscription = ref.container.listen(connectionControllerProvider, (
+    _,
+    connection,
+  ) {
+    if (resultFor(connection.value) case final result?) complete(result);
   });
   final removeListener = ref.onDispose(() => complete(false));
-  final result = await active.future;
+  final result = await ended.future;
   subscription.close();
-  if (result) removeListener();
-  return result && ref.mounted;
+  if (!ref.mounted) return false;
+  removeListener();
+  return result;
 }
 
 /// How [queued] on Document [documentId] of [account] ended, checked every
 /// [pageEditCheckIntervalProvider] for at most [pageEditMaxChecks] times
-/// ([PageEditRunning] when it had not ended by then); null once [ref] is
-/// gone. Pauses while another Account is active and goes on when the user
-/// returns, so it always ends in [account]. A failed check goes to
-/// [onCheckFailed] and is checked again.
+/// ([PageEditRunning] when it had not ended by then); null once [account] is
+/// signed out or [ref] is gone. Pauses while another Account is active and
+/// goes on when the user returns, so it always ends in [account]. A failed
+/// check goes to [onCheckFailed] and is checked again.
 ///
 /// After each check that did not end it, [giveUp] is asked whether to stop
 /// checking; `listed` is false when the Instance answered that it does not
@@ -232,7 +248,7 @@ typedef AccountDocument = ({String account, int id});
 /// Document holds them and undoes an edit (Paperless-AI). Kept while it
 /// follows an edit, even after the editor and the Document closed, so the
 /// outcome is told wherever the user is; while another Account is active,
-/// once the user returns.
+/// once the user returns. Signing out of the Account ends it.
 class DocumentPageEditController extends Notifier<PageEditPhase> {
   DocumentPageEditController(AccountDocument document)
     : account = document.account,
@@ -528,7 +544,8 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
   }
 
   /// [_showEdited] for an edit that was followed: done again when the user
-  /// returns after an Account switch cut it off. False once disposed.
+  /// returns after an Account switch cut it off. False once [account] is
+  /// signed out or this is disposed.
   Future<bool> _showFollowed() async {
     while (await untilAccountActive(ref, account)) {
       final repository = ref.read(documentPagesRepositoryProvider);
