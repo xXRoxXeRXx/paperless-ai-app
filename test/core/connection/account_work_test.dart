@@ -162,20 +162,40 @@ void main() {
     expect(stores.cacheOf('a1').entries, isEmpty);
   });
 
-  test('a write that waits for the lock is dropped once the Account is '
+  test('a write that waits for another one is dropped once the Account is '
       'signed out', () async {
+    final work = await started();
+    final gate = Completer<void>();
+    final first = work.writeLocal(() => gate.future);
+    // Sign-out takes the Account off the device while this one waits.
+    final signingOut = signOut();
+    await pumpEventQueue();
+    final second = writeChat(work);
+    gate.complete();
+    await Future.wait([first, signingOut]);
+
+    expect(await second, isFalse);
+    expect(stores.historyOf('a1').records, isEmpty);
+  });
+
+  test('neither a write nor signing out keeps the data of the app waiting '
+      'for a background run', () async {
     final work = await started();
     final background = Completer<void>();
     final staging = locks.hold(accountDataLock('a1'), () => background.future);
-    final writing = writeChat(work);
 
+    expect(await writeChat(work), isTrue);
+    await stores.cacheOf('a1').write('file', Uint8List(1));
     final signingOut = signOut();
     await pumpEventQueue();
+
+    expect(stores.historyOf('a1').records, isEmpty);
+    expect(stores.cacheOf('a1').entries, isEmpty);
+    // What the run writes is deleted once it is done.
+    expect(stores.uploadStagingOf('a1').clears, 0);
     background.complete();
     await Future.wait([staging, signingOut]);
-
-    expect(await writing, isFalse);
-    expect(stores.historyOf('a1').records, isEmpty);
+    expect(stores.uploadStagingOf('a1').clears, 1);
   });
 
   test('without a connection it is never active and writes nothing', () async {

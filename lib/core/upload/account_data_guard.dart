@@ -1,3 +1,5 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../background/app_locks.dart';
 import '../credentials/account.dart';
 import 'upload_queue_store.dart';
@@ -6,8 +8,18 @@ import 'watched_folder_store.dart';
 /// The lock held while one Account's data on the device is written by the
 /// background run or an `AccountWork`, or deleted on sign-out (see
 /// [AccountDataGuard]).
+///
+/// Held in the locks shared with the background run for the data that run
+/// writes (upload queue, staged files, Watched Folders), and in
+/// [appDataLocksProvider] for what only the app writes.
 String accountDataLock(String accountId) =>
     accountScoped('account-data', accountId);
+
+/// The locks for the data only the app itself writes: chats, pinned
+/// Documents, cached files and so on. They hold within the app only, so
+/// neither the user nor a sign-out waits for a background run that stages a
+/// large file or was killed, and they need no file on a full device.
+final appDataLocksProvider = Provider<AppLocks>((ref) => InProcessAppLocks());
 
 /// A write of the background run found its Account signed out: nothing
 /// was written.

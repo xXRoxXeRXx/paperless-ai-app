@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart' show VoidCallback;
 import 'package:paperless_ai/app/app_messenger.dart';
 import 'package:paperless_ai/core/background/app_locks.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
+import 'package:paperless_ai/core/connection/connection_value.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/pinned_documents/pinned_documents_store.dart';
@@ -129,7 +130,6 @@ void main() {
       container.read(documentSelectionProvider.notifier).open(2);
 
       final outcome = await container.read(documentDeleterProvider).delete(2);
-      await pumpEventQueue();
 
       expect(outcome, isA<DocumentDeleted>());
       expect(deleteRequests(), ['/api/documents/2']);
@@ -193,7 +193,6 @@ void main() {
         2,
         3,
       ]);
-      await pumpEventQueue();
 
       expect(deleteRequests(), [
         '/api/documents/1',
@@ -481,6 +480,43 @@ void main() {
       expect(messenger.messages, hasLength(1));
     });
 
+    test('back while the list still loads, it never shows the Documents of '
+        'the other Account', () async {
+      final container = await twoAccounts();
+      final pending = container.read(documentDeleterProvider).deleteAll([1]);
+      await pumpEventQueue();
+      instance.documents = const [
+        FakeDocument(1, title: 'Of Bob'),
+        FakeDocument(9, title: 'Of Bob, too'),
+      ];
+      await switchTo(container, 'b2');
+      await container.read(documentListProvider.future);
+      expect(listedIds(container), [1, 9]);
+
+      // Anna's list is on its way when the delete is confirmed.
+      instance.documents = documents.sublist(1);
+      final page = Completer<void>();
+      instance.holdRequest = (r) =>
+          r.method == 'GET' && r.uri.path == '/api/documents'
+          ? page.future
+          : null;
+      final shown = <List<int>>[];
+      container.listen(documentListProvider, (_, list) {
+        if (list.currentValue case final loaded?) {
+          shown.add([for (final row in loaded.items) row.id]);
+        }
+      });
+      await switchTo(container, 'a1');
+      firstDelete.complete();
+      await pending;
+      await pumpEventQueue();
+      page.complete();
+      await pumpEventQueue();
+
+      expect(shown, isNotEmpty);
+      expect(shown, everyElement([2, 3]));
+    });
+
     test('nothing is told or written once the Account is signed out', () async {
       final container = await twoAccounts();
       final pending = container.read(documentDeleterProvider).deleteAll([1, 2]);
@@ -512,12 +548,10 @@ void main() {
 
       expect(result.allSucceeded, isTrue);
       expect(listedIds(container), [3]);
-      expect(stores.pinnedDocumentsOf('a1').entries.keys, [1, 2]);
-      staging.complete();
-      await run;
-      await pumpEventQueue();
       expect(stores.pinnedDocumentsOf('a1').entries, isEmpty);
       expect(stores.historyOf('a1').records, isEmpty);
+      staging.complete();
+      await run;
     });
   });
 }

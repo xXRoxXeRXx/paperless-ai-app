@@ -128,7 +128,14 @@ abstract class CursorListController<T>
   /// Removes the loaded items that match [test] in place, such as one
   /// deleted on the Instance. A page loading meanwhile does not bring
   /// them back.
+  ///
+  /// While the list loads again because its source changed, the items still
+  /// shown may be those of another Account: it then loads once more instead.
   void removeWhere(bool Function(T item) test) {
+    if (state.isReloading) {
+      ref.invalidateSelf();
+      return;
+    }
     final current = state.value;
     if (current == null) return;
     state = AsyncData(

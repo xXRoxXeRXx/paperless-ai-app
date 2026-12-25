@@ -54,14 +54,20 @@ class ChatHistoryController extends AsyncNotifier<List<SavedChat>> {
     if (accountId == null) return Future.value();
     final store = ref.read(chatHistoryStoreForAccountProvider(accountId));
     bool current() => ref.mounted && started.isActive;
-    return _after(() async {
-      if (current()) {
-        final chats = await future;
-        if (current()) {
-          state = AsyncData([...chats.where((c) => c.key != key)]);
-        }
+    Future<void> hide() async {
+      if (!current()) return;
+      final chats = await future;
+      if (current() && chats.any((c) => c.key == key)) {
+        state = AsyncData([...chats.where((c) => c.key != key)]);
       }
+    }
+
+    return _after(() async {
+      await hide();
       await started.writeLocal(() => store.delete(key.id));
+      // The user may have come back to the Account before it was deleted,
+      // so the list was loaded with it.
+      await hide();
     });
   }
 

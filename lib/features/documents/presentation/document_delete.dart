@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/app_messenger.dart';
@@ -93,8 +91,7 @@ class DocumentDeleter {
   /// Deletes each Document in [ids] best-effort: every Document that
   /// succeeds is removed from the views right away, failures do not stop the
   /// remaining deletions, and the aggregate views are invalidated once at
-  /// the end. The Document Chats and pins are deleted in the background, as
-  /// that can wait for a background run.
+  /// the end.
   Future<BatchDeleteResult> deleteAll(List<int> ids) async {
     final work = AccountWork.start(_ref);
     final repository = work.read(documentsRepositoryProvider);
@@ -109,7 +106,6 @@ class DocumentDeleter {
     final unknown = <int>[];
     final notAttempted = <int>[];
     Object? lastError;
-    var forgotten = Future<void>.value();
     final batch = _ref.read(documentInvalidationProvider).removalBatch();
     for (final id in ids) {
       if (work.isCutOff) {
@@ -126,9 +122,8 @@ class DocumentDeleter {
       }
       deleted.add(id);
       if (work.isActive) batch.removed(id);
-      forgotten = forgotten.then((_) => _forget(id, work));
+      await _forget(id, work);
     }
-    unawaited(forgotten);
     if (work.isActive) batch.finish();
     final result = BatchDeleteResult(
       deleted: deleted,

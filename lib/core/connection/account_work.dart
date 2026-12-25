@@ -37,7 +37,7 @@ class AccountWork {
       container,
       accountId: _activeAccountId(container),
       connection: container.read(instanceConnectionProvider),
-      locks: container.read(appLocksProvider),
+      locks: container.read(appDataLocksProvider),
     );
   }
 
@@ -107,9 +107,9 @@ class AccountWork {
   /// the Account is signed out.
   ///
   /// Holds [accountDataLock], as sign-out does while it clears the Account's
-  /// data, so nothing written here outlives the Account. The background run
-  /// may hold the lock for as long as it stages a file: do not keep the user
-  /// waiting for this.
+  /// data, so nothing written here outlives the Account. That is the lock of
+  /// [appDataLocksProvider]: only for stores the background run does not
+  /// write, so never for the upload queue, staged files or Watched Folders.
   Future<bool> writeLocal(Future<void> Function() write) async {
     final id = accountId;
     if (id == null) return false;

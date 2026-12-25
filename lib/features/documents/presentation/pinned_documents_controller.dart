@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/clock/now.dart';
 import '../../../core/connection/account_work.dart';
-import '../../../core/connection/connection_value.dart';
 import '../../../core/pinned_documents/pinned_documents_store.dart';
 import '../data/documents_repository.dart';
 
@@ -117,12 +116,17 @@ class PinnedDocumentsController extends AsyncNotifier<List<PinnedDocument>> {
     final store = ref.read(pinnedDocumentsStoreForAccountProvider(accountId));
     await started.writeLocal(() => store.remove(documentId));
     if (!ref.mounted || !started.isActive) return;
-    // Not [AsyncValue.value]: just after an Account switch that may still
-    // be the list of the Account left.
-    final current = state.currentValue;
-    if (current == null) return _showEntriesOf(store, started);
+    final List<PinnedDocument> entries;
+    try {
+      // Not [AsyncValue.value]: just after an Account switch that may still
+      // be the list of the Account left.
+      entries = await future;
+    } on Object {
+      return;
+    }
+    if (!ref.mounted || !started.isActive) return;
     state = AsyncData([
-      for (final existing in current)
+      for (final existing in entries)
         if (existing.documentId != documentId) existing,
     ]);
   }

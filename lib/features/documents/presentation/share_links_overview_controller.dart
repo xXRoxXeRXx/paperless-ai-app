@@ -57,12 +57,7 @@ class ShareLinksOverviewController extends CursorListController<ShareLink> {
     if (repository == null) throw StateError('Not connected');
     await work.send(() => repository.revokeShareLink(link.id));
     if (!ref.mounted || !work.isActive) return;
-    if (state.isReloading) {
-      // Still showing the links from before an Account switch.
-      ref.invalidateSelf();
-    } else {
-      removeWhere((item) => item.id == link.id);
-    }
+    removeWhere((item) => item.id == link.id);
     ref.invalidate(shareLinksProvider(link.documentId));
   }
 }

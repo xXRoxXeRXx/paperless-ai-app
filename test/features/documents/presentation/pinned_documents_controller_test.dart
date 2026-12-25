@@ -128,7 +128,6 @@ void main() {
 
     final outcome = await container.read(documentDeleterProvider).delete(12);
     expect(outcome, isA<DocumentDeleted>());
-    await pumpEventQueue();
     expect(container.read(isDocumentPinnedProvider(12)), isFalse);
     expect(pinnedStore.entries, isEmpty);
     expect(pinnedStore.files, isEmpty);

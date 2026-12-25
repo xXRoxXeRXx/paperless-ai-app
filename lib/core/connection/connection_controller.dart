@@ -92,7 +92,10 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
   /// it then writes nothing back once its data is deleted (see
   /// [AccountDataGuard]).
   Future<void> _clearAccountData(String accountId) async {
-    await ref.read(appLocksProvider).hold(accountDataLock(accountId), () async {
+    final lock = accountDataLock(accountId);
+    // First what only the app writes: that does not wait for a background
+    // run, so it is gone even if the app is closed meanwhile.
+    await ref.read(appDataLocksProvider).hold(lock, () async {
       await ref.read(appCacheForAccountProvider(accountId)).clear();
       await ref.read(chatHistoryStoreForAccountProvider(accountId)).clear();
       await ref.read(pinnedDocumentsStoreForAccountProvider(accountId)).clear();
@@ -101,6 +104,8 @@ class ConnectionController extends AsyncNotifier<ConnectionStatus> {
       await ref
           .read(pendingPageEditsStoreForAccountProvider(accountId))
           .clear();
+    });
+    await ref.read(appLocksProvider).hold(lock, () async {
       await ref.read(uploadQueueStoreForAccountProvider(accountId)).clear();
       await ref.read(uploadStagingStoreForAccountProvider(accountId)).clear();
       await _clearWatchedFolders(accountId);

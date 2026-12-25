@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/connection/account_work.dart';
@@ -89,8 +87,7 @@ class TrashController extends AsyncNotifier<TrashPage> {
     return _runAction(
       call,
       onSucceeded: (invalidation, ids) => invalidation.documentsPurged(ids),
-      // In the background, as it can wait for a background run.
-      onConfirmed: (ids, work) => unawaited(_forgetChats(chats, ids, work)),
+      onConfirmed: (ids, work) => _forgetChats(chats, ids, work),
     );
   }
 
@@ -117,7 +114,7 @@ class TrashController extends AsyncNotifier<TrashPage> {
     Future<TrashActionResult> Function(TrashRepository repo) call, {
     required void Function(DocumentInvalidation invalidation, List<int> ids)
     onSucceeded,
-    void Function(List<int> ids, AccountWork work)? onConfirmed,
+    Future<void> Function(List<int> ids, AccountWork work)? onConfirmed,
   }) async {
     final work = AccountWork.start(ref);
     final repository = work.read(trashRepositoryProvider);
@@ -133,11 +130,11 @@ class TrashController extends AsyncNotifier<TrashPage> {
       return TrashActionFailed(error);
     }
     if (result.succeeded.isNotEmpty) {
-      onConfirmed?.call(result.succeeded, work);
       if (ref.mounted && work.isActive) {
         _removeLocally(result.succeeded);
         onSucceeded(ref.read(documentInvalidationProvider), result.succeeded);
       }
+      await onConfirmed?.call(result.succeeded, work);
     }
     return work.isCutOff
         ? const TrashActionCutOff()

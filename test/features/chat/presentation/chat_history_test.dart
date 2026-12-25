@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/chat_history/chat_history_store.dart';
+import 'package:paperless_ai/core/connection/account_work.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/credential_store.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
@@ -517,6 +518,32 @@ void main() {
       expect(accountStores.historyOf(alex).records.keys, [chat.key.id]);
     });
 
+    test('a chat deleted after the switch is gone from the list when the user '
+        'comes back before the device forgot it', () async {
+      final container = await withSecondAccount();
+      final alex = activeAccountId(container);
+      final store = _BlockingDeleteChatHistoryStore();
+      accountStores.histories[alex] = store;
+      container.invalidate(chatHistoryStoreForAccountProvider(alex));
+      container.listen(chatHistoryProvider, (_, _) {});
+      final history = container.read(chatHistoryProvider.notifier);
+      await history.save(chat);
+      final work = container.read(Provider((ref) => AccountWork.start(ref)));
+      final connection = container.read(connectionControllerProvider.notifier);
+
+      await connection.switchAccount(Account.legacyId);
+      await container.read(chatHistoryProvider.future);
+      final deleting = history.delete(chat.key, work: work);
+      await pumpEventQueue();
+      await connection.switchAccount(alex);
+      expect(await container.read(chatHistoryProvider.future), hasLength(1));
+      store.gate.complete();
+      await deleting;
+
+      expect(store.records, isEmpty);
+      expect(container.read(chatHistoryProvider).value, isEmpty);
+    });
+
     test('a save that runs while the user signs out leaves nothing on the '
         'device', () async {
       final writeGate = Completer<void>();
@@ -625,5 +652,16 @@ class _BlockingReadChatHistoryStore extends FakeChatHistoryStore {
   Future<List<String>> readAll() async {
     await _readGate.future;
     return super.readAll();
+  }
+}
+
+/// A chat history whose [delete] waits for [gate].
+class _BlockingDeleteChatHistoryStore extends FakeChatHistoryStore {
+  final gate = Completer<void>();
+
+  @override
+  Future<void> delete(String id) async {
+    await gate.future;
+    await super.delete(id);
   }
 }
