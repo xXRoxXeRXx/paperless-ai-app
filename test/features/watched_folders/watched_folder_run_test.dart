@@ -462,6 +462,63 @@ void main() {
     expect((await queueOf(anna)).single.kind, PersistedUploadKind.waiting);
   });
 
+  test(
+    'when the network turns metered between two files, the files that '
+    'wait for an unmetered one stay queued and the others are sent',
+    () async {
+      await watch(anna, 'Scans', {
+        'One.pdf': '%PDF 1',
+        'Two.pdf': '%PDF 2',
+        'Three.pdf': '%PDF 3',
+      });
+      await watch(anna, 'Phone', {
+        'Photo.jpg': 'jpg mobile',
+      }, allowMetered: true);
+      await watch(ben, 'Receipts', {'Receipt.pdf': '%PDF ben wifi'});
+      // The device leaves Wi-Fi while the first file is sent.
+      instance.uploadOutcome = (_) {
+        deviceState.metered = true;
+        return FakeUploadOutcome.stored;
+      };
+
+      final result = await run();
+
+      expect(result.queued, 4);
+      expect(result.sent, 2);
+      expect(result.failed, 0);
+      expect(instance.uploads, hasLength(2));
+      expect(instance.uploads.first.fileName, isNot('Photo.jpg'));
+      expect(instance.uploads.last.fileName, 'Photo.jpg');
+      final held = (await queueOf(anna))
+          .where((i) => i.kind == PersistedUploadKind.waiting)
+          .toList();
+      expect(held.map((i) => i.origin?.folderId), ['scans', 'scans']);
+      expect(held.map((i) => i.failedRuns), everyElement(0));
+      expect(held.map((i) => i.stagedPath), everyElement(isNotNull));
+      // The files left out do not count as sent in the notification.
+      expect(notifications.uploadProgressShown.last.body, '2 of 2 files');
+      // The next Account's folder waits as well.
+      expect(
+        stores.watchedFoldersOf('ben').state.byId('receipts')!.lastSyncedAt,
+        isNull,
+      );
+
+      // Back on Wi-Fi, a later run sends them.
+      instance.uploadOutcome = (_) => FakeUploadOutcome.stored;
+      deviceState.metered = false;
+      final next = await run();
+
+      expect(next.sent, 3);
+      expect(instance.uploads.map((u) => u.fileName).toSet(), {
+        'One.pdf',
+        'Two.pdf',
+        'Three.pdf',
+        'Photo.jpg',
+        'Receipt.pdf',
+      });
+    },
+  );
+
   test('sends nothing while the app sends the Account\'s queue; the files '
       'wait for the app', () async {
     await watch(anna, 'Scans', {'Letter.pdf': '%PDF anna'});
@@ -563,7 +620,8 @@ void main() {
       locks: locks,
       signal: signal,
       now: clock.call,
-    ).send(metered: false, canTrack: true, deadline: clock.now);
+      isMetered: deviceState.isMeteredNetwork,
+    ).send(canTrack: true, deadline: clock.now);
 
     expect(result.left, 2);
     expect(result.sent, 0);

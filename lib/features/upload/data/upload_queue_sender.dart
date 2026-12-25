@@ -101,6 +101,7 @@ class UploadQueueSender {
     required this._locks,
     required this._signal,
     required this._now,
+    required this._isMetered,
     this._guard,
   });
 
@@ -117,14 +118,18 @@ class UploadQueueSender {
   final QueueChangeSignal _signal;
   final DateTime Function() _now;
 
+  /// Whether the network the device is on now is metered. Asked again
+  /// before each file: the device may leave Wi-Fi during a run.
+  final Future<bool> Function() _isMetered;
+
   /// The ids of the files waiting to be sent, left sending by a run that
-  /// ended early, or from a Watched Folder and failed. On a [metered]
-  /// network, files from a Watched Folder that waits for an unmetered one
+  /// ended early, or from a Watched Folder and failed. While the network is
+  /// metered, files from a Watched Folder that waits for an unmetered one
   /// are left out ([UploadNetworkRule]).
-  Future<List<String>> waiting({required bool metered}) async {
+  Future<List<String>> waiting() async {
     final rule = await UploadNetworkRule.read(
       _watchedFolders,
-      metered: metered,
+      metered: await _isMetered(),
     );
     return [
       for (final item in await _queue.read())
@@ -133,13 +138,14 @@ class UploadQueueSender {
   }
 
   /// Sends the files [waiting] gives, one after another, until none is
-  /// left or [deadline] passed; a file started is sent to its end.
+  /// left or [deadline] passed; a file started is sent to its end. A file
+  /// that [waiting] no longer gives when its turn comes, such as after the
+  /// network turned metered, stays in the queue as it is.
   /// [canTrack] says whether the Processing Status of a stored file can be
   /// followed (see `Capabilities.canTrackProcessing`). Each file goes to
   /// the upload Library kept on it, checked against [capabilities] (see
   /// [uploadToLibrary]).
   Future<UploadSendResult> send({
-    required bool metered,
     required bool canTrack,
     Capabilities? capabilities,
     DateTime? deadline,
@@ -148,7 +154,10 @@ class UploadQueueSender {
     final lease = await _locks.tryHold(uploadSendLock(_accountId));
     if (lease == null) return const UploadSendResult(busy: true);
     try {
-      final ids = await waiting(metered: metered);
+      final ids = await waiting();
+      // The files this call sends: those left out on the way are taken off.
+      var total = ids.length;
+      var done = 0;
       var sent = 0;
       var failed = 0;
       final failing = <FailingUpload>[];
@@ -163,13 +172,17 @@ class UploadQueueSender {
             unavailableLibraries: unavailable,
           );
         }
-        onProgress?.call(UploadSendProgress(sent: index, total: ids.length));
+        if (!(await waiting()).contains(id)) {
+          total--;
+          continue;
+        }
+        onProgress?.call(UploadSendProgress(sent: done, total: total));
         final outcome = await _sendOne(
           id,
           canTrack: canTrack,
           capabilities: capabilities,
           onProgress: (share) => onProgress?.call(
-            UploadSendProgress(sent: index, total: ids.length, current: share),
+            UploadSendProgress(sent: done, total: total, current: share),
           ),
           onFailing: failing.add,
           onLibraryUnavailable: unavailable.add,
@@ -181,8 +194,11 @@ class UploadQueueSender {
             failed++;
           case _SendOutcome.skipped:
         }
+        done++;
       }
-      onProgress?.call(UploadSendProgress(sent: ids.length, total: ids.length));
+      if (done > 0) {
+        onProgress?.call(UploadSendProgress(sent: done, total: total));
+      }
       return UploadSendResult(
         sent: sent,
         failed: failed,
@@ -238,11 +254,11 @@ class UploadQueueSender {
   /// files stay as they are. Returns those that have now failed in
   /// [UploadItem.failedRunsToNotify] runs in a row. Nothing while the app
   /// sends the queue itself.
-  Future<List<FailingUpload>> countUnreachable({required bool metered}) async {
+  Future<List<FailingUpload>> countUnreachable() async {
     final lease = await _locks.tryHold(uploadSendLock(_accountId));
     if (lease == null) return const [];
     try {
-      final ids = (await waiting(metered: metered)).toSet();
+      final ids = (await waiting()).toSet();
       final changed = [
         for (final item in await _queue.read())
           if (ids.contains(item.id) && item.origin != null)

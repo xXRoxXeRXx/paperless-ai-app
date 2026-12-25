@@ -57,7 +57,8 @@ class WatchedFolderRunResult {
 /// showing the upload progress as a notification.
 ///
 /// On a metered network it leaves out the folders, and their files, that
-/// wait for an unmetered one. It stops starting work at [budget]: the path
+/// wait for an unmetered one; it checks the network again for each Account
+/// and before each file. It stops starting work at [budget]: the path
 /// cache and the saved queue keep what is done, so the next run goes on
 /// from there.
 ///
@@ -82,7 +83,6 @@ class WatchedFolderRun {
   Future<WatchedFolderRunResult> run() async {
     final now = _read(nowProvider);
     final deadline = now().add(budget);
-    final metered = await _read(deviceStateProvider).isMeteredNetwork();
     final folders = await _read(readAllWatchedFoldersProvider)();
     final accounts = (await _read(credentialStoreProvider).read()).accounts;
     final notifications = _read(localNotificationsProvider);
@@ -100,6 +100,7 @@ class WatchedFolderRun {
             if (f.active) f,
         ];
         if (watched.isEmpty) continue;
+        final metered = await _read(deviceStateProvider).isMeteredNetwork();
         if (metered && !watched.any((f) => f.allowMetered)) continue;
         if (!now().isBefore(deadline)) {
           complete = false;
@@ -219,13 +220,14 @@ class WatchedFolderRun {
         locks: locks,
         signal: signal,
         now: now,
+        isMetered: _read(deviceStateProvider).isMeteredNetwork,
         guard: guard,
       );
       // Out of time: no further request to the Instance.
       if (!now().isBefore(deadline)) {
         return WatchedFolderRunResult(queued: synced.queued, complete: false);
       }
-      final waiting = await sender.waiting(metered: metered);
+      final waiting = await sender.waiting();
       // Nothing to send, and the Instance was not asked: no request.
       if (waiting.isEmpty && detected == null) {
         return WatchedFolderRunResult(
@@ -262,7 +264,7 @@ class WatchedFolderRun {
       // The Instance is out of reach: the files wait for the next run,
       // and the run counts as failed for each of them.
       if (accountCapabilities == null) {
-        failing.addAll(await sender.countUnreachable(metered: metered));
+        failing.addAll(await sender.countUnreachable());
         return WatchedFolderRunResult(queued: synced.queued, complete: false);
       }
       if (waiting.isEmpty) {
@@ -273,7 +275,6 @@ class WatchedFolderRun {
       }
       final canTrack = accountCapabilities.canTrackProcessing;
       final result = await sender.send(
-        metered: metered,
         canTrack: canTrack,
         capabilities: accountCapabilities,
         deadline: deadline,
