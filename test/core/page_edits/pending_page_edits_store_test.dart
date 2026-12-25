@@ -35,6 +35,16 @@ void main() {
     expect(await other.read(), isEmpty);
   });
 
+  test('keeps when an edit was sent; edits of earlier versions have no '
+      'time', () async {
+    final edit = first.withSince(DateTime(2026, 12, 25, 10));
+    await store.add(edit);
+    expect(await store.read(), [edit]);
+
+    preferences.values[store.key] = '[{"documentId":1,"taskId":"t1"}]';
+    expect(await store.read(), const [first]);
+  });
+
   test('ignores what it cannot read', () async {
     preferences.values[store.key] = 'not json';
     expect(await store.read(), isEmpty);

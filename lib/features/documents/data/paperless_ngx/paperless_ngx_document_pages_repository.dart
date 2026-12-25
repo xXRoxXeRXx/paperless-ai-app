@@ -210,8 +210,7 @@ class PaperlessNgxDocumentPagesRepository implements DocumentPagesRepository {
         {'results': final List list} => list,
         _ => throw const NotPaperlessAiError(),
       };
-      // Not listed yet: the queue has not taken it.
-      if (tasks.isEmpty) return const PageEditRunning();
+      if (tasks.isEmpty) return const PageEditRunning(listed: false);
       return parsePaperlessNgxPageEditTask(tasks.first);
     }
     if (queued.archiveChecksum case final before?) {

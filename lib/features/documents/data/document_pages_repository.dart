@@ -148,7 +148,11 @@ sealed class PageEditProgress {
 
 /// Still being processed.
 final class PageEditRunning extends PageEditProgress {
-  const PageEditRunning();
+  const PageEditRunning({this.listed = true});
+
+  /// False when the Instance does not list the task: its queue has not
+  /// taken it yet, or the task is gone for good.
+  final bool listed;
 }
 
 /// The Document holds the edited pages.

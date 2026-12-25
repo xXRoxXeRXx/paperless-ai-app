@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/app_messenger.dart';
+import '../../../core/clock/now.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/logging/app_log.dart';
@@ -132,9 +133,19 @@ final pageEditCheckIntervalProvider = Provider<Duration>(
   (ref) => const Duration(seconds: 2),
 );
 
-/// After this many checks the app stops waiting for the Instance and shows
-/// the Document as it is then (about five minutes at the usual interval).
+/// After this many checks the app stops waiting for the Instance (about five
+/// minutes at the usual interval). A page edit is followed again on the next
+/// start or Account switch.
 const pageEditMaxChecks = 150;
+
+/// An edit the Instance still works on this long after it was sent is given
+/// up: its task got stuck there.
+const pageEditGiveUpAfter = Duration(days: 7);
+
+/// An edit whose task the Instance does not list, or whose Document or task
+/// it no longer shows the user, is given up this long after it was sent. Its
+/// queue lists a new task much sooner.
+const pageEditGiveUpUnlistedAfter = Duration(hours: 1);
 
 /// How long to wait between two checks whether a Document changed after
 /// all, once the answer to an edit was lost.
@@ -174,12 +185,17 @@ Future<bool> untilAccountActive(Ref ref, String account) async {
 /// gone. Pauses while another Account is active and goes on when the user
 /// returns, so it always ends in [account]. A failed check goes to
 /// [onCheckFailed] and is checked again.
+///
+/// After each check that did not end it, [giveUp] is asked whether to stop
+/// checking; `listed` is false when the Instance answered that it does not
+/// know the task or the Document.
 Future<PageEditProgress?> checkPageTaskUntilDone(
   Ref ref,
   String account,
   int documentId,
   PageEditQueued queued, {
   required void Function(Object error) onCheckFailed,
+  bool Function({required bool listed})? giveUp,
 }) async {
   final interval = ref.read(pageEditCheckIntervalProvider);
   PageEditProgress progress = const PageEditRunning();
@@ -195,9 +211,15 @@ Future<PageEditProgress?> checkPageTaskUntilDone(
       if (!ref.mounted) return null;
       // A failed check is not a failed edit: check again.
       onCheckFailed(error);
+      final gone = error is NotFoundError || error is ForbiddenError;
+      if (giveUp?.call(listed: !gone) ?? false) break;
       continue;
     }
-    if (progress is! PageEditRunning) break;
+    if (progress case PageEditRunning(:final listed)) {
+      if (giveUp?.call(listed: listed) ?? false) break;
+    } else {
+      break;
+    }
   }
   return await untilAccountActive(ref, account) ? progress : null;
 }
@@ -273,17 +295,19 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
       case final PageEditQueued queued:
         state = PageEditPhase.processing;
         // Kept for a restart before the Instance is done.
+        final since = ref.read(nowProvider)();
         await _pending(
           (store) => store.add(
             PendingPageEdit(
               documentId: documentId,
               taskId: queued.taskId,
               archiveChecksum: queued.archiveChecksum,
+              since: since,
             ),
           ),
         );
         if (ref.mounted) {
-          unawaited(_follow(queued).whenComplete(keep.close));
+          unawaited(_follow(queued, since: since).whenComplete(keep.close));
         }
         return const PageEditSaveQueued();
     }
@@ -404,12 +428,20 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
     final keep = ref.keepAlive();
     _edits++;
     state = PageEditPhase.processing;
-    await _follow(
-      PageEditQueued(
-        taskId: edit.taskId,
-        archiveChecksum: edit.archiveChecksum,
-      ),
-    ).whenComplete(keep.close);
+    final since = edit.since ?? ref.read(nowProvider)();
+    if (edit.since == null) {
+      await _pending((store) => store.add(edit.withSince(since)));
+    }
+    if (ref.mounted) {
+      await _follow(
+        PageEditQueued(
+          taskId: edit.taskId,
+          archiveChecksum: edit.archiveChecksum,
+        ),
+        since: since,
+      );
+    }
+    keep.close();
   }
 
   /// Changes the stored edits of [account]. A failure only means that a
@@ -424,24 +456,22 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
     }
   }
 
-  /// Whether the Instance answers about the Document, if only that it is
-  /// gone.
-  Future<bool> _instanceAnswers() async {
-    try {
-      await ref.read(documentPagesRepositoryProvider)?.readRevision(documentId);
-      return true;
-    } on NotFoundError {
-      return true;
-    } on Object {
-      return false;
-    }
-  }
-
-  /// Checks [queued] until the Instance is done with it, then shows the
-  /// edited Document and tells the user how it went.
-  Future<void> _follow(PageEditQueued queued) async {
+  /// Checks [queued], sent at [since], until the Instance is done with it,
+  /// then shows the edited Document and tells the user how it went.
+  ///
+  /// When the checks end first, the file on the device stays, and the edit
+  /// is followed again on the next start or Account switch, until it is
+  /// given up ([pageEditGiveUpAfter], [pageEditGiveUpUnlistedAfter]).
+  Future<void> _follow(PageEditQueued queued, {required DateTime since}) async {
     final messenger = ref.read(appMessengerProvider);
-    final progress = await _progressOf(queued);
+    final now = ref.read(nowProvider);
+    var givenUp = false;
+    final progress = await _progressOf(
+      queued,
+      giveUp: ({required listed}) => givenUp =
+          now().difference(since) >=
+          (listed ? pageEditGiveUpAfter : pageEditGiveUpUnlistedAfter),
+    );
     if (progress == null) return;
     switch (progress) {
       case PageEditDone():
@@ -455,30 +485,46 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
               : l10n.editPagesProcessingFailedWithReason(message),
           waitForCurrent: true,
         );
-      case PageEditRunning():
-        // Without a connection the file on the device stays, and the edit
-        // is followed again on the next start or Account switch.
-        if (!await _instanceAnswers()) {
-          if (!ref.mounted) return;
+      case PageEditRunning() when givenUp:
+        _log('Gave up following edited pages', null);
+        final shown = await _showGivenUp();
+        if (!ref.mounted) return;
+        if (!shown) {
           state = PageEditPhase.idle;
-          if (_isActive) {
-            messenger.show(
-              (l10n) => l10n.editPagesStillProcessing,
-              waitForCurrent: true,
-            );
-          }
           return;
         }
-        // Shown as it is now; the edited pages follow once processed.
-        if (!await _showFollowed()) return;
+      case PageEditRunning():
+        state = PageEditPhase.idle;
         messenger.show(
           (l10n) => l10n.editPagesStillProcessing,
           waitForCurrent: true,
         );
+        return;
     }
     await _pending((store) => store.remove(documentId));
     if (!ref.mounted) return;
     state = PageEditPhase.idle;
+  }
+
+  /// Shows the file the Instance holds now, after giving up on an edit: its
+  /// task may have ended unnoticed. Unlike [_showEdited], keeps the file and
+  /// offline copy on the device when it cannot be read. False when that may
+  /// work another time, so the edit is to be followed again.
+  Future<bool> _showGivenUp() async {
+    final repository = ref.read(documentPagesRepositoryProvider);
+    if (repository == null) return false;
+    final Uint8List file;
+    try {
+      file = (await repository.loadFile(documentId)).file.bytes;
+    } on Object catch (error) {
+      if (error is NotFoundError || error is ForbiddenError) return true;
+      if (ref.mounted) _log('Failed to read the Document', error);
+      return false;
+    }
+    if (!_isActive) return false;
+    await _showFile(file);
+    _reloadEditor();
+    return _isActive;
   }
 
   /// [_showEdited] for an edit that was followed: done again when the user
@@ -609,14 +655,17 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
     removeListener();
   }
 
-  Future<PageEditProgress?> _progressOf(PageEditQueued queued) =>
-      checkPageTaskUntilDone(
-        ref,
-        account,
-        documentId,
-        queued,
-        onCheckFailed: (error) => _log('Failed to check edited pages', error),
-      );
+  Future<PageEditProgress?> _progressOf(
+    PageEditQueued queued, {
+    bool Function({required bool listed})? giveUp,
+  }) => checkPageTaskUntilDone(
+    ref,
+    account,
+    documentId,
+    queued,
+    giveUp: giveUp,
+    onCheckFailed: (error) => _log('Failed to check edited pages', error),
+  );
 
   /// An editor open on the Document (again) reads the file that changed.
   void _reloadEditor() {
@@ -630,7 +679,12 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
   /// shown (or edited) again. Leaves the views and offline copies alone
   /// once [account] is no longer the active one.
   Future<void> _showEdited(DocumentPagesRepository repository) async {
-    final file = await repository.refreshFiles(documentId);
+    await _showFile(await repository.refreshFiles(documentId));
+  }
+
+  /// Refreshes every view of the Document and the offline copy to [file],
+  /// just read from the Instance; see [_showEdited].
+  Future<void> _showFile(Uint8List? file) async {
     if (!_isActive) return;
     ref.read(documentInvalidationProvider).documentFileChanged(documentId);
     try {

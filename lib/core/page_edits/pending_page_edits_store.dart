@@ -15,16 +15,29 @@ class PendingPageEdit {
     required this.documentId,
     this.taskId,
     this.archiveChecksum,
+    this.since,
   });
 
   final int documentId;
   final String? taskId;
   final String? archiveChecksum;
 
+  /// When the edit was sent, which tells when to stop following it; null
+  /// for edits stored before it was kept.
+  final DateTime? since;
+
+  PendingPageEdit withSince(DateTime since) => PendingPageEdit(
+    documentId: documentId,
+    taskId: taskId,
+    archiveChecksum: archiveChecksum,
+    since: since,
+  );
+
   Map<String, Object?> toJson() => {
     'documentId': documentId,
     if (taskId != null) 'taskId': taskId,
     if (archiveChecksum != null) 'archiveChecksum': archiveChecksum,
+    if (since case final since?) 'since': since.millisecondsSinceEpoch,
   };
 
   static PendingPageEdit? tryParse(Object? json) {
@@ -37,6 +50,10 @@ class PendingPageEdit {
       documentId: id,
       taskId: taskId is String ? taskId : null,
       archiveChecksum: checksum is String ? checksum : null,
+      since: switch (json['since']) {
+        final int ms => DateTime.fromMillisecondsSinceEpoch(ms),
+        _ => null,
+      },
     );
   }
 
@@ -45,10 +62,11 @@ class PendingPageEdit {
       other is PendingPageEdit &&
       other.documentId == documentId &&
       other.taskId == taskId &&
-      other.archiveChecksum == archiveChecksum;
+      other.archiveChecksum == archiveChecksum &&
+      other.since == since;
 
   @override
-  int get hashCode => Object.hash(documentId, taskId, archiveChecksum);
+  int get hashCode => Object.hash(documentId, taskId, archiveChecksum, since);
 
   @override
   String toString() => 'PendingPageEdit($documentId)';

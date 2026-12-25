@@ -14,6 +14,7 @@ import 'package:paperless_ai/features/documents/presentation/document_detail_con
 import 'package:paperless_ai/features/documents/presentation/document_page_edit_controller.dart';
 
 import '../../support/fake_account_stores.dart';
+import '../../support/fake_app_lock.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_ngx_instance.dart';
 import '../../support/fake_preference_store.dart';
@@ -33,6 +34,7 @@ void main() {
   late FakeAccountStores stores;
   late FakePreferenceStore preferences;
   late FakeCredentialStore credentials;
+  late DateTime now;
 
   /// Starts the app on what the device kept.
   Future<ProviderContainer> start() async {
@@ -41,6 +43,7 @@ void main() {
       store: credentials,
       accountStores: stores,
       preferences: preferences,
+      clock: FakeClock()..now = now,
       overrides: [
         pageEditCheckIntervalProvider.overrideWithValue(
           const Duration(milliseconds: 1),
@@ -62,6 +65,7 @@ void main() {
             FakeNgxDocument(id: 1, title: 'Scan', pageCount: 2, owner: 3),
           ]
           ..files[1] = _oldFile;
+    now = DateTime(2026, 12, 25, 10);
     preferences = FakePreferenceStore();
     stores = FakeAccountStores();
     stores.pinnedDocumentsOf('a1')
@@ -111,6 +115,21 @@ void main() {
     }
   }
 
+  /// Starts the app and waits until it stops checking the edit.
+  Future<ProviderContainer> startUntilChecksEnd() async {
+    final container = await start();
+    final phases = <PageEditPhase>[];
+    container.listen(
+      documentPageEditProvider(_document),
+      (_, phase) => phases.add(phase),
+    );
+    for (var i = 0; phases.lastOrNull != PageEditPhase.idle; i++) {
+      if (i == 2000) fail('Still followed');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    return container;
+  }
+
   Future<void> expectNewFile(ProviderContainer container) async {
     expect(stores.pinnedDocumentsOf('a1').files[1], _newFile);
     container.listen(documentFileProvider(1), (_, _) {});
@@ -123,8 +142,8 @@ void main() {
   test('3.x: the edited file shows after the restart', () async {
     prepare(v3: true);
     await editAndClose();
-    expect(await pending(), const [
-      PendingPageEdit(documentId: 1, taskId: 'edit-1'),
+    expect(await pending(), [
+      PendingPageEdit(documentId: 1, taskId: 'edit-1', since: now),
     ]);
 
     final container = await start();
@@ -164,16 +183,7 @@ void main() {
       ..finishTask('edit-1')
       ..networkFailure = FakeNetworkFailure.unreachable;
 
-    final offline = await start();
-    final phases = <PageEditPhase>[];
-    offline.listen(
-      documentPageEditProvider(_document),
-      (_, phase) => phases.add(phase),
-    );
-    for (var i = 0; phases.lastOrNull != PageEditPhase.idle; i++) {
-      if (i == 2000) fail('Still followed');
-      await Future<void>.delayed(const Duration(milliseconds: 5));
-    }
+    final offline = await startUntilChecksEnd();
     expect(stores.pinnedDocumentsOf('a1').files[1], _oldFile);
     offline.listen(documentFileProvider(1), (_, _) {});
     expect(
@@ -187,6 +197,119 @@ void main() {
     final online = await start();
     await untilNothingPending();
     await expectNewFile(online);
+  });
+
+  for (final v3 in [true, false]) {
+    test('${v3 ? '3.x' : '2.x'}: an edit that outlasts the checks shows after '
+        'a later start', () async {
+      prepare(v3: v3);
+      await editAndClose();
+
+      final busy = await startUntilChecksEnd();
+      expect(await pending(), hasLength(1));
+      expect(stores.pinnedDocumentsOf('a1').files[1], _oldFile);
+      busy.dispose();
+
+      now = now.add(const Duration(days: 1));
+      instance.files[1] = _newFile;
+      if (v3) {
+        instance.finishTask('edit-1');
+      } else {
+        instance.documents.single.archiveChecksum = 'made-again';
+      }
+      final container = await start();
+      await untilNothingPending();
+      await expectNewFile(container);
+    });
+  }
+
+  test('an edit that outlasts the checks shows without a pin too', () async {
+    prepare(v3: true);
+    stores.pinnedDocumentsOf('a1')
+      ..entries.clear()
+      ..files.clear();
+    await editAndClose();
+    (await startUntilChecksEnd()).dispose();
+
+    instance
+      ..files[1] = _newFile
+      ..finishTask('edit-1');
+    final container = await start();
+    await untilNothingPending();
+
+    container.listen(documentFileProvider(1), (_, _) {});
+    expect(
+      (await container.read(documentFileProvider(1).future)).bytes,
+      _newFile,
+    );
+  });
+
+  group('giving up', () {
+    test('an edit whose task is not listed is followed at first, and given '
+        'up an hour after it was sent, showing the file as it is', () async {
+      prepare(v3: true);
+      await editAndClose();
+      instance
+        ..tasks.clear()
+        ..files[1] = _newFile;
+      (await startUntilChecksEnd()).dispose();
+      expect(await pending(), hasLength(1));
+
+      now = now.add(pageEditGiveUpUnlistedAfter);
+      final container = await start();
+      await untilNothingPending();
+      await expectNewFile(container);
+    });
+
+    test('an edit the Instance never ends is given up after a week', () async {
+      prepare(v3: true);
+      await editAndClose();
+      now = now.add(pageEditGiveUpAfter);
+      await start();
+      await untilNothingPending();
+      expect(stores.pinnedDocumentsOf('a1').files[1], _oldFile);
+    });
+
+    test('an edit stored by an earlier version counts from its first '
+        'start', () async {
+      prepare(v3: true);
+      await PendingPageEditsStore(
+        preferences,
+        accountId: 'a1',
+      ).add(const PendingPageEdit(documentId: 1, taskId: 'gone'));
+      (await startUntilChecksEnd()).dispose();
+      expect((await pending()).single.since, now);
+
+      now = now.add(pageEditGiveUpUnlistedAfter);
+      await start();
+      await untilNothingPending();
+    });
+
+    test('without a connection nothing is given up and the offline copy '
+        'stays', () async {
+      prepare(v3: true);
+      await editAndClose();
+      now = now.add(pageEditGiveUpAfter);
+      instance.networkFailure = FakeNetworkFailure.unreachable;
+      final container = await startUntilChecksEnd();
+
+      expect(await pending(), hasLength(1));
+      container.listen(documentFileProvider(1), (_, _) {});
+      expect(
+        (await container.read(documentFileProvider(1).future)).bytes,
+        _oldFile,
+      );
+      expect(stores.pinnedDocumentsOf('a1').files[1], _oldFile);
+    });
+
+    test('2.x: an edit of a Document deleted since is given up', () async {
+      prepare(v3: false);
+      await editAndClose();
+      instance.documents = [];
+      now = now.add(pageEditGiveUpUnlistedAfter);
+      await start();
+      await untilNothingPending();
+    });
   });
 
   test(
