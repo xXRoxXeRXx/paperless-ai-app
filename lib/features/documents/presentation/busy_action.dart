@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/connection/account_work.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/widgets/app_snack_bar.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -13,7 +14,8 @@ mixin BusyAction<T extends StatefulWidget> on State<T> {
   bool get busy => _busy;
 
   /// Runs [action] and shows [done], or [failed] with the reason when it
-  /// throws. The message shows even if the sheet was closed meanwhile.
+  /// throws. The message shows even if the sheet was closed meanwhile, but
+  /// an [AccountChanged] shows none: the user left the Account.
   Future<void> runBusy(
     Future<void> Function() action, {
     required String done,
@@ -25,6 +27,8 @@ mixin BusyAction<T extends StatefulWidget> on State<T> {
     try {
       await action();
       showAppSnackBar(messenger, done);
+    } on AccountChanged {
+      // Nothing to tell.
     } catch (error) {
       showAppSnackBar(messenger, failed(errorText(l10n, error)));
     } finally {
