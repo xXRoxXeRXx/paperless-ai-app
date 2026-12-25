@@ -1,7 +1,9 @@
 import 'dart:typed_data';
+import 'dart:ui';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/app/app_messenger.dart';
 import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/credentials/account.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
@@ -12,6 +14,7 @@ import 'package:paperless_ai/features/documents/data/document_binary_cache.dart'
 import 'package:paperless_ai/features/documents/data/document_pages_repository.dart';
 import 'package:paperless_ai/features/documents/presentation/document_detail_controller.dart';
 import 'package:paperless_ai/features/documents/presentation/document_page_edit_controller.dart';
+import 'package:paperless_ai/l10n/generated/app_localizations.dart';
 
 import '../../support/fake_account_stores.dart';
 import '../../support/fake_app_lock.dart';
@@ -25,6 +28,21 @@ const _document = (account: 'a1', id: 1);
 final _oldFile = Uint8List.fromList('%PDF-1.4 old'.codeUnits);
 final _newFile = Uint8List.fromList('%PDF-1.4 new'.codeUnits);
 
+final _l10n = lookupAppLocalizations(const Locale('en'));
+
+/// Keeps the messages instead of showing them.
+class _RecordingMessenger extends AppMessenger {
+  final messages = <String>[];
+
+  @override
+  void show(
+    String Function(AppLocalizations l10n) message, {
+    String Function(AppLocalizations l10n)? actionLabel,
+    void Function()? onAction,
+    bool waitForCurrent = false,
+  }) => messages.add(message(_l10n));
+}
+
 /// The app is closed while a Paperless-ngx Instance still processes the
 /// edited pages of the pinned Document 1.
 void main() {
@@ -35,6 +53,7 @@ void main() {
   late FakePreferenceStore preferences;
   late FakeCredentialStore credentials;
   late DateTime now;
+  late _RecordingMessenger messenger;
 
   /// Starts the app on what the device kept.
   Future<ProviderContainer> start() async {
@@ -45,6 +64,7 @@ void main() {
       preferences: preferences,
       clock: FakeClock()..now = now,
       overrides: [
+        appMessengerProvider.overrideWithValue(messenger),
         pageEditCheckIntervalProvider.overrideWithValue(
           const Duration(milliseconds: 1),
         ),
@@ -66,6 +86,7 @@ void main() {
           ]
           ..files[1] = _oldFile;
     now = DateTime(2026, 12, 25, 10);
+    messenger = _RecordingMessenger();
     preferences = FakePreferenceStore();
     stores = FakeAccountStores();
     stores.pinnedDocumentsOf('a1')
@@ -191,6 +212,8 @@ void main() {
       _oldFile,
     );
     expect(await pending(), hasLength(1));
+    // The Instance never answered, so nothing is said about it.
+    expect(messenger.messages, isEmpty);
     offline.dispose();
 
     instance.networkFailure = null;
@@ -208,6 +231,7 @@ void main() {
       final busy = await startUntilChecksEnd();
       expect(await pending(), hasLength(1));
       expect(stores.pinnedDocumentsOf('a1').files[1], _oldFile);
+      expect(messenger.messages, [_l10n.editPagesStillProcessing]);
       busy.dispose();
 
       now = now.add(const Duration(days: 1));
@@ -294,12 +318,69 @@ void main() {
       final container = await startUntilChecksEnd();
 
       expect(await pending(), hasLength(1));
+      expect(messenger.messages, isEmpty);
       container.listen(documentFileProvider(1), (_, _) {});
       expect(
         (await container.read(documentFileProvider(1).future)).bytes,
         _oldFile,
       );
       expect(stores.pinnedDocumentsOf('a1').files[1], _oldFile);
+    });
+
+    for (final (name, fail) in <(String, void Function())>[
+      (
+        'a lost connection',
+        () => instance.networkFailure = FakeNetworkFailure.unreachable,
+      ),
+      ('a timeout', () => instance.networkFailure = FakeNetworkFailure.timeout),
+      ('a server error', () => instance.serverErrorStatus = 502),
+    ]) {
+      test('an old edit is checked again after $name and shows in the same '
+          'session', () async {
+        prepare(v3: true);
+        await editAndClose();
+        now = now.add(pageEditGiveUpAfter);
+        instance
+          ..files[1] = _newFile
+          ..finishTask('edit-1')
+          ..requests.clear();
+        fail();
+
+        final container = await start();
+        int checks() => instance.requests
+            .where((request) => request.uri.path == '/api/tasks/')
+            .length;
+        for (var i = 0; checks() < 2; i++) {
+          if (i == 1000) throw TestFailure('Not checked again');
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+        expect(await pending(), hasLength(1));
+        expect(stores.pinnedDocumentsOf('a1').files[1], _oldFile);
+
+        instance
+          ..networkFailure = null
+          ..serverErrorStatus = null;
+        await untilNothingPending();
+        await expectNewFile(container);
+      });
+    }
+
+    test('an edit whose checks keep failing is given up after a week, '
+        'showing the file as it is', () async {
+      prepare(v3: true);
+      await editAndClose();
+      instance
+        ..files[1] = _newFile
+        ..failRequest = (request) =>
+            request.uri.path == '/api/tasks/' ? 500 : null;
+      (await startUntilChecksEnd()).dispose();
+      expect(await pending(), hasLength(1));
+
+      now = now.add(pageEditGiveUpAfter);
+      final container = await startUntilChecksEnd();
+      expect(await pending(), isEmpty);
+      expect(messenger.messages, isEmpty);
+      await expectNewFile(container);
     });
 
     test('2.x: an edit of a Document deleted since is given up', () async {

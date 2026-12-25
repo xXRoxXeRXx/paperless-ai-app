@@ -204,9 +204,12 @@ Future<bool> untilAccountActive(Ref ref, String account) async {
 /// goes on when the user returns, so it always ends in [account]. A failed
 /// check goes to [onCheckFailed] and is checked again.
 ///
-/// After each check that did not end it, [giveUp] is asked whether to stop
-/// checking; `listed` is false when the Instance answered that it does not
-/// know the task or the Document.
+/// After each check the Instance answered without ending it, [giveUp] is
+/// asked whether to stop checking; `listed` is false when the Instance
+/// answered that it does not know the task or the Document, or does not show
+/// them to the user. A check that failed for another reason, such as a lost
+/// connection, a timeout or a server error, says nothing about the edit:
+/// [giveUp] is not asked then.
 Future<PageEditProgress?> checkPageTaskUntilDone(
   Ref ref,
   String account,
@@ -230,7 +233,7 @@ Future<PageEditProgress?> checkPageTaskUntilDone(
       // A failed check is not a failed edit: check again.
       onCheckFailed(error);
       final gone = error is NotFoundError || error is ForbiddenError;
-      if (giveUp?.call(listed: !gone) ?? false) break;
+      if (gone && (giveUp?.call(listed: false) ?? false)) break;
       continue;
     }
     if (progress case PageEditRunning(:final listed)) {
@@ -545,16 +548,25 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
   ///
   /// When the checks end first, the file on the device stays, and the edit
   /// is followed again on the next start or Account switch, until it is
-  /// given up ([pageEditGiveUpAfter], [pageEditGiveUpUnlistedAfter]).
+  /// given up ([pageEditGiveUpAfter], [pageEditGiveUpUnlistedAfter]). One
+  /// whose checks kept failing is given up after [pageEditGiveUpAfter] too,
+  /// provided the Document can be read. Without any answer the user is told
+  /// nothing: how far the Instance got is unknown then.
   Future<void> _follow(PageEditQueued queued, {required DateTime since}) async {
     final messenger = ref.read(appMessengerProvider);
     final now = ref.read(nowProvider);
+    bool isPast(Duration limit) => now().difference(since) >= limit;
     var givenUp = false;
+    var answered = false;
     final progress = await _progressOf(
       queued,
-      giveUp: ({required listed}) => givenUp =
-          now().difference(since) >=
-          (listed ? pageEditGiveUpAfter : pageEditGiveUpUnlistedAfter),
+      giveUp: ({required listed}) {
+        // Only asked after a check the Instance answered.
+        answered = true;
+        return givenUp = isPast(
+          listed ? pageEditGiveUpAfter : pageEditGiveUpUnlistedAfter,
+        );
+      },
     );
     if (progress == null) return;
     switch (progress) {
@@ -569,7 +581,7 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
               : l10n.editPagesProcessingFailedWithReason(message),
           waitForCurrent: true,
         );
-      case PageEditRunning() when givenUp:
+      case PageEditRunning() when givenUp || isPast(pageEditGiveUpAfter):
         _log('Gave up following edited pages', null);
         final shown = await _showGivenUp();
         if (!ref.mounted) return;
@@ -579,10 +591,12 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
         }
       case PageEditRunning():
         state = PageEditPhase.idle;
-        messenger.show(
-          (l10n) => l10n.editPagesStillProcessing,
-          waitForCurrent: true,
-        );
+        if (answered) {
+          messenger.show(
+            (l10n) => l10n.editPagesStillProcessing,
+            waitForCurrent: true,
+          );
+        }
         return;
     }
     await _pending((store) => store.remove(documentId));
