@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/pinned_documents/pinned_documents_store.dart';
 import 'package:paperless_ai/features/chat/data/chat_message.dart';
 import 'package:paperless_ai/features/chat/data/saved_chat.dart';
 import 'package:paperless_ai/features/documents/presentation/document_list_controller.dart';
@@ -25,6 +26,11 @@ void main() {
         messages: const [ChatMessage.question('What is this?')],
       );
       device.stores.historyOf(account).records[chat.key.id] = chat.encode();
+      device.stores.pinnedDocumentsOf(account).entries[10] = PinnedDocument(
+        documentId: 10,
+        title: 'Invoice',
+        pinnedAt: DateTime.utc(2026, 12),
+      );
     }
     device
       ..show(trashProvider)
@@ -54,10 +60,11 @@ void main() {
     expect(selection.selectedIds, {10});
     expect(selection.isBusy, isFalse);
     expect(device.stores.historyOf('b2').records, contains('document-10'));
+    expect(device.stores.pinnedDocumentsOf('b2').entries, contains(10));
   }
 
-  test('a purge confirmed after the switch deletes the Document Chat in its '
-      'own Account only', () async {
+  test('a purge confirmed after the switch deletes the Document Chat and '
+      'pin in its own Account only', () async {
     final answer = device.hold('POST', '/api/trash/purge');
     final pending = trash().purge([10]);
     await switchToBob();
@@ -69,6 +76,7 @@ void main() {
 
     expectBobUntouched();
     expect(device.stores.historyOf('a1').records, isEmpty);
+    expect(device.stores.pinnedDocumentsOf('a1').entries, isEmpty);
   });
 
   test('emptying the Trash and restoring leave the other Account '

@@ -2355,12 +2355,16 @@ class FakeNgxInstance implements HttpClientAdapter {
         'acknowledged': false,
         'related_document': null,
       };
-      return _json(200, {'result': 'OK', 'task_id': taskId});
+      return _json(200, {
+        'result': 'OK',
+        if (!withoutTaskId) 'task_id': taskId,
+      });
     }
     if (updateDocument) {
       document.pageCount = operations.length;
     } else {
       // The parts, as the 2.x consumer adds them shortly after.
+      if (deleteOriginal) trashed.add(document);
       final parts = {for (final op in operations) (op as Map)['doc'] ?? 0};
       var next = documents.fold(0, (max, d) => d.id > max ? d.id : max);
       documents = [
@@ -2376,6 +2380,10 @@ class FakeNgxInstance implements HttpClientAdapter {
     }
     return _json(200, {'result': 'OK'});
   }
+
+  /// Whether 3.x leaves the task out of its answer to an edit, split or
+  /// merge, which it still only queues.
+  bool withoutTaskId = false;
 
   /// Each merge (by either endpoint), in order: the Documents in order,
   /// the one whose metadata the result takes, and the flags.
@@ -2446,8 +2454,9 @@ class FakeNgxInstance implements HttpClientAdapter {
         'acknowledged': false,
         'related_document': null,
       };
-      return _json(200, {'task_id': taskId});
+      return _json(200, {if (!withoutTaskId) 'task_id': taskId});
     }
+    if (deleteOriginals) trashed.addAll(docs);
     final next = documents.fold(0, (max, d) => d.id > max ? d.id : max) + 1;
     documents = [
       FakeNgxDocument(

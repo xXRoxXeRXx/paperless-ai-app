@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/app_messenger.dart';
+import '../../../core/connection/account_work.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/logging/log_redaction.dart';
@@ -69,6 +70,8 @@ class DocumentMergeController extends Notifier<bool> {
       return MergeFailed(StateError('Not connected'));
     }
     if (state) return MergeFailed(StateError('Already merging'));
+    final work = AccountWork.start(ref);
+    final invalidation = ref.read(documentInvalidationProvider);
     final keep = ref.keepAlive();
     state = true;
     final PageMergeResult result;
@@ -82,9 +85,8 @@ class DocumentMergeController extends Notifier<bool> {
       _log('No answer to merging', error.cause);
       // The originals may be in the Trash. In another Account the ids are
       // other Documents.
-      if (_isActive) {
-        ref.read(documentInvalidationProvider).documentsChanged(ids);
-      }
+      if (_isActive) invalidation.documentsChanged(ids);
+      if (deleteOriginals) _followOriginals(ids, work);
       if (ref.mounted) state = false;
       keep.close();
       return const MergeUnknown();
@@ -95,13 +97,17 @@ class DocumentMergeController extends Notifier<bool> {
     }
     switch (result) {
       case PageMergeStored(:final documentId):
-        _showMerged(ids, deleteOriginals: deleteOriginals);
+        // Paperless-AI answers once the originals are in the Trash.
+        if (work.isActive) invalidation.documentsAdded();
+        if (deleteOriginals) {
+          await invalidation.documentsTrashed(ids, work: work);
+        }
         if (ref.mounted) state = false;
         keep.close();
         return MergeDone(documentId);
       case PageMergeQueued(:final queued) when queued.taskId == null:
-        // Nothing to follow: the merged Document appears once processed.
-        _showMerged(ids, deleteOriginals: deleteOriginals);
+        // No task to follow: the merged Document appears once processed.
+        _showMerged(ids, work, deleteOriginals: deleteOriginals);
         state = false;
         keep.close();
         return const MergeProcessing();
@@ -110,6 +116,7 @@ class DocumentMergeController extends Notifier<bool> {
           _follow(
             ids,
             queued,
+            work,
             deleteOriginals: deleteOriginals,
           ).whenComplete(keep.close),
         );
@@ -124,7 +131,8 @@ class DocumentMergeController extends Notifier<bool> {
   /// of Documents and tells how it went.
   Future<void> _follow(
     List<int> ids,
-    PageEditQueued queued, {
+    PageEditQueued queued,
+    AccountWork work, {
     required bool deleteOriginals,
   }) async {
     final messenger = ref.read(appMessengerProvider);
@@ -138,7 +146,7 @@ class DocumentMergeController extends Notifier<bool> {
     if (progress == null) return;
     switch (progress) {
       case PageEditDone():
-        _showMerged(ids, deleteOriginals: deleteOriginals);
+        _showMerged(ids, work, deleteOriginals: deleteOriginals);
         messenger.show((l10n) => l10n.mergeDone, waitForCurrent: true);
       case PageEditFailed(:final message):
         _log('The Instance could not merge the Documents', message);
@@ -154,14 +162,31 @@ class DocumentMergeController extends Notifier<bool> {
     if (ref.mounted) state = false;
   }
 
-  /// The merged Document shows in the list; trashed originals leave it.
-  /// Does nothing once [account] is no longer the active one: the ids are
-  /// other Documents there.
-  void _showMerged(List<int> ids, {required bool deleteOriginals}) {
-    if (!_isActive) return;
+  /// The Instance took the merge into its task queue or finished that task:
+  /// the merged Document shows in the list, and originals to be trashed
+  /// leave it. The views stay as they are once [account] is no longer the
+  /// active one: the ids are other Documents there.
+  void _showMerged(
+    List<int> ids,
+    AccountWork work, {
+    required bool deleteOriginals,
+  }) {
+    if (!ref.mounted) return;
     final invalidation = ref.read(documentInvalidationProvider);
-    invalidation.documentsAdded();
-    if (deleteOriginals) invalidation.documentsRemoved(ids);
+    if (_isActive) invalidation.documentsAdded();
+    if (!deleteOriginals) return;
+    invalidation.documentsLeaving(ids, work: work);
+    _followOriginals(ids, work);
+  }
+
+  /// Cleans up after the originals [ids] once they are in the Trash; see
+  /// [followTrashedOriginals].
+  void _followOriginals(List<int> ids, AccountWork work) {
+    if (!ref.mounted) return;
+    final keep = ref.keepAlive();
+    unawaited(
+      followTrashedOriginals(ref, ids, work: work).whenComplete(keep.close),
+    );
   }
 
   void _log(String message, Object? error) => unawaited(

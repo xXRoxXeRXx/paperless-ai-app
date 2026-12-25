@@ -4,9 +4,15 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override, ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/chat_history/chat_history_store.dart';
+import 'package:paperless_ai/core/connection/account_work.dart';
+import 'package:paperless_ai/core/connection/connection_controller.dart';
 import 'package:paperless_ai/core/instance/cursor_page.dart';
+import 'package:paperless_ai/core/pinned_documents/pinned_documents_store.dart';
 import 'package:paperless_ai/features/calendar/data/calendar_event.dart';
 import 'package:paperless_ai/features/calendar/presentation/calendar_providers.dart';
+import 'package:paperless_ai/features/chat/data/chat_message.dart';
+import 'package:paperless_ai/features/chat/data/saved_chat.dart';
 import 'package:paperless_ai/features/documents/data/document.dart';
 import 'package:paperless_ai/features/documents/data/document_detail.dart';
 import 'package:paperless_ai/features/documents/data/document_facets.dart';
@@ -18,9 +24,17 @@ import 'package:paperless_ai/features/documents/presentation/document_filters.da
 import 'package:paperless_ai/features/documents/presentation/document_invalidation.dart';
 import 'package:paperless_ai/features/documents/presentation/document_list_controller.dart';
 import 'package:paperless_ai/features/documents/presentation/document_selection.dart';
+import 'package:paperless_ai/features/documents/presentation/pinned_documents_controller.dart';
 import 'package:paperless_ai/features/documents/presentation/semantic_search_controller.dart';
 import 'package:paperless_ai/features/home/presentation/overview_stats.dart';
 import 'package:paperless_ai/features/home/presentation/recent_documents.dart';
+
+import '../../../support/fake_account_stores.dart';
+import '../../../support/fake_chat_history_store.dart';
+import '../../../support/fake_credential_store.dart';
+import '../../../support/fake_instance.dart';
+import '../../../support/fake_pinned_documents_store.dart';
+import '../../../support/test_container.dart';
 
 /// Every view [DocumentInvalidation] may refresh, by name.
 enum _View {
@@ -36,6 +50,16 @@ enum _View {
   calendar,
   upcoming,
   list,
+}
+
+class _UndeletableChatHistoryStore extends FakeChatHistoryStore {
+  @override
+  Future<void> delete(String id) => throw StateError('disk');
+}
+
+class _UndeletablePinnedDocumentsStore extends FakePinnedDocumentsStore {
+  @override
+  Future<void> remove(int documentId) => throw StateError('disk');
 }
 
 /// The Document list, recording what it was asked to do.
@@ -58,9 +82,12 @@ class _FakeDocumentList extends DocumentListController {
   void removeDocument(int id) => calls.add('remove $id');
 }
 
+final _refProvider = Provider<Ref>((ref) => ref);
+
 void main() {
   late Map<_View, int> builds;
   late List<String> listCalls;
+  late FakeAccountStores stores;
   late ProviderContainer container;
 
   /// Counts the builds of [view]; its value never arrives, which no
@@ -85,10 +112,40 @@ void main() {
     _View.list => documentListProvider,
   };
 
-  setUp(() {
+  /// Documents 1 and 2 are pinned and chatted about in [account].
+  void keepOnDevice(String account) {
+    for (final id in [1, 2]) {
+      final chat = SavedChat(
+        key: DocumentChatKey(id),
+        updatedAt: DateTime(2026, 12),
+        messages: const [ChatMessage.question('What is this?')],
+      );
+      stores.historyOf(account).records[chat.key.id] = chat.encode();
+      stores.pinnedDocumentsOf(account)
+        ..entries[id] = PinnedDocument(
+          documentId: id,
+          title: 'Pinned',
+          pinnedAt: DateTime.utc(2026, 12),
+        )
+        ..files[id] = Uint8List(1);
+    }
+  }
+
+  setUp(() async {
     builds = {};
     listCalls = [];
-    container = ProviderContainer(
+    stores = FakeAccountStores();
+    keepOnDevice('a1');
+    keepOnDevice('b2');
+    container = testContainer(
+      instance: FakeInstance(
+        keys: const {
+          FakeInstance.validKey: FakeApiKey(),
+          fakeBobApiKey: FakeApiKey(),
+        },
+      ),
+      store: twoAccountsStore(),
+      accountStores: stores,
       overrides: <Override>[
         documentDetailProvider.overrideWith(
           (ref, id) =>
@@ -129,7 +186,7 @@ void main() {
         ),
       ],
     );
-    addTearDown(container.dispose);
+    await container.read(connectionControllerProvider.future);
     for (final view in _View.values) {
       container.listen(listenableOf(view), (_, _) {});
     }
@@ -148,6 +205,28 @@ void main() {
   DocumentInvalidation invalidation() =>
       container.read(documentInvalidationProvider);
 
+  AccountWork work() => AccountWork.start(container.read(_refProvider));
+
+  /// The Documents of [account] that still have a Document Chat, a pin and
+  /// an offline file on the device.
+  void expectKept(List<int> ids, {String account = 'a1'}) {
+    expect(stores.historyOf(account).records.keys, [
+      for (final id in ids) 'document-$id',
+    ]);
+    expect(stores.pinnedDocumentsOf(account).entries.keys, ids);
+    expect(stores.pinnedDocumentsOf(account).files.keys, ids);
+  }
+
+  Future<void> switchToBob() async {
+    await container
+        .read(connectionControllerProvider.notifier)
+        .switchAccount('b2');
+    await pumpEventQueue();
+    refreshed();
+    builds.clear();
+    listCalls.clear();
+  }
+
   const aggregateViews = {
     _View.facets,
     _View.recentDocuments,
@@ -165,11 +244,12 @@ void main() {
     expect(listCalls, ['refresh']);
   });
 
-  test('removed Documents leave the list and the selection, drop their '
-      'detail, file and thumbnail, and refresh every aggregate view', () {
+  test('trashed Documents leave the list, the selection and the device, '
+      'drop their detail, file and thumbnail, and refresh every aggregate '
+      'view', () async {
     container.read(documentSelectionProvider.notifier).open(1);
 
-    invalidation().documentsRemoved([1]);
+    await invalidation().documentsTrashed([1], work: work());
 
     expect(refreshed(), {
       _View.detail1,
@@ -179,18 +259,82 @@ void main() {
     });
     expect(listCalls, ['remove 1']);
     expect(container.read(documentSelectionProvider), isNull);
+    expectKept([2]);
+    final pinned = await container.read(pinnedDocumentsProvider.future);
+    expect(pinned.map((p) => p.documentId), [2]);
+    expectKept([1, 2], account: 'b2');
   });
 
-  test('removing another Document keeps the selection', () {
+  test('Documents whose trashing is not confirmed leave the views but stay '
+      'on the device', () async {
+    container.read(documentSelectionProvider.notifier).open(1);
+
+    invalidation().documentsLeaving([1], work: work());
+    await pumpEventQueue();
+
+    expect(refreshed(), {
+      _View.detail1,
+      _View.file1,
+      _View.thumbnail1,
+      ...aggregateViews,
+    });
+    expect(listCalls, ['remove 1']);
+    expect(container.read(documentSelectionProvider), isNull);
+    expectKept([1, 2]);
+  });
+
+  test('what happened in an Account left cleans up its device data and '
+      'leaves the views of the other one alone', () async {
+    final started = work();
+    await switchToBob();
+
+    invalidation()
+      ..documentsLeaving([1], work: started)
+      ..documentsRestored([1], work: started);
+    expectKept([1, 2]);
+    await invalidation().documentsTrashed([1], work: started);
+    expectKept([2]);
+    await invalidation().documentsPurged([2], work: started);
+    expectKept([]);
+    final batch = invalidation().trashBatch(work: started);
+    await batch.trashed(1);
+    batch.finish();
+
+    expect(refreshed(), isEmpty);
+    expect(listCalls, isEmpty);
+    expectKept([1, 2], account: 'b2');
+  });
+
+  test('a Document Chat that cannot be deleted does not keep the pin, and '
+      'no failure is thrown', () async {
+    stores.histories['a1'] = _UndeletableChatHistoryStore();
+    stores.pinnedDocuments['a1'] = _UndeletablePinnedDocumentsStore();
+    keepOnDevice('a1');
+    container
+      ..invalidate(chatHistoryStoreForAccountProvider('a1'))
+      ..invalidate(pinnedDocumentsStoreForAccountProvider('a1'));
+
+    await invalidation().documentsTrashed([1], work: work());
+    await invalidation().documentsPurged([1], work: work());
+    expectKept([1, 2]);
+
+    stores.pinnedDocuments['a1'] = FakePinnedDocumentsStore();
+    keepOnDevice('a1');
+    container.invalidate(pinnedDocumentsStoreForAccountProvider('a1'));
+    await invalidation().documentsTrashed([1], work: work());
+    expect(stores.pinnedDocumentsOf('a1').entries.keys, [2]);
+  });
+
+  test('trashing another Document keeps the selection', () async {
     container.read(documentSelectionProvider.notifier).open(2);
 
-    invalidation().documentsRemoved([1]);
+    await invalidation().documentsTrashed([1], work: work());
 
     expect(container.read(documentSelectionProvider), 2);
   });
 
-  test('removing several Documents refreshes each and the views', () {
-    invalidation().documentsRemoved([1, 2]);
+  test('trashing several Documents refreshes each and the views', () async {
+    await invalidation().documentsTrashed([1, 2], work: work());
 
     expect(refreshed(), {
       _View.detail1,
@@ -200,35 +344,39 @@ void main() {
       ...aggregateViews,
     });
     expect(listCalls, ['remove 1', 'remove 2']);
+    expectKept([]);
   });
 
-  test('a removal batch takes each Document off the list as it goes and '
-      'refreshes the views once at its end', () {
-    final batch = invalidation().removalBatch()..removed(1);
+  test('a trash batch takes each Document off the list as it goes and '
+      'refreshes the views once at its end', () async {
+    final batch = invalidation().trashBatch(work: work());
+    await batch.trashed(1);
+    expectKept([2]);
 
     expect(listCalls, ['remove 1']);
     expect(refreshed(), {_View.detail1, _View.file1, _View.thumbnail1});
 
     builds.clear();
-    batch
-      ..removed(2)
-      ..finish();
+    await batch.trashed(2);
+    batch.finish();
 
     expect(listCalls, ['remove 1', 'remove 2']);
     expect(refreshed(), {_View.detail2, ...aggregateViews});
   });
 
-  test('a removal batch that removed nothing refreshes nothing', () {
-    invalidation().removalBatch().finish();
+  test('a trash batch that trashed nothing refreshes nothing', () {
+    invalidation().trashBatch(work: work()).finish();
 
     expect(refreshed(), isEmpty);
   });
 
-  test('purged Documents drop only their detail, file and thumbnail', () {
-    invalidation().documentsPurged([1]);
+  test('purged Documents drop only their detail, file and thumbnail, and '
+      'what is still left on the device', () async {
+    await invalidation().documentsPurged([1], work: work());
 
     expect(refreshed(), {_View.detail1, _View.file1, _View.thumbnail1});
     expect(listCalls, isEmpty);
+    expectKept([2]);
   });
 
   test('changed Documents refresh the detail of each', () {
@@ -237,20 +385,23 @@ void main() {
     expect(refreshed(), containsAll([_View.detail1, _View.detail2]));
   });
 
-  test('a Document list nobody shows is not loaded', () {
-    final fresh = ProviderContainer(
+  test('a Document list nobody shows is not loaded', () async {
+    final fresh = testContainer(
+      instance: FakeInstance(),
+      store: twoAccountsStore(),
       overrides: [
         documentListProvider.overrideWith(
           () => _FakeDocumentList(listCalls, () => fail('list loaded')),
         ),
       ],
     );
-    addTearDown(fresh.dispose);
+    await fresh.read(connectionControllerProvider.future);
     final invalidation = fresh.read(documentInvalidationProvider);
 
-    invalidation
-      ..documentsChanged([1])
-      ..documentsRemoved([1]);
+    invalidation.documentsChanged([1]);
+    await invalidation.documentsTrashed([
+      1,
+    ], work: AccountWork.start(fresh.read(_refProvider)));
 
     expect(fresh.read(documentListProvider.exists), isFalse);
     expect(fresh.read(documentSelectionProvider.exists), isFalse);
@@ -259,7 +410,7 @@ void main() {
 
   test('restored Documents reload the Document list and refresh every '
       'aggregate view', () {
-    invalidation().documentsRestored([1]);
+    invalidation().documentsRestored([1], work: work());
 
     expect(refreshed(), {
       _View.detail1,

@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/connection/account_work.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/connection/connection_value.dart';
-import '../../chat/presentation/chat_history_controller.dart';
 import '../../documents/presentation/document_invalidation.dart';
 import '../data/trash_repository.dart';
 import '../data/trashed_document.dart';
@@ -64,63 +63,48 @@ class TrashController extends AsyncNotifier<TrashPage> {
   /// Document lists and aggregate views.
   Future<TrashActionOutcome> restore(List<int> ids) => _runAction(
     (repo) => repo.restore(ids),
-    onSucceeded: (invalidation, ids) => invalidation.documentsRestored(ids),
+    onSucceeded: (invalidation, ids, work) async =>
+        invalidation.documentsRestored(ids, work: work),
   );
 
-  /// Permanently deletes [ids] from Trash and invalidates their cached
-  /// detail, file, thumbnail, and Document Chat state.
+  /// Permanently deletes [ids] from Trash and removes what the app still
+  /// keeps of them.
   Future<TrashActionOutcome> purge(List<int> ids) =>
-      _runPurge((repo) => repo.purge(ids));
+      _runAction((repo) => repo.purge(ids), onSucceeded: _purged);
 
   /// Empties the whole Trash, also the Documents beyond the listed page
   /// where the Instance can (see [TrashRepository.emptyTrash]), with the
-  /// same invalidation as [purge]. [listedIds] are the listed Documents
+  /// same clean-up as [purge]. [listedIds] are the listed Documents
   /// the user may delete.
-  Future<TrashActionOutcome> emptyTrash(List<int> listedIds) =>
-      _runPurge((repo) => repo.emptyTrash(listedIds: listedIds));
+  Future<TrashActionOutcome> emptyTrash(List<int> listedIds) => _runAction(
+    (repo) => repo.emptyTrash(listedIds: listedIds),
+    onSucceeded: _purged,
+  );
 
-  Future<TrashActionOutcome> _runPurge(
-    Future<TrashActionResult> Function(TrashRepository repo) call,
-  ) {
-    // Read now: this controller may be gone once the Instance answers.
-    final chats = ref.read(chatHistoryProvider.notifier);
-    return _runAction(
-      call,
-      onSucceeded: (invalidation, ids) => invalidation.documentsPurged(ids),
-      onConfirmed: (ids, work) => _forgetChats(chats, ids, work),
-    );
-  }
-
-  /// Deletes the Document Chats of the purged Documents [ids] in the Account
-  /// of [work].
-  static Future<void> _forgetChats(
-    ChatHistoryController chats,
+  static Future<void> _purged(
+    DocumentInvalidation invalidation,
     List<int> ids,
     AccountWork work,
-  ) async {
-    for (final id in ids) {
-      try {
-        await chats.delete(DocumentChatKey(id), work: work);
-      } catch (_) {
-        // A Document Chat left on the device is harmless.
-      }
-    }
-  }
+  ) => invalidation.documentsPurged(ids, work: work);
 
-  /// Runs [call]. Whatever succeeded goes to [onConfirmed], also when the
-  /// user left the Account meanwhile, and to [onSucceeded] only while the
-  /// Account is active, to refresh its views.
+  /// Runs [call]. Whatever succeeded goes to [onSucceeded], also when the
+  /// user left the Account meanwhile.
   Future<TrashActionOutcome> _runAction(
     Future<TrashActionResult> Function(TrashRepository repo) call, {
-    required void Function(DocumentInvalidation invalidation, List<int> ids)
+    required Future<void> Function(
+      DocumentInvalidation invalidation,
+      List<int> ids,
+      AccountWork work,
+    )
     onSucceeded,
-    Future<void> Function(List<int> ids, AccountWork work)? onConfirmed,
   }) async {
     final work = AccountWork.start(ref);
     final repository = work.read(trashRepositoryProvider);
     if (repository == null) {
       return TrashActionFailed(StateError('Not connected'));
     }
+    // Read now: this controller may be gone once the Instance answers.
+    final invalidation = ref.read(documentInvalidationProvider);
     final TrashActionResult result;
     try {
       result = await work.send(() => call(repository));
@@ -132,9 +116,8 @@ class TrashController extends AsyncNotifier<TrashPage> {
     if (result.succeeded.isNotEmpty) {
       if (ref.mounted && work.isActive) {
         _removeLocally(result.succeeded);
-        onSucceeded(ref.read(documentInvalidationProvider), result.succeeded);
       }
-      await onConfirmed?.call(result.succeeded, work);
+      await onSucceeded(invalidation, result.succeeded, work);
     }
     return work.isCutOff
         ? const TrashActionCutOff()

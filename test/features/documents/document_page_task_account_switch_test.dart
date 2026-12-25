@@ -11,6 +11,8 @@ import 'package:paperless_ai/core/credentials/account.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/pinned_documents/pinned_documents_store.dart';
+import 'package:paperless_ai/features/chat/data/chat_message.dart';
+import 'package:paperless_ai/features/chat/data/saved_chat.dart';
 import 'package:paperless_ai/features/documents/data/document_binary_cache.dart';
 import 'package:paperless_ai/features/documents/data/document_pages_repository.dart';
 import 'package:paperless_ai/features/documents/presentation/document_list_controller.dart';
@@ -129,6 +131,9 @@ void main() {
       overrides: [
         appMessengerProvider.overrideWithValue(messenger),
         pageEditCheckIntervalProvider.overrideWithValue(
+          const Duration(milliseconds: 5),
+        ),
+        pageEditLostCheckIntervalProvider.overrideWithValue(
           const Duration(milliseconds: 5),
         ),
       ],
@@ -292,6 +297,123 @@ void main() {
       'merge-1',
       () => !container.read(documentMergeProvider('a1')),
     );
+  });
+
+  group('the originals of a split or merge', () {
+    setUp(() {
+      for (final id in ['a1', 'b2']) {
+        final chat = SavedChat(
+          key: DocumentChatKey(1),
+          updatedAt: DateTime(2026, 12),
+          messages: const [ChatMessage.question('What is this?')],
+        );
+        stores.historyOf(id).records[chat.key.id] = chat.encode();
+      }
+    });
+
+    void expectOnDevice(String account, {required bool kept}) {
+      final matcher = kept ? isNotEmpty : isEmpty;
+      expect(stores.pinnedDocumentsOf(account).entries, matcher);
+      expect(stores.pinnedDocumentsOf(account).files, matcher);
+      expect(stores.historyOf(account).records, matcher);
+    }
+
+    Future<void> split() async {
+      await container.read(documentPageEditProvider(_a1).notifier).split(const [
+        [PageEdit(1)],
+        [PageEdit(2)],
+      ], deleteOriginal: true);
+    }
+
+    Future<void> merge() async {
+      await container.read(documentMergeProvider('a1').notifier).merge([
+        1,
+        2,
+      ], deleteOriginals: true);
+    }
+
+    /// The Instance stored the new Documents and trashes Document 1.
+    void trashOriginal() {
+      instance.trashed.add(instance.documents.firstWhere((d) => d.id == 1));
+      instance.documents = [
+        for (final d in instance.documents)
+          if (d.id != 1) d,
+      ];
+    }
+
+    for (final (name, start, task) in [
+      ('split', split, 'edit-1'),
+      ('merge', merge, 'merge-1'),
+    ]) {
+      test('$name: stay on the device until the Instance trashed them, also '
+          'once the task is done', () async {
+        await start();
+        await letChecksRun();
+        expectOnDevice('a1', kept: true);
+
+        instance.finishTask(task);
+        await until(() => messenger.shown == 1);
+        await pumpEventQueue();
+        expectOnDevice('a1', kept: true);
+
+        trashOriginal();
+        await until(() => stores.pinnedDocumentsOf('a1').entries.isEmpty);
+        expectOnDevice('a1', kept: false);
+        expectOnDevice('b2', kept: true);
+      });
+
+      test('$name: a 404 that may come from a proxy removes nothing', () async {
+        await start();
+        instance
+          ..finishTask(task)
+          ..failRequest = (_) => 404;
+        await letChecksRun();
+        expectOnDevice('a1', kept: true);
+
+        trashOriginal();
+        instance.failRequest = null;
+        await until(() => stores.pinnedDocumentsOf('a1').entries.isEmpty);
+        expectOnDevice('a1', kept: false);
+      });
+
+      test('$name: stay on the device when it failed', () async {
+        await start();
+        instance.finishTask(task, status: 'FAILURE');
+        await until(() => messenger.shown == 1);
+        await letChecksRun();
+        expectOnDevice('a1', kept: true);
+      });
+
+      test('$name: trashed while another Account is active, they are cleaned '
+          'up once the user returns', () async {
+        await start();
+        await switchAccount();
+        trashOriginal();
+        instance.finishTask(task);
+        await letChecksRun();
+        expectOnDevice('a1', kept: true);
+        expectOnDevice('b2', kept: true);
+
+        await switchBack();
+        await until(() => stores.pinnedDocumentsOf('a1').entries.isEmpty);
+        expectOnDevice('a1', kept: false);
+        expectOnDevice('b2', kept: true);
+      });
+
+      test('$name: queued without a task, they stay until the Instance '
+          'trashed them', () async {
+        // Paperless-ngx 2.x answers before it trashes the original.
+        instance.withoutTaskId = true;
+        await start();
+        await letChecksRun();
+        expectOnDevice('a1', kept: true);
+
+        trashOriginal();
+        await until(() => stores.pinnedDocumentsOf('a1').entries.isEmpty);
+        expectOnDevice('a1', kept: false);
+        expectOnDevice('b2', kept: true);
+      });
+    }
   });
 
   /// Signs out of a1 after the app waited for it in b2, and expects that

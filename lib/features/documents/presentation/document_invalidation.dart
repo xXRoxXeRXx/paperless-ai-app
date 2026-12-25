@@ -1,17 +1,26 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/connection/account_work.dart';
 import '../../calendar/presentation/calendar_providers.dart';
+import '../../chat/presentation/chat_history_controller.dart';
 import '../../home/presentation/overview_stats.dart';
 import '../../home/presentation/recent_documents.dart';
 import 'document_detail_controller.dart';
 import 'document_filters.dart';
 import 'document_list_controller.dart';
 import 'document_selection.dart';
+import 'pinned_documents_controller.dart';
 import 'semantic_search_controller.dart';
 
-/// The one place that knows which local views show Documents. Callers say
-/// what happened to Documents on the Instance; this refreshes every view
-/// that shows them, so no view is forgotten.
+/// The one place that knows what the app keeps of Documents: the views that
+/// show them, their Document Chats and their pins. Callers say what happened
+/// to Documents on the Instance; this refreshes every view that shows them
+/// and removes from the device what a trashed Document leaves behind.
+///
+/// What takes an [AccountWork] belongs to the Account of that work: the
+/// views are refreshed only while it is active, the device is cleaned up
+/// also when another one is. A clean-up that fails is not reported, as the
+/// Document is gone either way.
 class DocumentInvalidation {
   DocumentInvalidation(this._ref);
 
@@ -55,26 +64,50 @@ class DocumentInvalidation {
     _refreshAggregateViews();
   }
 
-  /// The Documents [ids] were deleted: see [removalBatch], all at once.
-  void documentsRemoved(Iterable<int> ids) {
-    final batch = removalBatch();
-    ids.forEach(batch.removed);
-    batch.finish();
+  /// The Instance was asked to move the Documents [ids] to the Trash but
+  /// has not confirmed it: they leave the views as in [documentsTrashed].
+  /// Their Document Chats and pins stay, as it may still fail.
+  void documentsLeaving(Iterable<int> ids, {required AccountWork work}) {
+    if (!work.isActive) return;
+    ids.forEach(_removeLocally);
+    _refreshAggregateViews();
   }
 
-  /// A batch of Documents deleted one after the other. Each one leaves the
-  /// Document list and the selection as it goes, and its detail, file and
-  /// thumbnail are dropped; the views aggregating Documents are refreshed
-  /// once, when the batch finishes.
-  DocumentRemovalBatch removalBatch() => DocumentRemovalBatch._(this);
+  /// The Instance confirmed that the Documents [ids] are in the Trash: see
+  /// [trashBatch], all at once.
+  Future<void> documentsTrashed(
+    Iterable<int> ids, {
+    required AccountWork work,
+  }) async {
+    documentsLeaving(ids, work: work);
+    await _forget(ids, work);
+  }
+
+  /// A batch of Documents trashed one after the other. Each one leaves the
+  /// Document list and the selection as it goes, its detail, file and
+  /// thumbnail are dropped, and its Document Chat and pin are removed from
+  /// the device; the views aggregating Documents are refreshed once, when
+  /// the batch finishes.
+  DocumentTrashBatch trashBatch({required AccountWork work}) =>
+      DocumentTrashBatch._(this, work);
 
   /// The trashed Documents [ids] were purged: their detail, file and
-  /// thumbnail are dropped. No other view shows trashed Documents.
-  void documentsPurged(Iterable<int> ids) => ids.forEach(_invalidateDocument);
+  /// thumbnail are dropped; no other view shows trashed Documents. A
+  /// Document Chat or pin still left, as of a Document trashed outside the
+  /// app, is removed from the device.
+  Future<void> documentsPurged(
+    Iterable<int> ids, {
+    required AccountWork work,
+  }) async {
+    if (work.isActive) ids.forEach(_invalidateDocument);
+    await _forget(ids, work);
+  }
 
   /// The Documents [ids] came back from the Trash: the Document list loads
-  /// again and every view aggregating Documents is refreshed.
-  void documentsRestored(Iterable<int> ids) {
+  /// again and every view aggregating Documents is refreshed. Document
+  /// Chats and pins removed with the trashing do not come back.
+  void documentsRestored(Iterable<int> ids, {required AccountWork work}) {
+    if (!work.isActive) return;
     ids.forEach(_invalidateDocument);
     _ref.invalidate(documentListProvider);
     _refreshAggregateViews();
@@ -90,6 +123,25 @@ class DocumentInvalidation {
     _ref.invalidate(documentMetadataProvider);
     _ref.invalidate(documentListProvider);
     _ref.invalidate(documentFacetsProvider);
+  }
+
+  /// Removes the Document Chats and the pins, with their offline files, of
+  /// the Documents [ids] from the device, in the Account of [work].
+  Future<void> _forget(Iterable<int> ids, AccountWork work) async {
+    for (final id in ids) {
+      try {
+        await _ref
+            .read(chatHistoryProvider.notifier)
+            .delete(DocumentChatKey(id), work: work);
+      } catch (_) {
+        // The Document is gone either way.
+      }
+      try {
+        await _ref.read(pinnedDocumentsProvider.notifier).unpin(id, work: work);
+      } catch (_) {
+        // Best-effort, too.
+      }
+    }
   }
 
   void _removeLocally(int id) {
@@ -122,24 +174,27 @@ class DocumentInvalidation {
   }
 }
 
-/// See [DocumentInvalidation.removalBatch].
-class DocumentRemovalBatch {
-  DocumentRemovalBatch._(this._invalidation);
+/// See [DocumentInvalidation.trashBatch].
+class DocumentTrashBatch {
+  DocumentTrashBatch._(this._invalidation, this._work);
 
   final DocumentInvalidation _invalidation;
-  bool _removedAny = false;
+  final AccountWork _work;
+  bool _trashedAny = false;
 
-  /// Document [id] was deleted.
-  void removed(int id) {
-    _invalidation._removeLocally(id);
-    _removedAny = true;
+  /// The Instance confirmed that Document [id] is in the Trash. Completes
+  /// once the device is cleaned up; the views are refreshed at once.
+  Future<void> trashed(int id) async {
+    if (_work.isActive) _invalidation._removeLocally(id);
+    _trashedAny = true;
+    await _invalidation._forget([id], _work);
   }
 
   /// The batch is over: refreshes the views aggregating Documents if any
-  /// was deleted.
+  /// was trashed.
   void finish() {
-    if (_removedAny) _invalidation._refreshAggregateViews();
-    _removedAny = false;
+    if (_trashedAny && _work.isActive) _invalidation._refreshAggregateViews();
+    _trashedAny = false;
   }
 }
 

@@ -5,11 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/app_messenger.dart';
 import '../../../core/clock/now.dart';
+import '../../../core/connection/account_work.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/logging/log_redaction.dart';
 import '../../../core/page_edits/pending_page_edits_store.dart';
+import '../../trash/data/trash_repository.dart';
 import '../data/document_pages_repository.dart';
 import 'document_detail_controller.dart';
 import 'document_invalidation.dart';
@@ -240,6 +242,63 @@ Future<PageEditProgress?> checkPageTaskUntilDone(
   return await untilAccountActive(ref, account) ? progress : null;
 }
 
+/// Waits until the Instance confirms that the Documents [ids], the originals
+/// of a split or merge started as [work], are in the Trash, and tells
+/// [DocumentInvalidation] of each.
+///
+/// Neither its answer nor a finished task confirms that: Paperless-ngx only
+/// queues the new Documents then, and trashes the originals once it stored
+/// them, or never when that fails. So the Trash is read every
+/// [pageEditLostCheckIntervalProvider], at most [pageEditLostMaxChecks]
+/// times, until it lists them; that a Document is not found proves nothing,
+/// as a proxy in front of the Instance answers 404, too. Pauses while
+/// another Account is active and ends once [work]'s is signed out or [ref]
+/// is gone. Documents not listed by then, also those beyond the page
+/// [TrashRepository.fetchTrash] reads, keep their pin and Document Chat.
+Future<void> followTrashedOriginals(
+  Ref ref,
+  Iterable<int> ids, {
+  required AccountWork work,
+}) async {
+  final account = work.accountId;
+  if (account == null || !ref.mounted) return;
+  final invalidation = ref.read(documentInvalidationProvider);
+  final interval = ref.read(pageEditLostCheckIntervalProvider);
+  final left = ids.toSet();
+  for (var check = 0; check < pageEditLostMaxChecks; check++) {
+    if (check > 0) await _waitWhileMounted(ref, interval);
+    if (!await untilAccountActive(ref, account)) return;
+    // Read each time: an Account switch closes the earlier one.
+    final repository = ref.read(trashRepositoryProvider);
+    if (repository == null) continue;
+    final Set<int> trashed;
+    try {
+      final page = await repository.fetchTrash();
+      trashed = left.intersection({for (final item in page.items) item.id});
+    } on Object {
+      // Without a connection, for example: check again.
+      continue;
+    }
+    if (trashed.isEmpty) continue;
+    await invalidation.documentsTrashed(trashed, work: work);
+    left.removeAll(trashed);
+    if (left.isEmpty) return;
+  }
+}
+
+/// Waits [duration]; ends early once [ref] is disposed.
+Future<void> _waitWhileMounted(Ref ref, Duration duration) async {
+  if (!ref.mounted) return;
+  final done = Completer<void>();
+  final timer = Timer(duration, done.complete);
+  final removeListener = ref.onDispose(() {
+    timer.cancel();
+    if (!done.isCompleted) done.complete();
+  });
+  await done.future;
+  if (ref.mounted) removeListener();
+}
+
 /// One Document of one Account: the same id is another Document in another
 /// Account.
 typedef AccountDocument = ({String account, int id});
@@ -344,6 +403,8 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
     if (state != PageEditPhase.idle) {
       return PageSplitFailed(StateError('Already saving'));
     }
+    final work = AccountWork.start(ref);
+    final invalidation = ref.read(documentInvalidationProvider);
     final keep = ref.keepAlive();
     _edits++;
     state = PageEditPhase.saving;
@@ -361,6 +422,7 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
         // The original may have been left with the turned pages.
         _log('No answer to splitting the Document', cause.cause);
         _watchAfterLostAnswer(revision);
+        if (deleteOriginal && error.splitSent) _followOriginal(work);
       } else {
         await _showEdited(repository);
         _reloadEditor();
@@ -374,6 +436,7 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
     } on PageAnswerLost catch (error) {
       _log('No answer to splitting the Document', error.cause);
       if (_isActive) _showSplitUnknown(deleteOriginal: deleteOriginal);
+      if (deleteOriginal) _followOriginal(work);
       if (ref.mounted) state = PageEditPhase.idle;
       keep.close();
       return const PageSplitUnknown();
@@ -385,15 +448,19 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
     }
     switch (result) {
       case PageSplitStored(:final documents, :final originalChanged):
-        _showSplit(deleteOriginal: deleteOriginal);
+        // Paperless-AI answers once the original is in the Trash.
+        if (work.isActive) invalidation.documentsAdded();
+        if (deleteOriginal) {
+          await invalidation.documentsTrashed([documentId], work: work);
+        }
         if (originalChanged) await _showEdited(repository);
         if (ref.mounted) state = PageEditPhase.idle;
         keep.close();
         return PageSplitDone(documents);
       case PageSplitQueued(:final queued) when queued.taskId == null:
-        // Nothing to follow: the new Documents appear once processed, and
-        // a trashed original leaves the list now.
-        _showSplit(deleteOriginal: deleteOriginal);
+        // No task to follow: the new Documents appear once processed, and
+        // an original to be trashed leaves the list now.
+        _showSplit(work, deleteOriginal: deleteOriginal);
         state = PageEditPhase.idle;
         keep.close();
         return const PageSplitProcessing();
@@ -402,6 +469,7 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
         unawaited(
           _followSplit(
             queued,
+            work,
             count: parts.length,
             deleteOriginal: deleteOriginal,
           ).whenComplete(keep.close),
@@ -561,7 +629,8 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
   /// Checks [queued] until the Instance is done with the split, then
   /// refreshes the views of Documents and tells how it went.
   Future<void> _followSplit(
-    PageEditQueued queued, {
+    PageEditQueued queued,
+    AccountWork work, {
     required int count,
     required bool deleteOriginal,
   }) async {
@@ -570,7 +639,7 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
     if (progress == null) return;
     switch (progress) {
       case PageEditDone():
-        _showSplit(deleteOriginal: deleteOriginal);
+        _showSplit(work, deleteOriginal: deleteOriginal);
         messenger.show(
           (l10n) => l10n.editPagesSplitDone(count),
           waitForCurrent: true,
@@ -592,13 +661,29 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
     state = PageEditPhase.idle;
   }
 
-  /// The new Documents of a split show in the list; a trashed original
-  /// leaves it. Does nothing once [account] is no longer the active one.
-  void _showSplit({required bool deleteOriginal}) {
-    if (!_isActive) return;
+  /// The Instance took the split into its task queue or finished that task:
+  /// the new Documents show in the list, and an original to be trashed
+  /// leaves it. The views stay as they are once [account] is no longer the
+  /// active one.
+  void _showSplit(AccountWork work, {required bool deleteOriginal}) {
+    if (!ref.mounted) return;
     final invalidation = ref.read(documentInvalidationProvider);
-    invalidation.documentsAdded();
-    if (deleteOriginal) invalidation.documentsRemoved([documentId]);
+    if (_isActive) invalidation.documentsAdded();
+    if (!deleteOriginal) return;
+    invalidation.documentsLeaving([documentId], work: work);
+    _followOriginal(work);
+  }
+
+  /// Cleans up after the original of a split once it is in the Trash; see
+  /// [followTrashedOriginals].
+  void _followOriginal(AccountWork work) {
+    if (!ref.mounted) return;
+    final keep = ref.keepAlive();
+    unawaited(
+      followTrashedOriginals(ref, [
+        documentId,
+      ], work: work).whenComplete(keep.close),
+    );
   }
 
   /// The Document may be split and in the Trash: its detail and every view
@@ -638,7 +723,7 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
     final interval = ref.read(pageEditLostCheckIntervalProvider);
     var known = revision;
     for (var check = 0; check < pageEditLostMaxChecks; check++) {
-      if (check > 0) await _wait(interval);
+      if (check > 0) await _waitWhileMounted(ref, interval);
       if (!current()) return;
       final repository = ref.read(documentPagesRepositoryProvider);
       if (repository == null) continue;
@@ -658,18 +743,6 @@ class DocumentPageEditController extends Notifier<PageEditPhase> {
       await _showEdited(repository);
       _reloadEditor();
     }
-  }
-
-  /// Waits [duration]; ends early once the controller is disposed.
-  Future<void> _wait(Duration duration) async {
-    final done = Completer<void>();
-    final timer = Timer(duration, done.complete);
-    final removeListener = ref.onDispose(() {
-      timer.cancel();
-      if (!done.isCompleted) done.complete();
-    });
-    await done.future;
-    removeListener();
   }
 
   Future<PageEditProgress?> _progressOf(

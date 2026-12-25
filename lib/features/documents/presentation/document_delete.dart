@@ -3,11 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/app_messenger.dart';
 import '../../../core/connection/account_work.dart';
 import '../../../core/instance/instance_error.dart';
-import '../../chat/presentation/chat_history_controller.dart';
 import '../data/documents_repository.dart';
 import 'document_delete_feedback.dart';
 import 'document_invalidation.dart';
-import 'pinned_documents_controller.dart';
 
 /// Outcome of deleting several Documents at once.
 class BatchDeleteResult {
@@ -69,8 +67,7 @@ final class DocumentDeleteCutOff extends DocumentDeleteOutcome {
 }
 
 /// Permanently deletes Documents on the Instance and cleans up every piece
-/// of local state derived from them: every view showing them (through
-/// [DocumentInvalidation]), their Document Chat and their pin.
+/// of local state derived from them, through [DocumentInvalidation].
 ///
 /// A delete belongs to the Account it was asked for in ([AccountWork]):
 /// after an Account switch nothing more is deleted, and the user is told
@@ -106,7 +103,9 @@ class DocumentDeleter {
     final unknown = <int>[];
     final notAttempted = <int>[];
     Object? lastError;
-    final batch = _ref.read(documentInvalidationProvider).removalBatch();
+    final batch = _ref
+        .read(documentInvalidationProvider)
+        .trashBatch(work: work);
     for (final id in ids) {
       if (work.isCutOff) {
         notAttempted.add(id);
@@ -121,10 +120,9 @@ class DocumentDeleter {
         continue;
       }
       deleted.add(id);
-      if (work.isActive) batch.removed(id);
-      await _forget(id, work);
+      await batch.trashed(id);
     }
-    if (work.isActive) batch.finish();
+    batch.finish();
     final result = BatchDeleteResult(
       deleted: deleted,
       failed: failed,
@@ -135,24 +133,6 @@ class DocumentDeleter {
     );
     if (result.cutOff) _tellCutOff(result, work);
     return result;
-  }
-
-  /// Deletes the Document Chat and the pin of the deleted Document [id] in
-  /// the Account of [work], also when another one is active by now.
-  Future<void> _forget(int id, AccountWork work) async {
-    try {
-      await _ref
-          .read(chatHistoryProvider.notifier)
-          .delete(DocumentChatKey(id), work: work);
-    } catch (_) {
-      // The Document is gone either way; a Document Chat left on the
-      // device is harmless.
-    }
-    try {
-      await _ref.read(pinnedDocumentsProvider.notifier).unpin(id, work: work);
-    } catch (_) {
-      // Best-effort, too.
-    }
   }
 
   /// Tells how far a delete cut off got, unless every Document is deleted

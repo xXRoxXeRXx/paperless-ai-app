@@ -171,6 +171,38 @@ void main() {
     },
   );
 
+  group('on Paperless-AI the original of a split', () {
+    Future<PageSplitOutcome> split({required bool deleteOriginal}) =>
+        controller().split(const [
+          [PageEdit(1)],
+          [PageEdit(2)],
+        ], deleteOriginal: deleteOriginal);
+
+    test('loses its pin at once when trashed', () async {
+      expect(await split(deleteOriginal: true), isA<PageSplitDone>());
+      expect(pinned('a1').entries, isEmpty);
+      expect(pinned('a1').files, isEmpty);
+      expect(pinned('b2').entries, isNotEmpty);
+    });
+
+    test('keeps its pin when kept or when the split failed', () async {
+      expect(await split(deleteOriginal: false), isA<PageSplitDone>());
+      instance.failRequest = (request) =>
+          request.path.endsWith('/split') ? 500 : null;
+      expect(await split(deleteOriginal: true), isNot(isA<PageSplitDone>()));
+      await letChecksRun();
+      expect(pinned('a1').entries, isNotEmpty);
+    });
+
+    test('loses its pin after a lost answer once found trashed', () async {
+      instance.loseAnswer = (request) =>
+          request.path.endsWith('/split') ? FakeLostAnswer.timeout : null;
+      expect(await split(deleteOriginal: true), isA<PageSplitUnknown>());
+      await letChecksRun();
+      expect(pinned('a1').entries, isEmpty);
+    });
+  });
+
   group('a split that turns pages', () {
     Future<PageSplitOutcome> split({required bool deleteOriginal}) =>
         controller().split(

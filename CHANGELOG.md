@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- The original of a split and the originals of a merge now also lose their pin, offline file and Document Chat once your Instance moved them to the Trash, as deleted Documents do. They stay while that is not confirmed or when it failed. Deleting a Document for good in the Trash now also removes a pin and offline file still left on the device. Restoring a Document does not bring them back (#342).
 - Switching Accounts while selected Documents are being deleted no longer deletes Documents of the Account you switch to: the app deletes nothing more then. Before, it went on with the remaining ones in the new Account, where the same id is another Document. A message now names the Account you left and says how many Documents were deleted there, or that you should check. A Document deleted there just after the switch also loses its pin and its Document Chat (#335).
 - Signing out while the app still saves something for that Account no longer leaves any of it on the device (#335).
 - Switching Accounts while a bulk edit runs no longer selects Documents of the Account you switch to. Before, the same ids came back into the selection, where they are other Documents that you could then have edited or deleted (#336).

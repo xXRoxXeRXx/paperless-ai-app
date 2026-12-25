@@ -102,6 +102,17 @@ final _pageRoutes = [
         'error': 'The API key does not have the "delete" scope',
       });
     }
+    if (deleteOriginal) {
+      fake.trashedDocuments = [
+        for (final d in fake.documents)
+          if (d.id == id)
+            FakeTrashedDocument(
+              d,
+              deletedAt: DateTime.utc(2026, 12).millisecondsSinceEpoch,
+            ),
+        ...fake.trashedDocuments,
+      ];
+    }
     var next = fake.documents.fold(0, (max, d) => d.id > max ? d.id : max);
     final created = [
       for (final (i, part) in parts.indexed)
@@ -154,6 +165,17 @@ final _pageRoutes = [
       return _json(403, {
         'error': 'The API key does not have the "delete" scope',
       });
+    }
+    if (deleteOriginals) {
+      fake.trashedDocuments = [
+        for (final d in fake.documents)
+          if (ids.contains(d.id))
+            FakeTrashedDocument(
+              d,
+              deletedAt: DateTime.utc(2026, 12).millisecondsSinceEpoch,
+            ),
+        ...fake.trashedDocuments,
+      ];
     }
     final next =
         fake.documents.fold(0, (max, d) => d.id > max ? d.id : max) + 1;
