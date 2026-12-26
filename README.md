@@ -95,7 +95,11 @@ Install [App for Paperless-AI & ngx](https://play.google.com/store/apps/details?
 
 ### Direct APK (GitHub Releases)
 
-Pre-built signed Android APKs (with SHA-256 checksums, CycloneDX SBOM, and SLSA build provenance attestation) are published on the [GitHub Releases](https://github.com/xXRoxXeRXx/paperless-ai-app/releases) page for each tagged release. For iOS or custom builds, see **Development** below.
+Pre-built signed Android APKs (with SHA-256 checksums, CycloneDX SBOM, and SLSA build provenance attestation) are published on the [GitHub Releases](https://github.com/xXRoxXeRXx/paperless-ai-app/releases) page for each tagged release. For custom builds, see [Development](#development) below.
+
+### iOS
+
+The iOS version is currently in review at Apple. Until it is available in the App Store, you can build it from source, see [Development](#development) below.
 
 ## Development
 
