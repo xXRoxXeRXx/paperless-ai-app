@@ -14,6 +14,7 @@ import '../features/calendar/presentation/calendar_reminders_scope.dart';
 import '../features/documents/presentation/document_page_edit_controller.dart';
 import '../features/documents_provider/presentation/documents_provider_scope.dart';
 import '../features/shortcuts/presentation/app_shortcuts_scope.dart';
+import '../features/store_review/presentation/review_prompt_triggers.dart';
 import '../features/upload/presentation/shared_files_inbox.dart';
 import '../features/watched_folders/presentation/watched_folders_scope.dart';
 import '../l10n/generated/app_localizations.dart';
@@ -37,6 +38,8 @@ class PaperlessAiApp extends ConsumerWidget {
     ref.watch(sharedFilesInboxProvider);
     // Page edits the Instance still processed when the app was closed.
     ref.watch(pageEditResumeProvider);
+    // Asks for a store review at a good moment.
+    ref.watch(reviewPromptTriggersProvider);
     final accent = ref.watch(accentProvider);
     final systemSeed = ref.watch(resolvedSystemSeedProvider);
     return MaterialApp.router(

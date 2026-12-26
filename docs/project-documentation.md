@@ -76,6 +76,7 @@ The app is an unofficial community client for [Paperless-AI](https://github.com/
 | Device auth | `local_auth` (+ `_android`, `_darwin`) | App lock |
 | Colour | `dynamic_color` | Android 12+ wallpaper seed |
 | Misc | `device_info_plus`, `package_info_plus`, `path_provider`, `url_launcher`, `intl` | |
+| Store review | `in_app_review` | Google Play In-App Review, StoreKit |
 | Lints | `flutter_lints` 6 | `analysis_options.yaml` |
 
 Fonts (Roboto, Roboto Mono) and the app's own logo (source: `docs/assets/logo.svg`) are bundled under `assets/`; the font licences are registered with Flutter's licence registry in `lib/app/bundled_licences.dart`.
@@ -102,7 +103,7 @@ lib/
 │   ├── preferences/           PreferenceStore + EnumPreference helper
 │   ├── theme/                 Tokens, light/dark theme, accent, theme mode
 │   ├── widgets/               App* wrappers around Material components
-│   └── app_info, clock, format, install, links, share, unset.dart
+│   └── app_info, clock, format, install, links, share, store_review, unset.dart
 ├── features/<feature>/
 │   ├── data/                  Repositories and models (talk to InstanceClient)
 │   └── presentation/          Screens, widgets, controllers (Riverpod notifiers)
@@ -115,7 +116,7 @@ docs/                          This documentation, ADRs, design rules
 .github/                       CI and release workflows, issue templates
 ```
 
-Features: `accounts`, `app_lock`, `calendar`, `chat`, `connect`, `connection` (Instance info screen), `documents`, `home` (Overview), `metadata` (tags, correspondents, document types), `scan`, `settings`, `shell` (tab scaffold), `shortcuts` (Shortcuts and the Widget), `start`, `trash`, `upload`, `watched_folders` (Android; also has a `background/` folder for the background run).
+Features: `accounts`, `app_lock`, `calendar`, `chat`, `connect`, `connection` (Instance info screen), `documents`, `home` (Overview), `metadata` (tags, correspondents, document types), `scan`, `settings`, `shell` (tab scaffold), `shortcuts` (Shortcuts and the Widget), `start`, `store_review` (when to ask for a review), `trash`, `upload`, `watched_folders` (Android; also has a `background/` folder for the background run).
 
 ---
 
@@ -163,6 +164,7 @@ Rules that hold across the codebase:
 | `ChatHistoryStore` | `FileChatHistoryStore` | `chatHistoryStoreProvider` |
 | `PreferenceStore` | `SharedPreferenceStore` | `preferenceStoreProvider` |
 | `AppLogStore` | `FileAppLogStore` | `appLogStoreProvider` |
+| `StoreReview` | `DeviceStoreReview` | `storeReviewProvider` |
 | `DocumentPicker` | `DeviceDocumentPicker` | `documentPickerProvider` |
 | `ShareIntake` | `DeviceShareIntake` | `shareIntakeProvider` |
 | `DocumentScanner` | `DeviceDocumentScanner` | `documentScannerProvider` |
@@ -532,7 +534,9 @@ The first tab. A floating search app bar (a full-width `OverviewSearch` with the
 
 ### 10.7 Settings (`features/settings`)
 
-Groups: connection (Instance page with address, archive mode, version, user; disconnect), appearance (theme mode System/Light/Dark, accent System/indigo/iris/ocean/emerald/amber/rose — preferences `theme_mode`, `accent`), app lock, about (a **Report Issue** row that opens a GitHub issue prefilled with the app version, platform and Instance version — no logs or personal data; source repository; licences), and **local logs** (`AppLogsScreen`: view, copy/share with a diagnostic header, clear).
+Groups: connection (Instance page with address, archive mode, version, user; disconnect), appearance (theme mode System/Light/Dark, accent System/indigo/iris/ocean/emerald/amber/rose — preferences `theme_mode`, `accent`), app lock, about (a **Report Issue** row that opens a GitHub issue prefilled with the app version, platform and Instance version — no logs or personal data; **Rate the app**; source repository; licences), and **local logs** (`AppLogsScreen`: view, copy/share with a diagnostic header, clear).
+
+**Store review** (`features/store_review`, `core/store_review`, [ADR 0011](adr/0011-store-review-through-os-apis.md)): `reviewPromptTriggersProvider` watches the upload queue and the connect flow, and `ReviewPrompt` decides. It asks the OS for its review prompt right after a manual upload, only with 5 manual uploads, 7 active days, an install from a store, no request for this version or in the last 90 days, and no failed upload or sign-in since the app was started. **Rate the app** opens the store listing, or the GitHub repository for a sideloaded APK and, until `appStoreId` is set, on iOS.
 
 ### 10.8 App lock (`features/app_lock`, `core/lock`)
 
@@ -577,6 +581,7 @@ Everything marked *per Account* belongs to one Account: its key or directory nam
 | Watched Folders and their settings, path cache (path, size, modified time, SHA-256 of each file), upload record (SHA-256 of files already handled), declined files not in the record yet (path, size, modified time); Android, per Account | `<support dir>/watched_folders/watched_folders.json` | Folder, path cache and declined files: until the folder is removed; upload record: until sign-out |
 | Locks shared by the app and the background run (names only) | `<support dir>/locks/` | While held; an abandoned one counts as free after two minutes |
 | Settings: theme, accent, Document view mode and sort order, app lock, Reminders | Shared preferences `theme_mode`, `accent`, `documents_view_mode`, `documents_sort`, `app_lock_*`, `calendar_reminders_*` | Until uninstall |
+| Review prompt: number of manual uploads and active days, last active day, time and app version of the last request | Shared preferences `review_*` | Until uninstall |
 | Install marker | Shared preferences `has_launched` | Until uninstall |
 | Diagnostic log | `<support dir>/logs/app_logs.jsonl`, max 500 entries, messages ≤ 300 / details ≤ 1200 chars | Until cleared or signed out of the last Account |
 

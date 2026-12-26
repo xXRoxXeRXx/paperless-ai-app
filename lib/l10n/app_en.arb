@@ -2235,6 +2235,18 @@
   "@aboutReportIssueSubtitle": {
     "description": "Subtitle of the Report an issue row in Settings."
   },
+  "aboutRateApp": "Rate the app",
+  "@aboutRateApp": {
+    "description": "Settings row that opens the store listing, or the GitHub repository when the app was not installed from a store."
+  },
+  "aboutRateAppStoreSubtitle": "Leave a review in the store",
+  "@aboutRateAppStoreSubtitle": {
+    "description": "Subtitle of the Rate the app row when it opens the App Store or Google Play."
+  },
+  "aboutRateAppGitHubSubtitle": "Give feedback or a star on GitHub",
+  "@aboutRateAppGitHubSubtitle": {
+    "description": "Subtitle of the Rate the app row when it opens the GitHub repository."
+  },
   "logsTitle": "App logs",
   "@logsTitle": {
     "description": "Settings row and screen title for local diagnostic logs."

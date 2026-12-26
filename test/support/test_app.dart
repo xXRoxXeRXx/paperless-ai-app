@@ -14,6 +14,7 @@ import 'package:paperless_ai/core/links/link_opener.dart';
 import 'package:paperless_ai/core/lock/device_authenticator.dart';
 import 'package:paperless_ai/core/home_widget/home_widget.dart';
 import 'package:paperless_ai/core/shortcuts/app_shortcuts.dart';
+import 'package:paperless_ai/core/store_review/store_review.dart';
 import 'package:paperless_ai/core/theme/accent_controller.dart';
 import 'package:paperless_ai/core/upload/document_picker.dart';
 import 'package:paperless_ai/core/upload/share_intake.dart';
@@ -40,6 +41,7 @@ import 'fake_preference_store.dart';
 import 'fake_print_service.dart';
 import 'fake_share_intake.dart';
 import 'fake_share_service.dart';
+import 'fake_store_review.dart';
 import 'fake_upload_staging_store.dart';
 import 'test_container.dart';
 
@@ -76,6 +78,7 @@ Future<void> pumpTestApp(
   FakeAppSwitcherPrivacy? switcherPrivacy,
   FakePreferenceStore? preferences,
   FakeLinkOpener? links,
+  FakeStoreReview? storeReview,
   FakeAppLogStore? logs,
   FakeAccountStores? accountStores,
   AppLocks? locks,
@@ -146,6 +149,9 @@ Future<void> pumpTestApp(
             switcherPrivacy ?? FakeAppSwitcherPrivacy(),
           ),
           linkOpenerProvider.overrideWithValue(links ?? FakeLinkOpener()),
+          storeReviewProvider.overrideWithValue(
+            storeReview ?? FakeStoreReview(),
+          ),
           appVersionProvider.overrideWithValue(AsyncData(appVersion)),
           systemSeedColorProvider.overrideWithValue(AsyncData(systemSeedColor)),
           ...overrides,

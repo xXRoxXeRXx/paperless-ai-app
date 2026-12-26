@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- *Rate the app* in the settings opens the app's page in the store, or the GitHub repository when you installed the APK yourself. Installed from a store, the app may also ask for a review now and then: only after an upload, once you have used it for a while, and never right after something failed (#274).
+
 ### Fixed
 - iOS: sharing several files with the same name to the app now uploads all of them; the later ones get a number, such as *Scan (2).pdf*. Before, only one of them arrived. The app also no longer leaves temporary copies of shared files behind.
 

@@ -22,6 +22,7 @@ import '../../support/fake_instance.dart';
 import '../../support/fake_link_opener.dart';
 import '../../support/fake_preference_store.dart';
 import '../../support/fake_share_service.dart';
+import '../../support/fake_store_review.dart';
 import '../../support/test_app.dart';
 
 /// Scrolls Settings until [finder] is fully on screen.
@@ -773,6 +774,53 @@ void main() {
       await tester.tap(find.text('Source code'));
       await tester.pumpAndSettle();
 
+      expect(links.opened, [
+        Uri.parse('https://github.com/xXRoxXeRXx/paperless-ai-app'),
+      ]);
+    });
+
+    testWidgets('Rate the app opens the store listing for a store install', (
+      tester,
+    ) async {
+      final links = FakeLinkOpener();
+      final storeReview = FakeStoreReview(storeInstall: true);
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        links: links,
+        storeReview: storeReview,
+        store: FakeCredentialStore(fakeInstanceCredentials),
+      );
+      await openSettings(tester);
+
+      await scrollTo(tester, find.text('Rate the app'));
+      expect(find.text('Leave a review in the store'), findsOneWidget);
+      await tester.tap(find.text('Rate the app'));
+      await tester.pumpAndSettle();
+
+      expect(storeReview.listingsOpened, 1);
+      expect(links.opened, isEmpty);
+    });
+
+    testWidgets('Rate the app opens the GitHub repository without a store '
+        'listing', (tester) async {
+      final links = FakeLinkOpener();
+      final storeReview = FakeStoreReview();
+      await pumpTestApp(
+        tester,
+        locale: const Locale('en'),
+        links: links,
+        storeReview: storeReview,
+        store: FakeCredentialStore(fakeInstanceCredentials),
+      );
+      await openSettings(tester);
+
+      await scrollTo(tester, find.text('Rate the app'));
+      expect(find.text('Give feedback or a star on GitHub'), findsOneWidget);
+      await tester.tap(find.text('Rate the app'));
+      await tester.pumpAndSettle();
+
+      expect(storeReview.listingsOpened, 0);
       expect(links.opened, [
         Uri.parse('https://github.com/xXRoxXeRXx/paperless-ai-app'),
       ]);
