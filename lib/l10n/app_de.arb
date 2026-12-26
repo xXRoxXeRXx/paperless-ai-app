@@ -873,5 +873,10 @@
   "mergeTitleHelper": "Leer lassen, um den Titel des ersten Dokuments zu behalten",
   "mergeTrashOriginals": "Originale in den Papierkorb verschieben",
   "mergeAction": "Zusammenführen",
-  "mergeSelectionNotLoaded": "Einige ausgewählte Dokumente sind nicht mehr in der Liste. Wähle sie zum Zusammenführen erneut aus."
+  "mergeSelectionNotLoaded": "Einige ausgewählte Dokumente sind nicht mehr in der Liste. Wähle sie zum Zusammenführen erneut aus.",
+  "providerAllDocuments": "Alle Dokumente",
+  "providerOffline": "Keine Verbindung. Nur angeheftete Dokumente werden angezeigt.",
+  "providerAlertChannel": "Dateien aus anderen Apps",
+  "providerChangeKeptTitle": "Änderung als neues Dokument gespeichert",
+  "providerChangeKeptBody": "Eine Datei, die du in einer anderen App geändert hast, konnte nicht als neue Version ihres Dokuments gespeichert werden. Sie ist stattdessen als neues Dokument in den Uploads."
 }

@@ -1,0 +1,25 @@
+# The archive is open to other apps through Android's file picker
+
+Builds on [ADR 0003](0003-talk-to-paperless-ai-or-paperless-ngx-api.md) (all server traffic stays in Dart) and [ADR 0008](0008-watched-folders-in-the-background.md) (the saved upload queue shared by two isolates).
+
+Attaching a Document in another app meant opening this app and sharing it from there. Android's file picker lists every app that has a `DocumentsProvider`, so this app now has one (#351): `ArchiveDocumentsProvider`. Every Account is a location of its own, with its whole archive live from the Instance, not only the pinned Documents. Other apps can attach Documents, save new files, and rename, delete or change Documents, as far as the Account's Capabilities allow.
+
+Android can start the provider without the app, and it is Kotlin. We considered a second HTTP client in Kotlin and rejected it: it would need its own copy of the credentials, Proxy Headers, Client Certificate, user-installed CAs, the local HTTP rule and both APIs. Instead the provider starts a headless Flutter engine with the Dart entry point `documentsProviderMain` and asks it over a method channel. The engine is let go of after a minute without a request.
+
+There is no setting. A location shows nothing until the user opens it, and another app gets only what the user picks there. The app lock covers those who want more protection.
+
+## Consequences
+
+- Only the system may browse the provider (`MANAGE_DOCUMENTS`). Another app gets access to the one Document, or the one new file, the user picked.
+- The provider knows without Flutter only what the app last published (`ProviderState`): the Accounts' ids, user names and hosts, whether uploads are allowed, the app lock's time and a few texts. No credentials. The app publishes it whenever one of them changes, so the locations appear after the first start of a version that has them.
+- With the app lock on, browsing, searching, saving, renaming and deleting ask for the device's screen lock first. An unlock lasts for the app lock's time since the last use, and at least a minute: "immediately" would ask in every folder. "Recent" stays empty and thumbnails are left out while locked. Without a screen lock on the device the archive opens, as the app does.
+- A file another app was already given stays readable for it while the app is locked, and for as long as Android keeps that access. Otherwise an e-mail with an attachment could fail to send. It ends when the Document is deleted or the user signs out of the Account.
+- Folders load page by page, without a limit, so a slow Instance never blocks the picker. The picker has no paging of its own: the whole folder loads, also when the user does not scroll. Loading stops once the picker no longer asks for the folder.
+- Folders of Documents are newest first by document date, as in the app. The picker sorts by name on its own unless told that a cursor is sorted, and each page would then spread among the ones before. It cannot be told whether the user chose "Name (A to Z)" or it is the default, so that choice also gives newest first; every other choice works.
+- A PDF is the archived one, as in the app. Any other type is the original, because the other app was promised that type.
+- A changed file becomes a new version of its Document, and the earlier one stays on the Instance: on Paperless-AI in the Built-in Archive, on Paperless-ngx from 3.0 on. Elsewhere Documents are read-only for other apps.
+- Another app counts a file as saved once it closes it, and cannot be told of a later failure. So the file is kept in private storage with a record until it is handed over, also when the process is killed. A file closed after that counts as written once it has not changed for five minutes; what another app writes later is lost then. When a changed file cannot be stored as a version (the Document changed meanwhile, the Instance refuses or is out of reach), it goes into the upload queue as a new Document in the same Library, and a notification says so without naming it. Where notifications are not allowed, the app says it when it is next opened: the engine has no screen to ask for the permission. When the answer to storing it is lost, the engine looks for up to a minute whether the Document got a new file, so it is not stored twice.
+- A new file goes into the Account's saved upload queue, so it shows in Uploads with "Try again" like any other. Its id in the picker is temporary (`up/…`) and leads to the Document once the Instance has stored it. Files can be saved at the top of an Account, in "All documents" and in a Library, not in a folder of a tag, correspondent or document type.
+- Two isolates now change Documents. The engine tells the running app of a change through a port (`ArchiveChangeSignal`), so its lists, file and pin follow.
+- Out of reach, the pinned Documents are listed and readable, and the picker says that the archive is offline.
+- Android only. iOS would need a File Provider extension, a process of its own without Flutter.

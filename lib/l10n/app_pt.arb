@@ -873,5 +873,10 @@
   "mergeTitleHelper": "Deixe vazio para manter o título do primeiro documento",
   "mergeTrashOriginals": "Mover os originais para a lixeira",
   "mergeAction": "Juntar",
-  "mergeSelectionNotLoaded": "Alguns documentos selecionados já não estão na lista. Selecione-os de novo para os juntar."
+  "mergeSelectionNotLoaded": "Alguns documentos selecionados já não estão na lista. Selecione-os de novo para os juntar.",
+  "providerAllDocuments": "Todos os documentos",
+  "providerOffline": "Sem conexão. Apenas os documentos fixados são exibidos.",
+  "providerAlertChannel": "Arquivos de outros apps",
+  "providerChangeKeptTitle": "Alteração salva como novo documento",
+  "providerChangeKeptBody": "Um arquivo que você alterou em outro app não pôde ser salvo como nova versão do documento. Ele está nos envios como um novo documento."
 }

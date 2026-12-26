@@ -873,5 +873,10 @@
   "mergeTitleHelper": "Laat leeg om de titel van het eerste document te houden",
   "mergeTrashOriginals": "Originelen naar de prullenbak verplaatsen",
   "mergeAction": "Samenvoegen",
-  "mergeSelectionNotLoaded": "Sommige geselecteerde documenten staan niet meer in de lijst. Selecteer ze opnieuw om samen te voegen."
+  "mergeSelectionNotLoaded": "Sommige geselecteerde documenten staan niet meer in de lijst. Selecteer ze opnieuw om samen te voegen.",
+  "providerAllDocuments": "Alle documenten",
+  "providerOffline": "Geen verbinding. Alleen vastgezette documenten worden getoond.",
+  "providerAlertChannel": "Bestanden uit andere apps",
+  "providerChangeKeptTitle": "Wijziging opgeslagen als nieuw document",
+  "providerChangeKeptBody": "Een bestand dat je in een andere app hebt gewijzigd, kon niet als nieuwe versie van het document worden opgeslagen. Het staat nu als nieuw document bij de uploads."
 }

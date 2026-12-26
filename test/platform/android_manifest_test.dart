@@ -9,6 +9,38 @@ String _readNormalizedManifest() =>
         .replaceAll(RegExp(r'\s+'), ' ');
 
 void main() {
+  test('only the system may browse the archive in the file picker', () {
+    final manifest = _readNormalizedManifest();
+    final start = manifest.indexOf('<provider android:name=".Archive');
+    expect(start, isNonNegative);
+    final provider = manifest.substring(
+      start,
+      manifest.indexOf('</provider>', start),
+    );
+
+    // Other apps keep Uris with the authority: it never changes.
+    expect(
+      provider,
+      contains(r'android:authorities="${applicationId}.documents"'),
+    );
+    expect(provider, contains('android:exported="true"'));
+    expect(provider, contains('android:grantUriPermissions="true"'));
+    expect(
+      provider,
+      contains('android:permission="android.permission.MANAGE_DOCUMENTS"'),
+    );
+    expect(
+      provider,
+      contains('android:name="android.content.action.DOCUMENTS_PROVIDER"'),
+    );
+    expect(
+      manifest,
+      contains(
+        'android:name=".ArchiveUnlockActivity" android:exported="false"',
+      ),
+    );
+  });
+
   test('release builds may use the network to reach the Instance', () {
     // Only the main manifest ships in release builds; the debug and profile
     // manifests declare INTERNET on their own, which hides a missing entry.

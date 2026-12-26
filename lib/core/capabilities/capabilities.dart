@@ -569,6 +569,16 @@ class Capabilities {
       (userCanChange ?? true) &&
       _hasLibraryAccess(uploadLibraries, libraryId);
 
+  /// Whether a changed file may be stored as a new version of a Document
+  /// belonging to [libraryId], keeping the one before; see
+  /// [canEditDocument]. Paperless-AI's Built-in Archive in every supported
+  /// release; Paperless-ngx 3.0+ (2.x keeps no versions).
+  bool canStoreVersion({int? libraryId, bool? userCanChange}) =>
+      canEditDocument(libraryId: libraryId, userCanChange: userCanChange) &&
+      (_isPaperlessAi
+          ? archiveMode == ArchiveMode.builtIn
+          : _versionAtLeast(paperlessNgxVersionsMinimumVersion));
+
   /// Whether the user may turn, remove and reorder the pages of a Document
   /// belonging to [libraryId] whose file has [mimeType]; see
   /// [canEditDocument]. On Paperless-AI the Built-in Archive of 4.8.2+

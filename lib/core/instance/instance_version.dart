@@ -26,6 +26,10 @@ const pageEditMinimumVersion = '4.8.2';
 /// reorders them (`edit_pdf`); 2.16 and 2.17 only turn all pages at once.
 const paperlessNgxPageEditMinimumVersion = '2.18.0';
 
+/// The first Paperless-ngx release that keeps the versions of a Document's
+/// file (`POST /api/documents/<id>/update_version/`).
+const paperlessNgxVersionsMinimumVersion = '3.0.0';
+
 /// Paperless-ngx release from which notes need the Document permissions,
 /// too, not only the ones for notes.
 const paperlessNgxNotesNeedDocumentPermissionsVersion = '3.0.0';

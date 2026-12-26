@@ -101,6 +101,20 @@ class FakeLocalNotifications implements LocalNotifications {
   @override
   Future<void> hideUploadProgress() async => uploadProgress = null;
 
+  /// Every alert about a file another app changed, in order.
+  final providerAlerts = <({String channelName, String title, String body})>[];
+
+  @override
+  Future<bool> showProviderAlert({
+    required String channelName,
+    required String title,
+    required String body,
+  }) async {
+    if (!allowed) return false;
+    providerAlerts.add((channelName: channelName, title: title, body: body));
+    return true;
+  }
+
   /// Every Watched Folder alert shown, in order.
   final watchedFolderAlerts =
       <({int id, String channelName, String title, String body})>[];

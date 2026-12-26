@@ -203,7 +203,10 @@ final class AccountUploadRepository implements UploadRepository {
     InstanceClientFactory clients,
   ) {
     final connection = clients.connect(credentials);
-    return AccountUploadRepository._(connection, _uploadRepository(connection));
+    return AccountUploadRepository._(
+      connection,
+      uploadRepositoryFor(connection),
+    );
   }
 
   AccountUploadRepository._(this._connection, this._repository);
@@ -247,7 +250,7 @@ final class AccountUploadRepository implements UploadRepository {
 }
 
 /// The [UploadRepository] for the Instance Type of [connection].
-UploadRepository _uploadRepository(InstanceConnection connection) =>
+UploadRepository uploadRepositoryFor(InstanceConnection connection) =>
     switch (connection) {
       PaperlessAiConnection(:final client) => PaperlessAiUploadRepository(
         client: client,
@@ -260,7 +263,7 @@ UploadRepository _uploadRepository(InstanceConnection connection) =>
 /// The repository for the current connection; null while disconnected.
 final uploadRepositoryProvider = Provider<UploadRepository?>(
   (ref) => switch (ref.watch(instanceConnectionProvider)) {
-    final connection? => _uploadRepository(connection),
+    final connection? => uploadRepositoryFor(connection),
     null => null,
   },
 );

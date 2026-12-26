@@ -873,5 +873,10 @@
   "mergeTitleHelper": "Zostaw puste, aby zachować tytuł pierwszego dokumentu",
   "mergeTrashOriginals": "Przenieś oryginały do kosza",
   "mergeAction": "Scal",
-  "mergeSelectionNotLoaded": "Niektórych zaznaczonych dokumentów nie ma już na liście. Zaznacz je ponownie, aby je scalić."
+  "mergeSelectionNotLoaded": "Niektórych zaznaczonych dokumentów nie ma już na liście. Zaznacz je ponownie, aby je scalić.",
+  "providerAllDocuments": "Wszystkie dokumenty",
+  "providerOffline": "Brak połączenia. Widoczne są tylko przypięte dokumenty.",
+  "providerAlertChannel": "Pliki z innych aplikacji",
+  "providerChangeKeptTitle": "Zmiana zapisana jako nowy dokument",
+  "providerChangeKeptBody": "Pliku zmienionego w innej aplikacji nie udało się zapisać jako nowej wersji dokumentu. Znajduje się w przesyłanych plikach jako nowy dokument."
 }

@@ -873,5 +873,10 @@
   "mergeTitleHelper": "Déjalo vacío para mantener el título del primer documento",
   "mergeTrashOriginals": "Mover los originales a la papelera",
   "mergeAction": "Combinar",
-  "mergeSelectionNotLoaded": "Algunos documentos seleccionados ya no están en la lista. Vuelve a seleccionarlos para combinarlos."
+  "mergeSelectionNotLoaded": "Algunos documentos seleccionados ya no están en la lista. Vuelve a seleccionarlos para combinarlos.",
+  "providerAllDocuments": "Todos los documentos",
+  "providerOffline": "Sin conexión. Solo se muestran los documentos fijados.",
+  "providerAlertChannel": "Archivos de otras aplicaciones",
+  "providerChangeKeptTitle": "Cambio guardado como documento nuevo",
+  "providerChangeKeptBody": "Un archivo que cambiaste en otra aplicación no se pudo guardar como nueva versión de su documento. Está en las subidas como documento nuevo."
 }

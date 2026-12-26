@@ -12,6 +12,15 @@ mixin _Pages on _FakeInstanceBase, _Documents {
   /// instead of [FakeInstance.fileBytes].
   final Map<int, Uint8List> files = {};
 
+  /// The original per Document id that `/file?original=true` answers.
+  final Map<int, Uint8List> originals = {};
+
+  /// Each file `POST /api/documents/<id>/versions` stored, in order.
+  final List<({int document, String fileName, int length})> versionUploads = [];
+
+  /// When true, `POST /api/documents/<id>/versions` rejects the file.
+  bool rejectVersions = false;
+
   /// The bodies of `POST /api/documents/<id>/pages`, in order.
   final List<Object?> pageEditRequests = [];
 
@@ -36,6 +45,38 @@ mixin _Pages on _FakeInstanceBase, _Documents {
 }
 
 final _pageRoutes = [
+  _Route('POST', r'/api/documents/(\d+)/versions', 'write', (fake, options, m) {
+    final id = int.parse(m.group(1)!);
+    final form = options.data;
+    if (form is! FormData || form.files.isEmpty) {
+      return _json(400, {'error': 'Send the files as multipart/form-data'});
+    }
+    if (fake.archiveMode != FakeArchiveMode.builtin) {
+      return _json(409, {'code': 'not_supported_by_backend'});
+    }
+    final file = form.files.first.value;
+    if (fake.rejectVersions) {
+      return _json(200, {
+        'results': [
+          {'status': 'rejected', 'error': 'Unsupported file type'},
+        ],
+      });
+    }
+    fake.versionUploads.add((
+      document: id,
+      fileName: file.filename ?? '',
+      length: file.length,
+    ));
+    final version =
+        (fake._newestVersions[id] ?? fake._currentVersionOf(id)) + 1;
+    fake._newestVersions[id] = version;
+    fake.currentVersions[id] = version;
+    return _json(200, {
+      'results': [
+        {'status': 'stored', 'documentId': id},
+      ],
+    });
+  }),
   _Route('POST', r'/api/documents/(\d+)/pages', 'write', (fake, options, m) {
     if (fake.archiveMode != FakeArchiveMode.builtin) {
       return _json(409, {

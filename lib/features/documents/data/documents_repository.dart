@@ -138,16 +138,30 @@ final documentsRepositoryProvider = Provider<DocumentsRepository?>((ref) {
   final cache = ref.watch(appCacheProvider);
   final pinned = ref.watch(pinnedDocumentsStoreProvider);
   return switch (ref.watch(instanceConnectionProvider)) {
-    PaperlessAiConnection(:final client) => PaperlessAiDocumentsRepository(
-      client: client,
+    final connection? => documentsRepositoryFor(
+      connection,
       cache: cache,
-      pinnedDocuments: pinned,
-    ),
-    PaperlessNgxConnection(:final client) => PaperlessNgxDocumentsRepository(
-      client: client,
-      cache: cache,
-      pinnedDocuments: pinned,
+      pinned: pinned,
     ),
     null => null,
   };
 });
+
+/// The [DocumentsRepository] for the Instance Type of [connection], of any
+/// Account, with that Account's [cache] and [pinned] Documents.
+DocumentsRepository documentsRepositoryFor(
+  InstanceConnection connection, {
+  required AppCache cache,
+  required PinnedDocumentsStore pinned,
+}) => switch (connection) {
+  PaperlessAiConnection(:final client) => PaperlessAiDocumentsRepository(
+    client: client,
+    cache: cache,
+    pinnedDocuments: pinned,
+  ),
+  PaperlessNgxConnection(:final client) => PaperlessNgxDocumentsRepository(
+    client: client,
+    cache: cache,
+    pinnedDocuments: pinned,
+  ),
+};

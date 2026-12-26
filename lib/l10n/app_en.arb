@@ -3814,5 +3814,15 @@
   "mergeAction": "Merge",
   "@mergeAction": {"description": "Merge sheet: button that merges."},
   "mergeSelectionNotLoaded": "Some selected documents are no longer in the list. Select them again to merge.",
-  "@mergeSelectionNotLoaded": {"description": "Snackbar: some selected Documents are no longer loaded in the list (it refreshed or its filter changed), so Merge would leave them out."}
+  "@mergeSelectionNotLoaded": {"description": "Snackbar: some selected Documents are no longer loaded in the list (it refreshed or its filter changed), so Merge would leave them out."},
+  "providerAllDocuments": "All documents",
+  "@providerAllDocuments": {"description": "Folder with every document of an account in Android's file picker."},
+  "providerOffline": "Not connected. Only pinned documents are shown.",
+  "@providerOffline": {"description": "Shown above the documents in Android's file picker while the Instance is out of reach."},
+  "providerAlertChannel": "Files from other apps",
+  "@providerAlertChannel": {"description": "Name of the Android notification channel for files other apps changed or saved."},
+  "providerChangeKeptTitle": "Change saved as a new document",
+  "@providerChangeKeptTitle": {"description": "Title of the notification when a file changed in another app was kept as a new document."},
+  "providerChangeKeptBody": "A file you changed in another app could not be saved as a new version of its document. It is in Uploads as a new document instead.",
+  "@providerChangeKeptBody": {"description": "Body of that notification. Uploads is the list of uploads in the app."}
 }

@@ -124,13 +124,21 @@ class UploadFile {
   /// The MIME types of the files the app uploads, each once, images
   /// included one by one: what other apps may hand over. The Android
   /// manifest lists them by hand; its test checks them against these.
-  @visibleForTesting
   static final mimeTypes = List<String>.unmodifiable(_uploadableTypes);
 
   /// The type of a file named [name]: that of an uploadable file, else the
   /// generic `application/octet-stream`.
   static String typeOf(String name) =>
       mimeTypeFor(name) ?? 'application/octet-stream';
+
+  /// The usual extension, without the dot, of an uploadable file of type
+  /// [mimeType]; null for anything else.
+  static String? extensionFor(String mimeType) {
+    for (final MapEntry(:key, :value) in _typesByExtension.entries) {
+      if (value == mimeType) return key;
+    }
+    return null;
+  }
 
   /// The type of an uploadable file named [name]; null for anything else.
   static String? mimeTypeFor(String name) {

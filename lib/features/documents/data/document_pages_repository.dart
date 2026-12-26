@@ -293,12 +293,23 @@ final documentPagesRepositoryProvider = Provider<DocumentPagesRepository?>((
 ) {
   final cache = ref.watch(appCacheProvider);
   return switch (ref.watch(instanceConnectionProvider)) {
-    PaperlessAiConnection(:final client) => PaperlessAiDocumentPagesRepository(
-      client: client,
-      cache: cache,
-    ),
-    PaperlessNgxConnection(:final client) =>
-      PaperlessNgxDocumentPagesRepository(client: client, cache: cache),
+    final connection? => documentPagesRepositoryFor(connection, cache: cache),
     null => null,
   };
 });
+
+/// The [DocumentPagesRepository] for the Instance Type of [connection], of
+/// any Account, with that Account's [cache].
+DocumentPagesRepository documentPagesRepositoryFor(
+  InstanceConnection connection, {
+  required AppCache cache,
+}) => switch (connection) {
+  PaperlessAiConnection(:final client) => PaperlessAiDocumentPagesRepository(
+    client: client,
+    cache: cache,
+  ),
+  PaperlessNgxConnection(:final client) => PaperlessNgxDocumentPagesRepository(
+    client: client,
+    cache: cache,
+  ),
+};

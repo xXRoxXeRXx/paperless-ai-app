@@ -1097,7 +1097,7 @@ class FakeNgxInstance implements HttpClientAdapter {
       'view_document',
       (f, o, m, u) => f._document(
         m,
-        (d) => d.hasArchive
+        (d) => d.hasArchive && o.uri.queryParameters['original'] != 'true'
             ? _bytes(f.files[d.id] ?? fileBytes(d.id), 'application/pdf')
             : _bytes(originalBytes(d), d.mimeType),
       ),
@@ -1119,6 +1119,12 @@ class FakeNgxInstance implements HttpClientAdapter {
       r'/api/documents/merge/',
       'change_document',
       (f, o, m, u) => f._mergeEndpoint(o, u),
+    ),
+    _NgxRoute(
+      'POST',
+      r'/api/documents/(\d+)/update_version/',
+      'change_document',
+      (f, o, m, u) => f._document(m, (d) => f._updateVersion(o, d)),
     ),
     _NgxRoute(
       'POST',
@@ -2278,6 +2284,45 @@ class FakeNgxInstance implements HttpClientAdapter {
     final from = text.indexOf('\r\n\r\n', start) + 4;
     final to = text.indexOf('\r\n--$boundary', from);
     return Uint8List.sublistView(body, from, to);
+  }
+
+  /// Each file `update_version` took, in order.
+  final List<({int document, String fileName, Uint8List bytes})>
+  versionUploads = [];
+
+  /// The status its task ends with; null keeps it pending.
+  String? versionTaskStatus = 'SUCCESS';
+
+  /// The Document its task names as already holding the file.
+  int? versionDuplicateOf;
+
+  /// `POST /api/documents/<id>/update_version/`: 3.x only.
+  ResponseBody _updateVersion(RequestOptions options, FakeNgxDocument d) {
+    final form = options.data;
+    if (_major < 3) return _json(404, {'detail': 'Not found.'});
+    if (form is! FormData || form.files.firstOrNull?.key != 'document') {
+      return _json(400, {
+        'document': ['No file was submitted.'],
+      });
+    }
+    versionUploads.add((
+      document: d.id,
+      fileName: form.files.first.value.filename ?? '',
+      bytes: _filePart(form.boundary, 'document'),
+    ));
+    final taskId =
+        '00000000-0000-4000-8000-${'${_nextTask++}'.padLeft(12, '0')}';
+    tasks[taskId] = {
+      'id': tasks.length + 1,
+      'task_id': taskId,
+      'type': 'file',
+      'status': versionTaskStatus ?? 'PENDING',
+      'result': null,
+      'acknowledged': false,
+      'related_document': null,
+      'duplicate_of': versionDuplicateOf,
+    };
+    return _json(200, taskId);
   }
 
   /// Each page edit (`edit_pdf`, by either endpoint), in order: the

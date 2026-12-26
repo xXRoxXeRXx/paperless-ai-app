@@ -113,7 +113,11 @@ final _downloadRoutes = [
       return _json(404, {'error': 'Document not found'});
     }
     return ResponseBody.fromBytes(
-      fake.files[document.id] ?? FakeInstance.fileBytes(document),
+      (options.uri.queryParameters['original'] == 'true'
+              ? fake.originals[document.id]
+              : null) ??
+          fake.files[document.id] ??
+          FakeInstance.fileBytes(document),
       200,
       headers: {
         Headers.contentTypeHeader: [document.mimeType],

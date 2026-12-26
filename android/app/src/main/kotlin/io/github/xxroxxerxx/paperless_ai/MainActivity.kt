@@ -53,6 +53,7 @@ class MainActivity : FlutterFragmentActivity() {
         registerCameraChannel(flutterEngine)
         registerAppLockChannel(flutterEngine)
         registerCalendarChannel(flutterEngine)
+        ArchiveProviderState.register(flutterEngine.dartExecutor.binaryMessenger, this)
         widgetLaunch.register(flutterEngine.dartExecutor.binaryMessenger, this)
     }
 

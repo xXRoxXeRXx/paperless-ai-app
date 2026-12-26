@@ -150,6 +150,27 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/quick_actions_widget_info"/>
         </receiver>
+        <!-- The archive in Android's file picker (ADR 0010). Only the
+             system may browse it: MANAGE_DOCUMENTS is a system permission.
+             Other apps keep the authority in Uris, so it never changes. -->
+        <provider
+            android:name=".ArchiveDocumentsProvider"
+            android:authorities="${applicationId}.documents"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER"/>
+            </intent-filter>
+        </provider>
+        <!-- Asks for the screen lock before the file picker shows the
+             archive, while the app lock is on. -->
+        <activity
+            android:name=".ArchiveUnlockActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
         <!-- flutter_local_notifications: shows the scheduled Reminders and
              schedules them again after a restart or an app update. -->
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />

@@ -45,6 +45,26 @@ Capabilities _ngx({
 );
 
 void main() {
+  group('Storing a new version of a file', () {
+    test('is offered in the Built-in Archive, not in Companion Mode', () {
+      expect(_paperlessAi(version: '4.8.0').canStoreVersion(), isTrue);
+      expect(
+        _paperlessAi(mode: ArchiveMode.companion).canStoreVersion(),
+        isFalse,
+      );
+      expect(_paperlessAi(canWrite: false).canStoreVersion(), isFalse);
+    });
+
+    test('is offered on Paperless-ngx from 3.0 on', () {
+      expect(_ngx(version: '2.20.0').canStoreVersion(), isFalse);
+      expect(_ngx(version: '3.0.0').canStoreVersion(), isTrue);
+      expect(
+        _ngx(version: '3.0.0').canStoreVersion(userCanChange: false),
+        isFalse,
+      );
+    });
+  });
+
   group('Edit pages on Paperless-AI', () {
     test('is offered for a PDF in the Built-in Archive of 4.8.2+', () {
       expect(_paperlessAi().canEditPages(mimeType: _pdf), isTrue);

@@ -404,6 +404,7 @@ Each function gets an `Access` value: `available`, `missingPermission`, `disable
 | `shareLinksOverview` | `canShareLinks()` (at least one writable Library when Libraries are enabled) **and** `archive.shareLinkList` (Paperless-AI 4.9.0+); on Paperless-ngx only `view_sharelink` |
 | `canReadNotes` / `canAddNote(libraryId)` / `canDeleteNote` | Built-in Archive on Paperless-AI 4.8.1+ with `read` scope; adding also requires `write` scope and Library write access (editor/owner/admin); deleting requires `write` scope and Instance-reported `note.canDelete` |
 | `canEditPages(libraryId, userCanChange, mimeType, hasArchive)` | `canEditDocument` **and** on Paperless-AI the Built-in Archive of 4.8.2+ with a PDF (or an archived PDF of an Office document or e-mail); on Paperless-ngx 2.18+ with a PDF original. `pageEditReplacesOriginal`: Paperless-ngx 2.x |
+| `canStoreVersion(libraryId, userCanChange)` | `canEditDocument` **and** on Paperless-AI the Built-in Archive; on Paperless-ngx 3.0+. Lets other apps change a Document's file |
 | `canSplitDocument(…)` / `canTrashSplitOriginal(libraryId)` | `canEditPages` and on Paperless-ngx `add_document`; moving the original to the Trash needs `canDeleteDocument` (on Paperless-ngx also ownership, told by a 403) |
 | `canMergeDocuments` / `mergeBlocker(documents)` / `canTrashMergedOriginals(libraryId)` | Merge in the multiselect: Paperless-AI Built-in Archive 4.8.2+ with `write` and an editable Library, Paperless-ngx `add_document`; a selection needs at least two PDFs and, on Paperless-AI, one Library the user may change (`MergeBlocker` says why not); moving the originals to the Trash needs `canDeleteDocument` (on Paperless-ngx also ownership of all, told by a 403) |
 | `hasLibraries`, `libraries`, `uploadLibraries` | Built-in Archive only |
@@ -430,7 +431,9 @@ Every endpoint the app calls (all relative to the Instance URL, all with `x-api-
 | `GET /api/documents/:id/thumb` | Thumbnail bytes | `DocumentsRepository` |
 | `PATCH /api/documents/:id` | Change metadata `{title?, created?, correspondent?, documentType?, storagePath?, tags?, libraryId?, customFields?}` (names, resolved in the Document's Library; `customFields` as `[{field_name, value}]` with text values, merged into the Document's; returns `{document, notes}`, `notes` naming values it dropped) | `DocumentsRepository` |
 | `POST /api/documents/bulk` (`action: edit`) | Bulk metadata change `{ids, edit: {addTags?, removeTags?, correspondent?, documentType?}}`; returns `{ok, failed: [{id, error}]}` | `DocumentsRepository` |
-| `DELETE /api/documents/:id` | Delete a Document | `DocumentsRepository` |
+| `DELETE /api/documents/:id` | Delete a Document | `DocumentsRepository`, `ArchiveBrowser` |
+| `GET /api/documents/:id/file?original=true` | The original file, for other apps | `DocumentVersions` |
+| `POST /api/documents/:id/versions` | Multipart (`file`): store a changed file as a new version (Built-in Archive) | `DocumentVersions` |
 | `GET /api/share-links` | Cursor-paged Share Links across all writable Libraries (`expired`, `libraryId`, `limit`, `cursor`) | `DocumentsRepository` |
 | `GET /api/documents/:id/share-links` | Share Links of a Document | `DocumentsRepository` |
 | `POST /api/documents/:id/share-links` | Create a Share Link `{expiresInDays \| expiresAt: null, fileVersion}` | `DocumentsRepository` |
@@ -539,6 +542,15 @@ Groups: connection (Instance page with address, archive mode, version, user; dis
 - If the device has no screen lock, the app opens unlocked and marks the lock as inactive (the owner is never locked out).
 - While locked or inactive in the switcher, `AppLockGate` paints a cover; on Android, the `paperless_ai/app_lock` channel disables the recents screenshot on Android 13+ and toggles `FLAG_SECURE` on Android 8–12.
 
+### 10.9 Android's file picker (`features/documents_provider`)
+
+`ArchiveDocumentsProvider` (Kotlin, authority `<application id>.documents`) offers every Account as a location in the system's file picker ([ADR 0010](adr/0010-archive-in-androids-file-picker.md)). Android only, always on.
+
+- **Kotlin side:** `ArchiveEngine` starts the headless engine with `documentsProviderMain` and lets go of it after 60 s without a request. `ArchiveListings` loads folders page by page. `ArchiveWrites` keeps files other apps write until they are handed over. `ArchiveProviderState` holds what the app published, `ArchiveLock` and `ArchiveUnlockActivity` the app lock.
+- **Dart side:** `ArchiveChannel` answers the calls with `ArchiveBrowser`, which works for any signed-in Account, not only the active one. `ArchiveEntryId` names a folder or Document (`doc/42`, `tag/7/2`) and must stay readable: other apps keep these ids. `DocumentVersions` reads originals and stores new versions on both APIs.
+- **App side:** `DocumentsProviderScope` publishes `ProviderState` (Accounts, upload right, app lock, texts) and applies the changes `ArchiveChangeSignal` reports.
+- New files go into the Account's upload queue. A changed file that cannot be stored as a version goes there as a new Document, with a notification.
+
 ---
 
 ## 11. Data kept on the device
@@ -556,6 +568,10 @@ Everything marked *per Account* belongs to one Account: its key or directory nam
 | Recent Searches (keyword, semantic; max 10 each; per Account) | Shared preferences `search_history_keyword` / `search_history_semantic` | Until removed, cleared or sign-out |
 | Upload queue (per Account) | Shared preferences `upload_queue` (replaces `pending_uploads` of older versions) | Until processed, removed or sign-out |
 | Copies of the files waiting in the upload queue (per Account) | `<support dir>/upload_staging/` | Until uploaded, cancelled or sign-out |
+| Files other apps are saving or changing, with a record of the Account id and file name; Android | `<files dir>/documents_provider/` | Until handed over to the Instance or the upload queue, or sign-out; given up ones a day |
+| Files handed to the file picker; Android | `<cache dir>/documents_provider/` | Deleted when opened; leftovers when the engine starts |
+| Notice that a changed file was kept as a new Document, when notifications are not allowed (no names); Android | Shared preferences `provider_change_kept` | Until the app told it |
+| Locations for the file picker: Account ids, user names, hosts, upload right, app lock time, texts; Android | Shared preferences file `documents_provider` | Per Account until sign-out |
 | Upload Library (Library id + name; per Account) | Shared preferences `upload_library` | Until changed or sign-out |
 | Page edits the Instance still processes (per Account) | Shared preferences `pending_page_edits` | Until processed, given up (7 days at most once the Instance answers) or sign-out |
 | Watched Folders and their settings, path cache (path, size, modified time, SHA-256 of each file), upload record (SHA-256 of files already handled), declined files not in the record yet (path, size, modified time); Android, per Account | `<support dir>/watched_folders/watched_folders.json` | Folder, path cache and declined files: until the folder is removed; upload record: until sign-out |
@@ -587,6 +603,7 @@ A change to this table usually needs the same change in [PRIVACY.md](../PRIVACY.
 - **App switcher:** content hidden when the lock is on.
 - **Notifications:** local only, no push service. With the app lock on, Reminders and Watched Folder alerts name no Document, file, folder or Library; the upload progress never does.
 - **File access:** files the user picks, shares or opens with the app, and on Android the Watched Folders the user selected, read through the system's folder access (`content://` tree URIs).
+- **File picker (Android):** only the system can browse `ArchiveDocumentsProvider` (`MANAGE_DOCUMENTS`); another app gets the single Document or new file the user picked. Browsing asks for the screen lock while the app lock is on; files already handed out stay readable until the Document is deleted or its Account signed out ([ADR 0010](adr/0010-archive-in-androids-file-picker.md)).
 - **Android permissions:** the app and its plugins declare `INTERNET`, `ACCESS_NETWORK_STATE` (metered network), `RECEIVE_BOOT_COMPLETED`, `POST_NOTIFICATIONS`, `VIBRATE`, `USE_BIOMETRIC` / `USE_FINGERPRINT`, and `WAKE_LOCK` / `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SHORT_SERVICE` (background work). Storage and media read permissions pulled in by plugins are removed in the manifest.
 
 See [SECURITY.md](../SECURITY.md) for reporting vulnerabilities and [PRIVACY.md](../PRIVACY.md) for the privacy policy.
@@ -675,9 +692,10 @@ Without `android/key.properties`, local release builds fall back to the debug ke
 ### 17.1 Android
 
 - Package / application id `io.github.xxroxxerxx.paperless_ai`, `minSdk 26`, `targetSdk` from Flutter.
-- `MainActivity` is a `FlutterFragmentActivity` (required by `local_auth`) and registers two method channels:
+- `MainActivity` is a `FlutterFragmentActivity` (required by `local_auth`) and registers these method channels:
   - `paperless_ai/app_lock` → `hidePreview(bool)` toggles the recents screenshot (Android 13+) or `FLAG_SECURE` (Android 8–12).
   - `paperless_ai/camera` → `openSettings` opens the app's system settings page.
+  - `paperless_ai/documents_provider_roots` → `publish(state)` hands the file picker its locations.
 - Intent filters receive `SEND` / `SEND_MULTIPLE` for `application/pdf` and `image/*`.
 - `allowBackup="false"`.
 

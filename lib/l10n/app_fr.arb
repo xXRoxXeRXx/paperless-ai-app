@@ -873,5 +873,10 @@
   "mergeTitleHelper": "Laisser vide pour garder le titre du premier document",
   "mergeTrashOriginals": "Placer les originaux dans la corbeille",
   "mergeAction": "Fusionner",
-  "mergeSelectionNotLoaded": "Certains documents sélectionnés ne sont plus dans la liste. Sélectionnez-les à nouveau pour les fusionner."
+  "mergeSelectionNotLoaded": "Certains documents sélectionnés ne sont plus dans la liste. Sélectionnez-les à nouveau pour les fusionner.",
+  "providerAllDocuments": "Tous les documents",
+  "providerOffline": "Pas de connexion. Seuls les documents épinglés sont affichés.",
+  "providerAlertChannel": "Fichiers d'autres applications",
+  "providerChangeKeptTitle": "Modification enregistrée comme nouveau document",
+  "providerChangeKeptBody": "Un fichier que vous avez modifié dans une autre application n'a pas pu être enregistré comme nouvelle version de son document. Il se trouve dans les envois en tant que nouveau document."
 }

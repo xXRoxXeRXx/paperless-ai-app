@@ -11,6 +11,12 @@ import 'core/instance/instance_client.dart';
 import 'core/logging/app_log.dart';
 import 'features/watched_folders/background/watched_folder_callback.dart';
 
+// The entry point of the headless engine behind Android's file picker,
+// which starts it by name (ArchiveEngine.kt): only what main.dart reaches
+// is compiled in.
+export 'features/documents_provider/background/documents_provider_callback.dart'
+    show documentsProviderMain;
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   registerBundledLicences();

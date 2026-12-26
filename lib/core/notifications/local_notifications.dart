@@ -37,6 +37,16 @@ class ScheduledNotification {
 /// Notifications the app schedules on the device itself; nothing goes
 /// through a server (device seam).
 abstract interface class LocalNotifications {
+  /// Shows a notification about a file another app changed through the
+  /// file picker, which has no screen of the app to say it on. A later one
+  /// replaces it. [channelName] names its channel in the system's
+  /// notification settings. False when notifications are not allowed.
+  Future<bool> showProviderAlert({
+    required String channelName,
+    required String title,
+    required String body,
+  });
+
   /// Calls [onOpen] with the payload of each notification the user taps,
   /// the one that started the app included. Call once.
   void listen(void Function(String? payload) onOpen);
@@ -90,9 +100,11 @@ class DeviceLocalNotifications implements LocalNotifications {
   static const _channelId = 'calendar_reminders';
   static const _uploadChannelId = 'watched_folder_uploads';
   static const _alertChannelId = 'watched_folder_alerts';
+  static const _providerChannelId = 'documents_provider';
 
   /// Far from the Reminders' ids, which count up from 0.
   static const _uploadProgressId = 0x7fff0000;
+  static const _providerAlertId = 0x7fff0001;
 
   /// The monochrome Android status bar icon (`res/drawable`).
   static const _androidIcon = 'ic_notification';
@@ -257,6 +269,30 @@ class DeviceLocalNotifications implements LocalNotifications {
         android: AndroidNotificationDetails(_alertChannelId, channelName),
       ),
     );
+  }
+
+  @override
+  Future<bool> showProviderAlert({
+    required String channelName,
+    required String title,
+    required String body,
+  }) async {
+    await _initialize();
+    final allowed = await _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >()
+        ?.areNotificationsEnabled();
+    if (allowed == false) return false;
+    await _plugin.show(
+      id: _providerAlertId,
+      title: title,
+      body: body,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(_providerChannelId, channelName),
+      ),
+    );
+    return true;
   }
 }
 
