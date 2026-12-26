@@ -45,6 +45,11 @@ class ShareViewController: RSIShareViewController {
 
     private var filesLoaded = false
 
+    /// Holds the files loaded from the attachments until the plugin has
+    /// copied them into the App Group.
+    private let folder = FileManager.default.temporaryDirectory
+        .appendingPathComponent(UUID().uuidString, isDirectory: true)
+
     override func shouldAutoRedirect() -> Bool {
         true
     }
@@ -58,14 +63,12 @@ class ShareViewController: RSIShareViewController {
         }
         let items = extensionContext?.inputItems as? [NSExtensionItem] ?? []
         let attachments = items.flatMap { $0.attachments ?? [] }
-        let folder = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
         var files = [URL?](repeating: nil, count: attachments.count)
         let lock = NSLock()
         let group = DispatchGroup()
         for (index, attachment) in attachments.enumerated() {
             group.enter()
-            // One folder per file, so two files of the same name both arrive.
+            // One folder per file, so two files of the same name both load.
             let fileFolder = folder.appendingPathComponent("\(index)", isDirectory: true)
             Self.loadFile(of: attachment, into: fileFolder) { file in
                 lock.lock()
@@ -76,8 +79,9 @@ class ShareViewController: RSIShareViewController {
         }
         group.notify(queue: .main) { [weak self] in
             guard let self else { return }
-            let loaded = files.compactMap { $0 }
+            let loaded = Self.withUniqueNames(files.compactMap { $0 })
             guard let item = items.first, !loaded.isEmpty else {
+                self.deleteLoadedFiles()
                 self.extensionContext?.cancelRequest(withError: NSError(
                     domain: "ShareExtension",
                     code: 1,
@@ -92,6 +96,48 @@ class ShareViewController: RSIShareViewController {
             }
             self.filesLoaded = true
             self.viewDidAppear(animated)
+        }
+    }
+
+    /// The plugin has copied the files by now. They are deleted first: the
+    /// extension may end as soon as the app is opened.
+    override func saveAndRedirect(message: String? = nil) {
+        deleteLoadedFiles()
+        super.saveAndRedirect(message: message)
+    }
+
+    private func deleteLoadedFiles() {
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    /// Renames files whose name an earlier one of [files] has, to
+    /// "name (2).pdf" and so on: the plugin copies all of them into one
+    /// folder, where the later file would replace the earlier one. A file
+    /// that cannot be renamed is left out.
+    private static func withUniqueNames(_ files: [URL]) -> [URL] {
+        // Names the sending app gave stay with the files that have them.
+        let given = Set(files.map { $0.lastPathComponent.lowercased() })
+        var used = Set<String>()
+        return files.compactMap { (file: URL) -> URL? in
+            if used.insert(file.lastPathComponent.lowercased()).inserted {
+                return file
+            }
+            let base = file.deletingPathExtension().lastPathComponent
+            let suffix = file.pathExtension.isEmpty ? "" : ".\(file.pathExtension)"
+            var number = 2
+            var name = "\(base) (\(number))\(suffix)"
+            while given.contains(name.lowercased()) || used.contains(name.lowercased()) {
+                number += 1
+                name = "\(base) (\(number))\(suffix)"
+            }
+            let target = file.deletingLastPathComponent().appendingPathComponent(name)
+            do {
+                try FileManager.default.moveItem(at: file, to: target)
+            } catch {
+                return nil
+            }
+            used.insert(name.lowercased())
+            return target
         }
     }
 

@@ -110,4 +110,27 @@ void main() {
       expect(loaded, offered);
     },
   );
+
+  // The plugin copies all files into one folder, by name only. The Swift
+  // code does not run here, so this only guards that the steps stay in.
+  test('the Share Extension hands over files under unique names and deletes '
+      'its copies first', () {
+    final controller = File('ios/ShareExtension/ShareViewController.swift')
+        .readAsStringSync();
+
+    expect(
+      controller,
+      contains('let loaded = Self.withUniqueNames(files.compactMap { \$0 })'),
+    );
+    expect(
+      controller,
+      matches(
+        RegExp(
+          r'override func saveAndRedirect\(message: String\? = nil\) \{\s*'
+          r'deleteLoadedFiles\(\)\s*'
+          r'super\.saveAndRedirect\(message: message\)',
+        ),
+      ),
+    );
+  });
 }
