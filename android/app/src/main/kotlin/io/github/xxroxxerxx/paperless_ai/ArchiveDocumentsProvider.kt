@@ -210,7 +210,10 @@ class ArchiveDocumentsProvider : DocumentsProvider() {
         val item = id.uploadItem
         if (id.entry == ArchiveDocumentId.ROOT) {
             // Known without the Instance: every location starts here.
-            val root = ArchiveProviderState.read(app).roots.first { it.account == id.account }
+            // The user may have signed out of the Account since it was parsed.
+            val root = ArchiveProviderState.read(app).roots
+                .firstOrNull { it.account == id.account }
+                ?: throw FileNotFoundException("Not found")
             cursor.newRow()
                 .add(Document.COLUMN_DOCUMENT_ID, documentId)
                 .add(Document.COLUMN_DISPLAY_NAME, appName())
