@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-26
+
 ### Added
 - *Rate the app* in the settings opens the app's page in the store, or the GitHub repository when you installed the APK yourself. Installed from a store, the app may also ask for a review now and then: only after an upload, once you have used it for a while, and never right after something failed (#274).
 
