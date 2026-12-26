@@ -30,6 +30,7 @@ Unofficial Flutter mobile client (iOS and Android) for Paperless-AI. State manag
 - `lib/features/`: feature modules
 - `lib/l10n/`: ARB files; generated code goes to `lib/l10n/generated/` (do not edit)
 - `test/`: mirrors `lib/` (plus `platform/` and `support/`)
+- `tool/readme_screenshots/`: renders the README screenshots (see its README)
 
 ## Commands
 
