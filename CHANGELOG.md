@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-26
+
 ### Added
 - Android: your whole archive is now in the system's file picker, one location per account. In any app, choose *Paperless-AI* when you attach a file, browse by library, saved view, correspondent, document type or tag, or search, and pick a document. You can also save files from other apps into the archive, and rename or delete documents there. A document you change in another app gets a new version (built-in archive of Paperless-AI, Paperless-ngx 3.0 or newer). With the app lock on, it asks for your screen lock first (#351).
 - New accent colour *Indigo*, the colour of the app's logo. You find it in the settings under *Appearance*, right after *System*.
