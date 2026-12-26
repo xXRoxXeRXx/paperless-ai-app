@@ -13,16 +13,14 @@ Scan, search, organize, and chat with the documents in your self-hosted Paperles
 ![Platforms](https://img.shields.io/badge/Platforms-Android%20%7C%20iOS-informational)
 ![Flutter](https://img.shields.io/badge/Flutter-3.50-02569B?logo=flutter&logoColor=white)
 
-[Google Play Beta](#google-play-closed-beta) · [Screenshots](#screenshots) · [Features](#features) · [Requirements](#requirements) · [Paperless-ngx](#paperless-ngx) · [Installation](#installation) · [Development](#development)
+<a href="https://play.google.com/store/apps/details?id=io.github.xxroxxerxx.paperless_ai"><img src="docs/assets/google_play_badge.png" alt="Get it on Google Play" height="80" /></a>
+
+[Screenshots](#screenshots) · [Features](#features) · [Requirements](#requirements) · [Paperless-ngx](#paperless-ngx) · [Installation](#installation) · [Development](#development)
 
 </div>
 
 > [!NOTE]
 > This app is an independent community project and is not made, endorsed, or supported by the Paperless-AI or Paperless-ngx maintainers. Please report bugs and feature requests for the mobile app in this repository.
-
-> [!IMPORTANT]
-> **Help bring Paperless-AI to Google Play — Android Beta Testers Needed!**  
-> Google Play requires at least **12 opted-in testers for 14 consecutive days** before the app can be released publicly. If you have an Android device and a Paperless-AI instance, please join the [Google Group](https://groups.google.com/g/paperless-ai-test) (`paperless-ai-test@googlegroups.com`) and install the closed beta from [Google Play](https://play.google.com/store/apps/details?id=io.github.xxroxxerxx.paperless_ai). See [Google Play Closed Beta](#google-play-closed-beta) below for step-by-step instructions.
 
 ## Screenshots
 
@@ -91,18 +89,9 @@ A confidential client (client authentication on), as in the Keycloak example of 
 
 ## Installation
 
-### Google Play Closed Beta
+### Google Play
 
-We need your help to unlock public Google Play access! Google requires a closed test with at least **12 active testers over 14 consecutive days** before allowing a production release.
-
-How to join:
-1. **Join the tester Google Group** using the same Google account you use in the Google Play Store:  
-   [groups.google.com/g/paperless-ai-test](https://groups.google.com/g/paperless-ai-test) (`paperless-ai-test@googlegroups.com`)
-2. **Opt in and install the app from Google Play:**
-   - **Android / Play Store:** [Paperless-AI on Google Play](https://play.google.com/store/apps/details?id=io.github.xxroxxerxx.paperless_ai)
-   - **Web opt-in link:** [Join the closed test on the web](https://play.google.com/apps/testing/io.github.xxroxxerxx.paperless_ai)
-3. **Keep the app installed for at least 14 days** and open/use it occasionally with your self-hosted Paperless-AI instance (`v4.8.0+` over HTTPS).
-4. **Share feedback:** Found a bug, crash, or rough edge? Please open an issue on [GitHub Issues](https://github.com/xXRoxXeRXx/paperless-ai-app/issues) — real tester feedback directly helps get the production release approved.
+Install [App for Paperless-AI & ngx](https://play.google.com/store/apps/details?id=io.github.xxroxxerxx.paperless_ai) from Google Play on Android 8.0 or later. Updates arrive through the Play Store.
 
 ### Direct APK (GitHub Releases)
 
