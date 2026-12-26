@@ -14,6 +14,7 @@ abstract final class AppShapeTokens {
   static const small = 8.0;
   static const medium = 12.0;
   static const large = 16.0;
+  static const largeIncreased = 20.0;
   static const extraLarge = 28.0;
   static const full = 999.0;
 }
@@ -58,6 +59,10 @@ abstract final class AppTypeTokens {
   /// Weight of emphasised text, such as the header row of a table:
   /// Roboto Medium, the weight Material 3 emphasises with.
   static const emphasis = FontWeight.w500;
+
+  /// Weight of the few texts of the Overview that stand out more: its
+  /// greeting, the numbers of its stats, "See all" and the next date.
+  static const strongEmphasis = FontWeight.w700;
 
   /// Code and technical values (Document IDs, Instance URLs, versions) are
   /// set in this bundled font family, at this share of the size of the
@@ -125,6 +130,11 @@ abstract final class AppSizeTokens {
 
   /// Diameter of the user's profile picture in an app bar.
   static const avatar = 32.0;
+
+  /// Width of the ring in the accent colour around the user's profile
+  /// picture in the Overview's app bar, and the space between the two.
+  static const avatarRing = 2.0;
+  static const avatarRingGap = 1.0;
 
   /// Diameter of the tonal circle behind a list row's leading icon.
   static const tonalIcon = 40.0;
@@ -313,6 +323,35 @@ abstract final class AppCardTokens {
   static const pinnedCardWidth = 148.0;
 }
 
+/// The stats of the Overview (`OverviewStatsStrip`): a large card with the
+/// total of Documents beside smaller ones stacked on top of each other.
+abstract final class AppStatsTokens {
+  /// Corner radius of the large card (`CornerLargeIncreased`) and of the
+  /// small ones (`CornerLarge`).
+  static const heroRadius = AppShapeTokens.largeIncreased;
+  static const tileRadius = AppShapeTokens.large;
+
+  /// Shares of the width the large card and the small ones take.
+  static const heroFlex = 23;
+  static const tileFlex = 20;
+
+  /// Lowest height of the large card.
+  static const heroMinHeight = 126.0;
+
+  /// Size and corner radius of the box behind an icon.
+  static const iconBox = 36.0;
+  static const iconBoxRadius = AppShapeTokens.medium;
+
+  /// Opacity of the box behind the large card's icon, in `onPrimary`.
+  static const heroIconBoxOpacity = 0.18;
+
+  /// The faint Document in the corner of the large card: its size, its
+  /// opacity and how far it runs over the edges.
+  static const heroArtSize = 96.0;
+  static const heroArtOpacity = 0.14;
+  static const heroArtOverhang = 14.0;
+}
+
 /// The page grid of Edit pages: filled cards (`AppCardTokens`) holding a
 /// page image above its number and actions.
 abstract final class AppPageEditorTokens {
@@ -384,6 +423,11 @@ abstract final class AppIconButtonTokens {
 
   /// Space on either side of the icon (`DefaultLeadingSpace`, `Space75`).
   static const xSmallPadding = 6.0;
+
+  /// The small round badge over a picture (`AppIconButton.badge`), such as
+  /// the pin on a pinned Document: its container and its icon.
+  static const badgeContainer = 24.0;
+  static const badgeIcon = 16.0;
 }
 
 /// The Material 3 (Expressive) modal expanded navigation rail, as Jetpack

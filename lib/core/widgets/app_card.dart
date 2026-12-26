@@ -12,6 +12,8 @@ class AppCard extends StatelessWidget {
     this.onTap,
     this.onLongPress,
     this.selected = false,
+    this.gradient,
+    this.radius = AppCardTokens.containerRadius,
   });
 
   final Widget child;
@@ -22,9 +24,19 @@ class AppCard extends StatelessWidget {
   /// beside the list on a wide screen.
   final bool selected;
 
+  /// Fills the card in place of its colour, for the one card of a screen
+  /// that stands out.
+  final Gradient? gradient;
+
+  /// Corner radius of the card.
+  final double radius;
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final content = onTap == null && onLongPress == null
+        ? child
+        : InkWell(onTap: onTap, onLongPress: onLongPress, child: child);
     return Semantics(
       selected: selected,
       child: Card.filled(
@@ -32,14 +44,15 @@ class AppCard extends StatelessWidget {
         elevation: AppCardTokens.elevation,
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(
-            Radius.circular(AppCardTokens.containerRadius),
-          ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(radius)),
         ),
-        child: onTap == null && onLongPress == null
-            ? child
-            : InkWell(onTap: onTap, onLongPress: onLongPress, child: child),
+        child: gradient == null
+            ? content
+            : Ink(
+                decoration: BoxDecoration(gradient: gradient),
+                child: content,
+              ),
       ),
     );
   }

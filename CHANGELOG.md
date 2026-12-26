@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - New accent colour *Indigo*, the colour of the app's logo. You find it in the settings under *Appearance*, right after *System*.
 
+### Changed
+- The Overview stands out more: the total of Documents is on a large card in your accent colour, with the new Documents and the next dates beside it. The greeting and *See all* are bolder, your profile picture has a ring in the accent colour, the next upcoming date is highlighted, and the pin on pinned Documents is a small circle in the accent colour's light tone. The icons on chips, such as saved views and active filters, are in the accent colour.
+
 ## [0.16.2] - 2026-12-25
 
 ### Changed

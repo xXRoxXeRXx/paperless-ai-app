@@ -21,6 +21,7 @@ class AppInputChip extends StatelessWidget {
   Widget build(BuildContext context) => InputChip(
     label: Text(label),
     deleteIcon: const Icon(Icons.close, size: AppSizeTokens.iconSmall),
+    deleteIconColor: Theme.of(context).colorScheme.primary,
     deleteButtonTooltipMessage: removeTooltip,
     onDeleted: onRemoved,
   );

@@ -18,7 +18,8 @@ class AppActionChip extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
 
-  /// Shown before the [label], such as a number badge.
+  /// Shown before the [label], such as a number badge. An icon takes the
+  /// accent colour, as Material's chip avatars do.
   final Widget? leading;
 
   final double maxWidth;
@@ -30,8 +31,17 @@ class AppActionChip extends StatelessWidget {
       label: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          ?leading,
-          if (leading != null) const SizedBox(width: AppSpacingTokens.xs),
+          if (leading case final leading?) ...[
+            IconTheme.merge(
+              data: IconThemeData(
+                color: onPressed == null
+                    ? null
+                    : Theme.of(context).colorScheme.primary,
+              ),
+              child: leading,
+            ),
+            const SizedBox(width: AppSpacingTokens.xs),
+          ],
           Flexible(
             child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),

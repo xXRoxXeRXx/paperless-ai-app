@@ -82,7 +82,7 @@ class _OverviewSearchState extends ConsumerState<OverviewSearch> {
         AppIconButton.widget(
           tooltip: l10n.accountsTitle,
           onPressed: () => context.push(AppRoutes.accounts),
-          icon: const ExcludeSemantics(child: UserAvatarCircle()),
+          icon: const ExcludeSemantics(child: UserAvatarCircle(ringed: true)),
         ),
       ],
     );

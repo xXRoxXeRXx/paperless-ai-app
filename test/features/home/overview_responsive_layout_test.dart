@@ -104,6 +104,38 @@ void main() {
       );
     });
 
+    testWidgets('the pin is a small circle in the accent colour with a full '
+        'touch target, and unpins', (tester) async {
+      final pinned = _pinnedStoreWith([
+        PinnedDocument(
+          documentId: 1,
+          title: 'Electricity Bill',
+          pinnedAt: DateTime.utc(2026, 4, 1),
+        ),
+      ]);
+      await _pumpOverview(
+        tester,
+        viewport: const Size(600, 1200),
+        pinnedDocuments: pinned,
+      );
+
+      final pin = find.descendant(
+        of: find.byType(PinnedDocuments),
+        matching: find.byType(IconButton),
+      );
+      final colors = Theme.of(tester.element(pin)).colorScheme;
+      final style = tester.widget<IconButton>(pin).style!;
+      expect(style.backgroundColor!.resolve({}), colors.primaryContainer);
+      expect(style.foregroundColor!.resolve({}), colors.primary);
+      expect(tester.getSize(pin), const Size.square(48));
+      final circle = find.descendant(of: pin, matching: find.byType(Material));
+      expect(tester.getSize(circle.first), const Size.square(24));
+
+      await tester.tap(pin);
+      await tester.pumpAndSettle();
+      expect(pinned.entries, isEmpty);
+    });
+
     testWidgets(
       'places pinned and recent documents beside upcoming dates and recent '
       'chats on expanded screens (>= 840dp)',

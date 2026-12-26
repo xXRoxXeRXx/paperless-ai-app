@@ -56,7 +56,10 @@ sealed class AppListTrailing {
 
   /// Short supporting text at the end of the first line (the overline, or
   /// else the title), such as a date. The lines below keep the full width.
-  const factory AppListTrailing.text(String text) = AppListTrailingText;
+  /// [highlighted] sets it bold in `primary`, for the one row of a list that
+  /// comes next.
+  const factory AppListTrailing.text(String text, {bool highlighted}) =
+      AppListTrailingText;
 
   /// An arbitrary trailing widget, such as an action button.
   const factory AppListTrailing.widget(Widget child) = AppListTrailingWidget;
@@ -71,9 +74,10 @@ final class AppListTrailingIcon extends AppListTrailing {
 
 /// First-line trailing text for [AppListItem].
 final class AppListTrailingText extends AppListTrailing {
-  const AppListTrailingText(this.text);
+  const AppListTrailingText(this.text, {this.highlighted = false});
 
   final String text;
+  final bool highlighted;
 }
 
 /// Arbitrary trailing widget for [AppListItem].
@@ -205,14 +209,22 @@ class AppListItem extends StatelessWidget {
     // The trailing text sits at the end of the first line only, like the
     // date in a mail inbox, so the lines below run to the edge.
     Widget firstLine = overlineText ?? titleText;
-    if (trailing case AppListTrailingText(:final text)) {
+    if (trailing case AppListTrailingText(:final text, :final highlighted)) {
       firstLine = Row(
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
         children: [
           Expanded(child: firstLine),
           const SizedBox(width: AppSpacingTokens.sm),
-          Text(text, style: labelStyle),
+          Text(
+            text,
+            style: highlighted
+                ? labelStyle?.copyWith(
+                    color: selected ? null : theme.colorScheme.primary,
+                    fontWeight: AppTypeTokens.strongEmphasis,
+                  )
+                : labelStyle,
+          ),
         ],
       );
     }

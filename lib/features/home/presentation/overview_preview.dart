@@ -48,11 +48,7 @@ class OverviewPreview<T> extends StatelessWidget {
           child: Row(
             children: [
               Expanded(child: Text(title, style: textTheme.titleLarge)),
-              AppButton(
-                label: l10n.homeSeeAll,
-                style: AppButtonStyle.text,
-                onPressed: onSeeAll,
-              ),
+              AppButton.seeAll(label: l10n.homeSeeAll, onPressed: onSeeAll),
             ],
           ),
         ),

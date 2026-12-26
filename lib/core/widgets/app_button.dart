@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_tokens.dart';
+
 /// Visual weight of an [AppButton], from most to least emphasis.
 enum AppButtonStyle { filled, tonal, text }
 
@@ -11,7 +13,17 @@ class AppButton extends StatelessWidget {
     required this.onPressed,
     this.icon,
     this.style = AppButtonStyle.filled,
-  });
+  }) : _leadsOn = false;
+
+  /// A text button that leads on to a full list, such as "See all": its
+  /// label a little bolder, with a chevron after it.
+  const AppButton.seeAll({
+    super.key,
+    required this.label,
+    required this.onPressed,
+  }) : icon = Icons.chevron_right,
+       style = AppButtonStyle.text,
+       _leadsOn = true;
 
   final String label;
 
@@ -19,10 +31,16 @@ class AppButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final IconData? icon;
   final AppButtonStyle style;
+  final bool _leadsOn;
 
   @override
   Widget build(BuildContext context) {
-    final text = Text(label);
+    final text = Text(
+      label,
+      style: _leadsOn
+          ? const TextStyle(fontWeight: AppTypeTokens.strongEmphasis)
+          : null,
+    );
     final icon = this.icon == null ? null : Icon(this.icon);
     return switch (style) {
       AppButtonStyle.filled => FilledButton.icon(
@@ -38,6 +56,7 @@ class AppButton extends StatelessWidget {
       AppButtonStyle.text => TextButton.icon(
         onPressed: onPressed,
         icon: icon,
+        iconAlignment: _leadsOn ? IconAlignment.end : null,
         label: text,
       ),
     };

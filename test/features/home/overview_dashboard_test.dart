@@ -5,8 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/theme/app_theme.dart';
 import 'package:paperless_ai/core/widgets/app_brand.dart';
+import 'package:paperless_ai/core/widgets/app_button.dart';
 import 'package:paperless_ai/core/widgets/app_search_field.dart';
 import 'package:paperless_ai/core/widgets/app_segmented_list.dart';
+import 'package:paperless_ai/core/widgets/user_avatar.dart';
+import 'package:paperless_ai/features/calendar/presentation/calendar_event_item.dart';
 import 'package:paperless_ai/features/documents/presentation/documents_search_header.dart';
 
 import '../../support/app_shell.dart';
@@ -107,6 +110,63 @@ void main() {
       expect(
         _shownStyle(tester, find.text('AS')).color,
         colors.onPrimaryContainer,
+      );
+    });
+
+    testWidgets('a ring in the accent colour surrounds the avatar', (
+      tester,
+    ) async {
+      await _startConnected(tester, FakeInstance());
+
+      final ring = find.descendant(
+        of: find.byType(UserAvatarCircle),
+        matching: find.byType(Container),
+      );
+      final decoration =
+          tester.widget<Container>(ring.first).decoration! as BoxDecoration;
+      final colors = Theme.of(tester.element(ring.first)).colorScheme;
+      expect((decoration.border! as Border).top.color, colors.primary);
+      expect(tester.getSize(ring.first), const Size.square(32));
+    });
+
+    testWidgets('highlights only the next date, and See all is bold with a '
+        'chevron', (tester) async {
+      tester.view
+        ..physicalSize = const Size(400, 1600)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final instance = FakeInstance(calendarEnabled: true)
+        ..calendarEvents = const [
+          FakeCalendarEvent(1, title: 'Bill', date: '2026-11-29'),
+          FakeCalendarEvent(2, title: 'Notice', date: '2026-12-08'),
+        ];
+      await _startConnected(tester, instance, now: DateTime(2026, 11, 27, 9));
+
+      expect(
+        tester
+            .widgetList<CalendarDayBadge>(find.byType(CalendarDayBadge))
+            .map((badge) => badge.highlighted),
+        [true, false],
+      );
+      final colors = Theme.of(
+        tester.element(find.byType(CalendarDayBadge).first),
+      ).colorScheme;
+      expect(_shownStyle(tester, find.text('in 2 days')).color, colors.primary);
+      expect(
+        _shownStyle(tester, find.text('in 11 days')).color,
+        colors.onSurfaceVariant,
+      );
+
+      final seeAll = find.widgetWithText(AppButton, 'See all').first;
+      final label = find.descendant(of: seeAll, matching: find.text('See all'));
+      final chevron = find.descendant(
+        of: seeAll,
+        matching: find.byIcon(Icons.chevron_right),
+      );
+      expect(_shownStyle(tester, label).fontWeight, FontWeight.w700);
+      expect(
+        tester.getRect(chevron).left,
+        greaterThan(tester.getRect(label).right),
       );
     });
 
@@ -305,6 +365,10 @@ void main() {
 
       expect(find.text('Friday, November 27'), findsNothing);
       expect(find.text('Good morning anna'), findsOneWidget);
+      expect(
+        _shownStyle(tester, find.text('Good morning anna')).fontWeight,
+        FontWeight.w700,
+      );
     });
 
     testWidgets('sets the greeting 12dp below the app bar', (tester) async {

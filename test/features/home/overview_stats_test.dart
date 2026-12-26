@@ -1,5 +1,7 @@
+import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:paperless_ai/core/widgets/app_card.dart';
 import 'package:paperless_ai/features/calendar/presentation/calendar_screen.dart';
 import 'package:paperless_ai/features/home/presentation/overview_greeting.dart';
 import 'package:paperless_ai/features/home/presentation/overview_stats.dart';
@@ -28,7 +30,7 @@ void main() {
   group('archive stats strip', () {
     testWidgets(
       'shows total, rolling 7-day added, and rolling 7-day upcoming '
-      'side by side below the greeting without extra document/calendar calls',
+      'as one large and two small cards below the greeting without extra document/calendar calls',
       (tester) async {
         final instance = FakeInstance(calendarEnabled: true)
           ..documents = const [
@@ -93,16 +95,23 @@ void main() {
           findsOneWidget,
         );
 
-        // Single row directly below the greeting with equal widths.
+        // The total on the large card, the others stacked beside it.
         final greetingRect = tester.getRect(find.byType(OverviewGreeting));
         final totalRect = tester.getRect(totalTile);
         final addedRect = tester.getRect(addedTile);
         final upcomingRect = tester.getRect(upcomingTile);
         expect(totalRect.top, greaterThan(greetingRect.bottom));
         expect(totalRect.top, closeTo(addedRect.top, 0.5));
-        expect(addedRect.top, closeTo(upcomingRect.top, 0.5));
-        expect(totalRect.width, closeTo(addedRect.width, 1));
+        expect(totalRect.bottom, closeTo(upcomingRect.bottom, 0.5));
+        expect(addedRect.left, greaterThan(totalRect.right));
+        expect(upcomingRect.top, greaterThan(addedRect.bottom));
+        expect(totalRect.width, greaterThan(addedRect.width));
         expect(addedRect.width, closeTo(upcomingRect.width, 1));
+        final card = tester.widget<AppCard>(
+          find.descendant(of: totalTile, matching: find.byType(AppCard)),
+        );
+        final colors = Theme.of(tester.element(totalTile)).colorScheme;
+        expect(card.gradient!.colors, [colors.primary, colors.tertiary]);
 
         // Reuses recentDocuments (limit=3) and upcomingEvents requests (1 each;
         // excludes the startup scope probe on /api/documents?limit=1).
@@ -327,6 +336,32 @@ void main() {
       );
     });
 
+    testWidgets('German labels fit a narrow phone at a large text size', (
+      tester,
+    ) async {
+      // The real font: the test font is far wider.
+      final roboto = FontLoader('Roboto');
+      for (final weight in ['Regular', 'Medium', 'Bold']) {
+        roboto.addFont(rootBundle.load('assets/fonts/Roboto-$weight.ttf'));
+      }
+      await roboto.load();
+      tester.view
+        ..physicalSize = const Size(320, 800)
+        ..devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await _startConnected(
+        tester,
+        FakeInstance(calendarEnabled: true),
+        locale: const Locale('de'),
+      );
+
+      // An overflowing card would report an exception.
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('overview-stat-total')), findsOneWidget);
+    });
+
     testWidgets('German: stat labels are translated', (tester) async {
       final instance = FakeInstance(calendarEnabled: true);
       await _startConnected(tester, instance, locale: const Locale('de'));
@@ -341,7 +376,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(const Key('overview-stat-added')),
-          matching: find.text('Neue Dokumente letzte 7 Tage'),
+          matching: find.text('Neu (7 Tage)'),
         ),
         findsOneWidget,
       );

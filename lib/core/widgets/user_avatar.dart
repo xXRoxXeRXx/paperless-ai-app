@@ -25,9 +25,16 @@ String userInitials(String name) {
 /// fetched image, or the initials of the display name / username on
 /// `primaryContainer`, or a person icon when the key has no user.
 class UserAvatarCircle extends ConsumerWidget {
-  const UserAvatarCircle({super.key, this.size = AppSizeTokens.avatar});
+  const UserAvatarCircle({
+    super.key,
+    this.size = AppSizeTokens.avatar,
+    this.ringed = false,
+  });
 
   final double size;
+
+  /// Puts a ring in the accent colour around the picture, inside [size].
+  final bool ringed;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -39,7 +46,27 @@ class UserAvatarCircle extends ConsumerWidget {
     final accountName = status is Connected ? status.account.userName : null;
     final name = caps.current?.userName ?? accountName;
     final bytes = live.isLoading ? cached : live.value;
-    return AccountAvatarCircle(name: name, bytes: bytes, size: size);
+    if (!ringed) {
+      return AccountAvatarCircle(name: name, bytes: bytes, size: size);
+    }
+    const inset = AppSizeTokens.avatarRing + AppSizeTokens.avatarRingGap;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: Theme.of(context).colorScheme.primary,
+          width: AppSizeTokens.avatarRing,
+        ),
+      ),
+      child: AccountAvatarCircle(
+        name: name,
+        bytes: bytes,
+        size: size - 2 * inset,
+      ),
+    );
   }
 }
 
@@ -69,7 +96,9 @@ class AccountAvatarCircle extends StatelessWidget {
         ? theme.textTheme.titleLarge
         : size >= AppSizeTokens.tonalIcon
         ? theme.textTheme.titleSmall
-        : theme.textTheme.labelLarge;
+        : size >= AppSizeTokens.avatar
+        ? theme.textTheme.labelLarge
+        : theme.textTheme.labelMedium;
     final iconSize = size >= AppSizeTokens.fab
         ? AppSizeTokens.icon
         : size >= AppSizeTokens.tonalIcon

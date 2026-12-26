@@ -26,9 +26,14 @@ class CalendarEventItem extends ConsumerWidget {
     super.key,
     required this.event,
     this.canAddToCalendar = false,
+    this.isNext = false,
   });
 
   final CalendarEvent event;
+
+  /// Highlights the date as the one that comes next: its badge as today's,
+  /// and how far away it is in the accent colour.
+  final bool isNext;
 
   /// Shows an Add to calendar button at the end of the row, which hands
   /// the date to the device's calendar app (see [addToDeviceCalendar]).
@@ -44,11 +49,12 @@ class CalendarEventItem extends ConsumerWidget {
     final document = event.documentTitle ?? l10n.calendarUntitledDocument;
     return AppListItem(
       leading: AppListLeading.widget(
-        CalendarDayBadge(day: event.day, isToday: days == 0),
+        CalendarDayBadge(day: event.day, highlighted: isNext || days == 0),
       ),
       title: event.title,
       trailing: AppListTrailing.text(
         event.time == null ? when : '$when · ${event.time}',
+        highlighted: isNext,
       ),
       subtitle: '${calendarKindText(l10n, event.kind)} · $document',
       titleMaxLines: 1,
@@ -114,25 +120,32 @@ Future<void> addToDeviceCalendar(
   }
 }
 
-/// The month and day of a date, stacked in a small rounded box; today's
-/// box is filled in the primary container colour.
+/// The month and day of a date, stacked in a small rounded box; a
+/// [highlighted] one (today, or the next date on the Overview) is filled in
+/// the primary container colour.
 class CalendarDayBadge extends StatelessWidget {
-  const CalendarDayBadge({super.key, required this.day, this.isToday = false});
+  const CalendarDayBadge({
+    super.key,
+    required this.day,
+    this.highlighted = false,
+  });
 
   final DateTime day;
-  final bool isToday;
+  final bool highlighted;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final locale = Localizations.localeOf(context).toLanguageTag();
-    final foreground = isToday ? colors.onPrimaryContainer : colors.onSurface;
+    final foreground = highlighted
+        ? colors.onPrimaryContainer
+        : colors.onSurface;
     return Container(
       width: AppListTokens.leadingImage,
       height: AppListTokens.leadingImage,
       decoration: BoxDecoration(
-        color: isToday
+        color: highlighted
             ? colors.primaryContainer
             : colors.surfaceContainerHighest,
         borderRadius: const BorderRadius.all(
@@ -145,7 +158,7 @@ class CalendarDayBadge extends StatelessWidget {
           Text(
             DateFormat.MMM(locale).format(day).replaceAll('.', ''),
             style: theme.textTheme.labelSmall?.copyWith(
-              color: isToday
+              color: highlighted
                   ? colors.onPrimaryContainer
                   : colors.onSurfaceVariant,
               height: AppTypeTokens.dayBadgeLineHeight,

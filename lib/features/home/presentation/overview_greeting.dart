@@ -21,7 +21,7 @@ class OverviewGreeting extends ConsumerWidget {
     return Text(
       _greeting(l10n, now.hour, username),
       style: textTheme.headlineSmall?.copyWith(
-        fontWeight: AppTypeTokens.emphasis,
+        fontWeight: AppTypeTokens.strongEmphasis,
       ),
     );
   }

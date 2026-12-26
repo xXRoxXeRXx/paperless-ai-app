@@ -77,9 +77,10 @@ class _PinnedDocumentCard extends ConsumerWidget {
                 children: [
                   DocumentThumbnail.cardMedia(entry.documentId),
                   PositionedDirectional(
-                    top: AppSpacingTokens.xs,
-                    end: AppSpacingTokens.xs,
-                    child: AppIconButton.tonal(
+                    // The 48dp touch target already insets the small circle.
+                    top: 0,
+                    end: 0,
+                    child: AppIconButton.badge(
                       tooltip: l10n.pinnedUnpinAction,
                       icon: Icons.push_pin,
                       onPressed: () => ref
