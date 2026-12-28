@@ -90,12 +90,29 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                 ),
               );
         if (wide) {
+          // Each pane pads only for the system bars at its outer side.
+          final listAtLeft = Directionality.of(context) == TextDirection.ltr;
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(width: AppBreakpoints.listPaneWidth, child: list),
+              SizedBox(
+                width: AppBreakpoints.listPaneWidth,
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeRight: listAtLeft,
+                  removeLeft: !listAtLeft,
+                  child: list,
+                ),
+              ),
               const VerticalDivider(width: AppSizeTokens.hairline),
-              Expanded(child: detail ?? const _NoneOpen()),
+              Expanded(
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeLeft: listAtLeft,
+                  removeRight: !listAtLeft,
+                  child: detail ?? const _NoneOpen(),
+                ),
+              ),
             ],
           );
         }
@@ -209,7 +226,7 @@ class _DocumentListPane extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final statusBarHeight = MediaQuery.paddingOf(context).top;
-    final overlayStyle = edgeToEdgeOverlayStyle(Theme.of(context).brightness);
+    final overlayStyle = edgeToEdgeOverlayStyle(context);
     final multiselect = ref.watch(documentMultiselectProvider);
     final caps = ref.watch(capabilitiesProvider).current;
     final viewOpen = ref.watch(openSavedViewProvider) != null;

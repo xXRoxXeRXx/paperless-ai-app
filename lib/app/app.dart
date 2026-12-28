@@ -80,7 +80,7 @@ class PaperlessAiApp extends ConsumerWidget {
           // For the system navigation bar on every page: app bars only
           // style the status bar.
           child: AnnotatedRegion<SystemUiOverlayStyle>(
-            value: edgeToEdgeOverlayStyle(Theme.of(context).brightness),
+            value: edgeToEdgeOverlayStyle(context),
             child: AppShortcutsScope(
               child: WatchedFoldersScope(
                 child: DocumentsProviderScope(

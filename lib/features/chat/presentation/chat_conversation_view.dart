@@ -189,147 +189,160 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
     final messages = conversation.messages;
     final disclaimerPosition = chatDisclaimerPosition(messages);
 
-    return Column(
-      children: [
-        Expanded(
-          child: messages.isEmpty
-              ? Column(
-                  children: [
-                    if (widget.topPadding > 0)
-                      SizedBox(height: widget.topPadding),
-                    Expanded(
-                      child: ChatEmptyView(
-                        title: widget.emptyTitle,
-                        message: [
-                          widget.emptyMessage,
-                          if (!answersFollowUps) l10n.chatQuestionsStandAlone,
-                        ].join('\n\n'),
-                        prompts: widget.starterPrompts,
-                        onAsk: controller.ask,
+    // The bottom inset goes to the message field below.
+    return SafeArea(
+      top: false,
+      bottom: false,
+      child: Column(
+        children: [
+          Expanded(
+            child: messages.isEmpty
+                ? Column(
+                    children: [
+                      if (widget.topPadding > 0)
+                        SizedBox(height: widget.topPadding),
+                      Expanded(
+                        child: ChatEmptyView(
+                          title: widget.emptyTitle,
+                          message: [
+                            widget.emptyMessage,
+                            if (!answersFollowUps) l10n.chatQuestionsStandAlone,
+                          ].join('\n\n'),
+                          prompts: widget.starterPrompts,
+                          onAsk: controller.ask,
+                        ),
                       ),
-                    ),
-                  ],
-                )
-              : Stack(
-                  children: [
-                    LayoutBuilder(
-                      builder: (context, constraints) =>
-                          NotificationListener<ScrollMetricsNotification>(
-                            onNotification: _onMetricsChanged,
-                            child: NotificationListener<ScrollNotification>(
-                              onNotification: _onScroll,
-                              child: ListView.builder(
-                                controller: _scroll,
-                                padding: EdgeInsets.only(
-                                  top: widget.topPadding + AppSpacingTokens.md,
-                                  bottom: AppSpacingTokens.md,
+                    ],
+                  )
+                : Stack(
+                    children: [
+                      LayoutBuilder(
+                        builder: (context, constraints) =>
+                            NotificationListener<ScrollMetricsNotification>(
+                              onNotification: _onMetricsChanged,
+                              child: NotificationListener<ScrollNotification>(
+                                onNotification: _onScroll,
+                                child: ListView.builder(
+                                  controller: _scroll,
+                                  padding: EdgeInsets.only(
+                                    top:
+                                        widget.topPadding + AppSpacingTokens.md,
+                                    bottom: AppSpacingTokens.md,
+                                  ),
+                                  itemCount: messages.length,
+                                  itemBuilder: (context, position) {
+                                    final message = messages[position];
+                                    final sides = _readingPadding(
+                                      constraints.maxWidth,
+                                    );
+                                    return message.role == ChatRole.user
+                                        ? Padding(
+                                            padding: sides,
+                                            child: _Question(message.text),
+                                          )
+                                        : _Answer(
+                                            sides: sides,
+                                            answer: message,
+                                            showDisclaimer:
+                                                position == disclaimerPosition,
+                                            answersFollowUps: answersFollowUps,
+                                            onOpenLink: (url) =>
+                                                _confirmAndOpenLink(
+                                                  context,
+                                                  url,
+                                                ),
+                                            onRegenerate:
+                                                unavailable == null &&
+                                                    position ==
+                                                        messages.length - 1 &&
+                                                    conversation.canRegenerate
+                                                ? controller.regenerate
+                                                : null,
+                                          );
+                                  },
                                 ),
-                                itemCount: messages.length,
-                                itemBuilder: (context, position) {
-                                  final message = messages[position];
-                                  final sides = _readingPadding(
-                                    constraints.maxWidth,
-                                  );
-                                  return message.role == ChatRole.user
-                                      ? Padding(
-                                          padding: sides,
-                                          child: _Question(message.text),
-                                        )
-                                      : _Answer(
-                                          sides: sides,
-                                          answer: message,
-                                          showDisclaimer:
-                                              position == disclaimerPosition,
-                                          answersFollowUps: answersFollowUps,
-                                          onOpenLink: (url) =>
-                                              _confirmAndOpenLink(context, url),
-                                          onRegenerate:
-                                              unavailable == null &&
-                                                  position ==
-                                                      messages.length - 1 &&
-                                                  conversation.canRegenerate
-                                              ? controller.regenerate
-                                              : null,
-                                        );
-                                },
                               ),
                             ),
-                          ),
-                    ),
-                    PositionedDirectional(
-                      end: AppSpacingTokens.md,
-                      bottom: AppSpacingTokens.sm,
-                      child: AnimatedSwitcher(
-                        duration: MediaQuery.disableAnimationsOf(context)
-                            ? Duration.zero
-                            : AppMotionTokens.short,
-                        transitionBuilder: (child, animation) =>
-                            ScaleTransition(scale: animation, child: child),
-                        // Following may pause on a nudge up; the button
-                        // waits until the end is actually out of reach.
-                        child: _anchor.showJumpToLatest
-                            ? AppIconButton.tonal(
-                                icon: Icons.arrow_downward,
-                                tooltip: l10n.chatJumpToLatest,
-                                onPressed: _jumpToLatest,
-                              )
-                            : const SizedBox.shrink(),
                       ),
-                    ),
-                  ],
-                ),
-        ),
-        if (widget.aboveField case final aboveField?)
-          // As wide as the field and its side room, so on a wide screen
-          // the chips start in line with the field.
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: AppBreakpoints.readingWidth + 2 * AppSpacingTokens.md,
-              ),
-              child: aboveField,
-            ),
+                      PositionedDirectional(
+                        end: AppSpacingTokens.md,
+                        bottom: AppSpacingTokens.sm,
+                        child: AnimatedSwitcher(
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : AppMotionTokens.short,
+                          transitionBuilder: (child, animation) =>
+                              ScaleTransition(scale: animation, child: child),
+                          // Following may pause on a nudge up; the button
+                          // waits until the end is actually out of reach.
+                          child: _anchor.showJumpToLatest
+                              ? AppIconButton.tonal(
+                                  icon: Icons.arrow_downward,
+                                  tooltip: l10n.chatJumpToLatest,
+                                  onPressed: _jumpToLatest,
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                      ),
+                    ],
+                  ),
           ),
-        SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacingTokens.md,
-              AppSpacingTokens.sm,
-              AppSpacingTokens.md,
-              AppSpacingTokens.md,
-            ),
-            child: Center(
+          if (widget.aboveField case final aboveField?)
+            // As wide as the field and its side room, so on a wide screen
+            // the chips start in line with the field.
+            Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
-                  maxWidth: AppBreakpoints.readingWidth,
+                  maxWidth:
+                      AppBreakpoints.readingWidth + 2 * AppSpacingTokens.md,
                 ),
-                child: unavailable != null
-                    ? Text(
-                        unavailable,
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                child: aboveField,
+              ),
+            ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacingTokens.md,
+                AppSpacingTokens.sm,
+                AppSpacingTokens.md,
+                AppSpacingTokens.md,
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: AppBreakpoints.readingWidth,
+                  ),
+                  child: unavailable != null
+                      ? Text(
+                          unavailable,
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
+                        )
+                      : AppMessageField(
+                          hint: l10n.chatInputHint,
+                          sendTooltip: l10n.chatSend,
+                          stopTooltip: l10n.chatStop,
+                          busy: conversation.isAnswering,
+                          onSend: controller.ask,
+                          onStop: controller.stop,
+                          maxLength: maxQuestionLength,
+                          tooLongText: (length) => l10n.chatQuestionTooLong(
+                            length,
+                            maxQuestionLength ?? length,
+                          ),
                         ),
-                      )
-                    : AppMessageField(
-                        hint: l10n.chatInputHint,
-                        sendTooltip: l10n.chatSend,
-                        stopTooltip: l10n.chatStop,
-                        busy: conversation.isAnswering,
-                        onSend: controller.ask,
-                        onStop: controller.stop,
-                        maxLength: maxQuestionLength,
-                        tooLongText: (length) => l10n.chatQuestionTooLong(
-                          length,
-                          maxQuestionLength ?? length,
-                        ),
-                      ),
+                ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

@@ -4,19 +4,26 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/app_tokens.dart';
 
 /// Overlay style with a transparent status bar, whose status and navigation
-/// bar icons contrast with the active theme [brightness]. The app's theme can
-/// differ from the system's, so the system can't pick the icons itself.
-SystemUiOverlayStyle edgeToEdgeOverlayStyle(Brightness brightness) =>
-    SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: brightness == Brightness.dark
-          ? Brightness.light
-          : Brightness.dark,
-      statusBarBrightness: brightness,
-      systemNavigationBarIconBrightness: brightness == Brightness.dark
-          ? Brightness.light
-          : Brightness.dark,
-    );
+/// bar icons contrast with the active theme. The app's theme can differ from
+/// the system's, so the system can't pick the icons itself.
+///
+/// The navigation bar icons are left alone where the app isn't drawn behind
+/// that bar (Android 8 to 10): it stays black there, with light icons.
+SystemUiOverlayStyle edgeToEdgeOverlayStyle(BuildContext context) {
+  final brightness = Theme.of(context).brightness;
+  final icons = brightness == Brightness.dark
+      ? Brightness.light
+      : Brightness.dark;
+  final insets = MediaQuery.viewPaddingOf(context);
+  final behindNavigationBar =
+      insets.bottom > 0 || insets.left > 0 || insets.right > 0;
+  return SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: icons,
+    statusBarBrightness: brightness,
+    systemNavigationBarIconBrightness: behindNavigationBar ? icons : null,
+  );
+}
 
 /// An edge-to-edge [Scaffold] with a transparent status bar and an optional
 /// semi-transparent status-bar scrim over scrolling content.
@@ -37,7 +44,8 @@ class AppEdgeToEdgeScaffold extends StatelessWidget {
   final Key? scrimKey;
 
   /// Optional positioned overlays rendered above [body] and below the
-  /// status-bar scrim.
+  /// status-bar scrim. Their sides count from the safe area, clear of a
+  /// navigation bar or cutout beside the page in landscape.
   final List<Widget> overlays;
   final Widget body;
 
@@ -45,7 +53,7 @@ class AppEdgeToEdgeScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final statusBarHeight = MediaQuery.paddingOf(context).top;
-    final overlayStyle = edgeToEdgeOverlayStyle(theme.brightness);
+    final overlayStyle = edgeToEdgeOverlayStyle(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: overlayStyle,
       child: Scaffold(
@@ -54,7 +62,14 @@ class AppEdgeToEdgeScaffold extends StatelessWidget {
         body: Stack(
           children: [
             body,
-            ...overlays,
+            if (overlays.isNotEmpty)
+              Positioned.fill(
+                child: SafeArea(
+                  top: false,
+                  bottom: false,
+                  child: Stack(children: overlays),
+                ),
+              ),
             if (showStatusBarScrim && statusBarHeight > 0)
               Positioned(
                 top: 0,
@@ -96,7 +111,7 @@ class FloatingSearchSliverAppBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final overlayStyle = edgeToEdgeOverlayStyle(theme.brightness);
+    final overlayStyle = edgeToEdgeOverlayStyle(context);
     return SliverAppBar(
       floating: true,
       backgroundColor: theme.scaffoldBackgroundColor,

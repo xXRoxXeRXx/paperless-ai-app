@@ -14,8 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Android 11 to 14: the app now draws behind the system navigation bar, as it already does on Android 15 and newer.
 
 ### Fixed
-- The system navigation bar no longer covers the end of the lists in the Calendar, Metadata, Trash, Share links and past chats, nor the buttons and last rows of sheets such as the filters. In landscape, those lists also stay clear of a navigation bar or camera cutout at the side.
-- Android: the icons of the system navigation bar stay readable when the app's light or dark theme differs from the system's.
+- The system navigation bar no longer covers the end of the lists in the Calendar, Metadata, Trash, Share links and past chats, nor the buttons and last rows of sheets such as the filters. In landscape, those lists and the chats also stay clear of a navigation bar or camera cutout at the side.
+- In landscape on wide screens, there is no empty strip between the Document list and the opened Document any more when a navigation bar or camera cutout is at the side.
+- Android 11 and newer: the icons of the system navigation bar stay readable when the app's light or dark theme differs from the system's.
 
 ## [0.18.0] - 2026-12-26
 

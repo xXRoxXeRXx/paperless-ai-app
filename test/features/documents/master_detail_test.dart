@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/theme/app_tokens.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../../support/app_shell.dart';
@@ -59,6 +60,25 @@ double _listOffset(WidgetTester tester) =>
 
 void main() {
   group('on a tablet', () {
+    testWidgets('each pane pads for system bars at its outer side only', (
+      tester,
+    ) async {
+      const sides = FakeViewPadding(left: 30, right: 48);
+      tester.view
+        ..padding = sides
+        ..viewPadding = sides;
+      await _openDocuments(tester, _instanceWith(3), size: _tabletLandscape);
+      await tester.tap(find.text('Document 2'));
+      await tester.pumpAndSettle();
+
+      final list = tester.getRect(_list);
+      expect(list.left, sides.left);
+      expect(list.right, AppBreakpoints.listPaneWidth);
+      final viewer = tester.getRect(find.byType(PdfViewer));
+      expect(viewer.left, lessThan(AppBreakpoints.listPaneWidth + sides.left));
+      expect(viewer.right, _tabletLandscape.width - sides.right);
+    });
+
     testWidgets('the list and the opened Document sit side by side', (
       tester,
     ) async {
