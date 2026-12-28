@@ -7,6 +7,7 @@ import '../capabilities/capabilities.dart';
 import '../connection/connection_controller.dart';
 import '../connection/user_avatar_provider.dart';
 import '../theme/app_tokens.dart';
+import 'cover_image.dart';
 
 /// Up to two initials for [name]: the first letters of its first and last
 /// word, upper case ("Anna Schmidt" → "AS", "anna" → "A"); empty for a
@@ -72,7 +73,8 @@ class UserAvatarCircle extends ConsumerWidget {
 
 /// Circular picture of a user at [size] dp: [bytes] when given, or else
 /// the initials of [name] on `primaryContainer`, or a person icon without
-/// a name.
+/// a name. The picture is decoded at the size it is shown at, not at its
+/// full resolution.
 class AccountAvatarCircle extends StatelessWidget {
   const AccountAvatarCircle({
     super.key,
@@ -111,7 +113,12 @@ class AccountAvatarCircle extends StatelessWidget {
           ? colors.primaryContainer
           : colors.surfaceContainerHigh,
       foregroundColor: colors.onPrimaryContainer,
-      backgroundImage: bytes == null ? null : MemoryImage(bytes),
+      backgroundImage: bytes == null
+          ? null
+          : coverMemoryImage(
+              bytes,
+              Size.square(size) * MediaQuery.devicePixelRatioOf(context),
+            ),
       child: bytes != null
           ? null
           : initials.isNotEmpty

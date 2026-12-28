@@ -1,25 +1,11 @@
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/theme/app_theme.dart';
 import 'package:paperless_ai/core/widgets/app_thumbnail.dart';
 
-/// A PNG of [width] × [height] pixels.
-Future<Uint8List> _png(WidgetTester tester, int width, int height) async {
-  final bytes = await tester.runAsync(() async {
-    final recorder = ui.PictureRecorder();
-    ui.Canvas(recorder).drawColor(const Color(0xFF336699), BlendMode.src);
-    final picture = recorder.endRecording();
-    final image = await picture.toImage(width, height);
-    final data = await image.toByteData(format: ui.ImageByteFormat.png);
-    image.dispose();
-    picture.dispose();
-    return data!.buffer.asUint8List();
-  });
-  return bytes!;
-}
+import '../../support/test_png.dart';
 
 /// Shows [thumbnail] at a device pixel ratio of 2 and waits until its image
 /// is decoded or has failed to.
@@ -108,19 +94,19 @@ void main() {
     for (final MapEntry(key: name, value: (build, portrait, landscape))
         in variants.entries) {
       testWidgets('$name, portrait source', (tester) async {
-        final bytes = await _png(tester, 500, 700);
+        final bytes = await testPng(tester, 500, 700);
         await _pumpDecoded(tester, build(bytes));
         expect(_decodedSize(tester), portrait);
       });
 
       testWidgets('$name, landscape source', (tester) async {
-        final bytes = await _png(tester, 700, 500);
+        final bytes = await testPng(tester, 700, 500);
         await _pumpDecoded(tester, build(bytes));
         expect(_decodedSize(tester), landscape);
       });
 
       testWidgets('$name, never upscaling a small source', (tester) async {
-        final bytes = await _png(tester, 50, 70);
+        final bytes = await testPng(tester, 50, 70);
         await _pumpDecoded(tester, build(bytes));
         expect(_decodedSize(tester), const Size(50, 70));
       });
@@ -130,7 +116,7 @@ void main() {
   testWidgets('a source smaller than the box on one side only keeps its size', (
     tester,
   ) async {
-    final bytes = await _png(tester, 700, 60);
+    final bytes = await testPng(tester, 700, 60);
     await _pumpDecoded(tester, AppThumbnail.listImage(bytes: bytes));
     expect(_decodedSize(tester), const Size(700, 60));
   });
@@ -138,7 +124,7 @@ void main() {
   testWidgets('covers the box, centred in a list and from the top in a card', (
     tester,
   ) async {
-    final bytes = await _png(tester, 500, 700);
+    final bytes = await testPng(tester, 500, 700);
 
     await _pumpDecoded(tester, AppThumbnail.listImage(bytes: bytes));
     var image = tester.widget<RawImage>(find.byType(RawImage));

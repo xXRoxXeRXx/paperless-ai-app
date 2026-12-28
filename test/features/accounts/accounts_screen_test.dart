@@ -12,6 +12,7 @@ import 'package:paperless_ai/core/instance/session_info.dart';
 import 'package:paperless_ai/core/logging/app_log.dart';
 import 'package:paperless_ai/core/widgets/app_list_item.dart';
 import 'package:paperless_ai/core/widgets/app_snack_bar.dart';
+import 'package:paperless_ai/core/widgets/cover_image.dart';
 import 'package:paperless_ai/features/accounts/presentation/accounts_screen.dart';
 import 'package:paperless_ai/features/documents/presentation/document_delete.dart';
 
@@ -324,7 +325,7 @@ void main() {
         matching: find.byType(CircleAvatar),
       ),
     );
-    expect(avatarOf('Anna Schmidt').backgroundImage, isA<MemoryImage>());
+    expect(avatarOf('Anna Schmidt').backgroundImage, isA<CoverImage>());
     expect(avatarOf('bob').backgroundImage, isNull);
 
     // Switch to Bob, then reopen Accounts: Anna still shows her avatar image.
@@ -333,7 +334,7 @@ void main() {
     await _openAccounts(tester);
 
     expect(_isSelected(tester, 'bob'), isTrue);
-    expect(avatarOf('Anna Schmidt').backgroundImage, isA<MemoryImage>());
+    expect(avatarOf('Anna Schmidt').backgroundImage, isA<CoverImage>());
     expect(avatarOf('bob').backgroundImage, isNull);
   });
 }
