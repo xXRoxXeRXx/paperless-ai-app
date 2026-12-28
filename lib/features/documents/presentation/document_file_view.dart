@@ -7,6 +7,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../data/document_file.dart';
 import '../data/document_passage.dart';
 import 'document_detail_controller.dart';
+import 'document_image.dart';
 import 'document_pdf_view.dart';
 
 /// The file of one Document: PDFs in the PDF viewer, images in a zoomable
@@ -69,10 +70,8 @@ class DocumentFileView extends ConsumerWidget {
         minScale: 1,
         maxScale: 6,
         child: Center(
-          child: Image.memory(
-            loaded.bytes,
-            fit: BoxFit.contain,
-            gaplessPlayback: true,
+          child: DocumentImageView(
+            bytes: loaded.bytes,
             errorBuilder: (context, _, _) => cannotShow(),
           ),
         ),
