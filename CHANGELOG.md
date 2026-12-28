@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Document thumbnails take less memory: the app now decodes them at the size they are shown at instead of at full resolution (#353).
+
 ## [0.18.0] - 2026-12-26
 
 ### Added
