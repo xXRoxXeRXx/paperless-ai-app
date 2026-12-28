@@ -35,7 +35,7 @@ We rejected three alternatives. A Flutter engine in the extension does not fit, 
 - **Saving does not go through the app's upload queue,** unlike on Android. The system keeps a saved file and tries again when the extension reports that the Instance is out of reach. Such a file shows in the Files app as waiting, not in Uploads. Removing a location deletes files still waiting, so signing out (for its Account) and turning on the app lock (for every Account) say how many there are and ask first.
 - **Changed files** become a new version, as on Android. When the Document has another file on the Instance by then, takes no version, or the extension does not know which file was changed, the change is added as a new Document. The revision is noted per folder, as the system holds a copy for each. After a lost answer, the extension checks by the file's checksum that the new version is its own. The Files app gives no way to say so beyond showing both.
 - **Where new files go:** into the Library whose folder they are saved in, otherwise into the upload Library. A file saved into a tag or a Saved View is added without it and shows up in All documents.
-- **Pinned Documents** are marked to be kept downloaded (`contentPolicy`), instead of copying the app's files. The system downloads them itself, so right after pinning they may not be available offline yet.
+- **Pinned Documents** are downloaded by the system, instead of copying the app's files, so right after pinning they may not be available offline yet. iOS has no way to keep a file for good (that `contentPolicy` exists only on macOS): when it needs space, it may drop one. So the app asks for them again whenever it publishes the Accounts or signals a change.
 - The extension needs an App ID, a provisioning profile, the App Group and the Keychain group, and always the app's own version number.
 - `PRIVACY.md` has to name the copies the system keeps.
 
@@ -47,5 +47,5 @@ These rest on documentation only. If one fails, this ADR is amended before the p
 - That Accounts from before the update stay signed in and get their locations.
 - Whether `SecPKCS12Import` reads every Client Certificate the app accepts. An Account whose certificate it cannot read gets no location.
 - That removing a location deletes its copies, and that files still waiting are counted before.
-- That pinned Documents are downloaded and stay so.
+- That pinned Documents are downloaded, and that asking again for one the system has does not load it twice.
 - Whether `notAuthenticated` with a File Provider UI extension gives an unlock that hides names and files until then.

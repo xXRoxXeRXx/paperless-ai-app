@@ -73,6 +73,10 @@ struct FilesAccount: Codable, Equatable {
 
   /// The ids of the pinned Documents, or nil as for `rights`.
   var pinned: [Int]?
+
+  /// The items of the pinned Documents (`EntryId`): once each, in All
+  /// documents, not in every folder that shows them.
+  var pinnedItems: [String] { (pinned ?? []).map { "all/doc/\($0)" } }
   let texts: Texts
 
   /// This Account with what the app does not know now as it was last known.

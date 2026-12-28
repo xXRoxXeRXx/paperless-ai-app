@@ -54,8 +54,4 @@ final class FileProviderItem: NSObject, NSFileProviderItem {
       contentVersion: Data(entry.contentVersion.utf8),
       metadataVersion: Data(entry.metadataVersion.utf8))
   }
-
-  var contentPolicy: NSFileProviderContentPolicy {
-    entry.isPinned ? .downloadEagerlyAndKeepDownloaded : .inherited
-  }
 }

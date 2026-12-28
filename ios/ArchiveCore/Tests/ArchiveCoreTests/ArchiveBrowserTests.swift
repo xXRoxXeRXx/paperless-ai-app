@@ -32,17 +32,11 @@ final class ArchiveBrowserTests: XCTestCase {
     XCTAssertEqual(entry.id.rawValue, "tag/7/2/doc/42")
     XCTAssertEqual(entry.name, "Bill.pdf")
     XCTAssertEqual(entry.contentVersion, "2024-06-01T10:00:00.123456Z")
-    XCTAssertFalse(entry.isPinned)
     XCTAssertEqual(
       StubInstance.requests.first?.query,
       ["sort": "-created", "tags": "7", "library": "2", "cursor": "c+1", "limit": "100"])
     XCTAssertEqual(
       StubInstance.requests.first?.value(forHTTPHeaderField: "x-api-key"), "secret")
-
-    // Kept on the device once, not in every folder.
-    let all = try await archive.page(of: .allDocuments).entries
-    XCTAssertEqual(all.map(\.isPinned), [true])
-    XCTAssertNotEqual(all[0].metadataVersion, entry.metadataVersion)
   }
 
   func testDates() {

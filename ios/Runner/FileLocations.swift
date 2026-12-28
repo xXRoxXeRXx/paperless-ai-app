@@ -126,7 +126,48 @@ enum FileLocations {
   private static func signal(_ id: String) async throws {
     let domains = try await NSFileProviderManager.domains()
     guard let domain = domains.first(where: { $0.identifier.rawValue == id }) else { return }
-    try await NSFileProviderManager(for: domain)?.signalEnumerator(for: .workingSet)
+    guard let manager = NSFileProviderManager(for: domain) else { return }
+    try await manager.signalEnumerator(for: .workingSet)
+    await downloadPinned(id, manager)
+  }
+
+  @MainActor private static var downloads: [String: Task<Void, Never>] = [:]
+
+  /// Has the system download the pinned Documents of the Account `id`. iOS
+  /// keeps no file for good, so this asks again each time. A Document it
+  /// does not know yet is asked for a little later.
+  @available(iOS 16.0, *)
+  @MainActor
+  private static func downloadPinned(_ id: String, _ manager: NSFileProviderManager) {
+    downloads[id]?.cancel()
+    downloads[id] = Task {
+      let store = FilesAccountStore(accessGroup: FilesShared.keychainGroup)
+      var missing = (try? store.read(id))?.pinnedItems ?? []
+      for seconds in [1, 5, 20, 60] as [UInt64] where !missing.isEmpty {
+        do {
+          try await Task.sleep(nanoseconds: seconds * 1_000_000_000)
+        } catch {
+          return
+        }
+        var failed: [String] = []
+        for item in missing {
+          let isKnown = await requestDownload(item, manager)
+          if !isKnown { failed.append(item) }
+        }
+        missing = failed
+      }
+    }
+  }
+
+  @available(iOS 16.0, *)
+  private static func requestDownload(_ item: String, _ manager: NSFileProviderManager) async
+    -> Bool
+  {
+    await withCheckedContinuation { continuation in
+      manager.requestDownloadForItem(withIdentifier: NSFileProviderItemIdentifier(item)) {
+        continuation.resume(returning: $0 == nil)
+      }
+    }
   }
 
   /// How many files of the Account `id` still wait to be sent. They would go

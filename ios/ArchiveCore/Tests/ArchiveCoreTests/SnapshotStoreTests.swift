@@ -123,7 +123,7 @@ final class SnapshotStoreTests: XCTestCase {
     // Document 9 is gone, and no reason to fail.
     let pinned = try await store.changes(since: anchor, browser(account(pinned: [2, 9])))
     XCTAssertEqual(pinned?.updated.map(\.id.rawValue), ["all/doc/2"])
-    XCTAssertEqual(pinned?.updated.map(\.isPinned), [true])
+    XCTAssertEqual(account(pinned: [2]).pinnedItems, ["all/doc/2"])
   }
 
   func testOnlyFoldersTheSystemKeepsAreListedAgain() async throws {

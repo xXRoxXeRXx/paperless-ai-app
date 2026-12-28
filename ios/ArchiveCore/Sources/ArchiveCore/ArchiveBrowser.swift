@@ -10,8 +10,6 @@ struct ArchiveEntry: Equatable {
   var date: Date?
   /// The version of the file; changes with every change of the Document.
   var contentVersion = "1"
-  /// Kept on the device by the system.
-  var isPinned = false
   var canWrite = false
   var canRename = false
   var canDelete = false
@@ -20,7 +18,7 @@ struct ArchiveEntry: Equatable {
 
   /// Changes with everything else the Files app shows.
   var metadataVersion: String {
-    let shown = "\(name)|\(mimeType ?? "")|\(date?.timeIntervalSince1970 ?? 0)|\(isPinned)"
+    let shown = "\(name)|\(mimeType ?? "")|\(date?.timeIntervalSince1970 ?? 0)"
       + "|\(canWrite)|\(canRename)|\(canDelete)"
     return SHA256.hash(data: Data(shown.utf8)).prefix(12)
       .map { String(format: "%02x", $0) }.joined()
@@ -42,7 +40,6 @@ final class ArchiveBrowser {
 
   let account: FilesAccount
   let api: ArchiveAPI
-  private let pinned: Set<Int>
   private let names: SnapshotStore
 
   /// `names` keeps the names in a folder apart.
@@ -50,7 +47,6 @@ final class ArchiveBrowser {
     self.account = account
     self.api = api
     self.names = names
-    pinned = Set(account.pinned ?? [])
   }
 
   /// One page of `folder`.
@@ -103,7 +99,8 @@ final class ArchiveBrowser {
     }
   }
 
-  /// The pinned Documents, which the system keeps on the device.
+  /// The pinned Documents. The system has to know them before the app can
+  /// have it download them.
   func pinnedEntries() async throws -> [ArchiveEntry] {
     var entries: [ArchiveEntry] = []
     for id in account.pinned ?? [] {
@@ -192,8 +189,6 @@ final class ArchiveBrowser {
       mimeType: mimeType,
       date: row.date,
       contentVersion: row.modified.isEmpty ? "1" : row.modified,
-      // Once per Document, not in every folder that shows it.
-      isPinned: folder == .allDocuments && pinned.contains(row.id),
       canWrite: isOurs && rights?.edits == true && rights?.storesVersions == true,
       canRename: isOurs && rights?.edits == true,
       canDelete: isOurs && rights?.deletes == true,

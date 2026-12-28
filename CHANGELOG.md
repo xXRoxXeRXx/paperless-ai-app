@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- iOS 16 and newer: your whole archive is now in the Files app and in every app's file picker, one location per account. Browse by library, saved view, correspondent, document type or tag, open documents, save files into the archive, and rename or delete documents. A document you change in another app gets a new version (built-in archive of Paperless-AI, Paperless-ngx 3.0 or newer); if it was changed on the server meanwhile, your change is kept as a new document. Pinned documents stay available offline there. There is no location while the app lock is on, nor for accounts over HTTP (#352).
+- iOS 16 and newer: your whole archive is now in the Files app and in every app's file picker, one location per account. Browse by library, saved view, correspondent, document type or tag, open documents, save files into the archive, and rename or delete documents. A document you change in another app gets a new version (built-in archive of Paperless-AI, Paperless-ngx 3.0 or newer); if it was changed on the server meanwhile, your change is kept as a new document. Pinned documents are downloaded there for offline use; iOS may remove them when it needs space. There is no location while the app lock is on, nor for accounts over HTTP (#352).
 
 ### Changed
 - Document thumbnails take less memory: the app now decodes them at the size they are shown at instead of at full resolution (#353).
