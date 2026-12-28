@@ -22,4 +22,4 @@ There is no setting. A location shows nothing until the user opens it, and anoth
 - A new file goes into the Account's saved upload queue, so it shows in Uploads with "Try again" like any other. Its id in the picker is temporary (`up/…`) and leads to the Document once the Instance has stored it. Files can be saved at the top of an Account, in "All documents" and in a Library, not in a folder of a tag, correspondent or document type.
 - Two isolates now change Documents. The engine tells the running app of a change through a port (`ArchiveChangeSignal`), so its lists, file and pin follow.
 - Out of reach, the pinned Documents are listed and readable, and the picker says that the archive is offline.
-- Android only. iOS would need a File Provider extension, a process of its own without Flutter.
+- Android only. iOS needs a File Provider extension, a process of its own without Flutter ([ADR 0012](0012-swift-client-for-the-ios-files-app.md)).
