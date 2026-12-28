@@ -9,6 +9,7 @@ A complete technical description of the Paperless-AI Mobile App: what it does, h
 | [docs/adr/](adr/) | Architecture Decision Records |
 | [docs/design.md](design.md) | UI rules: Material 3 tokens, components, patterns |
 | [docs/ios-share-extension.md](ios-share-extension.md) | One-time Xcode setup for the iOS Share Extension |
+| [docs/ios-files-extension.md](ios-files-extension.md) | The iOS Files app extension: signing and what to check on a device |
 | [docs/ios-widget-extension.md](ios-widget-extension.md) | The iOS Widget extension target and what to check on a Mac |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | Contribution workflow and conventions |
 | [SECURITY.md](../SECURITY.md) | Vulnerability reporting and security notes |
@@ -555,6 +556,15 @@ Groups: connection (Instance page with address, archive mode, version, user; dis
 - **App side:** `DocumentsProviderScope` publishes `ProviderState` (Accounts, upload right, app lock, texts) and applies the changes `ArchiveChangeSignal` reports.
 - New files go into the Account's upload queue. A changed file that cannot be stored as a version goes there as a new Document, with a notification.
 
+### 10.10 The iOS Files app (`features/file_locations`)
+
+The File Provider extension `FileProviderExtension` offers every Account as a location in the Files app ([ADR 0012](adr/0012-swift-client-for-the-ios-files-app.md)). iOS 16+, not while the app lock is on, and not for an Account over plain HTTP.
+
+- **App side:** `FileLocationsScope` publishes `FileLocationsState` (Accounts with credentials, rights, pinned Documents, texts) through `FileLocations`; `ios/Runner/FileLocations.swift` keeps one Keychain item and one `NSFileProviderDomain` per Account. `fileLocationsChangedProvider` makes the system look for changes; `DocumentInvalidation` calls it. Changes made in the Files app come back as `ArchiveChange`.
+- **`ios/ArchiveCore`:** a Swift package with everything that needs no File Provider: `InstanceHTTP`, `PaperlessAiAPI` and `PaperlessNgxAPI`, `ArchiveBrowser` (folders), `ArchiveWriter` (changes), `SnapshotStore` (what the system was told, unique names), `WriteLog` (changes on their way). Test it with `swift test --package-path ios/ArchiveCore` on a Mac; CI does. A new file there also has to be added to the `FileProviderExtension` target; a Dart test checks it.
+- **`ios/FileProviderExtension`:** translates between the system and ArchiveCore. The system keeps the copies and repeats what failed; nothing goes through the upload queue.
+- A change to either API, to signing requests or to the connection rules has to be made in Dart and in Swift.
+
 ---
 
 ## 11. Data kept on the device
@@ -576,6 +586,9 @@ Everything marked *per Account* belongs to one Account: its key or directory nam
 | Files handed to the file picker; Android | `<cache dir>/documents_provider/` | Deleted when opened; leftovers when the engine starts |
 | Notice that a changed file was kept as a new Document, when notifications are not allowed (no names); Android | Shared preferences `provider_change_kept` | Until the app told it |
 | Locations for the file picker: Account ids, user names, hosts, upload right, app lock time, texts; Android | Shared preferences file `documents_provider` | Per Account until sign-out |
+| Locations in the Files app: a copy of the Account, its rights, texts and pinned Document ids; iOS, per Account | Keychain, service `io.github.xxroxxerxx.paperlessAi.files`, group shared with the extension only | Until sign-out or while the app lock is on; leftovers deleted on app start |
+| What the Files app extension told the system and is changing (ids, versions, checksums); iOS, per Account | App Group container `file_locations/<accountId>/` | As the location |
+| Copies of names and opened, saved or pinned files; iOS, per Account | Kept by the system for the location | Removed with the location; the system may free files earlier |
 | Upload Library (Library id + name; per Account) | Shared preferences `upload_library` | Until changed or sign-out |
 | Page edits the Instance still processes (per Account) | Shared preferences `pending_page_edits` | Until processed, given up (7 days at most once the Instance answers) or sign-out |
 | Watched Folders and their settings, path cache (path, size, modified time, SHA-256 of each file), upload record (SHA-256 of files already handled), declined files not in the record yet (path, size, modified time); Android, per Account | `<support dir>/watched_folders/watched_folders.json` | Folder, path cache and declined files: until the folder is removed; upload record: until sign-out |
@@ -608,6 +621,7 @@ A change to this table usually needs the same change in [PRIVACY.md](../PRIVACY.
 - **App switcher:** content hidden when the lock is on.
 - **Notifications:** local only, no push service. With the app lock on, Reminders and Watched Folder alerts name no Document, file, folder or Library; the upload progress never does.
 - **File access:** files the user picks, shares or opens with the app, and on Android the Watched Folders the user selected, read through the system's folder access (`content://` tree URIs).
+- **Files app (iOS):** the extension has the published copy of the credentials and follows the rules of the Dart clients. The system shows names and downloaded files without asking the app, so there is no location while the app lock is on ([ADR 0012](adr/0012-swift-client-for-the-ios-files-app.md)).
 - **File picker (Android):** only the system can browse `ArchiveDocumentsProvider` (`MANAGE_DOCUMENTS`); another app gets the single Document or new file the user picked. Browsing asks for the screen lock while the app lock is on; files already handed out stay readable until the Document is deleted or its Account signed out ([ADR 0010](adr/0010-archive-in-androids-file-picker.md)).
 - **Android permissions:** the app and its plugins declare `INTERNET`, `ACCESS_NETWORK_STATE` (metered network), `RECEIVE_BOOT_COMPLETED`, `POST_NOTIFICATIONS`, `VIBRATE`, `USE_BIOMETRIC` / `USE_FINGERPRINT`, and `WAKE_LOCK` / `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SHORT_SERVICE` (background work). Storage and media read permissions pulled in by plugins are removed in the manifest.
 
@@ -710,6 +724,7 @@ Without `android/key.properties`, local release builds fall back to the debug ke
 - `AppDelegate.swift` registers:
   - `paperless_ai/backup` → `excludeFromBackup(path)` sets `isExcludedFromBackup` for the chat-history directory.
   - `paperless_ai/camera` → camera permission status/request/open settings.
+  - `paperless_ai/file_locations` → `publish`, `changed`, `waiting` and `takeChanges` for the locations in the Files app; calls `archiveChanged` in Dart.
 - `NSFaceIDUsageDescription`, camera and photo-library usage descriptions in `Info.plist`.
 - **Share Extension:** source files are committed under `ios/ShareExtension/`, but the Xcode target must be added once on a Mac — see [ios-share-extension.md](ios-share-extension.md). App Group: `group.io.github.xxroxxerxx.paperlessAi`.
 
