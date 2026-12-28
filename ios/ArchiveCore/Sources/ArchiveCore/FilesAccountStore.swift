@@ -24,7 +24,7 @@ struct FilesAccountStore {
 
   /// Nil when the app publishes no Account `id`.
   func read(_ id: String) throws -> FilesAccount? {
-    var query = query(id)
+    var query = self.query(id)
     query[kSecReturnData] = true
     query[kSecMatchLimit] = kSecMatchLimitOne
     var found: CFTypeRef?
@@ -52,7 +52,7 @@ struct FilesAccountStore {
   }
 
   func ids() throws -> [String] {
-    var query = query(nil)
+    var query = self.query(nil)
     query[kSecReturnAttributes] = true
     query[kSecMatchLimit] = kSecMatchLimitAll
     var found: CFTypeRef?

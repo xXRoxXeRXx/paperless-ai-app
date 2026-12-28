@@ -94,7 +94,7 @@ final class PaperlessAiAPI: ArchiveAPI {
     case .documentTypes: key = "documentTypes"
     default: key = "tags"
     }
-    let json = try await json("/api/metadata") as? [String: Any]
+    let json = try await self.json("/api/metadata") as? [String: Any]
     return (json?[key] as? [Any] ?? []).compactMap {
       guard let item = $0 as? [String: Any], let id = item["id"] as? Int,
         let name = item["name"] as? String

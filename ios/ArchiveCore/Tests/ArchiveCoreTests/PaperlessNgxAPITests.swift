@@ -12,7 +12,7 @@ final class PaperlessNgxAPITests: XCTestCase {
   }
 
   func testAsksForTheNewestVersionTheInstanceOffers() async throws {
-    let api = try api()
+    let api = try self.api()
     StubInstance.answer { _ in
       .json(#"{"id":1,"title":"A","modified":"m"}"#, headers: ["X-Api-Version": "12"])
     }
@@ -25,7 +25,7 @@ final class PaperlessNgxAPITests: XCTestCase {
   }
 
   func testTriesTheOtherVersionWhenOneIsRefused() async throws {
-    let api = try api()
+    let api = try self.api()
     StubInstance.answer { request in
       request.value(forHTTPHeaderField: "Accept")?.hasSuffix("=9") == true
         ? .json("{}", status: 406) : .json(#"{"id":1,"title":"A"}"#)
@@ -41,7 +41,7 @@ final class PaperlessNgxAPITests: XCTestCase {
         ? .json(#"{"results":[{"id":2,"title":"B"}],"next":null}"#)
         : .json(#"{"results":[{"id":1,"title":"A"}],"next":"http://internal/?page=2"}"#)
     }
-    let api = try api()
+    let api = try self.api()
     let query = api.query(for: FolderId(.tag, id: 7))
     let first = try await api.documents(query, cursor: nil, limit: 100)
     XCTAssertEqual(first.next, "2")

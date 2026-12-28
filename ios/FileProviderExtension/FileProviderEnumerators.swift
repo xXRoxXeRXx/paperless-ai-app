@@ -135,6 +135,9 @@ final class EmptyEnumerator: NSObject, NSFileProviderEnumerator {
 final class MaterializedFolders: NSObject, NSFileProviderEnumerationObserver {
   private let enumerator: NSFileProviderEnumerator
   private let done: (Set<FolderId>?) -> Void
+
+  /// Itself, until the enumeration has ended.
+  private var keep: MaterializedFolders?
   private var folders: Set<FolderId> = []
 
   init(_ enumerator: NSFileProviderEnumerator, done: @escaping (Set<FolderId>?) -> Void) {
@@ -143,6 +146,7 @@ final class MaterializedFolders: NSObject, NSFileProviderEnumerationObserver {
   }
 
   func start() {
+    keep = self
     enumerator.enumerateItems(
       for: self, startingAt: NSFileProviderPage(NSFileProviderPage.initialPageSortedByName as Data))
   }
@@ -159,12 +163,14 @@ final class MaterializedFolders: NSObject, NSFileProviderEnumerationObserver {
     } else {
       enumerator.invalidate()
       done(folders)
+      keep = nil
     }
   }
 
   func finishEnumeratingWithError(_ error: Error) {
     enumerator.invalidate()
     done(nil)
+    keep = nil
   }
 }
 

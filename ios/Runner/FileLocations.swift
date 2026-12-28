@@ -82,6 +82,7 @@ enum FileLocations {
       }
     }
 
+    try? FilesShared.excludeFromBackup()
     for account in accounts {
       let earlier = try store.read(account.id)
       let account = account.keeping(earlier)
@@ -144,6 +145,9 @@ enum FileLocations {
 private final class PendingItems: NSObject, NSFileProviderEnumerationObserver {
   private let enumerator: NSFileProviderEnumerator
   private let done: (Result<Int, Error>) -> Void
+
+  /// Itself, until the enumeration has ended.
+  private var keep: PendingItems?
   private var count = 0
 
   init(_ enumerator: NSFileProviderEnumerator, done: @escaping (Result<Int, Error>) -> Void) {
@@ -152,6 +156,7 @@ private final class PendingItems: NSObject, NSFileProviderEnumerationObserver {
   }
 
   func start() {
+    keep = self
     enumerator.enumerateItems(
       for: self, startingAt: NSFileProviderPage(NSFileProviderPage.initialPageSortedByName as Data))
   }
@@ -163,8 +168,12 @@ private final class PendingItems: NSObject, NSFileProviderEnumerationObserver {
       enumerator.enumerateItems(for: self, startingAt: nextPage)
     } else {
       done(.success(count))
+      keep = nil
     }
   }
 
-  func finishEnumeratingWithError(_ error: Error) { done(.failure(error)) }
+  func finishEnumeratingWithError(_ error: Error) {
+    done(.failure(error))
+    keep = nil
+  }
 }

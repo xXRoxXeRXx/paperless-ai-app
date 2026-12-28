@@ -63,7 +63,7 @@ final class ArchiveWriterTests: XCTestCase {
       request.httpMethod == "POST"
         ? .json(#"{"results":[{"status":"stored","documentId":42}]}"#) : document()
     }
-    let writer = try writer()
+    let writer = try self.writer()
     let entry = try await writer.add(file, name: "Bill.pdf", to: .allDocuments, item: "t1")
     XCTAssertEqual(entry?.id.rawValue, "all/doc/42")
     XCTAssertEqual(entry?.canWrite, true)
@@ -115,7 +115,7 @@ final class ArchiveWriterTests: XCTestCase {
     }
     let log = WriteLog(file: nil)
     await log.setRevision("1", of: 42)
-    let writer = try writer(log: log)
+    let writer = try self.writer(log: log)
     let entry = try await writer.browser.entry(.document(42, in: .allDocuments))
     let stored = try await writer.replace(entry, with: file)
     XCTAssertTrue(stored)
@@ -132,7 +132,7 @@ final class ArchiveWriterTests: XCTestCase {
     }
     let log = WriteLog(file: nil)
     await log.setRevision("1", of: 42)
-    let writer = try writer(log: log)
+    let writer = try self.writer(log: log)
     let entry = try await writer.browser.entry(.document(42, in: .allDocuments))
     let stored = try await writer.replace(entry, with: file)
     XCTAssertFalse(stored)
@@ -150,7 +150,7 @@ final class ArchiveWriterTests: XCTestCase {
     }
     let log = WriteLog(file: nil)
     await log.setRevision("1", of: 42)
-    let writer = try writer(log: log)
+    let writer = try self.writer(log: log)
     let entry = try await writer.browser.entry(.document(42, in: .allDocuments))
     let lost = await failure { _ = try await writer.replace(entry, with: file) }
     XCTAssertEqual(lost, .unreachable)
@@ -161,7 +161,7 @@ final class ArchiveWriterTests: XCTestCase {
 
   func testRenamingChangesTheTitle() async throws {
     StubInstance.answer { [unowned self] _ in document() }
-    let writer = try writer()
+    let writer = try self.writer()
     let entry = try await writer.browser.entry(.document(42, in: .allDocuments))
     try await writer.rename(entry, to: "Bill.pdf")
     XCTAssertEqual(sent("PATCH").count, 0)
@@ -202,7 +202,7 @@ final class ArchiveWriterTests: XCTestCase {
       default: return document(#""user_can_change":true"#)
       }
     }
-    let writer = try writer(.paperlessNgx)
+    let writer = try self.writer(.paperlessNgx)
     let slow = await failure {
       _ = try await writer.add(file, name: "a.pdf", to: .allDocuments, item: "t")
     }

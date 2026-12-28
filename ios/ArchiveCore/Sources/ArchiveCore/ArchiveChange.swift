@@ -25,7 +25,7 @@ struct ArchiveChange: Codable, Equatable {
 
   /// The changes left in `directory`, each once.
   static func take(from directory: URL?) -> [ArchiveChange] {
-    guard let folder = folder(directory),
+    guard let folder = Self.folder(directory),
       let files = try? FileManager.default.contentsOfDirectory(
         at: folder, includingPropertiesForKeys: nil)
     else { return [] }

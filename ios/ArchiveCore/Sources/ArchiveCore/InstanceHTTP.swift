@@ -93,7 +93,7 @@ final class InstanceHTTP {
     _ path: String, query: [String: String] = [:], isPage: Bool = false, into directory: URL,
     onStart: @escaping (Progress) -> Void = { _ in }
   ) async throws -> URL {
-    let request = try request(path, query: query, headers: ["Accept": "*/*"])
+    let request = try self.request(path, query: query, headers: ["Accept": "*/*"])
     let running = RunningTask()
     return try await withTaskCancellationHandler {
       try await withCheckedThrowingContinuation { continuation in
@@ -131,7 +131,7 @@ final class InstanceHTTP {
     defer { try? FileManager.default.removeItem(at: body) }
     try Self.writeBody(
       to: body, boundary: boundary, field: field, file: file, name: name, fields: fields)
-    var request = try request(path, headers: headers)
+    var request = try self.request(path, headers: headers)
     request.httpMethod = "POST"
     request.setValue(
       "multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")

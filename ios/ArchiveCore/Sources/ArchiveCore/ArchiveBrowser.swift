@@ -87,7 +87,7 @@ final class ArchiveBrowser {
   func entry(_ id: EntryId) async throws -> ArchiveEntry {
     switch id {
     case .document(let document, let folder):
-      let entry = entry(try await api.document(document), in: folder)
+      let entry = self.entry(try await api.document(document), in: folder)
       return await names.unique([entry], in: folder)[0]
     case .folder(let folder):
       guard folder.kind.list != nil else { return fixedFolder(folder.kind) }

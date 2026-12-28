@@ -223,7 +223,7 @@ final class PaperlessNgxAPI: ArchiveAPI {
   }
 
   func task(_ id: String) async throws -> TaskState {
-    let json = try await json("/api/tasks/", ["task_id": id])
+    let json = try await self.json("/api/tasks/", ["task_id": id])
     guard let tasks = json as? [Any] ?? (json as? [String: Any])?["results"] as? [Any] else {
       throw ArchiveError.notAnInstance
     }
