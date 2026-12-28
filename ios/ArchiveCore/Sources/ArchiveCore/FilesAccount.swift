@@ -9,11 +9,27 @@ struct FilesAccount: Codable, Equatable {
     let name: String
   }
 
-  /// What the Capabilities say about the folders.
+  /// What the Capabilities say about the folders and about changes. The
+  /// Instance has the last word.
   struct Rights: Codable, Equatable {
-    let hasLibraries: Bool
-    let libraries: [Library]
-    let readsSavedViews: Bool
+    var hasLibraries = false
+    var libraries: [Library] = []
+    var readsSavedViews = false
+    var uploads = false
+    var edits = false
+    var deletes = false
+    /// Whether the Instance keeps the file before when it gets a new one.
+    var storesVersions = false
+    /// The Libraries the user may change.
+    var writableLibraries: [Int] = []
+    /// The Library uploads go to; nil for the Instance's default one.
+    var uploadLibrary: Int?
+
+    func writes(to library: Int?) -> Bool {
+      guard hasLibraries else { return true }
+      guard let library else { return !writableLibraries.isEmpty }
+      return writableLibraries.contains(library)
+    }
   }
 
   /// The names of the fixed folders, in the language of the app.

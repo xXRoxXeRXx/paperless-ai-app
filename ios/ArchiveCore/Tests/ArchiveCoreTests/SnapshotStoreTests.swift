@@ -97,3 +97,23 @@ final class SnapshotStoreTests: XCTestCase {
     XCTAssertEqual(changes?.updated.count, 2)
   }
 }
+
+extension SnapshotStoreTests {
+  func testEqualNamesInAFolderAreToldApart() async throws {
+    func entry(_ id: Int, _ name: String) -> ArchiveEntry {
+      ArchiveEntry(id: .document(id, in: .allDocuments), name: name, mimeType: "application/pdf")
+    }
+    let store = SnapshotStore(file: nil)
+    let first = await store.unique([entry(1, "Bill.pdf"), entry(2, "bill.pdf")], in: .allDocuments)
+    XCTAssertEqual(first.map(\.name), ["Bill.pdf", "bill (2).pdf"])
+    // Whatever the order, and one by one, the names stay.
+    let second = await store.unique([entry(3, "Bill.pdf"), entry(2, "bill.pdf")], in: .allDocuments)
+    XCTAssertEqual(second.map(\.name), ["Bill (3).pdf", "bill (2).pdf"])
+    let elsewhere = await store.unique([entry(2, "bill.pdf")], in: FolderId(.tag, id: 7))
+    XCTAssertEqual(elsewhere.map(\.name), ["bill.pdf"])
+    // A name is free again once its entry has gone or has another one.
+    _ = await store.unique([entry(1, "Letter.pdf")], in: .allDocuments)
+    let third = await store.unique([entry(2, "bill.pdf")], in: .allDocuments)
+    XCTAssertEqual(third.map(\.name), ["bill.pdf"])
+  }
+}

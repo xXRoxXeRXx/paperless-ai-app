@@ -881,5 +881,7 @@
   "providerOffline": "Sem conexão. Apenas os documentos fixados são exibidos.",
   "providerAlertChannel": "Arquivos de outros apps",
   "providerChangeKeptTitle": "Alteração salva como novo documento",
-  "providerChangeKeptBody": "Um arquivo que você alterou em outro app não pôde ser salvo como nova versão do documento. Ele está nos envios como um novo documento."
+  "providerChangeKeptBody": "Um arquivo que você alterou em outro app não pôde ser salvo como nova versão do documento. Ele está nos envios como um novo documento.",
+  "fileLocationsWaiting": "{count, plural, one{1 arquivo salvo no app Arquivos ainda não está no seu arquivo e será perdido.} other{{count} arquivos salvos no app Arquivos ainda não estão no seu arquivo e serão perdidos.}}",
+  "fileLocationsLockHint": "Enquanto o bloqueio estiver ativado, o app Arquivos não mostra seu arquivo."
 }

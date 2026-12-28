@@ -881,5 +881,7 @@
   "providerOffline": "Pas de connexion. Seuls les documents épinglés sont affichés.",
   "providerAlertChannel": "Fichiers d'autres applications",
   "providerChangeKeptTitle": "Modification enregistrée comme nouveau document",
-  "providerChangeKeptBody": "Un fichier que vous avez modifié dans une autre application n'a pas pu être enregistré comme nouvelle version de son document. Il se trouve dans les envois en tant que nouveau document."
+  "providerChangeKeptBody": "Un fichier que vous avez modifié dans une autre application n'a pas pu être enregistré comme nouvelle version de son document. Il se trouve dans les envois en tant que nouveau document.",
+  "fileLocationsWaiting": "{count, plural, one{1 fichier enregistré dans l'app Fichiers n'est pas encore dans votre archive et sera perdu.} other{{count} fichiers enregistrés dans l'app Fichiers ne sont pas encore dans votre archive et seront perdus.}}",
+  "fileLocationsLockHint": "Tant que le verrouillage est activé, l'app Fichiers n'affiche pas votre archive."
 }

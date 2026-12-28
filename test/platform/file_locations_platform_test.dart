@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/upload/upload_file.dart';
+import 'package:paperless_ai/features/documents_provider/data/archive_change_signal.dart';
 
 const _core = 'ios/ArchiveCore/Sources/ArchiveCore';
 
@@ -26,10 +27,19 @@ void main() {
     final swift = _read('ios/Runner/FileLocations.swift');
     expect(dart, contains("MethodChannel('paperless_ai/file_locations')"));
     expect(swift, contains('"paperless_ai/file_locations"'));
-    for (final method in ['publish', 'changed']) {
-      expect(dart, contains("_invoke('$method'"));
+    for (final method in ['publish', 'changed', 'waiting', 'takeChanges']) {
+      expect(dart, matches(RegExp("_invoke<.+>\\('$method'")));
       expect(swift, contains('("$method", '));
     }
+    expect(dart, contains("'archiveChanged'"));
+    expect(swift, contains('invokeMethod("archiveChanged"'));
+    expect(
+      _matches(
+        RegExp(r'^    case (\w+)$', multiLine: true),
+        _read('$_core/ArchiveChange.swift').replaceAll('\r', ''),
+      ),
+      {for (final kind in ArchiveChangeKind.values) kind.name},
+    );
     expect(
       _read('ios/Runner/AppDelegate.swift'),
       contains('FileLocations.register('),

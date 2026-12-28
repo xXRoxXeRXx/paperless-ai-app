@@ -10,12 +10,15 @@ enum FilesShared {
     Bundle.main.object(forInfoDictionaryKey: "FilesKeychainGroup") as? String
   }
 
-  /// What the extension last told the system about the Account `id`: ids and
-  /// versions only. The app deletes it with the location.
-  static func snapshotFile(of id: String) -> URL? {
+  /// What the extension keeps about the Account `id`: ids, versions and
+  /// checksums only. The app deletes it with the location.
+  static func directory(of id: String) -> URL? {
     FileManager.default
       .containerURL(forSecurityApplicationGroupIdentifier: appGroup)?
       .appendingPathComponent("file_locations", isDirectory: true)
-      .appendingPathComponent("\(id).json")
+      .appendingPathComponent(id, isDirectory: true)
   }
+
+  /// Posted when the extension has changed something in the archive.
+  static let changeNotification = "io.github.xxroxxerxx.paperlessAi.files.changed"
 }

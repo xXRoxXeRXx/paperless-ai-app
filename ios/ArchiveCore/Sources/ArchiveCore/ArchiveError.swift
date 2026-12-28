@@ -14,6 +14,8 @@ enum ArchiveError: Error, Equatable {
   /// No answer of a supported Instance, such as a proxy's sign-in page.
   case notAnInstance
   case refused(status: Int)
+  /// The Instance does not take the file.
+  case fileRefused
   /// Plain HTTP (ADR 0012), or a URL or certificate that cannot be used.
   case unsupportedConnection
 

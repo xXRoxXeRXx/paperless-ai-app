@@ -881,5 +881,7 @@
   "providerOffline": "接続していません。ピン留めしたドキュメントのみ表示されます。",
   "providerAlertChannel": "他のアプリのファイル",
   "providerChangeKeptTitle": "変更を新しいドキュメントとして保存しました",
-  "providerChangeKeptBody": "他のアプリで変更したファイルを、ドキュメントの新しいバージョンとして保存できませんでした。新しいドキュメントとしてアップロードに入っています。"
+  "providerChangeKeptBody": "他のアプリで変更したファイルを、ドキュメントの新しいバージョンとして保存できませんでした。新しいドキュメントとしてアップロードに入っています。",
+  "fileLocationsWaiting": "{count, plural, other{「ファイル」アプリに保存した {count} 件のファイルはまだアーカイブに入っておらず、失われます。}}",
+  "fileLocationsLockHint": "ロックがオンの間、「ファイル」アプリにアーカイブは表示されません。"
 }

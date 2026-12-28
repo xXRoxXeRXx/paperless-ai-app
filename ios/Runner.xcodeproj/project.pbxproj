@@ -31,22 +31,28 @@
 		C80002032F00000100000001 /* ArchiveSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001032F00000100000001 /* ArchiveSession.swift */; };
 		C80002042F00000100000001 /* ArchiveAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001042F00000100000001 /* ArchiveAPI.swift */; };
 		C80002052F00000100000001 /* ArchiveBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001052F00000100000001 /* ArchiveBrowser.swift */; };
-		C80002062F00000100000001 /* ArchiveError.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001062F00000100000001 /* ArchiveError.swift */; };
-		C80002072F00000100000001 /* ClientIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001072F00000100000001 /* ClientIdentity.swift */; };
-		C80002082F00000100000001 /* EntryId.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001082F00000100000001 /* EntryId.swift */; };
-		C80002092F00000100000001 /* FileNames.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001092F00000100000001 /* FileNames.swift */; };
-		C800020A2F00000100000001 /* FilesAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800010A2F00000100000001 /* FilesAccount.swift */; };
-		C800020B2F00000100000001 /* FilesAccountStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800010B2F00000100000001 /* FilesAccountStore.swift */; };
-		C800020C2F00000100000001 /* FilesShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800010C2F00000100000001 /* FilesShared.swift */; };
-		C800020D2F00000100000001 /* InstanceHTTP.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800010D2F00000100000001 /* InstanceHTTP.swift */; };
-		C800020E2F00000100000001 /* PaperlessAiAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800010E2F00000100000001 /* PaperlessAiAPI.swift */; };
-		C800020F2F00000100000001 /* PaperlessNgxAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800010F2F00000100000001 /* PaperlessNgxAPI.swift */; };
-		C80002102F00000100000001 /* PaperlessNgxSavedViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001102F00000100000001 /* PaperlessNgxSavedViews.swift */; };
-		C80002112F00000100000001 /* SnapshotStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001112F00000100000001 /* SnapshotStore.swift */; };
-		C80003002F00000100000001 /* FilesAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800010A2F00000100000001 /* FilesAccount.swift */; };
-		C80003012F00000100000001 /* FilesShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800010C2F00000100000001 /* FilesShared.swift */; };
-		C80003022F00000100000001 /* FilesAccountStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800010B2F00000100000001 /* FilesAccountStore.swift */; };
-		C80003032F00000100000001 /* ClientIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001072F00000100000001 /* ClientIdentity.swift */; };
+		C80002062F00000100000001 /* ArchiveChange.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001062F00000100000001 /* ArchiveChange.swift */; };
+		C80002072F00000100000001 /* ArchiveError.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001072F00000100000001 /* ArchiveError.swift */; };
+		C80002082F00000100000001 /* ArchiveWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001082F00000100000001 /* ArchiveWriter.swift */; };
+		C80002092F00000100000001 /* ClientIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001092F00000100000001 /* ClientIdentity.swift */; };
+		C800020A2F00000100000001 /* EntryId.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800010A2F00000100000001 /* EntryId.swift */; };
+		C800020B2F00000100000001 /* FileNames.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800010B2F00000100000001 /* FileNames.swift */; };
+		C800020C2F00000100000001 /* FilesAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800010C2F00000100000001 /* FilesAccount.swift */; };
+		C800020D2F00000100000001 /* FilesAccountStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800010D2F00000100000001 /* FilesAccountStore.swift */; };
+		C800020E2F00000100000001 /* FilesShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800010E2F00000100000001 /* FilesShared.swift */; };
+		C800020F2F00000100000001 /* InstanceHTTP.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800010F2F00000100000001 /* InstanceHTTP.swift */; };
+		C80002102F00000100000001 /* JSONFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001102F00000100000001 /* JSONFile.swift */; };
+		C80002112F00000100000001 /* PaperlessAiAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001112F00000100000001 /* PaperlessAiAPI.swift */; };
+		C80002122F00000100000001 /* PaperlessNgxAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001122F00000100000001 /* PaperlessNgxAPI.swift */; };
+		C80002132F00000100000001 /* PaperlessNgxSavedViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001132F00000100000001 /* PaperlessNgxSavedViews.swift */; };
+		C80002142F00000100000001 /* SnapshotStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001142F00000100000001 /* SnapshotStore.swift */; };
+		C80002152F00000100000001 /* WriteLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001152F00000100000001 /* WriteLog.swift */; };
+		C80003002F00000100000001 /* FilesAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800010C2F00000100000001 /* FilesAccount.swift */; };
+		C80003012F00000100000001 /* FilesShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800010E2F00000100000001 /* FilesShared.swift */; };
+		C80003022F00000100000001 /* FilesAccountStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800010D2F00000100000001 /* FilesAccountStore.swift */; };
+		C80003032F00000100000001 /* ClientIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001092F00000100000001 /* ClientIdentity.swift */; };
+		C80003042F00000100000001 /* JSONFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001102F00000100000001 /* JSONFile.swift */; };
+		C80003052F00000100000001 /* ArchiveChange.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001062F00000100000001 /* ArchiveChange.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -145,18 +151,22 @@
 		C80001032F00000100000001 /* ArchiveSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveSession.swift; sourceTree = "<group>"; };
 		C80001042F00000100000001 /* ArchiveAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveAPI.swift; sourceTree = "<group>"; };
 		C80001052F00000100000001 /* ArchiveBrowser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveBrowser.swift; sourceTree = "<group>"; };
-		C80001062F00000100000001 /* ArchiveError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveError.swift; sourceTree = "<group>"; };
-		C80001072F00000100000001 /* ClientIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientIdentity.swift; sourceTree = "<group>"; };
-		C80001082F00000100000001 /* EntryId.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntryId.swift; sourceTree = "<group>"; };
-		C80001092F00000100000001 /* FileNames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileNames.swift; sourceTree = "<group>"; };
-		C800010A2F00000100000001 /* FilesAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilesAccount.swift; sourceTree = "<group>"; };
-		C800010B2F00000100000001 /* FilesAccountStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilesAccountStore.swift; sourceTree = "<group>"; };
-		C800010C2F00000100000001 /* FilesShared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilesShared.swift; sourceTree = "<group>"; };
-		C800010D2F00000100000001 /* InstanceHTTP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstanceHTTP.swift; sourceTree = "<group>"; };
-		C800010E2F00000100000001 /* PaperlessAiAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaperlessAiAPI.swift; sourceTree = "<group>"; };
-		C800010F2F00000100000001 /* PaperlessNgxAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaperlessNgxAPI.swift; sourceTree = "<group>"; };
-		C80001102F00000100000001 /* PaperlessNgxSavedViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaperlessNgxSavedViews.swift; sourceTree = "<group>"; };
-		C80001112F00000100000001 /* SnapshotStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapshotStore.swift; sourceTree = "<group>"; };
+		C80001062F00000100000001 /* ArchiveChange.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveChange.swift; sourceTree = "<group>"; };
+		C80001072F00000100000001 /* ArchiveError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveError.swift; sourceTree = "<group>"; };
+		C80001082F00000100000001 /* ArchiveWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveWriter.swift; sourceTree = "<group>"; };
+		C80001092F00000100000001 /* ClientIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientIdentity.swift; sourceTree = "<group>"; };
+		C800010A2F00000100000001 /* EntryId.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntryId.swift; sourceTree = "<group>"; };
+		C800010B2F00000100000001 /* FileNames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileNames.swift; sourceTree = "<group>"; };
+		C800010C2F00000100000001 /* FilesAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilesAccount.swift; sourceTree = "<group>"; };
+		C800010D2F00000100000001 /* FilesAccountStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilesAccountStore.swift; sourceTree = "<group>"; };
+		C800010E2F00000100000001 /* FilesShared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilesShared.swift; sourceTree = "<group>"; };
+		C800010F2F00000100000001 /* InstanceHTTP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstanceHTTP.swift; sourceTree = "<group>"; };
+		C80001102F00000100000001 /* JSONFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONFile.swift; sourceTree = "<group>"; };
+		C80001112F00000100000001 /* PaperlessAiAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaperlessAiAPI.swift; sourceTree = "<group>"; };
+		C80001122F00000100000001 /* PaperlessNgxAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaperlessNgxAPI.swift; sourceTree = "<group>"; };
+		C80001132F00000100000001 /* PaperlessNgxSavedViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaperlessNgxSavedViews.swift; sourceTree = "<group>"; };
+		C80001142F00000100000001 /* SnapshotStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapshotStore.swift; sourceTree = "<group>"; };
+		C80001152F00000100000001 /* WriteLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WriteLog.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -297,18 +307,22 @@
 			children = (
 				C80001042F00000100000001 /* ArchiveAPI.swift */,
 				C80001052F00000100000001 /* ArchiveBrowser.swift */,
-				C80001062F00000100000001 /* ArchiveError.swift */,
-				C80001072F00000100000001 /* ClientIdentity.swift */,
-				C80001082F00000100000001 /* EntryId.swift */,
-				C80001092F00000100000001 /* FileNames.swift */,
-				C800010A2F00000100000001 /* FilesAccount.swift */,
-				C800010B2F00000100000001 /* FilesAccountStore.swift */,
-				C800010C2F00000100000001 /* FilesShared.swift */,
-				C800010D2F00000100000001 /* InstanceHTTP.swift */,
-				C800010E2F00000100000001 /* PaperlessAiAPI.swift */,
-				C800010F2F00000100000001 /* PaperlessNgxAPI.swift */,
-				C80001102F00000100000001 /* PaperlessNgxSavedViews.swift */,
-				C80001112F00000100000001 /* SnapshotStore.swift */,
+				C80001062F00000100000001 /* ArchiveChange.swift */,
+				C80001072F00000100000001 /* ArchiveError.swift */,
+				C80001082F00000100000001 /* ArchiveWriter.swift */,
+				C80001092F00000100000001 /* ClientIdentity.swift */,
+				C800010A2F00000100000001 /* EntryId.swift */,
+				C800010B2F00000100000001 /* FileNames.swift */,
+				C800010C2F00000100000001 /* FilesAccount.swift */,
+				C800010D2F00000100000001 /* FilesAccountStore.swift */,
+				C800010E2F00000100000001 /* FilesShared.swift */,
+				C800010F2F00000100000001 /* InstanceHTTP.swift */,
+				C80001102F00000100000001 /* JSONFile.swift */,
+				C80001112F00000100000001 /* PaperlessAiAPI.swift */,
+				C80001122F00000100000001 /* PaperlessNgxAPI.swift */,
+				C80001132F00000100000001 /* PaperlessNgxSavedViews.swift */,
+				C80001142F00000100000001 /* SnapshotStore.swift */,
+				C80001152F00000100000001 /* WriteLog.swift */,
 			);
 			name = ArchiveCore;
 			path = ArchiveCore/Sources/ArchiveCore;
@@ -568,6 +582,8 @@
 				C80003012F00000100000001 /* FilesShared.swift in Sources */,
 				C80003022F00000100000001 /* FilesAccountStore.swift in Sources */,
 				C80003032F00000100000001 /* ClientIdentity.swift in Sources */,
+				C80003042F00000100000001 /* JSONFile.swift in Sources */,
+				C80003052F00000100000001 /* ArchiveChange.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -597,18 +613,22 @@
 				C80002032F00000100000001 /* ArchiveSession.swift in Sources */,
 				C80002042F00000100000001 /* ArchiveAPI.swift in Sources */,
 				C80002052F00000100000001 /* ArchiveBrowser.swift in Sources */,
-				C80002062F00000100000001 /* ArchiveError.swift in Sources */,
-				C80002072F00000100000001 /* ClientIdentity.swift in Sources */,
-				C80002082F00000100000001 /* EntryId.swift in Sources */,
-				C80002092F00000100000001 /* FileNames.swift in Sources */,
-				C800020A2F00000100000001 /* FilesAccount.swift in Sources */,
-				C800020B2F00000100000001 /* FilesAccountStore.swift in Sources */,
-				C800020C2F00000100000001 /* FilesShared.swift in Sources */,
-				C800020D2F00000100000001 /* InstanceHTTP.swift in Sources */,
-				C800020E2F00000100000001 /* PaperlessAiAPI.swift in Sources */,
-				C800020F2F00000100000001 /* PaperlessNgxAPI.swift in Sources */,
-				C80002102F00000100000001 /* PaperlessNgxSavedViews.swift in Sources */,
-				C80002112F00000100000001 /* SnapshotStore.swift in Sources */,
+				C80002062F00000100000001 /* ArchiveChange.swift in Sources */,
+				C80002072F00000100000001 /* ArchiveError.swift in Sources */,
+				C80002082F00000100000001 /* ArchiveWriter.swift in Sources */,
+				C80002092F00000100000001 /* ClientIdentity.swift in Sources */,
+				C800020A2F00000100000001 /* EntryId.swift in Sources */,
+				C800020B2F00000100000001 /* FileNames.swift in Sources */,
+				C800020C2F00000100000001 /* FilesAccount.swift in Sources */,
+				C800020D2F00000100000001 /* FilesAccountStore.swift in Sources */,
+				C800020E2F00000100000001 /* FilesShared.swift in Sources */,
+				C800020F2F00000100000001 /* InstanceHTTP.swift in Sources */,
+				C80002102F00000100000001 /* JSONFile.swift in Sources */,
+				C80002112F00000100000001 /* PaperlessAiAPI.swift in Sources */,
+				C80002122F00000100000001 /* PaperlessNgxAPI.swift in Sources */,
+				C80002132F00000100000001 /* PaperlessNgxSavedViews.swift in Sources */,
+				C80002142F00000100000001 /* SnapshotStore.swift in Sources */,
+				C80002152F00000100000001 /* WriteLog.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

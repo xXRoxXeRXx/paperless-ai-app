@@ -36,8 +36,14 @@ final class FileProviderItem: NSObject, NSFileProviderItem {
 
   var capabilities: NSFileProviderItemCapabilities {
     // Without the right to add, the system could not fill a folder itself.
-    entry.mimeType == nil
-      ? [.allowsReading, .allowsContentEnumerating, .allowsAddingSubItems] : .allowsReading
+    guard entry.mimeType != nil else {
+      return [.allowsReading, .allowsContentEnumerating, .allowsAddingSubItems]
+    }
+    var allowed: NSFileProviderItemCapabilities = .allowsReading
+    if entry.canWrite { allowed.insert(.allowsWriting) }
+    if entry.canRename { allowed.insert(.allowsRenaming) }
+    if entry.canDelete { allowed.insert(.allowsDeleting) }
+    return allowed
   }
 
   var creationDate: Date? { entry.date }

@@ -881,5 +881,7 @@
   "providerOffline": "未连接。仅显示已固定的文档。",
   "providerAlertChannel": "来自其他应用的文件",
   "providerChangeKeptTitle": "更改已保存为新文档",
-  "providerChangeKeptBody": "您在其他应用中更改的文件无法保存为其文档的新版本。它已作为新文档放入上传列表。"
+  "providerChangeKeptBody": "您在其他应用中更改的文件无法保存为其文档的新版本。它已作为新文档放入上传列表。",
+  "fileLocationsWaiting": "{count, plural, other{有 {count} 个保存在“文件”App 中的文件尚未进入您的归档，将会丢失。}}",
+  "fileLocationsLockHint": "锁定开启期间，“文件”App 不会显示您的归档。"
 }

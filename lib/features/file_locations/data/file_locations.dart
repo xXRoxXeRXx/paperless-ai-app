@@ -6,16 +6,27 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/connection/account_work.dart';
+import '../../../core/connection/connection_controller.dart';
 import '../../../core/credentials/account.dart';
 import '../../../core/instance/library.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/logging/log_redaction.dart';
+import '../../documents_provider/data/archive_change_signal.dart';
 
-/// What the Capabilities say about the folders of a location.
+/// What the Capabilities say about the folders of a location and about
+/// changes there.
 typedef FileLocationRights = ({
   bool hasLibraries,
   List<Library> libraries,
   bool readsSavedViews,
+  bool uploads,
+  bool edits,
+  bool deletes,
+  bool storesVersions,
+  List<Library> writableLibraries,
+
+  /// Where uploads go; null for the Instance's default Library.
+  int? uploadLibraryId,
 });
 
 /// The names of the fixed folders, in the language of the app.
@@ -66,6 +77,14 @@ class FileLocation {
             {'id': library.id, 'name': library.name},
         ],
         'readsSavedViews': rights.readsSavedViews,
+        'uploads': rights.uploads,
+        'edits': rights.edits,
+        'deletes': rights.deletes,
+        'storesVersions': rights.storesVersions,
+        'writableLibraries': [
+          for (final library in rights.writableLibraries) library.id,
+        ],
+        'uploadLibrary': rights.uploadLibraryId,
       },
     },
     'pinned': pinnedIds,
@@ -112,6 +131,17 @@ abstract interface class FileLocations {
 
   /// Something changed in the archive of the Account [accountId].
   Future<void> changed(String accountId);
+
+  /// How many files saved in the Files app the Instance of [accountId] does
+  /// not have yet. They go with the location.
+  Future<int> waiting(String accountId);
+
+  /// Something was changed through the Files app; ask [takeChanges].
+  Stream<void> get archiveChanged;
+
+  /// What was changed through the Files app since the last call, also while
+  /// the app was not running.
+  Future<List<ArchiveChange>> takeChanges();
 }
 
 /// [FileLocations] over the channel of FileLocations.swift; iOS only.
@@ -125,17 +155,51 @@ class DeviceFileLocations implements FileLocations {
 
   @override
   Future<void> publish(FileLocationsState state) =>
-      _invoke('publish', state.json);
+      _invoke<void>('publish', state.json);
 
   @override
-  Future<void> changed(String accountId) => _invoke('changed', accountId);
+  Future<void> changed(String accountId) => _invoke<void>('changed', accountId);
 
-  Future<void> _invoke(String method, String argument) async {
-    if (!isSupported) return;
+  @override
+  Future<int> waiting(String accountId) async =>
+      await _invoke<int>('waiting', accountId) ?? 0;
+
+  @override
+  Stream<void> get archiveChanged {
+    if (!isSupported) return const Stream.empty();
+    late final StreamController<void> changes;
+    changes = StreamController(
+      onListen: () => _channel.setMethodCallHandler((call) async {
+        if (call.method == 'archiveChanged') changes.add(null);
+      }),
+      onCancel: () => _channel.setMethodCallHandler(null),
+    );
+    return changes.stream;
+  }
+
+  @override
+  Future<List<ArchiveChange>> takeChanges() async => [
+    for (final change
+        in await _invoke<List<Object?>>('takeChanges') ?? const [])
+      if (change case {
+        'account': final String account,
+        'document': final int document,
+        'kind': final String kind,
+      })
+        ArchiveChange(
+          accountId: account,
+          documentId: document,
+          kind: ArchiveChangeKind.values.byName(kind),
+        ),
+  ];
+
+  Future<T?> _invoke<T>(String method, [String? argument]) async {
+    if (!isSupported) return null;
     try {
-      await _channel.invokeMethod<void>(method, argument);
+      return await _channel.invokeMethod<T>(method, argument);
     } on MissingPluginException {
       // Not wired up (for example in a plain Flutter test).
+      return null;
     }
   }
 }
@@ -143,6 +207,30 @@ class DeviceFileLocations implements FileLocations {
 /// The app's [FileLocations]. Tests override it with a fake.
 final fileLocationsProvider = Provider<FileLocations>(
   (ref) => const DeviceFileLocations(),
+);
+
+/// How many files would be lost with the location of an Account, or 0 when
+/// that cannot be told: it must not keep anyone from signing out.
+final fileLocationsWaitingProvider = Provider<Future<int> Function()>(
+  (ref) => () async {
+    final locations = ref.read(fileLocationsProvider);
+    if (!locations.isSupported) return 0;
+    final logger = ref.read(appLoggerProvider);
+    final connection = ref.read(connectionControllerProvider).value;
+    if (connection is! Connected) return 0;
+    try {
+      return await locations
+          .waiting(connection.account.id)
+          .timeout(const Duration(seconds: 3));
+    } on Object catch (error) {
+      await logger.warning(
+        'file-locations',
+        'Could not count the files waiting in the Files app',
+        detail: describeErrorForLog(error),
+      );
+      return 0;
+    }
+  },
 );
 
 /// Tells the Files app that something changed in the archive of the active

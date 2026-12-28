@@ -18,6 +18,7 @@ import '../../../core/widgets/date_format.dart';
 import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../file_locations/data/file_locations.dart';
 
 /// The connected account and Instance: account header, signing out, Instance
 /// details (address, the names of its Proxy Headers, Instance Type with
@@ -257,12 +258,17 @@ class _SignOutRow extends StatelessWidget {
     final credentials = container.read(connectedCredentialsProvider);
     // A pasted Paperless-AI API Key is not revoked: say where to do that.
     final keepsPastedKey = credentials?.keepsPastedKey ?? false;
+    final waiting = await container.read(fileLocationsWaitingProvider)();
+    if (!context.mounted) return;
     final confirmed = await showAppConfirmDialog(
       context,
       title: l10n.disconnectConfirmTitle,
-      body: keepsPastedKey
-          ? l10n.disconnectConfirmBodyPastedKey
-          : l10n.disconnectConfirmBody,
+      body: [
+        if (waiting > 0) l10n.fileLocationsWaiting(waiting),
+        keepsPastedKey
+            ? l10n.disconnectConfirmBodyPastedKey
+            : l10n.disconnectConfirmBody,
+      ].join('\n\n'),
       confirmLabel: l10n.disconnectButton,
     );
     if (!confirmed) return;

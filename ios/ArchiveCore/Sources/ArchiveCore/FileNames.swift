@@ -35,6 +35,44 @@ enum FileNames {
     ("rtf", "application/rtf"),
   ]
 
+  static func type(of name: String) -> String {
+    let own = (name as NSString).pathExtension.lowercased()
+    return types.first { $0.0 == own }?.1 ?? "application/octet-stream"
+  }
+
+  /// `name` with the id of its Document, as a folder already has the name.
+  static func numbered(_ name: String, _ id: Int) -> String {
+    let own = (name as NSString).pathExtension
+    guard !own.isEmpty, types.contains(where: { $0.0 == own.lowercased() }) else {
+      return "\(name) (\(id))"
+    }
+    return "\((name as NSString).deletingPathExtension) (\(id)).\(own)"
+  }
+
+  /// The title a Document gets when the user calls its file `name`; nil
+  /// when it keeps the `title` it has. The name it is shown under, `shown`,
+  /// is no new title, and neither is one the system made up while two files
+  /// had the same name ("Bill 2.pdf" for what is shown as "Bill (42).pdf").
+  static func title(_ name: String, id: Int, shown: String, title: String, mimeType: String)
+    -> String?
+  {
+    func base(_ name: String) -> String {
+      let own = (name as NSString).pathExtension.lowercased()
+      let known = types.contains { $0.0 == own && $0.1 == mimeType }
+      let base = known ? (name as NSString).deletingPathExtension : name
+      return base.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    var new = base(name)
+    let old = base(shown)
+    let number = " (\(id))"
+    if old.hasSuffix(number) {
+      let plain = old.dropLast(number.count) + " "
+      if new.hasPrefix(plain), new.dropFirst(plain.count).allSatisfy(\.isNumber) { return nil }
+    }
+    if new.hasSuffix(number) { new = String(new.dropLast(number.count)) }
+    return new.isEmpty || new == old || new == title ? nil : new
+  }
+
   /// `name` without what a file name cannot hold, or `untitled`.
   static func clean(_ name: String, untitled: String) -> String {
     let clean =

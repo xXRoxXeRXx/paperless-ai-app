@@ -3836,5 +3836,12 @@
   "providerChangeKeptTitle": "Change saved as a new document",
   "@providerChangeKeptTitle": {"description": "Title of the notification when a file changed in another app was kept as a new document."},
   "providerChangeKeptBody": "A file you changed in another app could not be saved as a new version of its document. It is in Uploads as a new document instead.",
-  "@providerChangeKeptBody": {"description": "Body of that notification. Uploads is the list of uploads in the app."}
+  "@providerChangeKeptBody": {"description": "Body of that notification. Uploads is the list of uploads in the app."},
+  "fileLocationsWaiting": "{count, plural, one{1 file saved in the Files app is not in your archive yet and will be lost.} other{{count} files saved in the Files app are not in your archive yet and will be lost.}}",
+  "@fileLocationsWaiting": {
+    "description": "Warning in the sign-out and app lock confirmation on iOS: files saved into the app's location in the iOS Files app that were not uploaded yet.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "fileLocationsLockHint": "While the lock is on, the Files app does not show your archive.",
+  "@fileLocationsLockHint": {"description": "Below the app lock switch on iOS. Files is Apple's app."}
 }

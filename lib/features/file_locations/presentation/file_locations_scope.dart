@@ -4,12 +4,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/capabilities/capabilities.dart';
+import '../../../core/chat_history/chat_history_store.dart';
 import '../../../core/connection/connection_controller.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/logging/log_redaction.dart';
+import '../../../core/pinned_documents/pinned_documents_store.dart';
+import '../../../core/upload/upload_library_store.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../app_lock/presentation/app_lock_controller.dart';
+import '../../chat/data/saved_chat.dart';
 import '../../documents/presentation/pinned_documents_controller.dart';
+import '../../documents_provider/data/archive_change_signal.dart';
+import '../../documents_provider/presentation/documents_provider_scope.dart';
 import '../data/file_locations.dart';
 
 /// The locations the iOS Files app offers: one per Account, following
@@ -41,6 +47,11 @@ final fileLocationsStateProvider =
         ],
         _ => null,
       };
+      final uploadLibraryId = switch (ref.watch(uploadLibraryProvider)) {
+        AsyncValue(isLoading: false, hasError: false, :final value) =>
+          value?.id,
+        _ => null,
+      };
       final texts = (
         allDocuments: l10n.providerAllDocuments,
         libraries: l10n.connectionLibraries,
@@ -64,6 +75,12 @@ final fileLocationsStateProvider =
                       hasLibraries: capabilities.hasLibraries,
                       libraries: capabilities.libraries,
                       readsSavedViews: capabilities.canReadSavedViews,
+                      uploads: capabilities.upload.isAvailable,
+                      edits: capabilities.canWrite,
+                      deletes: capabilities.canDelete,
+                      storesVersions: capabilities.canStoreVersion(),
+                      writableLibraries: capabilities.uploadLibraries,
+                      uploadLibraryId: uploadLibraryId,
                     )
                   : null,
               pinnedIds: account.id == connection.account.id ? pinned : null,
@@ -71,7 +88,8 @@ final fileLocationsStateProvider =
       ]);
     });
 
-/// Keeps the locations in the iOS Files app in step with the app.
+/// Keeps the locations in the iOS Files app in step with the app, and the
+/// app's views in step with what is changed there.
 class FileLocationsScope extends ConsumerStatefulWidget {
   const FileLocationsScope({super.key, required this.child});
 
@@ -83,6 +101,7 @@ class FileLocationsScope extends ConsumerStatefulWidget {
 
 class _FileLocationsScopeState extends ConsumerState<FileLocationsScope> {
   late final AppLifecycleListener _lifecycle;
+  late final StreamSubscription<void> _changes;
   FileLocationsState? _published;
 
   /// Publishes go out one after another, so the last one stays.
@@ -93,13 +112,57 @@ class _FileLocationsScopeState extends ConsumerState<FileLocationsScope> {
     super.initState();
     // What others changed on the Instance shows up in the Files app then.
     _lifecycle = AppLifecycleListener(
-      onResume: () => ref.read(fileLocationsChangedProvider)(),
+      onResume: () {
+        unawaited(_takeChanges());
+        ref.read(fileLocationsChangedProvider)();
+      },
     );
+    _changes = ref
+        .read(fileLocationsProvider)
+        .archiveChanged
+        .listen((_) => unawaited(_takeChanges()));
+  }
+
+  /// Refreshes the views after changes made in the Files app. Those of
+  /// another Account load anew when it becomes active; only what the device
+  /// keeps of its deleted Documents goes here.
+  Future<void> _takeChanges() async {
+    final locations = ref.read(fileLocationsProvider);
+    if (!locations.isSupported) return;
+    final logger = ref.read(appLoggerProvider);
+    try {
+      final changes = await locations.takeChanges();
+      if (!mounted) return;
+      final connection = ref.read(connectionControllerProvider).value;
+      for (final change in changes) {
+        if (connection is Connected &&
+            connection.account.id == change.accountId) {
+          ref.read(archiveChangeHandlerProvider)(change);
+        } else if (change.kind == ArchiveChangeKind.deleted) {
+          final pins = ref.read(
+            pinnedDocumentsStoreForAccountProvider(change.accountId),
+          );
+          final chats = ref.read(
+            chatHistoryStoreForAccountProvider(change.accountId),
+          );
+          await pins.remove(change.documentId);
+          await chats.delete(DocumentChatKey(change.documentId).id);
+          if (!mounted) return;
+        }
+      }
+    } on Object catch (error) {
+      await logger.warning(
+        'file-locations',
+        'Could not read the changes from the Files app',
+        detail: describeErrorForLog(error),
+      );
+    }
   }
 
   @override
   void dispose() {
     _lifecycle.dispose();
+    unawaited(_changes.cancel());
     super.dispose();
   }
 
@@ -125,8 +188,14 @@ class _FileLocationsScopeState extends ConsumerState<FileLocationsScope> {
       fileLocationsStateProvider(AppLocalizations.of(context)),
     );
     if (state != null && state != _published) {
+      final first = _published == null;
       _published = state;
       _publish(state);
+      if (first) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(_takeChanges());
+        });
+      }
     }
     return widget.child;
   }

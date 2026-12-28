@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// What changed in the folders the system knows.
@@ -17,6 +18,8 @@ actor SnapshotStore {
     var epoch = UUID().uuidString
     var generation = 0
     var folders: [String: [String: String]] = [:]
+    /// Which entry has a name in a folder, by the checksum of the name.
+    var names: [String: [String: String]] = [:]
   }
 
   /// The pinned Documents are listed like a folder of their own.
@@ -25,12 +28,54 @@ actor SnapshotStore {
   private let file: URL?
   private var contents: Contents
 
+  /// `Contents.names` the other way round.
+  private var owned: [String: [String: String]]
+
   /// Without a `file`, it lasts as long as the store.
   init(file: URL?) {
     self.file = file
-    contents =
-      file.flatMap { try? Data(contentsOf: $0) }
-      .flatMap { try? JSONDecoder().decode(Contents.self, from: $0) } ?? Contents()
+    contents = JSONFile.read(file) ?? Contents()
+    owned = contents.names.mapValues { names in
+      Dictionary(names.map { ($0.value, $0.key) }, uniquingKeysWith: { first, _ in first })
+    }
+  }
+
+  /// `entries` of `folder` with a name no other entry there has. The system
+  /// would rename one of two equal names itself, whatever their case. The
+  /// first one seen keeps its name, others get their id.
+  func unique(_ entries: [ArchiveEntry], in folder: FolderId) -> [ArchiveEntry] {
+    let key = folder.rawValue
+    var names = contents.names[key] ?? [:]
+    var owned = self.owned[key] ?? [:]
+    let before = names
+    let result = entries.map { entry -> ArchiveEntry in
+      let id = entry.id.rawValue
+      let name = SHA256.hash(data: Data(entry.name.lowercased().utf8)).prefix(9)
+        .map { String(format: "%02x", $0) }.joined()
+      if let owner = names[name], owner != id {
+        var entry = entry
+        switch entry.id {
+        case .document(let id, _): entry.name = FileNames.numbered(entry.name, id)
+        case .folder(let folder): entry.name += " (\(folder.id ?? 0))"
+        }
+        return entry
+      }
+      if let old = owned[id], old != name { names[old] = nil }
+      names[name] = id
+      owned[id] = name
+      return entry
+    }
+    guard names != before else { return result }
+    contents.names[key] = names
+    self.owned[key] = owned
+    save()
+    return result
+  }
+
+  /// Frees the names of entries that are not in `folder` any more.
+  private func freeNames(_ folder: String, except ids: Dictionary<String, String>.Keys) {
+    contents.names[folder] = contents.names[folder]?.filter { ids.contains($0.value) }
+    owned[folder] = owned[folder]?.filter { ids.contains($0.key) }
   }
 
   /// Names the state the system was last told.
@@ -44,6 +89,7 @@ actor SnapshotStore {
   /// `folder` was listed to its end, with the `versions` of its entries.
   func listed(_ folder: FolderId, versions: [String: String]) {
     contents.folders[folder.rawValue] = versions
+    freeNames(folder.rawValue, except: versions.keys)
     save()
   }
 
@@ -108,23 +154,14 @@ actor SnapshotStore {
     if after != contents.folders {
       contents.folders = after
       contents.generation += 1
+      for (folder, versions) in after where folder != Self.pinned {
+        freeNames(folder, except: versions.keys)
+      }
       save()
     }
     changes.anchor = self.anchor
     return changes
   }
 
-  private func save() {
-    guard let file, let data = try? JSONEncoder().encode(contents) else { return }
-    try? FileManager.default.createDirectory(
-      at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-    // Readable in the background once the device was unlocked, as the
-    // Accounts are.
-    #if os(iOS)
-      try? data.write(
-        to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-    #else
-      try? data.write(to: file, options: .atomic)
-    #endif
-  }
+  private func save() { JSONFile.write(contents, to: file) }
 }

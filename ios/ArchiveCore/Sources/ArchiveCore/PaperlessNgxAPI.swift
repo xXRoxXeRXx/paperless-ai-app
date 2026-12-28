@@ -12,7 +12,8 @@ final class PaperlessNgxAPI: ArchiveAPI {
   /// costs it about as much as the whole list.
   private static let allItems = 100_000
 
-  private static let rowFields = "id,title,created,added,modified,mime_type"
+  private static let rowFields = 
+    "id,title,created,added,modified,mime_type,user_can_change"
 
   private let http: InstanceHTTP
   private let lock = NSLock()
@@ -33,10 +34,18 @@ final class PaperlessNgxAPI: ArchiveAPI {
   }
 
   private func json(_ path: String, _ query: [String: String] = [:]) async throws -> Any {
+    let (data, response) = try await answer { [http] accept in
+      try await http.send(http.request(path, query: query, headers: accept))
+    }
+    return try InstanceHTTP.json(data, response)
+  }
+
+  /// The answer to `send`, which gets the `Accept` header to use.
+  private func answer(_ request: ([String: String]) async throws -> (Data, HTTPURLResponse))
+    async throws -> (Data, HTTPURLResponse)
+  {
     func send(_ version: Int) async throws -> (Data, HTTPURLResponse) {
-      try await http.send(
-        http.request(
-          path, query: query, headers: ["Accept": "application/json; version=\(version)"]))
+      try await request(["Accept": "application/json; version=\(version)"])
     }
     let sent = currentVersion
     var (data, response) = try await send(sent)
@@ -50,7 +59,7 @@ final class PaperlessNgxAPI: ArchiveAPI {
     {
       currentVersion = min(offered, Self.newestVersion)
     }
-    return try InstanceHTTP.json(data, response)
+    return (data, response)
   }
 
   func query(for folder: FolderId) -> [String: String] {
@@ -138,10 +147,121 @@ final class PaperlessNgxAPI: ArchiveAPI {
   }
 
   func download(
-    _ id: Int, original: Bool, into directory: URL, onStart: @escaping (Progress) -> Void
+    _ id: Int, mimeType: String, into directory: URL, onStart: @escaping (Progress) -> Void
   ) async throws -> URL {
     try await http.download(
-      "/api/documents/\(id)/download/", query: original ? ["original": "true"] : [:],
-      into: directory, onStart: onStart)
+      "/api/documents/\(id)/download/", query: mimeType == ArchiveBrowser.pdf ? [:] : ["original": "true"],
+      isPage: mimeType == "text/html", into: directory, onStart: onStart)
+  }
+
+  // MARK: Changes
+
+  private func change(_ method: String, _ path: String, _ body: Any? = nil) async throws {
+    let (_, response) = try await answer { [http] accept in
+      var request = try http.request(path, headers: accept)
+      request.httpMethod = method
+      if let body {
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+      }
+      return try await http.send(request)
+    }
+    try InstanceHTTP.expectSuccess(response)
+  }
+
+  /// The checksums of the original and the archived PDF.
+  func revision(of id: Int) async throws -> String? {
+    let metadata = try await json("/api/documents/\(id)/metadata/") as? [String: Any]
+    let original = metadata?["original_checksum"] as? String
+    let archive = metadata?["archive_checksum"] as? String
+    if original == nil, archive == nil { return nil }
+    return "\(original ?? "")/\(archive ?? "")"
+  }
+
+  func rename(_ id: Int, title: String) async throws {
+    try await change("PATCH", "/api/documents/\(id)/", ["title": title])
+  }
+
+  func delete(_ id: Int) async throws {
+    try await change("DELETE", "/api/documents/\(id)/")
+  }
+
+  /// Paperless-ngx knows no `key` and no Libraries: `find` and `task` keep
+  /// a retry from adding the file twice.
+  func add(
+    _ file: URL, name: String, library: Int?, key: String, directory: URL,
+    onStart: @escaping (Progress) -> Void
+  ) async throws -> SentFile {
+    try await send(
+      file, name: name, to: "/api/documents/post_document/", directory: directory,
+      onStart: onStart)
+  }
+
+  func replace(
+    _ id: Int, with file: URL, name: String, directory: URL,
+    onStart: @escaping (Progress) -> Void
+  ) async throws -> SentFile {
+    try await send(
+      file, name: name, to: "/api/documents/\(id)/update_version/", directory: directory,
+      onStart: onStart)
+  }
+
+  private func send(
+    _ file: URL, name: String, to path: String, directory: URL,
+    onStart: @escaping (Progress) -> Void
+  ) async throws -> SentFile {
+    let (data, response) = try await answer { [http] accept in
+      try await http.upload(
+        path, field: "document", file: file, name: name, headers: accept, directory: directory,
+        onStart: onStart)
+    }
+    if response.statusCode == 400 { throw ArchiveError.fileRefused }
+    guard let task = try InstanceHTTP.json(data, response) as? String, !task.isEmpty else {
+      throw ArchiveError.notAnInstance
+    }
+    return .task(task)
+  }
+
+  func task(_ id: String) async throws -> TaskState {
+    let json = try await json("/api/tasks/", ["task_id": id])
+    guard let tasks = json as? [Any] ?? (json as? [String: Any])?["results"] as? [Any] else {
+      throw ArchiveError.notAnInstance
+    }
+    return tasks.first.map(Self.state) ?? .running
+  }
+
+  /// The same reading of a task as paperless_ngx_upload_json.dart.
+  static func state(_ json: Any) -> TaskState {
+    guard let json = json as? [String: Any] else { return .running }
+    func number(_ value: Any?) -> Int? { value as? Int ?? (value as? String).flatMap(Int.init) }
+    switch (json["status"] as? String)?.uppercased() {
+    case "SUCCESS":
+      let related = json["related_document_ids"] as? [Any]
+      return .stored(number(related?.first ?? json["related_document"]))
+    case "FAILURE":
+      if let id = number((json["result_data"] as? [String: Any])?["duplicate_of"]) {
+        return .duplicate(id)
+      }
+      let text = json["result"] as? String ?? json["result_message"] as? String ?? ""
+      guard text.lowercased().contains("duplicate") else { return .failed }
+      let reference = text.range(of: #"#\d+"#, options: .regularExpression)
+      return .duplicate(reference.flatMap { Int(text[$0].dropFirst()) })
+    case "REVOKED": return .failed
+    default: return .running
+    }
+  }
+
+  /// Release 3.x keeps SHA-256 checksums, 2.x MD5.
+  func find(_ checksums: Checksums) async throws -> Int? {
+    for checksum in [checksums.sha256, checksums.md5] {
+      do {
+        let (rows, _) = try await page(
+          "/api/documents/", ["checksum__iexact": checksum, "fields": "id"], cursor: nil, limit: 1)
+        if let id = (rows.first as? [String: Any])?["id"] as? Int { return id }
+      } catch ArchiveError.forbidden {
+        return nil
+      }
+    }
+    return nil
   }
 }

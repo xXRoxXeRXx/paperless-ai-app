@@ -4,7 +4,7 @@ import Foundation
 /// One item as the Files app shows it.
 struct ArchiveEntry: Equatable {
   let id: EntryId
-  let name: String
+  var name: String
   /// Nil for a folder.
   var mimeType: String?
   var date: Date?
@@ -12,10 +12,16 @@ struct ArchiveEntry: Equatable {
   var contentVersion = "1"
   /// Kept on the device by the system.
   var isPinned = false
+  var canWrite = false
+  var canRename = false
+  var canDelete = false
+  /// The Library of a Document.
+  var libraryId: Int?
 
   /// Changes with everything else the Files app shows.
   var metadataVersion: String {
     let shown = "\(name)|\(mimeType ?? "")|\(date?.timeIntervalSince1970 ?? 0)|\(isPinned)"
+      + "|\(canWrite)|\(canRename)|\(canDelete)"
     return SHA256.hash(data: Data(shown.utf8)).prefix(12)
       .map { String(format: "%02x", $0) }.joined()
   }
@@ -37,15 +43,23 @@ final class ArchiveBrowser {
   let account: FilesAccount
   let api: ArchiveAPI
   private let pinned: Set<Int>
+  private let names: SnapshotStore
 
-  init(_ account: FilesAccount, api: ArchiveAPI) {
+  /// `names` keeps the names in a folder apart.
+  init(_ account: FilesAccount, api: ArchiveAPI, names: SnapshotStore = SnapshotStore(file: nil)) {
     self.account = account
     self.api = api
+    self.names = names
     pinned = Set(account.pinned ?? [])
   }
 
   /// One page of `folder`.
   func page(of folder: FolderId, cursor: String? = nil) async throws -> EntryPage {
+    let page = try await read(folder, cursor: cursor)
+    return EntryPage(entries: await names.unique(page.entries, in: folder), next: page.next)
+  }
+
+  private func read(_ folder: FolderId, cursor: String?) async throws -> EntryPage {
     switch folder.kind {
     case .root:
       return EntryPage(entries: rootFolders(), next: nil)
@@ -73,7 +87,8 @@ final class ArchiveBrowser {
   func entry(_ id: EntryId) async throws -> ArchiveEntry {
     switch id {
     case .document(let document, let folder):
-      return entry(try await api.document(document), in: folder)
+      let entry = entry(try await api.document(document), in: folder)
+      return await names.unique([entry], in: folder)[0]
     case .folder(let folder):
       guard folder.kind.list != nil else { return fixedFolder(folder.kind) }
       guard let entry = try await page(of: folder.parent).entries.first(where: { $0.id == id })
@@ -95,16 +110,14 @@ final class ArchiveBrowser {
     return entries
   }
 
-  /// Downloads the file of `document` into `directory`: for a PDF the
-  /// archived one, for any other type the original, so that name and type
-  /// match the file.
+  /// Downloads the file of `document` into `directory`.
   func download(
     _ document: ArchiveEntry, into directory: URL,
     onStart: @escaping (Progress) -> Void = { _ in }
   ) async throws -> URL {
     guard case .document(let id, _) = document.id else { throw ArchiveError.notFound }
     return try await api.download(
-      id, original: document.mimeType != Self.pdf, into: directory, onStart: onStart)
+      id, mimeType: document.mimeType ?? Self.pdf, into: directory, onStart: onStart)
   }
 
   // MARK: Folders
@@ -164,6 +177,8 @@ final class ArchiveBrowser {
 
   private func entry(_ row: DocumentRow, in folder: FolderId) -> ArchiveEntry {
     let mimeType = row.mimeType ?? Self.pdf
+    let rights = account.rights
+    let isOurs = row.userCanChange != false && rights?.writes(to: row.libraryId) == true
     return ArchiveEntry(
       id: .document(row.id, in: folder),
       name: FileNames.document(
@@ -172,6 +187,10 @@ final class ArchiveBrowser {
       date: row.date,
       contentVersion: row.modified.isEmpty ? "1" : row.modified,
       // Once per Document, not in every folder that shows it.
-      isPinned: folder == .allDocuments && pinned.contains(row.id))
+      isPinned: folder == .allDocuments && pinned.contains(row.id),
+      canWrite: isOurs && rights?.edits == true && rights?.storesVersions == true,
+      canRename: isOurs && rights?.edits == true,
+      canDelete: isOurs && rights?.deletes == true,
+      libraryId: row.libraryId)
   }
 }

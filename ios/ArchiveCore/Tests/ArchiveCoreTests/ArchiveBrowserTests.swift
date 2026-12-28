@@ -96,7 +96,7 @@ final class ArchiveBrowserTests: XCTestCase {
 
   func testAPdfIsTheArchivedOneAndOthersTheOriginal() async throws {
     let archive = try browser(account())
-    for (type, original) in [("application/pdf", nil), ("image/png", "true")] {
+    for (type, original) in [("application/pdf", nil), ("image/png", "true"), ("text/html", "true")] {
       StubInstance.answer { _ in .file("x", type: type) }
       let entry = ArchiveEntry(id: .document(1, in: .allDocuments), name: "x", mimeType: type)
       let file = try await archive.download(entry, into: FileManager.default.temporaryDirectory)

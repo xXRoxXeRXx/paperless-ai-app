@@ -881,5 +881,7 @@
   "providerOffline": "Brak połączenia. Widoczne są tylko przypięte dokumenty.",
   "providerAlertChannel": "Pliki z innych aplikacji",
   "providerChangeKeptTitle": "Zmiana zapisana jako nowy dokument",
-  "providerChangeKeptBody": "Pliku zmienionego w innej aplikacji nie udało się zapisać jako nowej wersji dokumentu. Znajduje się w przesyłanych plikach jako nowy dokument."
+  "providerChangeKeptBody": "Pliku zmienionego w innej aplikacji nie udało się zapisać jako nowej wersji dokumentu. Znajduje się w przesyłanych plikach jako nowy dokument.",
+  "fileLocationsWaiting": "{count, plural, one{1 plik zapisany w aplikacji Pliki nie trafił jeszcze do archiwum i zostanie utracony.} few{{count} pliki zapisane w aplikacji Pliki nie trafiły jeszcze do archiwum i zostaną utracone.} many{{count} plików zapisanych w aplikacji Pliki nie trafiło jeszcze do archiwum i zostanie utraconych.} other{{count} pliku zapisanego w aplikacji Pliki nie trafiło jeszcze do archiwum i zostanie utracone.}}",
+  "fileLocationsLockHint": "Gdy blokada jest włączona, aplikacja Pliki nie pokazuje Twojego archiwum."
 }

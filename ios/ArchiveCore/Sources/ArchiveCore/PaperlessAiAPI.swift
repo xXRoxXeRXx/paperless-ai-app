@@ -108,10 +108,85 @@ final class PaperlessAiAPI: ArchiveAPI {
   }
 
   func download(
-    _ id: Int, original: Bool, into directory: URL, onStart: @escaping (Progress) -> Void
+    _ id: Int, mimeType: String, into directory: URL, onStart: @escaping (Progress) -> Void
   ) async throws -> URL {
     try await http.download(
-      "/api/documents/\(id)/file", query: original ? ["original": "true"] : [:],
-      into: directory, onStart: onStart)
+      "/api/documents/\(id)/file", query: mimeType == ArchiveBrowser.pdf ? [:] : ["original": "true"],
+      isPage: mimeType == "text/html", into: directory, onStart: onStart)
+  }
+
+  // MARK: Changes
+
+  private func change(_ method: String, _ path: String, _ body: Any? = nil) async throws
+    -> (Data, HTTPURLResponse)
+  {
+    var request = try http.request(path)
+    request.httpMethod = method
+    if let body {
+      request.httpBody = try JSONSerialization.data(withJSONObject: body)
+      request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    }
+    return try await http.send(request)
+  }
+
+  func revision(of id: Int) async throws -> String? {
+    let document = try await json("/api/documents/\(id)") as? [String: Any]
+    return (document?["current_version"] as? Int).map(String.init)
+  }
+
+  func rename(_ id: Int, title: String) async throws {
+    let (_, response) = try await change("PATCH", "/api/documents/\(id)", ["title": title])
+    try InstanceHTTP.expectSuccess(response)
+  }
+
+  func delete(_ id: Int) async throws {
+    let (_, response) = try await change("DELETE", "/api/documents/\(id)")
+    try InstanceHTTP.expectSuccess(response)
+  }
+
+  func add(
+    _ file: URL, name: String, library: Int?, key: String, directory: URL,
+    onStart: @escaping (Progress) -> Void
+  ) async throws -> SentFile {
+    let (data, response) = try await http.upload(
+      "/api/documents/upload", field: "file", file: file, name: name,
+      fields: library.map { ["libraryId": "\($0)"] } ?? [:], headers: ["Idempotency-Key": key],
+      directory: directory, onStart: onStart)
+    return try Self.sent(try InstanceHTTP.json(data, response))
+  }
+
+  func replace(
+    _ id: Int, with file: URL, name: String, directory: URL,
+    onStart: @escaping (Progress) -> Void
+  ) async throws -> SentFile {
+    let (data, response) = try await http.upload(
+      "/api/documents/\(id)/versions", field: "file", file: file, name: name,
+      directory: directory, onStart: onStart)
+    return try Self.sent(try InstanceHTTP.json(data, response))
+  }
+
+  static func sent(_ json: Any) throws -> SentFile {
+    guard let results = (json as? [String: Any])?["results"] as? [Any],
+      let result = results.first as? [String: Any]
+    else { throw ArchiveError.notAnInstance }
+    let id = result["documentId"] as? Int ?? result["document_id"] as? Int
+    switch (result["status"] as? String, id) {
+    case ("stored", let id?), ("duplicate", let id?): return .document(id)
+    case ("duplicate", nil), ("forwarded", _): return .taken
+    case ("rejected", _), ("failed", _): throw ArchiveError.fileRefused
+    default: throw ArchiveError.notAnInstance
+    }
+  }
+
+  /// Paperless-AI names Documents, never tasks.
+  func task(_ id: String) async throws -> TaskState { throw ArchiveError.notFound }
+
+  func find(_ checksums: Checksums) async throws -> Int? {
+    let (data, response) = try await change(
+      "POST", "/api/documents/lookup", ["sha256": [checksums.sha256]])
+    // Companion Mode in front of Paperless-ngx 2.x cannot tell.
+    if response.statusCode == 409 { return nil }
+    let found = try InstanceHTTP.json(data, response) as? [String: Any]
+    return found?[checksums.sha256] as? Int
   }
 }

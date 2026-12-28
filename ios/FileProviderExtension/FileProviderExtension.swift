@@ -1,4 +1,5 @@
 import FileProvider
+import UniformTypeIdentifiers
 
 /// The archive of one Account as a location in the Files app (ADR 0012).
 /// The system starts it without the app and keeps the local copies; what it
@@ -38,17 +39,23 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension {
     completionHandler: @escaping (URL?, NSFileProviderItem?, Error?) -> Void
   ) -> Progress {
     let progress = Progress(totalUnitCount: 100)
-    return cancellable(progress) { [session, domain] in
+    return cancellable(progress) { [session] in
       do {
-        guard let id = EntryId(identifier), case .document = id,
-          let manager = NSFileProviderManager(for: domain)
-        else { throw ArchiveError.notFound }
+        guard let id = EntryId(identifier), case .document(let document, _) = id else {
+          throw ArchiveError.notFound
+        }
         let browser = try session.browser()
         let entry = try await browser.entry(id)
+        // Read before the file: a change in between is taken for a conflict
+        // later, rather than overwritten.
+        let revision = entry.canWrite ? try await browser.api.revision(of: document) : nil
         // The system takes the file from there without copying it.
-        let file = try await browser.download(entry, into: manager.temporaryDirectoryURL()) {
+        let file = try await browser.download(
+          entry, into: session.manager().temporaryDirectoryURL()
+        ) {
           progress.addChild($0, withPendingUnitCount: 99)
         }
+        if entry.canWrite { await session.log.setRevision(revision, of: document) }
         // An app waiting for the file may hang on an unfinished progress.
         progress.completedUnitCount = 100
         completionHandler(file, FileProviderItem(entry), nil)
@@ -66,9 +73,38 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension {
       NSFileProviderItem?, NSFileProviderItemFields, Bool, Error?
     ) -> Void
   ) -> Progress {
-    // Stays on the device, and is not lost.
-    completionHandler(nil, [], false, NSFileProviderError(.excludedFromSync))
-    return Progress()
+    let name = itemTemplate.filename
+    // Folders of the archive are made in the app. What cannot be a Document
+    // stays on the device, and is not lost.
+    let type = itemTemplate.contentType ?? .data
+    if type.conforms(to: .folder) || type.conforms(to: .package) || type.conforms(to: .symbolicLink)
+      || type.conforms(to: .aliasFile) || name.hasPrefix(".") || name.hasPrefix("~$")
+    {
+      completionHandler(nil, [], false, NSFileProviderError(.excludedFromSync))
+      return Progress()
+    }
+    guard let url else {
+      // A local entry without its file, found while importing again: the
+      // archive has the Document, or it is gone.
+      completionHandler(nil, [], false, nil)
+      return Progress()
+    }
+    let progress = Progress(totalUnitCount: 100)
+    return cancellable(progress) { [session] in
+      do {
+        guard case .folder(let folder)? = EntryId(itemTemplate.parentItemIdentifier) else {
+          throw ArchiveError.forbidden
+        }
+        let entry = try await session.writer().add(
+          url, name: name, to: folder, item: itemTemplate.itemIdentifier.rawValue
+        ) { progress.addChild($0, withPendingUnitCount: 90) }
+        progress.completedUnitCount = 100
+        completionHandler(entry.map(FileProviderItem.init), [], false, nil)
+        if case .document(let id, _)? = entry?.id { await session.changed(id, .added) }
+      } catch {
+        completionHandler(nil, [], false, fileProviderError(error))
+      }
+    }
   }
 
   func modifyItem(
@@ -79,14 +115,40 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension {
       NSFileProviderItem?, NSFileProviderItemFields, Bool, Error?
     ) -> Void
   ) -> Progress {
-    // Dates, tags and "last used" of the Files app stay on the device.
-    let refused: NSFileProviderItemFields = [.contents, .filename, .parentItemIdentifier]
-    if changedFields.isDisjoint(with: refused) {
+    // Dates, tags and "last used" of the Files app stay on the device. A
+    // move is not taken over: the answer names the folder it stays in.
+    if changedFields.isDisjoint(with: [.contents, .filename, .parentItemIdentifier]) {
       completionHandler(item, [], false, nil)
-    } else {
-      completionHandler(nil, [], false, NSFileProviderError(.cannotSynchronize))
+      return Progress()
     }
-    return Progress()
+    let progress = Progress(totalUnitCount: 100)
+    return cancellable(progress) { [session] in
+      do {
+        guard let id = EntryId(item.itemIdentifier) else { throw ArchiveError.notFound }
+        let writer = try session.writer()
+        var entry = try await writer.browser.entry(id)
+        var fetchAgain = false
+        if case .document(let document, _) = id {
+          if changedFields.contains(.contents), let newContents {
+            let stored = try await writer.replace(entry, with: newContents) {
+              progress.addChild($0, withPendingUnitCount: 80)
+            }
+            // The change became a new Document: this one keeps its file.
+            fetchAgain = !stored
+            await session.changed(document, stored ? .file : .added)
+          }
+          if changedFields.contains(.filename) {
+            try await writer.rename(entry, to: item.filename)
+            await session.changed(document, .details)
+          }
+          entry = try await writer.browser.entry(id)
+        }
+        progress.completedUnitCount = 100
+        completionHandler(FileProviderItem(entry), [], fetchAgain, nil)
+      } catch {
+        completionHandler(nil, [], false, fileProviderError(error, for: item.itemIdentifier))
+      }
+    }
   }
 
   func deleteItem(
@@ -94,8 +156,24 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension {
     options: NSFileProviderDeleteItemOptions = [], request: NSFileProviderRequest,
     completionHandler: @escaping (Error?) -> Void
   ) -> Progress {
-    completionHandler(NSFileProviderError(.deletionRejected))
-    return Progress()
+    guard case .document(let id, _)? = EntryId(identifier) else {
+      completionHandler(NSFileProviderError(.deletionRejected))
+      return Progress()
+    }
+    let progress = Progress(totalUnitCount: 1)
+    return cancellable(progress) { [session] in
+      do {
+        try await session.writer().delete(id)
+        progress.completedUnitCount = 1
+        completionHandler(nil)
+        await session.changed(id, .deleted)
+      } catch ArchiveError.forbidden {
+        // The system puts the file back.
+        completionHandler(NSFileProviderError(.deletionRejected))
+      } catch {
+        completionHandler(fileProviderError(error, for: identifier))
+      }
+    }
   }
 
   func enumerator(

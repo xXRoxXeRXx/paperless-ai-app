@@ -6,9 +6,20 @@ import Flutter
 /// Paired with `DeviceFileLocations` in
 /// lib/features/file_locations/data/file_locations.dart.
 enum FileLocations {
+  private static var channel: FlutterMethodChannel?
+
   static func register(messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(
       name: "paperless_ai/file_locations", binaryMessenger: messenger)
+    self.channel = channel
+    // The extension has changed something: Dart takes the changes.
+    CFNotificationCenterAddObserver(
+      CFNotificationCenterGetDarwinNotifyCenter(), nil,
+      { _, _, _, _, _ in
+        DispatchQueue.main.async {
+          FileLocations.channel?.invokeMethod("archiveChanged", arguments: nil)
+        }
+      }, FilesShared.changeNotification as CFString, nil, .deliverImmediately)
     channel.setMethodCallHandler { call, result in
       guard #available(iOS 16.0, *) else {
         result(nil)
@@ -16,9 +27,19 @@ enum FileLocations {
       }
       switch (call.method, call.arguments as? String) {
       case ("publish", let accounts?):
-        answer(result) { try await publish(Data(accounts.utf8)) }
+        answer(result) {
+          try await publish(Data(accounts.utf8))
+          return nil
+        }
       case ("changed", let id?):
-        answer(result) { try await signal(id) }
+        answer(result) {
+          try await signal(id)
+          return nil
+        }
+      case ("waiting", let id?):
+        answer(result) { try await waiting(id) }
+      case ("takeChanges", _):
+        answer(result) { try await takeChanges() }
       default:
         result(FlutterMethodNotImplemented)
       }
@@ -26,12 +47,11 @@ enum FileLocations {
   }
 
   private static func answer(
-    _ result: @escaping FlutterResult, _ work: @escaping () async throws -> Void
+    _ result: @escaping FlutterResult, _ work: @escaping () async throws -> Any?
   ) {
     Task { @MainActor in
       do {
-        try await work()
-        result(nil)
+        result(try await work())
       } catch {
         // Domain and code only: neither names an Account nor its Instance.
         let error = error as NSError
@@ -57,8 +77,8 @@ enum FileLocations {
     let domains = try await NSFileProviderManager.domains()
     for domain in domains where !wanted.contains(domain.identifier.rawValue) {
       try await NSFileProviderManager.remove(domain, mode: .removeAll)
-      if let file = FilesShared.snapshotFile(of: domain.identifier.rawValue) {
-        try? FileManager.default.removeItem(at: file)
+      if let directory = FilesShared.directory(of: domain.identifier.rawValue) {
+        try? FileManager.default.removeItem(at: directory)
       }
     }
 
@@ -88,9 +108,63 @@ enum FileLocations {
     try await NSFileProviderManager(for: domain)?.signalEnumerator(for: .workingSet)
   }
 
+  /// How many files of the Account `id` still wait to be sent. They would go
+  /// with its location.
+  @available(iOS 16.0, *)
+  private static func waiting(_ id: String) async throws -> Int {
+    let domains = try await NSFileProviderManager.domains()
+    guard let domain = domains.first(where: { $0.identifier.rawValue == id }),
+      let manager = NSFileProviderManager(for: domain)
+    else { return 0 }
+    return try await withCheckedThrowingContinuation { continuation in
+      PendingItems(manager.enumeratorForPendingItems()) { continuation.resume(with: $0) }.start()
+    }
+  }
+
+  /// What was changed through the Files app since the last call.
+  @available(iOS 16.0, *)
+  private static func takeChanges() async throws -> [[String: Any]] {
+    try await NSFileProviderManager.domains().flatMap { domain in
+      let id = domain.identifier.rawValue
+      return ArchiveChange.take(from: FilesShared.directory(of: id)).map {
+        ["account": id, "document": $0.documentId, "kind": $0.kind.rawValue]
+      }
+    }
+  }
+
   @available(iOS 16.0, *)
   private static func domain(_ id: String, _ name: String) -> NSFileProviderDomain {
     NSFileProviderDomain(
       identifier: NSFileProviderDomainIdentifier(rawValue: id), displayName: name)
   }
+}
+
+/// Counts the items the system has not brought to the Instance yet.
+@available(iOS 16.0, *)
+private final class PendingItems: NSObject, NSFileProviderEnumerationObserver {
+  private let enumerator: NSFileProviderEnumerator
+  private let done: (Result<Int, Error>) -> Void
+  private var count = 0
+
+  init(_ enumerator: NSFileProviderEnumerator, done: @escaping (Result<Int, Error>) -> Void) {
+    self.enumerator = enumerator
+    self.done = done
+  }
+
+  func start() {
+    enumerator.enumerateItems(
+      for: self, startingAt: NSFileProviderPage(NSFileProviderPage.initialPageSortedByName as Data))
+  }
+
+  func didEnumerate(_ items: [NSFileProviderItem]) { count += items.count }
+
+  func finishEnumerating(upTo nextPage: NSFileProviderPage?) {
+    if let nextPage {
+      enumerator.enumerateItems(for: self, startingAt: nextPage)
+    } else {
+      done(.success(count))
+    }
+  }
+
+  func finishEnumeratingWithError(_ error: Error) { done(.failure(error)) }
 }

@@ -3,12 +3,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/lock/app_lock_settings.dart';
 import '../../../../core/widgets/app_choice_list_item.dart';
+import '../../../../core/widgets/app_confirm_dialog.dart';
 import '../../../../core/widgets/app_list_group.dart';
 import '../../../../core/widgets/app_snack_bar.dart';
 import '../../../../core/widgets/app_switch_list_item.dart';
 import '../../../../core/widgets/app_tonal_icon.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../app_lock/presentation/app_lock_controller.dart';
+import '../../../file_locations/data/file_locations.dart';
 
 /// The app lock: on or off, and the time in the background after which
 /// the app locks again. Shown with and without a connection.
@@ -21,6 +23,19 @@ class LockSettings extends ConsumerWidget {
     final lock = ref.read(appLockControllerProvider.notifier);
     if (!on) {
       return lock.disable(authPrompt(l10n, reason: l10n.appLockDisableReason));
+    }
+    // The lock takes the locations in the Files app away, and with them
+    // what was saved there and is not sent yet.
+    final waiting = await ref.read(fileLocationsWaitingProvider)();
+    if (waiting > 0) {
+      if (!context.mounted) return;
+      final confirmed = await showAppConfirmDialog(
+        context,
+        title: l10n.appLockSwitch,
+        body: l10n.fileLocationsWaiting(waiting),
+        confirmLabel: l10n.appLockSwitch,
+      );
+      if (!confirmed) return;
     }
     final result = await lock.enable(
       authPrompt(l10n, reason: l10n.appLockEnableReason),
@@ -47,7 +62,11 @@ class LockSettings extends ConsumerWidget {
           title: l10n.appLockSwitch,
           subtitle: lock != null && lock.inactive
               ? l10n.appLockInactive
-              : l10n.appLockSwitchSubtitle,
+              : [
+                  l10n.appLockSwitchSubtitle,
+                  if (ref.watch(fileLocationsProvider).isSupported)
+                    l10n.fileLocationsLockHint,
+                ].join(' '),
           value: settings?.enabled ?? false,
           onChanged: settings == null
               ? null

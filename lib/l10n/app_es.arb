@@ -881,5 +881,7 @@
   "providerOffline": "Sin conexión. Solo se muestran los documentos fijados.",
   "providerAlertChannel": "Archivos de otras aplicaciones",
   "providerChangeKeptTitle": "Cambio guardado como documento nuevo",
-  "providerChangeKeptBody": "Un archivo que cambiaste en otra aplicación no se pudo guardar como nueva versión de su documento. Está en las subidas como documento nuevo."
+  "providerChangeKeptBody": "Un archivo que cambiaste en otra aplicación no se pudo guardar como nueva versión de su documento. Está en las subidas como documento nuevo.",
+  "fileLocationsWaiting": "{count, plural, one{1 archivo guardado en la app Archivos aún no está en tu archivo y se perderá.} other{{count} archivos guardados en la app Archivos aún no están en tu archivo y se perderán.}}",
+  "fileLocationsLockHint": "Mientras el bloqueo esté activado, la app Archivos no muestra tu archivo."
 }

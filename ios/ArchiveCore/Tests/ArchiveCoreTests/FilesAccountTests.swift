@@ -9,7 +9,9 @@ final class FilesAccountTests: XCTestCase {
       [{"id":"a1","name":"anna · archive.example","account":{"id":"a1","url":"https://archive.example",\
       "apiKey":"secret","instanceType":"paperlessNgx","keyOrigin":"signIn",\
       "proxyHeaders":{"CF-Access-Client-Id":"x"},"username":"anna"},\
-      "rights":{"hasLibraries":true,"libraries":[{"id":3,"name":"Home"}],"readsSavedViews":true},\
+      "rights":{"hasLibraries":true,"libraries":[{"id":3,"name":"Home"}],"readsSavedViews":true,"uploads":true,\
+      "edits":true,"deletes":false,"storesVersions":true,"writableLibraries":[3],\
+      "uploadLibrary":null},\
       "pinned":[42],"texts":{"allDocuments":"All","libraries":"Libraries","savedViews":"Views",\
       "correspondents":"Correspondents","documentTypes":"Types","tags":"Tags","untitled":"Untitled"}},\
       {"id":"a2","name":"ben","account":{"id":"a2","url":"https://b.example","apiKey":"k",\

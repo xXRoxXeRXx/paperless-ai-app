@@ -78,7 +78,7 @@ final class InstanceHTTPTests: XCTestCase {
     let api = try PaperlessAiAPI(connection(), configuration: StubInstance.configuration)
     StubInstance.answer { _ in .file("%PDF-1.7") }
     var started = false
-    let file = try await api.download(7, original: true, into: directory) { _ in started = true }
+    let file = try await api.download(7, mimeType: "image/png", into: directory) { _ in started = true }
     defer { try? FileManager.default.removeItem(at: file) }
     XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "%PDF-1.7")
     XCTAssertTrue(started)
@@ -87,7 +87,7 @@ final class InstanceHTTPTests: XCTestCase {
 
     StubInstance.answer { _ in .file("<html>", type: "text/html; charset=utf-8") }
     let error = await failure {
-      _ = try await api.download(7, original: false, into: directory) { _ in }
+      _ = try await api.download(7, mimeType: "application/pdf", into: directory) { _ in }
     }
     XCTAssertEqual(error as? ArchiveError, .notAnInstance)
   }

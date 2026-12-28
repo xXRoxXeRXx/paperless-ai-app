@@ -3,6 +3,9 @@ import FileProvider
 /// The Account of one location and what the extension keeps about it.
 final class ArchiveSession {
   let snapshots: SnapshotStore
+  let log: WriteLog
+  private let domain: NSFileProviderDomain
+  private let directory: URL?
   private let id: String
   private let store = FilesAccountStore(accessGroup: FilesShared.keychainGroup)
   private let lock = NSLock()
@@ -10,7 +13,30 @@ final class ArchiveSession {
 
   init(_ domain: NSFileProviderDomain) {
     id = domain.identifier.rawValue
-    snapshots = SnapshotStore(file: FilesShared.snapshotFile(of: id))
+    self.domain = domain
+    directory = FilesShared.directory(of: id)
+    snapshots = SnapshotStore(file: directory?.appendingPathComponent("snapshots.json"))
+    log = WriteLog(file: directory?.appendingPathComponent("writes.json"))
+  }
+
+  func manager() throws -> NSFileProviderManager {
+    guard let manager = NSFileProviderManager(for: domain) else { throw ArchiveError.notFound }
+    return manager
+  }
+
+  func writer() throws -> ArchiveWriter {
+    ArchiveWriter(
+      browser: try browser(), log: log, directory: try manager().temporaryDirectoryURL())
+  }
+
+  /// Something was changed here: the other folders that show the Document
+  /// follow, and so do the app's views.
+  func changed(_ id: Int, _ kind: ArchiveChange.Kind) async {
+    ArchiveChange(documentId: id, kind: kind).leave(in: directory)
+    CFNotificationCenterPostNotification(
+      CFNotificationCenterGetDarwinNotifyCenter(),
+      CFNotificationName(FilesShared.changeNotification as CFString), nil, nil, true)
+    try? await manager().signalEnumerator(for: .workingSet)
   }
 
   /// The archive with the credentials the app publishes now. One that is
@@ -22,7 +48,7 @@ final class ArchiveSession {
         throw ArchiveError.notSignedIn
       }
       if let current, current.account == account { return current }
-      let browser = ArchiveBrowser(account, api: try archiveAPI(for: account.account))
+      let browser = ArchiveBrowser(account, api: try archiveAPI(for: account.account), names: snapshots)
       current = browser
       return browser
     }

@@ -4,8 +4,10 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// What another app changed about a Document through the file picker.
-enum ArchiveChangeKind { details, file, deleted }
+/// What another app changed about a Document through the file picker or the
+/// iOS Files app, which names them in ArchiveChange.swift. An upload on
+/// Android goes through the app's own queue and is not [added].
+enum ArchiveChangeKind { added, details, file, deleted }
 
 /// A change to one Document of the Account [accountId].
 @immutable

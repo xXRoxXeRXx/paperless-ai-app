@@ -15,6 +15,7 @@ import 'package:paperless_ai/core/lock/app_switcher_privacy.dart';
 import 'package:paperless_ai/core/lock/device_authenticator.dart';
 import 'package:paperless_ai/core/pinned_documents/pinned_documents_store.dart';
 import 'package:paperless_ai/features/documents/presentation/document_invalidation.dart';
+import 'package:paperless_ai/features/documents_provider/data/archive_change_signal.dart';
 import 'package:paperless_ai/features/file_locations/data/file_locations.dart';
 import 'package:paperless_ai/features/file_locations/presentation/file_locations_scope.dart';
 import 'package:paperless_ai/l10n/generated/app_localizations.dart';
@@ -45,6 +46,24 @@ class _FakeFileLocations implements FileLocations {
     changes.add(accountId);
     if (error case final error?) throw error;
   }
+
+  int waitingFiles = 0;
+  List<ArchiveChange> made = [];
+  final signal = StreamController<void>.broadcast();
+
+  @override
+  Future<int> waiting(String accountId) async =>
+      error == null ? waitingFiles : throw error!;
+
+  @override
+  Stream<void> get archiveChanged => signal.stream;
+
+  @override
+  Future<List<ArchiveChange>> takeChanges() async {
+    final taken = made;
+    made = [];
+    return taken;
+  }
 }
 
 Credentials _credentials(String url) => Credentials(
@@ -67,6 +86,7 @@ void main() {
     final container = testContainer(
       instance: FakeInstance(),
       preferences: preferences,
+      pinnedDocuments: pinned,
       store: FakeCredentialStore()
         ..accounts = AccountList(
           accounts: [
@@ -81,8 +101,6 @@ void main() {
           FakeDeviceAuthenticator(),
         ),
         appSwitcherPrivacyProvider.overrideWithValue(FakeAppSwitcherPrivacy()),
-        if (pinned != null)
-          pinnedDocumentsStoreProvider.overrideWithValue(pinned),
       ],
     );
     await tester.pumpWidget(
@@ -180,6 +198,43 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('what is deleted in the Files app loses its pin', (tester) async {
+    final pinned = FakePinnedDocumentsStore();
+    for (final id in [41, 42, 43]) {
+      await pinned.save(
+        PinnedDocument(documentId: id, title: 'Bill', pinnedAt: DateTime(2024)),
+      );
+    }
+    ArchiveChange deleted(String account, int id) => ArchiveChange(
+      accountId: account,
+      documentId: id,
+      kind: ArchiveChangeKind.deleted,
+    );
+    // While the app was not running, then while it is.
+    locations.made = [deleted('anna', 41)];
+    await pump(
+      tester,
+      accounts: {'anna': 'https://a.example', 'ben': 'https://b.example'},
+      pinned: pinned,
+    );
+    expect(pinned.entries.keys, [42, 43]);
+    locations.made = [deleted('anna', 42), deleted('ben', 43)];
+    locations.signal.add(null);
+    await tester.pumpAndSettle();
+    expect(pinned.entries, isEmpty);
+    expect(locations.published.last.locations.first.pinnedIds, isEmpty);
+  });
+
+  testWidgets('files that wait are counted, and a failure counts none', (
+    tester,
+  ) async {
+    final container = await pump(tester);
+    locations.waitingFiles = 2;
+    expect(await container.read(fileLocationsWaitingProvider)(), 2);
+    locations.error = PlatformException(code: 'failed');
+    expect(await container.read(fileLocationsWaitingProvider)(), 0);
+  });
+
   test('a location is written as FilesAccount in Swift reads it', () {
     final location = FileLocation(
       account: Account(
@@ -200,6 +255,12 @@ void main() {
         hasLibraries: true,
         libraries: const [Library(id: 3, name: 'Home')],
         readsSavedViews: true,
+        uploads: true,
+        edits: true,
+        deletes: false,
+        storesVersions: true,
+        writableLibraries: const [Library(id: 3, name: 'Home')],
+        uploadLibraryId: 3,
       ),
       pinnedIds: const [42],
     );
@@ -215,6 +276,12 @@ void main() {
           {'id': 3, 'name': 'Home'},
         ],
         'readsSavedViews': true,
+        'uploads': true,
+        'edits': true,
+        'deletes': false,
+        'storesVersions': true,
+        'writableLibraries': [3],
+        'uploadLibrary': 3,
       },
       'pinned': [42],
       'texts': {
@@ -237,7 +304,13 @@ void main() {
       call,
     ) async {
       calls.add(call);
-      return null;
+      return switch (call.method) {
+        'waiting' => 2,
+        'takeChanges' => [
+          {'account': 'a1', 'document': 42, 'kind': 'added'},
+        ],
+        _ => null,
+      };
     });
     addTearDown(
       () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -252,12 +325,22 @@ void main() {
     try {
       await device.changed('a1');
       await device.publish(FileLocationsState(const []));
+      expect(await device.waiting('a1'), 2);
+      expect(await device.takeChanges(), [
+        const ArchiveChange(
+          accountId: 'a1',
+          documentId: 42,
+          kind: ArchiveChangeKind.added,
+        ),
+      ]);
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
     expect(calls.map((c) => (c.method, c.arguments)), [
       ('changed', 'a1'),
       ('publish', '[]'),
+      ('waiting', 'a1'),
+      ('takeChanges', null),
     ]);
   });
 }

@@ -162,6 +162,8 @@ final archiveChangeHandlerProvider = Provider<void Function(ArchiveChange)>(
     if (work.accountId != change.accountId) return;
     final invalidation = ref.read(documentInvalidationProvider);
     switch (change.kind) {
+      case ArchiveChangeKind.added:
+        invalidation.documentsAdded();
       case ArchiveChangeKind.details:
         invalidation.documentsChanged([change.documentId]);
       case ArchiveChangeKind.file:

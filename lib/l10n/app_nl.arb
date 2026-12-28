@@ -881,5 +881,7 @@
   "providerOffline": "Geen verbinding. Alleen vastgezette documenten worden getoond.",
   "providerAlertChannel": "Bestanden uit andere apps",
   "providerChangeKeptTitle": "Wijziging opgeslagen als nieuw document",
-  "providerChangeKeptBody": "Een bestand dat je in een andere app hebt gewijzigd, kon niet als nieuwe versie van het document worden opgeslagen. Het staat nu als nieuw document bij de uploads."
+  "providerChangeKeptBody": "Een bestand dat je in een andere app hebt gewijzigd, kon niet als nieuwe versie van het document worden opgeslagen. Het staat nu als nieuw document bij de uploads.",
+  "fileLocationsWaiting": "{count, plural, one{1 bestand dat in de app Bestanden is bewaard, staat nog niet in je archief en gaat verloren.} other{{count} bestanden die in de app Bestanden zijn bewaard, staan nog niet in je archief en gaan verloren.}}",
+  "fileLocationsLockHint": "Zolang de vergrendeling aanstaat, toont de app Bestanden je archief niet."
 }

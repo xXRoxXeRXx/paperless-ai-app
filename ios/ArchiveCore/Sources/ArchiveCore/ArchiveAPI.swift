@@ -9,6 +9,9 @@ struct DocumentRow: Equatable {
   let mimeType: String?
   /// Changes with the Document, its file included.
   let modified: String
+  let libraryId: Int?
+  /// The Document's own permission; nil where there is none.
+  let userCanChange: Bool?
 
   init?(_ json: Any?) {
     guard let json = json as? [String: Any], let id = json["id"] as? Int else { return nil }
@@ -17,6 +20,8 @@ struct DocumentRow: Equatable {
     date = Self.date(json["created"]) ?? Self.date(json["added"])
     mimeType = json["mime_type"] as? String
     modified = json["modified"] as? String ?? ""
+    libraryId = json["library_id"] as? Int
+    userCanChange = json["user_can_change"] as? Bool
   }
 
   /// A plain day as local midnight, or an ISO 8601 time.
@@ -56,6 +61,29 @@ struct SavedView: Equatable {
   let query: [String: String]?
 }
 
+/// What became of a file sent to the Instance.
+enum SentFile: Equatable {
+  /// It is this Document, new or not.
+  case document(Int)
+  /// This task stores it.
+  case task(String)
+  /// Passed on; the Instance does not say where to.
+  case taken
+}
+
+enum TaskState: Equatable {
+  case running
+  case stored(Int?)
+  /// The file is one this Document already has.
+  case duplicate(Int?)
+  case failed
+}
+
+struct Checksums: Equatable {
+  let sha256: String
+  let md5: String
+}
+
 /// What the extension asks an Instance. One implementation per Instance
 /// Type; the paths and parameters are those of the Dart repositories.
 protocol ArchiveAPI: AnyObject {
@@ -69,10 +97,32 @@ protocol ArchiveAPI: AnyObject {
   /// The items of `list`: `.tags`, `.correspondents` or `.documentTypes`.
   func metadata(_ list: FolderId.Kind) async throws -> [NamedItem]
   func thumbnail(_ id: Int) async throws -> Data
-  /// The archived PDF when there is one, or the `original` file.
+  /// The file of the type `mimeType`: for a PDF the archived one, when there
+  /// is one, for any other type the original.
   func download(
-    _ id: Int, original: Bool, into directory: URL, onStart: @escaping (Progress) -> Void
+    _ id: Int, mimeType: String, into directory: URL, onStart: @escaping (Progress) -> Void
   ) async throws -> URL
+
+  /// Names the current file of a Document; nil when the Instance does not
+  /// tell.
+  func revision(of id: Int) async throws -> String?
+  func rename(_ id: Int, title: String) async throws
+  /// Deletes the Document as the app does.
+  func delete(_ id: Int) async throws
+  /// Adds `file` as a Document. The same `key` never adds it twice, where
+  /// the Instance knows such keys.
+  func add(
+    _ file: URL, name: String, library: Int?, key: String, directory: URL,
+    onStart: @escaping (Progress) -> Void
+  ) async throws -> SentFile
+  /// Stores `file` as the new version of the Document `id`.
+  func replace(
+    _ id: Int, with file: URL, name: String, directory: URL,
+    onStart: @escaping (Progress) -> Void
+  ) async throws -> SentFile
+  func task(_ id: String) async throws -> TaskState
+  /// A Document that has the file.
+  func find(_ checksums: Checksums) async throws -> Int?
 }
 
 func archiveAPI(
