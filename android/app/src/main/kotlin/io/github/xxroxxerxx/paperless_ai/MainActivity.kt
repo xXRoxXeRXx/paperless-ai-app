@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.provider.CalendarContract
 import android.provider.Settings
 import android.view.WindowManager
+import androidx.activity.enableEdgeToEdge
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -31,6 +32,12 @@ class MainActivity : FlutterFragmentActivity() {
         // Restored from saved state, the intent's share was handled already.
         SharedFileIntake.take(this, intent, shares, fresh = savedInstanceState == null)
         super.onCreate(savedInstanceState)
+        // Edge to edge as Android 15+ enforces it. After super.onCreate, where
+        // Flutter sets up the window. Not before Android 11: there Flutter
+        // resets the window flags this relies on with every resume.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            enableEdgeToEdge()
+        }
         // Held until Dart asks for it, so after the engine is fine.
         widgetLaunch.take(intent, fresh = savedInstanceState == null)
     }

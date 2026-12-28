@@ -72,37 +72,39 @@ class ChatHistoryScreen extends ConsumerWidget {
             ),
         ],
       ),
-      body: switch (history) {
-        AsyncValue(value: final chats?) when chats.isEmpty => AppStateView(
-          icon: Icons.history,
-          title: l10n.chatHistoryEmptyTitle,
-          message: l10n.chatHistoryEmptyBody,
-        ),
-        AsyncValue(value: final chats?) => ListView.builder(
-          padding: listPagePadding.copyWith(
-            top: AppSpacingTokens.sm,
-            bottom: AppSpacingTokens.md,
+      body: SafeArea(
+        child: switch (history) {
+          AsyncValue(value: final chats?) when chats.isEmpty => AppStateView(
+            icon: Icons.history,
+            title: l10n.chatHistoryEmptyTitle,
+            message: l10n.chatHistoryEmptyBody,
           ),
-          itemCount: chats.length,
-          itemBuilder: (context, index) => appListSegment(
-            index: index,
-            count: chats.length,
-            child: _PastChat(
-              key: ValueKey(chats[index].key),
-              chat: chats[index],
-              onOpen: () => openSavedChat(context, ref, chats[index]),
-              onDelete: () => _delete(context, ref, chats[index]),
+          AsyncValue(value: final chats?) => ListView.builder(
+            padding: listPagePadding.copyWith(
+              top: AppSpacingTokens.sm,
+              bottom: AppSpacingTokens.md,
+            ),
+            itemCount: chats.length,
+            itemBuilder: (context, index) => appListSegment(
+              index: index,
+              count: chats.length,
+              child: _PastChat(
+                key: ValueKey(chats[index].key),
+                chat: chats[index],
+                onOpen: () => openSavedChat(context, ref, chats[index]),
+                onDelete: () => _delete(context, ref, chats[index]),
+              ),
             ),
           ),
-        ),
-        AsyncValue(:final error?) => AppStateView.error(
-          title: l10n.chatHistoryTitle,
-          message: errorText(l10n, error),
-          actionLabel: l10n.tryAgain,
-          onAction: () => ref.invalidate(chatHistoryProvider),
-        ),
-        _ => const AppStateView.loading(),
-      },
+          AsyncValue(:final error?) => AppStateView.error(
+            title: l10n.chatHistoryTitle,
+            message: errorText(l10n, error),
+            actionLabel: l10n.tryAgain,
+            onAction: () => ref.invalidate(chatHistoryProvider),
+          ),
+          _ => const AppStateView.loading(),
+        },
+      ),
     );
   }
 }

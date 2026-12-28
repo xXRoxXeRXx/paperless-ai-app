@@ -1,4 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart' as cupertino;
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +10,7 @@ import '../core/theme/accent_controller.dart';
 import '../core/theme/app_theme.dart';
 import '../core/theme/app_tokens.dart';
 import '../core/theme/theme_mode_controller.dart';
+import '../core/widgets/app_edge_to_edge_scaffold.dart';
 import '../features/app_lock/presentation/app_lock_gate.dart';
 import '../features/calendar/presentation/calendar_reminders_scope.dart';
 import '../features/documents/presentation/document_page_edit_controller.dart';
@@ -75,11 +77,16 @@ class PaperlessAiApp extends ConsumerWidget {
               right: media.viewInsets.right + AppSpacingTokens.sm,
             ),
           ),
-          child: AppShortcutsScope(
-            child: WatchedFoldersScope(
-              child: DocumentsProviderScope(
-                child: CalendarRemindersScope(
-                  child: AppLockGate(child: child!),
+          // For the system navigation bar on every page: app bars only
+          // style the status bar.
+          child: AnnotatedRegion<SystemUiOverlayStyle>(
+            value: edgeToEdgeOverlayStyle(Theme.of(context).brightness),
+            child: AppShortcutsScope(
+              child: WatchedFoldersScope(
+                child: DocumentsProviderScope(
+                  child: CalendarRemindersScope(
+                    child: AppLockGate(child: child!),
+                  ),
                 ),
               ),
             ),

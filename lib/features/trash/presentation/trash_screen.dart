@@ -251,14 +251,16 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
                     ),
                 ],
               ),
-        body: CapabilitiesGate(
-          function: GatedFunction.trash,
-          builder: (context, ref, caps) => _buildBody(
-            context,
-            caps: caps,
-            state: ref.watch(trashProvider),
-            multiselect: multiselect,
-            busy: busy,
+        body: SafeArea(
+          child: CapabilitiesGate(
+            function: GatedFunction.trash,
+            builder: (context, ref, caps) => _buildBody(
+              context,
+              caps: caps,
+              state: ref.watch(trashProvider),
+              multiselect: multiselect,
+              busy: busy,
+            ),
           ),
         ),
       ),

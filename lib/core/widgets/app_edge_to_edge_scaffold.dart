@@ -3,8 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_tokens.dart';
 
-/// Transparent status-bar overlay style whose icon brightness contrasts with
-/// the active theme [brightness].
+/// Overlay style with a transparent status bar, whose status and navigation
+/// bar icons contrast with the active theme [brightness]. The app's theme can
+/// differ from the system's, so the system can't pick the icons itself.
 SystemUiOverlayStyle edgeToEdgeOverlayStyle(Brightness brightness) =>
     SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -12,6 +13,9 @@ SystemUiOverlayStyle edgeToEdgeOverlayStyle(Brightness brightness) =>
           ? Brightness.light
           : Brightness.dark,
       statusBarBrightness: brightness,
+      systemNavigationBarIconBrightness: brightness == Brightness.dark
+          ? Brightness.light
+          : Brightness.dark,
     );
 
 /// An edge-to-edge [Scaffold] with a transparent status bar and an optional

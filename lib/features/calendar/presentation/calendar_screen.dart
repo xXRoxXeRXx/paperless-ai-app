@@ -45,29 +45,31 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.calendarTitle)),
-      body: CapabilitiesGate(
-        function: GatedFunction.calendar,
-        builder: (context, ref, _) {
-          final events = ref.watch(calendarEventsProvider);
-          final today = ref.watch(nowProvider)();
-          return switch (events) {
-            AsyncValue(value: final all?) => AppRefresh(
-              onRefresh: _refresh,
-              child: _CalendarList(
-                range: _range,
-                onRangeChanged: (range) => setState(() => _range = range),
-                months: calendarMonthGroups(all, range: _range, today: today),
+      body: SafeArea(
+        child: CapabilitiesGate(
+          function: GatedFunction.calendar,
+          builder: (context, ref, _) {
+            final events = ref.watch(calendarEventsProvider);
+            final today = ref.watch(nowProvider)();
+            return switch (events) {
+              AsyncValue(value: final all?) => AppRefresh(
+                onRefresh: _refresh,
+                child: _CalendarList(
+                  range: _range,
+                  onRangeChanged: (range) => setState(() => _range = range),
+                  months: calendarMonthGroups(all, range: _range, today: today),
+                ),
               ),
-            ),
-            AsyncValue(:final error?) => AppStateView.error(
-              title: l10n.calendarFailed,
-              message: errorText(l10n, error),
-              actionLabel: l10n.tryAgain,
-              onAction: () => ref.invalidate(calendarEventsProvider),
-            ),
-            _ => const AppStateView.loading(),
-          };
-        },
+              AsyncValue(:final error?) => AppStateView.error(
+                title: l10n.calendarFailed,
+                message: errorText(l10n, error),
+                actionLabel: l10n.tryAgain,
+                onAction: () => ref.invalidate(calendarEventsProvider),
+              ),
+              _ => const AppStateView.loading(),
+            };
+          },
+        ),
       ),
     );
   }

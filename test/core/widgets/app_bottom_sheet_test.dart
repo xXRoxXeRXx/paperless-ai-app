@@ -59,6 +59,32 @@ void main() {
     expect(find.text('Done').hitTestable(), findsOneWidget);
   });
 
+  testWidgets('sheet content ends above the system navigation bar', (
+    tester,
+  ) async {
+    const navigationBar = 48.0;
+    final context = await _pumpHost(tester);
+    tester.view
+      ..padding = const FakeViewPadding(bottom: navigationBar)
+      ..viewPadding = const FakeViewPadding(bottom: navigationBar);
+    showAppBottomSheet<void>(
+      context,
+      builder: (context, scroll) => AppSheetLayout(
+        title: 'Filter',
+        scroll: scroll,
+        children: [
+          for (var i = 0; i < 30; i++) ListTile(title: Text('Row $i')),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getRect(find.byType(ListView)).bottom,
+      lessThanOrEqualTo(_screenHeight - navigationBar),
+    );
+  });
+
   testWidgets('the content of a compact sheet stays above the keyboard', (
     tester,
   ) async {

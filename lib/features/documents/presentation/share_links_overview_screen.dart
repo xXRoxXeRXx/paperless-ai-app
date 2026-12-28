@@ -78,9 +78,11 @@ class _ShareLinksOverviewScreenState
         leading: widget.asTab ? const AppShellMenuButton() : null,
         title: Text(l10n.shareLinks),
       ),
-      body: CapabilitiesGate(
-        function: GatedFunction.shareLinksOverview,
-        builder: _buildOverview,
+      body: SafeArea(
+        child: CapabilitiesGate(
+          function: GatedFunction.shareLinksOverview,
+          builder: _buildOverview,
+        ),
       ),
     );
   }

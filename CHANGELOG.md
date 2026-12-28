@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Document thumbnails take less memory: the app now decodes them at the size they are shown at instead of at full resolution (#353).
 - Profile pictures take less memory: the app now decodes them at the size they are shown at as well (#354).
 - Images opened in the Document viewer no longer stay in memory after you close it, so thumbnails need to be loaded again less often (#355).
+- Android 11 to 14: the app now draws behind the system navigation bar, as it already does on Android 15 and newer.
+
+### Fixed
+- The system navigation bar no longer covers the end of the lists in the Calendar, Metadata, Trash, Share links and past chats, nor the buttons and last rows of sheets such as the filters. In landscape, those lists also stay clear of a navigation bar or camera cutout at the side.
+- Android: the icons of the system navigation bar stay readable when the app's light or dark theme differs from the system's.
 
 ## [0.18.0] - 2026-12-26
 

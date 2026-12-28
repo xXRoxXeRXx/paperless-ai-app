@@ -185,14 +185,16 @@ class _MetadataScreenState extends ConsumerState<MetadataScreen> {
               tooltip: _kind.ui(l10n).addLabel,
             )
           : null,
-      body: CapabilitiesGate(
-        function: GatedFunction.metadata,
-        builder: (context, ref, caps) => _buildBody(
-          context,
-          caps: caps,
-          itemsAsync: ref.watch(metadataItemsProvider(_kind)),
-          activeLibraryId: activeLibraryId,
-          hasFab: canCreate,
+      body: SafeArea(
+        child: CapabilitiesGate(
+          function: GatedFunction.metadata,
+          builder: (context, ref, caps) => _buildBody(
+            context,
+            caps: caps,
+            itemsAsync: ref.watch(metadataItemsProvider(_kind)),
+            activeLibraryId: activeLibraryId,
+            hasFab: canCreate,
+          ),
         ),
       ),
     );
