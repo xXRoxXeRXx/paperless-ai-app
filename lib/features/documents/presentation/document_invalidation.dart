@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/connection/account_work.dart';
 import '../../calendar/presentation/calendar_providers.dart';
 import '../../chat/presentation/chat_history_controller.dart';
+import '../../file_locations/data/file_locations.dart';
 import '../../home/presentation/overview_stats.dart';
 import '../../home/presentation/recent_documents.dart';
 import 'document_detail_controller.dart';
@@ -115,7 +116,10 @@ class DocumentInvalidation {
 
   /// A tag, correspondent or document type was created: the names. No
   /// Document carries it yet.
-  void metadataCreated() => _ref.invalidate(documentMetadataProvider);
+  void metadataCreated() {
+    _ref.invalidate(documentMetadataProvider);
+    _ref.read(fileLocationsChangedProvider)();
+  }
 
   /// A tag, correspondent or document type was renamed or deleted: the
   /// names, and the Document list and its filter counts, which show it.
@@ -123,6 +127,7 @@ class DocumentInvalidation {
     _ref.invalidate(documentMetadataProvider);
     _ref.invalidate(documentListProvider);
     _ref.invalidate(documentFacetsProvider);
+    _ref.read(fileLocationsChangedProvider)();
   }
 
   /// Removes the Document Chats and the pins, with their offline files, of
@@ -171,6 +176,8 @@ class DocumentInvalidation {
     // Calendar dates carry the Document's title and follow its date.
     _ref.invalidate(calendarEventsProvider);
     _ref.invalidate(allUpcomingEventsProvider);
+    // So do the folders of the iOS Files app.
+    _ref.read(fileLocationsChangedProvider)();
   }
 }
 

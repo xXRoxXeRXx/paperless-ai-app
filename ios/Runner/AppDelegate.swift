@@ -26,6 +26,9 @@ import VisionKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "BackupExclusion") {
       registerBackupChannel(messenger: registrar.messenger())
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "FileLocations") {
+      FileLocations.register(messenger: registrar.messenger())
+    }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "CameraPermission") {
       registerCameraChannel(messenger: registrar.messenger())
     }

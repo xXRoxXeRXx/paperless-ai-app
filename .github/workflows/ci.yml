@@ -20,3 +20,27 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+
+  # Only a Mac compiles the Swift code: the core of the Files app extension
+  # is tested by itself, then the app is built with all its extensions.
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Test ArchiveCore
+        run: swift test --package-path ios/ArchiveCore
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+      - run: flutter pub get
+      - run: flutter build ios --debug --no-codesign --config-only
+      - name: Build iOS
+        run: >-
+          xcodebuild build
+          -workspace ios/Runner.xcworkspace
+          -scheme Runner
+          -configuration Debug
+          -destination 'generic/platform=iOS Simulator'
+          CODE_SIGNING_ALLOWED=NO

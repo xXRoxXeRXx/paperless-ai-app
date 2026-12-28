@@ -63,6 +63,10 @@
 	     HomeWidgetLaunch and Dart, the Share Extension's by its plugin. -->
 	<key>FlutterDeepLinkingEnabled</key>
 	<false/>
+	<!-- The Keychain group of the Accounts published for the Files app
+	     (FilesShared.swift). -->
+	<key>FilesKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)io.github.xxroxxerxx.paperlessAi.files</string>
 	<!-- The share plugin can read a photo shared from the Photos app.
 	     Shared files reach the app without access to the photo library. -->
 	<key>NSPhotoLibraryUsageDescription</key>

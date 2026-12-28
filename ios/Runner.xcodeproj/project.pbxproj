@@ -23,6 +23,30 @@
 		B80000012F00000100000001 /* QuickActionsWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = B80000112F00000100000001 /* QuickActionsWidget.swift */; };
 		B80000042F00000100000001 /* QuickActionsWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B80000102F00000100000001 /* QuickActionsWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		B80000072F00000100000001 /* HomeWidgetLaunch.swift in Sources */ = {isa = PBXBuildFile; fileRef = B80000162F00000100000001 /* HomeWidgetLaunch.swift */; };
+		C80000042F00000100000001 /* FileProviderExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C80000102F00000100000001 /* FileProviderExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		C80000072F00000100000001 /* FileLocations.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80000162F00000100000001 /* FileLocations.swift */; };
+		C80002002F00000100000001 /* FileProviderExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001002F00000100000001 /* FileProviderExtension.swift */; };
+		C80002012F00000100000001 /* FileProviderItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001012F00000100000001 /* FileProviderItem.swift */; };
+		C80002022F00000100000001 /* FileProviderEnumerators.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001022F00000100000001 /* FileProviderEnumerators.swift */; };
+		C80002032F00000100000001 /* ArchiveSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001032F00000100000001 /* ArchiveSession.swift */; };
+		C80002042F00000100000001 /* ArchiveAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001042F00000100000001 /* ArchiveAPI.swift */; };
+		C80002052F00000100000001 /* ArchiveBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001052F00000100000001 /* ArchiveBrowser.swift */; };
+		C80002062F00000100000001 /* ArchiveError.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001062F00000100000001 /* ArchiveError.swift */; };
+		C80002072F00000100000001 /* ClientIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001072F00000100000001 /* ClientIdentity.swift */; };
+		C80002082F00000100000001 /* EntryId.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001082F00000100000001 /* EntryId.swift */; };
+		C80002092F00000100000001 /* FileNames.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001092F00000100000001 /* FileNames.swift */; };
+		C800020A2F00000100000001 /* FilesAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800010A2F00000100000001 /* FilesAccount.swift */; };
+		C800020B2F00000100000001 /* FilesAccountStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800010B2F00000100000001 /* FilesAccountStore.swift */; };
+		C800020C2F00000100000001 /* FilesShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800010C2F00000100000001 /* FilesShared.swift */; };
+		C800020D2F00000100000001 /* InstanceHTTP.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800010D2F00000100000001 /* InstanceHTTP.swift */; };
+		C800020E2F00000100000001 /* PaperlessAiAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800010E2F00000100000001 /* PaperlessAiAPI.swift */; };
+		C800020F2F00000100000001 /* PaperlessNgxAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800010F2F00000100000001 /* PaperlessNgxAPI.swift */; };
+		C80002102F00000100000001 /* PaperlessNgxSavedViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001102F00000100000001 /* PaperlessNgxSavedViews.swift */; };
+		C80002112F00000100000001 /* SnapshotStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001112F00000100000001 /* SnapshotStore.swift */; };
+		C80003002F00000100000001 /* FilesAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800010A2F00000100000001 /* FilesAccount.swift */; };
+		C80003012F00000100000001 /* FilesShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800010C2F00000100000001 /* FilesShared.swift */; };
+		C80003022F00000100000001 /* FilesAccountStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800010B2F00000100000001 /* FilesAccountStore.swift */; };
+		C80003032F00000100000001 /* ClientIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = C80001072F00000100000001 /* ClientIdentity.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -47,6 +71,13 @@
 			remoteGlobalIDString = B80000302F00000100000001;
 			remoteInfo = QuickActionsWidget;
 		};
+		C80000052F00000100000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C80000302F00000100000001;
+			remoteInfo = FileProviderExtension;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -68,6 +99,7 @@
 			files = (
 				A80000042F00000100000001 /* ShareExtension.appex in Embed Foundation Extensions */,
 				B80000042F00000100000001 /* QuickActionsWidget.appex in Embed Foundation Extensions */,
+				C80000042F00000100000001 /* FileProviderExtension.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -103,6 +135,28 @@
 		B80000142F00000100000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		B80000152F00000100000001 /* QuickActionsWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = QuickActionsWidget.entitlements; sourceTree = "<group>"; };
 		B80000162F00000100000001 /* HomeWidgetLaunch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeWidgetLaunch.swift; sourceTree = "<group>"; };
+		C80000102F00000100000001 /* FileProviderExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FileProviderExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		C80000142F00000100000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		C80000152F00000100000001 /* FileProviderExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FileProviderExtension.entitlements; sourceTree = "<group>"; };
+		C80000162F00000100000001 /* FileLocations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileLocations.swift; sourceTree = "<group>"; };
+		C80001002F00000100000001 /* FileProviderExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileProviderExtension.swift; sourceTree = "<group>"; };
+		C80001012F00000100000001 /* FileProviderItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileProviderItem.swift; sourceTree = "<group>"; };
+		C80001022F00000100000001 /* FileProviderEnumerators.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileProviderEnumerators.swift; sourceTree = "<group>"; };
+		C80001032F00000100000001 /* ArchiveSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveSession.swift; sourceTree = "<group>"; };
+		C80001042F00000100000001 /* ArchiveAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveAPI.swift; sourceTree = "<group>"; };
+		C80001052F00000100000001 /* ArchiveBrowser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveBrowser.swift; sourceTree = "<group>"; };
+		C80001062F00000100000001 /* ArchiveError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveError.swift; sourceTree = "<group>"; };
+		C80001072F00000100000001 /* ClientIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientIdentity.swift; sourceTree = "<group>"; };
+		C80001082F00000100000001 /* EntryId.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntryId.swift; sourceTree = "<group>"; };
+		C80001092F00000100000001 /* FileNames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileNames.swift; sourceTree = "<group>"; };
+		C800010A2F00000100000001 /* FilesAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilesAccount.swift; sourceTree = "<group>"; };
+		C800010B2F00000100000001 /* FilesAccountStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilesAccountStore.swift; sourceTree = "<group>"; };
+		C800010C2F00000100000001 /* FilesShared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilesShared.swift; sourceTree = "<group>"; };
+		C800010D2F00000100000001 /* InstanceHTTP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstanceHTTP.swift; sourceTree = "<group>"; };
+		C800010E2F00000100000001 /* PaperlessAiAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaperlessAiAPI.swift; sourceTree = "<group>"; };
+		C800010F2F00000100000001 /* PaperlessNgxAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaperlessNgxAPI.swift; sourceTree = "<group>"; };
+		C80001102F00000100000001 /* PaperlessNgxSavedViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaperlessNgxSavedViews.swift; sourceTree = "<group>"; };
+		C80001112F00000100000001 /* SnapshotStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapshotStore.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -123,6 +177,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		B80000312F00000100000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C80000312F00000100000001 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -159,6 +220,8 @@
 				97C146F01CF9000F007C117D /* Runner */,
 				A80000172F00000100000001 /* ShareExtension */,
 				B80000172F00000100000001 /* QuickActionsWidget */,
+				C80000172F00000100000001 /* FileProviderExtension */,
+				C80000182F00000100000001 /* ArchiveCore */,
 				97C146EF1CF9000F007C117D /* Products */,
 				331C8082294A63A400263BE5 /* RunnerTests */,
 			);
@@ -171,6 +234,7 @@
 				331C8081294A63A400263BE5 /* RunnerTests.xctest */,
 				A80000102F00000100000001 /* ShareExtension.appex */,
 				B80000102F00000100000001 /* QuickActionsWidget.appex */,
+				C80000102F00000100000001 /* FileProviderExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -188,6 +252,7 @@
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				B80000162F00000100000001 /* HomeWidgetLaunch.swift */,
+				C80000162F00000100000001 /* FileLocations.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
 			path = Runner;
@@ -212,6 +277,41 @@
 				B80000152F00000100000001 /* QuickActionsWidget.entitlements */,
 			);
 			path = QuickActionsWidget;
+			sourceTree = "<group>";
+		};
+		C80000172F00000100000001 /* FileProviderExtension */ = {
+			isa = PBXGroup;
+			children = (
+				C80001002F00000100000001 /* FileProviderExtension.swift */,
+				C80001012F00000100000001 /* FileProviderItem.swift */,
+				C80001022F00000100000001 /* FileProviderEnumerators.swift */,
+				C80001032F00000100000001 /* ArchiveSession.swift */,
+				C80000142F00000100000001 /* Info.plist */,
+				C80000152F00000100000001 /* FileProviderExtension.entitlements */,
+			);
+			path = FileProviderExtension;
+			sourceTree = "<group>";
+		};
+		C80000182F00000100000001 /* ArchiveCore */ = {
+			isa = PBXGroup;
+			children = (
+				C80001042F00000100000001 /* ArchiveAPI.swift */,
+				C80001052F00000100000001 /* ArchiveBrowser.swift */,
+				C80001062F00000100000001 /* ArchiveError.swift */,
+				C80001072F00000100000001 /* ClientIdentity.swift */,
+				C80001082F00000100000001 /* EntryId.swift */,
+				C80001092F00000100000001 /* FileNames.swift */,
+				C800010A2F00000100000001 /* FilesAccount.swift */,
+				C800010B2F00000100000001 /* FilesAccountStore.swift */,
+				C800010C2F00000100000001 /* FilesShared.swift */,
+				C800010D2F00000100000001 /* InstanceHTTP.swift */,
+				C800010E2F00000100000001 /* PaperlessAiAPI.swift */,
+				C800010F2F00000100000001 /* PaperlessNgxAPI.swift */,
+				C80001102F00000100000001 /* PaperlessNgxSavedViews.swift */,
+				C80001112F00000100000001 /* SnapshotStore.swift */,
+			);
+			name = ArchiveCore;
+			path = ArchiveCore/Sources/ArchiveCore;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -251,6 +351,7 @@
 			dependencies = (
 				A80000342F00000100000001 /* PBXTargetDependency */,
 				B80000342F00000100000001 /* PBXTargetDependency */,
+				C80000342F00000100000001 /* PBXTargetDependency */,
 			);
 			name = Runner;
 			packageProductDependencies = (
@@ -297,6 +398,23 @@
 			productReference = B80000102F00000100000001 /* QuickActionsWidget.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		C80000302F00000100000001 /* FileProviderExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C80000352F00000100000001 /* Build configuration list for PBXNativeTarget "FileProviderExtension" */;
+			buildPhases = (
+				C80000322F00000100000001 /* Sources */,
+				C80000312F00000100000001 /* Frameworks */,
+				C80000332F00000100000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = FileProviderExtension;
+			productName = FileProviderExtension;
+			productReference = C80000102F00000100000001 /* FileProviderExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -321,6 +439,9 @@
 					B80000302F00000100000001 = {
 						CreatedOnToolsVersion = 15.0;
 					};
+					C80000302F00000100000001 = {
+						CreatedOnToolsVersion = 15.0;
+					};
 				};
 			};
 			buildConfigurationList = 97C146E91CF9000F007C117D /* Build configuration list for PBXProject "Runner" */;
@@ -343,6 +464,7 @@
 				331C8080294A63A400263BE5 /* RunnerTests */,
 				A80000302F00000100000001 /* ShareExtension */,
 				B80000302F00000100000001 /* QuickActionsWidget */,
+				C80000302F00000100000001 /* FileProviderExtension */,
 			);
 		};
 /* End PBXProject section */
@@ -375,6 +497,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		B80000332F00000100000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C80000332F00000100000001 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -434,6 +563,11 @@
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
 				B80000072F00000100000001 /* HomeWidgetLaunch.swift in Sources */,
+				C80000072F00000100000001 /* FileLocations.swift in Sources */,
+				C80003002F00000100000001 /* FilesAccount.swift in Sources */,
+				C80003012F00000100000001 /* FilesShared.swift in Sources */,
+				C80003022F00000100000001 /* FilesAccountStore.swift in Sources */,
+				C80003032F00000100000001 /* ClientIdentity.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -450,6 +584,31 @@
 			buildActionMask = 2147483647;
 			files = (
 				B80000012F00000100000001 /* QuickActionsWidget.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C80000322F00000100000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C80002002F00000100000001 /* FileProviderExtension.swift in Sources */,
+				C80002012F00000100000001 /* FileProviderItem.swift in Sources */,
+				C80002022F00000100000001 /* FileProviderEnumerators.swift in Sources */,
+				C80002032F00000100000001 /* ArchiveSession.swift in Sources */,
+				C80002042F00000100000001 /* ArchiveAPI.swift in Sources */,
+				C80002052F00000100000001 /* ArchiveBrowser.swift in Sources */,
+				C80002062F00000100000001 /* ArchiveError.swift in Sources */,
+				C80002072F00000100000001 /* ClientIdentity.swift in Sources */,
+				C80002082F00000100000001 /* EntryId.swift in Sources */,
+				C80002092F00000100000001 /* FileNames.swift in Sources */,
+				C800020A2F00000100000001 /* FilesAccount.swift in Sources */,
+				C800020B2F00000100000001 /* FilesAccountStore.swift in Sources */,
+				C800020C2F00000100000001 /* FilesShared.swift in Sources */,
+				C800020D2F00000100000001 /* InstanceHTTP.swift in Sources */,
+				C800020E2F00000100000001 /* PaperlessAiAPI.swift in Sources */,
+				C800020F2F00000100000001 /* PaperlessNgxAPI.swift in Sources */,
+				C80002102F00000100000001 /* PaperlessNgxSavedViews.swift in Sources */,
+				C80002112F00000100000001 /* SnapshotStore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -470,6 +629,11 @@
 			isa = PBXTargetDependency;
 			target = B80000302F00000100000001 /* QuickActionsWidget */;
 			targetProxy = B80000052F00000100000001 /* PBXContainerItemProxy */;
+		};
+		C80000342F00000100000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C80000302F00000100000001 /* FileProviderExtension */;
+			targetProxy = C80000052F00000100000001 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -947,6 +1111,89 @@
 			};
 			name = Profile;
 		};
+		C80000362F00000100000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 9740EEB21CF90195004384FC /* Debug.xcconfig */;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = FileProviderExtension/FileProviderExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = FileProviderExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.xxroxxerxx.paperlessAi.FileProviderExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VERSIONING_SYSTEM = "apple-generic";
+			};
+			name = Debug;
+		};
+		C80000372F00000100000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7AFA3C8E1D35360C0083082E /* Release.xcconfig */;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = FileProviderExtension/FileProviderExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = FileProviderExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.xxroxxerxx.paperlessAi.FileProviderExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VERSIONING_SYSTEM = "apple-generic";
+			};
+			name = Release;
+		};
+		C80000382F00000100000001 /* Profile */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7AFA3C8E1D35360C0083082E /* Release.xcconfig */;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = FileProviderExtension/FileProviderExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = FileProviderExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.xxroxxerxx.paperlessAi.FileProviderExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VERSIONING_SYSTEM = "apple-generic";
+			};
+			name = Profile;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -996,6 +1243,16 @@
 				B80000362F00000100000001 /* Debug */,
 				B80000372F00000100000001 /* Release */,
 				B80000382F00000100000001 /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C80000352F00000100000001 /* Build configuration list for PBXNativeTarget "FileProviderExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C80000362F00000100000001 /* Debug */,
+				C80000372F00000100000001 /* Release */,
+				C80000382F00000100000001 /* Profile */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

@@ -1,0 +1,263 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:paperless_ai/core/connection/connection_controller.dart';
+import 'package:paperless_ai/core/credentials/credential_store.dart';
+import 'package:paperless_ai/core/credentials/credentials.dart';
+import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/instance/library.dart';
+import 'package:paperless_ai/core/lock/app_switcher_privacy.dart';
+import 'package:paperless_ai/core/lock/device_authenticator.dart';
+import 'package:paperless_ai/core/pinned_documents/pinned_documents_store.dart';
+import 'package:paperless_ai/features/documents/presentation/document_invalidation.dart';
+import 'package:paperless_ai/features/file_locations/data/file_locations.dart';
+import 'package:paperless_ai/features/file_locations/presentation/file_locations_scope.dart';
+import 'package:paperless_ai/l10n/generated/app_localizations.dart';
+
+import '../../support/fake_app_lock.dart';
+import '../../support/fake_credential_store.dart';
+import '../../support/fake_instance.dart';
+import '../../support/fake_pinned_documents_store.dart';
+import '../../support/fake_preference_store.dart';
+import '../../support/test_container.dart';
+
+class _FakeFileLocations implements FileLocations {
+  final published = <FileLocationsState>[];
+  final changes = <String>[];
+  Object? error;
+
+  @override
+  bool isSupported = true;
+
+  @override
+  Future<void> publish(FileLocationsState state) async {
+    published.add(state);
+    if (error case final error?) throw error;
+  }
+
+  @override
+  Future<void> changed(String accountId) async {
+    changes.add(accountId);
+    if (error case final error?) throw error;
+  }
+}
+
+Credentials _credentials(String url) => Credentials(
+  url: InstanceUrl.stored(url),
+  apiKey: fakeInstanceCredentials.apiKey,
+  instanceType: fakeInstanceCredentials.instanceType,
+);
+
+void main() {
+  late _FakeFileLocations locations;
+
+  setUp(() => locations = _FakeFileLocations());
+
+  Future<ProviderContainer> pump(
+    WidgetTester tester, {
+    Map<String, String> accounts = const {'anna': 'https://a.example'},
+    FakePreferenceStore? preferences,
+    FakePinnedDocumentsStore? pinned,
+  }) async {
+    final container = testContainer(
+      instance: FakeInstance(),
+      preferences: preferences,
+      store: FakeCredentialStore()
+        ..accounts = AccountList(
+          accounts: [
+            for (final MapEntry(key: id, value: url) in accounts.entries)
+              Account(id: id, credentials: _credentials(url), username: id),
+          ],
+          activeId: accounts.keys.firstOrNull,
+        ),
+      overrides: [
+        fileLocationsProvider.overrideWithValue(locations),
+        deviceAuthenticatorProvider.overrideWithValue(
+          FakeDeviceAuthenticator(),
+        ),
+        appSwitcherPrivacyProvider.overrideWithValue(FakeAppSwitcherPrivacy()),
+        if (pinned != null)
+          pinnedDocumentsStoreProvider.overrideWithValue(pinned),
+      ],
+    );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: FileLocationsScope(child: Scaffold()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return container;
+  }
+
+  testWidgets('every Account is a location with what is known of it', (
+    tester,
+  ) async {
+    final pinned = FakePinnedDocumentsStore();
+    await pinned.save(
+      PinnedDocument(documentId: 42, title: 'Bill', pinnedAt: DateTime(2024)),
+    );
+    await pump(
+      tester,
+      accounts: {'anna': 'https://a.example', 'ben': 'https://b.example'},
+      pinned: pinned,
+    );
+    final [anna, ben] = locations.published.last.locations;
+    expect((anna.account.id, anna.name), ('anna', 'anna · a.example'));
+    expect((ben.account.id, ben.name), ('ben', 'ben · b.example'));
+    expect(anna.rights, isNotNull);
+    expect(anna.pinnedIds, [42]);
+    expect(anna.texts.allDocuments, 'All documents');
+    // Only the active Account's are known.
+    expect(ben.rights, isNull);
+    expect(ben.pinnedIds, isNull);
+  });
+
+  testWidgets('an Account over plain HTTP gets no location', (tester) async {
+    await pump(
+      tester,
+      accounts: {'anna': 'https://a.example', 'ben': 'http://192.168.1.2'},
+    );
+    expect(locations.published.last.locations.map((l) => l.account.id), [
+      'anna',
+    ]);
+  });
+
+  testWidgets('signing out takes the location away', (tester) async {
+    final container = await pump(tester);
+    expect(locations.published.last.locations, hasLength(1));
+    // Its timers only run while the test pumps.
+    unawaited(
+      container.read(connectionControllerProvider.notifier).disconnect(),
+    );
+    await tester.pumpAndSettle();
+    expect(locations.published.last.locations, isEmpty);
+  });
+
+  testWidgets('leftovers of an earlier install go without an Account too', (
+    tester,
+  ) async {
+    await pump(tester, accounts: {});
+    expect(locations.published.single.json, '[]');
+  });
+
+  testWidgets('with the app lock on there is no location', (tester) async {
+    await pump(tester, preferences: await lockedPreferences());
+    expect(locations.published, isNotEmpty);
+    expect(locations.published.expand((s) => s.locations), isEmpty);
+  });
+
+  testWidgets('nothing is published where there is no Files app', (
+    tester,
+  ) async {
+    locations.isSupported = false;
+    final container = await pump(tester);
+    container.read(documentInvalidationProvider).documentsAdded();
+    await tester.pumpAndSettle();
+    expect(locations.published, isEmpty);
+    expect(locations.changes, isEmpty);
+  });
+
+  testWidgets('a change in the app reaches the Files app, and a failure '
+      'stops nothing', (tester) async {
+    locations.error = PlatformException(code: 'failed');
+    final container = await pump(tester);
+    container.read(documentInvalidationProvider)
+      ..documentsAdded()
+      ..metadataChanged()
+      ..metadataCreated();
+    await tester.pumpAndSettle();
+    expect(locations.changes, ['anna', 'anna', 'anna']);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('a location is written as FilesAccount in Swift reads it', () {
+    final location = FileLocation(
+      account: Account(
+        id: 'a1',
+        credentials: _credentials('https://archive.example'),
+      ),
+      name: 'anna',
+      texts: (
+        allDocuments: 'All',
+        libraries: 'Libraries',
+        savedViews: 'Views',
+        correspondents: 'Correspondents',
+        documentTypes: 'Types',
+        tags: 'Tags',
+        untitled: 'Untitled',
+      ),
+      rights: (
+        hasLibraries: true,
+        libraries: const [Library(id: 3, name: 'Home')],
+        readsSavedViews: true,
+      ),
+      pinnedIds: const [42],
+    );
+    final state = FileLocationsState([location]);
+    final json = (jsonDecode(state.json) as List).single as Map;
+    expect(json, {
+      'id': 'a1',
+      'name': 'anna',
+      'account': containsPair('url', 'https://archive.example'),
+      'rights': {
+        'hasLibraries': true,
+        'libraries': [
+          {'id': 3, 'name': 'Home'},
+        ],
+        'readsSavedViews': true,
+      },
+      'pinned': [42],
+      'texts': {
+        'allDocuments': 'All',
+        'libraries': 'Libraries',
+        'savedViews': 'Views',
+        'correspondents': 'Correspondents',
+        'documentTypes': 'Types',
+        'tags': 'Tags',
+        'untitled': 'Untitled',
+      },
+    });
+    expect('$state', isNot(contains(location.account.credentials.apiKey)));
+  });
+
+  testWidgets('the channel is used on iOS only', (tester) async {
+    final calls = <MethodCall>[];
+    const channel = MethodChannel('paperless_ai/file_locations');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+      call,
+    ) async {
+      calls.add(call);
+      return null;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      ),
+    );
+    const device = DeviceFileLocations();
+    await device.changed('a1');
+    expect(calls, isEmpty);
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    try {
+      await device.changed('a1');
+      await device.publish(FileLocationsState(const []));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+    expect(calls.map((c) => (c.method, c.arguments)), [
+      ('changed', 'a1'),
+      ('publish', '[]'),
+    ]);
+  });
+}

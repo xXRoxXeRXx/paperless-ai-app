@@ -15,6 +15,7 @@ import '../features/app_lock/presentation/app_lock_gate.dart';
 import '../features/calendar/presentation/calendar_reminders_scope.dart';
 import '../features/documents/presentation/document_page_edit_controller.dart';
 import '../features/documents_provider/presentation/documents_provider_scope.dart';
+import '../features/file_locations/presentation/file_locations_scope.dart';
 import '../features/shortcuts/presentation/app_shortcuts_scope.dart';
 import '../features/store_review/presentation/review_prompt_triggers.dart';
 import '../features/upload/presentation/shared_files_inbox.dart';
@@ -84,8 +85,10 @@ class PaperlessAiApp extends ConsumerWidget {
             child: AppShortcutsScope(
               child: WatchedFoldersScope(
                 child: DocumentsProviderScope(
-                  child: CalendarRemindersScope(
-                    child: AppLockGate(child: child!),
+                  child: FileLocationsScope(
+                    child: CalendarRemindersScope(
+                      child: AppLockGate(child: child!),
+                    ),
                   ),
                 ),
               ),

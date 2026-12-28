@@ -6,5 +6,13 @@
 	<array>
 		<string>group.io.github.xxroxxerxx.paperlessAi</string>
 	</array>
+	<!-- The app's own group stays first: new Keychain items go there, and the
+	     credentials of earlier versions are in it. The second one is shared
+	     with the FileProviderExtension only (ADR 0012). -->
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)io.github.xxroxxerxx.paperlessAi</string>
+		<string>$(AppIdentifierPrefix)io.github.xxroxxerxx.paperlessAi.files</string>
+	</array>
 </dict>
 </plist>
