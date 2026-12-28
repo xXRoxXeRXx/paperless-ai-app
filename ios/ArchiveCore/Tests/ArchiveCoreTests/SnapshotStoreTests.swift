@@ -33,11 +33,45 @@ final class SnapshotStoreTests: XCTestCase {
       versions: Dictionary(uniqueKeysWithValues: entries.map { ($0.id.rawValue, $0.version) }))
   }
 
+  private func currentAnchor(_ store: SnapshotStore) async throws -> String {
+    let anchor = await store.anchor
+    return try XCTUnwrap(anchor)
+  }
+
+  func testAFolderThatCannotBeListedKeepsNoOtherBack() async throws {
+    let archive = try browser(account())
+    let store = SnapshotStore(file: nil)
+    try await list(store, archive)
+    let tag = FolderId(.tag, id: 7)
+    await store.listed(tag, versions: ["tag/7/doc/1": "v"])
+    let anchor = try await currentAnchor(store)
+    StubInstance.answer { request in
+      request.query["tags"] == nil
+        ? .json(#"{"results":[],"nextCursor":null}"#) : .json("{}", status: 403)
+    }
+    let changes = try await store.changes(since: anchor, archive)
+    XCTAssertEqual(changes?.deleted.map(\.rawValue), ["all/doc/1", "all/doc/2"])
+  }
+
+  func testAPageThatIsGoneIsNoFolderThatIsGone() async throws {
+    let archive = try browser(account())
+    let store = SnapshotStore(file: nil)
+    try await list(store, archive)
+    let anchor = try await currentAnchor(store)
+    StubInstance.answer { request in
+      request.query["cursor"] == nil
+        ? .json(#"{"results":[],"nextCursor":"2"}"#) : .json("{}", status: 404)
+    }
+    let changes = try await store.changes(since: anchor, archive)
+    XCTAssertEqual(changes?.deleted, [])
+    XCTAssertEqual(changes?.anchor, anchor)
+  }
+
   func testTellsWhatChangedInAListedFolder() async throws {
     let archive = try browser(account())
     let store = SnapshotStore(file: file)
     try await list(store, archive)
-    let anchor = await store.anchor
+    let anchor = try await currentAnchor(store)
 
     let none = try await store.changes(since: anchor, archive)
     XCTAssertEqual(none?.updated.count, 0)
@@ -53,17 +87,25 @@ final class SnapshotStoreTests: XCTestCase {
     XCTAssertEqual(changes.deleted.map(\.rawValue), ["all/doc/2"])
     XCTAssertNotEqual(changes.anchor, anchor)
 
-    let stale = try await next.changes(since: anchor, archive)
-    XCTAssertNil(stale)
+    // The answer did not arrive: the same changes are told again.
+    let again = try await next.changes(since: anchor, archive)
+    XCTAssertEqual(again?.updated.map(\.name), ["Bill paid.pdf", "New.pdf"])
+    XCTAssertEqual(again?.deleted.map(\.rawValue), ["all/doc/2"])
+    XCTAssertEqual(again?.anchor, changes.anchor)
     let after = try await next.changes(since: changes.anchor, archive)
     XCTAssertEqual(after?.updated.count, 0)
+
+    documents[4] = "Newer"
+    _ = try await next.changes(since: changes.anchor, archive)
+    let stale = try await next.changes(since: anchor, archive)
+    XCTAssertNil(stale)
   }
 
   func testAFailedTryLosesNoChange() async throws {
     let archive = try browser(account())
     let store = SnapshotStore(file: nil)
     try await list(store, archive)
-    let anchor = await store.anchor
+    let anchor = try await currentAnchor(store)
     StubInstance.answer { _ in throw URLError(.notConnectedToInternet) }
     do {
       _ = try await store.changes(since: anchor, archive)
@@ -77,7 +119,7 @@ final class SnapshotStoreTests: XCTestCase {
 
   func testPinnedDocumentsAreToldWithoutAnyFolder() async throws {
     let store = SnapshotStore(file: nil)
-    let anchor = await store.anchor
+    let anchor = try await currentAnchor(store)
     // Document 9 is gone, and no reason to fail.
     let pinned = try await store.changes(since: anchor, browser(account(pinned: [2, 9])))
     XCTAssertEqual(pinned?.updated.map(\.id.rawValue), ["all/doc/2"])
@@ -93,7 +135,7 @@ final class SnapshotStoreTests: XCTestCase {
     XCTAssertEqual(known, [.root])
     // One missing here is told as a whole.
     await store.materialized([.allDocuments])
-    let changes = try await store.changes(since: store.anchor, archive)
+    let changes = try await store.changes(since: currentAnchor(store), archive)
     XCTAssertEqual(changes?.updated.count, 2)
   }
 }

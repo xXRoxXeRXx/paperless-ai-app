@@ -55,7 +55,13 @@ final class ArchiveBrowser {
 
   /// One page of `folder`.
   func page(of folder: FolderId, cursor: String? = nil) async throws -> EntryPage {
-    let page = try await read(folder, cursor: cursor)
+    let page: EntryPage
+    do {
+      page = try await read(folder, cursor: cursor)
+    } catch ArchiveError.notFound where cursor != nil {
+      // The folder was there for the page before: only this page is gone.
+      throw ArchiveError.listChanged
+    }
     return EntryPage(entries: await names.unique(page.entries, in: folder), next: page.next)
   }
 

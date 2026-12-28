@@ -14,6 +14,9 @@ struct ArchiveWriter {
   /// How often a task is asked for: about five minutes.
   var checks = 150
 
+  /// How long a task may run before it is given up.
+  private static let longest: TimeInterval = 24 * 60 * 60
+
   private var api: ArchiveAPI { browser.api }
 
   /// Adds `file`, saved as `name` into `folder`, to the archive. `item`
@@ -33,12 +36,19 @@ struct ArchiveWriter {
       throw ArchiveError.forbidden
     }
     let checksums = try Self.checksums(of: file)
-    let id = try await add(
+    let added = try await add(
       file, checksums, name: name, library: library, item: item, onStart: onStart)
-    guard let id else { return nil }
-    let shown = folder.kind == .library ? folder : .allDocuments
+    guard let (id, isNew) = added else { return nil }
+    let shown = EntryId.document(id, in: folder.kind == .library ? folder : .allDocuments)
     do {
-      return try await browser.entry(.document(id, in: shown))
+      let entry = try await browser.entry(shown)
+      if entry.canWrite {
+        // The system has the file already and will not ask for it.
+        let revision = try? await api.revision(of: id)
+        let isOwn = revision.map { isNew || api.isOwn($0, after: nil, checksums) } ?? false
+        await log.setRevision(isOwn ? revision : nil, of: shown)
+      }
+      return entry
     } catch ArchiveError.notFound {
       // The same file as a Document in the Trash.
       throw ArchiveError.fileRefused
@@ -48,50 +58,63 @@ struct ArchiveWriter {
   private func add(
     _ file: URL, _ checksums: Checksums, name: String, library: Int?, item: String,
     onStart: @escaping (Progress) -> Void
-  ) async throws -> Int? {
+  ) async throws -> (id: Int, isNew: Bool)? {
+    func found() async throws -> (id: Int, isNew: Bool)? {
+      try await api.find(checksums).map { ($0, false) }
+    }
     let key = Self.hex(SHA256.hash(data: Data("\(item)/\(checksums.sha256)".utf8)).prefix(16))
     var task = await log.task(key)
     if task == nil {
       if browser.account.account.instanceType == .paperlessNgx,
-        let held = try await api.find(checksums)
+        let held = try await found()
       {
         return held
       }
       let sent = try await api.add(
         file, name: name, library: library, key: key, directory: directory, onStart: onStart)
       switch sent {
-      case .document(let id): return id
-      case .taken: return try await api.find(checksums)
-      case .task(let started):
-        task = started
-        await log.setTask(started, for: key)
+      case .document(let id, let isNew): return (id, isNew)
+      case .taken: return try await found()
+      case .task(let id):
+        task = WriteLog.Started(id: id)
+        await log.setTask(task, for: key)
       }
     }
     guard let task else { return nil }
     let state = try await finish(task) { try await api.find(checksums).map { .stored($0) } }
     await log.setTask(nil, for: key)
     switch state {
-    case .stored(let id?), .duplicate(let id?): return id
-    case .stored(nil), .duplicate(nil): return try await api.find(checksums)
+    case .stored(let id?): return (id, true)
+    case .duplicate(let id?): return (id, false)
+    case .stored(nil), .duplicate(nil): return try await found()
+    // Looked for and, if need be, sent again at the next try.
+    case .unknown: throw ArchiveError.unreachable
     case .failed, .running: throw ArchiveError.fileRefused
     }
   }
 
-  /// Follows `task` to its end. A user who may not see tasks is told by
-  /// `other`. When it takes too long, the system tries again later.
-  private func finish(_ task: String, other: () async throws -> TaskState?) async throws
+  /// Follows `task` to its end. When the Instance does not show it, as to a
+  /// user who may not see tasks, `other` tells whether it is done. One that
+  /// still runs is asked for again when the system tries again; one that
+  /// stays out of sight, or runs for a day, ends as `.unknown`.
+  private func finish(_ task: WriteLog.Started, other: () async throws -> TaskState?) async throws
     -> TaskState
   {
+    var isRunning = false
     for _ in 0..<checks {
+      var state = TaskState.unknown
       do {
-        let state = try await api.task(task)
-        if state != .running { return state }
-      } catch ArchiveError.forbidden {
-        if let state = try await other() { return state }
-      }
+        state = try await api.task(task.id)
+      } catch ArchiveError.forbidden {}
+      if state == .unknown { state = try await other() ?? .unknown }
+      if state != .unknown, state != .running { return state }
+      isRunning = state == .running
       try await wait()
     }
-    throw ArchiveError.unreachable
+    if isRunning, Date().timeIntervalSince(task.since) < Self.longest {
+      throw ArchiveError.unreachable
+    }
+    return .unknown
   }
 
   /// Gives `document` the title of the file name `name`.
@@ -107,9 +130,9 @@ struct ArchiveWriter {
   }
 
   /// Stores `file` as a new version of `document`. When the Document has
-  /// changed on the Instance since the system read it, or takes no new
-  /// file, the change is not lost: it is added as a new Document, and this
-  /// is false.
+  /// another file on the Instance than the one that was changed, or takes no
+  /// new one, the change is not lost: it is added as a new Document, and
+  /// this is false.
   func replace(
     _ document: ArchiveEntry, with file: URL,
     onStart: @escaping (Progress) -> Void = { _ in }
@@ -118,59 +141,69 @@ struct ArchiveWriter {
     let checksums = try Self.checksums(of: file)
     if document.canWrite {
       do {
-        if try await store(id, file, checksums, name: document.name, onStart: onStart) {
-          await log.setReplacement(nil, of: id)
-          await log.setRevision(try? await api.revision(of: id), of: id)
+        if try await store(id, document, file, checksums, onStart: onStart) {
+          // Unless it is our own, the file the system has is out of date.
+          let before = await log.replacement(of: document.id)?.before
+          let revision = try? await api.revision(of: id)
+          let isOwn = revision.map { api.isOwn($0, after: before, checksums) } ?? false
+          await log.setRevision(isOwn ? revision : nil, of: document.id)
+          await log.setReplacement(nil, of: document.id)
           return true
         }
-      } catch ArchiveError.fileRefused {
+      } catch let error as ArchiveError where error.isRefusal {
         // Kept as a new Document.
       }
     }
+    await log.setReplacement(
+      WriteLog.Replacement(sha256: checksums.sha256, before: nil, isRefused: true),
+      of: document.id)
     _ = try await add(
       file, checksums, name: document.name, library: document.libraryId,
       item: document.id.rawValue, onStart: onStart)
-    await log.setReplacement(nil, of: id)
+    await log.setReplacement(nil, of: document.id)
     return false
   }
 
-  /// False when the Document has another file than the one that was changed.
+  /// False when the Document has another file than the one that was changed,
+  /// or when it is not known which one that was.
   private func store(
-    _ id: Int, _ file: URL, _ checksums: Checksums, name: String,
+    _ id: Int, _ document: ArchiveEntry, _ file: URL, _ checksums: Checksums,
     onStart: @escaping (Progress) -> Void
   ) async throws -> Bool {
-    let now = try await api.revision(of: id)
-    func isStored() async throws -> TaskState? {
-      let current = try await api.revision(of: id)
-      return current != nil && current != now ? .stored(id) : nil
-    }
-    var pending = await log.replacement(of: id)
+    var pending = await log.replacement(of: document.id)
     if pending?.sha256 != checksums.sha256 { pending = nil }
-    if let pending, let before = pending.before, let now, before != now {
-      // The answer to an earlier try was lost, but it worked.
-      return true
-    }
-    if pending == nil {
-      if let known = await log.revision(of: id), let now, known != now { return false }
+    if pending?.isRefused == true { return false }
+    let now = try await api.revision(of: id)
+    if let pending {
+      if pending.task == nil, let now, pending.before != now {
+        // An earlier try may have worked although its answer was lost, or
+        // someone else has replaced the file.
+        return try await api.isStored(checksums, in: id)
+      }
+    } else {
+      if let now, await log.revision(of: document.id) != now { return false }
       pending = WriteLog.Replacement(sha256: checksums.sha256, before: now)
-      await log.setReplacement(pending, of: id)
+      await log.setReplacement(pending, of: document.id)
     }
     if pending?.task == nil {
       let sent = try await api.replace(
-        id, with: file, name: name, directory: directory, onStart: onStart)
+        id, with: file, name: document.name, directory: directory, onStart: onStart)
       switch sent {
-      case .document(let stored):
+      case .document(let stored, _):
         // Another one already has the file.
         if stored != id { throw ArchiveError.fileRefused }
         return true
       case .taken: throw ArchiveError.fileRefused
       case .task(let task):
-        pending?.task = task
-        await log.setReplacement(pending, of: id)
+        pending?.task = WriteLog.Started(id: task)
+        await log.setReplacement(pending, of: document.id)
       }
     }
     guard let task = pending?.task else { return false }
-    switch try await finish(task, other: isStored) {
+    let state = try await finish(task) {
+      try await api.isStored(checksums, in: id) ? .stored(id) : nil
+    }
+    switch state {
     case .stored, .duplicate(id): return true
     default: throw ArchiveError.fileRefused
     }
@@ -181,8 +214,7 @@ struct ArchiveWriter {
     do {
       try await api.delete(id)
     } catch ArchiveError.notFound {}
-    await log.setRevision(nil, of: id)
-    await log.setReplacement(nil, of: id)
+    await log.forget(id)
   }
 
   static func checksums(of file: URL) throws -> Checksums {

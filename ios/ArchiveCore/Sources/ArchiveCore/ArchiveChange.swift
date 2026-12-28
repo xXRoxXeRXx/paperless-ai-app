@@ -30,8 +30,14 @@ struct ArchiveChange: Codable, Equatable {
         at: folder, includingPropertiesForKeys: nil)
     else { return [] }
     return files.compactMap { file in
-      defer { try? FileManager.default.removeItem(at: file) }
-      return JSONFile.read(file)
+      do {
+        let change: ArchiveChange? = try JSONFile.read(file)
+        try? FileManager.default.removeItem(at: file)
+        return change
+      } catch {
+        // It cannot be read now, and is left for the next time.
+        return nil
+      }
     }
   }
 }

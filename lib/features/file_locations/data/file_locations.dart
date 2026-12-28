@@ -209,29 +209,40 @@ final fileLocationsProvider = Provider<FileLocations>(
   (ref) => const DeviceFileLocations(),
 );
 
-/// How many files would be lost with the location of an Account, or 0 when
-/// that cannot be told: it must not keep anyone from signing out.
-final fileLocationsWaitingProvider = Provider<Future<int> Function()>(
-  (ref) => () async {
-    final locations = ref.read(fileLocationsProvider);
-    if (!locations.isSupported) return 0;
-    final logger = ref.read(appLoggerProvider);
-    final connection = ref.read(connectionControllerProvider).value;
-    if (connection is! Connected) return 0;
-    try {
-      return await locations
-          .waiting(connection.account.id)
-          .timeout(const Duration(seconds: 3));
-    } on Object catch (error) {
-      await logger.warning(
-        'file-locations',
-        'Could not count the files waiting in the Files app',
-        detail: describeErrorForLog(error),
-      );
-      return 0;
-    }
-  },
-);
+/// How many files would be lost with the location of the active Account, or
+/// with those of every Account. One that cannot be told counts 0: it must
+/// not keep anyone from signing out.
+final fileLocationsWaitingProvider =
+    Provider<Future<int> Function({bool everyAccount})>((ref) {
+      return ({everyAccount = false}) async {
+        final locations = ref.read(fileLocationsProvider);
+        if (!locations.isSupported) return 0;
+        final logger = ref.read(appLoggerProvider);
+        final connection = ref.read(connectionControllerProvider).value;
+        if (connection is! Connected) return 0;
+        Future<int> count(String accountId) async {
+          try {
+            return await locations
+                .waiting(accountId)
+                .timeout(const Duration(seconds: 3));
+          } on Object catch (error) {
+            await logger.warning(
+              'file-locations',
+              'Could not count the files waiting in the Files app',
+              detail: describeErrorForLog(error),
+            );
+            return 0;
+          }
+        }
+
+        final counts = await Future.wait([
+          for (final account
+              in everyAccount ? connection.accounts : [connection.account])
+            count(account.id),
+        ]);
+        return counts.fold<int>(0, (sum, waiting) => sum + waiting);
+      };
+    });
 
 /// Tells the Files app that something changed in the archive of the active
 /// Account, so that it looks for it. Best-effort: a failure is only logged.

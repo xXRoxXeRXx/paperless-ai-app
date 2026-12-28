@@ -134,6 +134,16 @@ final class PaperlessAiAPI: ArchiveAPI {
     return (document?["current_version"] as? Int).map(String.init)
   }
 
+  /// Paperless-AI counts the versions of a Document.
+  func isOwn(_ revision: String, after before: String?, _ checksums: Checksums) -> Bool {
+    guard let before = before.flatMap(Int.init), let revision = Int(revision) else { return false }
+    return revision == before || revision == before + 1
+  }
+
+  func isStored(_ checksums: Checksums, in id: Int) async throws -> Bool {
+    try await find(checksums) == id
+  }
+
   func rename(_ id: Int, title: String) async throws {
     let (_, response) = try await change("PATCH", "/api/documents/\(id)", ["title": title])
     try InstanceHTTP.expectSuccess(response)
@@ -171,7 +181,8 @@ final class PaperlessAiAPI: ArchiveAPI {
     else { throw ArchiveError.notAnInstance }
     let id = result["documentId"] as? Int ?? result["document_id"] as? Int
     switch (result["status"] as? String, id) {
-    case ("stored", let id?), ("duplicate", let id?): return .document(id)
+    case ("stored", let id?): return .document(id, isNew: true)
+    case ("duplicate", let id?): return .document(id, isNew: false)
     case ("duplicate", nil), ("forwarded", _): return .taken
     case ("rejected", _), ("failed", _): throw ArchiveError.fileRefused
     default: throw ArchiveError.notAnInstance

@@ -20,6 +20,7 @@ import 'package:paperless_ai/features/file_locations/data/file_locations.dart';
 import 'package:paperless_ai/features/file_locations/presentation/file_locations_scope.dart';
 import 'package:paperless_ai/l10n/generated/app_localizations.dart';
 
+import '../../support/fake_app_cache.dart';
 import '../../support/fake_app_lock.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
@@ -48,12 +49,15 @@ class _FakeFileLocations implements FileLocations {
   }
 
   int waitingFiles = 0;
+  final asked = <String>[];
   List<ArchiveChange> made = [];
   final signal = StreamController<void>.broadcast();
 
   @override
-  Future<int> waiting(String accountId) async =>
-      error == null ? waitingFiles : throw error!;
+  Future<int> waiting(String accountId) async {
+    asked.add(accountId);
+    return error == null ? waitingFiles : throw error!;
+  }
 
   @override
   Stream<void> get archiveChanged => signal.stream;
@@ -82,9 +86,12 @@ void main() {
     Map<String, String> accounts = const {'anna': 'https://a.example'},
     FakePreferenceStore? preferences,
     FakePinnedDocumentsStore? pinned,
+    FakeInstance? instance,
+    FakeAppCache? cache,
   }) async {
     final container = testContainer(
-      instance: FakeInstance(),
+      instance: instance ?? FakeInstance(),
+      cache: cache,
       preferences: preferences,
       pinnedDocuments: pinned,
       store: FakeCredentialStore()
@@ -234,6 +241,84 @@ void main() {
     locations.error = PlatformException(code: 'failed');
     expect(await container.read(fileLocationsWaitingProvider)(), 0);
   });
+
+  testWidgets('the app lock counts the waiting files of every Account', (
+    tester,
+  ) async {
+    final container = await pump(
+      tester,
+      accounts: {'anna': 'https://a.example', 'ben': 'https://b.example'},
+    );
+    locations.waitingFiles = 2;
+    final waiting = container.read(fileLocationsWaitingProvider);
+    expect(await waiting(), 2);
+    expect(locations.asked, ['anna']);
+    expect(await waiting(everyAccount: true), 4);
+    expect(locations.asked, ['anna', 'anna', 'ben']);
+  });
+
+  testWidgets('locations that failed are published again on resume', (
+    tester,
+  ) async {
+    void resume() => [
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ].forEach(tester.binding.handleAppLifecycleStateChanged);
+
+    locations.error = PlatformException(code: 'failed');
+    await pump(tester);
+    final tries = locations.published.length;
+    locations.error = null;
+    resume();
+    await tester.pumpAndSettle();
+    expect(locations.published, hasLength(tries + 1));
+    expect(locations.published.last.locations, hasLength(1));
+    resume();
+    await tester.pumpAndSettle();
+    expect(locations.published, hasLength(tries + 1));
+  });
+
+  for (final (account, offline) in [
+    ('anna', false),
+    ('ben', false),
+    ('ben', true),
+  ]) {
+    testWidgets('a file changed in the Files app replaces the kept one '
+        '($account${offline ? ', offline' : ''})', (tester) async {
+      final instance = FakeInstance();
+      final old = Uint8List.fromList([1]);
+      final cache = FakeAppCache()
+        ..entries.addAll({'file/42': old, 'thumb/42': old, 'file/43': old});
+      final pinned = FakePinnedDocumentsStore();
+      await pinned.save(
+        PinnedDocument(documentId: 42, title: 'Bill', pinnedAt: DateTime(2024)),
+        fileBytes: old,
+        thumbnailBytes: old,
+      );
+      await pump(
+        tester,
+        accounts: {'anna': 'https://a.example', 'ben': 'https://b.example'},
+        pinned: pinned,
+        instance: instance,
+        cache: cache,
+      );
+      if (offline) instance.networkFailure = FakeNetworkFailure.unreachable;
+      locations.made = [
+        ArchiveChange(
+          accountId: account,
+          documentId: 42,
+          kind: ArchiveChangeKind.file,
+        ),
+      ];
+      locations.signal.add(null);
+      await tester.pumpAndSettle();
+      expect(pinned.entries.keys, [42]);
+      expect(pinned.files[42], offline ? isNull : isNot(old));
+      expect(pinned.files.containsKey(42), !offline);
+      expect(cache.entries['file/42'], isNot(old));
+      expect(cache.entries['file/43'], old);
+    });
+  }
 
   test('a location is written as FilesAccount in Swift reads it', () {
     final location = FileLocation(

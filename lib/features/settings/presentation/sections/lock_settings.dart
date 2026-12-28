@@ -24,9 +24,11 @@ class LockSettings extends ConsumerWidget {
     if (!on) {
       return lock.disable(authPrompt(l10n, reason: l10n.appLockDisableReason));
     }
-    // The lock takes the locations in the Files app away, and with them
-    // what was saved there and is not sent yet.
-    final waiting = await ref.read(fileLocationsWaitingProvider)();
+    // The lock takes the locations of every Account in the Files app away,
+    // and with them what was saved there and is not sent yet.
+    final waiting = await ref.read(fileLocationsWaitingProvider)(
+      everyAccount: true,
+    );
     if (waiting > 0) {
       if (!context.mounted) return;
       final confirmed = await showAppConfirmDialog(

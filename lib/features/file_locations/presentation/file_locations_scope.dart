@@ -16,6 +16,7 @@ import '../../chat/data/saved_chat.dart';
 import '../../documents/presentation/pinned_documents_controller.dart';
 import '../../documents_provider/data/archive_change_signal.dart';
 import '../../documents_provider/presentation/documents_provider_scope.dart';
+import '../data/changed_file_refresh.dart';
 import '../data/file_locations.dart';
 
 /// The locations the iOS Files app offers: one per Account, following
@@ -102,6 +103,9 @@ class FileLocationsScope extends ConsumerStatefulWidget {
 class _FileLocationsScopeState extends ConsumerState<FileLocationsScope> {
   late final AppLifecycleListener _lifecycle;
   late final StreamSubscription<void> _changes;
+  bool _started = false;
+
+  /// Null again after a publish that failed.
   FileLocationsState? _published;
 
   /// Publishes go out one after another, so the last one stays.
@@ -114,6 +118,8 @@ class _FileLocationsScopeState extends ConsumerState<FileLocationsScope> {
     _lifecycle = AppLifecycleListener(
       onResume: () {
         unawaited(_takeChanges());
+        // Publishes again when the last time failed.
+        if (_published == null) setState(() {});
         ref.read(fileLocationsChangedProvider)();
       },
     );
@@ -125,7 +131,7 @@ class _FileLocationsScopeState extends ConsumerState<FileLocationsScope> {
 
   /// Refreshes the views after changes made in the Files app. Those of
   /// another Account load anew when it becomes active; only what the device
-  /// keeps of its deleted Documents goes here.
+  /// keeps of its Documents is brought up to date here.
   Future<void> _takeChanges() async {
     final locations = ref.read(fileLocationsProvider);
     if (!locations.isSupported) return;
@@ -133,22 +139,18 @@ class _FileLocationsScopeState extends ConsumerState<FileLocationsScope> {
     try {
       final changes = await locations.takeChanges();
       if (!mounted) return;
-      final connection = ref.read(connectionControllerProvider).value;
       for (final change in changes) {
-        if (connection is Connected &&
-            connection.account.id == change.accountId) {
-          ref.read(archiveChangeHandlerProvider)(change);
-        } else if (change.kind == ArchiveChangeKind.deleted) {
-          final pins = ref.read(
-            pinnedDocumentsStoreForAccountProvider(change.accountId),
+        // They are not told again: one that fails stops no other.
+        try {
+          await _takeOver(change);
+        } on Object catch (error) {
+          await logger.warning(
+            'file-locations',
+            'Could not take over a change from the Files app',
+            detail: describeErrorForLog(error),
           );
-          final chats = ref.read(
-            chatHistoryStoreForAccountProvider(change.accountId),
-          );
-          await pins.remove(change.documentId);
-          await chats.delete(DocumentChatKey(change.documentId).id);
-          if (!mounted) return;
         }
+        if (!mounted) return;
       }
     } on Object catch (error) {
       await logger.warning(
@@ -156,6 +158,32 @@ class _FileLocationsScopeState extends ConsumerState<FileLocationsScope> {
         'Could not read the changes from the Files app',
         detail: describeErrorForLog(error),
       );
+    }
+  }
+
+  Future<void> _takeOver(ArchiveChange change) async {
+    final refresh = ref.read(changedFileRefreshProvider);
+    final handle = ref.read(archiveChangeHandlerProvider);
+    final connection = ref.read(connectionControllerProvider).value;
+    if (connection is! Connected) return;
+    final account = connection.accounts
+        .where((a) => a.id == change.accountId)
+        .firstOrNull;
+    if (account == null) return;
+    if (change.kind == ArchiveChangeKind.file) {
+      try {
+        await refresh(account, change.documentId);
+      } finally {
+        // Does nothing when another Account is active by now.
+        if (mounted) handle(change);
+      }
+    } else if (account.id == connection.account.id) {
+      handle(change);
+    } else if (change.kind == ArchiveChangeKind.deleted) {
+      final pins = ref.read(pinnedDocumentsStoreForAccountProvider(account.id));
+      final chats = ref.read(chatHistoryStoreForAccountProvider(account.id));
+      await pins.remove(change.documentId);
+      await chats.delete(DocumentChatKey(change.documentId).id);
     }
   }
 
@@ -173,6 +201,8 @@ class _FileLocationsScopeState extends ConsumerState<FileLocationsScope> {
       try {
         await locations.publish(state);
       } on Object catch (error) {
+        // Unless there is a newer one, it is published again on resume.
+        if (identical(_published, state)) _published = null;
         await logger.warning(
           'file-locations',
           'Could not update the locations in the Files app',
@@ -188,10 +218,10 @@ class _FileLocationsScopeState extends ConsumerState<FileLocationsScope> {
       fileLocationsStateProvider(AppLocalizations.of(context)),
     );
     if (state != null && state != _published) {
-      final first = _published == null;
       _published = state;
       _publish(state);
-      if (first) {
+      if (!_started) {
+        _started = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) unawaited(_takeChanges());
         });

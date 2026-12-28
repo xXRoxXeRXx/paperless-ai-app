@@ -74,9 +74,16 @@ enum FileLocations {
     let wanted = Set(accounts.map(\.id))
     for id in try store.ids() where !wanted.contains(id) { try store.delete(id) }
 
+    // One that fails keeps no other from being removed or added.
+    var failure: Error?
     let domains = try await NSFileProviderManager.domains()
     for domain in domains where !wanted.contains(domain.identifier.rawValue) {
-      try await NSFileProviderManager.remove(domain, mode: .removeAll)
+      do {
+        try await NSFileProviderManager.remove(domain, mode: .removeAll)
+      } catch {
+        failure = error
+        continue
+      }
       if let directory = FilesShared.directory(of: domain.identifier.rawValue) {
         try? FileManager.default.removeItem(at: directory)
       }
@@ -84,20 +91,33 @@ enum FileLocations {
 
     try? FilesShared.excludeFromBackup()
     for account in accounts {
-      let earlier = try store.read(account.id)
-      let account = account.keeping(earlier)
-      if account != earlier { try store.write(account) }
-      let existing = domains.first { $0.identifier.rawValue == account.id }
-      if existing?.displayName != account.name {
-        try await NSFileProviderManager.add(domain(account.id, account.name))
+      do {
+        try await publish(account, existing: domains, store)
+      } catch {
+        failure = error
       }
-      if account.account != earlier?.account, existing != nil {
-        try? await NSFileProviderManager(for: domain(account.id, account.name))?
-          .signalErrorResolved(NSFileProviderError(.notAuthenticated))
-      }
-      // What others changed on the Instance shows up at the latest here.
-      try? await signal(account.id)
     }
+    if let failure { throw failure }
+  }
+
+  @available(iOS 16.0, *)
+  private static func publish(
+    _ published: FilesAccount, existing domains: [NSFileProviderDomain],
+    _ store: FilesAccountStore
+  ) async throws {
+    let earlier = try store.read(published.id)
+    let account = published.keeping(earlier)
+    if account != earlier { try store.write(account) }
+    let existing = domains.first { $0.identifier.rawValue == account.id }
+    if existing?.displayName != account.name {
+      try await NSFileProviderManager.add(domain(account.id, account.name))
+    }
+    if account.account != earlier?.account, existing != nil {
+      try? await NSFileProviderManager(for: domain(account.id, account.name))?
+        .signalErrorResolved(NSFileProviderError(.notAuthenticated))
+    }
+    // What others changed on the Instance shows up at the latest here.
+    try? await signal(account.id)
   }
 
   /// Something changed in the archive of the Account `id`: the system asks

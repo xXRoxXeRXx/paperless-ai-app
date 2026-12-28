@@ -178,6 +178,16 @@ final class PaperlessNgxAPI: ArchiveAPI {
     return "\(original ?? "")/\(archive ?? "")"
   }
 
+  func isOwn(_ revision: String, after before: String?, _ checksums: Checksums) -> Bool {
+    let original = revision.prefix { $0 != "/" }.lowercased()
+    return revision == before || original == checksums.sha256 || original == checksums.md5
+  }
+
+  func isStored(_ checksums: Checksums, in id: Int) async throws -> Bool {
+    guard let revision = try await revision(of: id) else { return false }
+    return isOwn(revision, after: nil, checksums)
+  }
+
   func rename(_ id: Int, title: String) async throws {
     try await change("PATCH", "/api/documents/\(id)/", ["title": title])
   }
@@ -227,7 +237,7 @@ final class PaperlessNgxAPI: ArchiveAPI {
     guard let tasks = json as? [Any] ?? (json as? [String: Any])?["results"] as? [Any] else {
       throw ArchiveError.notAnInstance
     }
-    return tasks.first.map(Self.state) ?? .running
+    return tasks.first.map(Self.state) ?? .unknown
   }
 
   /// The same reading of a task as paperless_ngx_upload_json.dart.

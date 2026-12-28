@@ -67,6 +67,9 @@ func fileProviderError(_ error: Error, for identifier: NSFileProviderItemIdentif
   case ArchiveError.unreachable, is KeychainError:
     // The Keychain is closed until the device was unlocked once.
     return NSFileProviderError(.serverUnreachable)
+  case ArchiveError.listChanged:
+    // The system lists the folder anew.
+    return NSFileProviderError(.pageExpired)
   case ArchiveError.notFound:
     if let identifier { return NSError.fileProviderErrorForNonExistentItem(withIdentifier: identifier) }
     return NSFileProviderError(.noSuchItem)

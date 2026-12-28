@@ -16,8 +16,19 @@ enum ArchiveError: Error, Equatable {
   case refused(status: Int)
   /// The Instance does not take the file.
   case fileRefused
+  /// The list became shorter while it was read page by page.
+  case listChanged
   /// Plain HTTP (ADR 0012), or a URL or certificate that cannot be used.
   case unsupportedConnection
+
+  /// Whether the Instance answered that it does not do this, so that trying
+  /// the same again is of no use.
+  var isRefusal: Bool {
+    switch self {
+    case .forbidden, .notFound, .refused, .fileRefused: return true
+    default: return false
+    }
+  }
 
   init(status: Int) {
     switch status {

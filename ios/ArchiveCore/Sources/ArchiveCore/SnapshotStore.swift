@@ -18,36 +18,35 @@ actor SnapshotStore {
     var epoch = UUID().uuidString
     var generation = 0
     var folders: [String: [String: String]] = [:]
+    /// The state before, by which the system asks again when it did not get
+    /// the last changes.
+    var earlier: Earlier?
     /// Which entry has a name in a folder, by the checksum of the name.
     var names: [String: [String: String]] = [:]
+  }
+
+  private struct Earlier: Codable, Equatable {
+    let generation: Int
+    var folders: [String: [String: String]]
   }
 
   /// The pinned Documents are listed like a folder of their own.
   private static let pinned = "pinned"
 
-  private let file: URL?
-  private var contents: Contents
-
-  /// `Contents.names` the other way round.
-  private var owned: [String: [String: String]]
+  private let stored: StoredContents<Contents>
 
   /// Without a `file`, it lasts as long as the store.
-  init(file: URL?) {
-    self.file = file
-    contents = JSONFile.read(file) ?? Contents()
-    owned = contents.names.mapValues { names in
-      Dictionary(names.map { ($0.value, $0.key) }, uniquingKeysWith: { first, _ in first })
-    }
-  }
+  init(file: URL?) { stored = StoredContents(file: file, empty: Contents()) }
 
   /// `entries` of `folder` with a name no other entry there has. The system
   /// would rename one of two equal names itself, whatever their case. The
   /// first one seen keeps its name, others get their id.
   func unique(_ entries: [ArchiveEntry], in folder: FolderId) -> [ArchiveEntry] {
     let key = folder.rawValue
-    var names = contents.names[key] ?? [:]
-    var owned = self.owned[key] ?? [:]
-    let before = names
+    let before = stored.value.names[key] ?? [:]
+    var names = before
+    var owned = Dictionary(
+      names.map { ($0.value, $0.key) }, uniquingKeysWith: { first, _ in first })
     let result = entries.map { entry -> ArchiveEntry in
       let id = entry.id.rawValue
       let name = SHA256.hash(data: Data(entry.name.lowercased().utf8)).prefix(9)
@@ -65,103 +64,152 @@ actor SnapshotStore {
       owned[id] = name
       return entry
     }
-    guard names != before else { return result }
-    contents.names[key] = names
-    self.owned[key] = owned
-    save()
+    if names != before { stored.value.names[key] = names }
     return result
   }
 
   /// Frees the names of entries that are not in `folder` any more.
-  private func freeNames(_ folder: String, except ids: Dictionary<String, String>.Keys) {
-    contents.names[folder] = contents.names[folder]?.filter { ids.contains($0.value) }
-    owned[folder] = owned[folder]?.filter { ids.contains($0.key) }
+  private static func freeNames(
+    _ folder: String, _ versions: [String: String], in contents: inout Contents
+  ) {
+    contents.names[folder] = contents.names[folder]?.filter { versions[$0.value] != nil }
   }
 
-  /// Names the state the system was last told.
-  var anchor: String { "\(contents.epoch)/\(contents.generation)" }
+  /// Names the state the system was last told; nil while that cannot be
+  /// read.
+  var anchor: String? { stored.isReadable ? Self.anchor(stored.value) : nil }
+
+  private static func anchor(_ contents: Contents, _ generation: Int? = nil) -> String {
+    "\(contents.epoch)/\(generation ?? contents.generation)"
+  }
 
   /// The folders the system has listed, in a fixed order.
   var knownFolders: [FolderId] {
-    contents.folders.keys.sorted().compactMap(FolderId.init(rawValue:))
+    stored.value.folders.keys.sorted().compactMap(FolderId.init(rawValue:))
   }
 
   /// `folder` was listed to its end, with the `versions` of its entries.
   func listed(_ folder: FolderId, versions: [String: String]) {
+    var contents = stored.value
     contents.folders[folder.rawValue] = versions
-    freeNames(folder.rawValue, except: versions.keys)
-    save()
+    contents.earlier?.folders[folder.rawValue] = versions
+    Self.freeNames(folder.rawValue, versions, in: &contents)
+    stored.value = contents
   }
 
   /// The system keeps exactly these folders now; the others need not be
   /// listed again. One it has not listed here is found changed as a whole.
   func materialized(_ folders: Set<FolderId>) {
-    var kept = contents.folders.filter { key, _ in
-      key == Self.pinned || FolderId(rawValue: key).map(folders.contains) == true
+    func kept(_ known: [String: [String: String]]) -> [String: [String: String]] {
+      var kept = known.filter { key, _ in
+        key == Self.pinned || FolderId(rawValue: key).map(folders.contains) == true
+      }
+      for folder in folders where kept[folder.rawValue] == nil { kept[folder.rawValue] = [:] }
+      return kept
     }
-    for folder in folders where kept[folder.rawValue] == nil { kept[folder.rawValue] = [:] }
-    guard kept != contents.folders else { return }
-    contents.folders = kept
-    save()
+    var contents = stored.value
+    contents.folders = kept(contents.folders)
+    if let earlier = contents.earlier { contents.earlier?.folders = kept(earlier.folders) }
+    if contents.folders != stored.value.folders || contents.earlier != stored.value.earlier {
+      stored.value = contents
+    }
   }
 
   /// Lists every known folder and the pinned Documents again and tells what
-  /// is different since `anchor`; nil when `anchor` is not the last one. On
-  /// an error nothing is taken over, so the next try finds the same changes.
+  /// is different since `anchor`; nil when `anchor` is neither the last one
+  /// nor the one before, which the system uses again when an answer did not
+  /// reach it. On an error nothing is taken over, so the next try finds the
+  /// same changes.
   func changes(since anchor: String, _ browser: ArchiveBrowser) async throws -> ArchiveChanges? {
-    guard anchor == self.anchor else { return nil }
-    let before = contents.folders
+    // An anchor that only cannot be checked now is still valid.
+    guard stored.isReadable else { throw ArchiveError.unreachable }
+    let known = stored.value
+    let base: Earlier
+    if anchor == Self.anchor(known) {
+      base = Earlier(generation: known.generation, folders: known.folders)
+    } else if let earlier = known.earlier, anchor == Self.anchor(known, earlier.generation) {
+      base = earlier
+    } else {
+      return nil
+    }
+    let before = base.folders
     var after: [String: [String: String]] = [:]
     var changes = ArchiveChanges()
     var updated: Set<EntryId> = []
 
-    func take(_ entries: [ArchiveEntry], _ key: String, _ versions: inout [String: String]) {
-      for entry in entries {
-        let id = entry.id.rawValue
-        versions[id] = entry.version
-        if before[key]?[id] != entry.version, updated.insert(entry.id).inserted {
-          changes.updated.append(entry)
-        }
+    func take(_ entries: [ArchiveEntry], _ key: String) {
+      after[key] = Dictionary(
+        entries.map { ($0.id.rawValue, $0.version) }, uniquingKeysWith: { $1 })
+      for entry in entries
+      where before[key]?[entry.id.rawValue] != entry.version && updated.insert(entry.id).inserted {
+        changes.updated.append(entry)
       }
     }
 
     for folder in knownFolders {
-      var versions: [String: String] = [:]
-      var cursor: String?
+      let key = folder.rawValue
       do {
-        repeat {
-          try Task.checkCancellation()
-          let page = try await browser.page(of: folder, cursor: cursor)
-          take(page.entries, folder.rawValue, &versions)
-          cursor = page.next
-        } while cursor != nil
+        take(try await Self.entries(of: folder, browser), key)
       } catch ArchiveError.notFound {
         // The folder is gone, and with it all it held.
-        continue
+      } catch let error as ArchiveError where error.isRefusal || error == .listChanged {
+        // Only this folder cannot be listed: it stays as it was told.
+        after[key] = before[key] ?? known.folders[key]
       }
-      after[folder.rawValue] = versions
     }
-    var versions: [String: String] = [:]
-    take(try await browser.pinnedEntries(), Self.pinned, &versions)
-    if !versions.isEmpty { after[Self.pinned] = versions }
+    let pinned = try await browser.pinnedEntries()
+    if !pinned.isEmpty { take(pinned, Self.pinned) }
 
+    var contents = stored.value
     // A folder listed for the first time meanwhile stays as it was told.
-    for (key, listed) in contents.folders where before[key] == nil { after[key] = listed }
+    for (key, listed) in contents.folders where known.folders[key] == nil { after[key] = listed }
 
-    let left = Set(after.values.flatMap(\.keys))
-    changes.deleted = Set(before.values.flatMap(\.keys)).subtracting(left)
-      .sorted().compactMap(EntryId.init(rawValue:))
+    var deleted: Set<String> = []
+    func findDeleted() {
+      deleted = Set(before.values.flatMap(\.keys)).subtracting(after.values.flatMap(\.keys))
+    }
+    findDeleted()
+    // A folder that is not in its list any more takes along what it held,
+    // also when the Instance only refuses to list it.
+    let gone = after.keys.filter(deleted.contains)
+    if !gone.isEmpty {
+      gone.forEach { after[$0] = nil }
+      findDeleted()
+    }
+    changes.deleted = deleted.sorted().compactMap(EntryId.init(rawValue:))
     if after != contents.folders {
+      contents.earlier = base
       contents.folders = after
       contents.generation += 1
       for (folder, versions) in after where folder != Self.pinned {
-        freeNames(folder, except: versions.keys)
+        Self.freeNames(folder, versions, in: &contents)
       }
-      save()
+      stored.value = contents
     }
-    changes.anchor = self.anchor
+    changes.anchor = Self.anchor(contents)
     return changes
   }
 
-  private func save() { JSONFile.write(contents, to: file) }
+  /// Every entry of `folder`; read again when the list became shorter
+  /// meanwhile.
+  private static func entries(of folder: FolderId, _ browser: ArchiveBrowser) async throws
+    -> [ArchiveEntry]
+  {
+    var tries = 0
+    while true {
+      do {
+        var entries: [ArchiveEntry] = []
+        var cursor: String?
+        repeat {
+          try Task.checkCancellation()
+          let page = try await browser.page(of: folder, cursor: cursor)
+          entries += page.entries
+          cursor = page.next
+        } while cursor != nil
+        return entries
+      } catch ArchiveError.listChanged where tries < 2 {
+        tries += 1
+      }
+    }
+  }
 }

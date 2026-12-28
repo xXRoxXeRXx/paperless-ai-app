@@ -10,6 +10,7 @@ final class ArchiveWriterTests: XCTestCase {
     hasLibraries: true, libraries: [.init(id: 3, name: "Home"), .init(id: 4, name: "Work")],
     uploads: true, edits: true, deletes: true, storesVersions: true, writableLibraries: [3],
     uploadLibrary: 3)
+  private let shown = EntryId.document(42, in: .allDocuments)
   private let ngxRights = FilesAccount.Rights(
     uploads: true, edits: true, deletes: true, storesVersions: true)
 
@@ -114,13 +115,13 @@ final class ArchiveWriterTests: XCTestCase {
       return document(#""library_id":3,"current_version":\#(version)"#)
     }
     let log = WriteLog(file: nil)
-    await log.setRevision("1", of: 42)
+    await log.setRevision("1", of: shown)
     let writer = try self.writer(log: log)
     let entry = try await writer.browser.entry(.document(42, in: .allDocuments))
     let stored = try await writer.replace(entry, with: file)
     XCTAssertTrue(stored)
     XCTAssertEqual(sent("POST").map(\.path), ["/api/documents/42/versions"])
-    let revision = await log.revision(of: 42)
+    let revision = await log.revision(of: shown)
     XCTAssertEqual(revision, "2")
   }
 
@@ -131,7 +132,7 @@ final class ArchiveWriterTests: XCTestCase {
         : document(#""library_id":3,"current_version":5"#)
     }
     let log = WriteLog(file: nil)
-    await log.setRevision("1", of: 42)
+    await log.setRevision("1", of: shown)
     let writer = try self.writer(log: log)
     let entry = try await writer.browser.entry(.document(42, in: .allDocuments))
     let stored = try await writer.replace(entry, with: file)
@@ -139,9 +140,69 @@ final class ArchiveWriterTests: XCTestCase {
     XCTAssertEqual(sent("POST").map(\.path), ["/api/documents/upload"])
   }
 
-  func testAVersionWhoseAnswerWasLostIsNotStoredTwice() async throws {
+  /// The system keeps a file for each folder a Document is shown in.
+  func testAFileOfAnUnknownRevisionOverwritesNothing() async throws {
+    StubInstance.answer { [unowned self] request in
+      request.httpMethod == "POST"
+        ? .json(#"{"results":[{"status":"stored","documentId":43}]}"#)
+        : document(#""library_id":3,"current_version":5"#)
+    }
+    let log = WriteLog(file: nil)
+    await log.setRevision("5", of: .document(42, in: FolderId(.tag, id: 7)))
+    let writer = try self.writer(log: log)
+    let entry = try await writer.browser.entry(shown)
+    let stored = try await writer.replace(entry, with: file)
+    XCTAssertFalse(stored)
+    XCTAssertEqual(sent("POST").map(\.path), ["/api/documents/upload"])
+  }
+
+  func testAChangeIsKeptWhenTheDocumentTakesNoNewFile() async throws {
+    for status in [400, 403, 404, 409] {
+      StubInstance.answer { [unowned self] request in
+        if request.path.hasSuffix("/versions") { return .json("{}", status: status) }
+        return request.httpMethod == "POST"
+          ? .json(#"{"results":[{"status":"stored","documentId":43}]}"#)
+          : document(#""library_id":3,"current_version":1"#)
+      }
+      let log = WriteLog(file: nil)
+      await log.setRevision("1", of: shown)
+      let writer = try self.writer(log: log)
+      let entry = try await writer.browser.entry(shown)
+      let stored = try await writer.replace(entry, with: file)
+      XCTAssertFalse(stored, "\(status)")
+      XCTAssertEqual(
+        sent("POST").map(\.path), ["/api/documents/42/versions", "/api/documents/upload"])
+    }
+  }
+
+  func testAVersionOfSomeoneElseIsNotTakenForOurs() async throws {
     var version = 1
     StubInstance.answer { [unowned self] request in
+      if request.path.hasSuffix("/lookup") { return .json("{}") }
+      if request.path.hasSuffix("/versions") {
+        version += 1
+        throw URLError(.timedOut)
+      }
+      return request.httpMethod == "POST"
+        ? .json(#"{"results":[{"status":"stored","documentId":43}]}"#)
+        : document(#""library_id":3,"current_version":\#(version)"#)
+    }
+    let log = WriteLog(file: nil)
+    await log.setRevision("1", of: shown)
+    let writer = try self.writer(log: log)
+    let entry = try await writer.browser.entry(shown)
+    let lost = await failure { _ = try await writer.replace(entry, with: file) }
+    XCTAssertEqual(lost, .unreachable)
+    let stored = try await writer.replace(entry, with: file)
+    XCTAssertFalse(stored)
+    XCTAssertEqual(sent("POST").last?.path, "/api/documents/upload")
+  }
+
+  func testAVersionWhoseAnswerWasLostIsNotStoredTwice() async throws {
+    var version = 1
+    let ours = sha256
+    StubInstance.answer { [unowned self] request in
+      if request.path.hasSuffix("/lookup") { return .json(#"{"\#(ours)":42}"#) }
       if request.httpMethod == "POST" {
         version += 1
         throw URLError(.timedOut)
@@ -149,14 +210,14 @@ final class ArchiveWriterTests: XCTestCase {
       return document(#""library_id":3,"current_version":\#(version)"#)
     }
     let log = WriteLog(file: nil)
-    await log.setRevision("1", of: 42)
+    await log.setRevision("1", of: shown)
     let writer = try self.writer(log: log)
     let entry = try await writer.browser.entry(.document(42, in: .allDocuments))
     let lost = await failure { _ = try await writer.replace(entry, with: file) }
     XCTAssertEqual(lost, .unreachable)
     let stored = try await writer.replace(entry, with: file)
     XCTAssertTrue(stored)
-    XCTAssertEqual(sent("POST").count, 1)
+    XCTAssertEqual(sent("POST").filter { $0.path.hasSuffix("/versions") }.count, 1)
   }
 
   func testRenamingChangesTheTitle() async throws {
@@ -213,6 +274,28 @@ final class ArchiveWriterTests: XCTestCase {
     XCTAssertEqual(sent("POST").count, 1)
   }
 
+  func testATaskTheInstanceDoesNotShowIsGivenUp() async throws {
+    var tasks = StubInstance.Answer.json("[]")
+    for hidden in [tasks, .json("{}", status: 403)] {
+      tasks = hidden
+      StubInstance.answer { request in
+        switch request.path {
+        case "/api/documents/post_document/": return .json(#""uuid""#)
+        case "/api/tasks/": return tasks
+        default: return .json(#"{"results":[],"next":null}"#)
+        }
+      }
+      let writer = try self.writer(.paperlessNgx)
+      for sentSoFar in 1...2 {
+        let error = await failure {
+          _ = try await writer.add(file, name: "a.pdf", to: .allDocuments, item: "t")
+        }
+        XCTAssertEqual(error, .unreachable)
+        XCTAssertEqual(sent("POST").count, sentSoFar)
+      }
+    }
+  }
+
   func testAFileTheArchiveHasIsNotSent() async throws {
     let wanted = sha256
     StubInstance.answer { [unowned self] request in
@@ -247,6 +330,25 @@ final class ArchiveWriterTests: XCTestCase {
   }
 
   // MARK: Leftovers
+
+  func testAFileThatCannotBeReadIsNotReplaced() throws {
+    let place = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: place) }
+    // A directory exists, but cannot be read as a file.
+    try FileManager.default.createDirectory(at: place, withIntermediateDirectories: false)
+    let contents = StoredContents(file: place, empty: [String]())
+    XCTAssertFalse(contents.isReadable)
+    contents.value = ["lost"]
+    XCTAssertEqual(contents.value, [])
+    try FileManager.default.removeItem(at: place)
+    JSONFile.write(["kept"], to: place)
+    XCTAssertEqual(contents.value, ["kept"])
+    // One that is missing is made.
+    try FileManager.default.removeItem(at: place)
+    let new = StoredContents(file: place, empty: [String]())
+    new.value = ["new"]
+    XCTAssertEqual(try JSONFile.read(place), ["new"])
+  }
 
   func testChangesForTheAppAreTakenOnce() {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

@@ -110,7 +110,8 @@ final class WorkingSetEnumerator: NSObject, NSFileProviderEnumerator {
 
   func currentSyncAnchor(completionHandler: @escaping (NSFileProviderSyncAnchor?) -> Void) {
     Task {
-      completionHandler(NSFileProviderSyncAnchor(Data(await session.snapshots.anchor.utf8)))
+      let anchor = await session.snapshots.anchor
+      completionHandler(anchor.map { NSFileProviderSyncAnchor(Data($0.utf8)) })
     }
   }
 

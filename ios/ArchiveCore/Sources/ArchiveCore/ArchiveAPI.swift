@@ -63,8 +63,8 @@ struct SavedView: Equatable {
 
 /// What became of a file sent to the Instance.
 enum SentFile: Equatable {
-  /// It is this Document, new or not.
-  case document(Int)
+  /// It is this Document, which may have had the file before.
+  case document(Int, isNew: Bool)
   /// This task stores it.
   case task(String)
   /// Passed on; the Instance does not say where to.
@@ -73,6 +73,8 @@ enum SentFile: Equatable {
 
 enum TaskState: Equatable {
   case running
+  /// The Instance does not list the task (any more).
+  case unknown
   case stored(Int?)
   /// The file is one this Document already has.
   case duplicate(Int?)
@@ -106,6 +108,11 @@ protocol ArchiveAPI: AnyObject {
   /// Names the current file of a Document; nil when the Instance does not
   /// tell.
   func revision(of id: Int) async throws -> String?
+  /// Whether `revision` can only be the one that a file with `checksums`
+  /// got when it replaced the revision `before`, or `before` itself.
+  func isOwn(_ revision: String, after before: String?, _ checksums: Checksums) -> Bool
+  /// Whether the Document `id` has got the file with `checksums`.
+  func isStored(_ checksums: Checksums, in id: Int) async throws -> Bool
   func rename(_ id: Int, title: String) async throws
   /// Deletes the Document as the app does.
   func delete(_ id: Int) async throws

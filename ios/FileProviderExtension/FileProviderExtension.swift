@@ -55,7 +55,7 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension {
         ) {
           progress.addChild($0, withPendingUnitCount: 99)
         }
-        if entry.canWrite { await session.log.setRevision(revision, of: document) }
+        if entry.canWrite { await session.log.setRevision(revision, of: id) }
         // An app waiting for the file may hang on an unfinished progress.
         progress.completedUnitCount = 100
         completionHandler(file, FileProviderItem(entry), nil)
@@ -126,7 +126,21 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension {
       do {
         guard let id = EntryId(item.itemIdentifier) else { throw ArchiveError.notFound }
         let writer = try session.writer()
-        var entry = try await writer.browser.entry(id)
+        var entry: ArchiveEntry
+        do {
+          entry = try await writer.browser.entry(id)
+        } catch ArchiveError.notFound {
+          // Deleted on the Instance meanwhile: a changed file is kept as a
+          // new Document before the system drops it.
+          if case .document(let document, _) = id, changedFields.contains(.contents),
+            let newContents
+          {
+            _ = try await writer.add(
+              newContents, name: item.filename, to: .allDocuments, item: id.rawValue)
+            await session.changed(document, .added)
+          }
+          throw ArchiveError.notFound
+        }
         var fetchAgain = false
         if case .document(let document, _) = id {
           if changedFields.contains(.contents), let newContents {
