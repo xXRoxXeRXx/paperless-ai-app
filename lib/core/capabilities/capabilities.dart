@@ -623,8 +623,8 @@ class Capabilities {
   /// Whether splitting may move the original to the Trash: deleting the
   /// Document is allowed ([canDeleteDocument]). On Paperless-ngx only its
   /// owner may, which the Instance tells by refusing.
-  bool canTrashSplitOriginal({int? libraryId}) =>
-      canDeleteDocument(libraryId: libraryId);
+  bool canTrashSplitOriginal({int? libraryId, required bool? userCanChange}) =>
+      canDeleteDocument(libraryId: libraryId, userCanChange: userCanChange);
 
   /// Whether the Document list offers Merge at all: on Paperless-AI the
   /// Built-in Archive of 4.8.2+ with the `write` scope and some Library
@@ -657,11 +657,17 @@ class Capabilities {
         : MergeBlocker.notAllowed;
   }
 
-  /// Whether merging may move the originals, belonging to [libraryId], to
-  /// the Trash ([canDeleteDocument]). On Paperless-ngx only the owner of
-  /// all may, which the Instance tells by refusing.
-  bool canTrashMergedOriginals({int? libraryId}) =>
-      canDeleteDocument(libraryId: libraryId);
+  /// Whether merging may move the [originals] to the Trash: deleting each
+  /// of them is allowed ([canDeleteDocument]). On Paperless-ngx only the
+  /// owner of all may, which the Instance tells by refusing.
+  bool canTrashMergedOriginals(
+    Iterable<({int? libraryId, bool? userCanChange})> originals,
+  ) => originals.every(
+    (o) => canDeleteDocument(
+      libraryId: o.libraryId,
+      userCanChange: o.userCanChange,
+    ),
+  );
 
   /// Whether merging takes a title for the new Document: Paperless-AI.
   /// Paperless-ngx names it itself.
@@ -711,15 +717,22 @@ class Capabilities {
   /// Needs the `delete` scope; in the Built-in Archive with Libraries,
   /// the user must also have write access (`editor`, `owner`, or admin)
   /// to that Library.
-  bool canDeleteDocument({int? libraryId}) =>
-      canDelete && _hasLibraryAccess(uploadLibraries, libraryId);
+  ///
+  /// [userCanChange] is the Document's own permission, as in
+  /// [canEditDocument]; null counts as allowed. It is required so that no
+  /// caller leaves it out unnoticed. On Paperless-ngx only the owner may
+  /// delete, which the Instance tells by refusing.
+  bool canDeleteDocument({int? libraryId, required bool? userCanChange}) =>
+      canDelete &&
+      (userCanChange ?? true) &&
+      _hasLibraryAccess(uploadLibraries, libraryId);
 
   /// Whether the Document belonging to [libraryId] can be selected in the
   /// Document list: at least one action on several Documents may take it,
   /// see [canDownloadZip], [canDeleteDocument] and [canBulkEditDocument].
-  bool canSelectDocument({int? libraryId, bool? userCanChange}) =>
+  bool canSelectDocument({int? libraryId, required bool? userCanChange}) =>
       canDownloadZip ||
-      canDeleteDocument(libraryId: libraryId) ||
+      canDeleteDocument(libraryId: libraryId, userCanChange: userCanChange) ||
       canBulkEditDocument(libraryId: libraryId, userCanChange: userCanChange);
 
   /// Whether the user may restore a trashed Document belonging to [libraryId].

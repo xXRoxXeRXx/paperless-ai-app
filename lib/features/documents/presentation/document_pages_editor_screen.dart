@@ -322,7 +322,11 @@ class _DocumentPagesEditorScreenState
       builder: (context) => _SplitSheet(
         count: parts.length,
         canTrash:
-            caps?.canTrashSplitOriginal(libraryId: detail?.libraryId) ?? false,
+            caps?.canTrashSplitOriginal(
+              libraryId: detail?.libraryId,
+              userCanChange: detail?.userCanChange,
+            ) ??
+            false,
         onSplit: (choice) => trash = choice,
       ),
     );

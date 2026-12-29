@@ -851,8 +851,15 @@ void main() {
 
       final caps = await capabilitiesOnStart(makeContainer());
 
-      expect(caps!.canSelectDocument(libraryId: 1), isTrue); // editor
-      expect(caps.canSelectDocument(libraryId: 3), isFalse); // viewer
+      // Editor, then viewer.
+      expect(
+        caps!.canSelectDocument(libraryId: 1, userCanChange: null),
+        isTrue,
+      );
+      expect(
+        caps.canSelectDocument(libraryId: 3, userCanChange: null),
+        isFalse,
+      );
     });
 
     test('is allowed by deleting or editing alone', () async {
@@ -866,7 +873,11 @@ void main() {
 
         final caps = await capabilitiesOnStart(makeContainer());
 
-        expect(caps!.canSelectDocument(libraryId: 1), allowed, reason: scope);
+        expect(
+          caps!.canSelectDocument(libraryId: 1, userCanChange: null),
+          allowed,
+          reason: scope,
+        );
       }
     });
 
@@ -876,7 +887,10 @@ void main() {
 
       final caps = await capabilitiesOnStart(makeContainer());
 
-      expect(caps!.canSelectDocument(libraryId: 3), isTrue);
+      expect(
+        caps!.canSelectDocument(libraryId: 3, userCanChange: null),
+        isTrue,
+      );
     });
   });
 

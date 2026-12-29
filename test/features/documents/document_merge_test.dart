@@ -477,6 +477,26 @@ void main() {
       expect(ngx.merges.single.documents, unorderedEquals([1, 2]));
     });
 
+    // Whichever comes first in the list.
+    for (final locked in [0, 1]) {
+      testWidgets('an original the user may not change (${locked + 1} of 2) '
+          'merges without the Trash option', (tester) async {
+        final ngx = ngxInstance();
+        ngx.documents[locked].userCanChange = false;
+        await _select(tester, ['Letter', 'Appendix'], ngx: ngx);
+        await _openSheet(tester);
+
+        expect(find.text('Merge 2 documents?'), findsOneWidget);
+        expect(find.text('Move the originals to the trash'), findsNothing);
+        await tester.tap(find.widgetWithText(FilledButton, 'Merge'));
+        await _pumpFor(tester, const Duration(seconds: 1));
+
+        expect(ngx.merges.single.deleteOriginals, isFalse);
+        ngx.finishTask('merge-1');
+        await _pumpFor(tester, const Duration(seconds: 6));
+      });
+    }
+
     testWidgets('trashing Documents of others is refused clearly', (
       tester,
     ) async {

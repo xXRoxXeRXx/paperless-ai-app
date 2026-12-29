@@ -171,10 +171,23 @@ void main() {
       );
     });
 
+    test('the original goes to the Trash only when the user may change it', () {
+      expect(_ngx().canTrashSplitOriginal(userCanChange: true), isTrue);
+      expect(_ngx().canTrashSplitOriginal(userCanChange: false), isFalse);
+      expect(_ngx().canTrashSplitOriginal(userCanChange: null), isTrue);
+    });
+
     test('the original goes to the Trash only with the right to delete', () {
-      expect(_paperlessAi().canTrashSplitOriginal(), isTrue);
-      expect(_paperlessAi(canDelete: false).canTrashSplitOriginal(), isFalse);
-      expect(_ngx(canDelete: false).canTrashSplitOriginal(), isFalse);
+      expect(_paperlessAi().canTrashSplitOriginal(userCanChange: null), isTrue);
+      expect(
+        _paperlessAi(canDelete: false)
+            .canTrashSplitOriginal(userCanChange: null),
+        isFalse,
+      );
+      expect(
+        _ngx(canDelete: false).canTrashSplitOriginal(userCanChange: null),
+        isFalse,
+      );
     });
   });
 
@@ -269,11 +282,31 @@ void main() {
       );
     });
 
+    test('the originals go to the Trash only when the user may change each '
+        'of them', () {
+      const yes = (libraryId: null, userCanChange: true);
+      const no = (libraryId: null, userCanChange: false);
+      const unknown = (libraryId: null, userCanChange: null);
+      expect(_ngx().canTrashMergedOriginals(const [yes, unknown]), isTrue);
+      expect(_ngx().canTrashMergedOriginals(const [no, yes]), isFalse);
+      expect(_ngx().canTrashMergedOriginals(const [yes, no]), isFalse);
+    });
+
     test('the originals go to the Trash only with the right to delete', () {
-      expect(_paperlessAi().canTrashMergedOriginals(), isTrue);
-      expect(_ngx().canTrashMergedOriginals(), isTrue);
-      expect(_paperlessAi(canDelete: false).canTrashMergedOriginals(), isFalse);
-      expect(_ngx(canDelete: false).canTrashMergedOriginals(), isFalse);
+      const originals = [
+        (libraryId: null, userCanChange: null),
+        (libraryId: null, userCanChange: null),
+      ];
+      expect(_paperlessAi().canTrashMergedOriginals(originals), isTrue);
+      expect(_ngx().canTrashMergedOriginals(originals), isTrue);
+      expect(
+        _paperlessAi(canDelete: false).canTrashMergedOriginals(originals),
+        isFalse,
+      );
+      expect(
+        _ngx(canDelete: false).canTrashMergedOriginals(originals),
+        isFalse,
+      );
     });
   });
 }

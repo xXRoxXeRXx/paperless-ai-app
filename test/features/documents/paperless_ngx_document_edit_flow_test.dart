@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
@@ -77,15 +78,16 @@ void main() {
     );
   });
 
-  testWidgets('a Document the user may not change offers no editing', (
-    tester,
-  ) async {
-    await _openDocument(tester, _instance(), 'Shared with me');
-    await _openMenu(tester);
+  testWidgets(
+    'a Document the user may not change offers no editing or deleting',
+    (tester) async {
+      await _openDocument(tester, _instance(), 'Shared with me');
+      await _openMenu(tester);
 
-    expect(find.text('Edit details'), findsNothing);
-    expect(find.text('Delete'), findsOneWidget);
-  });
+      expect(find.text('Edit details'), findsNothing);
+      expect(find.text('Delete'), findsNothing);
+    },
+  );
 
   testWidgets('without change_document no Document can be edited', (
     tester,
@@ -128,6 +130,61 @@ void main() {
     expect(ngx.trashed.single.id, 1);
     expect(find.text('Power bill'), findsNothing);
     expect(find.text('Document deleted.'), findsOneWidget);
+  });
+
+  testWidgets('a Document the user may not change offers no Delete in the '
+      'list, by swipe or to screen readers', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final ngx = _instance();
+    await _openDocuments(tester, ngx);
+
+    bool offersDelete(String title) {
+      final id = CustomSemanticsAction.getIdentifier(
+        const CustomSemanticsAction(label: 'Delete'),
+      );
+      return find.semantics
+          .byPredicate(
+            (node) =>
+                node.label.contains(title) &&
+                (node.getSemanticsData().customSemanticsActionIds?.contains(
+                      id,
+                    ) ??
+                    false),
+          )
+          .evaluate()
+          .isNotEmpty;
+    }
+
+    expect(offersDelete('Power bill'), isTrue);
+    expect(offersDelete('Shared with me'), isFalse);
+
+    await tester.drag(find.text('Shared with me'), const Offset(-400, 0));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Delete'), findsNothing);
+    expect(find.text('Shared with me'), findsOneWidget);
+    expect(ngx.requests.where((r) => r.method == 'DELETE'), isEmpty);
+    semantics.dispose();
+  });
+
+  testWidgets('a selected Document the user may not change disables Delete', (
+    tester,
+  ) async {
+    await _openDocuments(tester, _instance());
+    VoidCallback? onDelete() => tester
+        .widget<IconButton>(
+          find.widgetWithIcon(IconButton, Icons.delete_outline),
+        )
+        .onPressed;
+
+    await tester.longPress(find.text('Power bill'));
+    await tester.pumpAndSettle();
+    expect(onDelete(), isNotNull);
+
+    await tester.tap(find.text('Shared with me'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 selected'), findsOneWidget);
+    expect(onDelete(), isNull);
   });
 
   testWidgets('a Document the user may not delete says so', (tester) async {

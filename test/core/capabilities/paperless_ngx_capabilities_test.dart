@@ -246,11 +246,11 @@ void main() {
       expect(both.canWrite, isTrue);
       expect(both.canEditDocument(), isTrue);
       expect(both.canDelete, isTrue);
-      expect(both.canDeleteDocument(), isTrue);
+      expect(both.canDeleteDocument(userCanChange: null), isTrue);
 
       final none = withPermissions({});
       expect(none.canEditDocument(), isFalse);
-      expect(none.canDeleteDocument(), isFalse);
+      expect(none.canDeleteDocument(userCanChange: null), isFalse);
 
       // Paperless-ngx always moves a deleted Document to its Trash.
       expect(both.deleteMovesToTrash, isTrue);
@@ -258,7 +258,7 @@ void main() {
 
       final changeOnly = withPermissions({ngxChangeDocumentPermission});
       expect(changeOnly.canEditDocument(), isTrue);
-      expect(changeOnly.canDeleteDocument(), isFalse);
+      expect(changeOnly.canDeleteDocument(userCanChange: null), isFalse);
     });
 
     test('a Document the user may not change cannot be edited, even with '
@@ -269,6 +269,14 @@ void main() {
       expect(caps.canEditDocument(userCanChange: null), isTrue);
     });
 
+    test('a Document the user may not change cannot be deleted, even with '
+        'the global permission', () {
+      final caps = withPermissions({ngxDeleteDocumentPermission});
+      expect(caps.canDeleteDocument(userCanChange: true), isTrue);
+      expect(caps.canDeleteDocument(userCanChange: false), isFalse);
+      expect(caps.canDeleteDocument(userCanChange: null), isTrue);
+    });
+
     test('a superuser may edit and delete', () {
       final caps = Capabilities.deriveNgx(
         const PaperlessNgxProfile(
@@ -277,7 +285,7 @@ void main() {
         ),
       );
       expect(caps.canEditDocument(), isTrue);
-      expect(caps.canDeleteDocument(), isTrue);
+      expect(caps.canDeleteDocument(userCanChange: null), isTrue);
     });
 
     test("bulk edits need the global permission and each Document's own", () {

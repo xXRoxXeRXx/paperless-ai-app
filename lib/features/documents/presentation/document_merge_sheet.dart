@@ -69,7 +69,10 @@ class DocumentMergeButton extends ConsumerWidget {
         documents: rows,
         scroll: scroll,
         takesTitle: caps.mergeTakesTitle,
-        canTrash: caps.canTrashMergedOriginals(libraryId: rows.first.libraryId),
+        canTrash: caps.canTrashMergedOriginals([
+          for (final row in rows)
+            (libraryId: row.libraryId, userCanChange: row.userCanChange),
+        ]),
       ),
     );
     if (request == null || !context.mounted) return;

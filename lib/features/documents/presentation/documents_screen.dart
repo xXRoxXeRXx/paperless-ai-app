@@ -250,7 +250,11 @@ class _DocumentListPane extends ConsumerWidget {
     final deletableIds = {
       if (loadedItems != null)
         for (final item in loadedItems)
-          if (caps?.canDeleteDocument(libraryId: item.libraryId) ?? false)
+          if (caps?.canDeleteDocument(
+                libraryId: item.libraryId,
+                userCanChange: item.userCanChange,
+              ) ??
+              false)
             item.id,
     };
     final selectableIds = [

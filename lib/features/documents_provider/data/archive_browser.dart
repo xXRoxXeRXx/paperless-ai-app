@@ -467,9 +467,11 @@ class ArchiveBrowser {
           false,
       canRename: canEdit,
       canDelete:
-          (capabilities?.canDeleteDocument(libraryId: row.libraryId) ??
-              false) &&
-          (row.userCanChange ?? true),
+          capabilities?.canDeleteDocument(
+            libraryId: row.libraryId,
+            userCanChange: row.userCanChange,
+          ) ??
+          false,
     );
   }
 

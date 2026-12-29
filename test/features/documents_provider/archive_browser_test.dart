@@ -562,6 +562,21 @@ void main() {
       );
     }
 
+    test('a Document the user may not change offers no changes', () async {
+      signIn('3.0.0');
+      instance.documents = [
+        FakeNgxDocument(id: 1, title: 'Rent'),
+        FakeNgxDocument(id: 2, title: 'Shared', userCanChange: false),
+      ];
+      final entries = (await browse(instance).list('anna', _all)).entries;
+      ArchiveEntry entry(int id) => entries.firstWhere((e) => e.id.id == id);
+
+      expect(entry(1).canDelete, isTrue);
+      final shared = entry(2);
+      expect(shared.canDelete, isFalse);
+      expect(shared.canWrite || shared.canRename, isFalse);
+    });
+
     test('3.x stores a changed file as a new version', () async {
       signIn('3.0.0');
       final browser = browse(instance);

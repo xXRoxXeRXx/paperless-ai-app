@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Paperless-ngx: the app no longer offers to delete a Document that you may not change, neither in the Document list and the opened Document nor after selecting several. Merging offers to move the originals to the Trash only when you may change all of them (#359).
+
 ## [0.18.1] - 2026-12-29
 
 ### Changed

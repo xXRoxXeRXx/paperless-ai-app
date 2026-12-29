@@ -109,7 +109,11 @@ class DocumentListSliver extends ConsumerWidget {
           if (index < loaded.items.length) {
             final row = loaded.items[index];
             final canDelete =
-                caps?.canDeleteDocument(libraryId: row.libraryId) ?? false;
+                caps?.canDeleteDocument(
+                  libraryId: row.libraryId,
+                  userCanChange: row.userCanChange,
+                ) ??
+                false;
             final canSelect =
                 caps?.canSelectDocument(
                   libraryId: row.libraryId,
