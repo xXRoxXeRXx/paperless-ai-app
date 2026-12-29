@@ -171,6 +171,14 @@
             android:excludeFromRecents="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
+        <!-- ML Kit's invisible activity that starts the document scanner. The
+             library locks it to portrait so that a rotation never recreates
+             it. Android 16 ignores the lock on large screens, so the activity
+             handles these changes itself instead. -->
+        <activity
+            android:name="com.google.mlkit.vision.documentscanner.internal.GmsDocumentScanningDelegateActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|uiMode"
+            tools:remove="android:screenOrientation"/>
         <!-- flutter_local_notifications: shows the scheduled Reminders and
              schedules them again after a restart or an app update. -->
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
