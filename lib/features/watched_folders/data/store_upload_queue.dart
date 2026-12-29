@@ -5,7 +5,9 @@ import '../../../core/upload/upload_file.dart';
 import '../../../core/upload/upload_library_store.dart';
 import '../../../core/upload/upload_queue_store.dart';
 import '../../../core/upload/upload_staging_store.dart';
+import '../../upload/data/queued_upload.dart';
 import '../../upload/data/upload_ids.dart';
+import '../../upload/data/upload_item_codec.dart';
 import 'watched_folder_sync.dart';
 
 /// An Account's saved upload queue as the place a sync in the background
@@ -60,7 +62,7 @@ class StoreUploadQueue implements WatchedUploadQueue {
     List<(UploadFile, UploadOrigin)> files, {
     Map<String, UploadLibrary> libraries = const {},
   }) async {
-    final createdAt = _now().millisecondsSinceEpoch;
+    final now = _now();
     final accountLibrary = await _readLibrary();
     // Items without a staged copy, as [queuedHashes] left them out.
     final lost = {
@@ -73,10 +75,19 @@ class StoreUploadQueue implements WatchedUploadQueue {
     final added = <PersistedUploadItem>[];
     for (final (file, origin) in files) {
       final old = lost[origin.sha256];
-      final id = old?.id ?? _ids.newItemId();
+      final queued = QueuedUpload(
+        old: old == null
+            ? null
+            : restoreUploadItem(old, staging: _staging, stagedExists: false),
+        fileName: file.name,
+        origin: origin,
+        now: now,
+        newLibrary: libraries[origin.folderId] ?? accountLibrary,
+        ids: _ids,
+      );
       final StagedUploadFile staged;
       try {
-        staged = await _stage(id, file);
+        staged = await _stage(queued.id, file);
       } on AccountSignedOut {
         rethrow;
       } on AppLockUnavailable {
@@ -89,27 +100,8 @@ class StoreUploadQueue implements WatchedUploadQueue {
         // tries it again.
         continue;
       }
-      if (old != null) replaced[id] = old;
-      added.add(
-        PersistedUploadItem(
-          id: id,
-          fileName: file.name,
-          kind: PersistedUploadKind.waiting,
-          createdAtMs: old?.createdAtMs ?? createdAt,
-          stagedPath: staged.path,
-          mimeType: staged.mimeType,
-          fileLength: staged.length,
-          // An earlier attempt may have stored the file.
-          idempotencyKey: old?.idempotencyKey ?? _ids.newIdempotencyKey(),
-          afterLostAnswer: old?.afterLostAnswer ?? false,
-          afterServerError: old?.afterServerError ?? false,
-          failedRuns: old?.failedRuns ?? 0,
-          origin: origin,
-          library: old == null
-              ? libraries[origin.folderId] ?? accountLibrary
-              : old.library,
-        ),
-      );
+      if (old != null) replaced[old.id] = old;
+      added.add(persistUploadItem(queued.waiting(staged, _staging)));
     }
     if (added.isEmpty) return true;
     final List<PersistedUploadItem> queue;

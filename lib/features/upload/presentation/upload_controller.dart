@@ -18,6 +18,7 @@ import '../../../core/upload/upload_staging_store.dart';
 import '../../../core/upload/watched_folder_store.dart';
 import '../../documents/presentation/document_invalidation.dart';
 import '../data/queued_file_send.dart';
+import '../data/queued_upload.dart';
 import '../data/stored_queue_sync.dart';
 import '../data/upload_history.dart';
 import '../data/upload_ids.dart';
@@ -367,39 +368,21 @@ class UploadController extends Notifier<UploadQueueState> {
           : !identical(_item(old.id), old)) {
         continue;
       }
-      final id = old?.id ?? ids.newItemId();
-      final createdAt = old?.createdAt ?? now;
-      final oldPhase = switch (old?.phase) {
-        final SendFailedPhase phase => phase,
-        _ => null,
-      };
-      final key = ids.newIdempotencyKey();
+      final queued = QueuedUpload(
+        old: old,
+        fileName: file.name,
+        origin: origin,
+        now: now,
+        newLibrary: libraryOf(origin),
+        ids: ids,
+      );
       try {
-        final staged = await staging.stage(id, file);
+        final staged = await staging.stage(queued.id, file);
         if (!_isCurrent(repository)) {
           abandon(staged.path);
           return false;
         }
-        added.add(
-          UploadItem(
-            id: id,
-            fileName: file.name,
-            createdAt: createdAt,
-            origin: origin,
-            failedRuns: old?.failedRuns ?? 0,
-            library: old == null ? libraryOf(origin) : old.library,
-            phase: WaitingPhase(
-              UploadRequest(
-                file: staging.openStaged(staged),
-                idempotencyKey: oldPhase?.idempotencyKey ?? key,
-                stagedPath: staged.path,
-              ),
-              // An earlier attempt may have stored the file.
-              afterLostAnswer: oldPhase?.afterLostAnswer ?? false,
-              afterServerError: oldPhase?.afterServerError ?? false,
-            ),
-          ),
-        );
+        added.add(queued.waiting(staged, staging));
       } on Object catch (error) {
         if (!_isCurrent(repository)) {
           abandon();
@@ -414,22 +397,7 @@ class UploadController extends Notifier<UploadQueueState> {
                 detail: describeErrorForLog(error),
               ),
         );
-        added.add(
-          UploadItem(
-            id: id,
-            fileName: file.name,
-            createdAt: createdAt,
-            origin: origin,
-            failedRuns: old?.failedRuns ?? 0,
-            library: old == null ? libraryOf(origin) : old.library,
-            phase: SendFailedPhase(
-              keptKey: oldPhase?.idempotencyKey,
-              error: error,
-              afterLostAnswer: oldPhase?.afterLostAnswer ?? false,
-              afterServerError: oldPhase?.afterServerError ?? false,
-            ),
-          ),
-        );
+        added.add(queued.notStaged(error));
       }
     }
 
