@@ -13,8 +13,8 @@ import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/widgets/app_card.dart';
 import 'package:paperless_ai/features/documents/data/document_pages_repository.dart';
-import 'package:paperless_ai/features/documents/presentation/document_page_edit_controller.dart';
 import 'package:paperless_ai/features/documents/presentation/document_pages_editor_screen.dart';
+import 'package:paperless_ai/features/documents/presentation/page_task_following.dart';
 import 'package:paperless_ai/l10n/generated/app_localizations.dart';
 
 import '../../support/fake_credential_store.dart';

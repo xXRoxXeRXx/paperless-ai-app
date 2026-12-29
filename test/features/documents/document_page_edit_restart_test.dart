@@ -17,6 +17,7 @@ import 'package:paperless_ai/features/documents/data/document_pages_repository.d
 import 'package:paperless_ai/features/documents/presentation/document_detail_controller.dart';
 import 'package:paperless_ai/features/documents/presentation/document_page_edit_controller.dart';
 import 'package:paperless_ai/features/documents/presentation/document_list_controller.dart';
+import 'package:paperless_ai/features/documents/presentation/page_task_following.dart';
 import 'package:paperless_ai/l10n/generated/app_localizations.dart';
 
 import '../../support/fake_account_stores.dart';

@@ -9,6 +9,7 @@ import 'package:paperless_ai/core/pinned_documents/pinned_documents_store.dart';
 import 'package:paperless_ai/features/documents/data/document_binary_cache.dart';
 import 'package:paperless_ai/features/documents/data/document_pages_repository.dart';
 import 'package:paperless_ai/features/documents/presentation/document_page_edit_controller.dart';
+import 'package:paperless_ai/features/documents/presentation/page_task_following.dart';
 import 'package:paperless_ai/features/documents/presentation/pinned_documents_controller.dart';
 
 import '../../support/fake_account_stores.dart';

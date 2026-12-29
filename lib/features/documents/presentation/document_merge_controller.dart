@@ -9,7 +9,7 @@ import '../../../core/logging/app_log.dart';
 import '../../../core/logging/log_redaction.dart';
 import '../data/document_pages_repository.dart';
 import 'document_invalidation.dart';
-import 'document_page_edit_controller.dart';
+import 'page_task_following.dart';
 
 /// What merging Documents came to.
 sealed class MergeOutcome {
