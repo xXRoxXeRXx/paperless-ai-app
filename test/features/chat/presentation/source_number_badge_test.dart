@@ -17,7 +17,7 @@ void main() {
 
       final style = tester.widget<Text>(find.text('1')).style!;
       expect(style.fontFamily, AppTypeTokens.family);
-      expect(style.fontWeight, AppTypeTokens.emphasis);
+      expect(style.fontWeight, FontWeight.w500);
     });
   }
 }

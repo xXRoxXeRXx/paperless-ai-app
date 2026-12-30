@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/theme/app_theme.dart';
@@ -10,6 +11,51 @@ double _contrast(Color a, Color b) {
   final (hi, lo) = la > lb ? (la, lb) : (lb, la);
   return (hi + 0.05) / (lo + 0.05);
 }
+
+/// The text styles as widgets get them in a language of [script].
+TextTheme _localized(ThemeData theme, ScriptCategory script) =>
+    ThemeData.localize(
+      theme,
+      theme.typography.geometryThemeFor(script),
+    ).textTheme;
+
+/// The fifteen regular styles of the type scale by name.
+Map<String, TextStyle?> _regular(TextTheme text) => {
+  'displayLarge': text.displayLarge,
+  'displayMedium': text.displayMedium,
+  'displaySmall': text.displaySmall,
+  'headlineLarge': text.headlineLarge,
+  'headlineMedium': text.headlineMedium,
+  'headlineSmall': text.headlineSmall,
+  'titleLarge': text.titleLarge,
+  'titleMedium': text.titleMedium,
+  'titleSmall': text.titleSmall,
+  'bodyLarge': text.bodyLarge,
+  'bodyMedium': text.bodyMedium,
+  'bodySmall': text.bodySmall,
+  'labelLarge': text.labelLarge,
+  'labelMedium': text.labelMedium,
+  'labelSmall': text.labelSmall,
+};
+
+/// The emphasised versions by the name of their regular style.
+Map<String, TextStyle?> _emphasised(TextTheme text) => {
+  'displayLarge': text.displayLargeEmphasized,
+  'displayMedium': text.displayMediumEmphasized,
+  'displaySmall': text.displaySmallEmphasized,
+  'headlineLarge': text.headlineLargeEmphasized,
+  'headlineMedium': text.headlineMediumEmphasized,
+  'headlineSmall': text.headlineSmallEmphasized,
+  'titleLarge': text.titleLargeEmphasized,
+  'titleMedium': text.titleMediumEmphasized,
+  'titleSmall': text.titleSmallEmphasized,
+  'bodyLarge': text.bodyLargeEmphasized,
+  'bodyMedium': text.bodyMediumEmphasized,
+  'bodySmall': text.bodySmallEmphasized,
+  'labelLarge': text.labelLargeEmphasized,
+  'labelMedium': text.labelMediumEmphasized,
+  'labelSmall': text.labelSmallEmphasized,
+};
 
 void main() {
   for (final brightness in Brightness.values) {
@@ -209,23 +255,63 @@ void main() {
     expect(chips.shape, isNull);
   });
 
-  test('text is set in the bundled Roboto, on the Material 3 type scale '
-      'without changes to tracking or weight', () {
-    final text = AppTheme.light().textTheme;
-    final material = ThemeData(useMaterial3: true).textTheme;
+  for (final brightness in Brightness.values) {
+    for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+      test('regular text looks as on the default Material 3 type scale, in '
+          'every script, in ${brightness.name} mode on ${platform.name}', () {
+        debugDefaultTargetPlatformOverride = platform;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        final ours = AppTheme.build(brightness, AppAccent.values.first);
+        final material = ThemeData(
+          colorScheme: ours.colorScheme,
+          fontFamily: AppTypeTokens.family,
+        );
 
-    expect(text.bodyMedium?.fontFamily, 'Roboto');
-    expect(text.titleLarge?.fontFamily, 'Roboto');
-    for (final (ours, theirs) in [
-      (text.headlineSmall, material.headlineSmall),
-      (text.titleLarge, material.titleLarge),
-      (text.titleMedium, material.titleMedium),
-      (text.labelLarge, material.labelLarge),
-    ]) {
-      expect(ours?.letterSpacing, theirs?.letterSpacing);
-      expect(ours?.fontWeight, theirs?.fontWeight);
+        for (final script in ScriptCategory.values) {
+          final expected = _regular(_localized(material, script));
+          for (final MapEntry(key: name, value: style) in _regular(
+            _localized(ours, script),
+          ).entries) {
+            expect(
+              style!.compareTo(expected[name]!),
+              RenderComparison.identical,
+              reason: '$name in ${script.name}',
+            );
+          }
+        }
+      });
+
+      test('emphasised text differs from regular text only in its weight and '
+          'keeps the bundled Roboto, in ${brightness.name} mode on '
+          '${platform.name}', () {
+        debugDefaultTargetPlatformOverride = platform;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        final text = _localized(
+          AppTheme.build(brightness, AppAccent.values.first),
+          ScriptCategory.englishLike,
+        );
+        final emphasised = _emphasised(text);
+
+        for (final MapEntry(key: name, value: style) in _regular(
+          text,
+        ).entries) {
+          final strong = emphasised[name]!;
+          expect(style!.fontFamily, 'Roboto', reason: name);
+          expect(strong.fontFamily, 'Roboto', reason: name);
+          expect(
+            strong.fontWeight!.value,
+            greaterThan(style.fontWeight!.value),
+            reason: name,
+          );
+          expect(
+            strong.copyWith(fontWeight: style.fontWeight).compareTo(style),
+            RenderComparison.identical,
+            reason: name,
+          );
+        }
+      });
     }
-  });
+  }
 
   test('stateLayerOverlay resolves M3 opacities for pressed, focused, hovered '
       'and resting states', () {

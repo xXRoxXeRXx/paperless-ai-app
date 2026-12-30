@@ -320,9 +320,7 @@ class _AccountHeader extends StatelessWidget {
                 children: [
                   Text(
                     user.displayName ?? user.username,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: AppTypeTokens.emphasis,
-                    ),
+                    style: theme.textTheme.titleMediumEmphasized,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),

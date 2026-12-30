@@ -314,7 +314,7 @@ class _StepIndicator extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
-    final labelStyle = Theme.of(context).textTheme.labelMedium;
+    final textTheme = Theme.of(context).textTheme;
 
     bool done(ConnectStage step) => step.index < current.index;
 
@@ -337,9 +337,8 @@ class _StepIndicator extends StatelessWidget {
               )
             : Text(
                 '${step.index + 1}',
-                style: labelStyle?.copyWith(
+                style: textTheme.labelMediumEmphasized?.copyWith(
                   color: filled ? colors.onPrimary : colors.onSurfaceVariant,
-                  fontWeight: AppTypeTokens.emphasis,
                 ),
               ),
       );
@@ -384,14 +383,13 @@ class _StepIndicator extends StatelessWidget {
                       ConnectStage.instanceUrl => TextAlign.start,
                       ConnectStage.signIn => TextAlign.end,
                     },
-                    style: labelStyle?.copyWith(
-                      color: step == current
-                          ? colors.onSurface
-                          : colors.onSurfaceVariant,
-                      fontWeight: step == current
-                          ? AppTypeTokens.emphasis
-                          : null,
-                    ),
+                    style: step == current
+                        ? textTheme.labelMediumEmphasized?.copyWith(
+                            color: colors.onSurface,
+                          )
+                        : textTheme.labelMedium?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
                   ),
                 ),
               ),

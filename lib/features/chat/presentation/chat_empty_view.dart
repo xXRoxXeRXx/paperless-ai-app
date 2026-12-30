@@ -44,12 +44,7 @@ class ChatEmptyView extends StatelessWidget {
               child: AppAiMark(size: AppSizeTokens.tonalIcon),
             ),
             const SizedBox(height: AppSpacingTokens.md),
-            Text(
-              title,
-              style: textTheme.headlineSmall?.copyWith(
-                fontWeight: AppTypeTokens.emphasis,
-              ),
-            ),
+            Text(title, style: textTheme.headlineSmallEmphasized),
             const SizedBox(height: AppSpacingTokens.xs),
             Text(
               message,

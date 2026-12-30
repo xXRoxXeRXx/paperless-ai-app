@@ -1,7 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/app_tokens.dart';
-
 /// Visual weight of an [AppButton], from most to least emphasis.
 enum AppButtonStyle { filled, tonal, text }
 
@@ -35,12 +33,7 @@ class AppButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Text(
-      label,
-      style: _leadsOn
-          ? const TextStyle(fontWeight: AppTypeTokens.strongEmphasis)
-          : null,
-    );
+    final text = Text(label);
     final icon = this.icon == null ? null : Icon(this.icon);
     return switch (style) {
       AppButtonStyle.filled => FilledButton.icon(
@@ -55,6 +48,12 @@ class AppButton extends StatelessWidget {
       ),
       AppButtonStyle.text => TextButton.icon(
         onPressed: onPressed,
+        // As the button's own text style, so it keeps the button's colour.
+        style: _leadsOn
+            ? TextButton.styleFrom(
+                textStyle: Theme.of(context).textTheme.labelLargeEmphasized,
+              )
+            : null,
         icon: icon,
         iconAlignment: _leadsOn ? IconAlignment.end : null,
         label: text,

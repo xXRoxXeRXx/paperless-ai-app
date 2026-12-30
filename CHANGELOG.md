@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pull to refresh shows the loading indicator of Material 3 Expressive, which takes shape as you pull (#363).
 - The menu for adding Documents, the button that jumps to the latest chat message and the check mark of the accent colour move with the springs of Material 3 Expressive (#366).
 - The navigation bar at the bottom is lower, as in the current Material 3, so more of the page shows. It grows where a long label needs a second line (#367).
+- Emphasised text follows the Material 3 Expressive type scale: small headings in chat answers, the current step while connecting, the app name in the navigation menu and your name on the Instance page are bolder (#370).
 
 ### Fixed
 - The close icon of the menu for adding Documents has the size Material 3 gives it (#369).

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_tokens.dart';
+
 /// One run of a search snippet: plain or highlighted.
 typedef SnippetPart = ({String text, bool highlighted});
 
@@ -82,7 +84,7 @@ class SnippetText extends StatelessWidget {
               text: part.text,
               style: part.highlighted
                   ? TextStyle(
-                      fontWeight: FontWeight.bold,
+                      fontWeight: AppTypeTokens.strongEmphasis,
                       color: theme.colorScheme.onSurface,
                     )
                   : null,

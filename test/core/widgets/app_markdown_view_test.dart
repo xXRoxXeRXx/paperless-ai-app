@@ -49,6 +49,28 @@ ScrollableState _tableScrollable(WidgetTester tester) => tester.state(
 );
 
 void main() {
+  testWidgets('headings and table headers take the emphasised styles of the '
+      'type scale', (tester) async {
+    await _pumpNarrow(tester, '# Title');
+    final theme = Theme.of(tester.element(find.byType(AppMarkdownView)));
+    final text = theme.textTheme;
+    final sheet = appMarkdownStyleSheet(theme);
+
+    for (final (style, expected) in [
+      (sheet.h1, text.headlineSmallEmphasized),
+      (sheet.h2, text.titleLargeEmphasized),
+      (sheet.h3, text.titleMediumEmphasized),
+      (sheet.h4, text.titleSmallEmphasized),
+      (sheet.h5, text.titleSmallEmphasized),
+      (sheet.h6, text.titleSmallEmphasized),
+      (sheet.tableHead, text.bodyLargeEmphasized),
+    ]) {
+      expect(style!.fontWeight, expected!.fontWeight);
+      expect(style.fontSize, expected.fontSize);
+      expect(style.color, theme.colorScheme.onSurface);
+    }
+  });
+
   testWidgets('a table wider than the view scrolls under a visible scrollbar', (
     tester,
   ) async {

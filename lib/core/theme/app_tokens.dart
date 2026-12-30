@@ -72,12 +72,14 @@ abstract final class AppTypeTokens {
   /// (`assets/fonts`, SIL OFL 1.1).
   static const family = 'Roboto';
 
-  /// Weight of emphasised text, such as the header row of a table:
-  /// Roboto Medium, the weight Material 3 emphasises with.
-  static const emphasis = FontWeight.w500;
-
-  /// Weight of the few texts of the Overview that stand out more: its
-  /// greeting, the numbers of its stats, "See all" and the next date.
+  /// Roboto Bold, for the few texts the type scale's emphasised styles
+  /// (such as `TextTheme.titleMediumEmphasized`) do not cover:
+  ///
+  /// - the greeting and the numbers of the stats on the Overview, which
+  ///   stand out more than the Medium of the emphasised headlines and
+  ///   large titles;
+  /// - words within running text, such as bold Markdown and the matches in
+  ///   a search snippet, which keep the size of the text around them.
   static const strongEmphasis = FontWeight.w700;
 
   /// Code and technical values (Document IDs, Instance URLs, versions) are

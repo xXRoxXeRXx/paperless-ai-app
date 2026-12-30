@@ -172,11 +172,10 @@ class AppListItem extends StatelessWidget {
       'An action goes only with trailing text.',
     );
     final theme = Theme.of(context);
-    final labelStyle = theme.textTheme.labelSmall?.copyWith(
-      color: selected
-          ? theme.colorScheme.onSecondaryContainer
-          : theme.colorScheme.onSurfaceVariant,
-    );
+    final labelColor = selected
+        ? theme.colorScheme.onSecondaryContainer
+        : theme.colorScheme.onSurfaceVariant;
+    final labelStyle = theme.textTheme.labelSmall?.copyWith(color: labelColor);
     final subtitleText = subtitlePending
         ? const AppTextPlaceholder(widthFactor: 0.6)
         : subtitle == null
@@ -219,9 +218,8 @@ class AppListItem extends StatelessWidget {
           Text(
             text,
             style: highlighted
-                ? labelStyle?.copyWith(
-                    color: selected ? null : theme.colorScheme.primary,
-                    fontWeight: AppTypeTokens.strongEmphasis,
+                ? theme.textTheme.labelSmallEmphasized?.copyWith(
+                    color: selected ? labelColor : theme.colorScheme.primary,
                   )
                 : labelStyle,
           ),

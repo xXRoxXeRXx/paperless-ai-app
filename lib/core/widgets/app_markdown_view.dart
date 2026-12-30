@@ -151,10 +151,8 @@ MarkdownStyleSheet appMarkdownStyleSheet(
         : body.fontSize! * AppTypeTokens.monospaceScale,
     color: colors.onSurfaceVariant,
   );
-  TextStyle? heading(TextStyle? style) => style?.copyWith(
-    color: colors.onSurface,
-    fontWeight: AppTypeTokens.emphasis,
-  );
+  TextStyle? heading(TextStyle? style) =>
+      style?.copyWith(color: colors.onSurface);
   final outline = BorderSide(color: colors.outlineVariant);
   const cellPadding = EdgeInsets.symmetric(
     horizontal: AppSpacingTokens.sm,
@@ -168,14 +166,14 @@ MarkdownStyleSheet appMarkdownStyleSheet(
       decorationColor: colors.primary,
     ),
     em: const TextStyle(fontStyle: FontStyle.italic),
-    strong: const TextStyle(fontWeight: FontWeight.bold),
+    strong: const TextStyle(fontWeight: AppTypeTokens.strongEmphasis),
     del: const TextStyle(decoration: TextDecoration.lineThrough),
-    h1: heading(text.headlineSmall),
-    h2: heading(text.titleLarge),
-    h3: heading(text.titleMedium),
-    h4: heading(text.titleSmall),
-    h5: heading(text.titleSmall),
-    h6: heading(text.titleSmall),
+    h1: heading(text.headlineSmallEmphasized),
+    h2: heading(text.titleLargeEmphasized),
+    h3: heading(text.titleMediumEmphasized),
+    h4: heading(text.titleSmallEmphasized),
+    h5: heading(text.titleSmallEmphasized),
+    h6: heading(text.titleSmallEmphasized),
     h1Padding: const EdgeInsets.only(top: AppSpacingTokens.sm),
     h2Padding: const EdgeInsets.only(top: AppSpacingTokens.sm),
     h3Padding: const EdgeInsets.only(top: AppSpacingTokens.xs),
@@ -204,7 +202,7 @@ MarkdownStyleSheet appMarkdownStyleSheet(
       color: colors.surfaceContainerHighest,
       borderRadius: AppRadii.medium,
     ),
-    tableHead: body?.copyWith(fontWeight: AppTypeTokens.emphasis),
+    tableHead: text.bodyLargeEmphasized?.copyWith(color: colors.onSurface),
     tableBody: body,
     tableBorder: TableBorder(
       top: outline,

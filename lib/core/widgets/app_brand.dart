@@ -82,9 +82,8 @@ class AppWordmark extends StatelessWidget {
           child: Text(
             name,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleMedium?.copyWith(
+            style: theme.textTheme.titleMediumEmphasized?.copyWith(
               color: theme.colorScheme.onSurface,
-              fontWeight: AppTypeTokens.emphasis,
             ),
           ),
         ),

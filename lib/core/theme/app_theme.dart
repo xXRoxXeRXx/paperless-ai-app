@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_tokens.dart';
@@ -85,8 +86,13 @@ abstract final class AppTheme {
       colorScheme: colors,
       useMaterial3: true,
       fontFamily: AppTypeTokens.family,
+      typography: Typography.material2025(
+        platform: defaultTargetPlatform,
+        colorScheme: colors,
+      ),
     );
-    // Material 3's type scale as it is, in the bundled Roboto.
+    // Material 3 Expressive's type scale as it is, with an emphasised
+    // version of every style, in the bundled Roboto.
     final text = base.textTheme;
     OutlineInputBorder inputBorder(Color color, [double width = 1]) =>
         OutlineInputBorder(

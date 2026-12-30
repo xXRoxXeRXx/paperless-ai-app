@@ -25,6 +25,43 @@ const _pressed = RoundedRectangleBorder(
 void main() {
   void press() {}
 
+  for (final onPressed in [press, null]) {
+    testWidgets('See all is set in Roboto Bold and in the colour of a text '
+        'button, ${onPressed == null ? 'disabled' : 'enabled'}', (
+      tester,
+    ) async {
+      TextStyle shown(String label) => tester
+          .widget<RichText>(
+            find.descendant(
+              of: find.text(label),
+              matching: find.byType(RichText),
+            ),
+          )
+          .text
+          .style!;
+      await _pump(
+        tester,
+        Column(
+          children: [
+            AppButton.seeAll(label: 'See all', onPressed: onPressed),
+            AppButton(
+              label: 'Open',
+              style: AppButtonStyle.text,
+              onPressed: onPressed,
+            ),
+          ],
+        ),
+      );
+
+      final seeAll = shown('See all');
+      final plain = shown('Open');
+      expect(seeAll.fontWeight, FontWeight.w700);
+      expect(seeAll.color, plain.color);
+      expect(seeAll.fontSize, plain.fontSize);
+      expect(seeAll.fontFamily, 'Roboto');
+    });
+  }
+
   final buttons = <String, (Widget, Size)>{
     for (final style in AppButtonStyle.values)
       'a ${style.name} button': (

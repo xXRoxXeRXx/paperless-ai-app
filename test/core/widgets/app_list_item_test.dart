@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/theme/app_theme.dart';
 import 'package:paperless_ai/core/widgets/app_choice_list_item.dart';
 import 'package:paperless_ai/core/widgets/app_list_item.dart';
 import 'package:paperless_ai/core/widgets/app_switch_list_item.dart';
@@ -82,6 +83,38 @@ void main() {
       greaterThan(tester.getTopRight(find.text('Tomorrow')).dx),
     );
   });
+
+  for (final selected in [false, true]) {
+    testWidgets('highlighted trailing text is set in Roboto Bold, in the '
+        'colour for ${selected ? 'a selected' : 'an unselected'} item', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Material(
+            child: AppListItem(
+              title: 'Rent due',
+              selected: selected,
+              trailing: const AppListTrailing.text(
+                'Tomorrow',
+                highlighted: true,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final text = find.text('Tomorrow');
+      final colors = Theme.of(tester.element(text)).colorScheme;
+      final style = tester.widget<Text>(text).style!;
+      expect(style.fontWeight, FontWeight.w700);
+      expect(
+        style.color,
+        selected ? colors.onSecondaryContainer : colors.primary,
+      );
+    });
+  }
 
   testWidgets('renders trailing icon, text, or widget', (tester) async {
     await tester.pumpWidget(
