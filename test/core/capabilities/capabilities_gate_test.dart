@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/capabilities/capabilities.dart';
 import 'package:paperless_ai/core/capabilities/capabilities_gate.dart';
 import 'package:paperless_ai/core/instance/session_info.dart';
+import 'package:paperless_ai/core/widgets/app_loading_indicator.dart';
 import 'package:paperless_ai/core/widgets/app_state_view.dart';
 import 'package:paperless_ai/l10n/generated/app_localizations.dart';
 import 'package:paperless_ai/l10n/generated/app_localizations_en.dart';
@@ -70,7 +71,7 @@ void main() {
     final detected = Completer<Capabilities?>();
     await pumpGate(tester, GatedFunction.trash, () => detected.future);
 
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(AppLoadingIndicator), findsOneWidget);
     expect(find.text('content'), findsNothing);
 
     detected.complete(_capabilities());

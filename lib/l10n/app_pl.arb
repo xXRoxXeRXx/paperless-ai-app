@@ -881,5 +881,6 @@
   "providerOffline": "Brak połączenia. Widoczne są tylko przypięte dokumenty.",
   "providerAlertChannel": "Pliki z innych aplikacji",
   "providerChangeKeptTitle": "Zmiana zapisana jako nowy dokument",
-  "providerChangeKeptBody": "Pliku zmienionego w innej aplikacji nie udało się zapisać jako nowej wersji dokumentu. Znajduje się w przesyłanych plikach jako nowy dokument."
+  "providerChangeKeptBody": "Pliku zmienionego w innej aplikacji nie udało się zapisać jako nowej wersji dokumentu. Znajduje się w przesyłanych plikach jako nowy dokument.",
+  "loadingIndicatorLabel": "Ładowanie"
 }

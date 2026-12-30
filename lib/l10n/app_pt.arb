@@ -881,5 +881,6 @@
   "providerOffline": "Sem conexão. Apenas os documentos fixados são exibidos.",
   "providerAlertChannel": "Arquivos de outros apps",
   "providerChangeKeptTitle": "Alteração salva como novo documento",
-  "providerChangeKeptBody": "Um arquivo que você alterou em outro app não pôde ser salvo como nova versão do documento. Ele está nos envios como um novo documento."
+  "providerChangeKeptBody": "Um arquivo que você alterou em outro app não pôde ser salvo como nova versão do documento. Ele está nos envios como um novo documento.",
+  "loadingIndicatorLabel": "Carregando"
 }

@@ -881,5 +881,6 @@
   "providerOffline": "Keine Verbindung. Nur angeheftete Dokumente werden angezeigt.",
   "providerAlertChannel": "Dateien aus anderen Apps",
   "providerChangeKeptTitle": "Änderung als neues Dokument gespeichert",
-  "providerChangeKeptBody": "Eine Datei, die du in einer anderen App geändert hast, konnte nicht als neue Version ihres Dokuments gespeichert werden. Sie ist stattdessen als neues Dokument in den Uploads."
+  "providerChangeKeptBody": "Eine Datei, die du in einer anderen App geändert hast, konnte nicht als neue Version ihres Dokuments gespeichert werden. Sie ist stattdessen als neues Dokument in den Uploads.",
+  "loadingIndicatorLabel": "Wird geladen"
 }

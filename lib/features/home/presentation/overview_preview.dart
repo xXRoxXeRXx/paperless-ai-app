@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_loading_indicator.dart';
 import '../../../core/widgets/app_segmented_list.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
@@ -64,7 +65,7 @@ class OverviewPreview<T> extends StatelessWidget {
           ),
           _ => const Padding(
             padding: EdgeInsets.all(AppSpacingTokens.lg),
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(child: AppLoadingIndicator()),
           ),
         },
       ],

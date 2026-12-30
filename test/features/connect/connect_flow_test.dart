@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/widgets/app_list_item.dart';
+import 'package:paperless_ai/core/widgets/app_loading_indicator.dart';
 import 'package:paperless_ai/core/widgets/app_outlined_text_field.dart';
 import 'package:paperless_ai/core/widgets/app_tonal_icon.dart';
 
@@ -893,7 +894,7 @@ void main() {
       find.text('Something went wrong in the app. Try again.'),
       findsOneWidget,
     );
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(AppLoadingIndicator), findsNothing);
 
     store.writeError = null;
     await _signIn(tester);

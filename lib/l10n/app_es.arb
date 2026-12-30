@@ -881,5 +881,6 @@
   "providerOffline": "Sin conexión. Solo se muestran los documentos fijados.",
   "providerAlertChannel": "Archivos de otras aplicaciones",
   "providerChangeKeptTitle": "Cambio guardado como documento nuevo",
-  "providerChangeKeptBody": "Un archivo que cambiaste en otra aplicación no se pudo guardar como nueva versión de su documento. Está en las subidas como documento nuevo."
+  "providerChangeKeptBody": "Un archivo que cambiaste en otra aplicación no se pudo guardar como nueva versión de su documento. Está en las subidas como documento nuevo.",
+  "loadingIndicatorLabel": "Cargando"
 }

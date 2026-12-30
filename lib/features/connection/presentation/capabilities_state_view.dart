@@ -5,6 +5,7 @@ import '../../../core/capabilities/capabilities.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_list_item.dart';
+import '../../../core/widgets/app_loading_indicator.dart';
 import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -65,15 +66,7 @@ class CapabilitiesStateView extends ConsumerWidget {
       child: AppSegmentedList(
         children: [
           AppListItem(
-            leading: const AppListLeading.widget(
-              SizedBox.square(
-                dimension: AppSizeTokens.tonalIcon,
-                child: Padding(
-                  padding: EdgeInsets.all(AppSpacingTokens.sm),
-                  child: CircularProgressIndicator(),
-                ),
-              ),
-            ),
+            leading: const AppListLeading.widget(AppLoadingIndicator.leading()),
             title: l10n.homeCapabilitiesChecking,
           ),
         ],

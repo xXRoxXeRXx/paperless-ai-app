@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/connection/connection_controller.dart';
+import '../core/widgets/app_loading_indicator.dart';
 import '../features/accounts/presentation/accounts_screen.dart';
 import '../features/calendar/presentation/calendar_screen.dart';
 import '../features/chat/presentation/archive_chat_screen.dart';
@@ -153,7 +154,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.loading,
         builder: (context, state) =>
-            const Scaffold(body: Center(child: CircularProgressIndicator())),
+            const Scaffold(body: Center(child: AppLoadingIndicator())),
       ),
       GoRoute(
         path: AppRoutes.start,

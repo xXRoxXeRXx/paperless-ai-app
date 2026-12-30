@@ -3836,5 +3836,7 @@
   "providerChangeKeptTitle": "Change saved as a new document",
   "@providerChangeKeptTitle": {"description": "Title of the notification when a file changed in another app was kept as a new document."},
   "providerChangeKeptBody": "A file you changed in another app could not be saved as a new version of its document. It is in Uploads as a new document instead.",
-  "@providerChangeKeptBody": {"description": "Body of that notification. Uploads is the list of uploads in the app."}
+  "@providerChangeKeptBody": {"description": "Body of that notification. Uploads is the list of uploads in the app."},
+  "loadingIndicatorLabel": "Loading",
+  "@loadingIndicatorLabel": {"description": "Read by screen readers for the animated sign that a page, a list or a part of one is loading."}
 }

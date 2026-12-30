@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/paging/cursor_list_controller.dart';
 import 'package:paperless_ai/core/theme/app_theme.dart';
 import 'package:paperless_ai/core/widgets/app_load_more_footer.dart';
+import 'package:paperless_ai/core/widgets/app_loading_indicator.dart';
 import 'package:paperless_ai/l10n/generated/app_localizations.dart';
 
 void main() {
@@ -34,7 +35,7 @@ void main() {
     await tester.pump();
 
     expect(loads, 1);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(AppLoadingIndicator), findsOneWidget);
   });
 
   testWidgets('a page already loading is not asked for again', (tester) async {
@@ -45,7 +46,7 @@ void main() {
     await tester.pump();
 
     expect(loads, 0);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(AppLoadingIndicator), findsOneWidget);
   });
 
   testWidgets('a failed page says why and retries on request', (tester) async {

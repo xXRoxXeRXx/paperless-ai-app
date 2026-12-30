@@ -7,6 +7,7 @@ import '../../../core/instance/instance_type.dart';
 import '../../../core/instance/instance_url.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_list_item.dart';
+import '../../../core/widgets/app_loading_indicator.dart';
 import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -73,13 +74,7 @@ class ConnectStatusSection extends StatelessWidget {
           children: [
             AppListItem(
               leading: const AppListLeading.widget(
-                SizedBox.square(
-                  dimension: AppSizeTokens.tonalIcon,
-                  child: Padding(
-                    padding: EdgeInsets.all(AppSpacingTokens.sm),
-                    child: CircularProgressIndicator(),
-                  ),
-                ),
+                AppLoadingIndicator.leading(),
               ),
               title: busyTitle,
             ),

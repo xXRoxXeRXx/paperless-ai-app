@@ -1,13 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/theme/app_theme.dart';
+import 'package:paperless_ai/core/widgets/app_loading_indicator.dart';
 import 'package:paperless_ai/core/widgets/app_state_view.dart';
+import 'package:paperless_ai/l10n/generated/app_localizations.dart';
 
 Future<ColorScheme> _pump(WidgetTester tester, Widget view) async {
   final theme = AppTheme.light();
   await tester.pumpWidget(
     MaterialApp(
       theme: theme,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(body: view),
     ),
   );
@@ -95,6 +99,6 @@ void main() {
 
   testWidgets('loading shows a centred progress indicator', (tester) async {
     await _pump(tester, const AppStateView.loading());
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(AppLoadingIndicator), findsOneWidget);
   });
 }

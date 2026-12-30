@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_tokens.dart';
 import 'app_button.dart';
+import 'app_loading_indicator.dart';
 
 /// A centred whole-area state in the native Material 3 look: empty, not
 /// available, failed or loading. A plain icon, a [title] in
@@ -71,7 +72,7 @@ class AppStateView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (_kind == _Kind.loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: AppLoadingIndicator());
     }
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
