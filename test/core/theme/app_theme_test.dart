@@ -101,16 +101,6 @@ void main() {
     }
   });
 
-  test('buttons are Material 3 small buttons: 40dp, 16dp padding', () {
-    final style = AppTheme.light().filledButtonTheme.style!;
-
-    expect(style.minimumSize?.resolve({})?.height, AppButtonTokens.height);
-    expect(
-      style.padding?.resolve({}),
-      const EdgeInsets.symmetric(horizontal: AppButtonTokens.horizontalPadding),
-    );
-  });
-
   test('the navigation bar keeps the secondaryContainer indicator and labels '
       'the active destination in secondary', () {
     final theme = AppTheme.light();

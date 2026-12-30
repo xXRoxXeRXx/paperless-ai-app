@@ -94,20 +94,6 @@ abstract final class AppTheme {
           borderSide: BorderSide(color: color, width: width),
         );
 
-    // The Material 3 small button (AppButtonTokens): 40dp, fully round,
-    // 16dp either side, a 20dp icon. Colours are Material's defaults.
-    final smallButton = ButtonStyle(
-      shape: const WidgetStatePropertyAll(StadiumBorder()),
-      minimumSize: const WidgetStatePropertyAll(
-        Size(0, AppButtonTokens.height),
-      ),
-      padding: const WidgetStatePropertyAll(
-        EdgeInsets.symmetric(horizontal: AppButtonTokens.horizontalPadding),
-      ),
-      iconSize: const WidgetStatePropertyAll(AppButtonTokens.iconSize),
-      textStyle: WidgetStatePropertyAll(text.labelLarge),
-    );
-
     return base.copyWith(
       scaffoldBackgroundColor: colors.pageBackground,
       textTheme: text,
@@ -130,8 +116,24 @@ abstract final class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
       ),
-      filledButtonTheme: FilledButtonThemeData(style: smallButton),
-      textButtonTheme: TextButtonThemeData(style: smallButton),
+      // The Material 3 Expressive small button (40dp, 16dp either side, a
+      // 20dp icon, `labelLarge`), fully round and 8dp while pressed: all of
+      // it the package's defaults. A shape set here would apply to every
+      // state and keep the button from changing it.
+      filledButtonTheme: const FilledButtonThemeData(
+        variant: StyleVariant.material3Expressive,
+      ),
+      textButtonTheme: const TextButtonThemeData(
+        variant: StyleVariant.material3Expressive,
+        // Compose's text button has no container when disabled either; the
+        // package fills it.
+        style: ButtonStyle(
+          backgroundColor: WidgetStatePropertyAll(Colors.transparent),
+        ),
+      ),
+      iconButtonTheme: const IconButtonThemeData(
+        variant: StyleVariant.material3Expressive,
+      ),
       // Segmented buttons and the navigation bar keep Material's defaults
       // (`secondaryContainer` for the selected segment and indicator); only
       // the navigation bar's active label takes the token colour.

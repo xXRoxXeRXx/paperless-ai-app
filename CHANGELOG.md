@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Buttons change their shape while you press them, as in Material 3 Expressive (#365).
+
 ### Fixed
 - The close icon of the menu for adding Documents has the size Material 3 gives it (#369).
 - Paperless-ngx: the app no longer offers to delete a Document that you may not change, neither in the Document list and the opened Document nor after selecting several. Merging offers to move the originals to the Trash only when you may change all of them (#359).

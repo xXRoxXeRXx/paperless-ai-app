@@ -401,21 +401,6 @@ abstract final class AppListTokens {
   static const leadingAvatar = 40.0;
 }
 
-/// The Material 3 (Expressive) small button, as Jetpack Compose
-/// `ButtonSmallTokens` gives it: the size of every filled, tonal and text
-/// button in the app (`docs/design.md`, Buttons).
-abstract final class AppButtonTokens {
-  /// Height of a button (`ContainerHeight`); its touch target is 48dp.
-  static const height = 40.0;
-
-  /// Space before and after the content (`LeadingSpace`,
-  /// `TrailingSpace`, `Space200`).
-  static const horizontalPadding = AppSpacingTokens.md;
-
-  /// Size of a leading icon (`IconSize`).
-  static const iconSize = 20.0;
-}
-
 /// The Material 3 (Expressive) extra-small icon button, as Jetpack Compose
 /// `IconButtonXSmallTokens` gives it: a subtle row of actions under
 /// content (`AppIconButton.compact`). Its touch target stays 48dp.
