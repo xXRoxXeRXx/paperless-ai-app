@@ -74,6 +74,41 @@ void main() {
     expect(addDocumentFabBackdrop, findsNothing);
   });
 
+  testWidgets('the 24dp add icon shrinks smoothly to a 20dp close icon, in a '
+      'button that stays 56dp', (tester) async {
+    await _startConnected(tester, FakeInstance());
+    Size icon(IconData data) => tester.getSize(
+      find.descendant(of: addDocumentFab, matching: find.byIcon(data)),
+    );
+
+    expect(icon(Icons.add), const Size.square(24));
+    expect(tester.getSize(addDocumentFab), const Size.square(56));
+
+    await tester.tap(addDocumentFab);
+    await tester.pump();
+    final sizes = <double>[];
+    for (var frame = 0; frame < 30; frame++) {
+      await tester.pump(const Duration(milliseconds: 10));
+      expect(tester.getSize(addDocumentFab), const Size.square(56));
+      sizes.add(
+        tester
+            .getSize(
+              find.descendant(of: addDocumentFab, matching: find.byType(Icon)),
+            )
+            .width,
+      );
+    }
+    expect(
+      sizes.where((size) => size > 20.1 && size < 23.9),
+      isNotEmpty,
+      reason: 'changes along the way instead of jumping',
+    );
+    await tester.pumpAndSettle();
+
+    expect(icon(Icons.close), const Size.square(20));
+    expect(tester.getSize(addDocumentFab), const Size.square(56));
+  });
+
   testWidgets('tapping outside the menu closes it', (tester) async {
     await _startConnected(tester, FakeInstance());
 

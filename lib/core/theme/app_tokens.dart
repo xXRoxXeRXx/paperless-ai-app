@@ -113,6 +113,11 @@ abstract final class AppSizeTokens {
   /// Documents (`AddDocumentFab`).
   static const fab = 56.0;
 
+  /// Size of the close icon in the button of an open floating action button
+  /// menu (Compose `FabMenuBaselineTokens.CloseButtonIconSize`); closed, its
+  /// icon is a standard [icon].
+  static const fabMenuCloseIcon = 20.0;
+
   /// Space a list under a floating action button keeps free at its end,
   /// so the button never covers the last row: the button, its 16dp
   /// margin and 16dp more.

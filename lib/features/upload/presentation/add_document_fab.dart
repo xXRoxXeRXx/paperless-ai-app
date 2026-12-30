@@ -223,6 +223,11 @@ class _ToggleButton extends StatelessWidget {
         return AppFab(
           key: const Key('add-document-fab'),
           icon: t < 0.5 ? Icons.add : Icons.close,
+          iconSize: lerpDouble(
+            AppSizeTokens.icon,
+            AppSizeTokens.fabMenuCloseIcon,
+            t,
+          ),
           heroTag: null,
           backgroundColor: Color.lerp(
             colors.primaryContainer,

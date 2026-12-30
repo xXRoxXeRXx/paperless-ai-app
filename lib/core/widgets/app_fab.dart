@@ -16,6 +16,7 @@ class AppFab extends StatelessWidget {
     this.backgroundColor,
     this.foregroundColor,
     this.shape,
+    this.iconSize,
   }) : label = null,
        _isMenuItem = false;
 
@@ -31,7 +32,8 @@ class AppFab extends StatelessWidget {
        heroTag = null,
        backgroundColor = null,
        foregroundColor = null,
-       shape = null;
+       shape = null,
+       iconSize = null;
 
   final IconData icon;
   final String? label;
@@ -42,6 +44,9 @@ class AppFab extends StatelessWidget {
   final Color? backgroundColor;
   final Color? foregroundColor;
   final ShapeBorder? shape;
+
+  /// Size of the [icon]; null for the 24dp of a Material 3 FAB.
+  final double? iconSize;
 
   @override
   Widget build(BuildContext context) {
@@ -70,7 +75,7 @@ class AppFab extends StatelessWidget {
       shape: shape,
       tooltip: tooltip,
       onPressed: onPressed,
-      child: Icon(icon),
+      child: Icon(icon, size: iconSize),
     );
   }
 }
