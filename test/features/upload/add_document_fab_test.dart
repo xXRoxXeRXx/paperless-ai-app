@@ -211,6 +211,100 @@ void main() {
     }
   });
 
+  testWidgets('closing the menu halfway through opening turns around without '
+      'a jump, and it can be opened again on the way', (tester) async {
+    await _startConnected(tester, FakeInstance());
+    double iconSize() => tester
+        .getSize(
+          find.descendant(of: addDocumentFab, matching: find.byType(Icon)),
+        )
+        .width;
+    var last = iconSize();
+    Future<void> frames(int count) async {
+      for (var i = 0; i < count; i++) {
+        await tester.pump(const Duration(milliseconds: 8));
+        final size = iconSize();
+        expect((size - last).abs(), lessThan(0.6));
+        last = size;
+      }
+    }
+
+    await tester.tap(addDocumentFab);
+    await tester.pump();
+    await frames(8);
+    expect(last, inExclusiveRange(20, 24));
+    await tester.tap(addDocumentFab);
+    await tester.pump();
+    await frames(3);
+    expect(addDocumentFabBackdrop, findsNothing, reason: 'closing');
+
+    await tester.tap(addDocumentFab);
+    await tester.pump();
+    await frames(60);
+    await tester.pumpAndSettle();
+    expect(find.text('Scan document').hitTestable(), findsOneWidget);
+
+    await tester.tap(addDocumentFab);
+    await tester.pumpAndSettle();
+    expect(find.text('Scan document'), findsNothing);
+    expect(last, 20);
+    expect(iconSize(), 24);
+  });
+
+  for (final delay in [0, 160, 320, 480]) {
+    testWidgets('switching tabs ${delay}ms into closing takes the menu away '
+        'with its tab, and it opens again afterwards', (tester) async {
+      await _startConnected(tester, FakeInstance());
+      await tester.tap(addDocumentFab);
+      await tester.pumpAndSettle();
+
+      // The first tap only closes the menu.
+      await tester.tapAt(tester.getCenter(appShellTab('Chat')));
+      await tester.pump();
+      for (var ms = 0; ms < delay; ms += 16) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(overviewScreen, findsOneWidget);
+      await openTab(tester, 'Chat');
+
+      expect(overviewScreen, findsNothing);
+      // The menu is drawn in the root overlay but belongs to the offstage
+      // tab, so a plain finder would miss it.
+      expect(find.text('Upload file', skipOffstage: false), findsNothing);
+
+      await openTab(tester, 'Overview');
+      expect(find.byTooltip('Add a document'), findsOneWidget);
+      expect(find.text('Upload file'), findsNothing);
+      await tester.tap(addDocumentFab);
+      await tester.pumpAndSettle();
+      expect(find.text('Scan document').hitTestable(), findsOneWidget);
+    });
+  }
+
+  testWidgets('with animations turned off on the device, the menu opens and '
+      'closes at once', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await _startConnected(tester, FakeInstance());
+
+    await tester.tap(addDocumentFab);
+    // No time passing.
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Scan document').hitTestable(), findsOneWidget);
+    expect(
+      find.descendant(of: addDocumentFab, matching: find.byIcon(Icons.close)),
+      findsOneWidget,
+    );
+
+    await tester.tap(addDocumentFab);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Scan document'), findsNothing);
+    expect(find.byTooltip('Add a document'), findsOneWidget);
+  });
+
   testWidgets('an API Key whose Capabilities exclude uploading gets no FAB '
       'menu, on the Overview nor on Documents', (tester) async {
     final instance = _instanceWith(3);

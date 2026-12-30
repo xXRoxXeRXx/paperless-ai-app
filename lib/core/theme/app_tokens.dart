@@ -1,5 +1,6 @@
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
+import 'package:material_ui/material_ui.dart' show Springs;
 
 export 'accent_tokens.dart';
 
@@ -36,8 +37,22 @@ abstract final class AppSpacingTokens {
   static const xxl = 48.0;
 }
 
-/// Spring-style motion: durations and easing curves.
+/// Motion: the springs of Material 3 Expressive for what changes in place
+/// (see `AppSpringController`), durations and curves for the rest, such as
+/// scrolling to a position.
 abstract final class AppMotionTokens {
+  /// Position, size and shape of small elements; goes a little beyond its
+  /// target before it rests (Compose `MotionSchemeKeyTokens.FastSpatial`).
+  static const fastSpatial = Springs.expressiveFastSpatial;
+
+  /// Colour and opacity of small elements, and whatever must not go beyond
+  /// its target (`MotionSchemeKeyTokens.FastEffects`).
+  static const fastEffects = Springs.expressiveFastEffects;
+
+  /// How the items of a menu follow one another
+  /// (`MotionSchemeKeyTokens.SlowEffects`).
+  static const slowEffects = Springs.expressiveSlowEffects;
+
   static const short = Duration(milliseconds: 150);
   static const medium = Duration(milliseconds: 300);
 
@@ -45,7 +60,8 @@ abstract final class AppMotionTokens {
   /// in progress.
   static const pulse = Duration(milliseconds: 1400);
 
-  /// Slight overshoot, used for expressive entrances.
+  /// Slight overshoot, for the rise of a dot within its repeating pulse,
+  /// which has a fixed length. Everything else moves on the springs above.
   static const springy = Cubic(0.34, 1.36, 0.64, 1.0);
   static const standard = Curves.easeInOutCubicEmphasized;
 }

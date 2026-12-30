@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import 'accent_controller.dart';
+import 'app_spring.dart';
 import 'app_theme.dart';
 import 'app_tokens.dart';
 
@@ -111,8 +114,10 @@ class _Swatch extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(AppSpacingTokens.xs),
           child: AnimatedContainer(
-            duration: AppMotionTokens.medium,
-            // Not springy: an overshoot would make the padding negative.
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : AppMotionTokens.medium,
+            // No spring: an overshoot would make the padding negative.
             curve: AppMotionTokens.standard,
             width: AppSizeTokens.tonalIcon,
             height: AppSizeTokens.tonalIcon,
@@ -138,14 +143,19 @@ class _Swatch extends StatelessWidget {
                       size: AppSizeTokens.iconSmall,
                       color: preview.onPrimary,
                     ),
-                  AnimatedScale(
-                    duration: AppMotionTokens.medium,
-                    curve: AppMotionTokens.springy,
-                    scale: selected ? 1 : 0,
-                    child: Icon(
-                      Icons.check,
-                      size: AppSizeTokens.iconSmall,
-                      color: preview.onPrimary,
+                  AppSpringBuilder(
+                    target: selected ? 1 : 0,
+                    // Going, it must not bounce back into sight.
+                    spring: selected
+                        ? AppMotionTokens.fastSpatial
+                        : AppMotionTokens.fastEffects,
+                    builder: (context, scale) => Transform.scale(
+                      scale: math.max(0, scale),
+                      child: Icon(
+                        Icons.check,
+                        size: AppSizeTokens.iconSmall,
+                        color: preview.onPrimary,
+                      ),
                     ),
                   ),
                 ],

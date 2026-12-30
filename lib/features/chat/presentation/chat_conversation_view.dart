@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/links/link_opener.dart';
+import '../../../core/theme/app_spring.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_brand.dart';
 import '../../../core/widgets/app_button.dart';
@@ -267,21 +268,25 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
                       PositionedDirectional(
                         end: AppSpacingTokens.md,
                         bottom: AppSpacingTokens.sm,
-                        child: AnimatedSwitcher(
-                          duration: MediaQuery.disableAnimationsOf(context)
-                              ? Duration.zero
-                              : AppMotionTokens.short,
-                          transitionBuilder: (child, animation) =>
-                              ScaleTransition(scale: animation, child: child),
+                        child: AppSpringBuilder(
                           // Following may pause on a nudge up; the button
                           // waits until the end is actually out of reach.
-                          child: _anchor.showJumpToLatest
-                              ? AppIconButton.tonal(
-                                  icon: Icons.arrow_downward,
-                                  tooltip: l10n.chatJumpToLatest,
-                                  onPressed: _jumpToLatest,
-                                )
-                              : const SizedBox.shrink(),
+                          target: _anchor.showJumpToLatest ? 1 : 0,
+                          // Going, it must not bounce back into sight.
+                          spring: _anchor.showJumpToLatest
+                              ? AppMotionTokens.fastSpatial
+                              : AppMotionTokens.fastEffects,
+                          builder: (context, scale) =>
+                              scale <= 0 && !_anchor.showJumpToLatest
+                              ? const SizedBox.shrink()
+                              : Transform.scale(
+                                  scale: scale,
+                                  child: AppIconButton.tonal(
+                                    icon: Icons.arrow_downward,
+                                    tooltip: l10n.chatJumpToLatest,
+                                    onPressed: _jumpToLatest,
+                                  ),
+                                ),
                         ),
                       ),
                     ],
