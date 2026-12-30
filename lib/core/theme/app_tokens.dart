@@ -430,6 +430,18 @@ abstract final class AppProgressBarTokens {
   static const waveUntil = 0.95;
 }
 
+/// Pull to refresh (`AppRefresh`), as Jetpack Compose's
+/// `PullToRefreshDefaults` gives it. The indicator is flat
+/// (`LoadingIndicatorElevation`, level 0).
+abstract final class AppRefreshTokens {
+  /// How far below the edge the indicator ends while refreshing
+  /// (`PositionalThreshold`).
+  static const distance = 80.0;
+
+  /// Size of the indicator (`LoadingIndicatorTokens.ContainerHeight`).
+  static const indicator = 48.0;
+}
+
 /// The Material 3 (Expressive) extra-small icon button, as Jetpack Compose
 /// `IconButtonXSmallTokens` gives it: a subtle row of actions under
 /// content (`AppIconButton.compact`). Its touch target stays 48dp.
