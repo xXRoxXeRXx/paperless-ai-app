@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paperless_ai/core/widgets/app_navigation_rail.dart';
 import 'package:paperless_ai/features/chat/data/chat_event.dart';
 import 'package:paperless_ai/features/chat/data/chat_repository.dart';
 import 'package:paperless_ai/features/chat/presentation/chat_controller.dart';
@@ -263,7 +264,9 @@ void main() {
       expect(answer.width, lessThanOrEqualTo(760));
       expect(answer.width, greaterThan(600));
       final field = tester.getRect(find.byType(TextField));
-      expect(answer.center.dx, closeTo(1280 / 2, 1));
+      // Centred in what the navigation rail leaves.
+      final rail = tester.getRect(find.byType(AppNavigationRail));
+      expect(answer.center.dx, closeTo((rail.right + 1280) / 2, 1));
       expect(field.width, lessThan(760));
     });
   });

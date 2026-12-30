@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- On wide screens, such as tablets and many phones in landscape, the tabs are in a navigation rail at the side instead of the bar at the bottom, which leaves more height for your Documents. The menu button is at the top of the rail (#368).
 - Buttons change their shape while you press them, as in Material 3 Expressive (#365).
 - While something loads, the app shows the morphing loading indicator of Material 3 Expressive instead of a circle. Screen readers now say that something is loading (#362).
 - Progress bars have the wavy look of Material 3 Expressive, and the page below no longer jumps when one appears under the app bar (#364).

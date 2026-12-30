@@ -185,6 +185,44 @@ void main() {
       expect(appShellTab('Share links'), findsOneWidget);
     });
 
+    testWidgets('does the same in the navigation rail of a wide screen', (
+      tester,
+    ) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(1280, 900);
+      addTearDown(tester.view.reset);
+      AppNavigationRail rail() => tester.widget(find.byType(AppNavigationRail));
+      List<String> labels() => [for (final d in rail().destinations) d.label];
+      Future<void> setAi(FakeNgxInstance ngx, {required bool enabled}) async {
+        ngx.uiSettings = {'ai_enabled': enabled};
+        unawaited(
+          ProviderScope.containerOf(
+            tester.element(find.byType(AppNavigationRail)),
+          ).read(capabilitiesProvider.notifier).recheck().catchError((_) {}),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      final ngx = FakeNgxInstance();
+      await _pump(tester, ngx: ngx);
+      expect(labels(), ['Overview', 'Documents', 'Share links']);
+      await openTab(tester, 'Share links');
+      expect(rail().selectedIndex, 2);
+
+      await setAi(ngx, enabled: true);
+      expect(labels(), ['Overview', 'Documents', 'Chat', 'Share links']);
+      expect(rail().selectedIndex, 3);
+
+      // Switched off while open, Chat stays until it is left.
+      await openTab(tester, 'Chat');
+      await setAi(ngx, enabled: false);
+      expect(find.byType(ArchiveChatScreen), findsOneWidget);
+      expect(rail().selectedIndex, 2);
+      await openTab(tester, 'Overview');
+      expect(labels(), ['Overview', 'Documents', 'Share links']);
+    });
+
     testWidgets('keeps the open Share links tab selected when AI is found', (
       tester,
     ) async {

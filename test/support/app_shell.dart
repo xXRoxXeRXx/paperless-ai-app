@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:paperless_ai/core/widgets/app_navigation_rail.dart';
 import 'package:paperless_ai/features/home/presentation/home_screen.dart';
 
 /// The Overview, while it is on screen.
@@ -18,9 +19,15 @@ final overviewList = find
     )
     .first;
 
-/// The tab labelled [label] in the bottom navigation bar of the App Shell.
+/// What holds the App Shell's tabs: the bottom navigation bar, or the
+/// navigation rail on a wide screen.
+final appShellTabs = find.byWidgetPredicate(
+  (widget) => widget is NavigationBar || widget is AppNavigationRail,
+);
+
+/// The tab labelled [label] in the navigation bar or rail of the App Shell.
 Finder appShellTab(String label) =>
-    find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
+    find.descendant(of: appShellTabs, matching: find.text(label));
 
 /// The text [label] outside the bottom navigation bar, such as a menu
 /// entry that shares its label with a tab ("Share links").

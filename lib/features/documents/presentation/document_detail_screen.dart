@@ -361,7 +361,8 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
       if (!gone) _BarAction.details,
     ];
     final fitting = _fittingBarActions(
-      width,
+      // The app bar keeps clear of a system bar or cutout at its side.
+      width - MediaQuery.paddingOf(context).horizontal,
       hasLeading: !widget.besideList,
     ).clamp(0, available.length);
     final inBar = available.skip(available.length - fitting).toSet();

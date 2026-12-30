@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,6 +18,9 @@ import '../../upload/presentation/upload_controller.dart';
 /// Exposes [AppShell]'s modal expanded navigation rail to descendant tabs,
 /// along with whether the menu button should display an upload status dot.
 ///
+/// On wide screens the button is in the navigation rail instead, and [open]
+/// is `null` for the tabs.
+///
 /// Each top-level tab owns its own inner [Scaffold], so tabs use
 /// [AppShellMenu.maybeOpen] (or [AppShellMenuButton]) instead of
 /// `Scaffold.of(context).openDrawer()`.
@@ -29,12 +33,13 @@ class AppShellMenu extends InheritedWidget {
     required super.child,
   });
 
-  final VoidCallback open;
+  final VoidCallback? open;
   final bool showStatusDot;
   final bool statusIsError;
 
   /// Returns a callback that opens the shell's modal navigation rail, or
-  /// `null` when rendered outside [AppShell] (for example in isolated tests).
+  /// `null` where the tab shows no menu button: beside the navigation rail,
+  /// which has it, or outside [AppShell] (for example in isolated tests).
   static VoidCallback? maybeOpen(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AppShellMenu>()?.open;
 
@@ -50,14 +55,14 @@ class AppShellMenu extends InheritedWidget {
 
 /// Standard menu button that opens the [AppShell]'s modal expanded navigation
 /// rail. Displays a subtle status dot when uploads are active or failed.
-/// Returns null-safe nothing when used outside [AppShell].
+/// Shows nothing where [AppShellMenu.maybeOpen] is `null`.
 class AppShellMenuButton extends StatelessWidget {
   const AppShellMenuButton({super.key});
 
   @override
   Widget build(BuildContext context) {
     final menu = AppShellMenu._maybeOf(context);
-    if (menu == null) return const SizedBox.shrink();
+    if (menu == null || menu.open == null) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
     final button = AppIconButton(
@@ -102,7 +107,7 @@ class AppShellMenuButton extends StatelessWidget {
   }
 }
 
-/// The tabs the navigation bar shows, in order: Overview, Documents, Chat
+/// The tabs the navigation bar or rail shows, in order: Overview, Documents, Chat
 /// and Share links on both Instance Types, so the bar looks the same.
 /// Calendar and Metadata are in the navigation menu.
 ///
@@ -134,7 +139,8 @@ final shownShellTabsProvider = Provider<List<ShellTab>>((ref) {
 });
 
 /// The connected App Shell: the top-level tabs (see [shownShellTabsProvider])
-/// behind a bottom navigation bar, plus a Material 3
+/// behind a bottom navigation bar, or from [AppBreakpoints.expanded] on beside
+/// a navigation rail ([AppNavigationRail]) that also has the menu button, plus a Material 3
 /// Expressive modal expanded navigation rail ([AppModalNavigationRail]) for
 /// secondary destinations. Each tab keeps its own navigation stack and scroll
 /// position while another one is shown.
@@ -232,7 +238,8 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final canUpload = ref.watch(
       capabilitiesProvider.select(
         (c) => c.current?.upload.isAvailable ?? false,
@@ -277,15 +284,70 @@ class _AppShellState extends ConsumerState<AppShell> {
         ShellTab.at(widget.navigationShell.currentIndex) ==
             ShellTab.documents &&
         ref.watch(documentSelectionProvider) != null;
-    return AppShellMenu(
-      open: _openMenu,
+    final wide = AppBreakpoints.isExpanded(context);
+    final selectedIndex = tabs.contains(currentTab)
+        ? tabs.indexOf(currentTab)
+        : 0;
+    // Tapping the shown tab again returns it to its first page.
+    void showTab(int index) => widget.navigationShell.goBranch(
+      tabs[index].index,
+      initialLocation: tabs[index] == currentTab,
+    );
+    final destinations = [
+      for (final tab in tabs)
+        switch (tab) {
+          ShellTab.overview => AppNavigationDestination(
+            label: l10n.navOverview,
+            icon: Icons.space_dashboard_outlined,
+            selectedIcon: Icons.space_dashboard,
+          ),
+          ShellTab.documents => AppNavigationDestination(
+            label: l10n.navDocuments,
+            icon: Icons.description_outlined,
+            selectedIcon: Icons.description,
+          ),
+          ShellTab.chat => AppNavigationDestination(
+            label: l10n.navChat,
+            icon: Icons.forum_outlined,
+            selectedIcon: Icons.forum,
+          ),
+          ShellTab.shareLinks => AppNavigationDestination(
+            label: l10n.shareLinks,
+            icon: Icons.link,
+          ),
+        },
+    ];
+    AppShellMenu withMenu({
+      required VoidCallback? open,
+      required Widget child,
+    }) => AppShellMenu(
+      open: open,
       showStatusDot: uploadBadge.count > 0,
       statusIsError: uploadBadge.hasError,
-      child: PopScope(
-        canPop: currentTab == ShellTab.overview,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _backToOverview();
-        },
+      child: child,
+    );
+    // This Scaffold shows the snack bars, across the whole window: they keep
+    // clear of the rail, whose tabs they would cover on a low screen. They
+    // add the system inset themselves.
+    final railWidth = wide
+        ? AppNavigationRail.widthOf(context, destinations)
+        : 0.0;
+    final atLeft = Directionality.of(context) == TextDirection.ltr;
+    final snackBarTheme = theme.snackBarTheme.copyWith(
+      insetPadding:
+          (theme.snackBarTheme.insetPadding ?? EdgeInsets.zero) +
+          EdgeInsets.only(
+            left: atLeft ? railWidth : 0,
+            right: atLeft ? 0 : railWidth,
+          ),
+    );
+    return PopScope(
+      canPop: currentTab == ShellTab.overview,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _backToOverview();
+      },
+      child: Theme(
+        data: theme.copyWith(snackBarTheme: snackBarTheme),
         child: Scaffold(
           key: _scaffoldKey,
           drawerEnableOpenDragGesture: !hasOpenDocument,
@@ -336,43 +398,97 @@ class _AppShellState extends ConsumerState<AppShell> {
               ),
             ],
           ),
-          body: widget.navigationShell,
-          bottomNavigationBar: AppNavigationBar(
-            selectedIndex: tabs.contains(currentTab)
-                ? tabs.indexOf(currentTab)
-                : 0,
-            // Tapping the shown tab again returns it to its first page.
-            onSelected: (index) => widget.navigationShell.goBranch(
-              tabs[index].index,
-              initialLocation: tabs[index] == currentTab,
-            ),
-            destinations: [
-              for (final tab in tabs)
-                switch (tab) {
-                  ShellTab.overview => AppNavigationDestination(
-                    label: l10n.navOverview,
-                    icon: Icons.space_dashboard_outlined,
-                    selectedIcon: Icons.space_dashboard,
+          body: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (wide)
+                withMenu(
+                  open: _openMenu,
+                  child: AppNavigationRail(
+                    header: const AppShellMenuButton(),
+                    selectedIndex: selectedIndex,
+                    onSelected: showTab,
+                    destinations: destinations,
                   ),
-                  ShellTab.documents => AppNavigationDestination(
-                    label: l10n.navDocuments,
-                    icon: Icons.description_outlined,
-                    selectedIcon: Icons.description,
+                ),
+              // Keyed, so the tabs keep their state when the rail comes or
+              // goes beside them.
+              Expanded(
+                key: const ValueKey('appShellTabs'),
+                child: _ReachableAtOrigin(
+                  child: _WithoutLeadingInset(
+                    // The rail already keeps clear of it.
+                    enabled: wide,
+                    child: withMenu(
+                      open: wide ? null : _openMenu,
+                      // Only this Scaffold's own snack bars avoid the rail.
+                      child: Theme(data: theme, child: widget.navigationShell),
+                    ),
                   ),
-                  ShellTab.chat => AppNavigationDestination(
-                    label: l10n.navChat,
-                    icon: Icons.forum_outlined,
-                    selectedIcon: Icons.forum,
-                  ),
-                  ShellTab.shareLinks => AppNavigationDestination(
-                    label: l10n.shareLinks,
-                    icon: Icons.link,
-                  ),
-                },
+                ),
+              ),
             ],
           ),
+          bottomNavigationBar: wide
+              ? null
+              : AppNavigationBar(
+                  selectedIndex: selectedIndex,
+                  onSelected: showTab,
+                  destinations: destinations,
+                ),
         ),
       ),
+    );
+  }
+}
+
+/// Lets [child] take a tap at the window's origin although the navigation
+/// rail lies there. On iOS a tap on the status bar scrolls the page to its
+/// top, and a [Scaffold] does so only if a hit test at the origin finds it.
+class _ReachableAtOrigin extends SingleChildRenderObjectWidget {
+  const _ReachableAtOrigin({required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderReachableAtOrigin();
+}
+
+class _RenderReachableAtOrigin extends RenderProxyBox {
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (!size.contains(position) && localToGlobal(position) == Offset.zero) {
+      return result.addWithPaintOffset(
+        offset: position,
+        position: position,
+        hitTest: (result, position) =>
+            super.hitTest(result, position: position),
+      );
+    }
+    return super.hitTest(result, position: position);
+  }
+}
+
+/// Takes the system inset at the leading edge from [child] while [enabled].
+/// The view padding stays, as pages tell from it whether the app is drawn
+/// behind the system navigation bar (`edgeToEdgeOverlayStyle`).
+class _WithoutLeadingInset extends StatelessWidget {
+  const _WithoutLeadingInset({required this.enabled, required this.child});
+
+  final bool enabled;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final atLeft = Directionality.of(context) == TextDirection.ltr;
+    return MediaQuery(
+      data: media.copyWith(
+        padding: media.padding.copyWith(
+          left: enabled && atLeft ? 0 : null,
+          right: enabled && !atLeft ? 0 : null,
+        ),
+      ),
+      child: child,
     );
   }
 }

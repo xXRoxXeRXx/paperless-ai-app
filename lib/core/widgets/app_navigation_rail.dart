@@ -2,8 +2,248 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_spring.dart';
 import '../theme/app_tokens.dart';
 import 'app_icon_button.dart';
+import 'app_navigation_bar.dart';
+
+/// Navigation between top-level destinations at the leading edge of a wide
+/// screen: the Material 3 (Expressive) collapsed navigation rail
+/// (`AppCollapsedNavigationRailTokens`), with icon and label as in the
+/// [AppNavigationBar] it takes the place of. It is 96dp wide and grows where a
+/// single word of a label needs more, and scrolls where the window is too low
+/// for it. It pads for the system bars at its side itself.
+class AppNavigationRail extends StatelessWidget {
+  const AppNavigationRail({
+    super.key,
+    this.header,
+    required this.destinations,
+    required this.selectedIndex,
+    required this.onSelected,
+  });
+
+  /// Shown above the destinations, such as the menu button.
+  final Widget? header;
+  final List<AppNavigationDestination> destinations;
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final localizations = MaterialLocalizations.of(context);
+    final atLeft = Directionality.of(context) == TextDirection.ltr;
+    final compact =
+        MediaQuery.sizeOf(context).height < AppBreakpoints.compactHeight;
+    return Material(
+      // The page's own background, which has the part of `surface` here.
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: SafeArea(
+        left: atLeft,
+        right: !atLeft,
+        child: SizedBox(
+          width: widthOf(context, destinations),
+          child: SingleChildScrollView(
+            // A tap on the status bar is for the page, not for the rail.
+            primary: false,
+            // The pills and their ink scroll and are cut off with the rest.
+            child: Material(
+              type: MaterialType.transparency,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    height: compact
+                        ? AppCollapsedNavigationRailTokens.compactTopSpace
+                        : AppCollapsedNavigationRailTokens.topSpace,
+                  ),
+                  if (header case final header?) ...[
+                    Center(child: header),
+                    SizedBox(
+                      height: compact
+                          ? AppCollapsedNavigationRailTokens.compactHeaderSpace
+                          : AppCollapsedNavigationRailTokens.headerSpace,
+                    ),
+                  ],
+                  for (final (index, destination) in destinations.indexed) ...[
+                    if (index > 0)
+                      const SizedBox(
+                        height:
+                            AppCollapsedNavigationRailTokens.itemVerticalGap,
+                      ),
+                    _RailTab(
+                      // Chat can come and go before the last one.
+                      key: ValueKey(destination.label),
+                      destination: destination,
+                      selected: index == selectedIndex,
+                      positionLabel: localizations.tabLabel(
+                        tabIndex: index + 1,
+                        tabCount: destinations.length,
+                      ),
+                      onTap: () => onSelected(index),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// How wide a rail with [destinations] is without the system inset: so that
+  /// no word of a label breaks, at least the token's width.
+  static double widthOf(
+    BuildContext context,
+    List<AppNavigationDestination> destinations,
+  ) {
+    var width = AppCollapsedNavigationRailTokens.width;
+    for (final destination in destinations) {
+      final painter = navigationLabelPainter(context, destination.label)
+        ..layout();
+      width = math.max(
+        width,
+        painter.minIntrinsicWidth.ceilToDouble() +
+            2 * AppCollapsedNavigationRailTokens.labelPadding,
+      );
+      painter.dispose();
+    }
+    return width;
+  }
+}
+
+/// One destination of an [AppNavigationRail]: the icon in its pill above the
+/// label.
+class _RailTab extends StatelessWidget {
+  const _RailTab({
+    super.key,
+    required this.destination,
+    required this.selected,
+    required this.positionLabel,
+    required this.onTap,
+  });
+
+  final AppNavigationDestination destination;
+  final bool selected;
+
+  /// Which of the tabs this is, for screen readers, as in the bar.
+  final String positionLabel;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final stateLayer = colors.onSecondaryContainer;
+    final pressedLayer = stateLayer.withValues(
+      alpha: AppOpacityTokens.stateLayerPressed,
+    );
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: _PillInkResponse(
+          onTap: onTap,
+          hoverColor: stateLayer.withValues(
+            alpha: AppOpacityTokens.stateLayerHovered,
+          ),
+          focusColor: pressedLayer,
+          splashColor: pressedLayer,
+          highlightColor: pressedLayer,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: AppCollapsedNavigationRailTokens.itemHeight,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppCollapsedNavigationRailTokens.labelPadding,
+                vertical: AppNavigationBarTokens.verticalPadding,
+              ),
+              child: Column(
+                children: [
+                  SizedBox(
+                    height: AppNavigationBarTokens.indicatorHeight,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        AppSpringBuilder(
+                          target: selected ? 1 : 0,
+                          // Going, it must not bounce back into sight.
+                          spring: selected
+                              ? AppMotionTokens.fastSpatial
+                              : AppMotionTokens.fastEffects,
+                          // Always there, so ink is drawn over it.
+                          builder: (context, value) => Ink(
+                            width:
+                                AppNavigationBarTokens.indicatorWidth *
+                                math.max(0, value),
+                            height: AppNavigationBarTokens.indicatorHeight,
+                            decoration: ShapeDecoration(
+                              color: colors.secondaryContainer.withValues(
+                                alpha: value.clamp(0, 1),
+                              ),
+                              shape: const StadiumBorder(),
+                            ),
+                          ),
+                        ),
+                        Icon(
+                          selected
+                              ? destination.selectedIcon ?? destination.icon
+                              : destination.icon,
+                          size: AppNavigationRailTokens.iconSize,
+                          color: selected
+                              ? colors.onSecondaryContainer
+                              : colors.onSurfaceVariant,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppNavigationBarTokens.iconLabelGap),
+                  MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: AppNavigationBarTokens.maxLabelScale,
+                    child: Text(
+                      destination.label,
+                      textAlign: TextAlign.center,
+                      style: theme.navigationBarTheme.labelTextStyle?.resolve({
+                        if (selected) WidgetState.selected,
+                      }),
+                    ),
+                  ),
+                  Semantics(label: positionLabel),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Takes taps on all of a [_RailTab] and draws their ink in its pill.
+class _PillInkResponse extends InkResponse {
+  const _PillInkResponse({
+    super.onTap,
+    super.hoverColor,
+    super.focusColor,
+    super.splashColor,
+    super.highlightColor,
+    super.child,
+  }) : super(
+         containedInkWell: true,
+         highlightShape: BoxShape.rectangle,
+         customBorder: const StadiumBorder(),
+       );
+
+  @override
+  RectCallback? getRectCallback(RenderBox referenceBox) =>
+      () => Rect.fromLTWH(
+        (referenceBox.size.width - AppNavigationBarTokens.indicatorWidth) / 2,
+        AppNavigationBarTokens.verticalPadding,
+        AppNavigationBarTokens.indicatorWidth,
+        AppNavigationBarTokens.indicatorHeight,
+      );
+}
 
 /// One destination in an [AppModalNavigationRail].
 class AppNavigationRailDestination {

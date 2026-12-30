@@ -32,7 +32,7 @@ import 'upcoming_events.dart';
 /// available), the user's latest Documents and saved chats (only where the
 /// Instance Type has chat, so not on Paperless-ngx) — stacked in one
 /// column on compact screens and arranged in two columns from
-/// [AppBreakpoints.expanded] upward — with the FAB menu for scanning and
+/// [AppBreakpoints.expanded] window width upward — with the FAB menu for scanning and
 /// uploading ([AddDocumentFab]) when the [Capabilities] allow it.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -40,6 +40,8 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final statusBarHeight = MediaQuery.paddingOf(context).top;
+    final wide = AppBreakpoints.isExpanded(context);
+    final hasMenu = AppShellMenu.maybeOpen(context) != null;
     return AppEdgeToEdgeScaffold(
       floatingActionButton: const AddDocumentFab(),
       scrimKey: const Key('overview-status-bar-scrim'),
@@ -75,36 +77,30 @@ class HomeScreen extends ConsumerWidget {
                     .then<void>((_) {}, onError: (_) {}),
             ]);
           },
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final wide = constraints.maxWidth >= AppBreakpoints.expanded;
-              final hasMenu = AppShellMenu.maybeOpen(context) != null;
-              return CustomScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                slivers: [
-                  FloatingSearchSliverAppBar(
-                    leadingPadding: hasMenu
-                        ? AppSpacingTokens.xs
-                        : AppSpacingTokens.md,
-                    trailingPadding: AppSpacingTokens.xs,
-                    child: OverviewSearch(
-                      maxSearchWidth: wide ? AppBreakpoints.readingWidth : null,
-                    ),
-                  ),
-                  SliverPadding(
-                    padding: listPagePadding.copyWith(
-                      top: AppSpacingTokens.smd,
-                      bottom: AppSizeTokens.fabClearance,
-                    ),
-                    sliver: SliverList.list(
-                      children: wide
-                          ? _buildExpandedSections(ref)
-                          : _buildCompactSections(ref),
-                    ),
-                  ),
-                ],
-              );
-            },
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              FloatingSearchSliverAppBar(
+                leadingPadding: hasMenu || wide
+                    ? AppSpacingTokens.xs
+                    : AppSpacingTokens.md,
+                trailingPadding: AppSpacingTokens.xs,
+                child: OverviewSearch(
+                  maxSearchWidth: wide ? AppBreakpoints.readingWidth : null,
+                ),
+              ),
+              SliverPadding(
+                padding: listPagePadding.copyWith(
+                  top: AppSpacingTokens.smd,
+                  bottom: AppSizeTokens.fabClearance,
+                ),
+                sliver: SliverList.list(
+                  children: wide
+                      ? _buildExpandedSections(ref)
+                      : _buildCompactSections(ref),
+                ),
+              ),
+            ],
           ),
         ),
       ),

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -39,7 +41,7 @@ import 'semantic_search_controller.dart';
 
 /// The Document list and the Document opened from it.
 ///
-/// On wide screens ([AppBreakpoints.expanded]) the list and the opened
+/// On wide screens ([AppBreakpoints.isExpanded]) the list and the opened
 /// Document sit side by side; on narrow ones the opened Document is pushed
 /// as a page over the list, with the platform's page transition and back
 /// gesture, and back returns to the list. The opened Document is the
@@ -69,9 +71,9 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
     // On a narrow screen the list is the first of its own pages, so its
     // app bar offers back only when told to leave the Documents route.
     final canLeave = ModalRoute.of(context)?.impliesAppBarDismissal ?? false;
+    final wide = AppBreakpoints.isExpanded(context);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final wide = constraints.maxWidth >= AppBreakpoints.expanded;
         final list = KeyedSubtree(
           key: _listKey,
           child: _DocumentListPane(
@@ -97,7 +99,12 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SizedBox(
-                width: AppBreakpoints.listPaneWidth,
+                // The navigation rail and a cutout beside it can leave less
+                // than two such panes: then each takes half.
+                width: math.min(
+                  AppBreakpoints.listPaneWidth,
+                  constraints.maxWidth / 2,
+                ),
                 child: MediaQuery.removePadding(
                   context: context,
                   removeRight: listAtLeft,

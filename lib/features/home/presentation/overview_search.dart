@@ -65,7 +65,10 @@ class _OverviewSearchState extends ConsumerState<OverviewSearch> {
         if (openMenu != null) ...[
           const AppShellMenuButton(),
           const SizedBox(width: AppSpacingTokens.xs),
-        ],
+        ] else if (widget.maxSearchWidth != null)
+          // Beside the navigation rail, which has the menu button: as much
+          // room as the avatar takes, so the field stays centred.
+          const SizedBox(width: kMinInteractiveDimension + AppSpacingTokens.xs),
         Expanded(
           child: widget.maxSearchWidth == null
               ? field

@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperless_ai/core/theme/app_tokens.dart';
+import 'package:paperless_ai/core/widgets/app_navigation_rail.dart';
+import 'package:paperless_ai/features/documents/presentation/document_detail_screen.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../../support/app_shell.dart';
@@ -71,11 +73,18 @@ void main() {
       await tester.tap(find.text('Document 2'));
       await tester.pumpAndSettle();
 
+      // The navigation rail pads for the bar at its side, the list does not.
+      final rail = tester.getRect(find.byType(AppNavigationRail));
+      expect(rail.left, 0);
+      expect(
+        tester.getRect(find.byTooltip('Open navigation menu')).center.dx,
+        (sides.left + rail.right) / 2,
+      );
       final list = tester.getRect(_list);
-      expect(list.left, sides.left);
-      expect(list.right, AppBreakpoints.listPaneWidth);
+      expect(list.left, rail.right);
+      expect(list.right, rail.right + AppBreakpoints.listPaneWidth);
       final viewer = tester.getRect(find.byType(PdfViewer));
-      expect(viewer.left, lessThan(AppBreakpoints.listPaneWidth + sides.left));
+      expect(viewer.left, lessThan(list.right + sides.left));
       expect(viewer.right, _tabletLandscape.width - sides.right);
     });
 
@@ -256,6 +265,65 @@ void main() {
       expect(find.text('Documents'), findsOneWidget);
       expect(overviewScreen, findsOneWidget);
     });
+  });
+
+  testWidgets('list and Document sit side by side from a window of 840dp on, '
+      'though the navigation rail takes some of it', (tester) async {
+    await _openDocuments(
+      tester,
+      _instanceWith(3),
+      size: const Size(AppBreakpoints.expanded, 390),
+    );
+    await tester.tap(find.text('Document 2'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Document 1'), findsOneWidget);
+    // The test font is wider than the real one, and so is the rail.
+    final rail = tester.getRect(find.byType(AppNavigationRail));
+    expect(
+      tester.getSize(_list).width,
+      (AppBreakpoints.expanded - rail.right) / 2,
+    );
+    expect(tester.getSize(find.byType(PdfViewer)).width, greaterThan(350));
+
+    await _resize(tester, const Size(AppBreakpoints.expanded - 1, 390));
+    expect(find.text('Document 1'), findsNothing);
+    expect(find.byType(PdfViewer), findsOneWidget);
+  });
+
+  testWidgets('with cutouts at both sides of a phone in landscape the list '
+      'leaves the Document half of the room', (tester) async {
+    const sides = FakeViewPadding(left: 59, right: 59);
+    tester.view
+      ..padding = sides
+      ..viewPadding = sides;
+    await _openDocuments(tester, _instanceWith(3), size: const Size(880, 393));
+    await tester.tap(find.text('Document 2'));
+    await tester.pumpAndSettle();
+
+    final rail = tester.getRect(find.byType(AppNavigationRail));
+    expect(tester.getSize(_list).width, (880 - rail.right) / 2);
+    expect(find.byTooltip('Details'), findsOneWidget);
+    // The title keeps its share of what the cutout leaves of the app bar.
+    final bar = tester.getRect(
+      find.descendant(
+        of: find.byType(DocumentDetailScreen),
+        matching: find.byType(NavigationToolbar),
+      ),
+    );
+    expect(bar.right, 880 - sides.right);
+    final actions = find.descendant(
+      of: find.descendant(
+        of: find.byType(DocumentDetailScreen),
+        matching: find.byType(NavigationToolbar),
+      ),
+      matching: find.byType(IconButton),
+    );
+    expect(
+      tester.getRect(actions.first).left - bar.left,
+      greaterThanOrEqualTo(bar.width * 0.4),
+    );
+    expect(tester.takeException(), isNull);
   });
 
   group('rotating', () {

@@ -1,5 +1,6 @@
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
+import 'package:flutter/widgets.dart' show BuildContext, MediaQuery;
 import 'package:material_ui/material_ui.dart' show Springs;
 
 export 'accent_tokens.dart';
@@ -203,8 +204,19 @@ abstract final class AppRadii {
 /// classes.
 abstract final class AppBreakpoints {
   /// From this width on (the expanded class: tablets in landscape, wide
-  /// windows) a list and the item opened from it sit side by side.
+  /// windows) the tabs are in a navigation rail, and a list and the item
+  /// opened from it sit side by side.
   static const expanded = 840.0;
+
+  /// Whether the window is at least [expanded] wide. Layouts ask for the
+  /// window, not for the room beside the navigation rail, so they all change
+  /// at the same width.
+  static bool isExpanded(BuildContext context) =>
+      MediaQuery.sizeOf(context).width >= expanded;
+
+  /// Below this window height (the compact height class: phones in landscape)
+  /// spacing gives way to content.
+  static const compactHeight = 480.0;
 
   /// Width of the list pane beside an opened item.
   static const listPaneWidth = 360.0;
@@ -501,6 +513,35 @@ abstract final class AppNavigationBarTokens {
 
   /// Largest text scale of a label, which `NavigationBar` sets.
   static const maxLabelScale = 1.3;
+}
+
+/// The Material 3 (Expressive) collapsed navigation rail with the tabs on wide
+/// screens, as Jetpack Compose gives it (`NavigationRailCollapsedTokens`,
+/// `NavigationRailBaselineItemTokens`, `NavigationRailVerticalItemTokens`,
+/// `WideNavigationRail.kt`; `docs/design.md`, Navigation rail). The pill, its
+/// gap to the label and the space around them are those of the navigation bar
+/// ([AppNavigationBarTokens]).
+abstract final class AppCollapsedNavigationRailTokens {
+  /// Least width without the system inset (`ContainerWidth`).
+  static const width = 96.0;
+
+  /// Space above the header (`TopSpace`), and in a window of compact height.
+  static const topSpace = 44.0;
+  static const compactTopSpace = AppSpacingTokens.xs;
+
+  /// Space between the header and the first item (`HeaderSpaceMinimum`,
+  /// `Space500`), and in a window of compact height.
+  static const headerSpace = 40.0;
+  static const compactHeaderSpace = AppSpacingTokens.sm;
+
+  /// Least height of an item (`ContainerHeight`).
+  static const itemHeight = 64.0;
+
+  /// Vertical space between items (`ItemVerticalSpace`, `Space50`).
+  static const itemVerticalGap = AppSpacingTokens.xs;
+
+  /// Least space beside a label.
+  static const labelPadding = AppSpacingTokens.xs;
 }
 
 /// The Material 3 (Expressive) modal expanded navigation rail, as Jetpack

@@ -75,7 +75,9 @@ class _ShareLinksOverviewScreenState
     final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(
-        leading: widget.asTab ? const AppShellMenuButton() : null,
+        leading: widget.asTab && AppShellMenu.maybeOpen(context) != null
+            ? const AppShellMenuButton()
+            : null,
         title: Text(l10n.shareLinks),
       ),
       body: SafeArea(

@@ -2,9 +2,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:paperless_ai/core/theme/app_tokens.dart';
 import 'package:paperless_ai/core/upload/upload_queue_store.dart';
 import 'package:paperless_ai/core/widgets/app_brand.dart';
 import 'package:paperless_ai/core/widgets/app_navigation_rail.dart';
+import 'package:paperless_ai/core/widgets/app_snack_bar.dart';
 import 'package:paperless_ai/features/documents/presentation/share_links_overview_screen.dart';
 import 'package:paperless_ai/features/shell/presentation/app_shell.dart';
 import 'package:paperless_ai/l10n/generated/app_localizations.dart';
@@ -53,10 +55,7 @@ Future<void> _ask(
 /// Whether swiping in from the leading edge opens the navigation menu.
 bool _menuSwipeOpens(WidgetTester tester) => tester
     .widget<Scaffold>(
-      find.ancestor(
-        of: find.byType(NavigationBar),
-        matching: find.byType(Scaffold),
-      ),
+      find.ancestor(of: appShellTabs, matching: find.byType(Scaffold)),
     )
     .drawerEnableOpenDragGesture;
 
@@ -610,6 +609,201 @@ void main() {
       },
     );
   }
+
+  group('from 840dp on', () {
+    const phone = Size(839, 900);
+    const wide = Size(840, 900);
+
+    Future<void> resize(WidgetTester tester, Size size) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+      await tester.pumpAndSettle();
+    }
+
+    int railTab(WidgetTester tester) => tester
+        .widget<AppNavigationRail>(find.byType(AppNavigationRail))
+        .selectedIndex;
+
+    testWidgets('the tabs are in a navigation rail instead of the bar, with '
+        'the only menu button', (tester) async {
+      await resize(tester, phone);
+      await _startConnected(tester, FakeInstance());
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(AppNavigationRail), findsNothing);
+
+      await resize(tester, wide);
+      expect(find.byType(NavigationBar), findsNothing);
+      for (final (index, tab) in [
+        'Overview',
+        'Documents',
+        'Chat',
+        'Share links',
+      ].indexed) {
+        await openTab(tester, tab);
+        expect(railTab(tester), index);
+        expect(find.byTooltip('Open navigation menu'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(AppNavigationRail),
+            matching: find.byTooltip('Open navigation menu'),
+          ),
+          findsOneWidget,
+          reason: tab,
+        );
+      }
+
+      await openFromNavigationMenu(tester, 'Metadata');
+      expect(find.byType(BackButton), findsOneWidget);
+    });
+
+    testWidgets('resizing keeps the tab, its scroll position and what the '
+        'other tabs show', (tester) async {
+      await resize(tester, phone);
+      final instance = FakeInstance()
+        ..documents = [
+          for (var i = 1; i <= 30; i++) FakeDocument(i, title: 'Document $i'),
+        ];
+      await _startConnected(tester, instance);
+      await openTab(tester, 'Chat');
+      await _ask(tester, instance, 'Water costs?', '40 EUR.');
+      await openTab(tester, 'Documents');
+      await tester.drag(find.text('Document 3'), const Offset(0, -700));
+      await tester.pumpAndSettle();
+      double offset() => tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.descendant(
+                    of: find.byKey(const ValueKey('document-list')),
+                    matching: find.byType(CustomScrollView),
+                  ),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          )
+          .position
+          .pixels;
+      final before = offset();
+      expect(before, greaterThan(0));
+
+      await resize(tester, wide);
+      expect(railTab(tester), 1);
+      expect(offset(), before);
+
+      await resize(tester, phone);
+      expect(_selectedTab(tester), 1);
+      expect(offset(), before);
+
+      await resize(tester, wide);
+      await openTab(tester, 'Chat');
+      expect(find.text('Water costs?'), findsOneWidget);
+    });
+
+    testWidgets('the menu button in the rail shows the upload status', (
+      tester,
+    ) async {
+      await resize(tester, wide);
+      final preferences = FakePreferenceStore();
+      await UploadQueueStore(preferences).write(const [
+        PersistedUploadItem(
+          id: 'fail-1',
+          fileName: 'Broken.pdf',
+          kind: PersistedUploadKind.failed,
+          createdAtMs: 1000,
+        ),
+      ]);
+      await _startConnected(tester, FakeInstance(), preferences: preferences);
+
+      for (final tab in ['Overview', 'Documents', 'Chat', 'Share links']) {
+        await openTab(tester, tab);
+        expect(
+          find.descendant(
+            of: find.byType(AppNavigationRail),
+            matching: find.byKey(const Key('appShellMenuStatusDot')),
+          ),
+          findsOneWidget,
+          reason: tab,
+        );
+      }
+    });
+
+    testWidgets('a snack bar leaves the tabs in the rail free', (tester) async {
+      const insets = FakeViewPadding(left: 30, bottom: 21);
+      tester.view
+        ..padding = insets
+        ..viewPadding = insets;
+      await resize(tester, const Size(844, 390));
+      await _startConnected(tester, FakeInstance());
+      final messenger = ScaffoldMessenger.of(tester.element(overviewScreen));
+      showAppSnackBar(messenger, 'Copied');
+      await tester.pumpAndSettle();
+
+      Rect snackBar() => tester.getRect(
+        find
+            .descendant(
+              of: find.byType(SnackBar),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      final rail = tester.getRect(find.byType(AppNavigationRail));
+      expect(snackBar().left, rail.right + AppSnackBarTokens.margin);
+      expect(snackBar().right, 844 - AppSnackBarTokens.margin);
+
+      // Over the bar of a narrow screen it has the usual margin.
+      await resize(tester, const Size(600, 900));
+      expect(snackBar().left, 30 + AppSnackBarTokens.margin);
+      clearAppSnackBars(messenger);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a tap on the status bar scrolls the page to its top', (
+      tester,
+    ) async {
+      const bars = FakeViewPadding(top: 24);
+      tester.view
+        ..padding = bars
+        ..viewPadding = bars;
+      await resize(tester, const Size(1100, 800));
+      await _startConnected(
+        tester,
+        FakeInstance()
+          ..documents = [
+            for (var i = 1; i <= 30; i++) FakeDocument(i, title: 'Document $i'),
+          ],
+      );
+      await openTab(tester, 'Documents');
+      await tester.drag(find.text('Document 3'), const Offset(0, -700));
+      await tester.pumpAndSettle();
+      expect(find.text('Document 1'), findsNothing);
+
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        SystemChannels.statusBar.name,
+        SystemChannels.statusBar.codec.encodeMethodCall(
+          const MethodCall('handleScrollToTop'),
+        ),
+        (_) {},
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Document 1'), findsOneWidget);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets('the system bar icons still follow the theme with the bar at '
+        'the side of the rail', (tester) async {
+      const bars = FakeViewPadding(left: 48, top: 24);
+      tester.view
+        ..padding = bars
+        ..viewPadding = bars;
+      await resize(tester, const Size(900, 400));
+      await _startConnected(tester, FakeInstance());
+
+      expect(
+        SystemChrome.latestStyle?.systemNavigationBarIconBrightness,
+        Brightness.dark,
+      );
+    });
+  });
 
   testWidgets('menu button semantics announce upload status only while the '
       'dot shows', (tester) async {
