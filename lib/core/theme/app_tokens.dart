@@ -477,6 +477,30 @@ abstract final class AppIconButtonTokens {
   static const badgeIcon = 16.0;
 }
 
+/// The Material 3 navigation bar, as Jetpack Compose gives it
+/// (`NavigationBarTokens`, `NavigationBarVerticalItemTokens`,
+/// `ShortNavigationBar.kt`; `docs/design.md`, Navigation bar).
+abstract final class AppNavigationBarTokens {
+  /// Height without the system inset (`ContainerHeight`).
+  static const height = 64.0;
+
+  /// Size of the pill behind the selected icon (`ActiveIndicatorWidth`,
+  /// `ActiveIndicatorHeight`).
+  static const indicatorWidth = 56.0;
+  static const indicatorHeight = 32.0;
+
+  /// Space between the pill and the label (`ActiveIndicatorIconLabelSpace`,
+  /// `Space50`).
+  static const iconLabelGap = AppSpacingTokens.xs;
+
+  /// Least space above the pill and below the label
+  /// (`ContainerBetweenSpace`, `Space75`).
+  static const verticalPadding = 6.0;
+
+  /// Largest text scale of a label, which `NavigationBar` sets.
+  static const maxLabelScale = 1.3;
+}
+
 /// The Material 3 (Expressive) modal expanded navigation rail, as Jetpack
 /// Compose Material 3 gives it (`NavigationRailExpandedTokens`,
 /// `NavigationRailHorizontalItemTokens`, `NavigationRailBaselineItemTokens`,

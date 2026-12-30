@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'app_tokens.dart';
@@ -134,9 +136,6 @@ abstract final class AppTheme {
       iconButtonTheme: const IconButtonThemeData(
         variant: StyleVariant.material3Expressive,
       ),
-      // Segmented buttons and the navigation bar keep Material's defaults
-      // (`secondaryContainer` for the selected segment and indicator); only
-      // the navigation bar's active label takes the token colour.
       // Material 3 outlined text fields (Compose OutlinedTextField
       // tokens): no fill, a 1dp outline, 2dp primary when focused, 4dp
       // corners. Chips keep the Material 3 defaults, so no chip theme.
@@ -149,19 +148,26 @@ abstract final class AppTheme {
         focusedErrorBorder: inputBorder(colors.error, 2),
         disabledBorder: inputBorder(colors.onSurface.withValues(alpha: 0.12)),
       ),
-      // Compose `NavigationBarTokens`: `ItemActiveLabelTextColor` is
-      // `secondary` (Flutter's default is `onSurface`).
+      // Compose `NavigationBarTokens` (AppNavigationBarTokens): lower than
+      // Flutter's bar, with a narrower indicator, and
+      // `ItemActiveLabelTextColor` is `secondary` (Flutter's default is
+      // `onSurface`).
       navigationBarTheme: NavigationBarThemeData(
+        height: AppNavigationBarTokens.height,
+        indicatorShape: const _NavigationIndicatorShape(),
+        // As in the menus, the size comes from the typography's geometry.
         labelTextStyle: WidgetStateProperty.resolveWith(
-          (states) => text.labelMedium?.copyWith(
-            color: states.contains(WidgetState.disabled)
-                ? colors.onSurfaceVariant.withValues(
-                    alpha: AppOpacityTokens.disabledContent,
-                  )
-                : states.contains(WidgetState.selected)
-                ? colors.secondary
-                : colors.onSurfaceVariant,
-          ),
+          (states) => base.typography.englishLike.labelMedium!
+              .merge(text.labelMedium)
+              .copyWith(
+                color: states.contains(WidgetState.disabled)
+                    ? colors.onSurfaceVariant.withValues(
+                        alpha: AppOpacityTokens.disabledContent,
+                      )
+                    : states.contains(WidgetState.selected)
+                    ? colors.secondary
+                    : colors.onSurfaceVariant,
+              ),
         ),
       ),
       // Material 3 Expressive menus (AppMenuTokens; docs/design.md, Menus).
@@ -314,4 +320,35 @@ abstract final class AppTheme {
       ),
     );
   }
+}
+
+/// The navigation bar's pill in the width the tokens give it. Flutter lays
+/// the indicator out 64dp wide whatever the theme says, so the shape draws
+/// itself narrower in the middle of that; the ink of a tap follows it.
+class _NavigationIndicatorShape extends ShapeBorder {
+  const _NavigationIndicatorShape();
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
+      const StadiumBorder().getOuterPath(
+        Rect.fromCenter(
+          center: rect.center,
+          width: math.min(rect.width, AppNavigationBarTokens.indicatorWidth),
+          height: rect.height,
+        ),
+        textDirection: textDirection,
+      );
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      getOuterPath(rect, textDirection: textDirection);
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
+
+  @override
+  ShapeBorder scale(double t) => this;
 }
