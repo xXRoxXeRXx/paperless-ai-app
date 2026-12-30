@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
+import 'package:paperless_ai/core/widgets/app_progress_bar.dart';
 import 'package:paperless_ai/features/documents/presentation/document_detail_screen.dart';
 import 'package:paperless_ai/features/upload/presentation/add_document_fab.dart';
 
@@ -28,7 +29,7 @@ Future<void> _settleIo(WidgetTester tester) async {
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
     );
     await tester.pump(const Duration(milliseconds: 20));
-    if (find.byType(LinearProgressIndicator).evaluate().isEmpty) break;
+    if (find.byType(AppProgressBar).evaluate().isEmpty) break;
   }
   await tester.pumpAndSettle();
 }
@@ -578,7 +579,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 20));
 
       expect(find.text('Downloading ZIP…'), findsOneWidget);
-      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(find.byType(AppProgressBar), findsOneWidget);
 
       await tester.tap(find.byTooltip('Cancel download'));
       await _settleIo(tester);

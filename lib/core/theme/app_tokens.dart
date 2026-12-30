@@ -94,10 +94,6 @@ abstract final class AppSizeTokens {
   /// such as a chat answer's Source.
   static const chipMaxWidth = 240.0;
 
-  /// Height of a Material 3 linear progress indicator, such as the one
-  /// under an app bar while the screen works.
-  static const progressBar = 4.0;
-
   /// Diameter of a numbered step dot in a step indicator, such as the
   /// one guiding through connecting.
   static const stepDot = 28.0;
@@ -399,6 +395,39 @@ abstract final class AppListTokens {
 
   /// Diameter of a leading avatar (`ItemLeadingAvatarSize`).
   static const leadingAvatar = 40.0;
+}
+
+/// The Material 3 Expressive wavy progress bar (`AppProgressBar`), as
+/// Jetpack Compose gives it (`LinearProgressIndicatorTokens`,
+/// `WavyProgressIndicatorDefaults`; `docs/design.md`, Loading). Colours are
+/// colour roles: the active part and the stop indicator in `primary`, the
+/// track in `secondaryContainer`.
+abstract final class AppProgressBarTokens {
+  /// Thickness of the wave and of the track (`ActiveThickness`,
+  /// `TrackThickness`).
+  static const thickness = 4.0;
+
+  /// How far the wave swings to either side (`ActiveWaveAmplitude`).
+  static const amplitude = 3.0;
+
+  /// Height of the whole bar, with room for the wave (`Height`).
+  static const height = thickness + 2 * amplitude;
+
+  /// Length of a wave (`ActiveWaveWavelength`), and while it is not known
+  /// how much is done (`IndeterminateActiveWaveWavelength`).
+  static const wavelength = 40.0;
+  static const indeterminateWavelength = 20.0;
+
+  /// Space between the active part and the track (`TrackActiveSpace`).
+  static const gap = AppSpacingTokens.xs;
+
+  /// Diameter of the dot at the end of the track (`StopSize`).
+  static const stopSize = 4.0;
+
+  /// The active part is flat up to and from these shares
+  /// (`indicatorAmplitude`).
+  static const waveFrom = 0.1;
+  static const waveUntil = 0.95;
 }
 
 /// The Material 3 (Expressive) extra-small icon button, as Jetpack Compose

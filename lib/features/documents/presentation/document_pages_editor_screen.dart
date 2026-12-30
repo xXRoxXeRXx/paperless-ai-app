@@ -19,6 +19,7 @@ import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_menu_button.dart';
+import '../../../core/widgets/app_progress_bar.dart';
 import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/app_state_view.dart';
@@ -482,12 +483,7 @@ class _DocumentPagesEditorScreenState
       child: Scaffold(
         appBar: AppBar(
           title: Text(l10n.editPages),
-          bottom: saving
-              ? const PreferredSize(
-                  preferredSize: Size.fromHeight(AppSizeTokens.progressBar),
-                  child: LinearProgressIndicator(),
-                )
-              : null,
+          bottom: saving ? const AppBarProgressBar() : null,
         ),
         body: SafeArea(
           child: Column(

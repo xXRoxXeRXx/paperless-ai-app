@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/share/share_service.dart';
+import 'package:paperless_ai/core/widgets/app_progress_bar.dart';
 
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_ngx_instance.dart';
@@ -55,7 +56,7 @@ Future<void> _settleIo(WidgetTester tester) async {
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
     );
     await tester.pump(const Duration(milliseconds: 20));
-    if (find.byType(LinearProgressIndicator).evaluate().isEmpty) break;
+    if (find.byType(AppProgressBar).evaluate().isEmpty) break;
   }
   await tester.pumpAndSettle();
 }
@@ -101,9 +102,7 @@ void main() {
 
     expect(find.text('Downloading ZIP…'), findsOneWidget);
     expect(
-      tester
-          .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
-          .value,
+      tester.widget<AppProgressBar>(find.byType(AppProgressBar)).value,
       0.5,
     );
 

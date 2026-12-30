@@ -12,6 +12,7 @@ import 'package:paperless_ai/core/credentials/credentials.dart';
 import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_url.dart';
 import 'package:paperless_ai/core/widgets/app_card.dart';
+import 'package:paperless_ai/core/widgets/app_progress_bar.dart';
 import 'package:paperless_ai/features/documents/data/document_pages_repository.dart';
 import 'package:paperless_ai/features/documents/presentation/document_pages_editor_screen.dart';
 import 'package:paperless_ai/features/documents/presentation/page_task_following.dart';
@@ -731,16 +732,16 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(find.byType(AppProgressBar), findsOneWidget);
 
       await _pumpFor(tester, _checkInterval);
-      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(find.byType(AppProgressBar), findsOneWidget);
 
       ngx.makeArchive(1);
       await _pumpFor(tester, _checkInterval);
       await tester.pumpAndSettle();
 
-      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(find.byType(AppProgressBar), findsNothing);
       // Shown once "Being processed" is gone.
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();

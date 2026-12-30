@@ -194,6 +194,14 @@ abstract final class AppTheme {
           base.typography.englishLike.labelLarge!.merge(text.labelLarge),
         ),
       ),
+      // The current Material 3 progress indicators, not those of 2023. The
+      // app's own bars are `AppProgressBar`s.
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        // The flag is deprecated, but setting it is the way to opt in until
+        // the new look becomes the default.
+        // ignore: deprecated_member_use
+        year2023: false,
+      ),
       // Material 3 snackbars (AppSnackBarTokens; docs/design.md,
       // Snackbars): every SnackBar in the app takes its look from here.
       snackBarTheme: SnackBarThemeData(

@@ -10,6 +10,7 @@ import '../../../core/widgets/app_back_button.dart';
 import '../../../core/widgets/app_edge_to_edge_scaffold.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_nested_page.dart';
+import '../../../core/widgets/app_progress_bar.dart';
 import '../../../core/widgets/app_refresh.dart';
 import '../../../core/widgets/app_segmented_list.dart';
 import '../../../core/widgets/app_snack_bar.dart';
@@ -333,15 +334,10 @@ class _DocumentListPane extends ConsumerWidget {
                 ),
             ],
             bottom: multiselect.isBusy
-                ? PreferredSize(
-                    preferredSize: const Size.fromHeight(
-                      AppSizeTokens.progressBar,
-                    ),
-                    child: LinearProgressIndicator(
-                      value: multiselect.isDownloading
-                          ? multiselect.downloadProgress
-                          : null,
-                    ),
+                ? AppBarProgressBar(
+                    value: multiselect.isDownloading
+                        ? multiselect.downloadProgress
+                        : null,
                   )
                 : null,
           )

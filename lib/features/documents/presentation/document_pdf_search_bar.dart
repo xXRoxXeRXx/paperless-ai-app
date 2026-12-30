@@ -246,7 +246,10 @@ class _DocumentPdfSearchBarState extends State<DocumentPdfSearchBar> {
                       child: showProgress
                           ? const SizedBox.square(
                               dimension: AppSizeTokens.iconSmall,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                padding: EdgeInsets.zero,
+                              ),
                             )
                           : Text(
                               label,

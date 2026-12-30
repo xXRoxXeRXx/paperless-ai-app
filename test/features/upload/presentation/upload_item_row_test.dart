@@ -8,6 +8,7 @@ import 'package:paperless_ai/core/instance/instance_error.dart';
 import 'package:paperless_ai/core/instance/instance_error_text.dart';
 import 'package:paperless_ai/core/theme/app_theme.dart';
 import 'package:paperless_ai/core/upload/upload_queue_store.dart';
+import 'package:paperless_ai/core/widgets/app_progress_bar.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_controller.dart';
 import 'package:paperless_ai/features/upload/presentation/upload_item_row.dart';
 import 'package:paperless_ai/l10n/generated/app_localizations.dart';
@@ -66,9 +67,7 @@ void main() {
 
     expect(find.text('Uploading… 42%'), findsOneWidget);
     expect(
-      tester
-          .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
-          .value,
+      tester.widget<AppProgressBar>(find.byType(AppProgressBar)).value,
       0.42,
     );
   });
@@ -109,7 +108,7 @@ void main() {
   testWidgets('a waiting file shows no progress', (tester) async {
     await pumpRow(tester, WaitingPhase(_request));
 
-    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.byType(AppProgressBar), findsNothing);
   });
 
   testWidgets('a rejected file says why, when the Instance said', (

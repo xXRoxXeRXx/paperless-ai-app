@@ -10,10 +10,10 @@ import '../../../core/connection/connection_value.dart';
 import '../../../core/instance/instance_error.dart';
 import '../../../core/instance/instance_error_text.dart';
 import '../../../core/print/printable_pdf.dart';
-import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_menu_button.dart';
+import '../../../core/widgets/app_progress_bar.dart';
 import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -384,12 +384,7 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
           overflow: TextOverflow.ellipsis,
         ),
         bottom: pagePhase == PageEditPhase.processing
-            ? PreferredSize(
-                preferredSize: const Size.fromHeight(AppSizeTokens.progressBar),
-                child: LinearProgressIndicator(
-                  semanticsLabel: l10n.editPagesProcessing,
-                ),
-              )
+            ? AppBarProgressBar(semanticsLabel: l10n.editPagesProcessing)
             : null,
         actions: [
           if (inBar.contains(_BarAction.search))

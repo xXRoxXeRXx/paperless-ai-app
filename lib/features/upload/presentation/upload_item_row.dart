@@ -10,6 +10,7 @@ import '../../../core/instance/instance_error_text.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_list_item.dart';
+import '../../../core/widgets/app_progress_bar.dart';
 import '../../../core/widgets/app_tonal_icon.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'upload_controller.dart';
@@ -163,7 +164,7 @@ class UploadItemRow extends ConsumerWidget {
       below: switch (_progress) {
         final progress? => Padding(
           padding: const EdgeInsets.only(top: AppSpacingTokens.sm),
-          child: LinearProgressIndicator(value: progress),
+          child: AppProgressBar(value: progress),
         ),
         null => null,
       },
