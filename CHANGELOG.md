@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-30
+
 ### Changed
 - On wide screens, such as tablets and many phones in landscape, the tabs are in a navigation rail at the side instead of the bar at the bottom, which leaves more height for your Documents. The menu button is at the top of the rail (#368).
 - Buttons change their shape while you press them, as in Material 3 Expressive (#365).
