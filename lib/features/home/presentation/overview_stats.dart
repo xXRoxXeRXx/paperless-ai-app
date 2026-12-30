@@ -53,18 +53,36 @@ class StatCount {
 
 /// Total readable Documents for the Overview stats strip. Reuses
 /// [recentDocumentsPageProvider] (0 extra requests when the Instance returns
-/// `count`), falling back to [DocumentsRepository.countDocuments] when
-/// `count` is null.
-final overviewTotalDocumentsProvider = FutureProvider<StatCount>((ref) async {
+/// `count`), falling back to [overviewCountedTotalProvider] when `count` is
+/// null.
+///
+/// Maps the state of its source instead of awaiting it: that way it keeps
+/// its value while the source is refreshed, and drops it when the Account
+/// changes.
+final overviewTotalDocumentsProvider = Provider<AsyncValue<StatCount>>((ref) {
+  final page = ref.watch(recentDocumentsPageProvider);
+  if (page case AsyncData(value: final loaded)
+      when loaded.count == null &&
+          ref.watch(documentsRepositoryProvider) != null) {
+    return ref
+        .watch(overviewCountedTotalProvider)
+        .whenData(
+          (count) => StatCount(
+            count.total ?? loaded.items.length,
+            approximate: count.approximate,
+          ),
+        );
+  }
+  return page.whenData((loaded) => StatCount(loaded.count ?? 0));
+});
+
+/// The total of readable Documents counted by a request of its own, for
+/// Instances whose Document pages come without `count`. Refresh it together
+/// with [recentDocumentsPageProvider].
+final overviewCountedTotalProvider = FutureProvider<DocumentCount>((ref) async {
   final repository = ref.watch(documentsRepositoryProvider);
-  if (repository == null) return const StatCount(0);
-  final page = await ref.watch(recentDocumentsPageProvider.future);
-  if (page.count case final total?) return StatCount(total);
-  final count = await repository.countDocuments(const DocumentQuery());
-  return StatCount(
-    count.total ?? page.items.length,
-    approximate: count.approximate,
-  );
+  if (repository == null) return const DocumentCount(0);
+  return repository.countDocuments(const DocumentQuery());
 }, retry: (_, _) => null);
 
 /// Count of readable Documents added within the rolling last
@@ -81,15 +99,18 @@ final overviewRecentAddedCountProvider = FutureProvider<StatCount>((ref) async {
 
 /// Count of upcoming Calendar dates within the rolling next
 /// [overviewStatsWindowDays] days (inclusive of today). Reuses
-/// [allUpcomingEventsProvider] (0 extra requests).
-final overviewUpcomingDeadlinesCountProvider = FutureProvider<StatCount>((
+/// [allUpcomingEventsProvider] (0 extra requests) and maps its state, as
+/// [overviewTotalDocumentsProvider] does.
+final overviewUpcomingDeadlinesCountProvider = Provider<AsyncValue<StatCount>>((
   ref,
-) async {
-  final events = await ref.watch(allUpcomingEventsProvider.future);
+) {
   final end = overviewUpcomingDeadlinesEnd(ref.read(nowProvider)());
-  final count = events.where((e) => !e.day.isAfter(end)).length;
-  return StatCount(count);
-}, retry: (_, _) => null);
+  return ref
+      .watch(allUpcomingEventsProvider)
+      .whenData(
+        (events) => StatCount(events.where((e) => !e.day.isAfter(end)).length),
+      );
+});
 
 /// Clickable archive counts shown below `OverviewGreeting`: a large card in
 /// the accent colour with the total of Documents, beside the smaller ones
@@ -175,7 +196,8 @@ class OverviewStatsStrip extends ConsumerWidget {
 }
 
 /// [count] as shown in a stat: the number, "~" before an approximate one,
-/// or a dash while it loads or when it failed.
+/// or a dash while it first loads or when it failed. A refresh keeps the
+/// number until the new one arrives.
 String _countText(BuildContext context, AsyncValue<StatCount> count) {
   final locale = Localizations.localeOf(context).toLanguageTag();
   return switch (count) {

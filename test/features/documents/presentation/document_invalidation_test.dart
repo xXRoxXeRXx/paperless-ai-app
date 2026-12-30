@@ -18,6 +18,7 @@ import 'package:paperless_ai/features/documents/data/document_detail.dart';
 import 'package:paperless_ai/features/documents/data/document_facets.dart';
 import 'package:paperless_ai/features/documents/data/document_file.dart';
 import 'package:paperless_ai/features/documents/data/document_metadata.dart';
+import 'package:paperless_ai/features/documents/data/documents_repository.dart';
 import 'package:paperless_ai/features/documents/data/semantic_match.dart';
 import 'package:paperless_ai/features/documents/presentation/document_detail_controller.dart';
 import 'package:paperless_ai/features/documents/presentation/document_filters.dart';
@@ -45,6 +46,7 @@ enum _View {
   metadata,
   facets,
   recentDocuments,
+  countedTotal,
   recentAddedCount,
   semanticResults,
   calendar,
@@ -105,6 +107,7 @@ void main() {
     _View.metadata => documentMetadataProvider,
     _View.facets => documentFacetsProvider,
     _View.recentDocuments => recentDocumentsPageProvider,
+    _View.countedTotal => overviewCountedTotalProvider,
     _View.recentAddedCount => overviewRecentAddedCountProvider,
     _View.semanticResults => semanticResultsProvider,
     _View.calendar => calendarEventsProvider,
@@ -165,6 +168,9 @@ void main() {
         ),
         recentDocumentsPageProvider.overrideWith(
           (ref) => counted<CursorPage<DocumentRow>>(_View.recentDocuments),
+        ),
+        overviewCountedTotalProvider.overrideWith(
+          (ref) => counted<DocumentCount>(_View.countedTotal),
         ),
         overviewRecentAddedCountProvider.overrideWith(
           (ref) => counted<StatCount>(_View.recentAddedCount),
@@ -230,6 +236,7 @@ void main() {
   const aggregateViews = {
     _View.facets,
     _View.recentDocuments,
+    _View.countedTotal,
     _View.recentAddedCount,
     _View.semanticResults,
     _View.calendar,

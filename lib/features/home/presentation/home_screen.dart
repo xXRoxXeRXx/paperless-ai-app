@@ -54,6 +54,7 @@ class HomeScreen extends ConsumerWidget {
             ref
               ..invalidate(allUpcomingEventsProvider)
               ..invalidate(recentDocumentsPageProvider)
+              ..invalidate(overviewCountedTotalProvider)
               ..invalidate(overviewRecentAddedCountProvider);
             await Future.wait([
               // A view just put in the navigation shows up too.

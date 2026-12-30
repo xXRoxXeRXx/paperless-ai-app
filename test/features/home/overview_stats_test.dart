@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart' show FontLoader, rootBundle;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_ai/core/widgets/app_card.dart';
@@ -6,6 +9,7 @@ import 'package:paperless_ai/features/calendar/presentation/calendar_screen.dart
 import 'package:paperless_ai/features/home/presentation/overview_greeting.dart';
 import 'package:paperless_ai/features/home/presentation/overview_stats.dart';
 
+import '../../support/account_switch.dart';
 import '../../support/app_shell.dart';
 import '../../support/fake_credential_store.dart';
 import '../../support/fake_instance.dart';
@@ -289,6 +293,94 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    for (final withCount in [true, false]) {
+      testWidgets('pull to refresh keeps the counts until the new ones arrive '
+          '(${withCount ? 'with' : 'without'} count in the page)', (
+        tester,
+      ) async {
+        final instance = FakeInstance(calendarEnabled: true)
+          ..pagesHaveCount = withCount
+          ..documents = const [
+            FakeDocument(1, title: 'First', added: '2026-11-27T08:00:00Z'),
+          ]
+          ..calendarEvents = const [
+            FakeCalendarEvent(1, title: 'Soon', date: '2026-11-28'),
+          ];
+        await _startConnected(tester, instance);
+
+        void expectCounts(String count) {
+          for (final key in const [
+            Key('overview-stat-total'),
+            Key('overview-stat-added'),
+            Key('overview-stat-upcoming'),
+          ]) {
+            expect(
+              find.descendant(of: find.byKey(key), matching: find.text(count)),
+              findsOneWidget,
+              reason: '$key',
+            );
+          }
+        }
+
+        expectCounts('1');
+
+        instance
+          ..documents = const [
+            FakeDocument(1, title: 'First', added: '2026-11-27T08:00:00Z'),
+            FakeDocument(2, title: 'Second', added: '2026-11-27T08:30:00Z'),
+          ]
+          ..calendarEvents = const [
+            FakeCalendarEvent(1, title: 'Soon', date: '2026-11-28'),
+            FakeCalendarEvent(2, title: 'Later', date: '2026-11-29'),
+          ];
+        final answers = Completer<void>();
+        instance.holdRequest = (_) => answers.future;
+        final before = instance.requests.length;
+        await tester.fling(overviewList, const Offset(0, 300), 1000);
+        for (var i = 0; i < 20; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(instance.requests.length, greaterThan(before));
+        expectCounts('1');
+
+        answers.complete();
+        await tester.pumpAndSettle();
+        expectCounts('2');
+      });
+    }
+
+    test('an Account switch does not keep the counts of the other '
+        'Account', () async {
+      final instance = FakeInstance(calendarEnabled: true)
+        ..documents = const [FakeDocument(1, added: '2026-11-27T08:00:00Z')];
+      final t = await AccountSwitchTest.start(instance);
+      final counts = [
+        overviewTotalDocumentsProvider,
+        overviewUpcomingDeadlinesCountProvider,
+      ];
+      counts.forEach(t.show);
+      await t.settle();
+      for (final count in counts) {
+        expect(t.container.read(count), isA<AsyncData<StatCount>>());
+      }
+
+      final answers = Completer<void>();
+      instance.holdRequest = (r) =>
+          r.uri.path == '/api/calendar' || r.uri.queryParameters['limit'] == '3'
+          ? answers.future
+          : null;
+      await t.switchTo('b2');
+      for (final count in counts) {
+        expect(t.container.read(count).value, isNull);
+      }
+
+      answers.complete();
+      await t.settle();
+      for (final count in counts) {
+        expect(t.container.read(count), isA<AsyncData<StatCount>>());
+      }
     });
 
     testWidgets('facets error shows em-dash on New (7d) without breaking other '

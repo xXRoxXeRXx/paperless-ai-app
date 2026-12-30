@@ -166,6 +166,7 @@ class DocumentInvalidation {
   void _refreshAggregateViews() {
     _ref.invalidate(documentFacetsProvider);
     _ref.invalidate(recentDocumentsPageProvider);
+    _ref.invalidate(overviewCountedTotalProvider);
     _ref.invalidate(overviewRecentAddedCountProvider);
     _ref.invalidate(semanticResultsProvider);
     // Calendar dates carry the Document's title and follow its date.

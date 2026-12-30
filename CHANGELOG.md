@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Emphasised text follows the Material 3 Expressive type scale: small headings in chat answers, the current step while connecting, the app name in the navigation menu and your name on the Instance page are bolder (#370).
 
 ### Fixed
+- Pull to refresh on the Overview keeps the numbers of all Documents and of the dates in the next 7 days until the new ones arrive, instead of showing a dash for a moment.
 - The close icon of the menu for adding Documents has the size Material 3 gives it (#369).
 - Paperless-ngx: the app no longer offers to delete a Document that you may not change, neither in the Document list and the opened Document nor after selecting several. Merging offers to move the originals to the Trash only when you may change all of them (#359).
 

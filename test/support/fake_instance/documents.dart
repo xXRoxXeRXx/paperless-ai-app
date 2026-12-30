@@ -11,6 +11,9 @@ mixin _Documents on _FakeInstanceBase {
   /// (Companion Mode on large archives).
   bool facetsApproximate = false;
 
+  /// When false, Document pages come without their total `count`.
+  bool pagesHaveCount = true;
+
   /// Sets the Processing Status of Document [id] (null is pending).
   void setStatus(int id, String? status) {
     documents = [
@@ -82,7 +85,9 @@ mixin _Documents on _FakeInstanceBase {
       next = 'fc$end~${_querySignature(query)}';
     }
     return _json(200, {
-      'count': query['count'] == 'false' ? null : matching.length,
+      'count': query['count'] == 'false' || !pagesHaveCount
+          ? null
+          : matching.length,
       'results': [
         for (final document in page)
           _row(document, searched: (query['q'] ?? query['query'] ?? '') != ''),
